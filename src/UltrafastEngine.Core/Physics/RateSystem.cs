@@ -10,15 +10,18 @@
 //     int SubSteps(double maxRate, double dt)                   n with maxRate * dt / n <= MaxRateStep (0.05)
 //     void Rk4Interval(IRateModel m, int i, double dt, double[] y, RateScratch s)   classical RK4 from t_i to t_i + dt, drive interpolated linearly
 //   sealed class RateScratch                                  per-worker work arrays (no allocation in the time loop)
-//   sealed class PlasmaRates : IRateModel (internal)           state (rho, ionised_k): generation, avalanche, recombination of PlasmaResponse
+//   sealed class PlasmaRates : IRateModel (internal)           state (rho, ionised_k[, population states]): generation, avalanche, recombination of PlasmaResponse
 //     double Euler(...), double Rk4(...)                        the two paths of PlasmaResponse.History; return the peak density
+//     PopulationHistory[] Populations                           after Rk4: the histories of the coupled populations (Physics/UserPopulation.cs)
 //
 // The Euler path is today's forward-Euler loop, unchanged term by term (bit-identical results). A channel with a user ionisation rate
 // (Physics/UserIonizationRate.cs) takes W from an array evaluated once over the samples; the RK4 path interpolates that array linearly. The RK4 path samples the outputs
 // (density before sample i, ionisation power at sample i) at the grid times and integrates between them with sub-steps. User recombination
 // and avalanche rates (Physics/UserPlasmaRates.cs) depend on the density: a StateRateEvaluator evaluates them at every sample (Euler) or
-// stage (RK4); without them both paths are unchanged.
+// stage (RK4); without them both paths are unchanged. Populations coupled to the plasma (Physics/UserPopulation.cs) extend the RK4 state vector:
+// their rates read rho, G_ion (the generation sum) and G_aval (the avalanche rate) at each stage and may add to d rho / dt.
 using System;
+using System.Linq;
 using UltrafastEngine.Models;
 using UltrafastEngine.Numerics;
 
@@ -109,6 +112,11 @@ namespace UltrafastEngine.Physics
         private readonly double[][] _user;
         // user recombination / avalanche rates (state-dependent; null when the plasma has none)
         private readonly StateRateEvaluator _hooks;
+        // populations coupled to this plasma (null when there are none): states after rho and the depletion states
+        private readonly PopulationRun[] _pops;
+        private readonly int _popStates;
+        /// <summary>The histories of the coupled populations after <see cref="Rk4"/> (null without populations).</summary>
+        public PopulationHistory[] Populations { get; private set; }
 
         public PlasmaRates(PlasmaResponse p, ResponseContext ctx)
         {
@@ -129,6 +137,13 @@ namespace UltrafastEngine.Physics
                 u.RateArray(ctx, _n0, _user[k]);
             }
             if (p.Hooks != null && !p.Hooks.IsEmpty) _hooks = p.Hooks.NewEvaluator(p, ctx, _n0, _sigma, _uMean);
+            if (p.Populations.Count > 0)
+            {
+                _pops = new PopulationRun[p.Populations.Count];
+                int off = 1 + _k;
+                for (int q = 0; q < _pops.Length; q++) { _pops[q] = p.Populations[q].NewRun(ctx, off); off += _pops[q].StateCount; }
+                _popStates = off - 1 - _k;
+            }
         }
 
         /// <summary>The neutrals left over all channels (1/m^3), from the depletion states ionised[off + k].</summary>
@@ -149,7 +164,7 @@ namespace UltrafastEngine.Physics
         /// the interpolated drive.</summary>
         private double RateAt(int k, int i, double s, double I, double iInst) => _user != null && _user[k] != null ? Drive(_user[k], i, s) : Rate(k, I, iInst);
 
-        public int StateCount => 1 + _k;
+        public int StateCount => 1 + _k + _popStates;
 
         private double Field(double iInst) => Math.Sqrt(Math.Max(0, iInst) / (_n0 * _c * PlasmaResponse.RateConstants.Eps0FPerM));
         private double Rate(int k, double I, double iInst) => _quasiStatic[k] ? _p.Channels[k].Rate.StaticRate(Field(iInst)) : _p.Channels[k].Rate.Rate(I);
@@ -158,6 +173,7 @@ namespace UltrafastEngine.Physics
         /// <summary>Forward Euler on the sample grid: today's loop of <see cref="PlasmaResponse.History"/>, term by term. Returns the peak density.</summary>
         public double Euler(double[] rho, double[] lossWPerM3, double[] driftDeficit, double[] lossQuasiStaticWPerM3)
         {
+            if (_pops != null) throw new InvalidOperationException("a plasma with coupled populations integrates with rk4 (the compiler sets it)");
             var ctx = _ctx; int n = ctx.N, K = _k;
             var ionised = new double[K];
             double r = _p.InitialDensityM3, dt = n > 1 ? ctx.T[1] - ctx.T[0] : 0, peak = r;
@@ -208,28 +224,38 @@ namespace UltrafastEngine.Physics
             var y = new double[StateCount];
             var w = new RateScratch(StateCount);
             y[0] = _p.InitialDensityM3;
+            double[] gIon = null, gAval = null;
+            if (_pops != null)
+            {
+                foreach (var r in _pops) Array.Copy(r.Model.InitialM3, 0, y, r.Offset, r.StateCount);
+                gIon = new double[n]; gAval = new double[n];
+            }
             double peak = y[0];
             for (int i = 0; i < n; i++)
             {
-                double I = ctx.Intensity[i], loss = 0;
+                double I = ctx.Intensity[i], loss = 0, gen = 0;
                 for (int k = 0; k < K; k++)
                 {
                     var ch = _p.Channels[k];
                     bool quasiStatic = _quasiStatic[k];
                     double g = RateAt(k, i, 0, I, quasiStatic ? ctx.InstantIntensity[i] : 0) * Math.Max(0, ch.DensityM3 - y[1 + k]);
+                    gen += g;
                     if (quasiStatic && lossQuasiStaticWPerM3 != null) lossQuasiStaticWPerM3[i] += g * ch.Rate.EnergyJ; else loss += g * ch.Rate.EnergyJ;
                     if (driftDeficit != null && !quasiStatic && g > 0 && _p.DriftTable(k) is double[] tab) driftDeficit[i] += g * (1 - BirthPhase.FromTable(tab, I));
                 }
+                double aval = _p.Avalanche ? _sigma * I / _uMean * y[0] : 0;
                 if (_hooks != null)
                 {
-                    _hooks.Avalanche(i, 0, y[0], I, true, out double fieldPart);
+                    aval = _hooks.Avalanche(i, 0, y[0], I, true, out double fieldPart);
                     if (fieldPart > 0) loss += fieldPart * _uMean;
                 }
                 rho[i] = y[0]; lossWPerM3[i] = loss;
+                if (_pops != null) { gIon[i] = gen; gAval[i] = aval; foreach (var r in _pops) r.Record(i, y); }
                 if (i + 1 < n) RateSystem.Rk4Interval(this, i, ctx.T[i + 1] - ctx.T[i], y, w);
                 if (y[0] > peak) peak = y[0];
             }
             Finish();
+            if (_pops != null) Populations = _pops.Select(r => r.Finish(rho, gIon, gAval)).ToArray();
             return peak;
         }
 
@@ -245,8 +271,17 @@ namespace UltrafastEngine.Physics
                 double g = RateAt(k, i, s, I, iInst) * Math.Max(0, _p.Channels[k].DensityM3 - y[1 + k]);
                 dy[1 + k] = g; gen += g;
             }
-            if (_hooks == null) dy[0] = gen + (_p.Avalanche ? _sigma * I / _uMean * r : 0) - Recombination(r);
-            else dy[0] = gen + _hooks.Avalanche(i, s, r, I, false, out _) - _hooks.Recombination(i, s, r, I, _hooks.NeedsNeutralsLeft ? NeutralsLeft(y, 1) : 0);
+            if (_pops == null)
+            {
+                if (_hooks == null) dy[0] = gen + (_p.Avalanche ? _sigma * I / _uMean * r : 0) - Recombination(r);
+                else dy[0] = gen + _hooks.Avalanche(i, s, r, I, false, out _) - _hooks.Recombination(i, s, r, I, _hooks.NeedsNeutralsLeft ? NeutralsLeft(y, 1) : 0);
+                return;
+            }
+            double aval = _hooks == null ? (_p.Avalanche ? _sigma * I / _uMean * r : 0) : _hooks.Avalanche(i, s, r, I, false, out _);
+            double rec = _hooks == null ? Recombination(r) : _hooks.Recombination(i, s, r, I, _hooks.NeedsNeutralsLeft ? NeutralsLeft(y, 1) : 0);
+            double add = 0;
+            foreach (var p in _pops) add += p.Derivative(i, s, y, p.Offset, r, gen, aval, dy);
+            dy[0] = gen + aval - rec + add;
         }
 
         public double MaxRate(int i, double[] y)
@@ -266,9 +301,13 @@ namespace UltrafastEngine.Physics
                 double nLeft = _hooks.NeedsNeutralsLeft ? NeutralsLeft(y, 1) : 0, r0 = Math.Max(0, y[0]);
                 rhoRate = Math.Max(_hooks.RhoRateBound(i, 0, r0, _ctx.Intensity[i], nLeft), _hooks.RhoRateBound(i, 1, r0, _ctx.Intensity[j], nLeft));
             }
+            if (_pops != null)
+                foreach (var p in _pops)
+                    rhoRate += Math.Max(p.RateBound(i, 0, y, p.Offset, y[0], 0, 0), p.RateBound(j, 0, y, p.Offset, y[0], 0, 0)) + p.RhoBound(i, y, p.Offset, Math.Max(0, y[0]));
             return max + rhoRate;
         }
 
+        /// <summary>Brings the plasma states back into their physical range; population states are left as they are (they need not be densities).</summary>
         public void Clamp(double[] y)
         {
             y[0] = Math.Max(0, y[0]);

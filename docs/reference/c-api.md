@@ -40,7 +40,7 @@ uf_release(res); uf_release(run); uf_release(sys);
 |---|---|
 | library | `uf_version()`, `uf_last_error()`, `uf_free(p)`, `uf_release(h)`, `uf_capabilities(&json)`, `uf_command(request, &json)`, `uf_devices_json(options, &json)`, `uf_set_default_backend(name)`, `uf_crystal_phase_match(request, &json)`, `uf_pulse_calc(request, &json)` |
 | system | `uf_system_load_file(path, &sys)`, `uf_system_load_json(json, &sys)`, `uf_system_to_json(sys, &json)`, `uf_system_validate(sys, &report)` |
-| run | `uf_run_create(sys, json, &run)`, `uf_run_create_file(sys, path, &run)`, the `uf_run_set_*_callback` functions below, `uf_register_model_callback(run, name, fn, user, flags)`, `uf_run_execute(run, &res)` |
+| run | `uf_run_create(sys, json, &run)`, `uf_run_create_file(sys, path, &run)`, the `uf_run_set_*_callback` functions below, `uf_register_model_callback(run, name, fn, user, flags)`, `uf_register_population_callback(run, name, fn, user)`, `uf_run_execute(run, &res)` |
 | result | `uf_result_summary_json(res, &json)`, `uf_result_provenance_json(res, &json)`, `uf_result_array_names(res, &json)`, `uf_result_array_info(res, name, &ndim, shape4, &length)`, `uf_result_array_copy(res, name, dest, capacity)`, `uf_result_write(res, directory)` |
 
 `uf_version` and `uf_last_error` return strings owned by the library: do not free them. A Branched system is the same file with `"topology": "branched"`, so the C API has no calls of its own for it: `uf_system_load_*` takes either form, and `uf_result_summary_json` gains `graph` ([Branched systems](branches.md)).
@@ -94,7 +94,7 @@ with the base in `transform` mode and with 0 otherwise, so that writing nothing 
 output is the amount added.
 
 `uf_model_ctx` carries `n`, `base_re`, `base_im` (k for an index, dk for a plasma index, NULL otherwise), `n_vars`, `names`, `values`,
-`lengths`, `category` (`UF_MODEL_CATEGORY_INDEX` 1, `_ATTENUATION` 2, `_N2` 3, `_FIELD` 4, `_DELAYED_RESPONSE` 5, `_SIGNAL` 6, `_IONIZATION_RATE` 7; `_RECOMBINATION` 8 and `_AVALANCHE` 9 name the density-dependent plasma rates, which take expressions only, so no callback receives them; `_PLASMA_INDEX` 10, the plasma index dn with dk in `out_im` when registered with `UF_MODEL_COMPLEX`, `base_im` = dk before the rule),
+`lengths`, `category` (`UF_MODEL_CATEGORY_INDEX` 1, `_ATTENUATION` 2, `_N2` 3, `_FIELD` 4, `_DELAYED_RESPONSE` 5, `_SIGNAL` 6, `_IONIZATION_RATE` 7; `_RECOMBINATION` 8 and `_AVALANCHE` 9 name the density-dependent plasma rates, which take expressions only, so no callback receives them; `_PLASMA_INDEX` 10, the plasma index dn with dk in `out_im` when registered with `UF_MODEL_COMPLEX`, `base_im` = dk before the rule; `_POPULATION` 12 names a population, whose callback is the history callback below, not a model function),
 `element_id` ("" for a material property), `layer` (-1: not in a coating layer), `pass` (0), `params_json`, `mode`
 (`UF_MODEL_MODE_REPLACE` 0, `_ADD` 1, `_TRANSFORM` 2) and `flags`. The variables come as a list in a fixed order per
 category: `omega`, `lambda`, `lambda_um`, `lambda_nm`, `nu` (index, attenuation); `omega0`, `lambda0` (n2, length 1);
@@ -103,6 +103,30 @@ category: `omega`, `lambda`, `lambda_um`, `lambda_nm`, `nu` (index, attenuation)
 (a plasma channel's [ionisation rate](ionization.md#user-ionisation-rate), category 7, base = the built-in rate in 1/s). New
 variables and fields are only ever appended. Names after the variables that start with `signal:` are the run's signals,
 each at t = 0 (length 1). The function may be called from several threads at once: it must be reentrant.
+
+`uf_register_population_callback(run, name, fn, user)` registers a population history callback
+(`int fn(void* user, const uf_population_ctx* ctx)`), referenced from a population rule as
+`{"kind": "callback", "name": "name", "states": {...}}` ([User populations](ionization.md#user-populations)). It is called
+once per evaluation (one point, one propagation step) and returns whole histories. `uf_population_ctx` carries `n`;
+`n_vars`, `names`, `values`, `lengths` (the drive in this order: `I`, `I_inst` (W/m²), `E` (V/m, NaN unless
+carrier-resolved), `F` (J/m²), `t`, `t_lab` (s), `omega0`, `k0`, `n0`, `x`, `y`, `z`, numbers with length 1; with
+`"couplesTo": "plasma"` first `rho`, `G_ion`, `G_aval`; then the signals as `signal:<name>`); `n_states`, `state_names`,
+`initial_m3`; the outputs `states` (`n_states` arrays of `n`, filled with the initial densities), `dn`, `dk`
+(dimensionless, at the carrier), `absorbed` and `emitted` (W/m³), all filled with 0; `element_id`, `params_json` and
+`pass`. Return 0; any other value stops the run. The function must be reentrant; the element is not cached.
+
+```c
+static int decay(void* user, const uf_population_ctx* c) {
+    const double* t = NULL;
+    for (int k = 0; k < c->n_vars; k++) if (strcmp(c->names[k], "t") == 0) t = c->values[k];
+    for (int i = 0; i < c->n; i++) {
+        c->states[0][i] = c->initial_m3[0] * exp(-(t[i] - t[0]) / 1e-12);
+        c->dn[i] = 1e-30 * c->states[0][i];
+    }
+    return 0;
+}
+uf_register_population_callback(run, "decay", decay, NULL);
+```
 
 The phase-matching calculator is a plain function: `uf_crystal_phase_match(const char* request_json, char** result_json)`
 (free the result with `uf_free`); request and result as in [Crystals](crystals.md#phase-matching-calculator). `uf_pulse_calc(request_json, &result_json)` is the same for the [pulse calculator](pulse-calculator.md) (`op`: `shapes`, `limit`, `analyze`, `measure`).

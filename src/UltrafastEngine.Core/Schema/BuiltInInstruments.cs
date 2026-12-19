@@ -346,6 +346,25 @@ namespace UltrafastEngine.Schema
             add(new ComponentSpec("model:plasmaIndex", "callback", "dn (and dk with the complex flag) from a registered model function (category plasmaIndex); also \"@name\". The element runs on the CPU and is not cached.").DocAt(PI).Open()
                 .Str("name", "Registered model function name", null, true));
             add(new ComponentSpec("model:plasmaIndex", "drude", "The built-in Drude index and inverse-bremsstrahlung absorption at the carrier (-rho / (2 n0 rho_c (1 + 1/(omega0 tau_c)^2)) (1 - i/(omega0 tau_c))).").DocAt(PI));
+            // populations (Physics/UserPopulation.cs): override property population
+            const string PO = "reference/ionization.md#user-populations";
+            const string POV = "the state names, rho, G_ion and G_aval (1/m^3, 1/(m^3 s); with couplesTo plasma), I, I_inst (W/m^2), E (V/m, carrier-resolved only), F (J/m^2, running fluence), t, t_lab (s), omega0 (rad/s), k0 (1/m), n0, x, y, z (m), signals and the entries of params";
+            add(new ComponentSpec("model:population", "rateEquations", "User rate equations with named states (densities, 1/m^3) in a bulk element, integrated with classical RK4 from initialM3 at the start of the time window at every pass; expressions in " + POV + ". The kind may be left out when \"states\" is given. The element runs on the CPU.").DocAt(PO)
+                .Free("states", ParamType.Object, "The states: {\"NAME\": {\"initialM3\": 0, \"energyJ\": \"...\"}} (initial density 1/m^3; energy per particle J, a constant expression in omega0, k0, n0 and params, for the stored energy of the ledger) or {\"NAME\": number}")
+                .Free("rates", ParamType.Object, "dN/dt of each state (1/(m^3 s)) as expressions; with couplesTo plasma the key \"rho\" adds to the electron density's rate")
+                .Enum("couplesTo", new[] { "plasma" }, "Integrate the states with the element's photo-ionisation density (rho, G_ion, G_aval readable; rates.rho writes; the plasma then runs rk4; the plasmaIndex hook reads the states)")
+                .Str("index", "dn (dimensionless) at the carrier, an expression")
+                .Str("indexIm", "dk (dimensionless, positive = absorption) at the carrier, an expression")
+                .Str("absorbedPower", "Power taken from the field (W/m^3), an expression; applied as dk = P / (2 k0 I)")
+                .Free("emission", ParamType.Object, "Re-emitted (fluorescence) power, booked only: {\"STATE\": {\"rate\": \"photons 1/(m^3 s)\", \"photonEnergyJ\": \"J\"}}")
+                .Str("label", "Name of the population in the energy ledger (\"population LABEL: absorbed\") and the record's values", "the state names joined with +")
+                .Free("params", ParamType.Object, "Named numbers the expressions read"));
+            add(new ComponentSpec("model:population", "callback", "A population history callback (C#: ModelRegistry.RegisterPopulationFunction; Python: Run.population; C: uf_register_population_callback): one call per evaluation gets the drive arrays and writes the whole histories (states, dn, dk, absorbed and emitted power). The element runs on the CPU and is not cached.").DocAt(PO)
+                .Str("name", "Registered history callback name", null, true)
+                .Free("states", ParamType.Object, "The states, as for rateEquations (names, initialM3, energyJ)")
+                .Enum("couplesTo", new[] { "plasma" }, "Give the callback rho, G_ion and G_aval of the element's photo-ionisation (read only)")
+                .Str("label", "Name of the population in the energy ledger", "the callback name")
+                .Free("params", ParamType.Object, "Named numbers passed to the callback"));
             const string TR = "reference/models.md#the-time-domain-response";
             const string MEM = "How long (s) the index change lasts after the light that drives it; the auto grid makes the window hold it (needed when the response convolves the intensity on the periodic window)";
             add(new ComponentSpec("model:timeResponse", "expression", "Delta n(t) = expr + i exprIm from expressions in t, I, F (running fluence), ... and the entries of params, added to the Kerr response or replacing it.").DocAt(TR).Open()

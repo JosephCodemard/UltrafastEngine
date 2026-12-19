@@ -77,7 +77,8 @@ namespace UltrafastEngine.Models
             string kind = o.GetString("kind");
             if (string.IsNullOrEmpty(kind))
             {
-                if (o.Has("expr") || o.Has("exprIm")) kind = "expression";
+                if (o.Has("states")) kind = "rateEquations";   // a population (Physics/UserPopulation.cs)
+                else if (o.Has("expr") || o.Has("exprIm")) kind = "expression";
                 else if (o.Has("callback")) { kind = "callback"; o.Set("name", o.GetString("callback")); }
                 else if (o.Has("value")) kind = "constant";
                 else throw new JsonException(origin + ": model object needs a \"kind\" (or \"expr\" / \"callback\" / \"value\").");
@@ -239,7 +240,7 @@ namespace UltrafastEngine.Models
         /// position-dependent fields of an element.</summary>
         private static readonly string[] AllModes = { "index", "attenuation", "extinction", "n2", "indexProfile", "absorptionProfile", "n2Scale", "dopingProfile", "ionizationRate", "recombination", "trapping", "avalanche", "plasmaIndex" };
         /// <summary>Properties that take replace and add: an added time response, filter or Raman (delayed) response.</summary>
-        private static readonly string[] ReplaceAdd = { "timeResponse", "filter", "raman" };
+        private static readonly string[] ReplaceAdd = { "timeResponse", "filter", "raman", "population" };
 
         /// <summary>The modes a property takes: index, attenuation, n2, the fields (indexProfile, absorptionProfile, n2Scale,
         /// dopingProfile) and every overridable number (<see cref="OverridableProperties"/>) take replace, add and transform;
@@ -263,7 +264,7 @@ namespace UltrafastEngine.Models
             if (Array.IndexOf(ok, Mode) >= 0) return;
             if (ok.Length == 1 && !IsKnownProperty(Property))
                 throw new ModelException("Override " + Target + " / " + Property + " (" + Origin + "): mode \"" + ModeName(Mode) + "\" needs a property that takes it, and \"" + Property
-                    + "\" is not one. Properties with add / transform: index, attenuation, extinction, n2, indexProfile, absorptionProfile, n2Scale, dopingProfile, ionizationRate, recombination (trapping), avalanche, plasmaIndex, raman (add), timeResponse (add), filter (add) and the numbers "
+                    + "\" is not one. Properties with add / transform: index, attenuation, extinction, n2, indexProfile, absorptionProfile, n2Scale, dopingProfile, ionizationRate, recombination (trapping), avalanche, plasmaIndex, raman (add), timeResponse (add), filter (add), population (add) and the numbers "
                     + string.Join(", ", OverridableProperties.All.Select(p => p.Name).Distinct()) + ".");
             throw new ModelException("Override " + Target + " / " + Property + " (" + Origin + "): mode \"" + ModeName(Mode) + "\" is not supported for "
                 + Property + ". Supported modes: " + string.Join(", ", ok.Select(ModeName)) + ".");
@@ -306,6 +307,8 @@ namespace UltrafastEngine.Models
                 if (!r.IsLayerRule) throw new JsonException(origin + ": \"slices\" belongs to a layer rule; give \"layer\" too.");
                 r.Slices = (int)sl;
             }
+            if (r.IsLayerRule && string.Equals(r.Property, "population", StringComparison.OrdinalIgnoreCase))
+                throw new JsonException(origin + ": a population acts in bulk elements (the 1-D and spatial models); coating layers do not take populations in this version (a nonlinear coating's carriers have the built-in rates only). Remove \"layer\" and target the bulk element.");
             bool ion = string.Equals(r.Property, "ionizationRate", StringComparison.OrdinalIgnoreCase);
             if (o.Has("channel"))
             {

@@ -665,6 +665,7 @@ namespace UltrafastEngine.Transverse
             }
             if (Properties != null && Properties.Any) ctx.Note("position-dependent properties: " + Properties.Describe());
             var stats = new StepStatistics();
+            if (Medium != null) Physics.PopulationResponse.ResetAll(Medium);   // the population states and their ledger start afresh at every pass
             var outS = LengthM > 0 ? Steppers.Propagate(prob, state, ctx.Run.Run.Stepper, stats, ctx.Progress) : state;
             Complex[] outK = outS, outKy = null;
             if (vector) { outK = new Complex[block]; outKy = new Complex[block]; Array.Copy(outS, 0, outK, 0, block); Array.Copy(outS, block, outKy, 0, block); basis.ToSpace(outKy, n); }
@@ -721,7 +722,11 @@ namespace UltrafastEngine.Transverse
             }
             bool absorbs = Bg(ctx).Any(b => b.Mechanism == "absorption") || (Medium?.ResponsesMayAbsorb ?? false) || Properties?.Absorption != null;
             if (boundary && !absorbs) ctx.Record.Values["boundaryEnergyFraction"] = Math.Max(0, e0 - e1) / Math.Max(1e-300, e0);   // the absorber took it: that is the energy that reached the edge
-            ctx.Energy(boundary && !absorbs ? "grid boundary" : absorbs ? "absorption" : (Medium != null && Medium.IsActive ? Medium.EnergyMechanism(false) : "numerical"), e0 - e1);
+            double spLost = e0 - e1;
+            if (Medium != null && Physics.PopulationResponse.In(Medium).Count > 0)
+                spLost = Physics.PopulationResponse.Book(Medium, spLost, LengthM, boundary || Bg(ctx).Any(b => b.Mechanism == "absorption") || Properties?.Absorption != null || Physics.PopulationResponse.OthersTakeEnergy(Medium),
+                    ctx.Energy, ctx.Record.Values, ctx.Record.Notes);
+            ctx.Energy(boundary && !absorbs ? "grid boundary" : absorbs ? "absorption" : (Medium != null && Medium.IsActive ? Medium.EnergyMechanism(false) : "numerical"), spLost);
             return q;
         }
 

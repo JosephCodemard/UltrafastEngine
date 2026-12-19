@@ -498,6 +498,8 @@ namespace UltrafastEngine.Engine
                     c.Out.Warnings.Add("Element '" + ce.Id + "': carrier-resolved propagation is scalar (x); the y component is propagated linearly only.");
             }
 
+            foreach (var r in c.Ov.Rules.Where(r => !c.Used.Contains(r) && string.Equals(r.Property, "population", StringComparison.OrdinalIgnoreCase)))
+                throw new ModelException("Override " + r.Target + " / population (" + r.Origin + ") matched no bulk element: a population acts in bulk elements (plates, windows, rods, gaps; the 1-D and spatial models); mirrors, coatings, crystals, fibres and gain media do not take populations in this version. Target a bulk element.");
             foreach (var r in c.Ov.Rules)
                 if (!c.Used.Contains(r) && !r.Target.StartsWith("material:", StringComparison.OrdinalIgnoreCase))
                     c.Out.Warnings.Add("Override " + r.Target + " / " + r.Property + " (" + r.Origin + ") matched nothing.");
@@ -872,6 +874,7 @@ namespace UltrafastEngine.Engine
         /// provenance; notes say that the user map acts at the carrier only and that the CPU runs the element.</summary>
         private static void ApplyPlasmaIndexRules(Ctx c, SystemElement e, Material m, PlasmaResponse pr, CompiledElement ce)
         {
+            var states = pr.Populations.SelectMany(p => p.Model.StateNames).ToList();
             const string prop = "plasmaIndex";
             var mine = c.Ov.Rules.Where(r => !r.IsLayerRule && string.Equals(r.Property, prop, StringComparison.OrdinalIgnoreCase)
                 && (r.Matches("element", e.Id, e.Type) || r.Matches("material", m.Name, null) || r.Matches("global", null, null))).ToList();
@@ -893,7 +896,7 @@ namespace UltrafastEngine.Engine
             var hooks = pr.IndexHooks ?? (pr.IndexHooks = new PlasmaIndexHooks());
             foreach (var r in ordered)
             {
-                var rule = PlasmaIndexRule.Create(r, c.Reg, Fingerprint);
+                var rule = PlasmaIndexRule.Create(r, c.Reg, Fingerprint, states);
                 hooks.Rules.Add(rule);
                 WarnModifier(c, r, "element " + e.Id, rule.Description);
             }
@@ -905,6 +908,39 @@ namespace UltrafastEngine.Engine
                 ce.Notes.Add(prop + ": the replace rule removes the inverse-bremsstrahlung absorption that pays for the avalanche electrons; the absorption (dk) of the user map books the field's loss");
             ce.Notes.Add(prop + ": " + hooks.DeviceReason);
             if (hooks.ReadsSignals != null && pr.Signals == null) pr.Signals = hooks.ReadsSignals;
+        }
+
+        /// <summary>The rules on property "population" that address element <paramref name="e"/> (by id or type), its material or global, as user
+        /// populations (Physics/UserPopulation.cs) in the order of their source and position. Each rule warns once ("User override active") and is
+        /// recorded in the provenance; notes say that the states run with RK4 on the CPU and reset at every pass. State names and labels must be
+        /// unique within the element.</summary>
+        private static List<PopulationResponse> CollectPopulations(Ctx c, SystemElement e, Material m, CompiledElement ce)
+        {
+            const string prop = "population";
+            var mine = c.Ov.Rules.Where(r => !r.IsLayerRule && string.Equals(r.Property, prop, StringComparison.OrdinalIgnoreCase)
+                && (r.Matches("element", e.Id, e.Type) || r.Matches("material", m.Name, null) || r.Matches("global", null, null))).OrderBy(r => r.Source).ThenBy(r => r.Order).ToList();
+            var list = new List<PopulationResponse>();
+            if (mine.Count == 0) return list;
+            string Fingerprint(string name)
+            {
+                var spec = (c.Run.Signals ?? new List<SignalSpec>()).LastOrDefault(x => x.Name == name) ?? c.Sys.Signals.LastOrDefault(x => x.Name == name);
+                return spec != null ? spec.Fingerprint() : name;
+            }
+            var stateNames = new HashSet<string>(StringComparer.Ordinal); var labels = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var r in mine)
+            {
+                var model = PopulationModel.Create(r, c.Reg, Fingerprint);
+                if (!labels.Add(model.Label)) throw new ModelException(model.Origin + ": element " + e.Id + " already has a population labelled \"" + model.Label + "\"; give each population its own \"label\".");
+                foreach (var sn in model.StateNames)
+                    if (!stateNames.Add(sn)) throw new ModelException(model.Origin + ": state \"" + sn + "\" is already a state of another population of element " + e.Id + "; state names must be unique within an element.");
+                var resp = new PopulationResponse(model, m.IndexAt(c.Omega0));
+                list.Add(resp);
+                WarnModifier(c, r, "element " + e.Id, model.Description);
+                c.Out.Provenance.Record("element:" + e.Id, prop, model.Description, r.Source, r.Origin);
+                ce.Notes.Add(prop + " " + model.Label + ": " + (model.IsCallback ? "the history callback computes the states (one call per evaluation; the element is not cached)" : "the states are integrated with classical RK4 (sub-steps with rate x step <= "
+                    + RateSystem.MaxRateStep.ToString(CultureInfo.InvariantCulture) + ", the intensity interpolated linearly between samples)") + " from initialM3 at the start of the time window at every pass; " + resp.DeviceReason);
+            }
+            return list;
         }
 
         /// <summary>The engine's own value of a plasma input of a material (for add / transform on "ionization.KEY"): the material's data
@@ -1780,6 +1816,17 @@ namespace UltrafastEngine.Engine
             var ionOv = Find(c, e, "ionization");
             JsonValue ionV = ionOv != null ? ionOv.RawValue : e.Json.Has("ionization") ? e.Json["ionization"] : c.Run.Physics.Ionization;
             bool ionOn = ionV != null && !ionV.IsNull && (ionV.Kind == JsonKind.Object || (ionV.Kind == JsonKind.Bool && ionV.AsBool()));
+            // user populations (override property population): coupled ones run with the plasma, the others as responses of their own
+            var populations = c.Run.Physics.Nonlinear ? CollectPopulations(c, e, m, ce) : new List<PopulationResponse>();
+            if (!c.Run.Physics.Nonlinear)
+                foreach (var r in c.Ov.Rules.Where(r => !r.IsLayerRule && string.Equals(r.Property, "population", StringComparison.OrdinalIgnoreCase) && (r.Matches("element", e.Id, e.Type) || r.Matches("material", m.Name, null) || r.Matches("global", null, null))))
+                {
+                    c.Used.Add(r);
+                    c.Out.Warnings.Add("Override " + r.Target + " / population (" + r.Origin + ") on element " + e.Id + ": physics.nonlinear is false, so the population is not applied (it acts in the nonlinear segment).");
+                }
+            var coupledPops = populations.Where(p => p.Model.CouplesToPlasma).ToList();
+            if (coupledPops.Count > 0 && !(ionOn && c.Run.Physics.Nonlinear))
+                throw new ModelException(coupledPops[0].Model.Origin + ": \"couplesTo\": \"plasma\" needs photo-ionisation on element " + e.Id + " (\"ionization\" on the element, an override, or physics.ionization); it has none. Switch it on, or remove couplesTo.");
             if (ionOn && c.Run.Physics.Nonlinear)
             {
                 // the numbers of the object can be overridden one by one (rules on "ionization.sigmaK", "ionization.bandGapEv", ...)
@@ -1787,6 +1834,15 @@ namespace UltrafastEngine.Engine
                 var pr = PlasmaResponse.For(m, c.Omega0, ionObj, out _);
                 ApplyIonizationRateRules(c, e, m, pr, ce);
                 ApplyStateRateRules(c, e, m, pr, ce);
+                if (coupledPops.Count > 0)
+                {
+                    pr.Populations.AddRange(coupledPops);
+                    if (pr.Integrator != RateIntegrator.Rk4)
+                    {
+                        pr.Integrator = RateIntegrator.Rk4;
+                        ce.Notes.Add("population " + string.Join(", ", coupledPops.Select(p => p.Model.Label)) + " is coupled to the plasma: the plasma is integrated with rk4 together with the states (ionization.integrator was euler)");
+                    }
+                }
                 ApplyPlasmaIndexRules(c, e, m, pr, ce);
                 med.ExtraResponses.Add(pr);
                 if (pr.Integrator == RateIntegrator.Rk4)
@@ -1794,6 +1850,7 @@ namespace UltrafastEngine.Engine
                 c.Out.Provenance.Record("element:" + e.Id, "ionization", pr.Description, ionOv?.Source ?? ModelSource.SystemData, ionOv?.Origin ?? (e.Json.Has("ionization") ? "system file" : "run spec physics.ionization"));
                 ReportIonizationCatalogue(c, e, m, ionObj);
             }
+            foreach (var p in populations.Where(p => !p.Model.CouplesToPlasma)) med.ExtraResponses.Add(p);
 
             bool wantNl = c.Run.Physics.Nonlinear && Bool(c, e, "nonlinear", !isGap) && med.IsActive && ce.LengthM > 0; // gaps are linear unless asked
             // a time-varying index needs a segment: added to the element's responses (after a replace-mode timeResponse rule, which it

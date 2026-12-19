@@ -61,6 +61,24 @@ namespace UltrafastEngine.Native
         public int Mode, Flags;
     }
 
+    /// <summary>Layout-compatible with uf_population_ctx in include/ultrafast.h (fields are only ever appended).</summary>
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct UfPopulationCtx
+    {
+        public int N;
+        public int NVars;
+        public byte** Names;
+        public double** Values;
+        public int* Lengths;
+        public int NStates;
+        public byte** StateNames;
+        public double* InitialM3;
+        public double** States;
+        public double* Dn, Dk, Absorbed, Emitted;
+        public byte* ElementId, ParamsJson;
+        public int Pass;
+    }
+
     internal sealed class CallbackException : Exception
     {
         public CallbackException(string m) : base(m) { }
@@ -369,6 +387,57 @@ namespace UltrafastEngine.Native
                 return Ok();
             }
             catch (Exception ex) { return Fail(ex); }
+        }
+
+        /// <summary>uf_register_population_callback: a population history callback (Physics/UserPopulation.cs), one call per evaluation.</summary>
+        [UnmanagedCallersOnly(EntryPoint = "uf_register_population_callback", CallConvs = new[] { typeof(CallConvCdecl) })]
+        public static int RegisterPopulationCallback(IntPtr run, byte* name, IntPtr fn, IntPtr user)
+        {
+            try
+            {
+                var r = Get<NativeRun>(run); string n = Str(name);
+                if (fn == IntPtr.Zero || string.IsNullOrEmpty(n)) throw new ArgumentException("name and fn are required");
+                var f = (delegate* unmanaged[Cdecl]<IntPtr, UfPopulationCtx*, int>)fn;
+                r.Registry.RegisterPopulationFunction(n, call => InvokePopulation(f, user, n, call));
+                return Ok();
+            }
+            catch (Exception ex) { return Fail(ex); }
+        }
+
+        private static void InvokePopulation(delegate* unmanaged[Cdecl]<IntPtr, UfPopulationCtx*, int> f, IntPtr user, string name, Physics.PopulationCall call)
+        {
+            var varNames = call.VariableOrder.Where(call.Vars.ContainsKey).ToArray();
+            var names = varNames.Concat(call.Signals.Keys.Select(k => "signal:" + k)).ToArray();
+            var arrays = varNames.Select(k => call.Vars[k]).Concat(call.Signals.Values).ToArray();
+            int nv = names.Length, ns = call.StateNames.Length;
+            var handles = new List<GCHandle>();
+            IntPtr Pin(object o) { var h = GCHandle.Alloc(o, GCHandleType.Pinned); handles.Add(h); return h.AddrOfPinnedObject(); }
+            try
+            {
+                var namePtrs = names.Select(x => Pin(Encoding.UTF8.GetBytes(x + "\0"))).ToArray();
+                var valuePtrs = arrays.Select(a => Pin(a)).ToArray();
+                var lengths = arrays.Select(a => a.Length).ToArray();
+                var stateNamePtrs = call.StateNames.Select(x => Pin(Encoding.UTF8.GetBytes(x + "\0"))).ToArray();
+                var statePtrs = call.States.Select(a => Pin(a)).ToArray();
+                var id = Encoding.UTF8.GetBytes((call.ElementId ?? "") + "\0");
+                var pj = Encoding.UTF8.GetBytes((call.ParamsJson ?? "{}") + "\0");
+                fixed (IntPtr* pn = namePtrs, pv = valuePtrs, psn = stateNamePtrs, pst = statePtrs)
+                fixed (int* pl = lengths)
+                fixed (double* pi0 = call.InitialM3, pdn = call.Dn, pdk = call.Dk, pab = call.AbsorbedWPerM3, pem = call.EmittedWPerM3)
+                fixed (byte* pid = id, ppj = pj)
+                {
+                    var c = new UfPopulationCtx
+                    {
+                        N = call.N, NVars = nv, Names = (byte**)pn, Values = (double**)pv, Lengths = pl, NStates = ns, StateNames = (byte**)psn, InitialM3 = pi0,
+                        States = (double**)pst, Dn = pdn, Dk = pdk, Absorbed = pab, Emitted = pem, ElementId = pid, ParamsJson = ppj, Pass = call.Pass
+                    };
+                    Check(f(user, &c), name);
+                }
+            }
+            finally
+            {
+                foreach (var h in handles) if (h.IsAllocated) h.Free();
+            }
         }
 
         private static void InvokeModel(delegate* unmanaged[Cdecl]<IntPtr, UfModelCtx*, double*, double*, int> f, IntPtr user, int flags, string name, ModelCall call)

@@ -307,3 +307,43 @@ def test_model_function_sees_the_pass_and_the_times():
                       overrides=[b.override("material:FusedSilica", "index", "V", mode="add")])
     g = output_field(uf.run(sys3, spec))
     assert np.max(np.abs(f - g)) <= 1e-12 * np.max(np.abs(f))
+
+
+def test_population_ctx_mirror_matches_the_header():
+    """``_native.PopulationCtx`` has the fields of ``uf_population_ctx`` in ultrafast.h, in order (``pass`` is ``pass_``)."""
+    import re as _re
+    h = (REPO / "src" / "UltrafastEngine.Native" / "include" / "ultrafast.h").read_text()
+    body = _re.search(r"typedef struct uf_population_ctx \{(.*?)\} uf_population_ctx;", h, _re.S).group(1)
+    fields = []
+    for line in body.splitlines():
+        line = line.split("/*")[0].strip().rstrip(";")
+        if line:
+            fields.append(line.split()[-1].lstrip("*"))
+    assert fields == [("pass" if f == "pass_" else f) for f, _ in N.PopulationCtx._fields_]
+    assert "uf_register_population_callback" in N.SIGNATURES and "uf_register_population_callback" in N.EXPORTS
+    assert N.MODEL_CATEGORIES[12] == "population"
+
+
+def test_population_history_callback_equals_the_expressions():
+    """A decaying state X (dX/dt = -X/tau from X0) with dn = a X: the expressions (RK4) and a Python history callback that returns the
+    closed form X0 exp(-(t - t0)/tau) give the same field (docs/reference/ionization.md#user-populations)."""
+    x0, tau, a = 1e24, 1e-12, 1.6e-30
+    expr = {"states": {"X": {"initialM3": x0}}, "rates": {"X": "-X/tau"}, "index": "a*X", "params": {"tau": tau, "a": a}, "label": "x"}
+    sys0 = system(0.0)
+    ref = uf.run(sys0, spec(overrides=[b.override("element:nl", "population", expr, mode="add")]))
+    calls = []
+
+    def pop(t, initial_m3, params):
+        calls.append(len(t))
+        x = initial_m3["X"] * np.exp(-(t - t[0]) / params["tau"])
+        return {"states": {"X": x}, "dn": params["a"] * x}
+
+    run = uf.Run(sys0, spec(overrides=[b.override("element:nl", "population", {"kind": "callback", "name": "pop", "states": {"X": x0},
+                                                                               "params": {"tau": tau, "a": a}, "label": "x"}, mode="add")]))
+    run.population("pop", pop)
+    res = run.execute()
+    assert calls and calls[0] == 2048
+    a1, a2 = output_field(ref), output_field(res)
+    plain = output_field(uf.run(system(0.0), spec()))
+    assert np.max(np.abs(a1 - plain)) / np.max(np.abs(plain)) > 1e-3     # the population changes the field
+    assert np.max(np.abs(a1 - a2)) / np.max(np.abs(a1)) < 1e-9

@@ -14,15 +14,16 @@
 // / (2 k0 I)) stays as it is: it is not a Drude term. In carrier-resolved mode the value is an instantaneous index.
 //
 //   sealed class PlasmaIndexRule        one rule: Mode, Description, Origin, CallsUserCode, ReadsSignals
-//     static PlasmaIndexRule Create(OverrideRule r, ModelRegistry reg, Func<string, string> signalFingerprint)
-//     static string[] Variables(OverrideMode m)   rho, rho_c, n0, omega0, lambda0, tau_c, nu, I, t, t_lab (+ base, baseIm in add / transform)
+//     static PlasmaIndexRule Create(OverrideRule r, ModelRegistry reg, Func<string, string> signalFingerprint, IReadOnlyList<string> states = null)
+//     static string[] Variables(OverrideMode m, states)   rho, rho_c, n0, omega0, lambda0, tau_c, nu, I, t, t_lab, the coupled states (+ base, baseIm)
 //   sealed class PlasmaIndexHooks       the rules of one plasma in the order they apply (the winning replace rule first): Rules, ReplacesBuiltIn,
 //                                       Description, ReadsSignals, DeviceReason
 //     void Apply(ResponseContext ctx, double n0, double[] rho, double[] builtRe, double[] builtIm, double[] userRe, double[] userIm, ...)
 //
 // Variables (units): rho (1/m^3, the free-electron density at each sample), rho_c (1/m^3, the critical density eps0 m* omega0^2 / e^2),
 // n0 (index at the carrier), omega0 (rad/s), lambda0 (m), tau_c (s, collision time), nu = 1/tau_c (1/s), I (W/m^2, cycle-averaged), t, t_lab
-// (s); base (dn) and baseIm (dk) in add and transform mode; signals and params. Population state names join with the population hook.
+// (s); base (dn) and baseIm (dk) in add and transform mode; signals and params; the states of the populations coupled to the plasma
+// (Physics/UserPopulation.cs, "couplesTo": "plasma") by name, after t_lab (1/m^3 or the state's own unit).
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -61,19 +62,20 @@ namespace UltrafastEngine.Physics
         }
 
         /// <summary>The variables of an expression in mode <paramref name="m"/> (base and baseIm only in add and transform mode).</summary>
-        public static string[] Variables(OverrideMode m)
+        public static string[] Variables(OverrideMode m, IReadOnlyList<string> states = null)
         {
             var v = ModelCall.VariableNames(ModelCategory.PlasmaIndex).ToList();
+            if (states != null) v.AddRange(states);
             if (m != OverrideMode.Replace) { v.Add("base"); v.Add("baseIm"); }
             return v.ToArray();
         }
 
         /// <summary>The rule <paramref name="r"/>: an expression (expr = dn, exprIm = dk), a model function or the built-in kind drude. A constant,
         /// a table or another kind is an error naming the forms; an unknown variable is an error listing the variables.</summary>
-        public static PlasmaIndexRule Create(OverrideRule r, ModelRegistry reg, Func<string, string> signalFingerprint)
+        public static PlasmaIndexRule Create(OverrideRule r, ModelRegistry reg, Func<string, string> signalFingerprint, IReadOnlyList<string> states = null)
         {
             string origin = r.Origin + " (plasmaIndex)";
-            string vars = string.Join(", ", Variables(r.Mode));
+            string vars = string.Join(", ", Variables(r.Mode, states)) + " (the states of a population join them with \"couplesTo\": \"plasma\")";
             var spec = r.Model ?? throw new ModelException(origin + ": a plasma index needs a model: an expression (\"expr\" = dn, \"exprIm\" = dk, dimensionless) in " + vars + ", \"@function\" or {\"kind\": \"drude\"}.");
             string modeName = OverrideRule.ModeName(r.Mode);
             var p0 = spec.Params();
@@ -87,7 +89,7 @@ namespace UltrafastEngine.Physics
                         CompiledExpression Comp(string t)
                         {
                             if (t == null) return null;
-                            try { return CompiledExpression.Compile(t, Variables(r.Mode), p0, signals); }
+                            try { return CompiledExpression.Compile(t, Variables(r.Mode, states), p0, signals); }
                             catch (ModelException e) { throw new ModelException(origin + ": " + e.Message + " Variables of a plasma index: " + vars + ".", e); }
                             catch (Exception e) { throw new ModelException(origin + ": " + e.Message + " Variables of a plasma index: " + vars + ".", e); }
                         }
@@ -173,7 +175,7 @@ namespace UltrafastEngine.Physics
         /// <paramref name="builtIm"/> get the built-in Drude part that keeps its spectral factor (all 0 when a replace rule removes it), and
         /// <paramref name="userRe"/> / <paramref name="userIm"/> the user part at the carrier (the value after the rules minus the built-in part).
         /// <paramref name="drude"/> is 1 / (2 n0 rho_c (1 + 1/(omega0 tau_c)^2)), <paramref name="wt"/> = omega0 tau_c. Reentrant.</summary>
-        internal void Apply(ResponseContext ctx, PlasmaResponse p, double n0, double drude, double wt, double[] rho, double[] builtRe, double[] builtIm, double[] userRe, double[] userIm)
+        internal void Apply(ResponseContext ctx, PlasmaResponse p, double n0, double drude, double wt, double[] rho, double[] builtRe, double[] builtIm, double[] userRe, double[] userIm, PopulationHistory[] pops = null)
         {
             int n = ctx.N; double w0 = ctx.Omega0, c = PhysicalConstants.SpeedOfLightMPerS;
             var dRe = new double[n]; var dIm = new double[n];
@@ -190,6 +192,10 @@ namespace UltrafastEngine.Physics
                 { "lambda0", new[] { 2 * Math.PI * c / w0 } }, { "tau_c", new[] { p.CollisionTimeS } }, { "nu", new[] { 1 / p.CollisionTimeS } },
                 { "I", (double[])ctx.Intensity.Clone() }, { "t", (double[])t.Clone() }, { "t_lab", (double[])tl.Clone() },
             };
+            // the states of the coupled populations, by name (after t_lab)
+            if (pops != null)
+                for (int k = 0; k < pops.Length && k < p.Populations.Count; k++)
+                    for (int q = 0; q < p.Populations[k].Model.StateNames.Length; q++) bind[p.Populations[k].Model.StateNames[q]] = (double[])pops[k].States[q].Clone();
             foreach (var r in Rules) r.Apply(ctx, bind, n, dRe, dIm, re, im);
             for (int i = 0; i < n; i++)
             {

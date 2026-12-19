@@ -100,7 +100,7 @@ namespace UltrafastEngine.Physics
                     }
                 case "callback":
                     throw new ModelException(origin + ": a " + name + " rate depends on the electron density, so it is evaluated at every time sample inside the rate equations, where a call into a model function (Python, C) per sample is unusable; model functions are not taken here. Write the rate as an expression in "
-                        + vars + ", or give the whole density history from a model function with a population and its history callback.");
+                        + vars + ", or move the state-dependent part into a population (property population, docs/reference/ionization.md#user-populations): its rate equations run as expressions inside the time loop, and its history callback ({\"kind\": \"callback\"}, one call per evaluation with the whole drive) computes state histories in user code.");
                 case "linearquadratic":
                     {
                         if (kind != StateRateKind.Recombination) break;

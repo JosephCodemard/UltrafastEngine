@@ -393,7 +393,8 @@ respect `minStepM`, `maxStepM` and `maxSteps`.
   `physics.fieldMode` `"carrier"`) for a change on the optical-cycle scale; the run warns in both cases. The change is added to
   any `timeResponse` of the element: a modulation written both as an index rule and as a `timeResponse` acts twice.
 * **Index changes made from a state.** An index change made from a state such as the
-  electron density (the Drude term, a user [plasma index](ionization.md#user-plasma-index)) acts at the carrier in the
+  electron density (the Drude term, a user [plasma index](ionization.md#user-plasma-index)) or the states of a user
+  [population](ionization.md#user-populations) acts at the carrier in the
   envelope model and as an instantaneous index in the carrier-resolved model. Both hold while the state varies slowly
   against an optical cycle; a density that changes within a cycle (tunnel ionisation at the field crests) is outside that
   form.

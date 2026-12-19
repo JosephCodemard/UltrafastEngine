@@ -2424,10 +2424,10 @@ One override (docs/reference/models.md#overrides).
 | key | type | unit | default | meaning |
 |---|---|---|---|---|
 | `target` | string |  |  | material:NAME, element:ID (trailing * wildcard), element:*, type:TYPE or global; a layer rule: element:ID, type:TYPE or coating:NAME **Required.** |
-| `property` | string |  |  | Property to change (lengthM, n2, index, beam, coating, timeResponse, filter, ionizationRate, recombination, avalanche, plasmaIndex, enabled, ...); a layer rule: index, extinction (k) or n2 **Required.** |
+| `property` | string |  |  | Property to change (lengthM, n2, index, beam, coating, timeResponse, filter, ionizationRate, recombination, avalanche, plasmaIndex, population, enabled, ...); a layer rule: index, extinction (k) or n2 **Required.** |
 | `value` | any |  |  | New value (numbers may carry a unit string: "2.2E-20 m^2/W") |
 | `model` | any |  |  | New model (an object with kind, an expression, or "@callback") |
-| `mode` | `"replace"` \| `"add"` \| `"transform"` |  | replace | replace (the model is the value); add (the model is added: an extra time response, filter or Raman response, or base + model for an index, attenuation, any number of an element, a nested key such as ionization.sigmaK, or a field profile); transform (an expression of base, the engine's own value: index, attenuation, every overridable number (docs/reference/models.md#overridable-properties), indexProfile, absorptionProfile, n2Scale, dopingProfile, ionizationRate, recombination (alias trapping), avalanche, plasmaIndex). Another mode on a property is an error that lists its modes |
+| `mode` | `"replace"` \| `"add"` \| `"transform"` |  | replace | replace (the model is the value); add (the model is added: an extra time response, filter or Raman response, or base + model for an index, attenuation, any number of an element, a nested key such as ionization.sigmaK, or a field profile; a population is always added); transform (an expression of base, the engine's own value: index, attenuation, every overridable number (docs/reference/models.md#overridable-properties), indexProfile, absorptionProfile, n2Scale, dopingProfile, ionizationRate, recombination (alias trapping), avalanche, plasmaIndex). Another mode on a property is an error that lists its modes |
 | `layer` | any |  |  | Makes the rule a layer rule on a stack or quarterWave coating (docs/reference/coatings.md#overriding-layers): the layer(s) to change, by layer name (or H / L / M of a quarterWave design), material name, catalogue alias or index from 0 at the incident side, or an array of them. A key that names no layer is an error listing the valid names (for an element or coating target) |
 | `face` | `"front"` \| `"back"` |  | every coating of the element | Layer rule: only the coating of this face of the element (faces.front / faces.back, coatingFront / coatingBack) |
 | `slices` | integer |  | 0 | Layer rule with a depth profile (an expression of z_layer): sublayers per layer, each with the profile at its centre; 0 = automatic (64 per quarter-wave of optical thickness at the carrier, 16 to 4096) |
@@ -3226,6 +3226,34 @@ The plasma index dn + i dk (dimensionless, at the carrier) from expressions in r
 |---|---|---|---|---|
 | `expr` | string |  |  | dn, the real index change (dimensionless) |
 | `exprIm` | string |  |  | dk, the imaginary part (dimensionless, positive = absorption) |
+
+### population / `callback`
+
+A population history callback (C#: ModelRegistry.RegisterPopulationFunction; Python: Run.population; C: uf_register_population_callback): one call per evaluation gets the drive arrays and writes the whole histories (states, dn, dk, absorbed and emitted power). The element runs on the CPU and is not cached. More: [ionization.md#user-populations](ionization.md#user-populations)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `name` | string |  |  | Registered history callback name **Required.** |
+| `states` | object |  |  | The states, as for rateEquations (names, initialM3, energyJ) |
+| `couplesTo` | `"plasma"` |  |  | Give the callback rho, G_ion and G_aval of the element's photo-ionisation (read only) |
+| `label` | string |  | the callback name | Name of the population in the energy ledger |
+| `params` | object |  |  | Named numbers passed to the callback |
+
+### population / `rateEquations`
+
+User rate equations with named states (densities, 1/m^3) in a bulk element, integrated with classical RK4 from initialM3 at the start of the time window at every pass; expressions in the state names, rho, G_ion and G_aval (1/m^3, 1/(m^3 s); with couplesTo plasma), I, I_inst (W/m^2), E (V/m, carrier-resolved only), F (J/m^2, running fluence), t, t_lab (s), omega0 (rad/s), k0 (1/m), n0, x, y, z (m), signals and the entries of params. The kind may be left out when "states" is given. The element runs on the CPU. More: [ionization.md#user-populations](ionization.md#user-populations)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `states` | object |  |  | The states: {"NAME": {"initialM3": 0, "energyJ": "..."}} (initial density 1/m^3; energy per particle J, a constant expression in omega0, k0, n0 and params, for the stored energy of the ledger) or {"NAME": number} |
+| `rates` | object |  |  | dN/dt of each state (1/(m^3 s)) as expressions; with couplesTo plasma the key "rho" adds to the electron density's rate |
+| `couplesTo` | `"plasma"` |  |  | Integrate the states with the element's photo-ionisation density (rho, G_ion, G_aval readable; rates.rho writes; the plasma then runs rk4; the plasmaIndex hook reads the states) |
+| `index` | string |  |  | dn (dimensionless) at the carrier, an expression |
+| `indexIm` | string |  |  | dk (dimensionless, positive = absorption) at the carrier, an expression |
+| `absorbedPower` | string |  |  | Power taken from the field (W/m^3), an expression; applied as dk = P / (2 k0 I) |
+| `emission` | object |  |  | Re-emitted (fluorescence) power, booked only: {"STATE": {"rate": "photons 1/(m^3 s)", "photonEnergyJ": "J"}} |
+| `label` | string |  | the state names joined with + | Name of the population in the energy ledger ("population LABEL: absorbed") and the record's values |
+| `params` | object |  |  | Named numbers the expressions read |
 
 ### recombination / `expression`
 

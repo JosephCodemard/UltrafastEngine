@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1446 tests** in 157 classes. **1106** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **43** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1457 tests** in 158 classes. **1117** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **43** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -126,6 +126,7 @@ Every C# test of the engine: **1446 tests** in 157 classes. **1106** of them che
 | [Plugin authoring guide](#pluginauthoringtests) | `PluginAuthoringTests` | 6 | 2 |
 | [Plugins: registration, installation, versions, cameras](#plugintests) | `PluginTests` | 8 | 2 |
 | [Polarisation: waveplates, Brewster windows, basis transport](#polarizationtests) | `PolarizationTests` | 4 | 3 |
+| [Photo-ionisation and plasma](#populationtests) | `PopulationTests` | 11 | 11 |
 | [Transverse profile between its stored frequencies](#profilespectralinterpolationtests) | `ProfileSpectralInterpolationTests` | 4 | 4 |
 | [Nonlinear envelope propagation](#propagationtests) | `PropagationTests` | 11 | 7 |
 | [Pulse calculator: time-bandwidth product, transform limit, chirp](#pulsecalculatortests) | `PulseCalculatorTests` | 7 | 6 |
@@ -2157,6 +2158,24 @@ Polarisation: waveplates, Brewster windows, basis transport.
 | `BrewsterWindow_TransmitsPOnly` | Fresnel equations at Brewster's angle | 1e-10, 1e-09 |
 | `CircularLight_ReflectedAtAnAngle_BecomesElliptical_AsFresnelSays` | Fresnel equations (Born & Wolf 1.5): r_s = (cos i - n cos t)/(cos i + n cos t), r_p = (n cos i - cos t)/(n cos i + cos t); circular light reflected keeps the 90 deg phase but its amplitudes become \|r_p\|, \|r_s\|: \|S3\| = 2\|r_s r_p\|/(r_s^2 + r_p^2), \|S1\| = \|r_s^2 - r_p^2\|/(r_s^2 + r_p^2) | 1e-9 |
 | `Waveplates_RotateAndCirculariseAsExpected` | Jones calculus | 1e-09, 1e-06, 0.1 % |
+
+## PopulationTests
+
+Photo-ionisation and plasma.
+
+| test | reference | tolerance |
+|---|---|---|
+| `CoupledTrapping_ConservesRhoPlusS_AndMatchesTheClosedForm` | trapping coupled to the plasma: d rho/dt = -rho/tau_tr (the population's rate on rho), dS/dt = rho/tau_tr: rho + S = rho0 (a linear invariant RK4 keeps to rounding), S = rho0 (1 - exp(-t/tau_tr)) | 1e-12 (rho + S), 1e-8 (S) |
+| `Errors_NameTheFix` | errors: a population on a mirror or in a coating layer is refused (bulk elements only), couplesTo without photo-ionisation, an unknown rate key, a taken state name, a missing callback | exact |
+| `ExponentialDecay_Rk4_MatchesTheClosedForm` | dN/dt = -N/tau: N0 exp(-t/tau) (classical RK4 on samples dt = 0.01 tau; at the sub-step limit RK4 leaves about T h^4 / 120, below 1e-8 here) | 1e-8 |
+| `HistoryCallback_EqualsTheExpressions` | identity: a history callback that returns the histories of the same expressions gives the same output field and absorbed energy as the expressions | 1e-15 (field), 1e-12 (absorbed) |
+| `ImpulsiveExcitation_EmittedFraction_MatchesTheClosedForm` | impulsively excited state: G(t) = G0 exp(-t^2/s^2), absorbed K hbar omega0 G, decay 1/tau = 1/tau_rad + 1/tau_nr: emitted in the window / absorbed = tau_nr/(tau_rad + tau_nr) (1 - exp(-T/tau) exp(s^2/(4 tau^2))) hbar omega_em / (K hbar omega0) (the Gaussian's exact correction); emitting more than absorbed warns | 1e-6 |
+| `Ledger_Closes_AndTheSplitAddsUpToTheAbsorbedEnergy` | energy ledger: two-photon excitation (absorbedPower beta I^2, G = beta I^2 / (2 hbar omega0)), fluorescence X/tau_rad at 600 nm, Kerr on: input - output = booked losses; emitted + stored + heat = absorbed | 1e-11 of the input (ledger), 1e-12 (split) |
+| `PlasmaIndex_ReadsACoupledPopulationState` | a plasmaIndex replace rule dn = a X reads the coupled state X (dX/dt = -X/tau from X0): dn = a X0 exp(-t/tau) at the carrier | 1e-8 |
+| `SaturableAbsorber_SteadyState_TransmitsTheSiegmanEnergy` | saturable absorber in steady state (pulse 10 ps >> tau = 10 fs, thin sample alpha0 L = 0.01): alpha = alpha0 / (1 + I/I_sat), I_sat = hbar omega / (2 sigma tau) (Siegman, Lasers, ch. 7); transmitted energy from ln(I_out/I_in) + (I_out - I_in)/I_sat = -alpha0 L at every time sample | 1e-4 (transmitted energy) |
+| `SpatialCpuRun_OneThreadEqualsFour` (slow) | determinism: a spatial CPU run with a coupled population and an uncoupled one, one worker thread = four (per-point evaluations, tallies summed per point in a fixed order) | bit for bit |
+| `StudyCache_HitsWithExpressions_NotWithAHistoryCallback` | the study node cache keys an element with a population of expressions by their text (4 x 3 + 2 = 14 reused element runs, the cached nominal point = a direct run); with a history callback only the upstream delay is reused (3) and the study notes "callback: not cached" | 1e-12 relative |
+| `TwoLevelSaturation_UnderAStepSignal_MatchesTheClosedForm` | two-level system under a step drive W(t) = W0 for t >= 0 (a signal): dN/dt = W (N_t - 2 N) - N/tau, N = N_ss (1 - exp(-t/T)), N_ss = N_t W / (2 W + 1/tau), 1/T = 2 W + 1/tau | 1e-8 |
 
 ## ProfileSpectralInterpolationTests
 

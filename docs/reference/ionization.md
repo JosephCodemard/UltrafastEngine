@@ -275,7 +275,8 @@ Both also read the run's [signals](models.md#signals), the entries of `params` a
 **Evaluated at every sample.** The rates depend on the density, so they are evaluated at every time sample (and at
 every stage of `ionization.integrator` `rk4`) inside the density integration, by a compiled form of the expression that
 does not allocate memory. That is why a model function is refused here: a call into Python or C at every sample would be
-far too slow; write the rate as an expression. A rate that is not a finite number stops the run with a
+far too slow; write the rate as an expression, or move state equations that need user code into a
+[population](#user-populations) with a history callback (one call per evaluation with the whole drive). A rate that is not a finite number stops the run with a
 message naming the sample. The density is kept at or above 0. With `rk4`, the sub-steps follow the largest rate of change
 of A − R with respect to ρ, estimated from the expression.
 
@@ -353,6 +354,128 @@ text is part of the element's cache key (study node caches reuse the element); a
 uncached. Each rule gives one `User override active` warning, the provenance lists the map under the element, and
 `ionization.skipNegligible` never skips an element with such a rule. These rules act on bulk elements (1-D and spatial).
 
+### User populations
+
+The override property `population` adds named states, densities N_s in 1/m³, to a bulk element (1-D and spatial models)
+with rate equations you write: dN_s/dt = `rates[s]` (1/(m³ s)). The states start from `initialM3` at the start of the
+time window, at every pass through the element (no memory between passes in this version), and are integrated at every
+point and propagation step with classical RK4 (sub-steps with rate × step ≤ 0.05, the intensity interpolated linearly
+between samples). They act on the field at the carrier:
+
+dn = `index`,  dk = `indexIm` + `absorbedPower` / (2 k0 I)  (dimensionless; dk > 0 absorbs),
+
+so the field loses `absorbedPower` + 2 k0 `indexIm` I per volume (W/m³). `emission` books the power the states re-emit
+(fluorescence), emission rate × photon energy; it does not change the states (the decay belongs in `rates`).
+
+```jsonc
+"overrides": [
+  // two-photon excitation of a dye: absorbed beta I^2, excitation rate beta I^2 / (2 hbar omega0), fluorescence at 600 nm
+  { "target": "element:cell", "property": "population", "mode": "add",
+    "model": {
+      "label": "dye",
+      "states": { "X": { "initialM3": 0, "energyJ": "2*hbar*omega0" } },
+      "rates": { "X": "beta*I^2/(2*hbar*omega0) - X/tauRad - X/tauNr" },
+      "absorbedPower": "beta*I^2",
+      "indexIm": "sigmaEsa*X/(2*k0)",
+      "emission": { "X": { "rate": "X/tauRad", "photonEnergyJ": "hbar*2*pi*c/600e-9" } },
+      "params": { "beta": 2e-11, "tauRad": 2e-12, "tauNr": 5e-12, "sigmaEsa": 1e-22 } } }
+]
+```
+
+| key | meaning |
+|---|---|
+| `states` | `{"NAME": {"initialM3": 0, "energyJ": "..."}}` or `{"NAME": number}`: the initial density (1/m³) and the energy per particle (J; a constant expression in `omega0`, `k0`, `n0` and params) used for the stored energy of the ledger; without it, a state stores nothing |
+| `rates` | dN/dt of each state (1/(m³ s)); a state without a rate stays constant; with `couplesTo` the key `rho` adds to the electron density's rate |
+| `couplesTo` | `"plasma"`: integrate the states with the element's [photo-ionisation](#plasma) density |
+| `index`, `indexIm` | dn and dk at the carrier (dimensionless) |
+| `absorbedPower` | the power the states take from the field (W/m³), applied as dk = P / (2 k0 I) |
+| `emission` | `{"STATE": {"rate": ..., "photonEnergyJ": ...}}`: re-emitted photons (1/(m³ s)) and their energy (J), booked only |
+| `label` | the population's name in the energy ledger and the record's values (default: the state names joined with +) |
+| `params` | named numbers the expressions read |
+
+| variables (units) |
+|---|
+| the state names (1/m³); with `couplesTo` also `rho` (electron density, 1/m³), `G_ion` (ionisation generation rate) and `G_aval` (avalanche rate, both 1/(m³ s)); `I`, `I_inst` (W/m²), `E` (V/m, carrier-resolved model only, else NaN), `F` (running fluence, J/m²), `t`, `t_lab` (s), `omega0` (rad/s), `k0` (1/m), `n0`, `x`, `y`, `z` (m); the run's [signals](models.md#signals) and the entries of `params`; the constants of the expression language (`hbar`, `c`, `pi`, ...) |
+
+State names must be names (letters, digits, `_`) and may not be a variable, a constant of the expression language (`h`, `c`, `e`, ...), a param, a plasma-index variable
+or another population's state on the same element. Modes `replace` (the default) and `add` both add the population;
+several rules add several populations. Each rule gives one `User override active` warning and a provenance entry.
+
+**Coupled to the plasma.** With `"couplesTo": "plasma"` the states are integrated together with the electron density of
+the element's photo-ionisation, in one RK4 system (the plasma switches from forward Euler to `rk4`; a note says so). The
+rates read `rho`, `G_ion` and `G_aval` at every stage, and a rate under `rho` changes the density: a trap that takes
+electrons out of the plasma is
+
+```jsonc
+"model": { "label": "trap", "couplesTo": "plasma",
+           "states": { "S": 0 }, "rates": { "S": "rho/tauTrap", "rho": "-rho/tauTrap" },
+           "indexIm": "sigmaS*S/(2*k0)", "params": { "tauTrap": 150e-15, "sigmaS": 1e-22 } }
+```
+
+A [user plasma index](#user-plasma-index) reads the states of a coupled population by name. `couplesTo` on an element
+without photo-ionisation is an error.
+
+**History callback.** `{"kind": "callback", "name": "pop", "states": {...}}` hands the work to a registered function
+(Python `Run.population`, C `uf_register_population_callback` with `uf_population_ctx`, C# `ModelRegistry.RegisterPopulationFunction`).
+It is called once per evaluation (one point, one propagation step) with the drive along the time axis (`I`, `I_inst`,
+`E`, `F`, `t`, `t_lab`, `omega0`, `k0`, `n0`, `x`, `y`, `z`; with `couplesTo` also `rho`, `G_ion`, `G_aval`, read only)
+and returns the whole histories: the states, dn, dk, the absorbed and the emitted power. This is the place for state
+equations that need user code; the per-sample rates of [recombination and avalanche](#user-recombination-and-avalanche-rates)
+take expressions only. The function must be reentrant; the element runs on the CPU and is not cached.
+
+```python
+def pop(t, I, initial_m3, params):
+    x = initial_m3["X"] * np.exp(-(t - t[0]) / params["tau"])
+    return {"states": {"X": x}, "dn": params["a"] * x}
+
+run = uf.Run(system, {**spec, "overrides": [
+    {"target": "element:cell", "property": "population", "mode": "add",
+     "model": {"kind": "callback", "name": "pop", "states": {"X": 1e24}, "params": {"tau": 1e-12, "a": 1e-30}}}]})
+run.population("pop", pop)
+```
+
+**Energy.** The field's loss to a population is booked as `population LABEL: absorbed`. When the population is the only
+thing in the element that takes energy (no plasma, no linear absorption, no Raman), that is the element's whole energy
+change; otherwise it is the population's own estimate (its absorbed power integrated over time and the beam, averaged
+over the propagation steps, times the length), and the rest keeps its mechanism. Either way input − output equals the
+booked losses. The record's values split the absorbed energy exactly: `populationEmittedJ.LABEL` (re-emitted in the time
+window), `populationStoredJ.LABEL` (the change of Σ `energyJ` N_s over the window), `populationHeatJ.LABEL` (the rest), with
+`populationAbsorbedJ.LABEL` = emitted + stored + heat. `populationEmittedAfterWindowJ.LABEL` is the part of the stored
+energy that emitting states re-emit after the window when they decay linearly with the light off (computed analytically,
+emission rate / decay rate × photon energy). A population that re-emits more than it absorbed and held at the start
+warns: its rates break energy conservation. An `absorbedPower` where there is no light is not applied, with a warning.
+The record also gives `populationPeakM3.NAME` and `populationFinalM3.NAME` (the largest value reached, and the largest left at the end of
+the window, in the state's unit: 1/m³ for a density).
+
+**Cost, GPU and caches.** The rates are evaluated by the compiled scalar form of the expressions, several times per
+sample and RK4 stage; a spatial element with more than 10⁸ sample-steps warns that it is slow. An element with a
+population runs on the CPU (the run notes name the hook) and `ionization.skipNegligible` never skips it. The expression
+text is part of the element's cache key, so study node caches reuse it; a history callback makes it uncached.
+Populations act in bulk elements only: a population on a mirror, a crystal, a fibre or in a coating layer is an error.
+
+**Electron and hole densities, a hot-electron temperature.** Built-in separate electron and hole densities and a
+hot-electron temperature come with version 1.2.0 ([roadmap](../roadmap.md#version-120-core-physics-update)). In version
+1.0.0 they can be modelled with a coupled population and a plasma index, for example a hole density that follows the
+electrons with its own trapping, and an electron temperature Te (in K) heated by the Drude absorption and cooled by the
+lattice, whose collision rate enters the index:
+
+```jsonc
+"overrides": [
+  { "target": "element:plate", "property": "population", "mode": "add",
+    "model": { "label": "carriers", "couplesTo": "plasma",
+      "states": { "nh": 0, "Te": 300 },
+      "rates": {
+        "nh": "G_ion + G_aval - nh/tauH",
+        // heating: the inverse-bremsstrahlung power per electron (here with a fixed collision time) over (3/2) kB
+        "Te": "2*k0*I/(2*n0*rhoC)*(1/(omega0*tauC))/(1 + 1/(omega0*tauC)^2)/(1.5*kB) - (Te - 300)/tauE" },
+      "params": { "tauH": 300e-15, "tauE": 1e-12, "tauC": 1e-15, "rhoC": 1.74e27 } } },
+  // the Drude index of electrons with a collision rate that grows with Te, plus the holes with their own mass
+  { "target": "element:plate", "property": "plasmaIndex", "mode": "replace",
+    "model": { "expr": "-rho/(2*n0*rho_c*(1 + (nu*Te/300)^2/omega0^2)) - nh/(2*n0*0.5*rho_c)",
+               "exprIm": "rho/(2*n0*rho_c)*(nu*Te/300/omega0)/(1 + (nu*Te/300)^2/omega0^2)" } }
+]
+```
+
 ### In χ(2) crystals
 
 A `crystal` element takes the same `ionization` key (`true` or an object). It is **off by default and set per element**:
@@ -418,6 +541,14 @@ focused; for paraxial beams it agrees with the envelope model.
   a model function equals the expression (1e-15) and a table equals it at its nodes; built-in kinds by name; an
   expression of I on the GPU against the CPU (1e-12) and a rate of time kept on the CPU with a note; 1 = 4 threads on a
   spatial CPU run; the study node cache with an expression and without it for a model function; the channel error.
+* `PopulationTests`: dN/dt = −N/τ against N0 exp(−t/τ) (1e-8); a two-level system under a step drive W(t) against
+  N_ss (1 − exp(−t/T)), N_ss = N_t W / (2W + 1/τ), 1/T = 2W + 1/τ (1e-8); a saturable absorber in steady state (10 ps
+  pulse, τ = 10 fs) against α = α0 / (1 + I/I_sat), I_sat = ħω / (2στ) (Siegman, Lasers, ch. 7), integrated through a thin
+  sample (1e-4 in the transmitted energy); trapping coupled to the plasma: ρ + S constant (1e-12) and S = ρ0 (1 − exp(−t/τ))
+  (1e-8); a plasma index reading a coupled state (1e-8); the ledger closes (1e-11 of the input) and emitted + stored + heat
+  = absorbed (1e-12); the emitted fraction of an impulsively excited state, τ_nr/(τ_rad + τ_nr) (1 − e^(−T/τ) e^(s²/4τ²))
+  ħω_em/(K ħω0) (1e-6), and the energy-conservation warning; a history callback = the expressions (1e-15 in the field);
+  1 = 4 threads (spatial CPU, slow); the study node cache with expressions and without it for a history callback.
 * `GpuTests.Plasma_IonisationDrudeAndAvalanche_MatchTheCpu`: the device plasma term against the CPU (1e-16 for MPI,
   4e-6 in the density for PPT and Keldysh).
 * `GpuTests.SpatialPlasma_IonisationInGlassAndGas_MatchesTheCpu`: spatial plates of fused silica (Keldysh with
@@ -450,5 +581,10 @@ focused; for paraxial beams it agrees with the envelope model.
   (`electronDensityM3`) is counted once; the Drude response is applied at each field's carrier, not frequency by
   frequency; the plasma is made by the pulse as it is at each z (no memory between steps), as in bulk elements. A 1-D
   or spatial crystal with a plasma runs on a GPU in double precision, also under `mixed` (a note says so).
+* Populations start from `initialM3` at every pass (no incubation or memory between passes of a multipass cell: version
+  1.2.0); fluorescence is booked as energy only, not propagated as a beam; populations run on the CPU and act in bulk
+  elements only (coating layers and crystals keep their built-in carriers). Their RK4 interpolates the intensity
+  linearly between samples, so a rate driven by a short pulse is second order in the sample spacing; a rate with a
+  closed form in t (or a slowly varying drive) is integrated to the RK4 accuracy.
 * The solid ionisation data (band gaps, masses, densities, times) are `unverified` catalogue values;
   `physics.strictMaterials` refuses them ([strict mode](materials.md#strict-mode)).

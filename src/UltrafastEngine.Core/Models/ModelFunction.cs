@@ -8,7 +8,7 @@
 //   delegate void ModelFunction(ModelCall call)
 //   enum ModelFunctionFlags { None, CarrierResolved = 1, Complex = 2, SpPair = 4 }   same bits as UF_MODEL_* in ultrafast.h
 //   enum ModelCategory { Index = 1, Attenuation = 2, N2 = 3, Field = 4, DelayedResponse = 5, Signal = 6, IonizationRate = 7,
-//                        Recombination = 8, Avalanche = 9, PlasmaIndex = 10 }
+//                        Recombination = 8, Avalanche = 9, PlasmaIndex = 10, Population = 12 }
 //                                same codes as UF_MODEL_CATEGORY_*
 //   sealed class ModelCall      Category, Mode, N, BaseRe, BaseIm, Vars, Signals, Params, ElementId, Layer, Pass, OutRe, OutIm, ImWritten, SpPair
 //     static string[] VariableNames(ModelCategory c)     the ABI-stable order of the variables (C: ctx->names)
@@ -70,6 +70,10 @@ namespace UltrafastEngine.Models
         /// rho, rho_c, n0, omega0, lambda0, tau_c, nu, I, t, t_lab along the time axis of one evaluation; base = the value before the rule
         /// (BaseRe dn, BaseIm dk). Drive-only: model functions are taken; a function registered with the complex flag writes dk.</summary>
         PlasmaIndex = 10,
+        /// <summary>A population (user rate equations with named states, Physics/UserPopulation.cs). Its callback form is a history callback
+        /// (<see cref="Physics.PopulationFunction"/>, C uf_register_population_callback), not a model function: the code names the category.
+        /// Code 11 is kept for the gain-saturation hook.</summary>
+        Population = 12,
     }
 
     /// <summary>
@@ -153,6 +157,7 @@ namespace UltrafastEngine.Models
                 case ModelCategory.Recombination: return new[] { "rho", "rho_n_left", "I", "t", "t_lab", "omega0", "lambda0", "n0" };
                 case ModelCategory.Avalanche: return new[] { "rho", "I", "sigma", "U", "n0", "omega0", "lambda0", "tau_c", "t", "t_lab" };
                 case ModelCategory.PlasmaIndex: return new[] { "rho", "rho_c", "n0", "omega0", "lambda0", "tau_c", "nu", "I", "t", "t_lab" };
+                case ModelCategory.Population: return new[] { "rho", "G_ion", "G_aval", "I", "I_inst", "E", "F", "t", "t_lab", "omega0", "k0", "n0", "x", "y", "z" };
                 default: return new string[0];
             }
         }

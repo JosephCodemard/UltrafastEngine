@@ -120,6 +120,7 @@ namespace UltrafastEngine.Physics
             foreach (var r in responses)
             {
                 if (r.NeedsCarrierResolution) { why = "a carrier-resolved response (" + r.Description + ")"; return null; }
+                if (r is PopulationResponse pop) { why = pop.DeviceReason; return null; }
                 if (r is TimeVaryingIndexResponse)
                 {
                     why = "a time-varying index or attenuation override (" + r.Description + "): it is evaluated through the material's index on the CPU";

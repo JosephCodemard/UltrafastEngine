@@ -123,6 +123,9 @@ typedef int (UF_CALL *uf_element_fn)(void* user, uf_element_ctx* ctx);
 #define UF_MODEL_CATEGORY_PLASMA_INDEX     10   /* plasma index dn (+ i dk with UF_MODEL_COMPLEX), dimensionless, at the
                                                    carrier: rho, rho_c (1/m^3), n0, omega0, lambda0, tau_c, nu, I, t, t_lab;
                                                    base_re / base_im = the value before the rule (add, transform)      */
+#define UF_MODEL_CATEGORY_POPULATION       12   /* a population (user rate equations): its callback form is a history
+                                                   callback (uf_register_population_callback, uf_population_ctx), not a
+                                                   model function; 11 is kept for the gain-saturation hook              */
 
 #define UF_MODEL_MODE_REPLACE    0
 #define UF_MODEL_MODE_ADD        1
@@ -153,6 +156,32 @@ typedef struct uf_model_ctx {
    with the base in transform mode, with 0 in add mode (the output is the amount added) and in replace mode. May be called
    from several threads at once: the function must be reentrant. */
 typedef int (UF_CALL *uf_model_fn)(void* user, const uf_model_ctx* ctx, double* out_re, double* out_im);
+/* Population history callback (docs/reference/ionization.md#user-populations): one call per evaluation along the time axis of one point
+   and propagation step. The drive comes as named arrays (length n, or 1 for a number) in this order: I, I_inst (W/m^2), E (V/m, NaN
+   unless carrier-resolved), F (J/m^2, running fluence), t, t_lab (s), omega0 (rad/s), k0 (1/m), n0, x, y, z (m); with "couplesTo": "plasma"
+   rho (1/m^3), G_ion and G_aval (1/(m^3 s)) come first; then the run's signals as "signal:<name>" (length 1). Write the outputs (length n):
+   the states (pre-filled with their initial densities), dn and dk at the carrier (dimensionless, dk > 0 absorbs), the power taken from
+   the field (W/m^3; applied as dk = P / (2 k0 I)) and the re-emitted power (W/m^3, booked only). Valid during the call only; may be called
+   from several threads at once (reentrant). New fields are only ever appended. */
+typedef struct uf_population_ctx {
+    int32_t              n;            /* samples                                                            */
+    int32_t              n_vars;
+    const char* const*   names;        /* n_vars variable names                                              */
+    const double* const* values;       /* n_vars arrays                                                      */
+    const int32_t*       lengths;      /* their lengths                                                      */
+    int32_t              n_states;
+    const char* const*   state_names;  /* n_states names                                                     */
+    const double*        initial_m3;   /* n_states initial densities (1/m^3)                                 */
+    double* const*       states;       /* out: n_states arrays of n                                          */
+    double*              dn;           /* out: index change at the carrier                                   */
+    double*              dk;           /* out: its imaginary part (dk > 0 absorbs)                           */
+    double*              absorbed;     /* out: W/m^3 taken from the field                                    */
+    double*              emitted;      /* out: W/m^3 re-emitted (fluorescence), booked only                  */
+    const char*          element_id;
+    const char*          params_json;  /* the model's "params" object as JSON ("{}" if none)                 */
+    int32_t              pass;         /* pass through the element (0)                                       */
+} uf_population_ctx;
+typedef int (UF_CALL *uf_population_fn)(void* user, const uf_population_ctx* ctx);
 /* progress: return non-zero to cancel */
 typedef int (UF_CALL *uf_progress_fn)(void* user, const char* element_id, int32_t index, int32_t count, double fraction);
 
@@ -200,6 +229,8 @@ UF_API int UF_CALL uf_run_set_progress_callback(uf_run* r, uf_progress_fn fn, vo
 /* model function for index, attenuation, n2, field, delayedResponse and callback signals; flags = UF_MODEL_* bits. Found before an older
    callback of the same name. */
 UF_API int UF_CALL uf_register_model_callback(uf_run* r, const char* name, uf_model_fn fn, void* user, int32_t flags);
+/* population history callback, referenced as {"kind": "callback", "name": name} in a population rule */
+UF_API int UF_CALL uf_register_population_callback(uf_run* r, const char* name, uf_population_fn fn, void* user);
 UF_API int UF_CALL uf_run_execute(uf_run* r, uf_result** out);
 
 /* ---------------------------------------------------------------- results */

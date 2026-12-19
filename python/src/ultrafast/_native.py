@@ -36,7 +36,7 @@ EXPORTS: Dict[str, str] = {
     "uf_run_set_filter_callback": "SetFilter", "uf_run_set_beam_callback": "SetBeam",
     "uf_run_set_array_callback": "SetArray", "uf_run_set_progress_callback": "SetProgress",
     "uf_run_set_element_callback": "SetElement", "uf_run_set_field_callback": "SetField",
-    "uf_register_model_callback": "RegisterModelCallback",
+    "uf_register_model_callback": "RegisterModelCallback", "uf_register_population_callback": "RegisterPopulationCallback",
     "uf_run_execute": "RunExecute",
     "uf_result_summary_json": "ResultSummary", "uf_result_provenance_json": "ResultProvenance",
     "uf_result_array_names": "ResultArrayNames", "uf_result_array_info": "ResultArrayInfo",
@@ -94,9 +94,28 @@ class ModelCtx(ctypes.Structure):
     ]
 
 
+class PopulationCtx(ctypes.Structure):
+    """Mirror of ``uf_population_ctx`` (``pass`` is ``pass_`` here: a Python keyword)."""
+    _fields_ = [
+        ("n", ctypes.c_int32),
+        ("n_vars", ctypes.c_int32),
+        ("names", ctypes.POINTER(ctypes.c_char_p)),
+        ("values", ctypes.POINTER(c_double_p)),
+        ("lengths", ctypes.POINTER(ctypes.c_int32)),
+        ("n_states", ctypes.c_int32),
+        ("state_names", ctypes.POINTER(ctypes.c_char_p)),
+        ("initial_m3", c_double_p),
+        ("states", ctypes.POINTER(c_double_p)),
+        ("dn", c_double_p), ("dk", c_double_p), ("absorbed", c_double_p), ("emitted", c_double_p),
+        ("element_id", ctypes.c_char_p),
+        ("params_json", ctypes.c_char_p),
+        ("pass_", ctypes.c_int32),
+    ]
+
+
 # UF_MODEL_* in ultrafast.h
 MODEL_CARRIER_RESOLVED, MODEL_COMPLEX, MODEL_SP_PAIR = 1, 2, 4
-MODEL_CATEGORIES = {1: "index", 2: "attenuation", 3: "n2", 4: "field", 5: "delayedResponse", 6: "signal", 7: "ionizationRate", 8: "recombination", 9: "avalanche", 10: "plasmaIndex"}
+MODEL_CATEGORIES = {1: "index", 2: "attenuation", 3: "n2", 4: "field", 5: "delayedResponse", 6: "signal", 7: "ionizationRate", 8: "recombination", 9: "avalanche", 10: "plasmaIndex", 12: "population"}
 MODEL_MODES = {0: "replace", 1: "add", 2: "transform"}
 
 ELEMENT_FN = ctypes.CFUNCTYPE(ctypes.c_int, vp, ctypes.POINTER(ElementCtx))
@@ -107,6 +126,7 @@ BEAM_FN = ctypes.CFUNCTYPE(ctypes.c_int, vp, ctypes.c_int32, c_double_p, c_doubl
 ARRAY_FN = ctypes.CFUNCTYPE(ctypes.c_int, vp, ctypes.c_int32, c_double_p, c_double_p)
 FIELD_FN = ctypes.CFUNCTYPE(ctypes.c_int, vp, ctypes.c_int32, c_double_p, c_double_p, c_double_p, c_double_p)
 MODEL_FN = ctypes.CFUNCTYPE(ctypes.c_int, vp, ctypes.POINTER(ModelCtx), c_double_p, c_double_p)
+POPULATION_FN = ctypes.CFUNCTYPE(ctypes.c_int, vp, ctypes.POINTER(PopulationCtx))
 PROGRESS_FN = ctypes.CFUNCTYPE(ctypes.c_int, vp, ctypes.c_char_p, ctypes.c_int32, ctypes.c_int32, ctypes.c_double)
 
 # restype, argtypes for each entry point
@@ -136,6 +156,7 @@ SIGNATURES = {
     "uf_run_set_element_callback": (ctypes.c_int, [vp, ctypes.c_char_p, ELEMENT_FN, vp]),
     "uf_run_set_field_callback": (ctypes.c_int, [vp, ctypes.c_char_p, FIELD_FN, vp]),
     "uf_register_model_callback": (ctypes.c_int, [vp, ctypes.c_char_p, MODEL_FN, vp, ctypes.c_int32]),
+    "uf_register_population_callback": (ctypes.c_int, [vp, ctypes.c_char_p, POPULATION_FN, vp]),
     "uf_run_execute": (ctypes.c_int, [vp, vpp]),
     "uf_result_summary_json": (ctypes.c_int, [vp, vpp]),
     "uf_result_provenance_json": (ctypes.c_int, [vp, vpp]),
@@ -148,7 +169,7 @@ SIGNATURES = {
 
 # Functions added after the first release. An older engine library may lack them: the library still loads, and calling one
 # raises an error that says how to update (Library.fn). Every other function is required.
-OPTIONAL = {"uf_pulse_calc", "uf_register_model_callback"}
+OPTIONAL = {"uf_pulse_calc", "uf_register_model_callback", "uf_register_population_callback"}
 
 
 def _native_name() -> str:

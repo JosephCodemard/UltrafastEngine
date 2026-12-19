@@ -119,6 +119,17 @@ namespace UltrafastEngine.Models
             if ((flags & ModelFunctionFlags.CarrierResolved) != 0) _carrierResolved.Add(name);
         }
 
+        /// <summary>Register a population history callback under <paramref name="name"/> (Physics/UserPopulation.cs; a population rule references
+        /// it as {"kind": "callback", "name": ...}). It may be called from several threads at once: it must be reentrant.</summary>
+        public void RegisterPopulationFunction(string name, Physics.PopulationFunction fn) => RegisterCallback(name, fn ?? throw new ArgumentNullException(nameof(fn)));
+
+        /// <summary>The population history callback registered under <paramref name="name"/>, if any.</summary>
+        public bool TryGetPopulationFunction(string name, out Physics.PopulationFunction fn)
+        {
+            fn = name != null && _callbacks.TryGetValue(name, out var d) ? d as Physics.PopulationFunction : null;
+            return fn != null;
+        }
+
         /// <summary>The model function registered under <paramref name="name"/>, if any.</summary>
         public bool TryGetFunction(string name, out ModelFunction fn, out ModelFunctionFlags flags)
         {

@@ -473,6 +473,7 @@ namespace UltrafastEngine.Engine
                 double tauEl = seg.Background.Sum(b => b.GroupDelayAt(grid.FrameOmega));
                 var zs = ZSnapshotSink.For(cr, el, seg.LengthM, res); st.ZSnap = zs;
                 double bookedBefore = rec.LossJ.Values.Sum();
+                PopulationResponse.ResetAll(seg.Medium);   // the population states and their ledger start afresh at every pass
                 pulse = seg.CarrierResolved
                     ? PropagateField(cr, pulse, seg, arrival, tauEl, el.Id, stats, rec, prog, zs)
                     : PropagateEnvelope(cr, pulse, seg, AxisOf(grid), arrival, tauEl, el.Id, stats, prog, out lowFraction, out inputNonPositive, zs);
@@ -509,7 +510,11 @@ namespace UltrafastEngine.Engine
                     res.Flag("zeroFrequency", el.Id, lowFraction, 1e-7, msg);
                     rec.Notes.Add("the spectrum reached zero frequency: nonlinear drive projected onto omega > 0 (positive-frequency equation), no energy dropped");
                 }
-                AddLoss(rec, seg.Medium.EnergyMechanism(absorbs), eBefore - eAfter);
+                double segLost = eBefore - eAfter;
+                // user populations (Physics/UserPopulation.cs): their share of the change is booked as "population <label>: absorbed"
+                if (PopulationResponse.In(seg.Medium).Count > 0)
+                    segLost = PopulationResponse.Book(seg.Medium, segLost, seg.LengthM, absorbs || PopulationResponse.OthersTakeEnergy(seg.Medium), (mech, dE) => AddLoss(rec, mech, dE), rec.Values, rec.Notes);
+                AddLoss(rec, seg.Medium.EnergyMechanism(absorbs), segLost);
                 rec.Steps = stats; rec.BIntegralRad = stats.BIntegralRad;
                 if (!seg.CarrierResolved && stats.BIntegralRad > 0)
                 {

@@ -2,6 +2,14 @@
 
 ## 1.0.0 (2026-12-04)
 
+**User populations**
+- New: override property `population` adds named states (densities, 1/m^3) with user rate equations to a bulk element (1-D and spatial models, CPU): `states` (`initialM3`, `energyJ`), `rates` (1/(m^3 s)), `index` / `indexIm` (dn, dk at the carrier), `absorbedPower` (W/m^3 taken from the field), `emission` (re-emitted power, booked), `label`, `params`; expressions in the state names, `I`, `I_inst`, `E`, `F`, `t`, `t_lab`, `omega0`, `k0`, `n0`, `x`, `y`, `z`, signals and params. The states are integrated with classical RK4 from `initialM3` at every pass.
+- New: `"couplesTo": "plasma"` integrates the states with the element's photo-ionisation density (rho, G_ion, G_aval readable; a rate under `rho` changes the density; the plasma then runs rk4 with a note); the `plasmaIndex` hook reads the coupled states by name.
+- New: population history callback `{"kind": "callback", "name": ...}` (Python `Run.population`, C `uf_register_population_callback` with `uf_population_ctx`, C# `ModelRegistry.RegisterPopulationFunction`): one call per evaluation returns whole histories; the element is not cached. `UF_MODEL_CATEGORY_POPULATION` 12 in `ultrafast.h` (Python `MODEL_CATEGORIES`). The error of a model function on `recombination` / `avalanche` now points to it.
+- Energy ledger: the field's loss is booked as `population LABEL: absorbed`; the record's values split it into re-emitted (fluorescence), stored change, heat and the part re-emitted after the window (linear decay, analytic), with `populationPeakM3.NAME` and `populationFinalM3.NAME`; re-emitting more than was absorbed warns.
+- An element with a population runs on the CPU with a note naming the hook, is never skipped by `ionization.skipNegligible`, warns above 1e8 sample-steps, and is cached by its expression text. A population on a mirror, crystal, fibre or coating layer is an error.
+- Tests: `PopulationTests` (11).
+
 **User plasma index**
 - New: override property `plasmaIndex` changes how the electron density becomes an index change dn + i dk (dimensionless, dk > 0 absorbs) in bulk elements (1-D and spatial): `replace` (removes the built-in Drude index and its inverse-bremsstrahlung absorption), `add`, or `transform` (`base` = dn, `baseIm` = dk before the rule). Forms: an expression (`expr` = dn, `exprIm` = dk) in `rho`, `rho_c`, `n0`, `omega0`, `lambda0`, `tau_c`, `nu`, `I`, `t`, `t_lab`, signals and params; a model function (complex flag for dk); the built-in kind `drude`. The user map acts at the carrier only (`ionization.frequencyResolved` applies to the built-in part; the run notes say so); its loss is booked under `absorption` and the ledger closes.
 - New: model function category `plasmaIndex` (`UF_MODEL_CATEGORY_PLASMA_INDEX` 10 in `ultrafast.h`; Python `MODEL_CATEGORIES`); `base_im` / `OutIm` carry dk.

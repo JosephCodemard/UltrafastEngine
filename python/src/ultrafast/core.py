@@ -618,6 +618,57 @@ class Run(_Handle):
         _check(_lib().fn("uf_register_model_callback")(self._h, _b(name), c, None, flags))
         return self
 
+    def population(self, name: str, fn: Callable[..., Any]) -> "Run":
+        """Register a population history callback under ``name`` (docs/reference/ionization.md#user-populations); a population rule
+        references it as ``{"kind": "callback", "name": name, "states": {...}}``.
+
+        The engine calls ``fn(**ctx)`` once per evaluation (one point, one propagation step) with the drive along the time axis:
+        ``I``, ``I_inst`` (W/m^2), ``E`` (V/m, NaN unless carrier-resolved), ``F`` (J/m^2, running fluence), ``t``, ``t_lab`` (s)
+        as arrays; ``omega0``, ``k0``, ``n0``, ``x``, ``y``, ``z`` as numbers; with ``"couplesTo": "plasma"`` also ``rho``
+        (1/m^3), ``G_ion`` and ``G_aval`` (1/(m^3 s)); ``initial_m3`` (a dict of the states' initial densities), ``signals``,
+        ``params``, ``element_id`` and ``pass_``. Only the keywords ``fn`` names are passed, unless it takes ``**kwargs``.
+        Return a dict: ``"states"`` (a dict of arrays, 1/m^3; a state left out keeps its initial density), ``"dn"`` and
+        ``"dk"`` (dimensionless, at the carrier; dk > 0 absorbs), ``"absorbed"`` (W/m^3 taken from the field) and ``"emitted"``
+        (W/m^3 re-emitted, booked only); keys left out are 0. The element runs on the CPU and is not cached."""
+        accepted = _model_keywords(fn)
+
+        def cb(user, cptr):
+            c = cptr.contents
+            n = c.n
+            kw: Dict[str, Any] = {}
+            signals: Dict[str, np.ndarray] = {}
+            for i in range(c.n_vars):
+                key = c.names[i].decode()
+                arr = np.ctypeslib.as_array(c.values[i], (c.lengths[i],)).copy() if c.lengths[i] > 0 else np.zeros(0)
+                if key.startswith("signal:"):
+                    signals[key[len("signal:"):]] = arr
+                else:
+                    kw[key] = float(arr[0]) if c.lengths[i] == 1 and key not in ("I", "I_inst", "E", "F", "t", "t_lab", "rho", "G_ion", "G_aval") else arr
+            states = [c.state_names[k].decode() for k in range(c.n_states)]
+            kw.update(initial_m3={states[k]: float(c.initial_m3[k]) for k in range(c.n_states)}, signals=signals,
+                      params=json.loads(c.params_json.decode()) if c.params_json else {},
+                      element_id=c.element_id.decode() if c.element_id else "", pass_=c.pass_)
+            if accepted is not None:
+                kw = {k: v for k, v in kw.items() if k in accepted}
+            out = fn(**kw) or {}
+            if not isinstance(out, dict):
+                raise TypeError("a population history callback returns a dict with \"states\", \"dn\", \"dk\", \"absorbed\" and \"emitted\"")
+            unknown = set(out) - {"states", "dn", "dk", "absorbed", "emitted"}
+            if unknown:
+                raise TypeError("a population history callback returned unknown key(s) %s; keys: states, dn, dk, absorbed, emitted" % sorted(unknown))
+            for k, arr in (out.get("states") or {}).items():
+                if k not in states:
+                    raise TypeError("the history callback returned state %r, which is not a state of the population (%s)" % (k, ", ".join(states)))
+                np.ctypeslib.as_array(c.states[states.index(k)], (n,))[:] = np.broadcast_to(np.asarray(arr, dtype=float), (n,))
+            for key, ptr in (("dn", c.dn), ("dk", c.dk), ("absorbed", c.absorbed), ("emitted", c.emitted)):
+                if out.get(key) is not None:
+                    np.ctypeslib.as_array(ptr, (n,))[:] = np.broadcast_to(np.asarray(out[key], dtype=float), (n,))
+            return 0
+        c = N.POPULATION_FN(self._guard(cb))
+        self._keep.append(c)
+        _check(_lib().fn("uf_register_population_callback")(self._h, _b(name), c, None))
+        return self
+
     def index(self, name: str, fn: Callable[[np.ndarray], np.ndarray]) -> "Run":
         """Register n(omega) under ``name`` (use as a material ``"index": "@name"``)."""
         def cb(user, n, w, out):
