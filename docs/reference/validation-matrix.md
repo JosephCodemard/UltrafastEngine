@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1464 tests** in 158 classes. **1124** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **43** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1471 tests** in 159 classes. **1131** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **43** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -39,6 +39,7 @@ Every C# test of the engine: **1464 tests** in 158 classes. **1124** of them che
 | [Coatings: nonlinear coating on a core mirror or interface (coating.nonlinear)](#coatingmirrornonlineartests) | `CoatingMirrorNonlinearTests` | 10 | 10 |
 | [Coatings: Level 1 nonlinear coating (K8a)](#coatingnonlineartests) | `CoatingNonlinearTests` | 7 | 7 |
 | [Fitting plugin: coating operators and hold](#coatingoperatortests) | `CoatingOperatorTests` | 11 | 11 |
+| [Overrides: populations in coating layers (Level 1.5)](#coatingpopulationtests) | `CoatingPopulationTests` | 7 | 7 |
 | [Nonlinear coating on a carried transverse profile: the pointwise thin screen (Kerr lens, radial B, radial carriers)](#coatingscreentests) | `CoatingScreenTests` | 14 | 14 |
 | [Coatings: Level 1 on slow stacks (stack group delay against the pulse)](#coatingstacktimetests) | `CoatingStackTimeTests` | 5 | 5 |
 | [Coatings: Level 1 nonlinear coating with two polarisations (B1)](#coatingtwopolarisationtests) | `CoatingTwoPolarisationTests` | 12 | 12 |
@@ -716,6 +717,20 @@ Fitting plugin: coating operators and hold.
 | `Resonance_GroupDelayIntegral_IsTheAnalyticLorentzian` | Lorentzian group delay 2g/(x^2+g^2): integral 4 atan(W/g), peak 2/g, phase winding 2 pi | 1e-9 |
 | `Resonance_ImpulseResponse_IsZeroBeforeZeroAndTheAnalyticExponentialAfter` | a causal response is analytic in the upper half plane: the Lorentzian all-pass (x - ig)/(x + ig) has h(t) = -2g exp(-g t) for t > 0 and nothing before | 1e-3 of the peak (band-limited sum) |
 | `Resonance_WithReflectanceDip_StaysCausal` | Lorentz oscillator + all-pass: Kramers-Kronig consistent amplitude and phase | 1e-3 of the peak |
+
+## CoatingPopulationTests
+
+Overrides: populations in coating layers (Level 1.5).
+
+| test | reference | tolerance |
+|---|---|---|
+| `ExcitedStatePreset_K2_EqualsTheTwoPhotonCarrierDensity` | K = 2 excited-state density of the preset = the K = 2 photo-ionisation density of the carrier model (sigma_2 = beta_2 / (2 hbar omega0), no depletion, RK4) | 1e-12 relative |
+| `Ledger_Closes_WithPopulationEntries` | energy conservation: input - output = the booked losses, with the population entries (absorbed = emitted + stored + heat) | 1e-9 of the input energy |
+| `OneThread_EqualsAllThreads` | identity: 1 thread = all threads | 0 |
+| `Population_EqualsTheSameDnWrittenAsALayerRule` | a state held at X0 (rate 0) with dn = a X0, and one decaying as X0 exp(-(t - ts)/tau) with dn = a X: the same dn(t) as a time-dependent layer rule (first-order reflection formula) | 1e-9 of the peak field |
+| `Preset_EqualsItsWrittenOutExpressions` | preset = written-out expressions (excitedState with emission, ESA and a non-radiative channel): the same reflected field and ledger | 1e-12 of the peak field |
+| `Refusals_NameTheFix` | refusals: Level 1 names Level 1.5; a transmission face; plasma-coupled states in a layer | exact |
+| `ZeroPopulation_IsTheStaticMirror_BitForBit` | identity: a population that never leaves zero (no source, X0 = 0) is the plain mirror bit for bit | 0 |
 
 ## CoatingScreenTests
 
@@ -2169,7 +2184,7 @@ Photo-ionisation and plasma.
 | test | reference | tolerance |
 |---|---|---|
 | `CoupledTrapping_ConservesRhoPlusS_AndMatchesTheClosedForm` | trapping coupled to the plasma: d rho/dt = -rho/tau_tr (the population's rate on rho), dS/dt = rho/tau_tr: rho + S = rho0 (a linear invariant RK4 keeps to rounding), S = rho0 (1 - exp(-t/tau_tr)) | 1e-12 (rho + S), 1e-8 (S) |
-| `Errors_NameTheFix` | errors: a population on a mirror or in a coating layer is refused (bulk elements only), couplesTo without photo-ionisation, an unknown rate key, a taken state name, a missing callback | exact |
+| `Errors_NameTheFix` | errors: a population on a mirror without a coating is refused, couplesTo without photo-ionisation, an unknown rate key, a taken state name, a missing callback | exact |
 | `EstimateAlongZ_IntegratesUnequallySpacedSamples` | quadrature: the population's estimate integrates over z; exp(-z / l) sampled at unequal positions (dense near 0, sparse near L, duplicates as the stages of a step) against l (1 - exp(-L / l)); a quadratic exactly | 2e-5 (composite Simpson on these spacings: sum of h^5 f/90 about 1e-5 of the integral); 1e-12 (quadratic) |
 | `ExponentialDecay_Rk4_MatchesTheClosedForm` | dN/dt = -N/tau: N0 exp(-t/tau) (classical RK4 on samples dt = 0.01 tau; at the sub-step limit RK4 leaves about T h^4 / 120, below 1e-8 here) | 1e-8 |
 | `HistoryCallback_EqualsTheExpressions` | identity: a history callback that returns the histories of the same expressions gives the same output field and absorbed energy as the expressions | 1e-15 (field), 1e-12 (absorbed) |

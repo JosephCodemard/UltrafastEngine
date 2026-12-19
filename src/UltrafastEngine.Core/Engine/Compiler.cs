@@ -499,7 +499,7 @@ namespace UltrafastEngine.Engine
             }
 
             foreach (var r in c.Ov.Rules.Where(r => !c.Used.Contains(r) && string.Equals(r.Property, "population", StringComparison.OrdinalIgnoreCase)))
-                throw new ModelException("Override " + r.Target + " / population (" + r.Origin + ") matched no bulk element: a population acts in bulk elements (plates, windows, rods, gaps; the 1-D and spatial models); mirrors, coatings, crystals, fibres and gain media do not take populations in this version. Target a bulk element.");
+                throw new ModelException("Override " + r.Target + " / population (" + r.Origin + ") matched no element that takes a population: a population acts in bulk elements (plates, windows, rods, gaps; the 1-D and spatial models) and, with \"layer\", in the layers of a mirror or an interface in reflection (carriers.model \"level1.5\"); crystals, fibres, gain media and coatings in transmission do not take populations in this version. Check the target and, for a layer, the element and \"face\".");
             foreach (var r in c.Ov.Rules)
                 if (!c.Used.Contains(r) && !r.Target.StartsWith("material:", StringComparison.OrdinalIgnoreCase))
                     c.Out.Warnings.Add("Override " + r.Target + " / " + r.Property + " (" + r.Origin + ") matched nothing.");
@@ -2181,7 +2181,7 @@ namespace UltrafastEngine.Engine
             // a nonlinear coating (coating.nonlinear): its segment runs on the field before the surface's reflection r(omega)
             // a time-varying layer index (layer rules that read time) runs in the same segment; without "nonlinear" the segment holds only that part
             bool tvLayers = coating is StackCoating tvs && CoatingLayerModulation.TimeVaryingLayers(tvs.Layers) != null;
-            if (coatingJson != null && (coatingJson.Has("nonlinear") || tvLayers))
+            if (coatingJson != null && (coatingJson.Has("nonlinear") || tvLayers || LayerPopulationRules(c, e, coatingJson, "coating").Count > 0))
                 AddCoatingNonlinear(c, e, ce, coatingJson, coating as StackCoating, before, after, aoi0, basis, ce.Pre[ce.Pre.Count - 1]);
             double sigma = Num(c, e, "roughnessRmsM", 0);
             if (sigma > 0) ce.Pre.Add(new ScatterTerm(sigma, before, after, mode, aoi));

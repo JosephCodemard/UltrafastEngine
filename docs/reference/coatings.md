@@ -297,6 +297,33 @@ and with many.
 * **Not yet.** A face in transmission, an interface with mode `"refract"`, the coatings plugin's linear commands and
   the fitting plugin's `coating` operator refuse a time-dependent layer rule.
 
+### Populations in coating layers
+
+The override property `population` with a `layer` selector adds named states to the layers of a mirror (or an interface
+with mode `"reflect"`) at Level 1.5. The model is the one of [User populations](ionization.md#user-populations) (`states`,
+`rates`, `index`, `indexIm`, `absorbedPower`, `emission`, `label`, `params`) or one of the
+[population presets](ionization.md#population-presets).
+
+```json
+{ "target": "element:M1", "property": "population", "mode": "add", "layer": "H",
+  "model": { "preset": "excitedState", "label": "es",
+             "params": { "order": 2, "betaK": 2e-18, "tauRadS": 1e-12, "sigmaEsaM2": 1e-22 } } }
+```
+
+* **One state vector per depth.** Every depth sample of the selected layers carries its own states, driven by the local
+  linear intensity of the Level 1.5 field at that depth, integrated with RK4 from the start of the time window. The states
+  are reset at every reflection. The index change dn + i dk of the states enters the first-order depth sum of
+  [time-dependent layers](#time-dependent-layers), with the same weight ω/ω0 on the read-out, so a population whose change
+  is dn(t) gives the reflected field of a layer rule with that dn(t) to second order in dn.
+* **Beam area.** The intensity needs a beam size: give the coating `nonlinear.areaM2` (or a beam radius, a tracked beam or
+  an input beam). A coating with only populations has no Kerr term (n2 = 0 there unless the coating gives one).
+* **Energy.** The imaginary part is booked as `population LABEL: absorbed`, then split into emitted, stored and heat as in a
+  bulk element. Input minus output equals the booked losses.
+* **Levels and faces.** Level 1 (`carriers.model` `"level1"`) has no field at each depth: the run stops and says to use
+  Level 1.5. A face in transmission and the coatings plugin's Levels 2 and 3 refuse populations.
+* **Not yet.** A population that couples to the plasma (`couplesTo`, as the `trap` preset does) is refused in a layer; use it
+  in a bulk element.
+
 ## Validation
 
 | check | reference | test |

@@ -97,6 +97,10 @@ namespace UltrafastEngine.Physics
         /// <summary>True for a coating without "nonlinear" whose layers have a time-varying index: the segment runs only that part
         /// (<see cref="RunTimeVarying"/>).</summary>
         public bool TimeOnly { get; set; }
+        /// <summary>Populations (user rate equations) in layers of the stack (Physics/CoatingPopulationResponse.cs); null or empty for none. They run on a
+        /// reflection at Level 1.5 (<see cref="RunPopulations"/>).</summary>
+        public List<CoatingPopulation> Populations { get; set; }
+        public bool HasPopulations => Populations != null && Populations.Count > 0;
         private bool[] _tvMask; private bool _tvKnown;
         /// <summary>The stack layers whose index changes in time (layer override rules that read time; Physics/CoatingLayerModulation.cs), or null.</summary>
         public bool[] TimeVaryingLayers
@@ -350,7 +354,84 @@ namespace UltrafastEngine.Physics
                 if (!host.Notes.Contains(note)) host.Notes.Add(note);
             }
             var q = TimeOnly ? p : RunCore(p, host, ctx, sign, kerrOnly, out absorbedJ, index, solution);
-            return RunTimeVarying(q, host, ctx, sign, booking);
+            q = RunTimeVarying(q, host, ctx, sign, booking);
+            return RunPopulations(q, host, ctx, sign, booking);
+        }
+
+        // ------------------------------------------------------------------ populations in the layers (Physics/CoatingPopulationResponse.cs)
+
+        /// <summary>
+        /// The populations of the stack's layers on one reflection (Level 1.5, before r(omega)): the states of every depth run from the start of the time
+        /// window under that depth's linear intensity, and their index change enters the first-order depth sum of the time-varying layers. The energy
+        /// goes to the booking (accumulated with a time-varying layer index in the same reflection): the imaginary part absorbs (split by population
+        /// from each population's own tally), the real part is exchanged with the population. Backward propagation (sign &lt;= 0) leaves the pulse as it is
+        /// with a note (states are not undone). The pulse unchanged (the same object) when no depth changes.
+        /// </summary>
+        public PulseField RunPopulations(PulseField q, ICoatingSegmentHost host, ActiveContext ctx, double sign, LayerModulationBooking booking)
+        {
+            if (!HasPopulations) return q;
+            if (sign <= 0)
+            {
+                host.Notes.Add(host.Label("coating, populations") + ": the populations of the layers are not undone in backward propagation (the pulse passes unchanged)");
+                return q;
+            }
+            var g = q.Grid; var s = Stack();
+            double w0 = g.ReportOmega, arrival = ctx?.ArrivalS ?? 0;
+            var t = g.Time; var tl = new double[t.Length];
+            for (int i = 0; i < t.Length; i++) tl[i] = t[i] + arrival;
+            var ar = Area(q);
+            foreach (var pop in Populations) pop.Response.ResetTally();
+            var used = new bool[s.Layers.Count];
+            foreach (var pop in Populations) for (int l = 0; l < used.Length; l++) if (pop.Layers[l]) used[l] = true;
+            bool two = q.Ay.Any(z => z != Complex.Zero);
+            double eIn = q.TotalEnergyJ();
+            var f = DepthFields(q, host, null, used, "populations " + string.Join("", used.Select(b => b ? '1' : '0')));
+            if (InstantaneousFields || (Carriers != null && CarrierModel(host.SpecWhere("coating")) == "level1")) f = f.InstantaneousLimit();
+            var starts = CoatingPopulationResponse.LayerStartsM(s.Layers);
+            var res = CoatingPopulationResponse.Run(f, q.Ax, two ? q.Ay : null, g.OmegaAbsolute, t, tl, ar.Item1, Populations, starts, host.ElementId, out var dEps);
+            if (res == null)
+            {
+                host.Notes.Add(host.Label("coating, populations") + ": no population changes the index at any depth (the reflection is unchanged)");
+                return q;
+            }
+            var sx = SpectralTransform.TimeToFreq(res.Temporal);
+            var sy = two ? SpectralTransform.TimeToFreq(res.TemporalY) : q.Ay;
+            var r = q.WithSpectrum(sx, sy);
+            double absorbedJ = res.AbsorbedJ, workJ = res.WorkJ, change = eIn - r.TotalEnergyJ();
+            if (booking != null)
+            {
+                if (!booking.Applied) { booking.Applied = true; booking.Before = q; }
+                booking.AbsorbedJ += absorbedJ; booking.WorkJ += workJ; booking.EnergyChangeJ += change;
+            }
+            // the absorbed energy by population: the shares of each population's own tally of the energy it took (the same pulse, the same depths)
+            var tot = Populations.Select(p => p.Response.Totals()).ToArray();
+            double sumAbs = tot.Sum(x => Math.Max(0, x.Abs));
+            for (int k = 0; k < Populations.Count; k++)
+            {
+                var pop = Populations[k]; string label = pop.Label;
+                double a = sumAbs > 0 ? absorbedJ * Math.Max(0, tot[k].Abs) / sumAbs : 0;
+                booking?.PopulationAbsorbedJ.Add(new KeyValuePair<string, double>(label, a));
+                double fe = tot[k].Abs != 0 ? tot[k].Em / tot[k].Abs : 0, fs = tot[k].Abs != 0 ? tot[k].Stored / tot[k].Abs : 0, fa = tot[k].Abs != 0 ? tot[k].After / tot[k].Abs : 0;
+                double em = a * fe, st = a * fs, after = a * fa;
+                host.AddValue("populationAbsorbedJ." + label, a, sum: true);
+                host.AddValue("populationEmittedJ." + label, em, sum: true);
+                host.AddValue("populationStoredJ." + label, st, sum: true);
+                host.AddValue("populationEmittedAfterWindowJ." + label, after, sum: true);
+                host.AddValue("populationHeatJ." + label, a - em - st, sum: true);
+                var vals = new Dictionary<string, double>(); pop.Response.Report(vals);
+                foreach (var kv in vals) host.AddValue(kv.Key, kv.Value);
+                foreach (var n in pop.Response.Notes()) if (!host.Notes.Contains(n)) host.Notes.Add(n);
+                foreach (var w in pop.Response.RunWarnings) if (!host.Warnings.Contains(w)) host.Warnings.Add(w);
+            }
+            host.AddValue("coatingPopulationChange", res.FirstOrderSize);
+            host.Notes.Add(string.Format(CultureInfo.InvariantCulture,
+                "{0}: population(s) {1} in {2} depth sample(s) on {3} frequency bins (Level 1.5: the field of every frequency; the states reset at every reflection); change {4:G3} of the field; absorbed {5:G3} J (imaginary part), {6:G3} J exchanged with the populations (real part)",
+                host.Label("coating, populations"), string.Join(", ", Populations.Select(p => p.Label)), f.Samples, f.BandCount, res.FirstOrderSize, absorbedJ, workJ));
+            if (res.FirstOrderSize > LayerChangeWarnSize)
+                host.Warnings.Add(string.Format(CultureInfo.InvariantCulture, "{0}: the populations change the reflected field by {1:G2} of its value across the pulse; the term is first order in that change, so expect errors of about {1:G2} squared. Lower the pulse energy, or shorten or thin the layers that hold the populations.", host.Where("coating, populations"), res.FirstOrderSize));
+            if (res.WeakBins > 0 && res.WeakFraction > 1e-3)
+                host.Warnings.Add(string.Format(CultureInfo.InvariantCulture, "{0}: the population's change was dropped at {1} frequencies where |r|^2 < {2:G2} ({3:G2} of the first-order change): the pulse's band reaches where the stack does not reflect; check the spectrum", host.Where("coating, populations"), res.WeakBins, CoatingCarrierResponse.WeakReflectance, res.WeakFraction));
+            return r;
         }
 
         // ------------------------------------------------------------------ time-varying layer index (Physics/CoatingLayerModulation.cs)

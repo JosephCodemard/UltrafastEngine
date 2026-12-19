@@ -267,14 +267,13 @@ namespace UltrafastEngine.Tests
             Assert.Greater(e.Records[0].Values["populationAbsorbedJ.sa"], 0, "it absorbs");
         }
 
-        [Test(Reference = "errors: a population on a mirror or in a coating layer is refused (bulk elements only), couplesTo without photo-ionisation, an unknown rate key, a taken state name, a missing callback", Tolerance = "exact")]
+        [Test(Reference = "errors: a population on a mirror without a coating is refused, couplesTo without photo-ionisation, an unknown rate key, a taken state name, a missing callback", Tolerance = "exact")]
         public void Errors_NameTheFix()
         {
             var good = O("states", O("X", 0.0), "rates", O("X", "-X/1e-12"));
             string Msg(Action a) { try { a(); } catch (ModelException ex) { return ex.Message; } catch (JsonException ex) { return ex.Message; } throw new Exception("no error"); }
             var mirror = Sys(O("id", "m1", "type", "mirror"));
             Assert.True(Msg(() => Compiler.Compile(mirror, Spec(Gauss(800e-9, 100e-15, 1e-9), O("overrides", A(Rule("element:m1", good)))))).Contains("bulk element"), "a mirror");
-            Assert.True(Msg(() => OverrideRule.FromJson(O("target", "element:m1", "property", "population", "layer", 0, "model", good), ModelSource.RunOverride, "t")).Contains("coating layers"), "a layer rule");
             var plate = Sys(O("id", "p", "type", "bulk", "material", "FusedSilica", "lengthM", 1e-4));
             Assert.True(Msg(() => Compiler.Compile(plate, Spec(Gauss(800e-9, 100e-15, 1e-9), O("overrides", A(Rule("element:p", O("states", O("X", 0.0), "rates", O("X", "rho"), "couplesTo", "plasma"))))))).Contains("photo-ionisation"), "couplesTo without plasma");
             Assert.True(Msg(() => Response(O("states", O("X", 0.0), "rates", O("Y", "1")))).Contains("not a state"), "unknown rate key");

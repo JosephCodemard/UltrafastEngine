@@ -42,8 +42,11 @@ namespace UltrafastEngine.Engine
             string what = transmission ? "face" : "mirror";
             // a coating without "nonlinear" whose layers have a time-varying index (layer override rules that read time): a segment with only that part
             // (no Kerr: n2 0; no carriers; a nominal area, the change needs no intensity)
+            var popRules = LayerPopulationRules(c, e, coatingJson, keyPath);
+            bool hasPops = popRules.Count > 0;
             bool timeOnly = !coatingJson.Has("nonlinear");
-            var nl = timeOnly ? new JsonObject().Set("n2M2PerW", 0.0).Set("areaM2", 1.0) : coatingJson["nonlinear"];
+            // populations need the intensity, so the beam size (a nominal area is for the time-varying index, which does not)
+            var nl = !timeOnly ? coatingJson["nonlinear"] : hasPops ? new JsonObject().Set("n2M2PerW", 0.0) : new JsonObject().Set("n2M2PerW", 0.0).Set("areaM2", 1.0);
             if (nl.Kind != JsonKind.Object) throw new JsonException(where + " must be an object {n2M2PerW, carriers, selfSteepening, areaM2 | beamRadiusM}.");
             var o = nl.AsObject();
             if (stack == null) throw new JsonException(where + ": needs a coating of kind \"stack\" or \"quarterWave\".");
@@ -76,7 +79,7 @@ namespace UltrafastEngine.Engine
             var n2 = CoatingNonlinearSegment.LayerN2(fs, n2Spec, out var unset);
             var carriers = o.GetObject("carriers");
             if (o.Has("carriers") && carriers == null) throw new JsonException(where + ".carriers must be an object {material, order, sigmaK, ...}.");
-            if (n2.All(v => v == 0) && carriers == null && !tvLayers)
+            if (n2.All(v => v == 0) && carriers == null && !tvLayers && !hasPops)
             {
                 // a "nonlinear" that does nothing is most likely a missing n2: say so as a warning, naming the layers whose catalogue n2 is 0
                 string msg = "Element '" + e.Id + "' " + keyNl + ": n2 is 0 in every layer and there are no carriers, so the " + what + " is linear"
@@ -87,7 +90,7 @@ namespace UltrafastEngine.Engine
                 return null;
             }
             double areaSpec = double.NaN; string areaSource = null;
-            if (timeOnly) { areaSpec = 1.0; areaSource = "a nominal 1 m^2 (the time-varying layer index needs no intensity)"; }
+            if (timeOnly && !hasPops) { areaSpec = 1.0; areaSource = "a nominal 1 m^2 (the time-varying layer index needs no intensity)"; }
             else if (o.Has("areaM2")) { areaSpec = o.GetDouble("areaM2", double.NaN); areaSource = keyNl + ".areaM2"; }
             else if (o.Has("beamRadiusM")) { double w = o.GetDouble("beamRadiusM", double.NaN); areaSpec = Math.PI * w * w / 2; areaSource = keyNl + ".beamRadiusM"; }
             if (areaSource != null && !(areaSpec > 0)) throw new JsonException(where + ": areaM2 / beamRadiusM must be > 0.");
@@ -133,10 +136,21 @@ namespace UltrafastEngine.Engine
                 + "|" + incident.Name + IndexFingerprint(incident, c.Omega0) + "|" + substrate.Name + IndexFingerprint(substrate, c.Omega0) + (transmission ? "|T" : "");
             // and the perturbation of the materials (override rules with their numbers): the index samples above miss a change elsewhere in the band
             string perturbation = CoatingNonlinearSegment.PerturbationFingerprint(fs);
+            string perturbationExtra = null;
+            List<CoatingPopulation> pops = null;
+            if (hasPops)
+            {
+                if (transmission) throw new ModelException(where + ": a population in a coating layer acts in reflection only at Level 1.5 (a mirror, or an interface with mode \"reflect\"); this is a face in transmission. Remove the population rule or use a mirror.");
+                if (carriers != null && string.Equals(carriers.GetString("model", null), "level1", StringComparison.OrdinalIgnoreCase))
+                    throw new ModelException(where + ": a population in a coating layer needs Level 1.5 (the time-resolved field of each depth); Level 1 (carriers.model \"level1\") has the carrier standing wave only. Set carriers.model \"level1.5\", or leave carriers.model out.");
+                pops = CompileLayerPopulations(c, e, ce, popRules, fs, matNames, keyPath, where);
+                perturbationExtra = string.Join("|", popRules.Select(r => r.Origin + ":" + (r.Model?.Json.ToString() ?? "") + ":" + r.Layer));
+            }
             CoatingNonlinearSegment Make(bool p) => new CoatingNonlinearSegment
             {
+                Populations = pops,
                 Stack = () => fs, N2 = n2Spec, Carriers = carriers, SelfSteepening = o.GetBool("selfSteepening", true), AoiDeg = aoiRad * 180 / Math.PI, IsP = p,
-                Key = key, Perturbation = perturbation, Area = Area, Transmission = transmission, TimeOnly = timeOnly,
+                Key = key, Perturbation = perturbation + perturbationExtra, Area = Area, Transmission = transmission, TimeOnly = timeOnly || (hasPops && n2.All(v => v == 0) && carriers == null),
                 SinglePolarisationAdvice = transmission ? "a polariser before the element, or a pulse that is s or p polarised at this face" : "a polariser before the mirror, or a pulse that is s or p polarised at this surface",
             };
             var seg = new CoatingFaceSegment { ElementId = e.Id, S = Make(false), P = Make(true), Basis = basis, CompileKey = (object)c.Run ?? c.Sys, HasCarriers = carriers != null, KeyPath = timeOnly ? keyPath : keyNl, Transmission = transmission };
@@ -178,6 +192,49 @@ namespace UltrafastEngine.Engine
             }
             if (surfaceTerm != null) ce.FaceSegments.Add(new FaceSegmentSlot { Anchor = surfaceTerm, Segment = seg, InPost = inPost });
             return seg;
+        }
+
+        /// <summary>The population rules (override property "population" with "layer") of the coating at <paramref name="key"/> of element <paramref name="e"/>:
+        /// rules on the element, its type or the coating's name; a rule with "face" only on that face. In the order of their source and position.</summary>
+        private static List<OverrideRule> LayerPopulationRules(Ctx c, SystemElement e, JsonObject co, string key)
+        {
+            string k = (key ?? "").ToLowerInvariant();
+            string face = k.Contains("front") ? "front" : k.Contains("back") ? "back" : null;
+            var rules = c.Ov.FindLayerRules("element", e.Id, e.Type, face);
+            string name = co?.GetString("name", null);
+            if (name != null) rules.AddRange(c.Ov.FindLayerRules("coating", name, null, face).Where(r => !rules.Contains(r)));
+            return rules.Where(LayerPerturbation.IsPopulation).ToList();
+        }
+
+        /// <summary>The populations of the coating's layers (Physics/CoatingPopulationResponse.cs): layers selected like a layer rule's, one response each;
+        /// warns once per rule ("User override active") and records the provenance. State names and labels are unique within the coating.</summary>
+        private static List<CoatingPopulation> CompileLayerPopulations(Ctx c, SystemElement e, CompiledElement ce, List<OverrideRule> rules, FilmStack fs, List<string> matNames, string keyPath, string where)
+        {
+            string Fingerprint(string name)
+            {
+                var spec = (c.Run.Signals ?? new List<SignalSpec>()).LastOrDefault(x => x.Name == name) ?? c.Sys.Signals.LastOrDefault(x => x.Name == name);
+                return spec != null ? spec.Fingerprint() : name;
+            }
+            var list = new List<CoatingPopulation>();
+            var stateNames = new HashSet<string>(StringComparer.Ordinal); var labels = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var r in rules)
+            {
+                var model = PopulationModel.Create(r, c.Reg, Fingerprint);
+                if (model.CouplesToPlasma)
+                    throw new ModelException(model.Origin + ": population \"" + model.Label + "\" couples to the plasma (\"couplesTo\": \"plasma\"); the free carriers of a coating layer do not take coupled populations in this version. Remove couplesTo (the population then runs on the local intensity alone) or put it in a bulk element.");
+                if (!labels.Add(model.Label)) throw new ModelException(model.Origin + ": " + where + " already has a population labelled \"" + model.Label + "\"; give each population its own \"label\".");
+                foreach (var sn in model.StateNames)
+                    if (!stateNames.Add(sn)) throw new ModelException(model.Origin + ": state \"" + sn + "\" is already a state of another population of " + where + "; state names must be unique within a coating.");
+                var layers = FilmLayerSelector.Select(fs.LayerNames, matNames, r.Layer, where, "population layer");
+                if (!layers.Any(b => b)) throw new ModelException(model.Origin + ": the population's layer selects no layer. " + FilmLayerSelector.Describe(fs.LayerNames, matNames));
+                int first = Array.IndexOf(layers, true);
+                var resp = new PopulationResponse(model, fs.Layers[first].Material.IndexAt(c.Omega0)) { KeyByDepth = true };
+                list.Add(new CoatingPopulation { Response = resp, Layers = layers });
+                WarnModifier(c, r, "element " + e.Id + " " + keyPath, model.Description);
+                c.Out.Provenance.Record("element:" + e.Id, keyPath + ".population", model.Description, r.Source, r.Origin);
+                ce.Notes.Add(keyPath + ".population " + model.Label + ": in layer(s) " + string.Join(", ", Enumerable.Range(0, layers.Length).Where(l => layers[l]).Select(l => fs.LayerNames[l])) + " at Level 1.5 (one state vector per depth sample, driven by that depth's linear intensity; the states are integrated with classical RK4 and reset at every reflection; " + resp.DeviceReason + ")");
+            }
+            return list;
         }
 
         /// <summary>A copy of a nonlinear spec with every layer index (keys of n2M2PerW, carriers.material) counted from the other end of a stack of

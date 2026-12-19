@@ -77,7 +77,7 @@ namespace UltrafastEngine.Models
             string kind = o.GetString("kind");
             if (string.IsNullOrEmpty(kind))
             {
-                if (o.Has("states")) kind = "rateEquations";   // a population (Physics/UserPopulation.cs)
+                if (o.Has("states") || o.Has("preset")) kind = "rateEquations";   // a population (Physics/UserPopulation.cs)
                 else if (o.Has("expr") || o.Has("exprIm")) kind = "expression";
                 else if (o.Has("callback")) { kind = "callback"; o.Set("name", o.GetString("callback")); }
                 else if (o.Has("value")) kind = "constant";
@@ -307,8 +307,6 @@ namespace UltrafastEngine.Models
                 if (!r.IsLayerRule) throw new JsonException(origin + ": \"slices\" belongs to a layer rule; give \"layer\" too.");
                 r.Slices = (int)sl;
             }
-            if (r.IsLayerRule && string.Equals(r.Property, "population", StringComparison.OrdinalIgnoreCase))
-                throw new JsonException(origin + ": a population acts in bulk elements (the 1-D and spatial models); coating layers do not take populations in this version (a nonlinear coating's carriers have the built-in rates only). Remove \"layer\" and target the bulk element.");
             bool ion = string.Equals(r.Property, "ionizationRate", StringComparison.OrdinalIgnoreCase);
             if (o.Has("channel"))
             {

@@ -321,7 +321,9 @@ namespace UltrafastEngine.Engine
                     {
                         // the time-varying layer index (first order): its imaginary part absorbs, its real part exchanges energy with the modulation,
                         // the rest of its change of the field before r(omega) goes to the transmitted light
-                        sctx.Energy("absorption", tvBook.AbsorbedJ);
+                        double toPopulations = 0;
+                        foreach (var pa in tvBook.PopulationAbsorbedJ) { sctx.Energy("population " + pa.Key + ": absorbed", pa.Value); toPopulations += pa.Value; }
+                        sctx.Energy("absorption", tvBook.AbsorbedJ - toPopulations);
                         sctx.Energy("time-varying index", tvBook.WorkJ);
                         sctx.Energy("transmitted (time-varying layer index)", tvBook.EnergyChangeJ - tvBook.AbsorbedJ - tvBook.WorkJ);
                         lost -= tvBook.EnergyChangeJ;

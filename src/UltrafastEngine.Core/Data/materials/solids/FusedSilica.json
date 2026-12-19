@@ -49,6 +49,13 @@
       "status": "unverified",
       "conditions": {},
       "uncertainty": "typical Keldysh-model inputs; sample-dependent by tens of percent (no source recorded)"
+    },
+    "selfTrappedExciton": {
+      "trappingTimeS": 1.5e-13,
+      "source": "Audebert et al., Phys. Rev. Lett. 73, 1990 (1994): trapping of free carriers into self-trapped excitons in fused silica, about 150 fs; quoted from memory, not re-checked against the paper",
+      "status": "unverified",
+      "conditions": {},
+      "uncertainty": "the paper's value is of the order of 150 fs; it depends on the carrier density and the sample, and is not checked here"
     }
   }
 }

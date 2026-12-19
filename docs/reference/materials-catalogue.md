@@ -13,7 +13,7 @@ How the files work, how to override a value and how runs report the values they 
 
 A run that uses an `approximate` or `unverified` value says so in its notes and lists it under `unverifiedInputs` in `summary.json`.
 
-**224 quantities in 58 entries: 53 verified, 72 approximate, 97 unverified.**
+**225 quantities in 58 entries: 53 verified, 72 approximate, 98 unverified.**
 
 ## Solids and liquids
 
@@ -36,6 +36,7 @@ Fused silica. Aliases: `F_SILICA`, `SILICA`, `FUSED_SILICA`, `FS`, `SIO2`, `UVFS
 | `n2` | valueM2PerW = 2.6E-20 (wavelengthM 8E-07) | approximate | about 30 % | typical literature value near 0.8-1 um (the literature spread is 10-30 %: wavelength, method, pulse duration); the original code did not record a source, not re-checked |
 | `raman` |  | see model |  | the Raman model 'blowWood' |
 | `ionization` | bandGapEv = 9; effectiveMassRatio = 0.635; neutralDensityM3 = 2.1E+28; collisionTimeS = 1E-15; recombinationTimeS = 1.5E-13 | unverified | typical Keldysh-model inputs; sample-dependent by tens of percent (no source recorded) | typical values for Keldysh / plasma models of fused silica; the original code did not record a source |
+| `selfTrappedExciton` | trappingTimeS = 1.5E-13 | unverified | the paper's value is of the order of 150 fs; it depends on the carrier density and the sample, and is not checked here | Audebert et al., Phys. Rev. Lett. 73, 1990 (1994): trapping of free carriers into self-trapped excitons in fused silica, about 150 fs; quoted from memory, not re-checked against the paper |
 
 ### N-BK7
 
@@ -733,6 +734,7 @@ The to-do list for anyone with the papers: every quantity whose status is not `v
 | defaults:gainMedium | `thermal` | unverified | generic YAG-like values chosen in the original code; not tied to a measurement |
 | FusedSilica | `n2` | approximate | typical literature value near 0.8-1 um (the literature spread is 10-30 %: wavelength, method, pulse duration); the original code did not record a source, not re-checked |
 | FusedSilica | `ionization` | unverified | typical values for Keldysh / plasma models of fused silica; the original code did not record a source |
+| FusedSilica | `selfTrappedExciton` | unverified | Audebert et al., Phys. Rev. Lett. 73, 1990 (1994): trapping of free carriers into self-trapped excitons in fused silica, about 150 fs; quoted from memory, not re-checked against the paper |
 | LBO | `indexX` | unverified | Kato, IEEE J. Quantum Electron. 30, 2950 (1994) |
 | LBO | `indexY` | unverified | Kato, IEEE J. Quantum Electron. 30, 2950 (1994) |
 | LBO | `indexZ` | unverified | Kato, IEEE J. Quantum Electron. 30, 2950 (1994) |

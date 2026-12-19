@@ -468,7 +468,22 @@ the window, in the state's unit: 1/m³ for a density).
 sample and RK4 stage; a spatial element with more than 10⁸ sample-steps warns that it is slow. An element with a
 population runs on the CPU (the run notes name the hook) and `ionization.skipNegligible` never skips it. The expression
 text is part of the element's cache key, so study node caches reuse it; a history callback makes it uncached.
-Populations act in bulk elements only: a population on a mirror, a crystal, a fibre or in a coating layer is an error.
+Populations act in bulk elements and, with a `layer` selector, in the layers of a mirror at Level 1.5
+([Populations in coating layers](coatings.md#populations-in-coating-layers)); a population on a mirror without a coating, a
+crystal or a fibre is an error.
+
+#### Population presets
+
+A model `{"preset": NAME, "params": {...}, "label": ...}` stands for a fixed set of states, rates and read-outs, written out
+as the expressions below (the preset equals the written-out model to rounding). It takes no other key.
+
+| preset | params | states and rates |
+|---|---|---|
+| `excitedState` | `order` K, `betaK` (W/m³ per (W/m²)^K), `tauRadS`, optional `tauNonRadS`, `sigmaEsaM2`, `emissionWavelengthM` | X' = βK I^K / (K ħω0) − X/τrad − X/τnr; absorbed power βK I^K; excited-state absorption Δk = σesa X / (2 k0); emission X/τrad × h c / λem |
+| `trap` | `tauTrapS`, optional `tMaxM3`, `tauReleaseS`, `tauSlowS`, `sigmaTM2`, `aTM3` | T' = ρ/τtrap (1 − T/Tmax) − T/τrel − T/τslow, ρ' = −ρ/τtrap (1 − T/Tmax) + T/τrel; couples to the plasma; Δk = σT T / (2 k0), Δn = aT T |
+
+The fused-silica catalogue gives an unverified self-trapped exciton trapping time of about 150 fs
+(`selfTrappedExciton.trappingTimeS`).
 
 **Electron and hole densities, a hot-electron temperature.** Built-in separate electron and hole densities and a
 hot-electron temperature come with version 1.2.0 ([roadmap](../roadmap.md#version-120-core-physics-update)). In version

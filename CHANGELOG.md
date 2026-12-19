@@ -2,6 +2,12 @@
 
 ## 1.0.0 (2026-12-04)
 
+**Populations in coating layers (Level 1.5) and presets**
+- Added: the override property `population` with a `layer` selector on a mirror at Level 1.5: one state vector per depth sample driven by the local intensity, index change through the first-order term of the time-dependent layers, energy booked as `population LABEL: absorbed` (emitted / stored / heat in the record).
+- Added: population presets `excitedState` and `trap` (equal to their written-out expressions); unverified self-trapped exciton trapping time of fused silica in the catalogue.
+- Changed: a population in a coating layer is no longer refused at parse time; Level 1, a face in transmission, plasma-coupled states and the coatings plugin's Levels 2 and 3 refuse it with the fix.
+- Tests: `CoatingPopulationTests` (7).
+
 **Review fixes to the user rate hooks**
 - Fixed: with a `plasmaIndex` rule the avalanche energy is checked against the absorption the index applies (2 k0 dk I after the rules), for the built-in avalanche too; a replace rule without enough dk now warns "avalanche faster than the plasma absorption allows" (before, electrons appeared that the field never paid for, silently).
 - Fixed: a user ionisation rate that stays above 1e-6 /s below the device rate table (1e8 W/m^2: a constant, a flat table, W(0) > 0) keeps the element on the CPU with a note; the device gave W = 0 there.

@@ -60,7 +60,7 @@ namespace UltrafastEngine.Engine
         public bool HasCarriers { get; set; }
         /// <summary>True when a layer of the stack has a time-varying index (layer override rules that read time): the reflection runs it as a
         /// first-order term (Physics/CoatingLayerModulation.cs).</summary>
-        public bool HasTimeVaryingLayers => S?.TimeVaryingLayers != null;
+        public bool HasTimeVaryingLayers => S?.TimeVaryingLayers != null || S?.HasPopulations == true;
         /// <summary>True when the segment holds only a time-varying layer index (a coating without "nonlinear"): linear in the field, so the grid
         /// planner does not count it as nonlinear.</summary>
         public bool TimeOnly => S?.TimeOnly ?? false;

@@ -134,6 +134,8 @@ namespace UltrafastEngine.Physics
         {
             string origin = r.Origin + " (population)";
             var spec = r.Model ?? throw new ModelException(origin + ": a population needs a model: {\"states\": {...}, \"rates\": {...}, ...} or {\"kind\": \"callback\", \"name\": ..., \"states\": {...}}.");
+            // a preset is written out as the expressions it stands for (Physics/PopulationPresets.cs), then parsed like any other population
+            if (spec.Json.Has("preset")) spec = ModelSpec.FromJson(PopulationPresets.Expand(spec.Json, origin), spec.Source, spec.Origin);
             string kind = spec.Kind.ToLowerInvariant();
             if (kind != "rateequations" && kind != "callback")
                 throw new ModelException(origin + ": a population takes kind \"rateEquations\" (an object with \"states\" and \"rates\"; the kind may be left out) or \"callback\" (a history callback); kind \""
@@ -569,6 +571,9 @@ namespace UltrafastEngine.Physics
         public PopulationModel Model { get; }
         /// <summary>The material's index at the carrier (n0 in envelope mode, where the context has none).</summary>
         public double N0 { get; set; } = 1.0;
+        /// <summary>True for a population in a coating layer (Physics/CoatingPopulationResponse.cs): the tally keeps one point per depth sample (keyed by
+        /// the context's Z, the depth in the coating), so the totals are summed in a fixed order whatever the number of threads.</summary>
+        public bool KeyByDepth { get; set; }
 
         private sealed class PointTally
         {
@@ -621,7 +626,8 @@ namespace UltrafastEngine.Physics
             int n = ctx.N;
             lock (_lock)
             {
-                if (!_points.TryGetValue((ctx.X, ctx.Y), out var p)) _points[(ctx.X, ctx.Y)] = p = new PointTally();
+                var key = KeyByDepth ? (ctx.Z, 0.0) : (ctx.X, ctx.Y);
+                if (!_points.TryGetValue(key, out var p)) _points[key] = p = new PointTally();
                 p.Abs += w * h.AbsorbedJPerM3; p.Em += w * h.EmittedJPerM3; p.Stored += w * h.StoredChangeJPerM3; p.After += w * h.AfterWindowJPerM3; p.Initial += w * h.InitialStoredJPerM3; p.Count++;
                 p.AlongZ.Add((ctx.Z, w * h.AbsorbedJPerM3));
                 for (int q = 0; q < h.States.Length; q++)

@@ -87,6 +87,9 @@ namespace UltrafastEngine.Physics
     {
         /// <summary>The layer properties a rule may change.</summary>
         public static readonly string[] Properties = { "index", "extinction", "n2" };
+        /// <summary>The layer property that adds a population (user rate equations) to a layer: handled by the coating's reflection (Physics/CoatingPopulationResponse.cs),
+        /// not by the material perturbation.</summary>
+        public const string PopulationProperty = "population";
         /// <summary>The extra variables of a layer expression: depth in the layer and its thickness (m).</summary>
         public static readonly string[] DepthVariables = { "z_layer", "d_layer" };
         /// <summary>Automatic slicing: sublayers per quarter-wave of optical thickness at the carrier, and the bounds.</summary>
@@ -116,7 +119,7 @@ namespace UltrafastEngine.Physics
         /// elsewhere a time-dependent rule is an error.
         public LayerPerturbation(IEnumerable<OverrideRule> rules, ModelRegistry reg, double omega0, string elementId = null, bool allowTime = false)
         {
-            _rules = (rules ?? Enumerable.Empty<OverrideRule>()).Where(r => r.IsLayerRule).OrderBy(r => r.Source).ThenBy(r => r.Order).ToList();
+            _rules = (rules ?? Enumerable.Empty<OverrideRule>()).Where(r => r.IsLayerRule && !IsPopulation(r)).OrderBy(r => r.Source).ThenBy(r => r.Order).ToList();
             foreach (var r in _rules) { CheckRule(r); r.CheckMode(); }
             _reg = reg ?? ModelRegistry.CreateDefault();
             _omega0 = omega0;
@@ -149,9 +152,15 @@ namespace UltrafastEngine.Physics
             var set = new OverrideSet();
             set.AddRange(OverrideSet.Parse(overrides, ModelSource.RunOverride, origin));
             foreach (var r in set.Rules)
+            {
                 if (!r.IsLayerRule) throw new JsonException(r.Origin + ": an override of a coating stack needs \"layer\" (the layer to change: a layer name, material name or index).");
+                if (IsPopulation(r)) throw new ModelException(r.Origin + ": a population in a coating layer runs in the core engine's Level 1.5 reflection (a mirror, or an interface in reflection); the coatings plugin's Levels 2 and 3 do not take populations yet.");
+            }
             return new LayerPerturbation(set.Rules, reg, omega0, null, allowTime) { AllStrict = true };
         }
+
+        /// <summary>True for a layer rule with property "population" (a population in the layer, not a change of its material).</summary>
+        public static bool IsPopulation(OverrideRule r) => r != null && r.IsLayerRule && string.Equals(r.Property, PopulationProperty, StringComparison.OrdinalIgnoreCase);
 
         private static bool Is(OverrideRule r, string p) => string.Equals(r.Property, p, StringComparison.OrdinalIgnoreCase);
 
@@ -165,8 +174,8 @@ namespace UltrafastEngine.Physics
                     throw new ModelException("Override " + r.Target + " / extinction (" + r.Origin + "): extinction is a property of a coating layer; give \"layer\" (and target element:ID, type:TYPE or coating:NAME), or change a material's absorption with property index (exprIm) or attenuation.");
                 return;
             }
-            if (!Properties.Any(p => Is(r, p)))
-                throw new ModelException("Override " + r.Target + " / " + r.Property + " (" + r.Origin + "): a layer rule changes " + string.Join(", ", Properties) + "; \"" + r.Property + "\" is not one of them.");
+            if (!Properties.Any(p => Is(r, p)) && !IsPopulation(r))
+                throw new ModelException("Override " + r.Target + " / " + r.Property + " (" + r.Origin + "): a layer rule changes " + string.Join(", ", Properties) + " or adds a population; \"" + r.Property + "\" is not one of them.");
             string t = (r.Target ?? "").Trim();
             if (!(t.StartsWith("element:", StringComparison.OrdinalIgnoreCase) || t.StartsWith("type:", StringComparison.OrdinalIgnoreCase) || t.StartsWith("coating:", StringComparison.OrdinalIgnoreCase)))
                 throw new ModelException("Override " + r.Target + " / " + r.Property + " (" + r.Origin + "): a layer rule targets element:ID, type:TYPE or coating:NAME (the coating whose layer changes). "

@@ -67,6 +67,8 @@ namespace UltrafastEngine.Physics
         public double AbsorbedJ, WorkJ;
         /// <summary>Energy of the field before the surface's r(omega) before the term minus after it (J).</summary>
         public double EnergyChangeJ;
+        /// <summary>The part of <see cref="AbsorbedJ"/> that went to each population of a layer (label, J): booked as "population LABEL: absorbed".</summary>
+        public List<KeyValuePair<string, double>> PopulationAbsorbedJ = new List<KeyValuePair<string, double>>();
         /// <summary>The field just before the term.</summary>
         public PulseField Before;
     }
@@ -339,6 +341,11 @@ namespace UltrafastEngine.Physics
         /// layer (from <see cref="DeltaEpsilon"/>, null where unchanged); <paramref name="f"/>: the fields of those layers (their sample depths).
         /// <paramref name="spectrumY"/>: a second component (near-normal incidence: the same stack fields), or null.</summary>
         public static CoatingLayerModulationResult Run(CoatingDepthFields f, Complex[] spectrum, double[] omegaAbs, double dtS, Complex[][] dEps, Complex[] spectrumY = null)
+            => Run(f, spectrum, omegaAbs, dtS, j => dEps[f.Layer[j]], spectrumY);
+
+        /// <summary>As above with d eps given per sample depth (<paramref name="dEpsAt"/>(j): the change at depth sample j, null where none), as a population
+        /// that follows the local intensity gives (Physics/CoatingPopulationResponse.cs).</summary>
+        public static CoatingLayerModulationResult Run(CoatingDepthFields f, Complex[] spectrum, double[] omegaAbs, double dtS, Func<int, Complex[]> dEpsAt, Complex[] spectrumY)
         {
             int N = spectrum.Length, ns = f.Samples, k0 = f.BandFirst;
             var a = SpectralTransform.FreqToTime(spectrum);
@@ -359,7 +366,7 @@ namespace UltrafastEngine.Physics
                 var buf = new Complex[N]; var bRe = new Complex[N]; var bIm = new Complex[N];
                 for (int j = ci * chunk; j < Math.Min(ns, (ci + 1) * chunk); j++)
                 {
-                    var de = dEps[f.Layer[j]];
+                    var de = dEpsAt(j);
                     if (de == null) continue;
                     double W = f.WeightM[j];
                     var rx = (f.ReadX ?? f.Ex)[j]; var rz = f.IsP ? (f.ReadZ ?? f.Ez)[j] : null;
