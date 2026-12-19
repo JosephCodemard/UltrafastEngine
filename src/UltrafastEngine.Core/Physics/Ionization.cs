@@ -320,6 +320,9 @@ namespace UltrafastEngine.Physics
         public bool HasUserRate => Channels.Any(ch => ch.Rate is ExpressionIonizationRate);
         /// <summary>The user recombination (trapping) and avalanche rates (override properties recombination, trapping, avalanche; null: none).</summary>
         public PlasmaRateHooks Hooks { get; set; }
+        /// <summary>The user plasma-index rules (override property plasmaIndex, Physics/UserPlasmaIndex.cs; null: none).</summary>
+        public PlasmaIndexHooks IndexHooks { get; set; }
+        private bool HasIndexHooks => IndexHooks != null && !IndexHooks.IsEmpty;
         private double _avalancheExcess, _excessT, _excessRho, _excessI;
         /// <summary>Why the device plasma kernel cannot run this response (null when it can): the RK4 integrator, or a user ionisation rate that
         /// depends on more than I.</summary>
@@ -329,6 +332,7 @@ namespace UltrafastEngine.Physics
             {
                 if (Integrator == RateIntegrator.Rk4) return RateSystem.Rk4DeviceReason;
                 if (Hooks != null && !Hooks.IsEmpty) return Hooks.DeviceReason;
+                if (HasIndexHooks) return IndexHooks.DeviceReason;
                 foreach (var ch in Channels) if (ch.Rate is ExpressionIonizationRate u && u.DeviceReason != null) return u.DeviceReason;
                 return null;
             }
@@ -367,7 +371,7 @@ namespace UltrafastEngine.Physics
         private readonly object _lock = new object();
 
         public string Description => "plasma" + (FrequencyResolved ? " (Drude index at every frequency)" : " (Drude index at the carrier)") + (InitialDensityM3 > 0 ? string.Format(CultureInfo.InvariantCulture, ", prepared " + "{0:G3} /m^3", InitialDensityM3) : "") + ": " + string.Join(", ", Channels.Select(c => c.Name + " " + c.Rate.Description + string.Format(CultureInfo.InvariantCulture, " ({0:G3} /m^3)", c.DensityM3))) +
-            string.Format(CultureInfo.InvariantCulture, ", tau_c = {0:G3} fs{1}{2}", CollisionTimeS * 1e15, Avalanche ? ", avalanche" : "", double.IsInfinity(RecombinationTimeS) ? "" : ", tau_rec = " + (RecombinationTimeS * 1e15).ToString("G3", CultureInfo.InvariantCulture) + " fs") + (Integrator == RateIntegrator.Rk4 ? ", rk4 integrator" : "") + (Hooks != null && !Hooks.IsEmpty ? "; " + Hooks.Description : "");
+            string.Format(CultureInfo.InvariantCulture, ", tau_c = {0:G3} fs{1}{2}", CollisionTimeS * 1e15, Avalanche ? ", avalanche" : "", double.IsInfinity(RecombinationTimeS) ? "" : ", tau_rec = " + (RecombinationTimeS * 1e15).ToString("G3", CultureInfo.InvariantCulture) + " fs") + (Integrator == RateIntegrator.Rk4 ? ", rk4 integrator" : "") + (Hooks != null && !Hooks.IsEmpty ? "; " + Hooks.Description : "") + (HasIndexHooks ? "; " + IndexHooks.Description : "");
         public bool NeedsCarrierResolution => false;
         public double PeakElectronDensityM3 { get { lock (_lock) return _peakRho; } }
 
@@ -475,14 +479,24 @@ namespace UltrafastEngine.Physics
             History(ctx, rho, loss, deficit, lossStatic);
             var dRe = dispRe ?? dnRe; var dIm = dispIm ?? dnIm;
             if (deficit != null) { double coef = drude / c / (2 * k0); for (int i = 0; i < n; i++) dnIm[i] -= deficit[i] * coef; }
+            // a user plasma index (Physics/UserPlasmaIndex.cs): the built-in Drude part keeps its place (and its spectral factor on the split
+            // path; 0 after a replace rule), the user part acts at the carrier (the instantaneous index in carrier-resolved mode)
+            double[] bRe = null, bIm = null;
+            if (HasIndexHooks)
+            {
+                bRe = new double[n]; bIm = new double[n]; var uRe = new double[n]; var uIm = new double[n];
+                IndexHooks.Apply(ctx, this, n0, drude, wt, rho, bRe, bIm, uRe, uIm);
+                for (int i = 0; i < n; i++) { dnRe[i] += uRe[i]; dnIm[i] += uIm[i]; }
+            }
             for (int i = 0; i < n; i++)
             {
                 double I = ctx.Intensity[i];
                 // index change at this instant (the plasma made before)
-                dRe[i] += -drude * rho[i];
+                dRe[i] += bRe != null ? bRe[i] : -drude * rho[i];
+                if (bIm != null) dIm[i] += bIm[i];
                 if (Absorption)
                 {
-                    dIm[i] += drude * rho[i] / wt;
+                    if (bIm == null) dIm[i] += drude * rho[i] / wt;
                     // The avalanche takes its energy from the inverse-bremsstrahlung absorption already booked in the Drude
                     // imaginary part: aval * uMean / (I 2 k0) = sigma rho / (2 k0) = drude rho / wt. Adding it again would count it twice.
                     if (I > 0) dnIm[i] += loss[i] / I / (2 * k0);
@@ -606,7 +620,7 @@ namespace UltrafastEngine.Physics
             double ib = Absorption ? 2 * k0 * drude * rhoBoundM3 / wt * I * M * T : 0;
             lossFraction = energyJ > 0 ? (absorbedPerVolume + ib) * lengthM * areaM2 / energyJ : double.PositiveInfinity;
             // a user ionisation rate may depend on time, position or signals, and need not grow with I: the bound does not hold for it
-            return InitialDensityM3 <= 0 && !HasUserRate && (Hooks == null || Hooks.IsEmpty) && phaseRad < 1e-6 && lossFraction < 1e-9;
+            return InitialDensityM3 <= 0 && !HasUserRate && (Hooks == null || Hooks.IsEmpty) && !HasIndexHooks && phaseRad < 1e-6 && lossFraction < 1e-9;
         }
 
         /// <summary>Plasma response for a material: gases from GasData (air = N2 + O2), dielectrics from their

@@ -2,6 +2,12 @@
 
 ## 1.0.0 (2026-12-04)
 
+**User plasma index**
+- New: override property `plasmaIndex` changes how the electron density becomes an index change dn + i dk (dimensionless, dk > 0 absorbs) in bulk elements (1-D and spatial): `replace` (removes the built-in Drude index and its inverse-bremsstrahlung absorption), `add`, or `transform` (`base` = dn, `baseIm` = dk before the rule). Forms: an expression (`expr` = dn, `exprIm` = dk) in `rho`, `rho_c`, `n0`, `omega0`, `lambda0`, `tau_c`, `nu`, `I`, `t`, `t_lab`, signals and params; a model function (complex flag for dk); the built-in kind `drude`. The user map acts at the carrier only (`ionization.frequencyResolved` applies to the built-in part; the run notes say so); its loss is booked under `absorption` and the ledger closes.
+- New: model function category `plasmaIndex` (`UF_MODEL_CATEGORY_PLASMA_INDEX` 10 in `ultrafast.h`; Python `MODEL_CATEGORIES`); `base_im` / `OutIm` carry dk.
+- GPU: an element with such a rule runs on the CPU with a note naming the hook; it is cached by its expression text and never skipped by `ionization.skipNegligible`.
+- Tests: `PlasmaIndexOverrideTests` (9).
+
 **User recombination and avalanche rates**
 - New: override properties `recombination` (alias `trapping`) and `avalanche` change the density-dependent terms of the plasma density equation in bulk elements (1-D and spatial): `replace` (the built-in term is removed), `add` (an extra channel) or `transform` (`base` = the rate before the rule). The model is an expression in 1/(m^3 s) of `rho`, `rho_n_left`, `I`, `t`, `t_lab`, `omega0`, `lambda0`, `n0` (recombination) or `rho`, `I`, `sigma`, `U`, `n0`, `omega0`, `lambda0`, `tau_c`, `t`, `t_lab` (avalanche), signals and params, or the built-in kind by name (`linearQuadratic`, `drude`). The expressions are evaluated at every sample (and RK4 stage) inside the density integration; a model function is refused with a message that names the alternative.
 - New: rule key `energyFrom` on `avalanche`: `drude` (default; the Drude heating pays, with the warning "avalanche faster than the Drude heating allows" when the rate times U exceeds 2 k0 Im(dn_Drude) I) or `field` (U per added avalanche electron booked as an absorption at the carrier).

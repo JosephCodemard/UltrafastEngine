@@ -866,6 +866,47 @@ namespace UltrafastEngine.Engine
             }
         }
 
+        /// <summary>The rules on property "plasmaIndex" that address element <paramref name="e"/> (by id or type), its material or global, as the
+        /// density-to-index map of the plasma <paramref name="pr"/> (Physics/UserPlasmaIndex.cs): the winning replace rule (highest source, the later
+        /// one on a tie), then the add and transform rules in order. Each rule warns once ("User override active") and is recorded in the
+        /// provenance; notes say that the user map acts at the carrier only and that the CPU runs the element.</summary>
+        private static void ApplyPlasmaIndexRules(Ctx c, SystemElement e, Material m, PlasmaResponse pr, CompiledElement ce)
+        {
+            const string prop = "plasmaIndex";
+            var mine = c.Ov.Rules.Where(r => !r.IsLayerRule && string.Equals(r.Property, prop, StringComparison.OrdinalIgnoreCase)
+                && (r.Matches("element", e.Id, e.Type) || r.Matches("material", m.Name, null) || r.Matches("global", null, null))).ToList();
+            if (mine.Count == 0) return;
+            string Fingerprint(string name)
+            {
+                var spec = (c.Run.Signals ?? new List<SignalSpec>()).LastOrDefault(x => x.Name == name) ?? c.Sys.Signals.LastOrDefault(x => x.Name == name);
+                return spec != null ? spec.Fingerprint() : name;
+            }
+            OverrideRule rep = null;
+            foreach (var r in mine) if (r.Mode == OverrideMode.Replace && (rep == null || r.Source >= rep.Source)) rep = r;
+            var ordered = mine.Where(r => r.Mode != OverrideMode.Replace).OrderBy(r => r.Source).ThenBy(r => r.Order).ToList();
+            if (rep != null) ordered.Insert(0, rep);
+            foreach (var r in mine.Where(r => r.Mode == OverrideMode.Replace && r != rep))
+            {
+                c.Used.Add(r);
+                c.Out.Warnings.Add(prop + " rule " + r.Target + " (" + r.Origin + ") on element " + e.Id + " is shadowed by the replace rule of " + rep.Origin + ".");
+            }
+            var hooks = pr.IndexHooks ?? (pr.IndexHooks = new PlasmaIndexHooks());
+            foreach (var r in ordered)
+            {
+                var rule = PlasmaIndexRule.Create(r, c.Reg, Fingerprint);
+                hooks.Rules.Add(rule);
+                WarnModifier(c, r, "element " + e.Id, rule.Description);
+            }
+            var pe = c.Out.Provenance.Record("element:" + e.Id, prop, hooks.Description, ordered.Max(r => r.Source), string.Join("; ", ordered.Select(r => r.Origin)));
+            pe.Shadowed.Add("built-in: Drude " + (pr.FrequencyResolved ? "at every frequency" : "at the carrier") + (pr.Absorption ? " with inverse bremsstrahlung" : " (absorption off)"));
+            ce.Notes.Add(prop + ": the user index map acts at the carrier only (an instantaneous index in carrier-resolved mode); ionization.frequencyResolved applies to the built-in Drude part only"
+                + (hooks.ReplacesBuiltIn ? ", which the replace rule removes" : ""));
+            if (hooks.ReplacesBuiltIn && pr.Avalanche)
+                ce.Notes.Add(prop + ": the replace rule removes the inverse-bremsstrahlung absorption that pays for the avalanche electrons; the absorption (dk) of the user map books the field's loss");
+            ce.Notes.Add(prop + ": " + hooks.DeviceReason);
+            if (hooks.ReadsSignals != null && pr.Signals == null) pr.Signals = hooks.ReadsSignals;
+        }
+
         /// <summary>The engine's own value of a plasma input of a material (for add / transform on "ionization.KEY"): the material's data
         /// (catalogue) for a solid, NaN where there is none.</summary>
         private static double IonizationBase(Material m, string key)
@@ -1746,6 +1787,7 @@ namespace UltrafastEngine.Engine
                 var pr = PlasmaResponse.For(m, c.Omega0, ionObj, out _);
                 ApplyIonizationRateRules(c, e, m, pr, ce);
                 ApplyStateRateRules(c, e, m, pr, ce);
+                ApplyPlasmaIndexRules(c, e, m, pr, ce);
                 med.ExtraResponses.Add(pr);
                 if (pr.Integrator == RateIntegrator.Rk4)
                     ce.Notes.Add("ionization.integrator rk4: the electron density is integrated with classical Runge-Kutta, sub-steps so that rate x step <= " + RateSystem.MaxRateStep.ToString(CultureInfo.InvariantCulture) + ", the intensity interpolated linearly between samples (forward Euler on the time grid is the default); the element runs on the CPU");

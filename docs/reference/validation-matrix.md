@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1437 tests** in 156 classes. **1097** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **43** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1446 tests** in 157 classes. **1106** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **43** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -122,6 +122,7 @@ Every C# test of the engine: **1437 tests** in 156 classes. **1097** of them che
 | [Overrides: modes add and transform on index and attenuation](#overridemodetests) | `OverrideModeTests` | 9 | 6 |
 | [Pedestal decomposition](#pedestaldecompositiontests) | `PedestalDecompositionTests` | 9 | 9 |
 | [Physics review 2026-10-30: dispersed rays in glass, reversed cavity passes, stress depolarisation, mode truncation](#physicsreviewtests) | `PhysicsReviewTests` | 9 | 5 |
+| [Photo-ionisation and plasma](#plasmaindexoverridetests) | `PlasmaIndexOverrideTests` | 9 | 9 |
 | [Plugin authoring guide](#pluginauthoringtests) | `PluginAuthoringTests` | 6 | 2 |
 | [Plugins: registration, installation, versions, cameras](#plugintests) | `PluginTests` | 8 | 2 |
 | [Polarisation: waveplates, Brewster windows, basis transport](#polarizationtests) | `PolarizationTests` | 4 | 3 |
@@ -2101,6 +2102,22 @@ Physics review 2026-10-30: dispersed rays in glass, reversed cavity passes, stre
 | `ProfileMode_APrismTiltsTheProfile_ByItsExitAngle` | Snell's law at both faces, exit-angle dispersion by finite difference | 1 % |
 | `ProfileMode_WithoutACarriedProfile_Warns` | -- | -- |
 | `StressDepolarization_DependsOnTheBeam` | gaussian average: D = x^2 / (1 + x^2) / 4, x = C w^2 / (2 r0^2); filled rod (1 - sin C / C) / 4 (Koechner) | 1e-6 |
+
+## PlasmaIndexOverrideTests
+
+Photo-ionisation and plasma.
+
+| test | reference | tolerance |
+|---|---|---|
+| `AddConstantDn_ShiftsThePhaseByK0LDn` | a constant index dn added to the plasma index is a uniform phase k0 L dn (dn = 1e-6, L = 0.1 mm, over a prepared Drude plasma, frequency-resolved) | 1e-12 relative |
+| `DrudeWrittenAsAnExpression_EqualsTheBuiltInAtTheCarrier` | identity: the Drude index and inverse bremsstrahlung written as a plasmaIndex expression (and kind drude) = the built-in at the carrier (frequencyResolved false), rho0 = 1e24 /m^3, tau_c = 20 fs | 1e-12 (output field, energy) |
+| `ImaginaryIndex_IsABeerLambertLoss_AndTheLedgerCloses` | Beer-Lambert: an imaginary index dk = s rho0 transmits exp(-2 k0 dk L) of the energy (prepared plasma, replace: the built-in Drude term removed); energy ledger closes | 1e-10 relative (transmission); 1e-11 of the input (ledger) |
+| `ModelFunction_EqualsTheExpression` | identity: the Drude index as a model function (complex flag: dn and dk) = the same expression | 1e-15 (output field) |
+| `PreparedDensity_CarrierPhaseIsMinusRhoOverTwoN0RhoC` | Drude index of a fixed density with tau_c -> infinity: dn = -rho0 / (2 n0 rho_c), rho_c = eps0 m_e omega0^2 / e^2 (Couairon & Mysyrowicz, Phys. Rep. 441, 47 (2007), eq. 6); carrier phase k0 L dn of a prepared plasma (rho0 = 1e23 /m^3, L = 1 mm, tau_c = 1 ms) | 1e-10 relative (stepper tolerance 1e-12) |
+| `SpatialCpuRun_OneThreadEqualsFour` | determinism: the spatial CPU run with one worker thread = with four (a plasma index of rho, I and t) | bit for bit |
+| `StudyCache_HitsWithAnExpression` | the study node cache keys an element with a plasmaIndex expression by its text: 4 x 3 + 2 = 14 reused element runs, the same outputs as an uncached run | 1e-12 relative |
+| `TransformBase_IsNoOverride_BitForBit` | identity: transform base (and baseIm) = no override, on an ionising plate with avalanche and a prepared density, frequency-resolved Drude | bit for bit |
+| `WrongNamesAndKinds_AreErrorsThatListTheValidNames` | error messages: an unknown variable lists the variables; a constant or a table lists the forms; transform with kind drude names replace and add | exact |
 
 ## PluginAuthoringTests
 

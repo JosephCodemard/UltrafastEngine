@@ -43,6 +43,7 @@ and defaults in the generated [options reference](options.md#model-kinds). One o
 | `ionizationRate` (override on a plasma channel; W in 1/s per neutral) | `constant` (`value`, or a bare number), `table` (`intensityWPerM2`, `ratePerS`), `expression` (`expr`, or a bare string), `callback`, and the built-in rates by name: `mpi`, `keldysh` (solids), `ppt`, `adk` (gases): [User ionisation rate](ionization.md#user-ionisation-rate) |
 | `recombination` or `trapping` (override on a plasma; loss rate in 1/(m³ s)) | `expression` (`expr`, or a bare string) and the built-in `linearQuadratic` (`recombinationTimeS`, `recombinationBetaM3PerS`); no model function: [User recombination and avalanche rates](ionization.md#user-recombination-and-avalanche-rates) |
 | `avalanche` (override on a plasma; generation rate in 1/(m³ s)) | `expression` (`expr`, or a bare string) and the built-in `drude`; rule key `energyFrom` (`drude` or `field`); no model function: [User recombination and avalanche rates](ionization.md#user-recombination-and-avalanche-rates) |
+| `plasmaIndex` (override on a plasma; dn + i dk, dimensionless, at the carrier) | `expression` (`expr` for dn, `exprIm` for dk, or a bare string), `callback` (complex flag for dk) and the built-in `drude`: [User plasma index](ionization.md#user-plasma-index) |
 
 ### Expression variables
 
@@ -58,6 +59,7 @@ and defaults in the generated [options reference](options.md#model-kinds). One o
 | ionizationRate | `I` (cycle-averaged intensity, W/m²), `I_inst` (instantaneous intensity n0 c ε0 E², W/m²; equal to `I` in the envelope model), `E` (the real field, V/m, in carrier-resolved mode only; NaN otherwise), `omega0` (rad/s), `lambda0` (m), `n0` (index at the carrier), `t`, `t_lab` (s), `x`, `y` (m, the grid point on spatial models, 0 in 1-D), `z` (m from the element start); in mode `add` or `transform` also `base` (the built-in rate, 1/s) |
 | recombination (trapping) | `rho` (electron density, 1/m³), `rho_n_left` (neutrals left over all channels, 1/m³), `I` (W/m²), `t`, `t_lab` (s), `omega0` (rad/s), `lambda0` (m), `n0`; in mode `add` or `transform` also `base` (the rate before the rule, 1/(m³ s)) |
 | avalanche | `rho` (1/m³), `I` (W/m²), `sigma` (avalanche cross-section, m²), `U` (mean ionisation energy, J), `n0`, `omega0` (rad/s), `lambda0` (m), `tau_c` (collision time, s), `t`, `t_lab` (s); in mode `add` or `transform` also `base` (1/(m³ s)) |
+| plasmaIndex | `rho` (1/m³), `rho_c` (critical density, 1/m³), `n0`, `omega0` (rad/s), `lambda0` (m), `tau_c` (s), `nu` (1/s), `I` (W/m²), `t`, `t_lab` (s); in mode `add` or `transform` also `base` (dn) and `baseIm` (dk) |
 
 A name is looked up as a variable first, then in `"params": {...}`, then among the constants `pi`, `e`, `c`, `eps0`,
 `mu0`, `h`, `hbar`, `kB`, `qe` (SI values). Names are case-sensitive (`e` is Euler's number, `E` the field).
@@ -143,7 +145,8 @@ every nonlinear element. They are a list under `"overrides"` in the system file 
   `raman`, `selfSteepening`, `timeResponse`, `filter`, `enabled`, `nonlinear`, `replaceKerr`, `transverse`,
   `ionization`, `ionizationRate` (a plasma channel's rate, with `channel`: [User ionisation rate](ionization.md#user-ionisation-rate)),
   `recombination` (alias `trapping`) and `avalanche` (the density-dependent terms of the plasma:
-  [User recombination and avalanche rates](ionization.md#user-recombination-and-avalanche-rates))
+  [User recombination and avalanche rates](ionization.md#user-recombination-and-avalanche-rates)), `plasmaIndex` (the
+  density-to-index map of the plasma: [User plasma index](ionization.md#user-plasma-index))
   and `dispersionSource` (`auto`, `data` or `material`). A rule on a key that the element does not read
   this way matches nothing, and says so.
 * **Material properties.** `index`, `n2`, `kerrAnisotropy`, `raman` (with `fR` inside), `ramanFraction`,
@@ -321,8 +324,8 @@ winning `replace` rule).
 | mode | result | properties |
 |---|---|---|
 | `replace` (default) | the model is the value | every property |
-| `add` | base + model; for `timeResponse` and `filter`, the model acts in addition to the others; for `raman`, the kernels are mixed (below) | material `index`, `attenuation`; a coating layer's `index`, `extinction`, `n2`; `n2` (material or element); `indexProfile`, `absorptionProfile`, `n2Scale`, `dopingProfile`; `ionizationRate`, `recombination`, `avalanche`; `timeResponse`, `filter`, `raman` |
-| `transform` | the model, an expression of `base` | material `index`, `attenuation`; a coating layer's `index`, `extinction`, `n2`; `n2`; `indexProfile`, `absorptionProfile`, `n2Scale`, `dopingProfile`; `ionizationRate`, `recombination`, `avalanche` |
+| `add` | base + model; for `timeResponse` and `filter`, the model acts in addition to the others; for `raman`, the kernels are mixed (below) | material `index`, `attenuation`; a coating layer's `index`, `extinction`, `n2`; `n2` (material or element); `indexProfile`, `absorptionProfile`, `n2Scale`, `dopingProfile`; `ionizationRate`, `recombination`, `avalanche`, `plasmaIndex`; `timeResponse`, `filter`, `raman` |
+| `transform` | the model, an expression of `base` | material `index`, `attenuation`; a coating layer's `index`, `extinction`, `n2`; `n2`; `indexProfile`, `absorptionProfile`, `n2Scale`, `dopingProfile`; `ionizationRate`, `recombination`, `avalanche`, `plasmaIndex` |
 
 Another mode on a property is an error that lists the modes it takes, for example `mode "transform" is not supported
 for timeResponse. Supported modes: replace, add.` An unknown mode name is an error too.
@@ -383,7 +386,7 @@ In `add` mode a callback model is a registered index callback whose output is th
 
 A model function is one callback signature for every property that takes `add` or `transform`: a material's `index`
 and `attenuation`, `n2`, the field profiles (`indexProfile`, `absorptionProfile`, `n2Scale`, `dopingProfile`) and the
-Raman response (`raman`, a `delayedResponse`), and a plasma channel's `ionizationRate` (not the density-dependent `recombination` and `avalanche`, which take expressions only). Register it by name and reference it as `"@name"` (or
+Raman response (`raman`, a `delayedResponse`), a plasma channel's `ionizationRate` and a plasma's `plasmaIndex` (not the density-dependent `recombination` and `avalanche`, which take expressions only). Register it by name and reference it as `"@name"` (or
 `{"kind": "callback", "name": "name", "params": {...}}`) in `replace`, `add` or `transform` mode. A model function is
 found before an older callback of the same name (`IndexCallback`, `FieldCallback`, `ArrayCallback`, registered with
 `Run.index`, `Run.field`, `uf_run_set_index_callback` ...), which keep working as before.

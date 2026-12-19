@@ -338,6 +338,14 @@ namespace UltrafastEngine.Schema
             add(new ComponentSpec("model:avalanche", "expression", "Avalanche generation rate (1/(m^3 s)) from an expression in rho (1/m^3), I (W/m^2), sigma (m^2), U (J), n0, omega0 (rad/s), lambda0 (m), tau_c, t, t_lab (s), base (1/(m^3 s); add and transform), signals and the entries of params; also a bare string. Evaluated at every time sample; a model function is refused.").DocAt(SR).Open()
                 .Str("expr", "The generation rate (1/(m^3 s))", null, true));
             add(new ComponentSpec("model:avalanche", "drude", "The built-in sigma I / U rho (sigma the Drude avalanche cross-section, U the mean ionisation energy).").DocAt(SR));
+            // plasma index kinds (Physics/UserPlasmaIndex.cs): override property plasmaIndex
+            const string PI = "reference/ionization.md#user-plasma-index";
+            const string PIV = "rho (1/m^3), rho_c (1/m^3, critical density), n0, omega0 (rad/s), lambda0 (m), tau_c (s), nu (1/s, = 1/tau_c), I (W/m^2), t, t_lab (s), base and baseIm (dn and dk before the rule; add and transform), signals and the entries of params";
+            add(new ComponentSpec("model:plasmaIndex", "expression", "The plasma index dn + i dk (dimensionless, at the carrier) from expressions in " + PIV + "; also a bare string (dn). Replace: without exprIm dk = 0; transform: without exprIm dk is unchanged.").DocAt(PI).Open()
+                .Str("expr", "dn, the real index change (dimensionless)").Str("exprIm", "dk, the imaginary part (dimensionless, positive = absorption)"));
+            add(new ComponentSpec("model:plasmaIndex", "callback", "dn (and dk with the complex flag) from a registered model function (category plasmaIndex); also \"@name\". The element runs on the CPU and is not cached.").DocAt(PI).Open()
+                .Str("name", "Registered model function name", null, true));
+            add(new ComponentSpec("model:plasmaIndex", "drude", "The built-in Drude index and inverse-bremsstrahlung absorption at the carrier (-rho / (2 n0 rho_c (1 + 1/(omega0 tau_c)^2)) (1 - i/(omega0 tau_c))).").DocAt(PI));
             const string TR = "reference/models.md#the-time-domain-response";
             const string MEM = "How long (s) the index change lasts after the light that drives it; the auto grid makes the window hold it (needed when the response convolves the intensity on the periodic window)";
             add(new ComponentSpec("model:timeResponse", "expression", "Delta n(t) = expr + i exprIm from expressions in t, I, F (running fluence), ... and the entries of params, added to the Kerr response or replacing it.").DocAt(TR).Open()

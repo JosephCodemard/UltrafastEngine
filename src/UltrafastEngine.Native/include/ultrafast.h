@@ -120,6 +120,9 @@ typedef int (UF_CALL *uf_element_fn)(void* user, uf_element_ctx* ctx);
 #define UF_MODEL_CATEGORY_RECOMBINATION     8   /* recombination (trapping) rate 1/(m^3 s): state-dependent, expressions
                                                    only; a model function is refused (the code names the category)      */
 #define UF_MODEL_CATEGORY_AVALANCHE         9   /* avalanche rate 1/(m^3 s): state-dependent, expressions only           */
+#define UF_MODEL_CATEGORY_PLASMA_INDEX     10   /* plasma index dn (+ i dk with UF_MODEL_COMPLEX), dimensionless, at the
+                                                   carrier: rho, rho_c (1/m^3), n0, omega0, lambda0, tau_c, nu, I, t, t_lab;
+                                                   base_re / base_im = the value before the rule (add, transform)      */
 
 #define UF_MODEL_MODE_REPLACE    0
 #define UF_MODEL_MODE_ADD        1
@@ -132,7 +135,7 @@ typedef int (UF_CALL *uf_element_fn)(void* user, uf_element_ctx* ctx);
 typedef struct uf_model_ctx {
     int32_t              n;
     const double*        base_re;      /* the engine's own value (0 in replace mode)                         */
-    const double*        base_im;      /* index: k_engine; NULL in the real categories                       */
+    const double*        base_im;      /* index: k_engine; plasma index: dk; NULL in the real categories     */
     int32_t              n_vars;
     const char* const*   names;        /* n_vars variable names                                              */
     const double* const* values;       /* n_vars arrays                                                      */

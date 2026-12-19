@@ -93,8 +93,8 @@ reserved, outputs of length 2n with s then p; no property takes it yet). `out_re
 with the base in `transform` mode and with 0 otherwise, so that writing nothing changes nothing; in `add` mode the
 output is the amount added.
 
-`uf_model_ctx` carries `n`, `base_re`, `base_im` (k for an index, NULL otherwise), `n_vars`, `names`, `values`,
-`lengths`, `category` (`UF_MODEL_CATEGORY_INDEX` 1, `_ATTENUATION` 2, `_N2` 3, `_FIELD` 4, `_DELAYED_RESPONSE` 5, `_SIGNAL` 6, `_IONIZATION_RATE` 7; `_RECOMBINATION` 8 and `_AVALANCHE` 9 name the density-dependent plasma rates, which take expressions only, so no callback receives them),
+`uf_model_ctx` carries `n`, `base_re`, `base_im` (k for an index, dk for a plasma index, NULL otherwise), `n_vars`, `names`, `values`,
+`lengths`, `category` (`UF_MODEL_CATEGORY_INDEX` 1, `_ATTENUATION` 2, `_N2` 3, `_FIELD` 4, `_DELAYED_RESPONSE` 5, `_SIGNAL` 6, `_IONIZATION_RATE` 7; `_RECOMBINATION` 8 and `_AVALANCHE` 9 name the density-dependent plasma rates, which take expressions only, so no callback receives them; `_PLASMA_INDEX` 10, the plasma index dn with dk in `out_im` when registered with `UF_MODEL_COMPLEX`, `base_im` = dk before the rule),
 `element_id` ("" for a material property), `layer` (-1: not in a coating layer), `pass` (0), `params_json`, `mode`
 (`UF_MODEL_MODE_REPLACE` 0, `_ADD` 1, `_TRANSFORM` 2) and `flags`. The variables come as a list in a fixed order per
 category: `omega`, `lambda`, `lambda_um`, `lambda_nm`, `nu` (index, attenuation); `omega0`, `lambda0` (n2, length 1);

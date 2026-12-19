@@ -297,6 +297,62 @@ lists the rates under the element, and `ionization.skipNegligible` never skips a
 These rules act on bulk elements (1-D and spatial). Crystals and coatings keep their built-in recombination and
 avalanche.
 
+### User plasma index
+
+The override property `plasmaIndex` changes how the electron density becomes an index change: Δn = dn + i dk
+(dimensionless; dk > 0 absorbs, with E ∝ e^{−iωt}). The built-in is kind `drude`, the Drude term of [Plasma](#plasma) at
+the carrier:
+
+dn_D = −ρ / (2 n0 ρ_c (1 + 1/(ω0 τ_c)²)),  dk_D = −dn_D / (ω0 τ_c)  (inverse bremsstrahlung; 0 with `ionization.absorption` off).
+
+Address the rules as for [User recombination and avalanche rates](#user-recombination-and-avalanche-rates).
+
+```jsonc
+"overrides": [
+  // a free-carrier index with an extra absorption cross-section of 1e-22 m^2 (dk = sigma rho / (2 k0))
+  { "target": "element:plate", "property": "plasmaIndex", "mode": "add",
+    "model": { "exprIm": "sigmaFca*rho*lambda0/(4*pi)", "params": { "sigmaFca": 1e-22 } } },
+  // the Drude index written out, with an effective mass of 0.5 m_e (rho_c halved) and no absorption
+  { "target": "element:fibre", "property": "plasmaIndex", "mode": "replace",
+    "model": "-rho/(2*n0*0.5*rho_c)" }
+]
+```
+
+| mode | the plasma index becomes |
+|---|---|
+| `replace` | the model; the built-in Drude index and its inverse-bremsstrahlung absorption are removed (without `exprIm`, dk = 0) |
+| `add` | the built-in + the model |
+| `transform` | the model, an expression of `base` (dn before the rule) and `baseIm` (dk before the rule); without `exprIm`, dk is unchanged |
+
+The model is an expression (`{"kind": "expression", "expr": dn, "exprIm": dk, "params": ...}`, or a bare string for dn),
+a model function (`"@name"`; registered with the complex flag it writes dk as well) or the built-in `{"kind": "drude"}`.
+A constant or a table is refused (write it as an expression). Several rules apply in order: the replace rule with the
+highest source first, then the `add` and `transform` rules.
+
+| variables (units) |
+|---|
+| `rho` (electron density, 1/m³), `rho_c` (critical density ε0 m* ω0² / e², 1/m³), `n0` (index at the carrier), `omega0` (rad/s), `lambda0` (m), `tau_c` (collision time, s), `nu` (= 1/τ_c, 1/s), `I` (cycle-averaged intensity, W/m²), `t`, `t_lab` (s); in mode `add` or `transform` also `base` and `baseIm`; the run's [signals](models.md#signals) and the entries of `params` |
+
+**At the carrier only.** A user map acts at the carrier frequency: `ionization.frequencyResolved` does not apply to it.
+With `add` and `transform` the built-in part keeps its frequency dependence 1/(ω (ω + iν)) and only the user part (the
+value minus the built-in) acts at the carrier; with `replace` the whole plasma index acts at the carrier. The run notes
+say so. In the carrier-resolved model the value is an instantaneous index; it holds while the density varies slowly
+against an optical cycle ([Nonlinear physics: Limits](nonlinear.md#limits)).
+
+**Evaluated once per step.** The map reads the density the rate equations made and does not feed back into them, so it
+is evaluated once per evaluation of the plasma term, over the whole time axis; a model function is called with whole
+arrays and must be reentrant. A value that is not a finite number stops the run with a message naming the sample. The
+ionisation energy (Σ W U ρ_n per volume) is not a Drude term: it stays as it is.
+
+**Energy.** The loss from dk, 2 k0 dk I per volume, is booked with the rest of the element's loss under `absorption`,
+as the Drude absorption is, so the energy ledger closes. A replace rule also removes the inverse-bremsstrahlung absorption
+that pays for the built-in avalanche electrons; the run notes say so, and the user dk then has to book that loss.
+
+**GPU and caches.** An element with a user plasma index runs on the CPU; the run notes name the hook. The expression
+text is part of the element's cache key (study node caches reuse the element); a model function makes the element
+uncached. Each rule gives one `User override active` warning, the provenance lists the map under the element, and
+`ionization.skipNegligible` never skips an element with such a rule. These rules act on bulk elements (1-D and spatial).
+
 ### In χ(2) crystals
 
 A `crystal` element takes the same `ionization` key (`true` or an object). It is **off by default and set per element**:

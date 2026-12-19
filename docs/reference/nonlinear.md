@@ -392,6 +392,11 @@ respect `minStepM`, `maxStepM` and `maxSteps`.
   spectral structure, or when the element runs the carrier-resolved model (`"carrierResolved": true` in the rule's model, or
   `physics.fieldMode` `"carrier"`) for a change on the optical-cycle scale; the run warns in both cases. The change is added to
   any `timeResponse` of the element: a modulation written both as an index rule and as a `timeResponse` acts twice.
+* **Index changes made from a state.** An index change made from a state such as the
+  electron density (the Drude term, a user [plasma index](ionization.md#user-plasma-index)) acts at the carrier in the
+  envelope model and as an instantaneous index in the carrier-resolved model. Both hold while the state varies slowly
+  against an optical cycle; a density that changes within a cycle (tunnel ionisation at the field crests) is outside that
+  form.
 * **Coating layers that vary in time.** A layer rule that reads time on a mirror's coating acts as a first-order term in the
   index change on the reflected pulse ([Time-dependent layers](coatings.md#time-dependent-layers)), with the static part
   (t = 0, `t_lab` = 0) in the reflection r(ω). It holds while the change of the reflected field is small (the run warns

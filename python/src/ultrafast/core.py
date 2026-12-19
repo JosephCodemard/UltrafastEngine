@@ -503,7 +503,7 @@ def _write_imaginary(im: np.ndarray, n: int, out_im: Optional[np.ndarray]) -> No
     if out_im is None:
         if np.any(im != 0):
             raise TypeError("this model function returned an imaginary part, but it was not registered with complex=True "
-                            "(only an index has one: the extinction coefficient k)")
+                            "(only an index (the extinction coefficient k) and a plasmaIndex (dk) have one)")
         return
     out_im[:] = np.broadcast_to(im, (n,))
 

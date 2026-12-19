@@ -8,7 +8,7 @@
 //   delegate void ModelFunction(ModelCall call)
 //   enum ModelFunctionFlags { None, CarrierResolved = 1, Complex = 2, SpPair = 4 }   same bits as UF_MODEL_* in ultrafast.h
 //   enum ModelCategory { Index = 1, Attenuation = 2, N2 = 3, Field = 4, DelayedResponse = 5, Signal = 6, IonizationRate = 7,
-//                        Recombination = 8, Avalanche = 9 }
+//                        Recombination = 8, Avalanche = 9, PlasmaIndex = 10 }
 //                                same codes as UF_MODEL_CATEGORY_*
 //   sealed class ModelCall      Category, Mode, N, BaseRe, BaseIm, Vars, Signals, Params, ElementId, Layer, Pass, OutRe, OutIm, ImWritten, SpPair
 //     static string[] VariableNames(ModelCategory c)     the ABI-stable order of the variables (C: ctx->names)
@@ -66,6 +66,10 @@ namespace UltrafastEngine.Models
         /// <summary>An avalanche generation rate (1/(m^3 s)) of a plasma (Physics/UserPlasmaRates.cs): variables rho, I, sigma, U, n0, omega0,
         /// lambda0, tau_c, t, t_lab. State-dependent: expressions only (a model function is refused).</summary>
         Avalanche = 9,
+        /// <summary>The index change dn + i dk (dimensionless, dk &gt; 0 absorbs) of a plasma at the carrier (Physics/UserPlasmaIndex.cs): variables
+        /// rho, rho_c, n0, omega0, lambda0, tau_c, nu, I, t, t_lab along the time axis of one evaluation; base = the value before the rule
+        /// (BaseRe dn, BaseIm dk). Drive-only: model functions are taken; a function registered with the complex flag writes dk.</summary>
+        PlasmaIndex = 10,
     }
 
     /// <summary>
@@ -132,7 +136,9 @@ namespace UltrafastEngine.Models
         /// ionizationRate: I (W/m^2, cycle-averaged), I_inst (W/m^2), E (V/m, carrier-resolved only, else NaN), omega0 (rad/s), lambda0 (m),
         /// n0, t, t_lab (s), x, y, z (m); I, I_inst, E, t and t_lab have length n, the others length 1;
         /// recombination: rho (1/m^3), rho_n_left (1/m^3), I (W/m^2), t, t_lab (s), omega0 (rad/s), lambda0 (m), n0;
-        /// avalanche: rho (1/m^3), I (W/m^2), sigma (m^2), U (J), n0, omega0 (rad/s), lambda0 (m), tau_c, t, t_lab (s).</summary>
+        /// avalanche: rho (1/m^3), I (W/m^2), sigma (m^2), U (J), n0, omega0 (rad/s), lambda0 (m), tau_c, t, t_lab (s);
+        /// plasmaIndex: rho (1/m^3), rho_c (1/m^3), n0, omega0 (rad/s), lambda0 (m), tau_c (s), nu (1/s), I (W/m^2), t, t_lab (s); rho, I, t and
+        /// t_lab have length n, the others length 1.</summary>
         public static string[] VariableNames(ModelCategory c)
         {
             switch (c)
@@ -146,11 +152,12 @@ namespace UltrafastEngine.Models
                 case ModelCategory.IonizationRate: return new[] { "I", "I_inst", "E", "omega0", "lambda0", "n0", "t", "t_lab", "x", "y", "z" };
                 case ModelCategory.Recombination: return new[] { "rho", "rho_n_left", "I", "t", "t_lab", "omega0", "lambda0", "n0" };
                 case ModelCategory.Avalanche: return new[] { "rho", "I", "sigma", "U", "n0", "omega0", "lambda0", "tau_c", "t", "t_lab" };
+                case ModelCategory.PlasmaIndex: return new[] { "rho", "rho_c", "n0", "omega0", "lambda0", "tau_c", "nu", "I", "t", "t_lab" };
                 default: return new string[0];
             }
         }
 
-        public static string CategoryName(ModelCategory c) => c == ModelCategory.DelayedResponse ? "delayedResponse" : c == ModelCategory.IonizationRate ? "ionizationRate" : c.ToString().ToLowerInvariant();
+        public static string CategoryName(ModelCategory c) => c == ModelCategory.DelayedResponse ? "delayedResponse" : c == ModelCategory.IonizationRate ? "ionizationRate" : c == ModelCategory.PlasmaIndex ? "plasmaIndex" : c.ToString().ToLowerInvariant();
     }
 
     /// <summary>Builds <see cref="ModelCall"/>s and wraps functions as replace-mode models.</summary>
@@ -196,17 +203,18 @@ namespace UltrafastEngine.Models
                     + " takes one value per sample. Register it without the flag.");
         }
 
-        /// <summary>Call <paramref name="fn"/> once. <paramref name="baseRe"/> (and <paramref name="baseIm"/>, index only) are the
+        /// <summary>Call <paramref name="fn"/> once. <paramref name="baseRe"/> (and <paramref name="baseIm"/>, index and plasmaIndex only) are the
         /// engine's values (not modified). Returns the call; its OutRe / OutIm hold the result (pre-filled as described on <see cref="ModelCall"/>).</summary>
         public static ModelCall Invoke(ModelFunction fn, ModelFunctionFlags flags, ModelCategory category, OverrideMode mode, int n, double[] baseRe, double[] baseIm,
             IReadOnlyDictionary<string, double[]> vars, IReadOnlyDictionary<string, double> parameters, string elementId, IReadOnlyDictionary<string, double[]> signals = null, int pass = 0, int layer = -1)
         {
             var bre = baseRe != null ? (double[])baseRe.Clone() : new double[n];
             double[] bim = null;
-            if (category == ModelCategory.Index) bim = baseIm != null ? (double[])baseIm.Clone() : new double[n];
+            bool complexOut = category == ModelCategory.Index || category == ModelCategory.PlasmaIndex;
+            if (complexOut) bim = baseIm != null ? (double[])baseIm.Clone() : new double[n];
             var outRe = mode == OverrideMode.Transform ? (double[])bre.Clone() : new double[n];
             double[] outIm = null;
-            if (category == ModelCategory.Index) outIm = mode == OverrideMode.Transform ? (double[])bim.Clone() : new double[n];
+            if (complexOut) outIm = mode == OverrideMode.Transform ? (double[])bim.Clone() : new double[n];
             var call = new ModelCall
             {
                 Category = category, Mode = mode, N = n, BaseRe = bre, BaseIm = bim, Vars = vars, Signals = CopySignals(signals),
