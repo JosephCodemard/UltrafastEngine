@@ -32,8 +32,9 @@
 // k_engine; for extinction base = k_engine = k) plus z_layer (m, depth inside the layer from its incident-side boundary, the sublayer centre)
 // and d_layer (m, the layer's thickness). t and t_lab: allowed only where the reflection runs the time-varying part (allowTime: a mirror or an
 // interface in reflection, and the coatings plugin's nonlinear levels 2 and 3); the transfer matrix then takes the layer at the reference t = 0,
-// t_lab = 0 and the change from it acts as a first-order term on the reflected pulse (Physics/CoatingLayerModulation.cs; Levels 2 and 3 of the
-// plugin solve it without the first-order step); elsewhere they are an error.
+// t_lab = 0, the change present at the pulse's arrival is taken exactly and the change across the pulse acts as a first-order term on the reflected
+// pulse (Physics/CoatingLayerModulation.cs; Levels 2 and 3 of the plugin solve it without the first-order step); elsewhere they are an error.
+// "pass" is an error in a layer rule (a coating layer has no pass count).
 // Model functions receive z_layer and d_layer as variables and the layer in ModelCall.Layer; an (s, p) pair is refused (one index serves s and p).
 using System;
 using System.Collections.Generic;
@@ -126,6 +127,10 @@ namespace UltrafastEngine.Physics
                 var r = _rules[i];
                 if (r.Mode == OverrideMode.Replace || Is(r, "n2")) continue;
                 var m = ValueModifier.Create(r, Is(r, "extinction") ? "extinction" : "index", _reg, DepthVariables);
+                if (m.Reads("pass"))
+                    throw new ModelException(r.Origin + ": a layer override cannot read \"pass\": a coating layer has no pass count (it would always read 0). "
+                        + "The variables of a layer rule are " + string.Join(", ", ExpressionIndex.Vars.Concat(new[] { "base", "n_engine", "k_engine" }).Concat(DepthVariables).Concat(new[] { "t", "t_lab" }))
+                        + " and the run's signals. To change a layer from pass to pass, read t_lab (the lab time of each reflection) or a signal of time.");
                 if (m.UsesTime && !allowTime)
                     throw new ModelException(r.Origin + ": a layer override that depends on time (t, t_lab, a signal of time or a model function with \"timeDependent\") "
                         + "acts only in the reflection of a mirror or of an interface with mode \"reflect\", as a first-order term on the reflected pulse; this coating is used "

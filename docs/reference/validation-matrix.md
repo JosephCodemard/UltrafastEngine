@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1389 tests** in 152 classes. **1051** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **42** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1397 tests** in 152 classes. **1058** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **42** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -95,8 +95,8 @@ Every C# test of the engine: **1389 tests** in 152 classes. **1051** of them che
 | [Kerr lens of the 1-D beam](#kerrlenstests) | `KerrLensTests` | 11 | 11 |
 | [Lasers: Haus master equation, absorbers, cavities, apertures, carrier-resolved χ(2)](#lasertests) | `LaserTests` | 12 | 7 |
 | [Overrides: coating layers (index, extinction, n2) in the transfer matrix](#layeroverridetests) | `LayerOverrideTests` | 9 | 5 |
-| [Overrides: time-dependent coating layers in the coatings plugin's Levels 2 and 3](#layertimevaryinglevelstests) | `LayerTimeVaryingLevelsTests` | 6 | 6 |
-| [Overrides: time-dependent coating layers in reflection (first-order term)](#layertimevaryingtests) | `LayerTimeVaryingTests` | 7 | 6 |
+| [Overrides: time-dependent coating layers in the coatings plugin's Levels 2 and 3](#layertimevaryinglevelstests) | `LayerTimeVaryingLevelsTests` | 7 | 7 |
+| [Overrides: time-dependent coating layers in reflection (first-order term)](#layertimevaryingtests) | `LayerTimeVaryingTests` | 14 | 12 |
 | [Lens sampling warning](#lenssamplingtests) | `LensSamplingTests` | 1 | 1 |
 | [Component sheet: linear elements and splitters at 515 nm / 1030 nm / 2 um, 1 ps / 10 fs, Sequential = Branched](#linearcomponenttests) | `LinearComponentTests` | 5 | 4 |
 | [Loss budget and overrides](#lossandoverridetests) | `LossAndOverrideTests` | 4 | 1 |
@@ -1677,10 +1677,11 @@ Overrides: time-dependent coating layers in the coatings plugin's Levels 2 and 3
 
 | test | reference | tolerance |
 |---|---|---|
+| `AbsorbingBaseLayer_Level1Point5_EqualsLevel2` | Quasi-static transfer matrix of the n + i k stack (Level 2) against the first-order formula with d eps = 2 (n + i k) dN (Level 1.5) | 2e-3 of the change of the field |
 | `Commands_TakeTimeDependentLayers_OnlyAtTheNonlinearLevels` | the JSON commands take a time-dependent layer at Levels 2 and 3; the other commands refuse it | keys present; error raised |
 | `ConstantDnDuringThePulse_EqualsTheStaticLayerRule_Levels2And3` | Identity with the static layer rule (Level 2); (n + d)^2 = n^2 + 2 n d + d^2 (Level 3) | Level 2: 1e-6 of the peak; Level 3: difference below 1 % of the change, ratio for d -> d/2 between 3.5 and 4.5 |
 | `Level2_SlowDnOfT_EqualsLevel1Point5` | First-order reflection formula d r = i k0^2/(2 beta0) int d eps E^2 dz (Level 1.5) against the quasi-static transfer matrix (Level 2), slow dn(t) | 2e-3 of the largest phase (response time / tau 6e-4, second order 1e-4, Level 1.5's own 1e-3) |
-| `Level3_ImaginaryChange_AbsorbedEnergy_ClosesThePoyntingBudget` | Poynting theorem: incident = reflected + transmitted + integral J . E; transfer matrix (Abeles) absorptance of the n + i k stack | budget 1e-3 of the absorbed energy; absorbed against A E_in 2 % |
+| `Level3_ImaginaryChange_AbsorbedEnergy_ClosesThePoyntingBudget` | Poynting theorem: incident = reflected + transmitted + integral J . E; transfer matrix (Abeles) absorptance of the n + i k stack | budget 1e-3 of the absorbed energy at 96 and at 48 points per wavelength; absorbed against A E_in 2 % |
 | `Level3_SlowDnOfT_ReflectedPhase_EqualsQuasiStaticTmmAndFirstOrderFormula` | Quasi-static transfer matrix (Level 2) and first-order reflection formula d r = i k0^2/(2 beta0) int d eps E^2 dz (Level 1.5) for a slow dn(t); the FDTD (Level 3) solves Maxwell's equations with the time-dependent permittivity | 3 % of the largest phase (measured 1e-3); energy balance with the modulation work 1e-8 of the input |
 | `ZeroChange_IsBitIdentical_AtEveryLevel` | Identity: a change that is 0 at every time leaves Levels 1, 1.5, 2 and 3 unchanged | bit for bit |
 
@@ -1690,9 +1691,16 @@ Overrides: time-dependent coating layers in reflection (first-order term).
 
 | test | reference | tolerance |
 |---|---|---|
-| `ConstantDnDuringThePulse_EqualsTheStaticTransferMatrix_ToSecondOrder_SAndP` | Transfer matrix (Abeles) r(n + d) / r(n); perturbation theory: the first-order term equals it to O(d^2) | difference ratio for d -> d/2 between 3.5 and 4.5; difference below 2 % of the change |
-| `ImaginaryChange_IsBookedAsAbsorption_WithTheAbsorptanceOfTheStaticStack` | Transfer matrix: absorptance A = 1 - R - T of the n + i k stack (Abeles); first-order perturbation; energy closure | relative error below A, ratio for k -> k/2 between 1.8 and 2.2; closure 1e-9 of the input |
+| `AbsorbingBaseLayer_ChangeAtTheArrival_BooksTheAbsorptionOfTheChangedStack` | Transfer matrix (Abeles, coatings.response): absorptance and reflectance of the protected silver stack with and without the change | 1e-6 relative; closure 1e-9 of the input |
+| `AbsorbingBaseLayer_SlowChange_EqualsTheQuasiStaticTransferMatrixOfTheComplexStack_SAndP` | Quasi-static transfer matrix (Abeles) of the n + i k stack; first-order perturbation d r = i k0^2/(2 beta0) int d eps E^2 dz with d eps = 2 (n + i k) dN | 1e-3 of the change of the field |
+| `ChangePresentAtTheArrival_EqualsTheStaticTransferMatrix_Exactly_SAndP` | Transfer matrix (Abeles) r(n + d) / r(n) of the stack at the arrival | 1e-9 of the field (round-off) |
+| `FastChange_BeyondTheSolvedBand_Warns` | Warning: share of the spectrum of d eps(t) a(t) outside the solved band | warning present above 1e-3, absent for a slow change |
+| `FirstOrderTerm_ConstantChange_EqualsTheStaticTransferMatrix_ToSecondOrder_SAndP` | Transfer matrix (Abeles) r(n + d) / r(n); perturbation theory: the first-order term equals it to O(d^2) | difference ratio for d -> d/2 between 3.5 and 4.5; difference below 2 % of the change; d eps - 2 n d = d^2 to 1e-12 |
+| `ImaginaryChange_IsBookedAsAbsorption_WithTheAbsorptanceOfTheStaticStack` | Transfer matrix: absorptance A = 1 - R - T of the n + i k stack (Abeles); energy closure | absorbed against A E_in 1e-6 relative; closure 1e-9 of the input |
+| `KerrCoatingWithSelfSteepening_AndATimeVaryingLayer_KeepsTheConservationCheck` | Photon-number conservation of the Kerr part with self-steepening | no conservation warning; ledger closes to 1e-9 |
+| `LargeDriftPresentAtTheArrival_WithASlowRamp_EqualsTheQuasiStaticTransferMatrix` | Quasi-static transfer matrix (Abeles) of the stack n + D + d t / tau at each time | 1e-4 of the change of the field |
 | `ModelFunction_EqualsTheExpression_IsCalledFromTheCallingThread_AndThreadCountsAgree` | Identity: model function = expression; 1 thread = all threads; user code only on the calling thread | 1e-12 of the peak field; 0 between thread counts |
+| `PassInALayerRule_IsRefused_WithTheValidVariables` | -- | -- |
 | `SlowDnOfT_ReflectedPhase_EqualsTheQuasiStaticTransferMatrix_Levels1And1Point5_SAndP` | Quasi-static transfer matrix (Abeles): arg r(n + dn(t)) - arg r(n), over the pulse's band (Level 1.5) and at the carrier (Level 1); first-order perturbation d r = i k0^2/(2 beta0) int d eps E^2 dz | 1e-3 of the largest phase |
 | `Study_WithTheExpressionKeepsThePrefixCache_WithTheModelFunctionTurnsItOff` | Identity: a study with the expression (prefix cache) = the study with the model function (no cache) | 1e-12 relative |
 | `TimeDependentLayerRules_AreRefusedWhereTheReflectionDoesNotRunThem` | -- | -- |

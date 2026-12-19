@@ -464,11 +464,14 @@ copy of the material, so nothing else changes. Index and extinction expressions 
 override plus `z_layer` (m, depth in the layer) and `d_layer` (m, its thickness); a rule that reads `z_layer` slices the
 layer (`slices`, or automatic). A model function receives `z_layer` and `d_layer` among its variables and the layer index in
 `ModelCall.Layer`. On the coating of a mirror (or an interface in reflection) a rule may also read time (`t`, `t_lab`, a
-signal of time, a model function with `"timeDependent": true`): the transfer matrix takes the layer at t = 0, `t_lab` = 0
-and the change from it acts as a first-order term on the reflected pulse, also with `physics.nonlinear` false
+signal of time, a model function with `"timeDependent": true`): the transfer matrix takes the layer at t = 0, `t_lab` = 0,
+the change already present when the pulse arrives is taken exactly (the transfer matrix of that moment), and the change
+across the pulse acts as a first-order term on the reflected pulse (dε = (N + ΔN)² − N² about the complex index
+N = n + ik), also with `physics.nonlinear` false
 ([Time-dependent layers](coatings.md#time-dependent-layers)); the coatings plugin's Levels 2 and 3 solve it without
 the first-order step ([Time-dependent layers in Levels 2 and 3](../plugins/coatings.md#time-dependent-layers-in-levels-2-and-3));
-elsewhere time is refused. (s, p) pairs are refused. Details,
+elsewhere time is refused. A layer has no pass count: a layer rule that reads `pass` is an error (a model function
+in a layer rule sees pass 0). (s, p) pairs are refused. Details,
 the coatings plugin's `overrides` and the errors: [Surfaces: overriding layers](coatings.md#overriding-layers).
 
 ```json

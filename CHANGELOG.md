@@ -2,6 +2,14 @@
 
 ## 1.0.0 (2026-12-04)
 
+**Time-dependent coating layers: review fixes**
+- Fixed: the first-order term takes the permittivity change about the layer's complex index, dε = (N + ΔN)² − N² with N = n + ik (it used 2 n Δn with the real n: for a silver layer, n 0.13 and k 4, phase and absorption were about 30 times wrong; Level 1.5 now agrees with Level 2 to 1.4e-4 of the change). Lossless layers change by ΔN² only. Same in the coatings plugin's Levels 1 and 1.5.
+- Changed: the change already present when the pulse arrives (t = 0, `t_lab` = the arrival) is taken exactly, through the transfer matrix of the stack of that moment, and only the change across the pulse is a first-order term (a large slow drift was a first-order term about `t_lab` = 0). New record value `coatingLayerChangeAtArrival`; plugin value `layerChangeAtArrival`. The capacitor-stack example's numbers are unchanged or re-checked.
+- New: a warning when the change is faster than the band the depth fields are solved on (the share of the dropped sidebands, above 1e-3).
+- Changed: a layer rule that reads `pass` is an error (a coating layer has no pass count; it always read 0).
+- Fixed: with self-steepening and a time-varying layer the Kerr part's photon-number check was skipped; it now runs on the field before the time-varying term.
+- Tests: `LayerTimeVaryingTests` (6 new or rewritten: change at the arrival exact, a drift of 0.05 with a slow ramp, silver base layer against the quasi-static transfer matrix and its absorption, sidebands warning, `pass` refused, Kerr check), `LayerTimeVaryingLevelsTests` (silver Level 1.5 against Level 2; FDTD Poynting budget also at 48 points per wavelength).
+
 **Example: voltage over a three-layer capacitor stack**
 - New example `capacitor-stack-voltage` (Nonlinear): a voltage pulse over three electro-optic layers of a mirror coating (series capacitor, Pockels effect), run in the core (Level 1.5) and in the coatings plugin's Levels 2 and 3; the reflected phase agrees to 0.5 %.
 

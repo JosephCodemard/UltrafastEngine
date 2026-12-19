@@ -358,13 +358,18 @@ namespace UltrafastEngine.Physics
         /// <summary>Change of the reflected field above which the first-order time-varying layer term warns.</summary>
         public const double LayerChangeWarnSize = 0.05;
 
+        /// <summary>Share of the first-order source spectrum outside the solved band above which the run warns (Physics/CoatingLayerModulation.cs).</summary>
+        public const double LayerOutOfBandWarnFraction = 1e-3;
+
         /// <summary>
-        /// The time-varying index of the stack's layers on one reflection (before r(omega)): d eps_j(t) = 2 n_j Delta n_j(t) at the carrier,
-        /// Delta n the change from the reference (t = 0, t_lab = 0) that the surface's r(omega) holds, evaluated once on the calling thread for the
-        /// times of the pulse window (t_lab = t + the arrival time of the frame at the element), then the first-order depth sum of the changed
-        /// layers (Level 1.5: every frequency's field; Level 1, carriers.model "level1": the carrier standing wave). <paramref name="sign"/> -1:
-        /// backward propagation (the change with the opposite sign, its first-order inverse). The pulse unchanged (the same object) when no layer
-        /// changes in time or the change is 0 at every time.
+        /// The time-varying index of the stack's layers on one reflection (before r(omega)). The change already present when the pulse arrives
+        /// (t = 0, t_lab = the arrival time of the frame at the element) is taken exactly: the spectrum is multiplied by r_a(omega) / r(omega), r_a the
+        /// transfer matrix of the stack frozen at that time (<see cref="CoatingLayerModulation.StaticChange"/>). The change from there, d eps_j(t) =
+        /// (N_j + Delta N_j(t))^2 - N_j^2 at the carrier with the complex index N_j of that stack, evaluated once on the calling thread for the times of
+        /// the pulse window (t_lab = t + arrival), then enters the first-order depth sum of the changed layers (Level 1.5: every frequency's field;
+        /// Level 1, carriers.model "level1": the carrier standing wave) with the fields of that stack. A change that is 0 at the arrival keeps the
+        /// surface's reference stack (t = 0, t_lab = 0) and its cached fields. <paramref name="sign"/> -1: backward propagation (the inverse, to first
+        /// order). The pulse unchanged (the same object) when no layer changes in time or the change is 0 at every time.
         /// </summary>
         public PulseField RunTimeVarying(PulseField q, ICoatingSegmentHost host, ActiveContext ctx, double sign, LayerModulationBooking booking = null)
         {
@@ -375,44 +380,75 @@ namespace UltrafastEngine.Physics
             var t = g.Time; var tl = new double[t.Length];
             for (int i = 0; i < t.Length; i++) tl[i] = t[i] + arrival;
             // user code (model functions, callback signals) here, on the calling thread, before any parallel loop
-            var dEps = CoatingLayerModulation.DeltaEpsilon(s.Layers, mask, w0, t, tl, sign);
-            if (dEps.All(x => x == null)) return q;
+            double atArrival = arrival != 0 ? CoatingLayerModulation.ChangeAt(s.Layers, mask, w0, arrival) : 0;
+            bool moved = atArrival != 0;
+            var dEps = CoatingLayerModulation.DeltaEpsilon(s.Layers, mask, w0, t, tl, sign, moved ? arrival : 0);
+            bool first = dEps.Any(x => x != null);
+            if (!first && !moved) return q;
             var used = new bool[mask.Length];
             for (int l = 0; l < used.Length; l++) used[l] = dEps[l] != null;
-            var f = DepthFields(q, host, null, used, "layers " + string.Join("", used.Select(b => b ? '1' : '0')));
-            bool level1 = Carriers != null && CarrierModel(host.SpecWhere("coating")) == "level1";
-            if (level1 || InstantaneousFields) f = f.InstantaneousLimit();
             bool two = q.Ay.Any(z => z != Complex.Zero);
-            var res = CoatingLayerModulation.Run(f, q.Ax, g.OmegaAbsolute, g.DTime, dEps, two ? q.Ay : null);
-            var r = q.WithSpectrum(SpectralTransform.TimeToFreq(res.Temporal), two ? SpectralTransform.TimeToFreq(res.TemporalY) : q.Ay);
+            var sx = (Complex[])q.Ax.Clone(); var sy = two ? (Complex[])q.Ay.Clone() : null;
+            double eIn = q.TotalEnergyJ(), sumS = 0;
+            for (int k = 0; k < sx.Length; k++) sumS += sx[k].Real * sx[k].Real + sx[k].Imaginary * sx[k].Imaginary + (sy == null ? 0 : sy[k].Real * sy[k].Real + sy[k].Imaginary * sy[k].Imaginary);
+            double staticAbsorbedJ = 0;
+            List<FilmLayer> frozen = null; (int first, int last) band = (0, -1);
+            if (moved)
+            {
+                frozen = CoatingLayerModulation.FrozenAt(s.Layers, mask, 0, arrival);
+                band = Band(q.SpectralIntensity());
+                if (sign > 0)
+                {
+                    double a = CoatingLayerModulation.StaticChange(s.Incident, s.Substrate, s.Layers, frozen, ThetaRad, IsP, g.OmegaAbsolute, band.first, band.last, w0, 1, sx, sy);
+                    staticAbsorbedJ = sumS > 0 ? a * eIn / sumS : 0;
+                }
+            }
+            CoatingDepthFields f = null; CoatingLayerModulationResult res = null; double outside = 0;
+            bool level1 = Carriers != null && CarrierModel(host.SpecWhere("coating")) == "level1";
+            if (first)
+            {
+                f = moved ? CoatingDepthFields.Solve(s.Incident, s.Substrate, frozen, ThetaRad, IsP, w0, g.OmegaAbsolute, used, DepthPanelsPerHalfPeriod, band.first, band.last)
+                    : DepthFields(q, host, null, used, "layers " + string.Join("", used.Select(b => b ? '1' : '0')));
+                if (level1 || InstantaneousFields) f = f.InstantaneousLimit();
+                res = CoatingLayerModulation.Run(f, sx, g.OmegaAbsolute, g.DTime, dEps, sy);
+                sx = SpectralTransform.TimeToFreq(res.Temporal); if (two) sy = SpectralTransform.TimeToFreq(res.TemporalY);
+                if (sign > 0) outside = CoatingLayerModulation.OutOfBandFraction(dEps, SpectralTransform.FreqToTime(q.Ax), f.BandFirst, f.BandCount);
+            }
+            // backward: the inverse in the opposite order (first-order term, then the static change)
+            if (moved && sign <= 0) CoatingLayerModulation.StaticChange(s.Incident, s.Substrate, s.Layers, frozen, ThetaRad, IsP, g.OmegaAbsolute, band.first, band.last, w0, -1, sx, sy);
+            var r = q.WithSpectrum(sx, two ? sy : q.Ay);
+            double absorbedJ = (res?.AbsorbedJ ?? 0) + staticAbsorbedJ, workJ = res?.WorkJ ?? 0, size = res?.FirstOrderSize ?? 0;
             if (booking != null)
             {
-                booking.Applied = true; booking.Before = q; booking.AbsorbedJ = res.AbsorbedJ; booking.WorkJ = res.WorkJ;
-                booking.EnergyChangeJ = q.TotalEnergyJ() - r.TotalEnergyJ();
+                booking.Applied = true; booking.Before = q; booking.AbsorbedJ = absorbedJ; booking.WorkJ = workJ;
+                booking.EnergyChangeJ = eIn - r.TotalEnergyJ();
             }
             if (sign <= 0) return r;
-            var names = Enumerable.Range(0, used.Length).Where(l => used[l]).Select(l => s.LayerNames != null && l < s.LayerNames.Count ? s.LayerNames[l] : l.ToString(CultureInfo.InvariantCulture)).Distinct().ToList();
-            host.AddValue("coatingLayerModulationChange", res.FirstOrderSize);
-            host.AddValue("layerModulationAbsorbedJ", res.AbsorbedJ, sum: true);
+            var names = Enumerable.Range(0, mask.Length).Where(l => mask[l] && (used[l] || moved)).Select(l => s.LayerNames != null && l < s.LayerNames.Count ? s.LayerNames[l] : l.ToString(CultureInfo.InvariantCulture)).Distinct().ToList();
+            host.AddValue("coatingLayerModulationChange", size);
+            host.AddValue("coatingLayerChangeAtArrival", atArrival);
+            host.AddValue("layerModulationAbsorbedJ", absorbedJ, sum: true);
+            string refText = moved
+                ? string.Format(CultureInfo.InvariantCulture, "the change present at the arrival (t_lab = {0:G6} s, largest |dn + i dk| {1:G3}) exactly, through the transfer matrix of the stack at that time; first-order term of the change from there", arrival, atArrival)
+                : "first-order term of the change from t = 0, t_lab = 0";
             host.Notes.Add(string.Format(CultureInfo.InvariantCulture,
-                "{0}: time-varying index of layer(s) {1} ({2}): first-order term of the change from t = 0, t_lab = 0 over {3} depths and {4} frequency bins; change {5:G3} of the field; absorbed {6:G3} J (imaginary part), {7:G3} J given to the modulation (real part)",
-                host.Label("coating, time-varying layers"), string.Join(", ", names), level1 ? "Level 1: the carrier standing wave" : "Level 1.5: the field of every frequency", f.Samples, f.BandCount, res.FirstOrderSize, res.AbsorbedJ, res.WorkJ));
+                "{0}: time-varying index of layer(s) {1} ({2}): {3}{4}; change {5:G3} of the field; absorbed {6:G3} J (imaginary part), {7:G3} J given to the modulation (real part)",
+                host.Label("coating, time-varying layers"), string.Join(", ", names), level1 ? "Level 1: the carrier standing wave" : "Level 1.5: the field of every frequency", refText,
+                f != null ? string.Format(CultureInfo.InvariantCulture, " over {0} depths and {1} frequency bins", f.Samples, f.BandCount) : " (no change across the pulse)", size, absorbedJ, workJ));
             string where = host.Where("coating, time-varying layers");
-            if (res.FirstOrderSize > LayerChangeWarnSize)
+            void Warn(string w) { if (!host.Warnings.Contains(w)) host.Warnings.Add(w); }
+            if (size > LayerChangeWarnSize)
+                Warn(string.Format(CultureInfo.InvariantCulture, "{0}: the time-varying layer index changes the reflected field by {1:G2} of its value across the pulse; the term is first order in that change, so expect errors of about {1:G2} squared relative or more -- use a smaller change, or check with the coatings plugin's Level 2 / 3 models", where, size));
+            if (first)
             {
-                string w = string.Format(CultureInfo.InvariantCulture, "{0}: the time-varying layer index changes the reflected field by {1:G2} of its value; the term is first order in the index change, so expect errors of about {1:G2} squared relative or more -- use a smaller change, or check with the coatings plugin's Level 2 / 3 models", where, res.FirstOrderSize);
-                if (!host.Warnings.Contains(w)) host.Warnings.Add(w);
-            }
-            double rate = CoatingLayerModulation.RelativeRate(dEps, t, Results.PulseMetrics.TemporalPower(q));
-            if (rate > 0.1 * w0)
-            {
-                string w = string.Format(CultureInfo.InvariantCulture, "{0}: the layer index changes at a rate of {1:G3} rad/s where the pulse has power, more than a tenth of the carrier frequency; the envelope model and the first-order term at the carrier do not resolve a change on the optical-cycle scale", where, rate);
-                if (!host.Warnings.Contains(w)) host.Warnings.Add(w);
-            }
-            if (res.WeakBins > 0 && res.WeakFraction > 1e-3)
-            {
-                string w = string.Format(CultureInfo.InvariantCulture, "{0}: the change was dropped at {1} frequencies where |r|^2 < {2:G2} ({3:G2} of the first-order change): the pulse's band reaches where the stack does not reflect; check the spectrum against the stop band", where, res.WeakBins, CoatingCarrierResponse.WeakReflectance, res.WeakFraction);
-                if (!host.Warnings.Contains(w)) host.Warnings.Add(w);
+                double rate = CoatingLayerModulation.RelativeRate(dEps, t, Results.PulseMetrics.TemporalPower(q));
+                if (rate > 0.1 * w0)
+                    Warn(string.Format(CultureInfo.InvariantCulture, "{0}: the layer index changes at a rate of {1:G3} rad/s where the pulse has power, more than a tenth of the carrier frequency; the envelope model and the first-order term at the carrier do not resolve a change on the optical-cycle scale", where, rate));
+                if (outside > LayerOutOfBandWarnFraction)
+                    Warn(string.Format(CultureInfo.InvariantCulture, "{0}: {1:G2} of the spectrum of the change times the pulse lies outside the band the depth fields are solved on ({2:G4} to {3:G4} rad/s); the change is faster than that band resolves and those sidebands are dropped from the reflected field. Use a slower change, or the coatings plugin's Level 2 / 3 models (coatings.nonlinear_compare)",
+                        where, outside, g.OmegaAbsolute[f.BandFirst], g.OmegaAbsolute[f.BandFirst + f.BandCount - 1]));
+                if (res.WeakBins > 0 && res.WeakFraction > 1e-3)
+                    Warn(string.Format(CultureInfo.InvariantCulture, "{0}: the change was dropped at {1} frequencies where |r|^2 < {2:G2} ({3:G2} of the first-order change): the pulse's band reaches where the stack does not reflect; check the spectrum against the stop band", where, res.WeakBins, CoatingCarrierResponse.WeakReflectance, res.WeakFraction));
             }
             return r;
         }

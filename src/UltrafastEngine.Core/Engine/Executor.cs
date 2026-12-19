@@ -334,9 +334,11 @@ namespace UltrafastEngine.Engine
                     {
                         bool ss = slot.Segment.SelfSteepening;
                         sctx.Energy(ss ? "self-steepening" : "numerical", lost);
-                        // with a time-varying layer index the photon number changes too: the check is on the energy left after its booking
-                        double drift = ss && !tvBook.Applied ? (nSeg > 0 ? (nSeg - PhotonNumber(pin)) / nSeg : 0) : (eSeg > 0 ? lost / eSeg : 0);
-                        if (Math.Abs(drift) > KerrConservationTolerance && !(ss && tvBook.Applied))
+                        // with a time-varying layer index the check is on the Kerr part alone: the field just before that term (tvBook.Before)
+                        // against the segment's input (the time-varying term changes energy and photon number by its own booked amounts)
+                        var kerrOut = tvBook.Applied && tvBook.Before != null ? tvBook.Before : pin;
+                        double drift = ss ? (nSeg > 0 ? (nSeg - PhotonNumber(kerrOut)) / nSeg : 0) : (eSeg > 0 ? (eSeg - kerrOut.TotalEnergyJ()) / eSeg : 0);
+                        if (Math.Abs(drift) > KerrConservationTolerance)
                         {
                             string w = string.Format(CultureInfo.InvariantCulture,
                                 "Element '{0}' {1}: the Kerr-only coating changed the {2} by {3:G3} of its input (more than {4:G1}; it conserves the {2}{5}). The segment's result is in doubt: tighten grid.tolerance, refine the grid, or report the case.",

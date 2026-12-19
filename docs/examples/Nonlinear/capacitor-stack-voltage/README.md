@@ -1,6 +1,6 @@
 # A voltage pulse over a three-layer capacitor stack
 
-A 50 V pulse over three electro-optic layers at the top of a dielectric mirror changes their indices by up to 1.3e-3 to 2.8e-3 while the pulse reflects; the reflected pulse gains a phase of 8.90 mrad at its peak and its spectrum shifts by -2.73e10 rad/s, and the core's Level 1.5, the coatings plugin's quasi-static Level 2 and its Maxwell Level 3 agree to 0.5 %.
+A 50 V pulse over three electro-optic layers at the top of a dielectric mirror changes their indices by up to 1.3e-3 to 2.8e-3 while the pulse reflects; the reflected pulse gains a phase of 8.91 mrad at its peak and its spectrum shifts by -2.74e10 rad/s, and the core's Level 1.5, the coatings plugin's quasi-static Level 2 and its Maxwell Level 3 agree to 0.5 %.
 
 A mirror coating can carry an electrode pair: three dielectric layers form a capacitor, and a voltage V(t) across it changes the layers' indices through the Pockels effect, dn = (1/2) n^3 r E. The layers are in series, so the electric displacement is the same in all and the field in layer j is E_j = V / (eps_j S), with S the sum of d_i / eps_i over the layers. A layer of high static permittivity carries little field. Here the outer layers (n = 2.1, eps = 25) get 1.3e-4 per volt and the middle layer (n = 1.46, eps = 4) gets 2.8e-4 per volt. The pulse (200 fs, 800 nm) arrives while the voltage rises, so the index changes during the reflection and the reflected pulse gets a phase and a frequency shift. The same rules (one per layer, reading the voltage signal) run in the core and, as expressions of `t_lab`, in the coatings plugin's three levels ([Time-dependent layers](../../../reference/coatings.md#time-dependent-layers)).
 
@@ -83,21 +83,21 @@ Run it in the example folder. The CLI tab runs the core once; the Python tab wor
 
     ```
     dn per volt: E1 1.327e-04, E2 2.788e-04, E3 1.327e-04
-    core, V0 = 50 V: reflected energy 0.96574 of the input (0.96578 at 0 V), centroid shift -2.732e+10 rad/s (9.283 pm)
-    level15: phase at the peak 8.899 mrad, centroid shift -2.728e+10 rad/s, reflected fraction 0.96560
+    core, V0 = 50 V: reflected energy 0.96565 of the input (0.96578 at 0 V), centroid shift -2.739e+10 rad/s (9.308 pm)
+    level15: phase at the peak 8.910 mrad, centroid shift -2.735e+10 rad/s, reflected fraction 0.96552
     level2: phase at the peak 8.940 mrad, centroid shift -2.736e+10 rad/s, reflected fraction 0.96555
     level3: phase at the peak 8.899 mrad, centroid shift -2.726e+10 rad/s, reflected fraction 0.96551
-    Level 2 / Level 3 1.0047, Level 1.5 / Level 3 1.0001, largest first-order change 0.0096
+    Level 2 / Level 3 1.0047, Level 1.5 / Level 3 1.0012, largest first-order change 0.0021
     checks passed
     ```
 
 ## What you get
 
-1. **The layer indices.** The series capacitor gives 1.327e-4 per volt in E1 and E3 and 2.788e-4 per volt in E2, which `run.json` quotes to three digits. At the voltage peak (50 V, in the plugin's frame 0.4 ps after the pulse) the changes are 6.6e-3 in E1 and E3 and 1.4e-2 in E2; during the 200 fs pulse the voltage is lower, and the first-order term of the core changes the reflected field by 0.0096 of its size at most (the run warns above 0.05).
-2. **What the pulse sees.** The reflected pulse gains a phase of 8.90 mrad at its peak at Level 1.5 (8.94 mrad at Level 2, 8.90 mrad at Level 3) and its centroid shifts by -2.73e10 rad/s, about -9.3 pm at 800 nm; the voltage rises and the index follows it, so the phase rises in time and the frequency falls. The core run gives -2.732e10 rad/s, the plugin's Level 1.5 -2.728e10 rad/s.
-3. **How the levels compare.** Level 2 (the transfer matrix at every time sample, exact in the index change but quasi-static) is 1.0047 of Level 3 (Maxwell's equations with a time-dependent permittivity), and Level 1.5 (first order in the change, the core's term) is 1.0001 of it. The mirror's response time (a group delay of 2.0 fs) is short against the 0.5 ps voltage pulse, so the quasi-static levels hold.
-4. **Energy.** The reflected energy falls from 0.96578 to 0.96574 of the input: the changing index only exchanges a little energy with the voltage source, since the layers do not absorb.
+1. **The layer indices.** The series capacitor gives 1.327e-4 per volt in E1 and E3 and 2.788e-4 per volt in E2, which `run.json` quotes to three digits. At the voltage peak (50 V, in the plugin's frame 0.4 ps after the pulse) the changes are 6.6e-3 in E1 and E3 and 1.4e-2 in E2; during the 200 fs pulse the voltage is lower. The core takes the change already present when the pulse arrives exactly (the transfer matrix of the stack at that moment), and the first-order term for the change across the pulse changes the reflected field by 0.0021 of its size at most (the run warns above 0.05).
+2. **What the pulse sees.** The reflected pulse gains a phase of 8.91 mrad at its peak at Level 1.5 (8.94 mrad at Level 2, 8.90 mrad at Level 3) and its centroid shifts by -2.74e10 rad/s, about -9.3 pm at 800 nm; the voltage rises and the index follows it, so the phase rises in time and the frequency falls. The core run gives -2.739e10 rad/s, the plugin's Level 1.5 -2.735e10 rad/s.
+3. **How the levels compare.** Level 2 (the transfer matrix at every time sample, exact in the index change but quasi-static) is 1.0047 of Level 3 (Maxwell's equations with a time-dependent permittivity), and Level 1.5 (the change at the arrival exactly, first order in the change across the pulse, the core's term) is 1.0012 of it; Level 3 is first order in the whole change. The mirror's response time (a group delay of 2.0 fs) is short against the 0.5 ps voltage pulse, so the quasi-static levels hold.
+4. **Energy.** The reflected energy falls from 0.96578 to 0.96565 of the input: the changing index only exchanges a little energy with the voltage source, since the layers do not absorb.
 
 ## Limits
 
-The index change is first order in the core (Level 1.5), and the Pockels model is a simplification: one scalar coefficient r (30 pm/V) in every layer, field along the polarisation, no electrode, no dispersion of r. The 50 V over a 330 nm stack is a field of about 1.5e8 V/m, close to the breakdown field of many dielectrics, and a 0.5 ps voltage pulse needs a THz-driven electrode; the example is a test of the models, not a device design. Related: [carrier-resolved](../carrier-resolved/README.md), [coating-kerr-lens](../coating-kerr-lens/README.md), [Time-dependent layers in Levels 2 and 3](../../../plugins/coatings.md#time-dependent-layers-in-levels-2-and-3).
+The change across the pulse is first order in the core (Level 1.5), and the Pockels model is a simplification: one scalar coefficient r (30 pm/V) in every layer, field along the polarisation, no electrode, no dispersion of r. The 50 V over a 330 nm stack is a field of about 1.5e8 V/m, close to the breakdown field of many dielectrics, and a 0.5 ps voltage pulse needs a THz-driven electrode; the example is a test of the models, not a device design. Related: [carrier-resolved](../carrier-resolved/README.md), [coating-kerr-lens](../coating-kerr-lens/README.md), [Time-dependent layers in Levels 2 and 3](../../../plugins/coatings.md#time-dependent-layers-in-levels-2-and-3).

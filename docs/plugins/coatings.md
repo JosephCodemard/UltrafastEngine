@@ -794,14 +794,15 @@ change in its own way:
 
 | level | how the change enters |
 |---|---|
-| Levels 1 and 1.5 | the first-order term of a mirror in a propagation: dε_j(t) = 2 n_j Δn_j(t) in dr = i k0² / (2β0) ∫ dε E² dz, read out with the carrier standing wave (Level 1) or every frequency's field (Level 1.5), before r(ω) ([Time-dependent layers](../reference/coatings.md#time-dependent-layers)) |
+| Levels 1 and 1.5 | as a mirror in a propagation: the change at the pulse centre (t = 0, `t_lab` = `arrivalS`) exactly, through the transfer matrix of the stack of that moment; the change from there as dε_j(t) = (N_j + ΔN_j)² − N_j² about the complex index N_j = n_j + i k_j in dr = i k0² / (2β0) ∫ dε E² dz, read out with the carrier standing wave (Level 1) or every frequency's field (Level 1.5), before r(ω) ([Time-dependent layers](../reference/coatings.md#time-dependent-layers)); `layerChangeAtArrival` reports the first part |
 | Level 2 | the sublayer index n + Δn_j(t) at every time sample, in the reflection r(ω; t) of every frequency of the band (exact in Δn, quasi-static in time) |
-| Level 3 | the real part as a polarisation term, D = ε0 (n² + 2 n Re Δn(t)) E: the node's permittivity changes at every step and D stays continuous; the imaginary part as a conduction current J = σ(t) E with σ = ε0 ω_c 2 n Im Δn(t) |
+| Level 3 | the real part as a polarisation term, D = ε0 (n² + 2 n Re Δn(t)) E: the node's permittivity changes at every step and D stays continuous; the imaginary part as a conduction current J = σ(t) E with σ = ε0 ω_c 2 n Im Δn(t). First order in Δn about the stack at t = 0, `t_lab` = 0 (the lattice takes lossless layers, so n is real); for a large change already present at the pulse use Level 2 |
 
 The two forms of Level 3 describe the same complex permittivity at the carrier, ε = n² + 2 n Δn: Im ε = σ / (ε0 ω). Fields go as e^{−iωt},
 so a positive imaginary part is absorption. The current is centred in time (the mean of E at two steps), and its work is booked with E at the
-half step (that mean divided by cos(ω_c dt / 2)), so `absorbedFluenceJM2` closes the Poynting budget: incident = reflected + transmitted +
-absorbed to 1e-6 and better. The real part exchanges energy with the modulation: it is booked as `layerModulationWorkFluenceJM2`
+half step (that mean divided by cos(ω_c dt / 2), an identity of the centred difference for a carrier-frequency field, not a fitted factor), so
+`absorbedFluenceJM2` closes the Poynting budget: incident = reflected + transmitted + absorbed to 1e-6 and better, at 96 and at 48 points per
+wavelength. The real part exchanges energy with the modulation: it is booked as `layerModulationWorkFluenceJM2`
 ((1/2) ε0 dε E² per step and volume, D held) and enters `energyBalance`, which then closes to 1e-8 as for a static lattice. Level 3 also
 reports `layerModulationAbsorbedFluenceJM2` and `timeVaryingNodes`; Level 2 `timeVaryingLayers`; Levels 1 and 1.5 `layerModulationChange` (the
 size of the first-order term), `layerModulationAbsorbedFluenceJM2` and `layerModulationWorkFluenceJM2`, with a warning when the term changes the

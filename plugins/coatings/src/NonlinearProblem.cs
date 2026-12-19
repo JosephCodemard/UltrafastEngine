@@ -10,7 +10,8 @@
 //                   ValidityNumbers() -> (chi, gdBandS, tauTlS, x) of the pulse on the stack (core CoatingTimeScale).
 //                   Time-dependent layers (override rules with "layer" that read t, t_lab, a signal of time or a timeDependent model function): TimeLayers
 //                   (mask), LayerIndexChange(t) -> Delta n_j(t) + i Delta k_j(t) per layer at the carrier (user code: once, on the calling thread),
-//                   LayerModulation(a, instantaneous, o) -> the first-order term of Levels 1 and 1.5 (core CoatingLayerModulation).
+//                   LayerModulation(a, instantaneous, o) -> the term of Levels 1 and 1.5 (core CoatingLayerModulation): the change at the window
+//                   centre (t_lab = ArrivalS) exactly through the transfer matrix, the change across the pulse at first order.
 //   NonlinearOutput the reflected envelope and the numbers every level reports; BAtPeak(nl, lin), CentroidShift(nl, lin).
 //
 // Conventions: E = Re{E0 a(t) e^{-i omega_c t}}, I = (1/2) n0 eps0 c |E0 a|^2 = |a|^2; exp(-i omega t) as the core ThinFilm; a positive d(phase)/d(omega) is a delay.
@@ -208,28 +209,63 @@ namespace UltrafastEngine.Plugins.Coatings
 
         /// <summary>
         /// The time-dependent layers as the first-order term of Level 1.5 (every frequency's field; <paramref name="instantaneous"/>: the carrier standing
-        /// wave, Level 1) on the envelope <paramref name="a"/> before r(omega): d eps_j(t) = 2 n_j Delta n_j(t) in the first-order reflection formula
-        /// (core <see cref="CoatingLayerModulation.Run"/>, the term a core mirror runs). <paramref name="a"/> itself when no layer changes in time.
+        /// wave, Level 1) on the envelope <paramref name="a"/> before r(omega), as a core mirror runs it (core CoatingNonlinearSegment.RunTimeVarying): the
+        /// change present at the centre of the window (t = 0, t_lab = <see cref="ArrivalS"/>) exactly, through the transfer matrix of the stack of that
+        /// moment (core <see cref="CoatingLayerModulation.StaticChange"/>); the change from there as d eps_j(t) = (N_j + Delta N_j)^2 - N_j^2 with the complex
+        /// index N_j of that stack in the first-order reflection formula (core <see cref="CoatingLayerModulation.Run"/>). <paramref name="a"/> itself when no
+        /// layer changes in time.
         /// </summary>
         public Complex[] LayerModulation(Complex[] a, bool instantaneous, NonlinearOutput o)
         {
             var dn = LayerIndexChange(Grid.T);
             if (dn == null) return a;
-            int N = Grid.N;
-            var dEps = new Complex[dn.Length][];
-            for (int l = 0; l < dn.Length; l++)
-                if (dn[l] != null) { double n = LayerIndexAtCarrier(l); dEps[l] = new Complex[N]; for (int k = 0; k < N; k++) dEps[l][k] = 2 * n * dn[l][k]; }
+            int N = Grid.N, c = Array.IndexOf(Grid.T, 0.0);
+            if (c < 0) c = N / 2;
             var spec = SpectralTransform.TimeToFreq(a);
             double dw = 2 * Math.PI / (N * Grid.Dt);
             var omegas = Enumerable.Range(0, N).Select(k => OmegaC + (k - N / 2) * dw).ToArray();
-            var f = CoatingDepthFields.Solve(Stack.Incident, Stack.Substrate, Stack.Layers, ThetaRad, IsP, OmegaC, omegas, dEps.Select(x => x != null).ToArray());
-            if (instantaneous) f = f.InstantaneousLimit();
-            var res = CoatingLayerModulation.Run(f, spec, omegas, Grid.Dt, dEps);
+            // the stack at the centre of the window: a layer frozen to a constant (the FDTD's stack) gets the constant index of that moment
+            var layers = Stack.Layers.ToList(); bool moved = false; var dEps = new Complex[dn.Length][];
+            var nAt = new Complex[dn.Length];
+            for (int l = 0; l < dn.Length; l++)
+            {
+                if (dn[l] == null) continue;
+                var d0 = dn[l][c];
+                var n0 = ThinFilm.ComplexIndex(Stack.Layers[l].Material, OmegaC);
+                nAt[l] = n0 + d0;
+                if (d0 != Complex.Zero)
+                {
+                    moved = true;
+                    var m = Stack.Layers[l].Material;
+                    Material f;
+                    if (!ReferenceEquals(m, _timeLayers[l].Material)) { f = Stack.Constant(nAt[l].Real, nAt[l].Imaginary, m.Name); f.N2 = m.N2; }
+                    else f = CoatingLayerModulation.FrozenAt(m, 0, ArrivalS);
+                    layers[l] = new FilmLayer { Material = f, ThicknessM = Stack.Layers[l].ThicknessM };
+                }
+                Complex[] de = null;
+                for (int k = 0; k < N; k++)
+                    if (dn[l][k] != d0) { de = new Complex[N]; for (int j = 0; j < N; j++) de[j] = CoatingLayerModulation.EpsilonChange(nAt[l], dn[l][j] - d0); break; }
+                dEps[l] = de;
+            }
+            double fluence = a.Sum(z => z.Real * z.Real + z.Imaginary * z.Imaginary) * Grid.Dt, sumS = spec.Sum(z => z.Real * z.Real + z.Imaginary * z.Imaginary);
+            double staticAbs = 0;
+            if (moved) staticAbs = CoatingLayerModulation.StaticChange(Stack.Incident, Stack.Substrate, Stack.Layers, layers, ThetaRad, IsP, omegas, 0, N - 1, OmegaC, 1, spec, null) * (sumS > 0 ? fluence / sumS : 0);
+            o.Values["layerChangeAtArrival"] = moved ? dn.Where(x => x != null).Max(x => x[c].Magnitude) : 0;
+            if (!dEps.Any(x => x != null))
+            {
+                o.Values["layerModulationChange"] = 0;
+                o.Values["layerModulationAbsorbedFluenceJM2"] = staticAbs;
+                o.Values["layerModulationWorkFluenceJM2"] = 0;
+                return SpectralTransform.FreqToTime(spec);
+            }
+            var fd = CoatingDepthFields.Solve(Stack.Incident, Stack.Substrate, layers, ThetaRad, IsP, OmegaC, omegas, dEps.Select(x => x != null).ToArray());
+            if (instantaneous) fd = fd.InstantaneousLimit();
+            var res = CoatingLayerModulation.Run(fd, spec, omegas, Grid.Dt, dEps);
             o.Values["layerModulationChange"] = res.FirstOrderSize;
-            o.Values["layerModulationAbsorbedFluenceJM2"] = res.AbsorbedJ;
+            o.Values["layerModulationAbsorbedFluenceJM2"] = res.AbsorbedJ + staticAbs;
             o.Values["layerModulationWorkFluenceJM2"] = res.WorkJ;
             if (res.FirstOrderSize > CoatingNonlinearSegment.LayerChangeWarnSize)
-                Warnings.Add(string.Format(CultureInfo.InvariantCulture, "{0}: the time-varying layer index changes the reflected field by {1:G2} of its value; the term is first order in the index change: compare with Levels 2 and 3", o.Level, res.FirstOrderSize));
+                Warnings.Add(string.Format(CultureInfo.InvariantCulture, "{0}: the time-varying layer index changes the reflected field by {1:G2} of its value across the pulse; the term is first order in that change: compare with Levels 2 and 3", o.Level, res.FirstOrderSize));
             return res.Temporal;
         }
 

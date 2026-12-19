@@ -162,7 +162,7 @@ namespace UltrafastEngine.Engine
                 carriers != null ? ", free carriers " + seg.S.CarrierModel(where) + " in " + carriers["material"].ToJson(false) : "", o.GetBool("selfSteepening", true) ? ", self-steepening" : "", n2Leff,
                 transmission ? (keyPath.Contains("back") ? "back face" : "front face") + " in transmission, before t(omega)" : "before the reflection",
                 tvLayers ? "; time-varying index of layer(s) " + tvNames : "");
-            if (timeOnly) ce.Notes.Add(keyPath + ": " + seg.Description + "; the static part (t = 0, t_lab = 0) is in the reflection r(omega), and the change acts whatever physics.nonlinear says (it is not an intensity effect)");
+            if (timeOnly) ce.Notes.Add(keyPath + ": " + seg.Description + "; the static part (t = 0, t_lab = 0) is in the reflection r(omega), a change already present when the pulse arrives is taken exactly through the transfer matrix of that moment, and the change acts whatever physics.nonlinear says (it is not an intensity effect)");
             else ce.Notes.Add(keyNl + ": " + seg.Description + (unset.Count > 0 ? "; no n2 for " + string.Join(", ", unset) + " (catalogue n2 is 0: give n2M2PerW)" : "")
                 + (Math.Abs(aoiRad) > 0 ? string.Format(CultureInfo.InvariantCulture, "; at the carrier's angle of incidence {0:G4} deg", aoiRad * 180 / Math.PI) : ""));
             if (atBackVertex && areaSource == null && !(elementArea > 0))

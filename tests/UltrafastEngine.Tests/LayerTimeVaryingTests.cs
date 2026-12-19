@@ -1,9 +1,12 @@
 // LayerTimeVaryingTests.cs -- a time-dependent index of coating layers in the reflection of a mirror (Physics/CoatingLayerModulation.cs,
 // docs/reference/coatings.md#time-dependent-layers): a small slow dn(t) gives the reflected phase arg r(n + dn(t)) - arg r(n) of the quasi-static
-// transfer matrix (Level 1.5 and Level 1, s and p at 45 deg); a change that is 0 at every time is bit for bit the plain mirror; a change that is
-// constant during the pulse equals the static layer rule to second order in dn (s and p); an imaginary change is booked as absorption with the
-// absorptance of the static n + i k stack and the ledger closes; 1 thread = all threads; a model function equals the expression and is called
-// from the calling thread only; a study with the expression keeps the prefix cache, with the model function turns it off.
+// transfer matrix (Level 1.5 and Level 1, s and p at 45 deg); a change that is 0 at every time is bit for bit the plain mirror; a change present
+// at the arrival equals the static transfer matrix exactly (also a large drift, with a slow ramp on top); the first-order term alone equals the static
+// layer rule to second order in dn; an imaginary change is booked as absorption with the absorptance of the static n + i k stack and the ledger
+// closes; an absorbing (silver) base layer: d eps = (N + dN)^2 - N^2 with the complex N, against the quasi-static transfer matrix, and the absorption
+// of the changed stack; a change beyond the solved band warns; the Kerr part's conservation check stays on; "pass" is refused; 1 thread = all
+// threads; a model function equals the expression and is called from the calling thread only; a study with the expression keeps the prefix cache,
+// with the model function turns it off.
 
 using System;
 using System.Collections.Concurrent;
@@ -161,41 +164,87 @@ namespace UltrafastEngine.Tests
             }
         }
 
-        // A change d during the whole pulse (switched on at t_lab = 0.5 ns, the pulse arrives at 1 ns) against the static transfer matrix of the
-        // stack with n + d (O3.1's static layer rule): the field leaving the mirror over the plain mirror's is r(n + d, omega) / r(n, omega) at each
-        // frequency (Air before, FusedSilica after, 45 deg). The time-varying part is the first-order term, so the two differ at second order in d:
-        // halving d divides the difference by 4. (The engine output of a static rule cannot be compared directly: the carrier phase and group delay
-        // of every linear term go to the co-moving frame, while the time-varying part acts on the field.)
-        [Test(Reference = "Transfer matrix (Abeles) r(n + d) / r(n); perturbation theory: the first-order term equals it to O(d^2)", Tolerance = "difference ratio for d -> d/2 between 3.5 and 4.5; difference below 2 % of the change")]
-        public void ConstantDnDuringThePulse_EqualsTheStaticTransferMatrix_ToSecondOrder_SAndP()
+        /// <summary>The engine's mirror output against the plain mirror's, spectral ratio, against r(n + d) / r(n) of the transfer matrix (Air before,
+        /// FusedSilica after, 45 deg), over the bins above 0.3 of the peak: the largest difference and the largest change.</summary>
+        private static double SpectralErr(RunResult plain, RunResult timed, double d, bool p, out double size)
         {
             var air = MaterialLibrary.BuiltIn("Air"); var fs = MaterialLibrary.BuiltIn("FusedSilica");
+            var sp = plain.Output.Ax; double smax = sp.Max(z => z.Magnitude);
+            var s0 = FilmStack.FromJson(O("incident", 1.0, "substrate", 1.52, "layers", Layers()), n => MaterialLibrary.BuiltIn(n), "ref");
+            var s1 = FilmStack.FromJson(O("incident", 1.0, "substrate", 1.52, "layers", Layers(NH + d)), n => MaterialLibrary.BuiltIn(n), "ref");
+            double err = 0; size = 0;
+            for (int k = 0; k < sp.Length; k++)
+            {
+                if (sp[k].Magnitude < 0.3 * smax) continue;
+                double w = plain.Output.Grid.OmegaAbsolute[k];
+                var n0 = ThinFilm.ComplexIndex(air, w); var ns = ThinFilm.ComplexIndex(fs, w);
+                var e0 = ThinFilm.Evaluate(w, Math.PI / 4, n0, ns, s0.Layers); var e1 = ThinFilm.Evaluate(w, Math.PI / 4, n0, ns, s1.Layers);
+                var rf = p ? e1.Rp / e0.Rp : e1.Rs / e0.Rs;
+                err = Math.Max(err, (timed.Output.Ax[k] / sp[k] - rf).Magnitude); size = Math.Max(size, (rf - 1).Magnitude);
+            }
+            return err;
+        }
+
+        // A change d present during the whole pulse (switched on at t_lab = 0.5 ns, the pulse arrives at 1 ns) is the change at the arrival: the
+        // mirror takes it exactly, through the transfer matrix of the stack frozen at the arrival, so the field leaving the mirror over the plain
+        // mirror's is r(n + d, omega) / r(n, omega) at each frequency to round-off, for a small d and for a large drift d = 0.05 (where a first-order
+        // term about t_lab = 0 would be off by about d / (2 n) = 1e-2 of the change). (The engine output of a static rule cannot be compared directly:
+        // the carrier phase and group delay of every linear term go to the co-moving frame, while the time-varying part acts on the field.)
+        [Test(Reference = "Transfer matrix (Abeles) r(n + d) / r(n) of the stack at the arrival", Tolerance = "1e-9 of the field (round-off)")]
+        public void ChangePresentAtTheArrival_EqualsTheStaticTransferMatrix_Exactly_SAndP()
+        {
             foreach (double poi in new[] { 0.0, 90.0 })
             {
                 bool p = poi == 90;
                 var plain = Go(Mirror(poi), Linear());
                 Assert.Close(Arrival, plain.Records.First(x => x.Id == "M1").ArrivalS, 0, 1e-12, "the pulse reaches the mirror at 1 ns (plus the frame offset of the grid)");
-                var sp = plain.Output.Ax; double smax = sp.Max(z => z.Magnitude);
-                double Err(double d, out double size)
+                foreach (double d in new[] { 1e-3, 0.05 })
                 {
                     var timed = Go(Mirror(poi), Linear(A(Rule("index", Expr("d*step(t_lab - 5e-10)", "d", d)))));
-                    Assert.True(timed.Records.First(x => x.Id == "M1").Notes.Any(n => n.Contains("time-varying index of layer(s) H")), "note on the record");
-                    var s0 = FilmStack.FromJson(O("incident", 1.0, "substrate", 1.52, "layers", Layers()), n => MaterialLibrary.BuiltIn(n), "ref");
+                    var rec = timed.Records.First(x => x.Id == "M1");
+                    Assert.True(rec.Notes.Any(n => n.Contains("time-varying index of layer(s) H") && n.Contains("present at the arrival")), "note on the record");
+                    Assert.Close(d, rec.Values["coatingLayerChangeAtArrival"], 1e-12, 0, "the change at the arrival");
+                    double e = SpectralErr(plain, timed, d, p, out double size);
+                    string what = (p ? "p" : "s") + ", d = " + d;
+                    Assert.Greater(size, 1e-4, what + ": the change is measurable (" + size.ToString("G3") + ")");
+                    Assert.Less(e, 1e-9, what + ": difference " + e.ToString("G3") + " against the change " + size.ToString("G3"));
+                }
+            }
+        }
+
+        // The first-order term itself, for a change d constant across the pulse taken about the stack without it (the direct call): the field before
+        // r(omega) is S (1 + dr/r) with dr from the first-order formula, against r(n + d) / r(n): they differ at second order in d (halving d divides
+        // the difference by 4). The permittivity change is (n + d)^2 - n^2: for the lossless layer it differs from 2 n d by d^2 exactly.
+        [Test(Reference = "Transfer matrix (Abeles) r(n + d) / r(n); perturbation theory: the first-order term equals it to O(d^2)", Tolerance = "difference ratio for d -> d/2 between 3.5 and 4.5; difference below 2 % of the change; d eps - 2 n d = d^2 to 1e-12")]
+        public void FirstOrderTerm_ConstantChange_EqualsTheStaticTransferMatrix_ToSecondOrder_SAndP()
+        {
+            var p0 = Go(Sys(O("id", "d", "type", "delay", "delayS", 0.0)), Spec(Gauss(Lam, 200e-15, 1e-9))).Output;
+            var g = p0.Grid; double w0 = g.ReportOmega, theta = Math.PI / 4;
+            var st = FilmStack.FromJson(O("incident", 1.0, "substrate", 1.52, "layers", Layers()), n => MaterialLibrary.BuiltIn(n), "stack");
+            var mask = Enumerable.Range(0, 13).Select(l => l % 2 == 0).ToArray();
+            var sp = p0.Ax; double smax = sp.Max(z => z.Magnitude);
+            foreach (bool p in new[] { false, true })
+            {
+                var f = CoatingDepthFields.Solve(st.Incident, st.Substrate, st.Layers, theta, p, w0, g.OmegaAbsolute, mask);
+                double Err(double d, out double size)
+                {
+                    var de = Enumerable.Repeat(CoatingLayerModulation.EpsilonChange(NH, d), g.N).ToArray();
+                    Assert.Close(d * d, (de[0] - 2 * NH * d).Real, 1e-12, 0, "d eps - 2 n d = d^2 for a lossless layer");
+                    var dEps = Enumerable.Range(0, 13).Select(l => mask[l] ? de : null).ToArray();
+                    var outS = SpectralTransform.TimeToFreq(CoatingLayerModulation.Run(f, sp, g.OmegaAbsolute, g.DTime, dEps).Temporal);
                     var s1 = FilmStack.FromJson(O("incident", 1.0, "substrate", 1.52, "layers", Layers(NH + d)), n => MaterialLibrary.BuiltIn(n), "ref");
                     double err = 0; size = 0;
                     for (int k = 0; k < sp.Length; k++)
                     {
                         if (sp[k].Magnitude < 0.3 * smax) continue;
-                        double w = plain.Output.Grid.OmegaAbsolute[k];
-                        var n0 = ThinFilm.ComplexIndex(air, w); var ns = ThinFilm.ComplexIndex(fs, w);
-                        var e0 = ThinFilm.Evaluate(w, Math.PI / 4, n0, ns, s0.Layers); var e1 = ThinFilm.Evaluate(w, Math.PI / 4, n0, ns, s1.Layers);
+                        double w = g.OmegaAbsolute[k];
+                        var e0 = ThinFilm.Evaluate(w, theta, 1, 1.52, st.Layers); var e1 = ThinFilm.Evaluate(w, theta, 1, 1.52, s1.Layers);
                         var rf = p ? e1.Rp / e0.Rp : e1.Rs / e0.Rs;
-                        var meas = timed.Output.Ax[k] / sp[k];
-                        err = Math.Max(err, (meas - rf).Magnitude); size = Math.Max(size, (rf - 1).Magnitude);
+                        err = Math.Max(err, (outS[k] / sp[k] - rf).Magnitude); size = Math.Max(size, (rf - 1).Magnitude);
                     }
                     return err;
                 }
-                double e1 = Err(1e-3, out double s1), e2 = Err(5e-4, out double s2);
+                double e1 = Err(1e-3, out double s1), e2 = Err(5e-4, out _);
                 string what = p ? "p" : "s";
                 Assert.Greater(s1, 1e-4, what + ": the change is measurable (" + s1.ToString("G3") + ")");
                 Assert.Less(e1, 0.02 * s1, what + ": difference " + e1.ToString("G3") + " against the change " + s1.ToString("G3"));
@@ -204,16 +253,54 @@ namespace UltrafastEngine.Tests
             }
         }
 
-        // An extinction k on the H layers during the pulse: the absorbed energy booked by the mirror is the absorptance A of the static stack with
-        // k (coatings plugin, transfer matrix with the absorbed flux), averaged over the pulse's spectrum, times the pulse energy, to first order in k: the relative error is of the order
-        // of A itself (here A = 4e-3 for s and 1e-2 for p) and halves with k. The ledger closes: input - output = sum of booked losses.
-        [Test(Reference = "Transfer matrix: absorptance A = 1 - R - T of the n + i k stack (Abeles); first-order perturbation; energy closure", Tolerance = "relative error below A, ratio for k -> k/2 between 1.8 and 2.2; closure 1e-9 of the input")]
+        // A large drift D = 0.05 present at the arrival plus a slow ramp across the pulse, dn(t) = D + d t / tau (d = 1e-4, tau = 5 ps, 200 fs pulse):
+        // in the quasi-static limit the field leaving the mirror at time t_i is F^-1[S_plain(omega) r(n + dn(t_i), omega) / r(n, omega)](t_i). The
+        // mirror takes D exactly and the ramp at first order: the difference is the ramp's own first-order and response-time errors (about 1e-3 of
+        // the ramp's effect, which is 1e-4 of D's). A first-order term about t_lab = 0 would carry D's second order, about D / (2 n) = 1e-2 of D's effect.
+        [Test(Reference = "Quasi-static transfer matrix (Abeles) of the stack n + D + d t / tau at each time", Tolerance = "1e-4 of the change of the field")]
+        public void LargeDriftPresentAtTheArrival_WithASlowRamp_EqualsTheQuasiStaticTransferMatrix()
+        {
+            const double D = 0.05, d = 1e-4, tau = 5e-12;
+            var plain = Go(Mirror(0), Linear());
+            var timed = Go(Mirror(0), Linear(A(Rule("index", Expr("step(t_lab - 5e-10)*(D + d*t/tau)", "D", D, "d", d, "tau", tau)))));
+            var g = plain.Output.Grid; var sp = plain.Output.Ax;
+            var a = SpectralTransform.FreqToTime(sp); var b = SpectralTransform.FreqToTime(timed.Output.Ax);
+            double apk = a.Max(z => z.Magnitude), worst = 0, big = 0; int count = 0;
+            var air = MaterialLibrary.BuiltIn("Air"); var fs = MaterialLibrary.BuiltIn("FusedSilica");
+            var s0 = FilmStack.FromJson(O("incident", 1.0, "substrate", 1.52, "layers", Layers()), n => MaterialLibrary.BuiltIn(n), "ref");
+            double smax = sp.Max(z => z.Magnitude);
+            var ks = Enumerable.Range(0, sp.Length).Where(k => sp[k].Magnitude > 1e-8 * smax).ToArray();
+            var r0 = ks.Select(k => { double w = g.OmegaAbsolute[k]; return ThinFilm.Evaluate(w, Math.PI / 4, ThinFilm.ComplexIndex(air, w), ThinFilm.ComplexIndex(fs, w), s0.Layers).Rs; }).ToArray();
+            for (int i = 0; i < a.Length; i++)
+            {
+                if (a[i].Magnitude < 0.3 * apk) continue;
+                var s1 = FilmStack.FromJson(O("incident", 1.0, "substrate", 1.52, "layers", Layers(NH + D + d * g.Time[i] / tau)), n => MaterialLibrary.BuiltIn(n), "ref");
+                var q = new Complex[sp.Length];
+                for (int j = 0; j < ks.Length; j++)
+                {
+                    int k = ks[j]; double w = g.OmegaAbsolute[k];
+                    q[k] = sp[k] * ThinFilm.Evaluate(w, Math.PI / 4, ThinFilm.ComplexIndex(air, w), ThinFilm.ComplexIndex(fs, w), s1.Layers).Rs / r0[j];
+                }
+                var qs = SpectralTransform.FreqToTime(q)[i];
+                worst = Math.Max(worst, (b[i] - qs).Magnitude); big = Math.Max(big, (qs - a[i]).Magnitude); count++;
+            }
+            Console.WriteLine($"    drift {D}: |mirror - quasi-static TMM| {worst / apk:G3} of the peak, change of the field {big / apk:G3} ({count} samples)");
+            Assert.Greater(count, 10, "samples");
+            Assert.Greater(big, 1e-2 * apk, "the drift changes the field");
+            Assert.Less(worst, 1e-4 * big, "mirror against the quasi-static transfer matrix");
+        }
+
+        // An extinction k on the H layers during the pulse (present at the arrival): the mirror takes it exactly, so the absorbed energy booked by
+        // the mirror is the absorptance A of the static n + i k stack (coatings plugin, transfer matrix with the absorbed flux), averaged over the
+        // pulse's spectrum, times the pulse energy (the bins below 1e-8 of the peak, left out of the average, carry 1e-7 of the energy). The ledger
+        // closes: input - output = sum of booked losses.
+        [Test(Reference = "Transfer matrix: absorptance A = 1 - R - T of the n + i k stack (Abeles); energy closure", Tolerance = "absorbed against A E_in 1e-6 relative; closure 1e-9 of the input")]
         public void ImaginaryChange_IsBookedAsAbsorption_WithTheAbsorptanceOfTheStaticStack()
         {
             foreach (double poi in new[] { 0.0, 90.0 })
             {
                 string pol = poi == 0 ? "s" : "p";
-                double RelErr(double k, out double aStatic)
+                foreach (double k in new[] { 1e-3, 5e-4 })
                 {
                     var r = Go(Mirror(poi), Linear(A(Rule("extinction", Expr("k*step(t_lab - 5e-10)", "k", k)))));
                     var rec = r.Records.First(x => x.Id == "M1");
@@ -225,17 +312,134 @@ namespace UltrafastEngine.Tests
                     var resp = Commands.Execute(O("command", "coatings.response", "stack", O("incident", "Air", "substrate", "FusedSilica", "layers", Layers(NH, k)),
                         "wavelengthsM", ks.Select(i => 2 * Math.PI * Cl / sp.Grid.OmegaAbsolute[i]).ToArray(), "aoiDeg", 45.0));
                     var ab = resp.GetObject(pol).GetDoubleArray("absorptance");
-                    aStatic = ks.Select((i, j) => si[i] * ab[j]).Sum() / ks.Sum(i => si[i]);
+                    double aStatic = ks.Select((i, j) => si[i] * ab[j]).Sum() / ks.Sum(i => si[i]);
                     Assert.Greater(aStatic, 1e-4, pol + ": the stack absorbs");
-                    Assert.True(!rec.LossJ.TryGetValue("time-varying index", out double w) || Math.Abs(w) < 1e-9 * abs, pol + ": no work from a purely imaginary change (" + w + ")");
+                    Assert.True(!rec.LossJ.TryGetValue("time-varying index", out double w) || Math.Abs(w) < 1e-9 * abs, pol + ": no work from a constant change (" + w + ")");
                     double lost = rec.EnergyInJ - r.Output.TotalEnergyJ(), booked = rec.LossJ.Values.Sum();
                     Assert.Close(lost, booked, 0, 1e-9 * rec.EnergyInJ, pol + ": ledger closes");
-                    return Math.Abs(abs / (aStatic * rec.EnergyInJ) - 1);
+                    Console.WriteLine($"    {pol}, k = {k:G2}: absorbed {abs / rec.EnergyInJ:G8} of the input, A = {aStatic:G8}");
+                    Assert.Close(aStatic * rec.EnergyInJ, abs, 1e-6, 0, pol + ", k = " + k + ": absorbed = A E_in");
                 }
-                double e1 = RelErr(1e-3, out double a1), e2 = RelErr(5e-4, out _);
-                Assert.Less(e1, a1, pol + ": absorbed = A E_in to first order (relative error " + e1.ToString("G3") + ", A = " + a1.ToString("G3") + ")");
-                Assert.True(e1 / e2 > 1.8 && e1 / e2 < 2.2, pol + ": the error is second order in k (ratio " + (e1 / e2).ToString("G4") + ")");
             }
+        }
+
+        // An absorbing base layer: a protected silver mirror (Ag n = 0.13, k = 4, 60 nm, under 140 nm of SiO2 n = 1.46; air, substrate 1.52) whose
+        // silver index changes slowly, dN(t) = (d + i d) (1 + t / tau) (d = 1e-4, tau = 5 ps, 200 fs pulse), taken about the stack without it (the
+        // direct call). The first-order term with d eps = (N + dN)^2 - N^2, N = n + i k, must give the quasi-static transfer matrix of the n + i k
+        // stack F^-1[S r(N + dN(t_i)) / r(N)](t_i) to 1e-3 of the change (second order |dN / N| ~ 1e-5, response time ~ 1e-3); with the real n alone
+        // in d eps (2 n dN) the change would be about |N| / n = 30 times wrong. The direct absorption term Im(d eps) |E|^2 is booked (positive here).
+        [Test(Reference = "Quasi-static transfer matrix (Abeles) of the n + i k stack; first-order perturbation d r = i k0^2/(2 beta0) int d eps E^2 dz with d eps = 2 (n + i k) dN", Tolerance = "1e-3 of the change of the field")]
+        public void AbsorbingBaseLayer_SlowChange_EqualsTheQuasiStaticTransferMatrixOfTheComplexStack_SAndP()
+        {
+            const double d = 1e-4, tau = 5e-12;
+            JsonObject StackJ(double dn, double dk) => O("incident", 1.0, "substrate", 1.52, "layers", A(
+                O("n", 1.46, "thicknessM", 140e-9, "name", "cap"), O("n", 0.13 + dn, "k", 4.0 + dk, "thicknessM", 60e-9, "name", "Ag")));
+            var p0 = Go(Sys(O("id", "d", "type", "delay", "delayS", 0.0)), Spec(Gauss(Lam, 200e-15, 1e-9))).Output;
+            var g = p0.Grid; double w0 = g.ReportOmega;
+            var set = new OverrideSet();
+            set.AddRange(OverrideSet.Parse(A(Rule("index", O("kind", "expression", "expr", "step(t_lab - 5e-10)*d*(1 + t/tau)", "exprIm", "step(t_lab - 5e-10)*d*(1 + t/tau)", "params", O("d", d, "tau", tau)), "Ag", "coating:*")), ModelSource.RunOverride, "t"));
+            var pert = new LayerPerturbation(set.Rules, ModelRegistry.CreateDefault(), w0, "M1", allowTime: true);
+            var st = FilmStack.FromJson(StackJ(0, 0), n => MaterialLibrary.BuiltIn(n), "stack", pert);
+            var mask = CoatingLayerModulation.TimeVaryingLayers(st.Layers);
+            Assert.True(mask != null && !mask[0] && mask[1], "the silver layer varies in time");
+            var dEps = CoatingLayerModulation.DeltaEpsilon(st.Layers, mask, w0, g.Time, g.Time.Select(x => x + Arrival).ToArray());
+            var N = new Complex(0.13, 4.0); var dN0 = new Complex(d, d);
+            Assert.Close(0, (dEps[1][g.N / 2] - CoatingLayerModulation.EpsilonChange(N, dN0 * (1 + g.Time[g.N / 2] / tau))).Magnitude, 0, 1e-15, "d eps = (N + dN)^2 - N^2 with the complex N");
+            var a = SpectralTransform.FreqToTime(p0.Ax); double apk = a.Max(z => z.Magnitude);
+            var s0 = FilmStack.FromJson(StackJ(0, 0), n => MaterialLibrary.BuiltIn(n), "ref");
+            foreach (bool p in new[] { false, true })
+            {
+                double theta = Math.PI / 4;
+                var f = CoatingDepthFields.Solve(st.Incident, st.Substrate, st.Layers, theta, p, w0, g.OmegaAbsolute, mask);
+                var res = CoatingLayerModulation.Run(f, p0.Ax, g.OmegaAbsolute, g.DTime, dEps);
+                double worst = 0, big = 0; int count = 0;
+                for (int i = 0; i < a.Length; i++)
+                {
+                    if (a[i].Magnitude < 0.3 * apk) continue;
+                    double x = 1 + g.Time[i] / tau;
+                    var s1 = FilmStack.FromJson(StackJ(d * x, d * x), n => MaterialLibrary.BuiltIn(n), "ref");
+                    var q = new Complex[g.N]; double smax = p0.Ax.Max(z => z.Magnitude);
+                    for (int k = 0; k < g.N; k++)
+                    {
+                        if (p0.Ax[k].Magnitude < 1e-8 * smax) { q[k] = p0.Ax[k]; continue; }
+                        double w = g.OmegaAbsolute[k];
+                        var e0 = ThinFilm.Evaluate(w, theta, 1, 1.52, s0.Layers); var e1 = ThinFilm.Evaluate(w, theta, 1, 1.52, s1.Layers);
+                        q[k] = p0.Ax[k] * (p ? e1.Rp / e0.Rp : e1.Rs / e0.Rs);
+                    }
+                    var qs = SpectralTransform.FreqToTime(q)[i];
+                    worst = Math.Max(worst, (res.Temporal[i] - qs).Magnitude); big = Math.Max(big, (qs - a[i]).Magnitude); count++;
+                }
+                string what = p ? "p" : "s";
+                Console.WriteLine($"    {what}: |first order - quasi-static TMM| {worst / big:G3} of the change {big / apk:G3}; absorbed {res.AbsorbedJ:G3}");
+                Assert.Greater(count, 10, what + ": samples");
+                Assert.Greater(big, 1e-6 * apk, what + ": a measurable change");
+                Assert.Less(worst, 1e-3 * big, what + ": first order against the quasi-static transfer matrix of the n + i k stack");
+                Assert.Greater(res.AbsorbedJ, 0, what + ": absorption booked");
+            }
+        }
+
+        // An absorbing base layer with a constant change present at the arrival (engine): the mirror books as absorption the energy the changed stack
+        // absorbs beyond what the surface's own term (r of the unchanged stack, booked as "coating") takes from the changed spectrum:
+        // E_in <A_new - A_old |r_new / r_old|^2>, from the coatings plugin's absorptance and reflectance (independent transfer matrix); the ledger closes.
+        [Test(Reference = "Transfer matrix (Abeles, coatings.response): absorptance and reflectance of the protected silver stack with and without the change", Tolerance = "1e-6 relative; closure 1e-9 of the input")]
+        public void AbsorbingBaseLayer_ChangeAtTheArrival_BooksTheAbsorptionOfTheChangedStack()
+        {
+            JsonArray LayersAg(double dn) => A(O("n", 1.46, "thicknessM", 140e-9, "name", "cap"), O("n", 0.13 + dn, "k", 4.0, "thicknessM", 60e-9, "name", "Ag"));
+            const double dn = 0.02;
+            var coat = O("kind", "stack", "name", "ag", "layers", LayersAg(0));
+            var r = Go(Mirror(0, coat), Linear(A(Rule("index", Expr("d*step(t_lab - 5e-10)", "d", dn), "Ag"))));
+            var rec = r.Records.First(x => x.Id == "M1");
+            Assert.True(rec.LossJ.TryGetValue("absorption", out double abs), "absorption booked: " + string.Join(", ", rec.LossJ.Keys));
+            double lost = rec.EnergyInJ - r.Output.TotalEnergyJ();
+            Assert.Close(lost, rec.LossJ.Values.Sum(), 0, 1e-9 * rec.EnergyInJ, "ledger closes");
+            var sp = Go(Sys(O("id", "d", "type", "delay", "delayS", 0.0)), Linear()).Output;
+            var si = sp.SpectralIntensity(); double pk = si.Max();
+            var ks = Enumerable.Range(0, si.Length).Where(i => si[i] > 1e-8 * pk && sp.Grid.OmegaAbsolute[i] > 0).ToArray();
+            JsonObject Resp(double d) => Commands.Execute(O("command", "coatings.response", "stack", O("incident", "Air", "substrate", "FusedSilica", "layers", LayersAg(d)),
+                "wavelengthsM", ks.Select(i => 2 * Math.PI * Cl / sp.Grid.OmegaAbsolute[i]).ToArray(), "aoiDeg", 45.0)).GetObject("s");
+            var o0 = Resp(0); var o1 = Resp(dn);
+            var a0 = o0.GetDoubleArray("absorptance"); var a1 = o1.GetDoubleArray("absorptance");
+            var r0 = o0.GetDoubleArray("reflectance"); var r1 = o1.GetDoubleArray("reflectance");
+            double expect = ks.Select((i, j) => si[i] * (a1[j] - a0[j] * r1[j] / r0[j])).Sum() / ks.Sum(i => si[i]) * rec.EnergyInJ;
+            Console.WriteLine($"    absorbed {abs:G8} J, expected {expect:G8} J (A {a0[ks.Length / 2]:G5} -> {a1[ks.Length / 2]:G5})");
+            Assert.Greater(Math.Abs(expect), 1e-4 * rec.EnergyInJ, "the change moves the absorption");
+            Assert.Close(expect, abs, 1e-6, 0, "absorbed = E_in <A_new - A_old R_new / R_old>");
+        }
+
+        // A change faster than the band the depth fields are solved on: dn = d sin(Omega t) with Omega = 6e14 rad/s against a 200 fs pulse (solved
+        // band about +-4.4e14 rad/s: the spectrum above 1e-10 of its peak widened by its width on each side, and the cache's room to grow): the
+        // sidebands at +-Omega fall outside it and are dropped; the run says so with the measured share. The slow ramp does not warn.
+        [Test(Reference = "Warning: share of the spectrum of d eps(t) a(t) outside the solved band", Tolerance = "warning present above 1e-3, absent for a slow change")]
+        public void FastChange_BeyondTheSolvedBand_Warns()
+        {
+            // a fine grid (dt 2 fs, span 3e15 rad/s) so that the sidebands fit on it but not in the solved band
+            RunSpec Fine(JsonObject rule) => Spec(Gauss(Lam, 200e-15, 1e-9), O("physics", O("nonlinear", false), "grid", O("auto", false, "n", 8192, "windowS", 8192 * 2e-15), "overrides", A(rule)));
+            var fast = Go(Mirror(0), Fine(Rule("index", Expr("d*step(t_lab - 5e-10)*sin(W*t)", "d", 1e-4, "W", 6e14))));
+            Assert.True(fast.Warnings.Any(w => w.Contains("outside the band the depth fields are solved on")), "warning: " + string.Join(" | ", fast.Warnings));
+            var slow = Go(Mirror(0), Fine(Rule("index", Expr("d*step(t_lab - 5e-10)*(1 + t/tau)", "d", 1e-4, "tau", 5e-12))));
+            Assert.False(slow.Warnings.Any(w => w.Contains("outside the band the depth fields are solved on")), "no warning for a slow change: " + string.Join(" | ", slow.Warnings));
+        }
+
+        // A Kerr coating with self-steepening and a time-varying layer index: the Kerr part's photon-number check still runs on the field before the
+        // time-varying term and finds nothing; the time-varying term's energy is booked.
+        [Test(Reference = "Photon-number conservation of the Kerr part with self-steepening", Tolerance = "no conservation warning; ledger closes to 1e-9")]
+        public void KerrCoatingWithSelfSteepening_AndATimeVaryingLayer_KeepsTheConservationCheck()
+        {
+            var kerr = Coating(); kerr.Set("nonlinear", O("n2M2PerW", 1e-19, "areaM2", 1e-8));
+            var r = Go(Mirror(0, kerr), Spec(Gauss(Lam, 200e-15, 1e-6), O("overrides", A(Rule("index", Expr("d*step(t_lab - 5e-10)*(1 + t/tau)", "d", 1e-4, "tau", 5e-12))))));
+            var rec = r.Records.First(x => x.Id == "M1");
+            Assert.Greater(rec.BIntegralRad, 1e-5, "the Kerr coating acts");
+            Assert.True(rec.Notes.Any(n => n.Contains("time-varying index of layer(s) H")), "the time-varying term acts");
+            Assert.False(r.Warnings.Any(w => w.Contains("Kerr-only coating changed")), "no conservation warning: " + string.Join(" | ", r.Warnings));
+            Assert.Close(rec.EnergyInJ - r.Output.TotalEnergyJ(), rec.LossJ.Values.Sum(), 0, 1e-9 * rec.EnergyInJ, "ledger closes");
+        }
+
+        [Test]
+        public void PassInALayerRule_IsRefused_WithTheValidVariables()
+        {
+            string msg = null;
+            try { Go(Mirror(0), Linear(A(Rule("index", "1e-3*pass")))); } catch (ModelException ex) { msg = ex.Message; }
+            Assert.True(msg != null && msg.Contains("\"pass\"") && msg.Contains("t_lab") && msg.Contains("z_layer"), "refused with the variables: " + msg);
         }
 
         private static double Step(double[] tl, int i, int n) => (tl.Length == n ? tl[i] : tl[0]) >= 5e-10 ? 1 : 0;
