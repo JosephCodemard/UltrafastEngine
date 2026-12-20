@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1505 tests** in 164 classes. **1163** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **43** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1510 tests** in 165 classes. **1168** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **43** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -54,6 +54,7 @@ Every C# test of the engine: **1505 tests** in 164 classes. **1163** of them che
 | [Delayed light: the tail ledger, ghosts, echoes, coating ripple, scatter, detectors](#delayedlighttests) | `DelayedLightTests` | 34 | 12 |
 | [Cameras, wavefront sensor, Wigner and space-time probes](#diagnosticstests) | `DiagnosticsTests` | 5 | 4 |
 | [Diffraction by apertures](#diffractiontests) | `DiffractionTests` | 8 | 6 |
+| [Fibres: Dudley, Genty and Coen (2006) supercontinuum example](#dudleytests) | `DudleyTests` | 5 | 5 |
 | [Environment setting: gas, pressure, humidity, regions](#environmenttests) | `EnvironmentTests` | 9 | 3 |
 | [Conic face sag and the conicConstant key](#facesagtests) | `FaceSagTests` | 7 | 7 |
 | [Curved faces and conic mirrors as sag phase screens on the transverse field; glass thickness profile for n2](#facescreentests) | `FaceScreenTests` | 9 | 9 |
@@ -1010,6 +1011,18 @@ Diffraction by apertures.
 | `SquareBeamThroughSquareAperture_CutMatchesTheSeparableFresnelIntegral` | separable Fresnel integral of a rectangular aperture | 2 % of the peak |
 | `SquareShapeOnARadialGrid_IsRejected_AndUnknownKindsAreErrors` | -- | -- |
 | `UniformBeamThroughRoundIris_OnAxisFluenceFollowsFresnelZones` | Born & Wolf 8.8: on-axis 4 I0 sin²(πN/2) | 0.3 %, 1.5 % |
+
+## DudleyTests
+
+Fibres: Dudley, Genty and Coen (2006) supercontinuum example.
+
+| test | reference | tolerance |
+|---|---|---|
+| `Conservation_OfEnergyAndPhotonNumber` | GNLSE conservation: envelope energy without self-steepening; photon number with it (Agrawal, Nonlinear Fiber Optics) | 1e-3 (energy, no shock), 5 % (photon number with shock) |
+| `DispersiveWave_SitsAtThePhaseMatchedWavelength` | Dudley, Genty & Coen, Rev. Mod. Phys. 78, 1135 (2006), Sec. III.B.2: phase matching of the dispersive wave, first soliton 3.48 kW | 3 % (wavelength of the strongest blue peak) |
+| `FissionLength_OfTheN3Soliton_IsWhereTheBandwidthPeaks` | Dudley, Genty & Coen, Rev. Mod. Phys. 78, 1135 (2006), Fig. 7: onset of fission near L_D / N = 2.3 cm for N = 3; Dianov et al. 1986 optimum compression distance | 5 % (no Raman vs analytic optimum), 30 % (with Raman vs L_D / N) |
+| `Lengths_AndSolitonOrder_AgreeWithThePublishedValues` | Dudley, Genty & Coen, Rev. Mod. Phys. 78, 1135 (2006), Sec. III.A: L_D = 6.8 cm, z_sol = 10.6 cm, N = 8.5 (formula 8.65 with gamma P0 = 1.1 /m) | 1 % (L_D, z_sol), 2 % (N: the paper rounds) |
+| `OutputSpectrum_CoversThePublishedOctave` | Dudley, Genty & Coen, Rev. Mod. Phys. 78, 1135 (2006), Sec. III.A: -20 dB octave 550-1100 nm | extent contains the published range; the engine's range is 500-1225 nm |
 
 ## EnvironmentTests
 
