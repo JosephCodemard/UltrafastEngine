@@ -53,6 +53,7 @@ nav:
           - Custom n(t, I): examples/GettingStarted/custom-index-python/README.md
           - User element: examples/GettingStarted/user-element/README.md
           - Custom medium: examples/GettingStarted/custom-nonlinear-medium/README.md
+          - Overriding: examples/GettingStarted/overriding/README.md
       - Laser systems:
           - Stretcher and compressor: examples/LaserSystems/stretcher-compressor/README.md
           - Yb multipass CPA: examples/LaserSystems/yb-multipass-cpa/README.md

@@ -14,6 +14,7 @@ First runs: build a system, run it, read the results, bring your own index, elem
 | [custom-index-python](GettingStarted/custom-index-python/README.md) | 04 | Python | your own n(t, I) as a NumPy callback (plasma + MPA) | `python custom_response.py` |
 | [user-element](GettingStarted/user-element/README.md) | 12 | Python | a pulse shaper written in Python as a user element | `python dazzler.py` |
 | [custom-nonlinear-medium](GettingStarted/custom-nonlinear-medium/README.md) | 18 | CLI + Python | your own n(x, y, z, t, I, F): expression and Python function | `ultrafast run medium.ufs run.json`, `python custom_medium.py` |
+| [overriding](GettingStarted/overriding/README.md) | new | Python | three overrides: an index expression (group delay against the group-index change), a user ionisation rate of argon in `replace` and `add` mode, and a signal written in Python (red shift against -omega0 L dn/dt / c) | `python overriding.py` |
 
 ## LaserSystems
 

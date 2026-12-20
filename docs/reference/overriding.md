@@ -223,13 +223,13 @@ run notes say which rule kept it there.
 * A population starts from its `initialM3` at every pass through the element and has no memory between passes.
 * A population that couples to the plasma (`couplesTo`, as the `trap` preset does) is refused in a coating layer at every
   level.
-* **A user ionisation rate must be 0 where there is no light.** A rate with W(0) > 0 (a constant, a table that does
-  not fall to 0, an expression with a constant term) makes electrons where the intensity is zero. The engine books the
-  ionisation energy as W ρ_n times the ionisation energy, divided by 2 k0 I, which grows without bound as I goes to 0 in the wings of the time window. A
-  test run with an added constant rate of 10³ /s stopped with the message that the rate was infinite at an intensity of
-  9e59 W/m². Write the rate so that it falls to 0 with the intensity (`I^K`, a table that ends at 0, or
-  `step(I - I0)*...`), or use a population for a source that does not need light. This is a known open problem; the engine
-  does not yet limit the booking.
+* **A user ionisation rate should be 0 where there is no light.** A rate with W(0) > 0 (a constant, a table that does
+  not fall to 0, an expression with a constant term) makes electrons where the intensity is zero, and the field cannot
+  pay for them. The engine books the ionisation energy as absorption only where the intensity is at least 1e-6 of the
+  peak of the step (over all transverse points and times in a spatial model). Below that the electrons are still made,
+  the energy is not booked, and the run warns with "ionisation without light" and the share that was not booked. The
+  same floor applies to the `absorbedPower` of a population. Write the rate so that it falls to 0 with the intensity
+  (`I^K`, a table that ends at 0, or `w*I/(I + I0)`) when the electrons should come from the field.
 * A rate that is not a finite number stops the run with a message that names the sample. A negative rate is taken as 0.
 
 ## Provenance and warnings
