@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1473 tests** in 160 classes. **1133** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **43** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1478 tests** in 161 classes. **1138** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **43** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -39,6 +39,7 @@ Every C# test of the engine: **1473 tests** in 160 classes. **1133** of them che
 | [Coatings: nonlinear coating on a core mirror or interface (coating.nonlinear)](#coatingmirrornonlineartests) | `CoatingMirrorNonlinearTests` | 10 | 10 |
 | [Coatings: Level 1 nonlinear coating (K8a)](#coatingnonlineartests) | `CoatingNonlinearTests` | 7 | 7 |
 | [Fitting plugin: coating operators and hold](#coatingoperatortests) | `CoatingOperatorTests` | 11 | 11 |
+| [Overrides: populations in coating layers in the coatings plugin's Levels 2 and 3](#coatingpopulationlevelstests) | `CoatingPopulationLevelsTests` | 5 | 5 |
 | [Overrides: populations in coating layers (Level 1.5)](#coatingpopulationtests) | `CoatingPopulationTests` | 7 | 7 |
 | [Nonlinear coating on a carried transverse profile: the pointwise thin screen (Kerr lens, radial B, radial carriers)](#coatingscreentests) | `CoatingScreenTests` | 14 | 14 |
 | [Coatings: Level 1 on slow stacks (stack group delay against the pulse)](#coatingstacktimetests) | `CoatingStackTimeTests` | 5 | 5 |
@@ -718,6 +719,18 @@ Fitting plugin: coating operators and hold.
 | `Resonance_GroupDelayIntegral_IsTheAnalyticLorentzian` | Lorentzian group delay 2g/(x^2+g^2): integral 4 atan(W/g), peak 2/g, phase winding 2 pi | 1e-9 |
 | `Resonance_ImpulseResponse_IsZeroBeforeZeroAndTheAnalyticExponentialAfter` | a causal response is analytic in the upper half plane: the Lorentzian all-pass (x - ig)/(x + ig) has h(t) = -2g exp(-g t) for t > 0 and nothing before | 1e-3 of the peak (band-limited sum) |
 | `Resonance_WithReflectanceDip_StaysCausal` | Lorentz oscillator + all-pass: Kramers-Kronig consistent amplitude and phase | 1e-3 of the peak |
+
+## CoatingPopulationLevelsTests
+
+Overrides: populations in coating layers in the coatings plugin's Levels 2 and 3.
+
+| test | reference | tolerance |
+|---|---|---|
+| `Commands_TakePopulations_OnlyAtTheNonlinearLevels` | the commands take a population at the nonlinear levels; Level 1, the linear commands and a plasma-coupled population are refused with the fix | keys present; errors raised |
+| `Level2_PopulationFilledByTheIntensity_EqualsLevel1Point5` | First-order reflection formula d r = i k0^2/(2 beta0) int d eps E^2 dz (Level 1.5) against the quasi-static transfer matrix (Level 2), the state of a population per depth | 2e-3 of the largest phase |
+| `Level3_AbsorbingPopulation_ClosesThePoyntingBudget` | Poynting theorem: incident = reflected + transmitted + integral J . E; first-order absorbed energy of the population (Level 1.5) | budget 1e-3; Level 3 against Level 1.5 3 % |
+| `Level3_PopulationFilledByTheIntensity_EqualsTheFirstOrderFormula` | First-order reflection formula (Level 1.5) and quasi-static transfer matrix (Level 2) against the FDTD (Level 3), a population per node driven by n eps0 c <E^2> | 3 % of the largest phase |
+| `ZeroPopulation_IsBitIdentical_AtEveryLevel` | Identity: a population that stays at zero leaves Levels 1.5, 2 and 3 unchanged | bit for bit |
 
 ## CoatingPopulationTests
 

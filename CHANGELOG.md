@@ -6,6 +6,11 @@
 - Documented: a change present at the arrival keeps its carrier phase and group delay in the stored field, a static layer rule moves them into the frame; a coating with a `nonlinear` key plans a finer grid than one without.
 - Tests: `LayerRampReferenceTests` (2).
 
+**Populations in the coatings plugin's Levels 2 and 3**
+- Added: `population` rules in `coatings.nonlinear_tmm`, `coatings.fdtd` and `coatings.nonlinear_compare`: a state vector per sublayer (Level 2) and per FDTD node (Level 3), outer fixed-point over the run (`populationPasses`), dn as permittivity change, dk as conduction current, absorbed energy booked per population (`populationAbsorbedFluenceJM2.LABEL`); the `level1` block is omitted with a population.
+- Changed: the linear commands still refuse populations, with a clearer message; plasma-coupled populations stay refused at every level.
+- Tests: `CoatingPopulationLevelsTests` (5).
+
 **Populations in coating layers (Level 1.5) and presets**
 - Added: the override property `population` with a `layer` selector on a mirror at Level 1.5: one state vector per depth sample driven by the local intensity, index change through the first-order term of the time-dependent layers, energy booked as `population LABEL: absorbed` (emitted / stored / heat in the record).
 - Added: population presets `excitedState` and `trap` (equal to their written-out expressions); unverified self-trapped exciton trapping time of fused silica in the catalogue.

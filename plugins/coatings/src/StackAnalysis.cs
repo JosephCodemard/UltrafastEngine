@@ -66,15 +66,15 @@ namespace UltrafastEngine.Plugins.Coatings
         }
 
         /// <summary>The layer rules of a request ("overrides"), or null.</summary>
-        public static LayerPerturbation Perturbation(JsonObject req, JsonObject stack, bool allowTime = false)
+        public static LayerPerturbation Perturbation(JsonObject req, JsonObject stack, bool allowTime = false, bool allowPopulation = false)
         {
             var ov = req.GetArray("overrides");
             if (ov == null || ov.Count == 0) return null;
             double lam = req.GetDouble("wavelengthM", double.NaN);
             if (double.IsNaN(lam)) { var ws = req.GetDoubleArray("wavelengthsM"); if (ws != null && ws.Length > 0) lam = ws[0]; }
             if (double.IsNaN(lam)) lam = stack?.GetDouble("designWavelengthM", 1e-6) ?? 1e-6;
-            var p = LayerPerturbation.FromJson(ov, null, 2 * Math.PI * PhysicalConstants.SpeedOfLightMPerS / lam, "request", allowTime);
-            foreach (var r in p.Rules)
+            var p = LayerPerturbation.FromJson(ov, null, 2 * Math.PI * PhysicalConstants.SpeedOfLightMPerS / lam, "request", allowTime, allowPopulation);
+            foreach (var r in p.Rules.Concat(p.PopulationRules))
             {
                 string t = (r.Target ?? "").Trim();
                 string sn = stack?.GetString("name", null);

@@ -23,6 +23,7 @@ using System.Globalization;
 using System.Linq;
 using System.Numerics;
 using UltrafastEngine.Materials;
+using UltrafastEngine.Models;
 using UltrafastEngine.Numerics;
 using UltrafastEngine.Physics;
 using UltrafastEngine.Serialization;
@@ -111,6 +112,8 @@ namespace UltrafastEngine.Plugins.Coatings
         /// the pulse centre at the stack (request key arrivalS, default 0): t_lab = t + ArrivalS, t the envelope time (0 at the centre of the grid).</summary>
         public bool[] TimeLayers;
         public double ArrivalS;
+        /// <summary>The populations of the layers (override rules with property "population"; core Physics/CoatingPopulationResponse.cs), or null.</summary>
+        public List<CoatingPopulation> Populations;
         /// <summary>The layers as the rules made them (before the carrier freeze): the time-dependent index models.</summary>
         private List<FilmLayer> _timeLayers;
 
@@ -124,7 +127,9 @@ namespace UltrafastEngine.Plugins.Coatings
         public static NonlinearProblem FromJson(JsonObject req, bool freeze)
         {
             var p = new NonlinearProblem();
-            p.Stack = Stack.FromRequest(req, "stack", allowTime: true);
+            var stackJson = req.GetObject("stack");
+            var perturbation = Stack.Perturbation(req, stackJson, allowTime: true, allowPopulation: true);
+            p.Stack = Stack.FromJson(stackJson, "stack", perturbation);
             p.TimeLayers = CoatingLayerModulation.TimeVaryingLayers(p.Stack.Layers);
             if (p.TimeLayers != null) p._timeLayers = p.Stack.Layers.ToList();
             p.ArrivalS = req.GetDouble("arrivalS", 0);
@@ -154,12 +159,36 @@ namespace UltrafastEngine.Plugins.Coatings
                 if (disp) p.Notes.Add("materials are taken at their carrier index (no dispersion inside the layers), the same stack for every level");
             }
             p.N2 = LayerN2(p.Stack, req.GetObject("n2M2PerW"), p.Notes);
+            if (perturbation != null && perturbation.PopulationRules.Count > 0) p.Populations = BuildPopulations(perturbation.PopulationRules, p.Stack, p.OmegaC);
             var c0 = req.GetObject("carriers");
             if (c0 != null) p.Carriers = ReadCarriers(c0, p.Stack);
             p.PointsPerWavelength = req.GetInt("pointsPerWavelength", 96);
             if (p.PointsPerWavelength < 16) throw new JsonException("pointsPerWavelength must be >= 16.");
             p.BuildPulse(req.GetObject("pulse") ?? throw new JsonException("the request needs \"pulse\": {durationFwhmFs, peakIntensityWM2, shape, gddFs2}."), req.GetObject("grid"));
             return p;
+        }
+
+        /// <summary>The populations of a request's layer rules, as the core engine builds them for a mirror: one response per rule, layers selected like a layer
+        /// rule's; a population coupled to the plasma is refused (the free carriers of a layer take no coupled populations); labels and state names are unique.</summary>
+        private static List<CoatingPopulation> BuildPopulations(IReadOnlyList<OverrideRule> rules, Stack stack, double omegaC)
+        {
+            var list = new List<CoatingPopulation>();
+            var labels = new HashSet<string>(StringComparer.Ordinal); var states = new HashSet<string>(StringComparer.Ordinal);
+            var reg = ModelRegistry.CreateDefault();
+            foreach (var r in rules)
+            {
+                var model = PopulationModel.Create(r, reg, name => name);
+                if (model.CouplesToPlasma)
+                    throw new ModelException(model.Origin + ": population \"" + model.Label + "\" couples to the plasma (\"couplesTo\": \"plasma\"); the free carriers of a coating layer do not take coupled populations in this version. Remove couplesTo (the population then reads the layer's intensity and sets its index only).");
+                if (!labels.Add(model.Label)) throw new ModelException(model.Origin + ": the stack already has a population labelled \"" + model.Label + "\"; give each population its own \"label\".");
+                foreach (var sn in model.StateNames)
+                    if (!states.Add(sn)) throw new ModelException(model.Origin + ": state \"" + sn + "\" is already a state of another population of the stack; state names must be unique within a coating.");
+                var layers = FilmLayerSelector.Select(stack.LayerNames, MaterialNames(stack), r.Layer, "the stack", "population layer");
+                if (!layers.Any(b => b)) throw new ModelException(model.Origin + ": the population's layer selects no layer. " + FilmLayerSelector.Describe(stack.LayerNames, MaterialNames(stack)));
+                int first = Array.IndexOf(layers, true);
+                list.Add(new CoatingPopulation { Response = new PopulationResponse(model, stack.Layers[first].Material.IndexAt(omegaC)) { KeyByDepth = true }, Layers = layers });
+            }
+            return list;
         }
 
         private static double[] LayerN2(Stack s, JsonObject map, List<string> notes)
@@ -218,7 +247,8 @@ namespace UltrafastEngine.Plugins.Coatings
         public Complex[] LayerModulation(Complex[] a, bool instantaneous, NonlinearOutput o)
         {
             var dn = LayerIndexChange(Grid.T);
-            if (dn == null) return a;
+            if (dn == null && Populations == null) return a;
+            if (dn == null) dn = new Complex[Stack.Layers.Count][];
             int N = Grid.N, c = Array.IndexOf(Grid.T, 0.0);
             if (c < 0) c = N / 2;
             var spec = SpectralTransform.TimeToFreq(a);
@@ -251,16 +281,50 @@ namespace UltrafastEngine.Plugins.Coatings
             double staticAbs = 0;
             if (moved) staticAbs = CoatingLayerModulation.StaticChange(Stack.Incident, Stack.Substrate, Stack.Layers, layers, ThetaRad, IsP, omegas, 0, N - 1, OmegaC, 1, spec, null) * (sumS > 0 ? fluence / sumS : 0);
             o.Values["layerChangeAtArrival"] = moved ? dn.Where(x => x != null).Max(x => x[c].Magnitude) : 0;
-            if (!dEps.Any(x => x != null))
+            Complex[][] popEps = null; bool[] popUsed = null;
+            if (Populations != null)
+            {
+                popUsed = new bool[dn.Length];
+                foreach (var pop in Populations) for (int l = 0; l < popUsed.Length; l++) if (pop.Layers[l]) popUsed[l] = true;
+            }
+            if (!dEps.Any(x => x != null) && popUsed == null)
             {
                 o.Values["layerModulationChange"] = 0;
                 o.Values["layerModulationAbsorbedFluenceJM2"] = staticAbs;
                 o.Values["layerModulationWorkFluenceJM2"] = 0;
                 return SpectralTransform.FreqToTime(spec);
             }
-            var fd = CoatingDepthFields.Solve(Stack.Incident, Stack.Substrate, layers, ThetaRad, IsP, OmegaC, omegas, dEps.Select(x => x != null).ToArray());
+            var used = dEps.Select(x => x != null).ToArray();
+            if (popUsed != null) for (int l = 0; l < used.Length; l++) used[l] |= popUsed[l];
+            var fd = CoatingDepthFields.Solve(Stack.Incident, Stack.Substrate, layers, ThetaRad, IsP, OmegaC, omegas, used);
             if (instantaneous) fd = fd.InstantaneousLimit();
-            var res = CoatingLayerModulation.Run(fd, spec, omegas, Grid.Dt, dEps);
+            CoatingLayerModulationResult res;
+            if (popUsed == null) res = CoatingLayerModulation.Run(fd, spec, omegas, Grid.Dt, dEps);
+            else
+            {
+                foreach (var pop in Populations) pop.Response.ResetTally();
+                var tl = new double[Grid.N]; for (int i = 0; i < tl.Length; i++) tl[i] = Grid.T[i] + ArrivalS;
+                popEps = CoatingPopulationResponse.DepthEpsilon(fd, spec, null, Grid.T, tl, 1.0, Populations, CoatingPopulationResponse.LayerStartsM(Stack.Layers), "stack");
+                if (popEps.All(x => x == null) && !dEps.Any(x => x != null))
+                {
+                    // no population changes the index at any depth: the field is untouched (the plain reflection, bit for bit)
+                    o.Values["layerModulationChange"] = 0; o.Values["layerModulationAbsorbedFluenceJM2"] = staticAbs; o.Values["layerModulationWorkFluenceJM2"] = 0;
+                    o.Values["populationChange"] = 0; o.Values["populationAbsorbedFluenceJM2"] = 0;
+                    return moved ? SpectralTransform.FreqToTime(spec) : a;
+                }
+                var pe = popEps; var le = dEps;
+                res = CoatingLayerModulation.Run(fd, spec, omegas, Grid.Dt, j =>
+                {
+                    var a1 = le[fd.Layer[j]]; var a2 = pe[j];
+                    if (a1 == null) return a2;
+                    if (a2 == null) return a1;
+                    var sum = new Complex[a1.Length]; for (int i = 0; i < sum.Length; i++) sum[i] = a1[i] + a2[i];
+                    return sum;
+                }, null);
+                foreach (var pop in Populations) { var vals = new Dictionary<string, double>(); pop.Response.Report(vals); foreach (var kv in vals) o.Values[kv.Key] = kv.Value; foreach (var w in pop.Response.RunWarnings) if (!Warnings.Contains(w)) Warnings.Add(w); }
+                o.Values["populationChange"] = res.FirstOrderSize;
+                o.Values["populationAbsorbedFluenceJM2"] = res.AbsorbedJ;
+            }
             o.Values["layerModulationChange"] = res.FirstOrderSize;
             o.Values["layerModulationAbsorbedFluenceJM2"] = res.AbsorbedJ + staticAbs;
             o.Values["layerModulationWorkFluenceJM2"] = res.WorkJ;
@@ -376,6 +440,8 @@ namespace UltrafastEngine.Plugins.Coatings
         /// </summary>
         public NonlinearOutput Level1()
         {
+            if (Populations != null)
+                throw new JsonException("a population in a coating layer needs the time-resolved field of the layer: Level 1 (the carrier standing wave) has none. Use Level 1.5, Level 2 (coatings.nonlinear_tmm) or Level 3 (coatings.fdtd), or remove the population.");
             var sw = Stopwatch.StartNew();
             var cl = Carriers?.Layer; int K = Carriers?.K ?? 1;
             var nw = CoatingNonlinearity.Weights(Stack.Incident, Stack.Substrate, Stack.Layers, N2, ThetaRad, IsP, OmegaC, new[] { OmegaC }, cl, K);

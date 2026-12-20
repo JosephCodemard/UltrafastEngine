@@ -830,6 +830,25 @@ Limits: the change is taken at the carrier (one Δn for every frequency of the b
 depth profile (`z_layer`) cuts the layers into sublayers; Level 3 needs every sublayer to be at least one FDTD cell thick (raise
 `pointsPerWavelength`, or set a small `slices`). Model functions do not reach the plugin's commands (expressions, tables and signals do).
 
+#### Populations in Levels 2 and 3
+
+The same `population` rules as at Level 1.5 ([Populations in coating layers](../reference/coatings.md#populations-in-coating-layers))
+go in `"overrides"` of `coatings.nonlinear_tmm`, `coatings.fdtd` and `coatings.nonlinear_compare`. Each sublayer (Level 2) or
+node (Level 3) holds its own state vector, driven by the intensity there; the change dn + i dk of the population enters the
+index of that sublayer or node.
+
+* **Level 2.** The sublayer's index gets dn + i dk and the transfer matrix is solved at each time sample, self-consistently with the field.
+* **Level 3.** dn acts as the permittivity change 2 n Re dn, dk as the conduction current of an extinction; the work is booked at
+  the half step, so the Poynting budget (`energyBalance`) closes. The drive of a node is its period-averaged intensity n ε0 c ⟨E²⟩.
+* **Iteration.** The populations are integrated for a given intensity history; the field depends on them. The run repeats until
+  dn changes by less than 1e-6 between two passes (at most 8). `populationPasses` reports the number; a warning says
+  when it did not settle. A population with no change at all gives the plain result bit for bit.
+* **Read-outs.** `populationAbsorbedFluenceJM2.LABEL` (energy booked by the solver), `populationAbsorbedFluenceJM2` (total),
+  `populationChange`, and the peak values of the states. At Level 3 the population's own estimate is
+  `populationEstimateFluenceJM2.LABEL`.
+* **Not available.** The `level1` block is left out when a population is present (it has no time-resolved field). A population coupled
+  to the plasma (`couplesTo`, preset `trap`) is refused with the fix, as are populations in the linear commands.
+
 #### What the levels show
 
 On a 20-layer mirror (quarter-waves of n 2.1 and 1.45 at 1000 nm, used at 1030 nm, group delay 2.7 fs) and a Gires-Tournois mirror (top reflector R = 0.3,

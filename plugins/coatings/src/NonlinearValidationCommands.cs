@@ -80,10 +80,11 @@ namespace UltrafastEngine.Plugins.Coatings
         {
             var pr = NonlinearProblem.FromJson(req, req.GetBool("nondispersive", false));
             var l2 = QuasiStaticTmm.Run(pr, req.GetInt("slicesPerWavelength", 64), req.GetBool("selfConsistent", true));
-            var l1 = pr.Level1();
+            var l1 = pr.Populations == null ? pr.Level1() : null;
             var o = Common(pr);
             foreach (var kv in Level(pr, l2, true)) o.Set(kv.Key, kv.Value);
-            o.Set("level1", Level(pr, l1, false));
+            if (l1 != null) o.Set("level1", Level(pr, l1, false));
+            else pr.Notes.Add("level1 is not reported: a population in a layer needs the time-resolved field (Level 1.5 and above)");
             StackTime(pr, "coatings.nonlinear_tmm");
             return Tail(o, pr);
         }
@@ -102,7 +103,8 @@ namespace UltrafastEngine.Plugins.Coatings
             }
             var l3 = Fdtd1D.Run(pr, req.GetBool("kerr", true), req.GetBool("includeCarriers", true));
             foreach (var kv in Level(pr, l3, true)) o.Set(kv.Key, kv.Value);
-            o.Set("level1", Level(pr, pr.Level1(), false));
+            if (pr.Populations == null) o.Set("level1", Level(pr, pr.Level1(), false));
+            else pr.Notes.Add("level1 is not reported: a population in a layer needs the time-resolved field (Level 1.5 and above)");
             StackTime(pr, "coatings.fdtd");
             return Tail(o, pr);
         }
@@ -110,16 +112,21 @@ namespace UltrafastEngine.Plugins.Coatings
         public static JsonObject Compare(JsonObject req)
         {
             var pr = NonlinearProblem.FromJson(req, true);
-            var l1 = pr.Level1();
+            var l1 = pr.Populations == null ? pr.Level1() : null;
             var l2 = QuasiStaticTmm.Run(pr, req.GetInt("slicesPerWavelength", 64), req.GetBool("selfConsistent", true));
             var l3 = Fdtd1D.Run(pr);
             var l15 = pr.Level15();
             var o = Common(pr);
-            o.Set("level1", Level(pr, l1, true)).Set("level15", Level(pr, l15, true)).Set("level2", Level(pr, l2, true)).Set("level3", Level(pr, l3, true));
+            if (l1 != null) o.Set("level1", Level(pr, l1, true));
+            else pr.Notes.Add("level1 is not reported: a population in a layer needs the time-resolved field (Level 1.5 and above)");
+            o.Set("level15", Level(pr, l15, true)).Set("level2", Level(pr, l2, true)).Set("level3", Level(pr, l3, true));
             double b3 = l3.Values["bRad"];
-            o.Set("bRad", new JsonObject().Set("level1Reported", l1.Values["bReportedRad"]).Set("level1", l1.Values["bRad"]).Set("level2", l2.Values["bRad"]).Set("level3", b3));
-            o.Set("level1OverLevel3", l1.Values["bRad"] / b3).Set("level2OverLevel3", l2.Values["bRad"] / b3);
-            if (pr.Carriers != null)
+            var bo = new JsonObject();
+            if (l1 != null) bo.Set("level1Reported", l1.Values["bReportedRad"]).Set("level1", l1.Values["bRad"]);
+            o.Set("bRad", bo.Set("level2", l2.Values["bRad"]).Set("level3", b3));
+            if (l1 != null) o.Set("level1OverLevel3", l1.Values["bRad"] / b3);
+            o.Set("level2OverLevel3", l2.Values["bRad"] / b3);
+            if (pr.Carriers != null && l1 != null)
             {
                 double s3 = l3.Values["centroidShiftRadPerS"], d3 = l3.Values["meanCarrierDensityM3"];
                 o.Set("centroidShiftRadPerS", new JsonObject().Set("level1", l1.Values["centroidShiftRadPerS"]).Set("level15", l15.Values["centroidShiftRadPerS"]).Set("level2", l2.Values["centroidShiftRadPerS"]).Set("level3", s3));

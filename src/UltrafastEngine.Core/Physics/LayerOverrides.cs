@@ -15,6 +15,7 @@
 //     static LayerPerturbation FromJson(JsonArray overrides, reg, omega0, origin, allowTime = false)
 //                                                    the rules of one stack (coatings plugin): AllStrict; allowTime for the plugin's nonlinear
 //                                                    levels (coatings.nonlinear_tmm, coatings.fdtd, coatings.nonlinear_compare)
+//                                                    allowPopulation likewise admits `population` rules (PopulationRules); otherwise they are refused
 //     static void CheckRule(OverrideRule r)          target (element / type / coating), property (index, extinction, n2); "extinction" needs "layer"
 //     void Bind(IList<string> layerNames, IList<string> materialNames, string origin)
 //                                                    resolves each rule's layers; an exact target (element:ID, coating:NAME) that names no layer
@@ -96,6 +97,7 @@ namespace UltrafastEngine.Physics
         public const int AutoSlicesPerQuarterWave = 64, MinAutoSlices = 16, MaxAutoSlices = 4096;
 
         private readonly List<OverrideRule> _rules;
+        private readonly List<OverrideRule> _populationRules;
         private readonly ModelRegistry _reg;
         private readonly double _omega0;
         private readonly ModifierContext _ctx;
@@ -106,6 +108,9 @@ namespace UltrafastEngine.Physics
 
         public IReadOnlyList<OverrideRule> Rules => _rules;
         public bool IsEmpty => _rules.Count == 0;
+        /// <summary>The population rules (property "population") of the rule set, in the order of their source and position: they change no material, the
+        /// caller builds the populations from them (the coatings plugin's nonlinear levels).</summary>
+        public IReadOnlyList<OverrideRule> PopulationRules => _populationRules;
         /// <summary>True: a layer key that names no layer is an error for every rule (one stack, as in the coatings plugin); false: only for exact targets.</summary>
         public bool AllStrict { get; set; }
         /// <summary>Called once per rule and layer it changes: (rule, layer index, description of the new value).</summary>
@@ -120,6 +125,7 @@ namespace UltrafastEngine.Physics
         public LayerPerturbation(IEnumerable<OverrideRule> rules, ModelRegistry reg, double omega0, string elementId = null, bool allowTime = false)
         {
             _rules = (rules ?? Enumerable.Empty<OverrideRule>()).Where(r => r.IsLayerRule && !IsPopulation(r)).OrderBy(r => r.Source).ThenBy(r => r.Order).ToList();
+            _populationRules = (rules ?? Enumerable.Empty<OverrideRule>()).Where(IsPopulation).OrderBy(r => r.Source).ThenBy(r => r.Order).ToList();
             foreach (var r in _rules) { CheckRule(r); r.CheckMode(); }
             _reg = reg ?? ModelRegistry.CreateDefault();
             _omega0 = omega0;
@@ -147,14 +153,14 @@ namespace UltrafastEngine.Physics
 
         /// <summary>The rules of a file and run, parsed from JSON (the coatings plugin's "overrides").</summary>
         /// <paramref name="allowTime"/>: the command solves a time-dependent layer (the plugin's nonlinear levels); elsewhere time is an error.
-        public static LayerPerturbation FromJson(JsonArray overrides, ModelRegistry reg, double omega0, string origin, bool allowTime = false)
+        public static LayerPerturbation FromJson(JsonArray overrides, ModelRegistry reg, double omega0, string origin, bool allowTime = false, bool allowPopulation = false)
         {
             var set = new OverrideSet();
             set.AddRange(OverrideSet.Parse(overrides, ModelSource.RunOverride, origin));
             foreach (var r in set.Rules)
             {
                 if (!r.IsLayerRule) throw new JsonException(r.Origin + ": an override of a coating stack needs \"layer\" (the layer to change: a layer name, material name or index).");
-                if (IsPopulation(r)) throw new ModelException(r.Origin + ": a population in a coating layer runs in the core engine's Level 1.5 reflection (a mirror, or an interface in reflection); the coatings plugin's Levels 2 and 3 do not take populations yet.");
+                if (IsPopulation(r) && !allowPopulation) throw new ModelException(r.Origin + ": a population in a coating layer runs in the core engine's Level 1.5 reflection (a mirror, or an interface in reflection) and in the coatings plugin's nonlinear commands (coatings.nonlinear_tmm, coatings.fdtd, coatings.nonlinear_compare); the plugin's linear commands have no time axis for it. Use one of those commands, or remove the population.");
             }
             return new LayerPerturbation(set.Rules, reg, omega0, null, allowTime) { AllStrict = true };
         }

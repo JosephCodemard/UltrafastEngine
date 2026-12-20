@@ -1,5 +1,7 @@
 // Fdtd1D.cs -- Level 3 of the nonlinear coating (work package K9): a 1-D carrier-resolved FDTD (Yee) of the stack at normal incidence, the validation tool
 // for Levels 1 and 2. Slow compared with them, for tests and spot checks.
+// Populations (override rule `population`): Core repeats CoreOnce (an outer fixed point over the run); each node holds a state vector driven by its
+// period-averaged intensity, dn enters as 2 n Re dn in the permittivity, dk as a conduction current, the work booked at the half step.
 //
 // Equations (SI, E = E_x, H~ = eta0 H_y, D~ = D / eps0):
 //   dH~/dt = -c dE/dz,   dD~/dt = -c dH~/dz - (J + J_ion) / eps0,   D~ = n^2 E + chi3 E^3,   chi3 = (4/3) n^2 eps0 c n2  (so that dn = n2 I, I = (1/2) n eps0 c |E0|^2),
@@ -48,7 +50,7 @@ namespace UltrafastEngine.Plugins.Coatings
         public static NonlinearOutput Run(NonlinearProblem pr, bool kerr = true, bool carriers = true, bool layerChange = true)
         {
             var sw = Stopwatch.StartNew();
-            bool nl = kerr || (carriers && pr.Carriers != null) || (layerChange && pr.TimeLayers != null);
+            bool nl = kerr || (carriers && pr.Carriers != null) || (layerChange && (pr.TimeLayers != null || pr.Populations != null));
             var o = Core(pr, kerr, carriers, layerChange);
             if (nl)
             {
@@ -61,7 +63,81 @@ namespace UltrafastEngine.Plugins.Coatings
             return o;
         }
 
+        /// <summary>Most passes of the population fixed point (a full FDTD run each).</summary>
+        public const int MaxPopulationPasses = 8;
+
+        /// <summary>What the passes of the population fixed point hand to each other: dn + i dk per population and node on the envelope grid (input of a
+        /// run), the local intensity per node on the envelope grid (output of a run) and the node geometry.</summary>
+        private sealed class PopulationState
+        {
+            public Complex[][][] Dn;            // [population][node] (null: no change yet)
+            public double[][] Intensity;        // [node][envelope sample], W/m^2 (null for a node outside every population)
+            public int[] Nodes; public double[] NodeIndex, WidthM, DepthM; public double[][] Weight;   // geometry, filled by the run
+            public double[] AbsorbedBooked;     // per population: the Poynting-budget absorption (J/m^2), filled by the run
+        }
+
+        /// <summary>The FDTD with the populations of the layers: the states of a population per node follow the node's period-averaged intensity, which the
+        /// population's index change changes; the run is repeated with the changes of the previous run until they settle (one pass when the drive does not
+        /// depend on the field).</summary>
         private static NonlinearOutput Core(NonlinearProblem pr, bool kerr, bool carriers, bool layerChange)
+        {
+            if (!(layerChange && pr.Populations != null)) return CoreOnce(pr, kerr, carriers, layerChange, null);
+            var pops = pr.Populations; var g = pr.Grid;
+            var ps = new PopulationState { Dn = new Complex[pops.Count][][] };
+            NonlinearOutput o = null; int pass = 0; double change = 0; bool settled = false;
+            var own = new double[pops.Count];
+            while (pass < MaxPopulationPasses)
+            {
+                o = CoreOnce(pr, kerr, carriers, layerChange, ps);
+                pass++;
+                foreach (var pop in pops) pop.Response.ResetTally();
+                var next = new Complex[pops.Count][][]; double dmax = 0, vmax = 0;
+                Array.Clear(own, 0, own.Length);
+                var tl = new double[g.N]; for (int k = 0; k < g.N; k++) tl[k] = g.T[k] + pr.ArrivalS;
+                for (int q = 0; q < pops.Count; q++)
+                {
+                    next[q] = new Complex[ps.Nodes.Length][];
+                    for (int a = 0; a < ps.Nodes.Length; a++)
+                    {
+                        double w = ps.Weight[q][a]; if (!(w > 0)) continue;
+                        var ctx = new UltrafastEngine.Models.ResponseContext
+                        {
+                            T = g.T, TLab = tl, TArrival = pr.ArrivalS, Intensity = ps.Intensity[a], InstantIntensity = ps.Intensity[a], Omega0 = pr.OmegaC, N0 = ps.NodeIndex[a],
+                            Z = ps.DepthM[a], ElementLength = pr.Stack.Layers.Sum(l => l.ThicknessM), EffectiveAreaM2 = ps.WidthM[a] * w, ElementId = "stack", Signals = pops[q].Response.Signals
+                        };
+                        var h = pops[q].Response.Histories(ctx);
+                        own[q] += h.AbsorbedJPerM3 * ps.WidthM[a] * w;
+                        Complex[] d = null;
+                        for (int k = 0; k < g.N; k++)
+                            if (h.Dn[k] != 0 || h.Dk[k] != 0) { d = d ?? new Complex[g.N]; d[k] = new Complex(h.Dn[k], h.Dk[k]); }
+                        next[q][a] = d;
+                        var before = ps.Dn[q] != null ? ps.Dn[q][a] : null;
+                        for (int k = 0; k < g.N; k++)
+                        {
+                            var x = d != null ? d[k] : Complex.Zero; var y = before != null ? before[k] : Complex.Zero;
+                            dmax = Math.Max(dmax, (x - y).Magnitude); vmax = Math.Max(vmax, x.Magnitude);
+                        }
+                    }
+                }
+                change = vmax > 0 ? dmax / vmax : 0;
+                ps.Dn = next;
+                if (change <= 1e-6) { settled = true; break; }
+            }
+            // ps.Dn is the converged input of the last run only when settled; otherwise the last run used the one before
+            o.Values["populationPasses"] = pass;
+            for (int q = 0; q < pops.Count; q++)
+            {
+                o.Values["populationAbsorbedFluenceJM2." + pops[q].Label] = ps.AbsorbedBooked[q];
+                o.Values["populationEstimateFluenceJM2." + pops[q].Label] = own[q];
+                var vals = new Dictionary<string, double>(); pops[q].Response.Report(vals); foreach (var kv in vals) o.Values[kv.Key] = kv.Value;
+                foreach (var w in pops[q].Response.RunWarnings) if (!pr.Warnings.Contains(w)) pr.Warnings.Add(w);
+            }
+            o.Values["populationAbsorbedFluenceJM2"] = ps.AbsorbedBooked.Sum();
+            if (!settled) pr.Warnings.Add(string.Format(CultureInfo.InvariantCulture, "Level 3: the populations did not settle with the field in {0} runs (last relative change {1:G2}); lower the populations' rates or the intensity, or compare with Level 2", pass, change));
+            return o;
+        }
+
+        private static NonlinearOutput CoreOnce(NonlinearProblem pr, bool kerr, bool carriers, bool layerChange, PopulationState ps)
         {
             if (Math.Abs(pr.ThetaRad) > 1e-12) throw new JsonException("the FDTD (Level 3) is 1-D: normal incidence only (aoiDeg = 0).");
             var st = pr.Stack; double wc = pr.OmegaC; int ppw = pr.PointsPerWavelength;
@@ -129,6 +205,50 @@ namespace UltrafastEngine.Plugins.Coatings
                     tvNodes = Enumerable.Range(1, M - 1).Where(i => (owner[i - 1] >= 0 && tvEps[owner[i - 1]] != null) || (owner[i] >= 0 && tvEps[owner[i]] != null)).ToArray();
                 }
             }
+            // populations of the layers: nodes whose half cells lie in a population's layers, the node's weight in each, the drive recorded per node
+            int nPop = ps != null ? pr.Populations.Count : 0;
+            double[][] popW = null, nodeAp = null; double[] absorbedPop = null; int[] popNodes = null; double[] popN = null, popRingSum = null;
+            double[,] popRing = null; double[][] popRec = null; double[] popKf = null; int[] popK = null;
+            if (nPop > 0)
+            {
+                popW = new double[nPop][]; nodeAp = new double[nPop][]; absorbedPop = new double[nPop];
+                var list = new List<int>(); popN = new double[M + 1];
+                for (int q = 0; q < nPop; q++)
+                {
+                    popW[q] = new double[M + 1]; nodeAp[q] = new double[M + 1]; var lay = pr.Populations[q].Layers;
+                    for (int i = 1; i < M; i++)
+                    {
+                        double a = dz[i - 1], b = dz[i], L = a + b;
+                        double wa = owner[i - 1] >= 0 && lay[owner[i - 1]] ? a : 0, wb = owner[i] >= 0 && lay[owner[i]] ? b : 0;
+                        if (wa + wb > 0)
+                        {
+                            popW[q][i] = (wa + wb) / L;
+                            if (!list.Contains(i)) list.Add(i);
+                            popN[i] = wb > 0 ? st.Layers[owner[i]].Material.IndexAt(wc) : st.Layers[owner[i - 1]].Material.IndexAt(wc);
+                        }
+                    }
+                }
+                list.Sort(); popNodes = list.ToArray();
+                // tvNodes: the nodes whose permittivity or conduction changes in time, now with the populations' nodes
+                var union = new SortedSet<int>(tvNodes ?? new int[0]); foreach (int i in popNodes) union.Add(i);
+                tvNodes = union.ToArray();
+                popRec = new double[popNodes.Length][]; for (int a = 0; a < popNodes.Length; a++) popRec[a] = new double[pr.Grid.N];
+                popRing = new double[popNodes.Length, ppw]; popRingSum = new double[popNodes.Length];
+                // the envelope sample k is step n = nA - 2 + k Q (t = g.T[k] at the top surface); the step n lies between samples at x = (n + 2 - nA) / Q
+                popK = new int[steps]; popKf = new double[steps];
+                double x0 = (fine.T0 - pr.Grid.T[0]) / pr.Grid.Dt;
+                for (int n = 0; n < steps; n++)
+                {
+                    double x = Math.Min(Math.Max((n + 2 - nA) / (double)Q + x0, 0), pr.Grid.N - 1);
+                    int k = Math.Min((int)Math.Floor(x), pr.Grid.N - 2); popK[n] = Math.Max(k, 0); popKf[n] = x - popK[n];
+                }
+                // geometry for the caller
+                ps.Nodes = popNodes; ps.NodeIndex = popNodes.Select(i => popN[i]).ToArray(); ps.WidthM = popNodes.Select(i => 1 / invDz[i]).ToArray();
+                var zAt = new double[M + 1]; for (int i = 1; i <= M; i++) zAt[i] = zAt[i - 1] + dz[i - 1];
+                ps.DepthM = popNodes.Select(i => Math.Max(0, zAt[i] - zAt[nA])).ToArray();
+                ps.Weight = new double[nPop][]; for (int q = 0; q < nPop; q++) ps.Weight[q] = popNodes.Select(i => popW[q][i]).ToArray();
+                ps.Intensity = popRec;
+            }
             // per node: the thickness-weighted change of its two half cells at the current step
             var nodeEps = new double[M + 1]; var nodeA = new double[M + 1]; var nodeEpsPrev = new double[M + 1];
             double work = 0, absorbedLayers = 0;
@@ -152,8 +272,20 @@ namespace UltrafastEngine.Plugins.Coatings
                     {
                         double a = dz[i - 1], b = dz[i], L = a + b, ve = 0, va = 0;
                         int la = owner[i - 1], lb = owner[i];
-                        if (la >= 0 && tvEps[la] != null) { ve += tvEps[la][n] * a / L; va += tvA[la][n] * a / L; }
-                        if (lb >= 0 && tvEps[lb] != null) { ve += tvEps[lb][n] * b / L; va += tvA[lb][n] * b / L; }
+                        if (tvEps != null && la >= 0 && tvEps[la] != null) { ve += tvEps[la][n] * a / L; va += tvA[la][n] * a / L; }
+                        if (tvEps != null && lb >= 0 && tvEps[lb] != null) { ve += tvEps[lb][n] * b / L; va += tvA[lb][n] * b / L; }
+                        for (int q = 0; q < nPop; q++)
+                        {
+                            nodeAp[q][i] = 0;
+                            var dnq = ps.Dn[q];
+                            if (popW[q][i] == 0 || dnq == null) continue;
+                            int a2 = Array.BinarySearch(popNodes, i); var dd2 = dnq[a2];
+                            if (dd2 == null) continue;
+                            var dnv = dd2[popK[n]] * (1 - popKf[n]) + dd2[popK[n] + 1] * popKf[n];
+                            ve += popW[q][i] * 2 * popN[i] * dnv.Real;
+                            double ap = popW[q][i] * dt * wc * popN[i] * dnv.Imaginary;
+                            va += ap; nodeAp[q][i] = ap;
+                        }
                         nodeEpsPrev[i] = nodeEps[i]; nodeEps[i] = ve; nodeA[i] = va;
                     }
                 for (int c = 0; c < M; c++) H[c] -= cH[c] * (E[c + 1] - E[c]);
@@ -191,7 +323,11 @@ namespace UltrafastEngine.Plugins.Coatings
                     D[i] = ac != 0 ? dd - ac * (old + e) : dd;
                     E[i] = e;
                     if (cur != 0) absorbed += cur * 0.5 * (old + e) * (1 / invDz[i]) * dt;
-                    if (ac != 0) { double em = 0.5 * (old + e); absorbedLayers += 2 * Eps0 * ac * em * em / invDz[i] * invCos2; }
+                    if (ac != 0)
+                    {
+                        double em = 0.5 * (old + e); absorbedLayers += 2 * Eps0 * ac * em * em / invDz[i] * invCos2;
+                        for (int q = 0; q < nPop; q++) if (nodeAp[q][i] != 0) absorbedPop[q] += 2 * Eps0 * nodeAp[q][i] * em * em / invDz[i] * invCos2;
+                    }
                 }
                 E[0] = e1Old; E[M] = eMOld;                                  // Mur, Courant number 1 in both end media
                 if (car != null)
@@ -209,6 +345,18 @@ namespace UltrafastEngine.Plugins.Coatings
                         ionE += fCar[i] * car.K * hbar * wc * rate * dt * (1 / invDz[i]);
                         alpha[i] = car.K * hbar * wc * car.SigmaK * car.NeutralDensityM3 * Math.Pow(iloc, car.K - 1) * nCar * Eps0 * C;
                         rhoMax = Math.Max(rhoMax, rho[i]);
+                    }
+                }
+                if (nPop > 0)
+                {
+                    // the period-averaged intensity of each population node (the trailing mean lags by half a period), recorded on the envelope grid
+                    int slot = n % ppw, kk = n - (nA - 2);
+                    for (int a = 0; a < popNodes.Length; a++)
+                    {
+                        double e2 = E[popNodes[a]] * E[popNodes[a]];
+                        popRingSum[a] += e2 - popRing[a, slot]; popRing[a, slot] = e2;
+                        if (kk >= 0 && kk % Q == 0 && kk / Q < popRec[a].Length)
+                            popRec[a][kk / Q] = popN[popNodes[a]] * Eps0 * C * Math.Max(0, popRingSum[a]) / ppw;
                     }
                 }
                 int mr = n + 1 - 2 * P0;
@@ -229,6 +377,7 @@ namespace UltrafastEngine.Plugins.Coatings
             o.Values["incidentFluenceJM2"] = fluIn; o.Values["reflectedFluenceJM2"] = fluR; o.Values["transmittedFluenceJM2"] = fluT; o.Values["absorbedFluenceJM2"] = absorbed;
             o.Values["energyBalance"] = (fluR + fluT + absorbed + work) / fluIn - 1;
             o.AbsorbedFraction = absorbed / fluIn;
+            if (ps != null) ps.AbsorbedBooked = absorbedPop;
             if (tvNodes != null)
             {
                 o.Values["layerModulationAbsorbedFluenceJM2"] = absorbedLayers;

@@ -326,9 +326,11 @@ with mode `"reflect"`) at Level 1.5. The model is the one of [User populations](
 * **Energy.** The imaginary part is booked as `population LABEL: absorbed`, then split into emitted, stored and heat as in a
   bulk element. Input minus output equals the booked losses.
 * **Levels and faces.** Level 1 (`carriers.model` `"level1"`) has no field at each depth: the run stops and says to use
-  Level 1.5. A face in transmission and the coatings plugin's Levels 2 and 3 refuse populations.
-* **Not yet.** A population that couples to the plasma (`couplesTo`, as the `trap` preset does) is refused in a layer; use it
-  in a bulk element.
+  Level 1.5. A face in transmission refuses populations. The coatings plugin's commands `coatings.nonlinear_tmm`,
+  `coatings.fdtd` and `coatings.nonlinear_compare` take them at Levels 2 and 3
+  ([populations in Levels 2 and 3](../plugins/coatings.md#populations-in-levels-2-and-3)); the linear commands refuse them.
+* **Not yet.** A population that couples to the plasma (`couplesTo`, as the `trap` preset does) is refused in a layer at every
+  level; use it in a bulk element.
 
 ## Validation
 

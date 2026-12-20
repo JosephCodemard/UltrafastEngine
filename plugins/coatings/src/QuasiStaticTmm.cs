@@ -1,4 +1,6 @@
 // QuasiStaticTmm.cs -- Level 2 of the nonlinear coating (work package K9): the quasi-static nonlinear transfer matrix.
+// Populations (override rule `population`): an outer fixed point over the whole time loop, one state vector per sublayer driven by its intensity,
+// dn + i dk added to the sublayer index; at most MaxPopulationPasses passes, stops when dn changes by less than 1e-6.
 //
 // At every time sample t of the incident pulse each layer is cut into sublayers whose index is
 //   N(z, t, omega) = N_layer(omega) + n2 I(t) eta(z, t) + (rho(z, t) / n) D(omega) + i K hbar omega_c sigma_K rho_n (eta I)^(K-1) / (2 k_c),
@@ -78,6 +80,44 @@ namespace UltrafastEngine.Plugins.Coatings
     {
         private const double C = PhysicalConstants.SpeedOfLightMPerS;
 
+        /// <summary>Most passes of the population fixed point (histories from the drive of the last pass, then the field again).</summary>
+        public const int MaxPopulationPasses = 8;
+
+        /// <summary>dn + i dk of every sublayer from its populations, driven by eta I(t) (W/m^2): one evaluation of each population per sublayer of its layers,
+        /// in the order of the populations and sublayers (user code: serial, on the calling thread). Null for a sublayer outside every population's layers.
+        /// <paramref name="absorbed"/> receives the energy each population took per area of beam cross-section (J/m^2).</summary>
+        private static Complex[][] PopulationHistories(NonlinearProblem pr, IList<CoatingPopulation> pops, List<int> owner, List<double> yS, double[] dArr, double[] nLin,
+            double[][] etaRec, double[] incident, Dictionary<string, double> absorbed)
+        {
+            var g = pr.Grid; int ns = owner.Count, N = g.N; double cosT = Math.Cos(pr.ThetaRad);
+            var tl = new double[N]; for (int i = 0; i < N; i++) tl[i] = g.T[i] + pr.ArrivalS;
+            var starts = CoatingPopulationResponse.LayerStartsM(pr.Stack.Layers);
+            double total = pr.Stack.Layers.Sum(l => l.ThicknessM);
+            foreach (var pop in pops) { pop.Response.ResetTally(); absorbed[pop.Label] = 0; }
+            var res = new Complex[ns][];
+            for (int s = 0; s < ns; s++)
+            {
+                int l = owner[s]; Complex[] de = null;
+                double depth = pr.Stack.Layers[l].ThicknessM - yS[s];
+                var I = new double[N]; for (int i = 0; i < N; i++) I[i] = etaRec[s][i] * incident[i];
+                foreach (var pop in pops)
+                {
+                    if (!pop.Layers[l]) continue;
+                    var ctx = new UltrafastEngine.Models.ResponseContext
+                    {
+                        T = g.T, TLab = tl, TArrival = pr.ArrivalS, Intensity = I, InstantIntensity = I, Omega0 = pr.OmegaC, N0 = nLin[s], Z = starts[l] + depth,
+                        ElementLength = total, EffectiveAreaM2 = dArr[s] / cosT, ElementId = "stack", Signals = pop.Response.Signals
+                    };
+                    var h = pop.Response.Histories(ctx);
+                    absorbed[pop.Label] += h.AbsorbedJPerM3 * dArr[s] / cosT;
+                    de = de ?? new Complex[N];
+                    for (int i = 0; i < N; i++) de[i] += new Complex(h.Dn[i], h.Dk[i]);
+                }
+                res[s] = de;
+            }
+            return res;
+        }
+
         public static NonlinearOutput Run(NonlinearProblem pr, int slicesPerWavelength = 64, bool selfConsistent = true)
         {
             var sw = Stopwatch.StartNew();
@@ -131,6 +171,24 @@ namespace UltrafastEngine.Plugins.Coatings
             Complex n0cC = n0c; var nsC = ThinFilm.ComplexIndex(st.Substrate, wc); double xiC = n0c * sinT;
             int iterMax = 0; double etaChangeMax = 0, rhoPeak = 0;
             double ionE = 0;   // K-photon energy per area (J/m^2)
+            // populations of the layers: states per sublayer, driven by the sublayer's intensity eta I. The drive depends on the field, which depends on the
+            // population: the histories are computed from the drive of the last pass (the linear one first) and the time loop repeated until they settle.
+            var pops = pr.Populations; Complex[][] popDn = null; var etaRec = pops != null ? new double[ns][] : null;
+            var popAbs = new Dictionary<string, double>(); int passes = 0; double popChange = 0; bool popSettled = true;
+            double[] popIn = null;
+            if (pops != null)
+            {
+                popIn = new double[g.N]; for (int j = 0; j < g.N; j++) popIn[j] = pr.Incident[j].Magnitude * pr.Incident[j].Magnitude;
+                for (int q = 0; q < ns; q++) { etaRec[q] = new double[g.N]; for (int j = 0; j < g.N; j++) etaRec[q][j] = etaLin[q]; }
+                popDn = PopulationHistories(pr, pops, owner, yS, dArr, nLin, etaRec, popIn, popAbs);
+            }
+        for (;;)
+        {
+            if (pops != null)
+            {
+                Array.Copy(lin, outA, outA.Length); Array.Clear(rho, 0, ns); Array.Clear(rhoNew, 0, ns); Array.Clear(gPrev, 0, ns);
+                Array.Copy(etaLin, eta, ns); Array.Clear(dn, 0, ns); iterMax = 0; etaChangeMax = 0; rhoPeak = 0; ionE = 0;
+            }
             for (int j = 0; j < g.N; j++)
             {
                 double I = pr.Incident[j].Magnitude * pr.Incident[j].Magnitude;
@@ -149,6 +207,7 @@ namespace UltrafastEngine.Plugins.Coatings
                             v += new Complex(0, car.IonisationIm(ii, wc));
                         }
                         if (dnT != null && dnT[owner[s]] != null) v += dnT[owner[s]][j];
+                        if (popDn != null && popDn[s] != null) v += popDn[s][j];
                         dn[s] = v;
                     }
                 }
@@ -203,12 +262,40 @@ namespace UltrafastEngine.Plugins.Coatings
                             rho[s] = rNew; gPrev[s] = gNow; rhoPeak = Math.Max(rhoPeak, rNew);
                         }
                 }
+                if (etaRec != null) for (int s = 0; s < ns; s++) etaRec[s][j] = eta[s];
             }
+            if (pops == null) break;
+            passes++;
+            popAbs.Clear();
+            var next = PopulationHistories(pr, pops, owner, yS, dArr, nLin, etaRec, popIn, popAbs);
+            double dmax = 0, pmax = 0;
+            for (int s = 0; s < ns; s++)
+            {
+                if (next[s] == null) continue;
+                for (int j = 0; j < g.N; j++) { dmax = Math.Max(dmax, (next[s][j] - (popDn[s] != null ? popDn[s][j] : Complex.Zero)).Magnitude); pmax = Math.Max(pmax, next[s][j].Magnitude); }
+            }
+            popDn = next; popChange = pmax > 0 ? dmax / pmax : 0;
+            if (popChange <= 1e-6) break;
+            if (passes >= MaxPopulationPasses) { popSettled = false; break; }
+        }
             var o = new NonlinearOutput { Level = "level2", Reflected = outA };
             o.Values["sublayers"] = ns;
             o.Values["bandFrequencies"] = na;
             o.Values["selfConsistentIterationsMax"] = iterMax;
             if (dnT != null) o.Values["timeVaryingLayers"] = dnT.Count(x => x != null);
+            if (pops != null)
+            {
+                o.Values["populationPasses"] = passes;
+                foreach (var kv in popAbs) o.Values["populationAbsorbedFluenceJM2." + kv.Key] = kv.Value;
+                o.Values["populationAbsorbedFluenceJM2"] = popAbs.Values.Sum();
+                foreach (var pop in pops)
+                {
+                    var vals = new Dictionary<string, double>(); pop.Response.Report(vals);
+                    foreach (var kv in vals) o.Values[kv.Key] = kv.Value;
+                    foreach (var w in pop.Response.RunWarnings) if (!pr.Warnings.Contains(w)) pr.Warnings.Add(w);
+                }
+                if (!popSettled) pr.Warnings.Add(string.Format(CultureInfo.InvariantCulture, "Level 2: the populations did not settle with the field in {0} passes (last relative change {1:G2}); the populations' drive follows the field only weakly where they converge in 2 to 3 passes. Lower the population's rates or the intensity", passes, popChange));
+            }
             if (etaChangeMax > 0) pr.Warnings.Add(string.Format(CultureInfo.InvariantCulture, "Level 2: the self-consistent field did not settle in 30 iterations (last relative change {0:G2})", etaChangeMax));
             if (car != null)
             {
