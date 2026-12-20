@@ -2,9 +2,16 @@
 // (I(L) = I0 / (1 + beta I0 L), compared through the transmitted energy of a Gaussian pulse), recombination of a prepared plasma (the
 // exponential exp(-t / tau) and the two-body law rho0 / (1 + beta rho0 t)) and avalanche growth (rho0 exp(sigma I t / U) at a flat intensity,
 // with the convergence of the forward-Euler integrator under step halving). The plasma tests drive PlasmaResponse.History directly.
+// Further checks: chi(3) self- and cross-phase of two carriers in a crystal element (factor 2 for parallel fields, 2/3 for orthogonal ones),
+// the carrier-resolved chi(2) time response (optical rectification, difference-frequency generation, phase mismatch, quasi-phase matching
+// with and without a coherence length), and a higher-order Kerr response (n4 I^2, n6 I^3) written as a user time response.
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using UltrafastEngine.Models;
+using UltrafastEngine.Serialization;
 using UltrafastEngine.Physics;
+using UltrafastEngine.Results;
 using UltrafastEngine.Specs;
 using UltrafastEngine.Systems;
 using static UltrafastEngine.Tests.U;
@@ -113,6 +120,184 @@ namespace UltrafastEngine.Tests
             Assert.Less(err[1], 0.55 * err[0], "error at dt/2 against dt: " + err[0] + " -> " + err[1]);
             Assert.Less(err[2], 0.55 * err[1], "error at dt/4 against dt/2: " + err[1] + " -> " + err[2]);
             Assert.Less(err[2], 5e-3, "Euler error at 800 steps");
+        }
+
+        // ------------------------------------------------------------------------------------- T2 chi(3) SPM and XPM of two carriers in a crystal
+
+        private const double Eps0 = 8.8541878128e-12;
+
+        /// <summary>A dispersion-free crystal with n_o = n_e (no walk-off between the polarisations) and a negligible chi(2): only the chi(3) terms act.</summary>
+        private static JsonObject Inert() => O("name", "inert", "no", O("kind", "constant", "value", 1.7), "ne", O("kind", "constant", "value", 1.7), "deffPmPerV", 1e-9, "n2", 0.0);
+
+        /// <summary>Phase (rad) of the named output field at t = 0 of a crystal with chi(3) only: signal main at 1550 nm, pump aux at 1030 nm, both 1 ps, 100 um radius.</summary>
+        private static double CrystalPhase(string type, string output, double signalJ, double pumpJ, double n2, double lengthM)
+        {
+            double w = 100e-6;
+            var aux = A(O("role", "pump", "pulse", Gauss(1030e-9, 1e-12, pumpJ), "beam", O("kind", "gaussian", "radiusM", w), "delayS", 0.0));
+            var el = O("id", "x", "type", "crystal", "crystal", Inert(), "lengthM", lengthM, "cut", O("thetaDeg", 90, "phiDeg", 0),
+                "interaction", O("process", "opa", "type", type), "overlap", O("model", "planeWave", "radiusM", w), "chi3", true, "n2", n2, "aux", aux, "output", output);
+            var r = Go(Sys(el), Spec(Gauss(1550e-9, 1e-12, signalJ), O("physics", O("selfSteepening", false))));
+            var t = r.Output.TemporalAx(); var ty = r.Output.TemporalAy(); var tt = r.Output.Grid.Time;
+            int k = Enumerable.Range(0, t.Length).OrderBy(i => Math.Abs(tt[i])).First();
+            return (t[k].Magnitude >= ty[k].Magnitude ? t[k] : ty[k]).Phase;   // the orthogonal wave of a type-I crystal leaves in y
+        }
+
+        private static double Wrap(double x) => Math.Atan2(Math.Sin(x), Math.Cos(x));
+
+        /// <summary>Peak power of a Gaussian pulse of FWHM fwhm and energy e.</summary>
+        private static double GaussPeakW(double e, double fwhm) => e * Math.Sqrt(4 * Math.Log(2) / Math.PI) / fwhm;
+
+        [Test(Reference = "plane-wave chi(3): phi_a = (omega_a / c) n2 L [P_a / (pi w^2 / 2) + f P_b / (pi w^2)] at the common peak, f = 2 for fields of one polarisation (Agrawal, Nonlinear Fiber Optics, XPM factor 2) and 2/3 for orthogonal ones (isotropic chi(3))", Tolerance = "1e-3 of each phase (undepleted, dispersion-free, equal radii)")]
+        public void Crystal_Chi3_SelfAndCrossPhaseOfTwoCarriers_FollowTheFactorTwoAndTwoThirds()
+        {
+            double w = 100e-6, T = 1e-12, L = 5e-3, n2 = 4e-19, eS = 1e-6, eP = 2e-6, tiny = 1e-15;
+            double pS = GaussPeakW(eS, T), pP = GaussPeakW(eP, T), area = Math.PI * w * w / 2;
+            double kS = 2 * Math.PI / 1550e-9, kP = 2 * Math.PI / 1030e-9;
+            foreach (var (type, f) in new[] { ("0", 2.0), ("1", 2.0 / 3.0) })
+            {
+                double baseS = CrystalPhase(type, "signal", tiny, tiny, n2, L);
+                double spm = Wrap(CrystalPhase(type, "signal", eS, tiny, n2, L) - baseS);
+                double both = Wrap(CrystalPhase(type, "signal", eS, eP, n2, L) - baseS);
+                double spmExpected = kS * n2 * L * pS / area;
+                double xpmExpected = kS * n2 * L * f * pP / (2 * area);
+                Assert.Greater(spmExpected, 0.05, "measurable SPM phase");
+                Assert.Close(spmExpected, spm, 1e-3, 0, "signal self-phase, type " + type);
+                Assert.Close(xpmExpected, both - spm, 1e-3, 0, "signal cross-phase from the pump, factor " + f + ", type " + type);
+                double baseP = CrystalPhase(type, "pump", tiny, tiny, n2, L);
+                double spmP = Wrap(CrystalPhase(type, "pump", tiny, eP, n2, L) - baseP);
+                double bothP = Wrap(CrystalPhase(type, "pump", eS, eP, n2, L) - baseP);
+                Assert.Close(kP * n2 * L * pP / area, spmP, 1e-3, 0, "pump self-phase, type " + type);
+                Assert.Close(kP * n2 * L * f * pS / (2 * area), bothP - spmP, 1e-3, 0, "pump cross-phase from the signal, factor " + f + ", type " + type);
+            }
+        }
+
+        // ------------------------------------------------------------------------------------- T4 higher-order Kerr as a user time response
+
+        private static double HigherKerrPhase(double n2, string expr, double energyJ, double areaM2, double lengthM)
+        {
+            var o = O("format", "ultrafast-system", "version", 2, "name", "highkerr", "materials", O("m", FlatMaterial(n2, 1.45)));
+            o.Set("elements", A(O("id", "plate", "type", "bulk", "material", "m", "lengthM", lengthM, "beam", O("kind", "constant", "areaM2", areaM2))));
+            var ov = new List<JsonValue>();
+            if (expr != null)
+                ov.Add(O("target", "global", "property", "timeResponse", "mode", "add",
+                    "model", O("kind", "expression", "expr", expr, "params", O("n4", -2e-37, "n6", 6e-54))));
+            var extra = O("physics", O("selfSteepening", false, "raman", false), "compute", O("backend", "cpu"));
+            if (ov.Count > 0) extra.Set("overrides", new JsonArray(ov.ToArray()));
+            var pulse = O("shape", "superGaussian", "order", 8, "centerWavelengthM", 800e-9, "durationFwhmS", 200e-15, "energyJ", energyJ);
+            var r = Go(SystemDescription.FromJson(o), Spec(pulse, extra));
+            var t = r.Output.TemporalAx(); var tt = r.Output.Grid.Time;
+            int k = Enumerable.Range(0, t.Length).OrderBy(i => Math.Abs(tt[i])).First();
+            return t[k].Phase;
+        }
+
+        [Test(Reference = "dispersion-free plane wave: phi = k0 L (n2 I + n4 I^2 + n6 I^3) at the centre of a flat-top pulse (k0 = 2 pi / lambda0), the n4 and n6 terms written as a user time response", Tolerance = "1e-5 relative to each phase (dispersion-free: the only error is the step control, tolerance 1e-6)")]
+        public void HigherOrderKerr_UserResponse_GivesTheClosedFormPhaseOfAFlatTopPulse()
+        {
+            double n2 = 3e-20, n4 = -2e-37, n6 = 6e-54, area = 1e-8, L = 1e-5, lam = 800e-9, k0 = 2 * Math.PI / lam;
+            double eHi = 1e-4, eLo = 1e-14;
+            // peak intensity read from the engine's own input field
+            var o = O("format", "ultrafast-system", "version", 2, "name", "x", "materials", O("m", FlatMaterial(n2, 1.45)));
+            o.Set("elements", A(O("id", "plate", "type", "bulk", "material", "m", "lengthM", L, "beam", O("kind", "constant", "areaM2", area))));
+            var pulse = O("shape", "superGaussian", "order", 8, "centerWavelengthM", lam, "durationFwhmS", 200e-15, "energyJ", eHi);
+            var rIn = Go(SystemDescription.FromJson(o), Spec(pulse, O("physics", O("selfSteepening", false, "raman", false))));
+            var ti = rIn.Input.TemporalAx(); var tg = rIn.Input.Grid.Time;
+            int k0i = Enumerable.Range(0, ti.Length).OrderBy(i => Math.Abs(tg[i])).First();
+            double I0 = ti[k0i].Magnitude * ti[k0i].Magnitude / area;
+            double baseline = HigherKerrPhase(n2, null, eLo, area, L);
+            double p2 = Wrap(HigherKerrPhase(n2, null, eHi, area, L) - baseline);
+            double p24 = Wrap(HigherKerrPhase(n2, "n4*I^2", eHi, area, L) - baseline);
+            double p246 = Wrap(HigherKerrPhase(n2, "n4*I^2 + n6*I^3", eHi, area, L) - baseline);
+            Assert.Close(k0 * L * n2 * I0, p2, 1e-5, 0, "n2 alone");
+            Assert.Close(k0 * L * (n2 * I0 + n4 * I0 * I0), p24, 1e-5, 0, "n2 + n4");
+            Assert.Close(k0 * L * (n2 * I0 + n4 * I0 * I0 + n6 * I0 * I0 * I0), p246, 1e-5, 0, "n2 + n4 + n6");
+            Assert.Greater(Math.Abs(p24 - p2), 0.02, "the n4 term matters");
+            Assert.Greater(Math.Abs(p246 - p24), 0.02, "the n6 term matters");
+        }
+
+        // ------------------------------------------------------------------------------------- T3 carrier-resolved chi(2): rectification, DFG, QPM
+
+        /// <summary>Energy (J) booked below the envelope band by a bulk element with the chi(2) time response, with a constant or dispersive index.</summary>
+        private static double LowFrequencyJ(JsonObject pulse, string indexExpr, double lengthM, double areaM2, double deffPm, double periodM, out RunResult result, double stepTolerance = 1e-6)
+        {
+            var mat = indexExpr == null ? FlatMaterial(0.0, 2.0) : O("index", O("kind", "expression", "expr", indexExpr), "n2", 0.0);
+            var chi2 = O("kind", "chi2", "deffPmPerV", deffPm);
+            if (periodM > 0) chi2.Set("periodM", periodM);
+            var o = O("format", "ultrafast-system", "version", 2, "name", "chi2", "materials", O("m", mat));
+            o.Set("elements", A(O("id", "x", "type", "bulk", "material", "m", "lengthM", lengthM, "beam", O("kind", "constant", "areaM2", areaM2), "timeResponse", chi2)));
+            result = Go(SystemDescription.FromJson(o), Spec(pulse, O("physics", O("fieldMode", "carrier", "raman", false, "selfSteepening", true),
+                "grid", O("n", 4096, "windowS", 20e-12), "compute", O("backend", "cpu"), "stepper", O("tolerance", stepTolerance))));
+            return result.Records[0].LossJ.TryGetValue("low frequencies (out of band)", out double j) ? j : 0.0;
+        }
+
+        /// <summary>The engine's chi(2) coupling: Delta n = kappa e with e in sqrt(W), kappa = d / (n0 sqrt(n0 c eps0 A)).</summary>
+        private static double Kappa(double deffPm, double n0, double areaM2) => deffPm * 1e-12 / n0 / Math.Sqrt(n0 * C * Eps0 * areaM2);
+
+        /// <summary>Two Gaussian lines (transform-limited, intensity FWHM fwhm, in frequency) with the given energies as a measured spectrum.</summary>
+        private static JsonObject TwoLinePulse(double lamA, double eA, double lamB, double eB, double fwhm, double centerM)
+        {
+            double sig = 4 * Math.Log(2) / fwhm / (2 * Math.Sqrt(2 * Math.Log(2)));   // omega rms of the intensity spectrum
+            var wl = new List<double>(); var inten = new List<double>();
+            foreach (var (lam, e) in new[] { (Math.Max(lamA, lamB), lamA > lamB ? eA : eB), (Math.Min(lamA, lamB), lamA > lamB ? eB : eA) })
+            {
+                double w0 = 2 * Math.PI * C / lam, dl = 2 * Math.PI * C / (w0 * w0) * sig * 6, wlo = lam - dl;
+                for (int i = 0; i <= 600; i++)
+                {
+                    double l = lam - dl + 2 * dl * i / 600, w = 2 * Math.PI * C / l;
+                    wl.Add(l); inten.Add(e * Math.Exp(-0.5 * Math.Pow((w - w0) / sig, 2)) / (l * l));
+                }
+            }
+            var order = Enumerable.Range(0, wl.Count).OrderBy(i => wl[i]).ToArray();
+            return O("centerWavelengthM", centerM, "energyJ", eA + eB,
+                "spectrum", O("wavelengthsM", order.Select(i => wl[i]).ToArray(), "intensity", order.Select(i => inten[i]).ToArray()));
+        }
+
+        /// <summary>Energy of the line below / above the midpoint frequency, from the engine's own input spectrum.</summary>
+        private static (double lowJ, double highJ) LineEnergies(RunResult r, double wMid)
+        {
+            var g = r.Input.Grid; var s = r.Input.SpectralIntensity(); double lo = 0, hi = 0;
+            for (int i = 0; i < g.N; i++) { if (g.OmegaAbsolute[i] < wMid) lo += s[i]; else hi += s[i]; }
+            double tot = r.Input.TotalEnergyJ();
+            return (tot * lo / (lo + hi), tot * hi / (lo + hi));
+        }
+
+        [Test(Reference = "optical rectification, undepleted and phase matched: the low-frequency field is e_low(t) = -(kappa L / c) dP/dt (P the pulse power, kappa = d_eff / (n0 sqrt(n0 c eps0 A))), so its energy is (kappa L / c)^2 integral (dP/dt)^2 dt", Tolerance = "1e-3 (measured 4.7e-4; the error is second order in the drive and falls as L^2: 1.9e-3 at twice the length)")]
+        public void OpticalRectification_Gaussian_MatchesTheDerivativeOfThePowerLaw()
+        {
+            double T = 1e-12, E = 2e-6, A0 = 1e-10, L = 1e-3, d = 2.0, n0 = 2.0;
+            double e = LowFrequencyJ(Gauss(1.03e-6, T, E), null, L, A0, d, 0, out var r);
+            double p0 = GaussPeakW(r.Input.TotalEnergyJ(), T), sg = T / (4 * Math.Sqrt(Math.Log(2)));
+            double dP2 = Math.Pow(8 * Math.Log(2) / (T * T), 2) * p0 * p0 * sg * sg * sg * Math.Sqrt(2 * Math.PI);
+            double expected = Math.Pow(Kappa(d, n0, A0) * L / C, 2) * dP2;
+            Assert.Greater(e, 0.0, "rectified light is booked");
+            Assert.Close(expected, e, 1e-3, 0, "rectified energy");
+        }
+
+        [Test(Reference = "difference-frequency generation, undepleted and phase matched: a_i = i sqrt(2) (omega_i kappa L / c) a_p a_s*, so E_i = 2 (omega_i kappa L / c)^2 E_p E_s sqrt(2 ln2 / pi) / T for two Gaussian pulses of FWHM T that overlap", Tolerance = "2e-3 (measured 6e-4 at this length; the error is the depletion of the pump and signal, which falls as L^2: 1.3 % at 4 times the length, 13 % at 20 times)")]
+        public void DifferenceFrequency_PhaseMatched_MatchesTheUndepletedIdlerEnergy()
+        {
+            double T = 1e-12, L = 5e-6, A0 = 1e-10, d = 2.0, n0 = 2.0, lp = 900e-9, ls = 1200e-9;
+            double wi = 2 * Math.PI * C * (1 / lp - 1 / ls);
+            var pulse = TwoLinePulse(lp, 2e-6, ls, 1e-6, T, 1030e-9);
+            double low = LowFrequencyJ(pulse, null, L, A0, d, 0, out var r);
+            var (es, ep) = LineEnergies(r, 2 * Math.PI * C / 1050e-9);
+            double idler = 2 * Math.Pow(wi * Kappa(d, n0, A0) * L / C, 2) * ep * es * Math.Sqrt(2 * Math.Log(2) / Math.PI) / T;
+            Assert.Close(idler, low, 3e-3, 0, "idler energy (rectification of the two pulses is 1e-5 of it)");
+        }
+
+        [Test(Reference = "periodM in a medium without mismatch: the coupling changes sign every half period, so the idler amplitude is proportional to the integral of sign(sin(2 pi z / period)) over the length: L = 1.5 periods leaves a third of the unflipped amplitude (energy 1/9) and L = 1 period leaves none", Tolerance = "1e-4 of the fraction at 1.5 periods and 1e-4 absolute at one period (measured 4e-6 and 0 with the step tolerance 1e-9; at the default 1e-6 the steps that straddle a domain wall leave 4 %)")]
+        public void QuasiPhaseMatching_WithoutMismatch_IntegratesTheSignFlips()
+        {
+            double T = 1e-12, A0 = 1e-10, d = 2.0, n0 = 2.0, lp = 900e-9, ls = 1200e-9, period = 4e-6;
+            double wi = 2 * Math.PI * C * (1 / lp - 1 / ls);
+            var pulse = TwoLinePulse(lp, 2e-6, ls, 1e-6, T, 1030e-9);
+            foreach (var (n, frac, tol) in new[] { (1.5, 1.0 / 9.0, 1e-4), (1.0, 0.0, 1e-4) })
+            {
+                double L = n * period;
+                double low = LowFrequencyJ(pulse, null, L, A0, d, period, out var r, 1e-9);
+                var (es, ep) = LineEnergies(r, 2 * Math.PI * C / 1050e-9);
+                double flat = 2 * Math.Pow(wi * Kappa(d, n0, A0) * L / C, 2) * ep * es * Math.Sqrt(2 * Math.Log(2) / Math.PI) / T;
+                Assert.Close(frac, low / flat, tol, tol, "idler energy over " + n + " periods, as a fraction of the unflipped energy");
+            }
         }
     }
 }

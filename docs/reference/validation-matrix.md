@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1491 tests** in 163 classes. **1151** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **43** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1496 tests** in 163 classes. **1156** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **43** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -117,7 +117,7 @@ Every C# test of the engine: **1491 tests** in 163 classes. **1151** of them che
 | [Multi-trace FROG retrieval (double FROG)](#multitraceretrievaltests) | `MultiTraceRetrievalTests` | 2 | 2 |
 | [Nonlinear ellipse rotation and the vector Kerr / Raman tensor](#nertests) | `NerTests` | 10 | 10 |
 | [Non-collinear OPA and DFG: angle from the arms, output tilts, parametric gain](#noncollinearopatests) | `NoncollinearOpaTests` | 8 | 8 |
-| [Nonlinear audit (analytic checks)](#nonlinearaudittests) | `NonlinearAuditTests` | 4 | 4 |
+| [Nonlinear audit (analytic checks)](#nonlinearaudittests) | `NonlinearAuditTests` | 9 | 9 |
 | [Fitting plugin: nonlinear operators (kerr, freeCarriers)](#nonlinearoperatortests) | `NonlinearOperatorTests` | 6 | 5 |
 | [Grid, carrier and solver accuracy](#onecycletests) | `OneCycleTests` | 5 | 5 |
 | [Regressions from the open-bug sweep](#openbugregressiontests) | `OpenBugRegressionTests` | 11 | 8 |
@@ -2038,6 +2038,11 @@ Nonlinear audit (analytic checks).
 | test | reference | tolerance |
 |---|---|---|
 | `Avalanche_FlatIntensity_GrowsExponentiallyAndConvergesWithTheStep` | avalanche d rho / dt = sigma I rho / U (sigma = PlasmaResponse.AvalancheCrossSection): rho(t) = rho0 exp(sigma I t / U) at a flat intensity | 1e-8 (RK4); Euler error halves with the step |
+| `Crystal_Chi3_SelfAndCrossPhaseOfTwoCarriers_FollowTheFactorTwoAndTwoThirds` | plane-wave chi(3): phi_a = (omega_a / c) n2 L [P_a / (pi w^2 / 2) + f P_b / (pi w^2)] at the common peak, f = 2 for fields of one polarisation (Agrawal, Nonlinear Fiber Optics, XPM factor 2) and 2/3 for orthogonal ones (isotropic chi(3)) | 1e-3 of each phase (undepleted, dispersion-free, equal radii) |
+| `DifferenceFrequency_PhaseMatched_MatchesTheUndepletedIdlerEnergy` | difference-frequency generation, undepleted and phase matched: a_i = i sqrt(2) (omega_i kappa L / c) a_p a_s*, so E_i = 2 (omega_i kappa L / c)^2 E_p E_s sqrt(2 ln2 / pi) / T for two Gaussian pulses of FWHM T that overlap | 2e-3 (measured 6e-4 at this length; the error is the depletion of the pump and signal, which falls as L^2: 1.3 % at 4 times the length, 13 % at 20 times) |
+| `HigherOrderKerr_UserResponse_GivesTheClosedFormPhaseOfAFlatTopPulse` | dispersion-free plane wave: phi = k0 L (n2 I + n4 I^2 + n6 I^3) at the centre of a flat-top pulse (k0 = 2 pi / lambda0), the n4 and n6 terms written as a user time response | 1e-5 relative to each phase (dispersion-free: the only error is the step control, tolerance 1e-6) |
+| `OpticalRectification_Gaussian_MatchesTheDerivativeOfThePowerLaw` | optical rectification, undepleted and phase matched: the low-frequency field is e_low(t) = -(kappa L / c) dP/dt (P the pulse power, kappa = d_eff / (n0 sqrt(n0 c eps0 A))), so its energy is (kappa L / c)^2 integral (dP/dt)^2 dt | 1e-3 (measured 4.7e-4; the error is second order in the drive and falls as L^2: 1.9e-3 at twice the length) |
+| `QuasiPhaseMatching_WithoutMismatch_IntegratesTheSignFlips` | periodM in a medium without mismatch: the coupling changes sign every half period, so the idler amplitude is proportional to the integral of sign(sin(2 pi z / period)) over the length: L = 1.5 periods leaves a third of the unflipped amplitude (energy 1/9) and L = 1 period leaves none | 1e-4 of the fraction at 1.5 periods and 1e-4 absolute at one period (measured 4e-6 and 0 with the step tolerance 1e-9; at the default 1e-6 the steps that straddle a domain wall leave 4 %) |
 | `Recombination_FirstOrder_DecaysAsAnExponential` | exponential recombination d rho / dt = -rho / tau: rho(t) = rho0 exp(-t / tau) | 5e-8 (RK4 global error (h/tau)^4 t/(120 tau) = 2e-8 at 5 tau, checked to 10 tau) |
 | `Recombination_TwoBody_FollowsTheHyperbolicLaw` | two-body recombination d rho / dt = -beta rho^2: rho(t) = rho0 / (1 + beta rho0 t) | 1e-8 (RK4, 40 samples per decay time) |
 | `TwoPhotonAbsorption_GaussianPulse_MatchesTheAnalyticTransmission` | plane-wave two-photon absorption dI/dz = -beta I^2: I(L) = I0 / (1 + beta I0 L), integrated over the Gaussian pulse (dispersionless, n2 = 0) | 2e-3 (transmitted energy) |

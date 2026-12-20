@@ -18,7 +18,7 @@ The keys that matter; every key with its default is in the [option reference](op
 | run spec [`physics`](options.md#physics) | `nonlinear`, `selfSteepening`, `raman`, `fieldMode` (`auto`, `envelope`, `carrier`), `fieldHarmonic` (default 3), `polarization` (`jones`, `scalar`) |
 | run spec [`stepper`](options.md#stepper) | `method` (`adaptive`, `rk4ip`), `tolerance` (1e-6), `maxPhasePerStepRad` (0.01), `maxAreaChangePerStep` (0.05), `minStepM`, `maxStepM`, `maxSteps`, `steps` |
 
-Bulk elements have no `shockTimeS`: their self-steepening factor is 1 + Ω/ω0. Only fibres take a set shock time. There is no built-in n4, n6 or saturating Kerr kind; a higher-order Kerr term has to be written as a user `timeResponse` (`expression`).
+Bulk elements have no `shockTimeS`: their self-steepening factor is 1 + Ω/ω0. Only fibres take a set shock time. There is no built-in n4, n6 or saturating Kerr kind; a higher-order Kerr term has to be written as a user `timeResponse` (`expression`), as [below](#higher-order-kerr-terms-through-an-extra-response).
 
 The delayed-response kinds and their parameters are under *Model kinds* in the option reference
 ([`silica`](options.md#delayedresponse-silica), [`linAgrawal`](options.md#delayedresponse-linagrawal),
@@ -281,6 +281,32 @@ seen by the nonlinear step, the B-integral and the reported peak intensity use t
   nonlinear elements, crystals and gain media included
   ([Components: Kerr-lensed beam](components.md#kerr-lensed-beam-after-a-kerrlens-element)); an element with its own `beam` keeps the
   effect inside itself.
+
+## Higher-order Kerr terms through an extra response
+
+The index change n2 I of the Kerr term can be extended to n2 I + n4 I² + n6 I³ by adding a user time response that carries only the higher
+terms. The response is added to the medium's own Kerr term (`mode: "add"`), so n2 stays the material's value. In `expression`, `I` is the
+cycle-averaged intensity in W/m², the same I that the Kerr term uses. Give n4 in m⁴/W² and n6 in m⁶/W³:
+
+```json
+"overrides": [
+  { "target": "global", "property": "timeResponse", "mode": "add",
+    "model": { "kind": "expression", "expr": "n4 * I^2 + n6 * I^3",
+               "params": { "n4": -2e-37, "n6": 6e-54 } } }
+]
+```
+
+In a medium without dispersion the nonlinear phase at the centre of a flat-top pulse is then exactly
+
+φ = (ω0 / c) L (n2 I + n4 I² + n6 I³),
+
+and the engine reproduces it to 1e-5 or better for an 8th-order super-Gaussian pulse of 200 fs at 800 nm (n2 = 3e-20 m²/W, n4 = −2e-37 m⁴/W², n6 = 6e-54 m⁶/W³, I of order 1e17 W/m²;
+`NonlinearAuditTests.HigherOrderKerr_UserResponse_GivesTheClosedFormPhaseOfAFlatTopPulse`). A negative n4 saturates the Kerr effect. Notes:
+
+* The term follows the intensity at each instant, so it is instantaneous and has no Raman share. With self-steepening on, it steepens the pulse like n2 I does.
+* Use `selfSteepening: false` and no Raman to compare with the closed form; in a dispersive medium the phase at the pulse centre also changes through the pulse shape.
+* The same form takes any saturating law, for example `"n2sat * I / (1 + I / Isat)"` with `n2sat` and `Isat` as parameters.
+* A user response is not part of the reported B-integral, which stays the n2 value.
 
 ## Carrier-resolved field model
 
