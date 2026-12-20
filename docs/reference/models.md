@@ -23,7 +23,7 @@ including kinds that plugins register; it does not list the `field` category.
 
 Model kinds with declared parameters (`sellmeier`, the Raman models, the beam and filter shapes, ...) have their keys
 and defaults in the generated [options reference](options.md#model-kinds). One override rule is declared as
-[`override`](options.md#override).
+[`override`](options.md#override). [Overriding anything](overriding.md) is the guide to every override hook, level and back-end.
 
 ## Model
 

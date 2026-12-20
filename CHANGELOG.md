@@ -2,6 +2,12 @@
 
 ## 1.0.0 (2026-12-04)
 
+**Overriding anything: guide page and Python arguments**
+- Added: the reference page "Overriding anything" (forms, modes, signals, callbacks in Python / C# / C, layer rules, the plasma and population hooks, which levels and back-ends honour each, limits, provenance).
+- Added: `overrides` (layer rules) on the Python wrappers `response`, `field_map`, `n2_leff`, `penetration`, `emulate_measurement`, `monte_carlo`, `nonlinear_tmm`, `fdtd` and `nonlinear_compare` of the coatings plugin, and `arrival_s` on the last three.
+- Documented: a user ionisation rate with W(0) > 0 books an unbounded ionisation power where the intensity goes to 0 (open problem).
+- Tests: `test_coatings_overrides.py` (8).
+
 **Time-dependent layer rules: two findings closed (no code change)**
 - Documented: a change present at the arrival keeps its carrier phase and group delay in the stored field, a static layer rule moves them into the frame; a coating with a `nonlinear` key plans a finer grid than one without.
 - Tests: `LayerRampReferenceTests` (2).

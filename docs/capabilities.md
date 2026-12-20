@@ -131,7 +131,7 @@ the same way ([Plugin system](reference/plugins.md)).
 
 * Every physical ingredient is a **model** — data, an expression or a function in C#, Python or C — and can be
   replaced per material, per element or globally, from the run spec, without editing the system file
-  ([Models and overrides](reference/models.md)).
+  ([Models and overrides](reference/models.md); the guide to every override hook is [Overriding anything](reference/overriding.md)).
 * **User elements** and **user responses** are functions that receive the field
   ([Active elements](reference/active-elements.md#user-elements), [Extending](reference/extending.md)).
 * The FFT and the compute back-end (where nonlinear segments run) are replaceable ([Speed](reference/speed.md)).

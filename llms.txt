@@ -37,6 +37,8 @@ Start with docs/contributing/agents.md (how to drive the engine) and AGENTS.md (
 - [System file: keys, element types, topology, identical elements, air, substrates](docs/reference/system-file.md)
 - [Run spec: pulse, grid, physics, stepper, instruments, fidelity, outputs](docs/reference/run-spec.md)
 - [Models & overrides](docs/reference/models.md)
+- [Overriding anything: forms, modes, signals, callbacks, layer rules, plasma hooks, back-ends, limits](docs/reference/overriding.md)
+- [Overriding anything: forms, modes, signals, callbacks, layer rules, plasma hooks, back-ends, limits](docs/reference/overriding.md)
 - [Materials](docs/reference/materials.md)
 - [Material catalogue: every material number with its source and status](docs/reference/materials-catalogue.md)
 - [Gases (rotational Raman)](docs/reference/gases.md)

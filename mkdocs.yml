@@ -152,6 +152,8 @@ nav:
           - Run spec: reference/run-spec.md
           - Model levels: reference/model-levels.md
           - Models and overrides: reference/models.md
+          - Overriding anything: reference/overriding.md
+          - Overriding anything: reference/overriding.md
           - Nonlinear physics: reference/nonlinear.md
           - Ionisation and plasma: reference/ionization.md
           - Spatial models: reference/transverse.md

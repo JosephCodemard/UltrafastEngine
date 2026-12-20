@@ -598,6 +598,7 @@ focused; for paraxial beams it agrees with the envelope model.
 
 ## Limits
 
+* A user ionisation rate must go to 0 with the intensity: with W(0) > 0 the ionisation power W ρ_n times the ionisation energy over 2 k0 I is unbounded in the wings of the time window and can stop the run ([Overriding anything](overriding.md#limits)). All override hooks, levels and back-ends in one place: [Overriding anything](overriding.md).
 * The envelope model has no negative frequencies: a pulse broadened to zero frequency is cut (see
   [Nonlinear physics](nonlinear.md#limits)).
 * The birth phase uses the quasi-static rate also for PPT at γ ≳ 1, where the electrons of a real atom are born over a

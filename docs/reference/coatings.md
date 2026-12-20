@@ -166,6 +166,8 @@ so circular light sees 2/3 of the linear SPM ([Nonlinear physics](nonlinear.md))
 
 ## Overriding layers
 
+The forms, modes, signals and callbacks of every override are in [Overriding anything](overriding.md).
+
 An override rule with `layer` changes the index, the extinction coefficient k or n2 of chosen layers of a `stack` or
 `quarterWave` coating, in the transfer matrix that gives r and t (and in everything built on the same stack: the
 nonlinear coating's layer fields, the coatings plugin's commands). The rule has the usual keys
