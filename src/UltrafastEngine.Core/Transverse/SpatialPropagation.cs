@@ -247,6 +247,22 @@ namespace UltrafastEngine.Transverse
             }
             double tArr = _tArrival0 + _tauElement * (z / LengthM);
             double[] pointE = _props != null && (dnS != null || alS != null) ? new double[M] : null;
+            // peak intensity over all points and times of this step: the reference of the "field can pay" floor of the plasma (Ionization.UnpaidFloor),
+            // so a far-wing point is not judged against its own tiny peak
+            double refPeak = double.NaN;
+            if (nl && _m.ExtraResponses.Count > 0)
+            {
+                double gp = 0; var gl = new object();
+                Parallel.For(0, M, m =>
+                {
+                    var q = new Complex[n]; Array.Copy(data, m * n, q, 0, n); SpectralTransform.FreqToTimeInPlace(q);
+                    Complex[] qy = null; if (Vector) { qy = new Complex[n]; Array.Copy(dataY, m * n, qy, 0, n); SpectralTransform.FreqToTimeInPlace(qy); }
+                    double lp = 0;
+                    for (int i = 0; i < n; i++) { double v = q[i].Real * q[i].Real + q[i].Imaginary * q[i].Imaginary + (qy != null ? qy[i].Real * qy[i].Real + qy[i].Imaginary * qy[i].Imaginary : 0); if (v > lp) lp = v; }
+                    lock (gl) if (lp > gp) gp = lp;
+                });
+                refPeak = gp;
+            }
             Parallel.For(0, M, m =>
             {
                 var ef = new Complex[n];
@@ -316,7 +332,7 @@ namespace UltrafastEngine.Transverse
                     {
                         T = _g.Time, TArrival = tArr, TLab = tl, Z = z, ElementLength = LengthM, Intensity = I, IntensityX = Ix, IntensityY = Iy,
                         InstantIntensity = I, Field = null, Omega0 = _g.ReportOmega, CarrierResolved = false, EffectiveAreaM2 = _b.Weights[m], ElementId = _id,
-                        X = _b.X[m], Y = _b.Y[m], Spatial = true, Signals = _signals
+                        X = _b.X[m], Y = _b.Y[m], Spatial = true, Signals = _signals, ReferenceIntensityWPerM2 = refPeak
                     };
                     var ure = new double[n]; var uim = new double[n];
                     disp = Physics.DispersiveResponses.Evaluate(ctx, _m.ExtraResponses, ure, uim, true);

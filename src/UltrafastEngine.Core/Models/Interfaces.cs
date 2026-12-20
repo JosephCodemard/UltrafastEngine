@@ -75,6 +75,8 @@ namespace UltrafastEngine.Models
         public double Theta => Math.Atan2(Y, X);
         /// <summary>True when evaluated at one point of a transverse (radial / cartesian) grid.</summary>
         public bool Spatial { get; set; }
+        /// <summary>Peak intensity (W/m^2) of the whole step (all transverse points and times) when the caller knows it, else NaN: the plasma's "field can pay" floor is a share of it (the evaluation's own peak when NaN).</summary>
+        public double ReferenceIntensityWPerM2 { get; set; } = double.NaN;
         /// <summary>Refractive index of the medium at the carrier (carrier-resolved mode; NaN if unknown).</summary>
         public double N0 { get; set; } = double.NaN;
         /// <summary>The run's signals for this element, with callback signals sampled once before the propagation (null when no

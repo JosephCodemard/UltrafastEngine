@@ -491,10 +491,13 @@ namespace UltrafastEngine.Physics
                     else h.NonLinearAfterWindow.Add(_m.StateNames[q]);
                 }
             }
+            double iPk = 0; for (int i = 0; i < n; i++) iPk = Math.Max(iPk, _ctx.Intensity[i]);
+            if (!double.IsNaN(_ctx.ReferenceIntensityWPerM2)) iPk = Math.Max(iPk, _ctx.ReferenceIntensityWPerM2);
+            double iFloor = PlasmaResponse.UnpaidFloor * iPk;   // below it the field cannot pay (the same floor as the ionisation power)
             for (int i = 0; i < n; i++)
             {
                 double I = _ctx.Intensity[i];
-                if (I > 0) { h.Dk[i] += abs[i] / (2 * _k0 * I); h.LossWPerM3[i] += abs[i]; }
+                if (I > 0 && I >= iFloor) { h.Dk[i] += abs[i] / (2 * _k0 * I); h.LossWPerM3[i] += abs[i]; }
                 else if (abs[i] != 0 && Math.Abs(abs[i]) > Math.Abs(h.DarkAbsorbedWPerM3)) { h.DarkAbsorbedWPerM3 = abs[i]; h.DarkSample = i; }
             }
             double dt = n > 1 ? _ctx.T[1] - _ctx.T[0] : 0;

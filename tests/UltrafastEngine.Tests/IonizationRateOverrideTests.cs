@@ -367,6 +367,20 @@ namespace UltrafastEngine.Tests
             Assert.True(p.RunWarnings.Any(w => w.StartsWith("ionisation without light") && w.Contains("W(0) > 0")), "warning: " + string.Join(" | ", p.RunWarnings));
         }
 
+        [Test(Reference = "the 'field can pay' floor is a share of the step's peak intensity (ReferenceIntensityWPerM2, set by the spatial model over all points), not of the point's own peak: a far-wing point at 1 W/m^2 of a 1e16 W/m^2 beam books nothing and stays finite", Tolerance = "exact")]
+        public void AddedConstantRate_AtAFarWingPoint_UsesTheStepPeakForTheFloor()
+        {
+            double wc = 1e9, w0 = W(800e-9); int n = 64; double dt = 0.5e-15;
+            var t = new double[n]; var iav = new double[n];
+            for (int i = 0; i < n; i++) { t[i] = -16e-15 + i * dt; iav[i] = 1.0 * Math.Exp(-Math.Pow(t[i] / 5e-15, 2)); }
+            var p = AddedToAdk(Rule("element:x", "add", wc, "channel", "Ar"));
+            var ctx = new ResponseContext { T = t, TLab = (double[])t.Clone(), Intensity = iav, InstantIntensity = iav, Omega0 = w0, Spatial = true, ReferenceIntensityWPerM2 = 1e16 };
+            var re = new double[n]; var im = new double[n];
+            p.EvaluateSplit(ctx, re, im, new double[n], new double[n]);
+            for (int i = 0; i < n; i++) Assert.True(im[i] == 0, "nothing booked at sample " + i + ": " + im[i]);
+            Assert.True(p.RunWarnings.Any(w => w.StartsWith("ionisation without light")), "warning");
+        }
+
         // ------------------------------------------------------------------------------------- quasiStatic in carrier-resolved mode
 
         /// <summary>A 20 um argon cell (0.1 bar, no Kerr, no avalanche, no recombination, collision time 1e-3 s), 2 um, 30 fs, 3.2 mJ on 1e-7 m^2,

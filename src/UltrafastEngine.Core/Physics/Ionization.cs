@@ -390,7 +390,7 @@ namespace UltrafastEngine.Physics
                 {
                     if (_unpaidShare > 0)
                         pw.Add(string.Format(CultureInfo.InvariantCulture,
-                            "ionisation without light: {0:P2} of the ionisation energy was made where the intensity is below {1:G1} of the peak (first at t = {2:G4} fs, I = {3:G3} W/m^2), where the field cannot pay for it, so it is not booked as absorption. "
+                            "ionisation without light: up to {0:P2} of the ionisation energy was made where the intensity is below {1:G1} of the peak (first at t = {2:G4} fs, I = {3:G3} W/m^2), where the field cannot pay for it, so it is not booked as absorption. "
                             + "A user ionisation rate with W(0) > 0 (a constant, a flat table, an expression with a constant term) makes electrons in the dark: multiply it by an intensity factor (for example w*I/(I + I0)) if they should come from the field",
                             _unpaidShare, UnpaidFloor, _unpaidT * 1e15, _unpaidI));
                     if (!(_avalancheExcess > 0)) return pw;
@@ -546,6 +546,7 @@ namespace UltrafastEngine.Physics
             // field does not pay for them, and the energy that was not booked is reported (RunWarnings) so it is never silently lost.
             double iPeak = 0, iInstPeak = 0;
             for (int i = 0; i < n; i++) { iPeak = Math.Max(iPeak, ctx.Intensity[i]); if (ctx.InstantIntensity != null) iInstPeak = Math.Max(iInstPeak, ctx.InstantIntensity[i]); }
+            if (!double.IsNaN(ctx.ReferenceIntensityWPerM2) && ctx.ReferenceIntensityWPerM2 > 0) { iPeak = Math.Max(iPeak, ctx.ReferenceIntensityWPerM2); iInstPeak = Math.Max(iInstPeak, ctx.ReferenceIntensityWPerM2 * (ctx.CarrierResolved ? 2 : 1)); }
             double floorI = UnpaidFloor * iPeak, floorInst = UnpaidFloor * iInstPeak, dtRun = n > 1 && ctx.T != null ? Math.Abs(ctx.T[1] - ctx.T[0]) : 0;
             double paidJ = 0, unpaidJ = 0, unpaidT = 0, unpaidI = 0;
             for (int i = 0; i < n; i++)
@@ -564,7 +565,8 @@ namespace UltrafastEngine.Physics
                     if (lossStatic != null && lossStatic[i] > 0)
                     {
                         double ii = ctx.InstantIntensity[i];
-                        if (ii > 0 && ii >= floorInst) { dnIm[i] += lossStatic[i] / ii / (2 * k0); paidJ += lossStatic[i] * dtRun; }
+                        if (ii > 0 && ii >= floorInst && I >= floorI) {   // the cycle-averaged I decides: I_inst passes through 0 at every zero crossing
+                            dnIm[i] += lossStatic[i] / ii / (2 * k0); paidJ += lossStatic[i] * dtRun; }
                         else { unpaidJ += lossStatic[i] * dtRun; }
                     }
                 }
