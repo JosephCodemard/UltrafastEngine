@@ -22,7 +22,8 @@ folder-level `CLAUDE.md` files (loaded only when you work in that folder), in th
 
 ## Working rules (every session)
 
-* Plan in the chat first. The main thread orchestrates; subagents implement (opus = physics / solver / design, sonnet = tests and docs, haiku = mechanical edits). Ask the owner when scope is open.
+* Plan in the chat first. The main thread orchestrates; subagents implement. **Sonnet is the default builder** (physics with a written design and named gate tests, tests, docs); opus only for new-physics design notes and the review gate; haiku for mechanical edits. Ask the owner when scope is open.
+* **Usage budget: each session must fit the 5-hour limit.** Batch related packages into one agent (one cold start); prompts name exact files, line ranges and gate tests, not whole design notes; ONE physics-reviewer pass per theme (not per package, opus or a sonnet checklist pass), skipped for routine packages; builders run their own filtered tests and the main thread does not repeat them unless a report looks doubtful; a session plans only what fits (split a long list across sessions); stop and hand off before the limit.
 * ONE builder at a time (a concurrent `dotnet build` corrupts `obj/`), at most 3 agents; read-only agents may overlap a builder. Heavy jobs run strictly one after another. Agents report in under 350 words and wait for their own background jobs.
 * No time estimates: plan an ordered work-package queue with gates.
 * A disagreement with an analytic or published value is a finding: stop, note it in `WORKPACKAGES.internal.md`, never tune a tolerance. Every finding is closed or scheduled there.
