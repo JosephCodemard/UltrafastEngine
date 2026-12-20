@@ -130,7 +130,11 @@ namespace UltrafastEngine.Transverse
         /// <summary>
         /// Unidirectional pulse propagation equation (UPPE) coupling: the nonlinear polarisation drives each plane-wave
         /// component with ω² / (2 c² ε0 k_z) instead of the paraxial ω / (2 c ε0 n); relative to the envelope model this is
-        /// the factor n(ω) ω / (c k_z(ω, k⊥)) (1 on axis, larger for steep components; evanescent components are not driven).
+        /// the exact factor n(ω) ω / (c k_z(ω, k⊥)) = 1 / cos θ (1 on axis, larger for steep components). It is not clamped: it
+        /// diverges only as the angle approaches 90 degrees, where the grid must carry no energy (the element warns about the
+        /// share of energy beyond <see cref="LargeAngleRad"/> and in evanescent components, <see cref="AngularSpectrum"/>).
+        /// Evanescent components (k⊥ above n ω / c) are not driven (factor 0). Before this version the factor was clamped at 10
+        /// (angles above 84.3 degrees); no run with its energy below that angle changes.
         /// </summary>
         internal static double[] UppeFactor(FrequencyGrid grid, ITransverseBasis basis, Func<double, double> indexAt)
         {
@@ -142,9 +146,51 @@ namespace UltrafastEngine.Transverse
                 for (int i = 0; i < n; i++)
                 {
                     double kz2 = k[i] * k[i] - basis.K2[m];
-                    f[m * n + i] = k[i] > 0 && kz2 > 0 ? Math.Min(k[i] / Math.Sqrt(kz2), 10.0) : 0.0;
+                    f[m * n + i] = k[i] > 0 && kz2 > 0 ? k[i] / Math.Sqrt(kz2) : 0.0;
                 }
             return f;
+        }
+
+        /// <summary>Angle to the axis (rad) beyond which the paraxial envelope coupling is no longer a good approximation: the
+        /// envelope element warns when its input holds at least <see cref="LargeAngleWarnShare"/> of the energy there (1 / cos 0.3 rad = 1.047:
+        /// the exact coupling is 4.7 % stronger).</summary>
+        public const double LargeAngleRad = 0.3;
+        /// <summary>Share of the energy beyond <see cref="LargeAngleRad"/> above which a nonlinear element on the envelope equation warns.</summary>
+        public const double LargeAngleWarnShare = 0.01;
+        /// <summary>Share of the energy in evanescent components (k⊥ above n ω / c) above which a nonlinear element warns.</summary>
+        public const double EvanescentWarnShare = 1e-3;
+
+        /// <summary>
+        /// The angular spectrum of a field in k space (layout [m * n + i], the two polarisation blocks when <paramref name="blocks"/> is 2):
+        /// the share of the energy of the positive frequencies in evanescent components (k⊥ above n(ω) ω / c; they cannot carry power) and the
+        /// share in propagating components steeper than <see cref="LargeAngleRad"/>. Both transforms (Hankel, FFT) are orthogonal, so the
+        /// energy of a mode is its squared magnitude. The sum runs over the modes of the grid: a mode counts wholly on one side of the cut.
+        /// </summary>
+        internal static (double Evanescent, double Steep) AngularSpectrum(FrequencyGrid grid, ITransverseBasis basis, Func<double, double> indexAt, Complex[] stateK, int blocks)
+        {
+            int n = grid.N, M = basis.M;
+            var k2 = new double[n]; bool[] on = new bool[n];
+            for (int i = 0; i < n; i++)
+            {
+                double w = grid.OmegaAbsolute[i]; double ni = w > 0 ? indexAt(w) : double.NaN;
+                on[i] = w > 0 && !double.IsNaN(ni) && ni > 0;
+                double k = on[i] ? ni * w / PhysicalConstants.SpeedOfLightMPerS : 0; k2[i] = k * k;
+            }
+            double s2 = Math.Sin(LargeAngleRad); s2 *= s2;
+            double tot = 0, ev = 0, steep = 0;
+            for (int b = 0; b < blocks; b++)
+                for (int m = 0; m < M; m++)
+                {
+                    double q = basis.K2[m]; int o = b * M * n + m * n;
+                    for (int i = 0; i < n; i++)
+                    {
+                        if (!on[i]) continue;
+                        var c = stateK[o + i]; double v = c.Real * c.Real + c.Imaginary * c.Imaginary;
+                        tot += v;
+                        if (q > k2[i]) ev += v; else if (q > s2 * k2[i]) steep += v;
+                    }
+                }
+            return tot > 0 ? (ev / tot, steep / tot) : (0, 0);
         }
 
         /// <summary>Why <see cref="DeviceSpec"/> returns null (or null when it does not).</summary>
@@ -670,6 +716,7 @@ namespace UltrafastEngine.Transverse
                 ctx.Note(string.Format(CultureInfo.InvariantCulture, "absorbing boundary: outer {0:P0} of the grid, as an absorption", Spec.AbsorbingBoundary));
             }
             var prob = new SpatialEnvelopeProblem(g, basis, Medium, LengthM, phX, ampX, idx, Spec.Paraxial, ctx.ArrivalS, tauEl, ctx.Element.Id, props, vector, phY, ampY, uppe);
+            AngularSpectrumDiagnostics(ctx, basis, g, idx, state, vector ? 2 : 1, uppe);
             // WP fix-8a: input light at omega <= 0 has no index there and is damped by the linear term: book it by name, not as numerical
             double inputNonPositive = 0;
             {
@@ -746,6 +793,34 @@ namespace UltrafastEngine.Transverse
                     ctx.Energy, ctx.Record.Values, ctx.Record.Notes);
             ctx.Energy(boundary && !absorbs ? "grid boundary" : absorbs ? "absorption" : (Medium != null && Medium.IsActive ? Medium.EnergyMechanism(false) : "numerical"), spLost);
             return q;
+        }
+
+        /// <summary>
+        /// Records <c>evanescentEnergyFraction</c> and <c>largeAngleEnergyFraction</c> of the input field (<see cref="AngularSpectrum"/>) and warns, with the fix,
+        /// when the evanescent share is above <see cref="EvanescentWarnShare"/> or, on the envelope equation with a nonlinear medium, the share beyond
+        /// <see cref="LargeAngleRad"/> is above <see cref="LargeAngleWarnShare"/>.
+        /// </summary>
+        private void AngularSpectrumDiagnostics(ActiveContext ctx, ITransverseBasis basis, FrequencyGrid g, Func<double, double> idx, Complex[] stateK, int blocks, bool uppe)
+        {
+            var (ev, steep) = SpatialEnvelopeProblem.AngularSpectrum(g, basis, idx, stateK, blocks);
+            ctx.Record.Values["evanescentEnergyFraction"] = ev;
+            ctx.Record.Values["largeAngleEnergyFraction"] = steep;
+            if (ctx.Result == null) return;
+            if (ev > SpatialEnvelopeProblem.EvanescentWarnShare)
+            {
+                string msg = string.Format(CultureInfo.InvariantCulture,
+                    "Element '{0}': {1:P2} of the field energy at the input is in evanescent components (transverse wavenumber above n omega / c; limit {2:P2}). They carry no power, are not driven by the nonlinear polarisation and decay within a wavelength, so the field here is not that of the beam you described. Use a beam waist of at least about one wavelength, or a smoother profile.",
+                    ctx.Element.Id, ev, SpatialEnvelopeProblem.EvanescentWarnShare);
+                if (!ctx.Result.Warnings.Contains(msg)) ctx.Result.Warnings.Add(msg);
+            }
+            bool nonlinear = Medium != null && Medium.IsActive;
+            if (!uppe && nonlinear && steep + ev > SpatialEnvelopeProblem.LargeAngleWarnShare)
+            {
+                string msg = string.Format(CultureInfo.InvariantCulture,
+                    "Element '{0}': {1:P2} of the field energy propagates more than {2:G2} rad ({3:F0} degrees) from the axis, where the paraxial envelope coupling of the nonlinear term is wrong by more than {4:P1} (limit {5:P1} of the energy). Set transverse.equation to \"uppe\" for the exact non-paraxial coupling of each plane-wave component (the linear diffraction operator is exact already).",
+                    ctx.Element.Id, steep + ev, SpatialEnvelopeProblem.LargeAngleRad, SpatialEnvelopeProblem.LargeAngleRad * 180 / Math.PI, 1 / Math.Cos(SpatialEnvelopeProblem.LargeAngleRad) - 1, SpatialEnvelopeProblem.LargeAngleWarnShare);
+                if (!ctx.Result.Warnings.Contains(msg)) ctx.Result.Warnings.Add(msg);
+            }
         }
 
         /// <summary>Energy-weighted rms phase step between neighbouring stored frequencies (<see cref="TransverseOps.SpectralPhaseStep"/>) above which

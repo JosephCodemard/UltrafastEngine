@@ -2,6 +2,12 @@
 
 ## 1.0.0 (2026-12-04)
 
+**Exact UPPE coupling, evanescent and large-angle diagnostics**
+- Changed: `transverse.equation: "uppe"` uses the exact factor n omega / (c k_z) = 1 / cos(angle) on every plane-wave component; the clamp at 10 (angles above 84.3 degrees) is gone, so runs with energy below that angle are unchanged. The option name and the default (`envelope`) are unchanged; the engine never switches the equation itself.
+- Added: records `evanescentEnergyFraction` and `largeAngleEnergyFraction` (beyond 0.3 rad) for nonlinear spatial elements; a warning for an evanescent share above 0.1 % and, on the envelope equation, for more than 1 % of the energy beyond 0.3 rad, naming `transverse.equation: "uppe"`.
+- Documented: forward wave only, no longitudinal field (a focused-Kerr reference at high NA is still open); the exact factor is the existing per-(mode, frequency) multiplier of the device kernels, checked on PoCL for a narrow beam only (grazing factors not run on a device).
+- Tests: `UppeExactTests` (6).
+
 **Plasma in the vector carrier-resolved model**
 - Added: a pulse with a y component (linear at any azimuth, elliptical, circular) in a medium with photo-ionisation runs both real fields in carrier-resolved mode; the rate follows |E|^2 = E_x^2 + E_y^2, the Drude current and the ionisation loss act along E, one density serves both components; cubic Kerr anisotropy (XPW) now also takes the built-in plasma.
 - Documented: user rates, plasma hooks, populations and other time responses stay scalar in this form (a warning for elliptical light, an error in a cubic crystal, each naming the fix); the energy per electron is 0.4 % low at 0.3 % ionised and 2 % low at 1 % (scalar form too).

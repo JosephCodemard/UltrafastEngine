@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1527 tests** in 169 classes. **1184** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **44** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1538 tests** in 171 classes. **1195** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **44** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -169,9 +169,11 @@ Every C# test of the engine: **1527 tests** in 169 classes. **1184** of them che
 | [Cross-correlator (TOCC)](#toccinstrumenttests) | `ToccInstrumentTests` | 11 | 10 |
 | [Fitting plugin: transforms in the native library and in multipass cells](#transformspeedtests) | `TransformSpeedTests` | 4 | 4 |
 | [Fitting plugin: transforms, backward propagation, fits](#transformtests) | `TransformTests` | 25 | 4 |
+| [Exact UPPE (non-paraxial free-space propagation)](#uppeexacttests) | `UppeExactTests` | 6 | 6 |
 | [User-facing text carries no internal planning tags](#userfacingtexttests) | `UserFacingTextTests` | 2 | 2 |
 | [The test framework and the generated validation matrix](#validationmatrixtests) | `ValidationMatrixTests` | 2 | 0 |
 | [Run validity and pulse metrics](#validitytests) | `ValidityTests` | 11 | 7 |
+| [Photo-ionisation and plasma](#vectorplasmatests) | `VectorPlasmaTests` | 5 | 5 |
 | [Outputs: z snapshots](#zsnapshottests) | `ZSnapshotTests` | 9 | 9 |
 | [Zemax plugin: ZOS-API connection](#zemaxconnectiontests) | `ZemaxConnectionTests` | 9 | 0 |
 | [Zemax plugin: export and replay](#zemaxtests) | `ZemaxTests` | 17 | 6 |
@@ -2794,6 +2796,19 @@ Fitting plugin: transforms, backward propagation, fits.
 | `Transform_Spline_InterpolatesKnots` | -- | -- |
 | `Transform_Wavefront_ActsOnTheSpatialProfile` | Maréchal exp(−(2π σ)²) | 1e-12, 1e-09 |
 
+## UppeExactTests
+
+Exact UPPE (non-paraxial free-space propagation).
+
+| test | reference | tolerance |
+|---|---|---|
+| `EvanescentShare_OfASubWavelengthGaussian_EqualsTheAnalyticSpectralFraction` | Gaussian beam exp(-r^2 / w0^2): the energy share above q = k is exp(-k^2 w0^2 / 2) (intensity spectrum q exp(-q^2 w0^2 / 2)); w0 = 0.4 lambda: 4.25 % | 1e-6 relative after Richardson extrapolation of the 1 / R^2 error of the mode sum at two radii (the cut between two modes) |
+| `ExactNonlinearPrefactor_PlaneWave_IsTheKerrPhaseOverCosTheta` | forward UPPE source i mu0 omega^2 P / (2 k_z) with P = 2 eps0 n n2 I E: Kerr phase rate k0 n2 I / cos(theta) of a plane wave (derived in the file header); theta = 0 is the paraxial envelope value k0 n2 I | 1e-9 relative (rate and propagated phase), theta = 0, 30, 60 degrees |
+| `ExactOperator_VacuumGaussian_EqualsTheAngularSpectrumQuadrature` | exact angular spectrum of a Gaussian beam (independent Simpson / trapezoid quadrature in double precision): E(r, z) = int C(q) exp(i (k_z - k) z) J0(q r) q dq | max \|dE\| / max \|E\| < 1e-6 at z = 0.5, 1, 3 z_R for w0 = 2 lambda and 50 lambda; at 50 lambda the paraxial w(z), Gouy phase to 1e-4 |
+| `ParaxialAndExact_DifferAtHighNa_ByTheFirstCorrection` | exact angular spectrum quadrature; first-order estimate \|dE/E\| = zeta / (2 (1 + zeta^2)) (lambda / pi w0)^2 of the dropped q^4 term (derived in the file header) | exact equals the quadrature to 1e-6 at w0 = lambda; paraxial minus exact within a factor 1.5 of the estimate at w0 = 1, 2, 4, 8 lambda, and falls by 4 +- 1.5 per doubling of w0 (as w0^-2) |
+| `TightBeam_OnTheEnvelopeEquation_WarnsAndNamesUppe_AndUppeDoesNotWarnAboutAngle` | k_perp > n omega / c carries no power; paraxial envelope coupling wrong by 1 / cos(0.3 rad) - 1 = 4.7 % | warning text and recorded fractions |
+| `UppeFactor_IsOneOverCosTheta_WithoutClamp_AndZeroForEvanescentModes` | k / k_z = 1 / cos(theta) exactly; the clamp at 10 (above 84.3 degrees) is gone | 1e-14 relative |
+
 ## UserFacingTextTests
 
 User-facing text carries no internal planning tags.
@@ -2829,6 +2844,18 @@ Run validity and pulse metrics.
 | `MainLobe_TouchingTheWindowEdge_IsFiniteAndFlagged` | Gaussian FWHM 1 centred on the last sample: the half of the lobe inside the window is 0.5 wide (lower bound), flagged; a centred one is not flagged | 1e-3 (sampling) |
 | `StrictValidity_RaisesAfterTheRun_WithTheResultAttached` | -- | -- |
 | `ZeroFrequency_IsReportedOnlyWhenTheSpectrumReachesIt` | -- | -- |
+
+## VectorPlasmaTests
+
+Photo-ionisation and plasma.
+
+| test | reference | tolerance |
+|---|---|---|
+| `CircularLight_BooksIpAndTheDriftEnergyPerElectron` | energy per electron: Ip plus the drift energy e^2 \|E\|^2 / (2 m w^2) of a free electron born at rest in circular light (\|E\| constant, every birth phase equal); the loss books both | drift 3 %, Ip 1 % |
+| `CircularLight_IonisesAtTheConstantFieldMagnitude` | circular light has a constant \|E\|: the quasi-static ADK rate (Ammosov, Delone & Krainov 1986) integrated directly gives f = 1 - exp(-int W(\|E(t)\|) dt), \|E\|^2 = P(t) / (A n0 c eps0) | ionised fraction 1e-3 |
+| `LinearAlongX_VectorEqualsScalar` | limit: a pulse linearly polarised along x in the vector model is the scalar carrier-resolved model (the same field and density equations) | field 1e-9, density 1e-12 relative |
+| `RotatedLinearPolarisation_IsIsotropic` | isotropy: the plasma depends on \|E\|^2 only, so a linear polarisation rotated by 37 degrees ionises like x and gives the rotated field | field 1e-9, density 1e-9, absorbed energy 1e-9 |
+| `UnsupportedResponses_AreRefusedWithTheCauseAndTheFix` | refusal: a response that is scalar in the vector model (here an expression time response) with a plasma names the response and the fix | exact |
 
 ## ZSnapshotTests
 

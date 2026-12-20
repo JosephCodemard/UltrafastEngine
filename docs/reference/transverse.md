@@ -40,7 +40,7 @@ Options (all optional):
 | `paraxial` | use the paraxial diffraction operator −k⊥²/2k instead of the exact √(k² − k⊥²) − k | false |
 | `transport` | how a profile is brought in from before (below): `auto`, `exact`, `rescale`, `beam` | `auto` |
 | `polarization` | `auto` (vector when the beam carries a y component), `scalar`, `vector`: Jones fields on the grid ([below](#vector-fields-and-the-uppe-coupling)) | `auto` |
-| `equation` | nonlinear coupling: `envelope` (paraxial) or `uppe` (n ω / c k_z per plane wave) | `envelope` |
+| `equation` | nonlinear coupling: `envelope` (paraxial, the default; warns when the beam has energy beyond 0.3 rad) or `uppe` (the exact factor n ω / (c k_z) per plane wave, [below](#exact-non-paraxial-coupling-equation-uppe)) | `envelope` |
 | `initialProfile` | the field at the first spatial element ([below](#initial-profile)) | from the element's `beam` |
 | `absorbingBoundary` | absorb the light that reaches the grid's edge, in linear and nonlinear elements: `true` (outer 15 %) or `{"widthFraction": f}` with 0 ≤ f < 0.5 (else an error) ([below](#diffraction-and-apertures)) | `false` |
 | `spectralSamples` | frequencies at which the carried profile is stored (and linear elements propagate it), at least 1; fewer is faster and smaller for narrowband pulses | 48 |
@@ -124,6 +124,28 @@ efficiency for a Gaussian beam. With `auto` the element is vector even for an x-
 unidirectional pulse propagation equation's i ω² P_NL / (2 ε₀ c² k_z(ω, k⊥)) for every plane-wave component. It
 matters when the beam is focused tightly or collapses (filaments, [Ionisation](ionization.md)); for paraxial beams
 both agree (test `Uppe_AgreesWithEnvelopeForParaxialBeams_AndPlasmaClampsTheFocus`).
+
+#### Exact non-paraxial coupling (`equation: "uppe"`)
+
+The linear operator of every spatial element is the exact one (k_z = √(n²ω²/c² − k⊥²) per plane-wave component) unless
+`paraxial` is set; it reproduces the angular-spectrum integral of a vacuum Gaussian beam to 1e-6 of the peak field (waist
+2 λ and 50 λ, z = 0.5, 1, 3 z_R; at a waist of 1 λ the finite grid needs a radius of about 150 λ for the same agreement,
+because 5e-5 of the amplitude then travels at up to 90 degrees). The paraxial operator drops the −k⊥⁴ z / (8 k³) phase: at a waist w0
+the on-axis field differs from the exact one by ζ / (2 (1 + ζ²)) (λ / π w0)² (ζ = z / z_R), 0.6 % at w0 = λ and ζ = 1.
+
+What `equation` changes is the nonlinear coupling of each plane-wave component. With `"uppe"` it is the exact factor
+n ω / (c k_z) = 1 / cos θ (θ the angle of the component to the axis): a plane wave at 30° gets a Kerr phase 1.155 times and
+one at 60° twice the paraxial value k₀ n2 I L, which is the same phase along the longer path of the tilted ray (tested to 1e-9).
+The factor is not clamped. Evanescent components (k⊥ above n ω / c) are not driven. The wave is forward only (no reflected or backward
+field) and the nonlinear polarisation is that of the transverse field: the longitudinal field E_z of a tightly focused beam is not
+in it yet, so for numerical apertures above about 0.5 the correction of order NA² to the Kerr phase is missing.
+
+Every nonlinear spatial element records `evanescentEnergyFraction` (the share of its input energy at k⊥ above n ω / c) and
+`largeAngleEnergyFraction` (the share propagating more than 0.3 rad from the axis). It warns when the evanescent share is
+above 0.1 % (a waist of less than about one wavelength: use a larger waist) and, on the envelope equation, when the share beyond 0.3 rad
+is above 1 % (the paraxial coupling is then wrong by more than 4.7 % for those components): the warning names the fix, `"equation": "uppe"`.
+The engine never switches the equation by itself. Before this option was exact the factor was clamped at 10 (angles above
+84.3°); runs whose energy stays below that angle are unchanged.
 
 ### The profile travels with the beam
 

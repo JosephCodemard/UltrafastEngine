@@ -2681,7 +2681,7 @@ Spatial model of an element (docs/reference/transverse.md).
 | `transport` | `"auto"` \| `"exact"` \| `"rescale"` \| `"beam"` |  | auto | How a profile from before is brought in |
 | `initialProfile` | object (`initialProfile`) |  |  | The field at the first spatial element |
 | `polarization` | `"auto"` \| `"scalar"` \| `"vector"` |  | auto | Jones (vector) fields on the grid: auto = when the beam carries a y component |
-| `equation` | `"envelope"` \| `"uppe"` |  | envelope | Nonlinear coupling: paraxial envelope, or UPPE (n omega / c k_z per plane wave) |
+| `equation` | `"envelope"` \| `"uppe"` |  | envelope | Nonlinear coupling: paraxial envelope (default; warns when the beam holds energy beyond 0.3 rad), or UPPE (the exact factor n omega / (c k_z) = 1 / cos(angle) on every plane-wave component, forward wave, no clamp, evanescent components not driven) |
 | `spectralSamples` | integer |  | 48 | Frequencies at which the transverse profile is stored and (linear elements) propagated; fewer is faster for narrowband pulses |
 | `frequencyBlock` | integer |  | 0 | Streaming: a linear spatial element propagates the stored frequencies in blocks of this many, so its propagator holds a block instead of all of them and a block-sized work buffer is added (saves memory for blocks under half the stored frequencies); the result does not depend on it. 0 = all at once |
 | `boundaryEnergyThreshold` | number |  | 1e-3 | Share of the exit energy in the outer 15 % of the grid radius above which the 'gridBoundary' validity flag is raised (the grid is too small there) |
