@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1498 tests** in 163 classes. **1158** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **43** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1505 tests** in 164 classes. **1163** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **43** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -79,6 +79,7 @@ Every C# test of the engine: **1498 tests** in 163 classes. **1158** of them che
 | [Gain catalogue consistency (Fuchtbauer-Ladenburg)](#gaincatalogueconsistencytests) | `GainCatalogueConsistencyTests` | 2 | 2 |
 | [Gain media, pumping, thermal lens and position-dependent properties](#gaintests) | `GainTests` | 10 | 6 |
 | [Gases: rotational Raman, indices, the refractiveindex.info database](#gastests) | `GasTests` | 8 | 7 |
+| [Real-gas density from the second virial coefficient](#gasvirialtests) | `GasVirialTests` | 7 | 5 |
 | [Memory safety: GPU](#gpumemorytests) | `GpuMemoryTests` | 5 | 5 |
 | [GPU back-ends: rate-equation gain against the CPU](#gpurateequationtests) | `GpuRateEquationTests` | 6 | 6 |
 | [GPU back-ends (CUDA / OpenCL) against the CPU](#gputests) | `GpuTests` | 56 | 51 |
@@ -1384,6 +1385,20 @@ Gases: rotational Raman, indices, the refractiveindex.info database.
 | `RotationalRaman_LongPulseSpmUsesTheTotalN2_AndCircularSeesAQuarter` | rotational n2 of circular light = 1/4 of linear (tensor Raman, Hellwarth) | 3 %, 5 % |
 | `RotationalRaman_RevivalActsOnAProbeAtTheRevival_AndTheWindowNeedsNoRoomForIt` | first-order alignment: the index change at the revival dn(t) = (R * I)(t), R the rigid-rotor kernel (quadrature of KernelAt); linear (zero-padded) convolution: the window does not need to hold the revival | probe phase 2 % of its swing; window independence 1e-6 relative |
 | `RotationalRaman_RevivalsAtTheRotationalPeriod` | rotational revival period 1 / (2 B c) | 5 % |
+
+## GasVirialTests
+
+Real-gas density from the second virial coefficient.
+
+| test | reference | tolerance |
+|---|---|---|
+| `B2At300K_MatchesThePublishedValues` | B2 of He-4: Czachorowski et al. 2020 Table II (11.81940 cm3/mol at 300 K); N2 and O2: Hellmann, Garberoglio, Harvey check values (-4.4726027, -15.506385 cm3/mol at 300 K) | 0.01 cm3/mol (He); 1e-6 (N2, O2) |
+| `B2OfArgonAndNeon_MatchesTheTables_AndArgonSitsBetweenItsNeighbours` | Ar: Tegeler, Span, Wagner 1999 Table 16 (-16.26 +- 0.25 cm3/mol at 295 K); quantum calculation arXiv:2304.14719 Table VI (-19.39 +- 0.29 at 280 K); Ne: McLinden 11.462 +- 0.02 at 293.15 K | the stated uncertainties |
+| `DensityAt40Bar_SolvesTheVirialEquation_AndShiftsArgonUpAndHeliumDown` | p = n k T (1 + B2 n) solved exactly; Z = 1 + B2 n of argon (+2.8 % density) and helium (-1.9 %) at 40 bar and 293.15 K | 1e-12 residual; 0.3 % of density |
+| `EnvironmentAndGasBlock_AcceptDensityModel_AndTheRunReportsIt` | -- | -- |
+| `Errors_NameTheGasesWithData_TheRangeAndTheFix` | -- | -- |
+| `VirialGas_ScalesRefractivityAndN2WithTheDensity_AndIdealIsTheDefault` | refractivity and electronic n2 follow the density | 5e-4 (refractivity), 1e-9 (n2) |
+| `Warning_AppearsWhenB2nExceedsFivePercent_AndSaysWhatToDo` | the first-order virial equation is trusted for \|B2 n\| below 0.05 | exact threshold |
 
 ## GpuMemoryTests
 

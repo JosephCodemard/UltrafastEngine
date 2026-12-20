@@ -24,6 +24,9 @@ key instead of reading it); examples to copy: `docs/examples/*/` (README + .ufs 
   gaussian (w0M, zWaistM, m2), or a `transverse` model for real spatial effects.
 * Polarisation: `"x"`, `"rcp"`, `{ "angleDeg": 0, "ellipticity": tan χ }` (+1 right circular) or a Jones vector.
   Elliptical light uses the vector Kerr + Raman model (NER).
+* Shot noise is OFF unless the pulse has a `noise` key (deterministic runs); `"noise": {"kind": "onePhotonPerMode", "seed": 1}` turns it on. Use it for
+  modulation instability, noise-seeded supercontinuum, Raman from vacuum and soliton-fission seeding; leave it off for smooth reproducible studies.
+* Dense gas: `"densityModel": "virial"` (He, Ne, Ar, N2, O2 only; default `"ideal"`) takes the gas density from the second virial coefficient (warns above |B2 n| 0.05).
 * Measured input: `"pulse": {"spectrum": {"csv": "s.csv", "background": "auto", "resolutionM": 0.5e-9,
   "extrapolate": "gaussian"}, "energyJ": ...}`. Instrument recordings: `"measured": {"file": "osa.csv",
   "background": "auto", "resolutionM": 0.5e-9}` -> `summary.comparisons`.

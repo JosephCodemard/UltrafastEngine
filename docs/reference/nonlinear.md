@@ -382,6 +382,20 @@ energy conserved at high conversion. The model is scalar, so there is no birefri
 Both limit the change of the effective area per step (`maxAreaChangePerStep`, |d ln A_eff| ≤ 0.05 by default) and
 respect `minStepM`, `maxStepM` and `maxSteps`.
 
+## Shot noise and determinism
+
+A run is **deterministic when the pulse has no `noise` key**: the same inputs give the same output, and nothing is seeded from vacuum. With a `noise` object the input gets one photon per frequency mode with a
+random phase (`kind` defaults to `onePhotonPerMode`, `seed` to 1, so the run is still reproducible for a given seed). Turn it on when the physics is **seeded by quantum noise**:
+
+* modulation instability of a long pulse or a continuous wave in the anomalous-dispersion regime,
+* noise-seeded supercontinuum from pulses of many solitons (long pulses, N ≫ 10), where the spectral coherence is the result,
+* Raman scattering from vacuum (spontaneous start of the Stokes wave), and
+* soliton-fission seeding and the start-up of an oscillator (`"start": "noise"`).
+
+Leave it off for a short pulse in the low-N regime, a dispersion or compression study and any comparison where a smooth reproducible result is wanted. Several seeds are needed to get statistics:
+see the coherence study in [fibres](fibers.md). The engine does not detect a noise-seeded process by itself, so it prints no note when `noise` is missing; the option is documented in the
+[run spec](run-spec.md).
+
 ## Validation
 
 | what | reference | agreement | test |

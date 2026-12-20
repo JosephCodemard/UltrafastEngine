@@ -20,6 +20,7 @@ The keys that matter; every key with its default is in the [option reference](op
 |---|---|---|
 | `gas` | [`material`](options.md#material) ([`gas`](options.md#gas)) | `species`, `pressureBar`, `temperatureK` |
 | `rotationalRaman` | `material` | `false`, or `{species, pressureBar, temperatureK, dephasingTimeS}`; on by default for N2, O2, CO2, H2 and air |
+| `densityModel` | `gas` block, `environment`, region | `"ideal"` (default) or `"virial"`: [Real-gas density](#real-gas-density) |
 | `n2`, `index` | `material` | override the catalogue's electronic n2 or index |
 | `environment.air` | system file ([`air`](options.md#air)) | `temperatureC`, `pressurePa`, `humidity` (0 to 1), `co2ppm`, `applyToGaps`, or an index model with `kind` |
 | `air` | `gap` | this gap's air, overlaid on `environment.air` |
@@ -90,6 +91,33 @@ It is off by default; a note in the result says when it is on. A gap can overrid
 may also name another index model with `"kind"`: the [hitran plugin](../plugins/hitran.md) adds the absorption lines and
 the dispersion of H2O, CO2 and O2 (a model that provides both an index and an absorption is used for both). Python:
 `build.air(...)`, `build.environment(air=...)`, `build.gap(..., air=...)`.
+
+### Real-gas density
+
+By default the density of a gas follows the ideal gas law, n = p / (k T). For a dense gas (a pressurised hollow-core fibre or a gas cell at tens of bar) the
+density differs from that by a few per cent, and the index, the electronic n2 and the rotational Raman response all scale with it. Set
+`"densityModel": "virial"` (in a material's `gas` block, in the `environment` or in an environment region; Python: `density_model="virial"`) to solve
+p = n k T (1 + B₂(T) n) for n, taking the physical root, with B₂ per molecule = B₂[cm³/mol] × 10⁻⁶ / N_A. The default is `"ideal"`, so no existing number moves.
+
+Second virial coefficients in the catalogue (each is a `secondVirial` quantity of the gas entry, with its source and status in the [material catalogue](materials-catalogue.md)):
+
+| gas | B₂ (300 K) | range | source | status |
+|---|---|---|---|---|
+| He | 11.819 cm³/mol | 100 to 1000 K | ab initio He-4, Czachorowski et al., arXiv:2007.09767 (2020), Table II; spline between rows | verified |
+| Ne | about 11.6 cm³/mol | 100 to 430 K | reanalysed experimental values, Hellmann et al., arXiv:2601.21721, Table II (von Preetzmann and Span; McLinden; Evers et al.), spline | approximate (about 0.02 to 0.15 cm³/mol) |
+| Ar | -15.2 cm³/mol | 120 to 340 K | Tegeler, Span and Wagner, J. Phys. Chem. Ref. Data 28, 779 (1999), Table 16, spline; cross-checked with the quantum calculation of arXiv:2304.14719, Table VI | verified (±0.25 cm³/mol) |
+| N2 | -4.4726 cm³/mol | 20 to 3000 K | Hellmann, Garberoglio and Harvey (NIST), correlation Eq. (15) with Table 2; experimental -5.806 ± 0.039 at 293.15 K | verified (±0.05 cm³/mol, k = 2, 150 to 500 K) |
+| O2 | -15.506 cm³/mol | 20 to 2000 K | same paper, same form | verified (±0.2 cm³/mol, 300 to 400 K) |
+
+At 40 bar and 293.15 K the density is +2.9 % above the ideal gas for argon (Z = 1 + B₂ n = 0.973), -1.9 % for helium and +1.0 % for nitrogen.
+
+**Validity.** The first-order virial equation is trusted while |B₂ n| stays below 0.05, which is about 20 to 30 bar for nitrogen and oxygen and higher for helium and argon. Above that
+the compile warns (`gas N2 at 300 bar and 293.15 K: |B2 n| = ...`) and says to lower the pressure or take the density from an equation of state and give it as an explicit index.
+A temperature outside the range of the data is an error that names the range. A negative discriminant (no real density) is an error too.
+
+**Gases without data.** Kr, Xe, CO2, H2 and air have no tabulated second virial coefficient in the catalogue (no verifiable published table was found for Kr and Xe; air is a mixture and
+the cross coefficients are not tabulated). `"densityModel": "virial"` on them, or on a mixture, is an error that lists the gases that have data and gives the fix: use `"ideal"`, or add a
+`secondVirial` quantity to the gas entry in `~/.ultrafast/materials` (a `table` of `temperatureK` and `b2Cm3PerMol`, or the NIST correlation form `aCm3PerMol` and `exponents`).
 
 ### The environment
 

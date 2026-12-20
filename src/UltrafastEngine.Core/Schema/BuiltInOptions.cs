@@ -59,6 +59,7 @@ namespace UltrafastEngine.Schema
                 .Num("pressurePa", "Pa", "Total pressure of the gas", "101325").Num("temperatureK", "K", "Gas temperature", "293.15")
                 .Num("relativeHumidity", "", "Relative humidity of air, 0..1", "0").Num("dewPointK", "K", "Dew point of air (instead of relativeHumidity): RH = Svp(Td) / Svp(T)")
                 .Num("co2Ppm", "ppm", "CO2 of air", "450")
+                .Enum("densityModel", new[] { "ideal", "virial" }, "How the gas density follows from pressure and temperature: the ideal gas, or the second virial coefficient (single gases He, Ne, Ar, N2, O2; docs/reference/gases.md#real-gas-density)", "ideal")
                 .ListOf("regions", "environmentRegion", "Places where the gas differs (a sealed or gas-filled cell): each names elements or a z range and gives the keys to change"));
             add(new ComponentSpec("environmentRegion", "", "One region of the environment: the elements it covers and the gas state there.")
                 .Str("name", "Name in the run notes")
@@ -67,7 +68,8 @@ namespace UltrafastEngine.Schema
                 .P("gas", ParamType.Any, "", "Gas in the region: a species or a mixture of mole fractions")
                 .Num("pressurePa", "Pa", "Pressure").Num("temperatureK", "K", "Temperature")
                 .Num("relativeHumidity", "", "Relative humidity of air, 0..1").Num("dewPointK", "K", "Dew point of air")
-                .Num("co2Ppm", "ppm", "CO2 of air"));
+                .Num("co2Ppm", "ppm", "CO2 of air")
+                .Enum("densityModel", new[] { "ideal", "virial" }, "Density model in the region (see environment.densityModel)"));
             add(new ComponentSpec("air", "", "Laboratory air (Ciddor).").Open()
                 .Num("temperatureC", "degC", "Temperature", "20").Num("pressurePa", "Pa", "Pressure", "101325")
                 .Num("humidity", "", "Relative humidity 0..1", "0").Num("co2ppm", "ppm", "CO2", "450").Str("kind", "An index model kind instead (e.g. \"ciddor\", or \"hitran\" with the hitran plugin)")
@@ -345,7 +347,8 @@ namespace UltrafastEngine.Schema
             add(new ComponentSpec("gas", "", "A gas at pressure and temperature.")
                 .Str("species", "Ar, Ne, He, Kr, Xe, N2, O2, air, CO2, H2, ...", required: true)
                 .Num("pressureBar", "bar", "Pressure", "1").Num("pressurePa", "Pa", "Pressure (alternative)")
-                .Num("temperatureK", "K", "Temperature", "293.15"));
+                .Num("temperatureK", "K", "Temperature", "293.15")
+                .Enum("densityModel", new[] { "ideal", "virial" }, "How the density follows from pressure and temperature: \"ideal\" (n = p / k T), or \"virial\" (p = n k T (1 + B2 n) with the second virial coefficient B2(T) of the catalogue; He, Ne, Ar, N2, O2; warns when |B2 n| > 0.05; docs/reference/gases.md#real-gas-density)", "ideal"));
 
             // parameter groups shared by many components
             add(new ComponentSpec("group", "elementCommon", "Keys every element accepts.")

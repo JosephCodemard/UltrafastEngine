@@ -7,6 +7,16 @@
   ],
   "description": "Oxygen",
   "quantities": {
+    "secondVirial": {
+      "model": "hellmannCorrelation",
+      "aCm3PerMol": [200.532304, -40.3578707, -213.340129, -105.898022, -32.0604731, -2.76935482, -0.0454509753, -0.000135898524, -6.29692003e-8, -4.04246166e-12, -2.82544248e-17],
+      "exponents": [-0.278782772, -0.154921077, -0.601115805, -1.61736696, -3.20367453, -5.36003853, -8.08645895, -11.3829358, -15.2494691, -19.6860588, -24.6927049],
+      "validRangeK": [20, 2000],
+      "source": "R. Hellmann, G. Garberoglio, A. H. Harvey, Recommended second virial coefficients for nitrogen and oxygen (NIST), Eq. (15) and Table 2: B(T) / (cm3/mol) = sum a_i (T/100 K)^b_i",
+      "status": "verified",
+      "uncertainty": "0.2 cm3/mol (k = 2) from 300 to 400 K, 0.175 + 0.00625 T/(100 K) cm3/mol above 400 K (Eq. 18)",
+      "verification": "reproduces the check value of the paper: B(300 K) = -15.506385 cm3/mol"
+    },
     "index": {
       "model": "dispersionFormula",
       "c0": 0.0001181494,

@@ -7,6 +7,16 @@
   ],
   "description": "Argon",
   "quantities": {
+    "secondVirial": {
+      "model": "table",
+      "temperatureK": [120, 130, 140, 150.7, 160, 170, 180, 190, 200, 220, 250, 265, 280, 295, 310, 325, 340],
+      "b2Cm3PerMol": [-130.28, -112.71, -98.29, -85.60, -76.27, -67.60, -60.13, -53.62, -48.00, -38.52, -27.74, -23.38, -19.59, -16.26, -13.27, -10.66, -8.30],
+      "validRangeK": [120, 340],
+      "source": "Ch. Tegeler, R. Span, W. Wagner, J. Phys. Chem. Ref. Data 28, 779 (1999), Table 16: B2 from the reevaluated p-rho-T data of Gilgen et al. (1994); natural cubic spline between the rows",
+      "status": "verified",
+      "uncertainty": "0.25 cm3/mol (1.3 cm3/mol at 120 K) as stated in Table 16; the spline adds less than 0.05 cm3/mol",
+      "verification": "values read from Table 16 (subset of its rows); agrees with the quantum calculation of arXiv:2304.14719 Table VI: -19.39(29) at 280 K, -8.15(24) at 340 K"
+    },
     "index": {
       "model": "borzsonyi",
       "coefficients": [0.0002033229, 0.00020612, 0.0003445831, 0.008066],

@@ -218,6 +218,11 @@
           "type": "number",
           "description": "CO2 of air [ppm] Default: 450."
         },
+        "densityModel": {
+          "type": "string",
+          "enum": ["ideal", "virial"],
+          "description": "How the gas density follows from pressure and temperature: the ideal gas, or the second virial coefficient (single gases He, Ne, Ar, N2, O2; docs/reference/gases.md#real-gas-density) Default: ideal."
+        },
         "regions": {
           "type": "array",
           "items": {
@@ -330,6 +335,11 @@
         "co2Ppm": {
           "type": "number",
           "description": "CO2 of air [ppm]"
+        },
+        "densityModel": {
+          "type": "string",
+          "enum": ["ideal", "virial"],
+          "description": "Density model in the region (see environment.densityModel)"
         },
         "comment": {
           "description": "Free text."

@@ -7,6 +7,16 @@
   ],
   "description": "Helium",
   "quantities": {
+    "secondVirial": {
+      "model": "table",
+      "temperatureK": [100, 200, 273.15, 300, 400, 500, 1000],
+      "b2Cm3PerMol": [11.67507, 12.16462, 11.92814, 11.81940, 11.401282, 11.007306, 9.550487],
+      "validRangeK": [100, 1000],
+      "source": "second virial coefficient of helium-4 from the ab initio pair potential: P. Czachorowski, M. Przybytek, M. Lesiuk, M. Puchalski, B. Jeziorski, arXiv:2007.09767 (2020), Table II (column B2020), interpolated with a natural cubic spline between these rows",
+      "status": "verified",
+      "uncertainty": "standard uncertainty 0.0001 to 0.0003 cm3/mol (Table II); the spline interpolation between rows adds about 0.01 cm3/mol",
+      "verification": "values read from Table II of arXiv:2007.09767; B2020(300 K) = 11.81940 cm3/mol"
+    },
     "index": {
       "model": "borzsonyi",
       "coefficients": [4.97777e-05, 2.854e-05, 1.85694e-05, 0.00776],

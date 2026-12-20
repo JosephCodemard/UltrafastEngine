@@ -719,7 +719,7 @@ namespace UltrafastEngine.Physics
             if (m.IsGas)
             {
                 double p = double.IsNaN(m.GasPressureBar) ? 1.0 : m.GasPressureBar, T = double.IsNaN(m.GasTemperatureK) ? 293.15 : m.GasTemperatureK;
-                double ntot = spec.GetDouble("neutralDensityM3", p * 1e5 / (1.380649e-23 * T));
+                double ntot = spec.GetDouble("neutralDensityM3", p * 1e5 / (1.380649e-23 * T) * m.GasDensityRatio);
                 var mix = m.GasMixture != null ? m.GasMixture : string.Equals(m.GasSpecies, "air", StringComparison.OrdinalIgnoreCase) || (m.GasSpecies == null && m.Name.StartsWith("Air", StringComparison.OrdinalIgnoreCase))
                     ? GasData.AirComposition.Where(x => x.Species != "Ar").ToArray() : new[] { (m.GasSpecies ?? spec.GetString("species", "Ar"), 1.0) };
                 foreach (var (sp, f) in mix)

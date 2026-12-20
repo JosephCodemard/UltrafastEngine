@@ -4524,6 +4524,8 @@ class Environment(TypedDict, total=False):
     """Dew point of air (instead of relativeHumidity): RH = Svp(Td) / Svp(T) [K]"""
     co2Ppm: float
     """CO2 of air [ppm] Default: 450."""
+    densityModel: Literal["ideal", "virial"]
+    """How the gas density follows from pressure and temperature: the ideal gas, or the second virial coefficient (single gases He, Ne, Ar, N2, O2; docs/reference/gases.md#real-gas-density) Default: ideal."""
     regions: List["EnvironmentRegion"]
     """Places where the gas differs (a sealed or gas-filled cell): each names elements or a z range and gives the keys to change"""
     comment: Any
@@ -4554,6 +4556,8 @@ class EnvironmentRegion(TypedDict, total=False):
     """Dew point of air [K]"""
     co2Ppm: float
     """CO2 of air [ppm]"""
+    densityModel: Literal["ideal", "virial"]
+    """Density model in the region (see environment.densityModel)"""
     comment: Any
     """Free text."""
     description: Any

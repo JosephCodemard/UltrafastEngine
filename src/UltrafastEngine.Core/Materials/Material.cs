@@ -67,6 +67,13 @@ namespace UltrafastEngine.Materials
         public (string Species, double Fraction)[] GasMixture { get; set; }
         public double GasPressureBar { get; set; } = double.NaN;
         public double GasTemperatureK { get; set; } = double.NaN;
+        /// <summary>Real-gas number density divided by the ideal-gas one at <see cref="GasPressureBar"/> and <see cref="GasTemperatureK"/>
+        /// ("densityModel": "virial"); 1 for the ideal gas (the default).</summary>
+        public double GasDensityRatio { get; set; } = 1.0;
+        /// <summary>"ideal" or "virial": how the density of the gas was found from its pressure and temperature.</summary>
+        public string GasDensityModel { get; set; } = "ideal";
+        /// <summary>Warnings found while building the material (for example a virial density beyond its range); the compiler adds them to the run's warnings.</summary>
+        public List<string> Warnings { get; } = new List<string>();
         /// <summary>Photo-ionisation data of a solid (band gap etc.), used by the plasma model; null for gases (taken from GasData).</summary>
         public SolidIonizationData Ionization { get; set; }
         public string Notes { get; set; }
@@ -101,8 +108,10 @@ namespace UltrafastEngine.Materials
             {
                 Name = Name, Index = Index, IndexReference = IndexReference, Attenuation = Attenuation, N2 = N2, KerrAnisotropy = KerrAnisotropy,
                 RamanFraction = RamanFraction, Raman = Raman, Lidt = Lidt, IsGas = IsGas, Notes = Notes,
-                Rotational = Rotational, GasSpecies = GasSpecies, GasMixture = GasMixture, GasPressureBar = GasPressureBar, GasTemperatureK = GasTemperatureK, Ionization = Ionization
+                Rotational = Rotational, GasSpecies = GasSpecies, GasMixture = GasMixture, GasPressureBar = GasPressureBar, GasTemperatureK = GasTemperatureK, Ionization = Ionization,
+                GasDensityRatio = GasDensityRatio, GasDensityModel = GasDensityModel
             };
+            copy.Warnings.AddRange(Warnings);
             foreach (var kv in Provenance) copy.Provenance[kv.Key] = kv.Value;
             foreach (var kv in Used) copy.Used[kv.Key] = kv.Value;
             return copy;

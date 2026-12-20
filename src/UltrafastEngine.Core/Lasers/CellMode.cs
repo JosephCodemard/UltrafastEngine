@@ -148,7 +148,7 @@ namespace UltrafastEngine.Lasers
             if (gas != null)
             {
                 string sp = gas.GetRequiredString("species", "cellMode gas");
-                var m = MaterialLibrary.Gas(sp, gas.GetDouble("pressureBar", 1.0), gas.GetDouble("temperatureK", 293.15));
+                var m = MaterialLibrary.Gas(sp, MaterialLibrary.GasPressureBarOf(gas, "cellMode gas"), gas.GetDouble("temperatureK", 293.15), gas.GetString("densityModel", "ideal"));
                 gasN = m.IndexAt(omega); gasN2 = gas.Has("n2M2PerW") ? gas.GetDouble("n2M2PerW", 0) : m.N2;
                 gasName = m.Name;
             }

@@ -602,6 +602,7 @@ namespace UltrafastEngine.Engine
             state = c.EnvSet.StateFor(e.Id, z.Item1, z.Item2, envAir, gapAir, c.Out.Warnings, out var regions);
             if (state == null) return null;
             var m = EnvironmentSetting.Build(state, st => AirIndexFor(c, st));
+            foreach (var w in m.Warnings) { string ww = "environment of " + e.Id + ": " + w; if (!c.Out.Warnings.Contains(ww)) c.Out.Warnings.Add(ww); }
             if (state.IsAir) { m.Name = "Air"; UseEnvironmentAir(m, m.Index); }
             else m.Provenance["index"] = (m.Index.Description, ModelSource.SystemData, "system environment");
             double L = e.Json.GetDouble("lengthM", 0);
@@ -646,6 +647,7 @@ namespace UltrafastEngine.Engine
                 if (c.EnvAirInGaps && string.Equals(MaterialLibrary.Canonical(name), "Air", StringComparison.OrdinalIgnoreCase)) UseEnvironmentAir(m, c.EnvAir.Index);
             }
             ApplyMaterialOverrides(c, m, name);
+            foreach (var w in m.Warnings) if (!c.Out.Warnings.Contains(w)) c.Out.Warnings.Add("material '" + name + "': " + w);
             c.Out.Materials[name] = m;
             return m;
         }

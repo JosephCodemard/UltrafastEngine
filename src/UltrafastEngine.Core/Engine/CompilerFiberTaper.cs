@@ -124,6 +124,7 @@ namespace UltrafastEngine.Engine
                 m = MaterialLibrary.FromJson(key, d2, c.Reg, n => GetMaterial(c, n), ModelSource.SystemData, "system materials." + s.MaterialName + " (taper)");
             }
             else m = string.Equals(MaterialLibrary.Canonical(s.MaterialName), "Air", StringComparison.OrdinalIgnoreCase) ? MaterialLibrary.Gas("Air", pBar, double.IsNaN(s.Base.GasTemperatureK) ? 293.15 : s.Base.GasTemperatureK) : MaterialLibrary.BuiltIn(s.MaterialName, pBar, double.IsNaN(s.Base.GasTemperatureK) ? 293.15 : s.Base.GasTemperatureK);
+            foreach (var w in m.Warnings) if (!c.Out.Warnings.Contains(w)) c.Out.Warnings.Add(w);
             m.Name = key;
             ApplyMaterialOverrides(c, m, s.MaterialName);
             c.Out.Materials[key] = m;

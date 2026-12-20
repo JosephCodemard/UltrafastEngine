@@ -7,6 +7,16 @@
   ],
   "description": "Neon",
   "quantities": {
+    "secondVirial": {
+      "model": "table",
+      "temperatureK": [100, 120, 140, 170, 200, 233.15, 273.15, 283.15, 293.15, 348.15, 429.75],
+      "b2Cm3PerMol": [-4.327, 0.174, 3.230, 6.290, 8.273, 9.771, 10.973, 11.278, 11.462, 12.29, 13.118],
+      "validRangeK": [100, 430],
+      "source": "experimental B2 of neon, reanalysed by Hellmann et al., arXiv:2601.21721, Table II: von Preetzmann and Span (100 to 283.15 K), McLinden (293.15 and 429.75 K), Evers et al. (348.15 K); natural cubic spline between the rows",
+      "status": "approximate",
+      "uncertainty": "0.01 to 0.05 cm3/mol up to 293 K (Table II u(B)); 0.15 cm3/mol at 348 K and 0.10 cm3/mol at 430 K; the spline adds about 0.05 cm3/mol where the rows are 50 K apart",
+      "verification": "values read from Table II of arXiv:2601.21721 (the 298.15 K row of Evers et al., u = 0.46 cm3/mol, is not used)"
+    },
     "index": {
       "model": "borzsonyi",
       "coefficients": [9.15448e-05, 0.00065697, 4.01863e-05, 0.005728],

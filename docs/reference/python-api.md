@@ -342,11 +342,11 @@ Scatter as delayed light, not loss. Generic model: ``fraction`` of the power ret
 
 Lab air (Ciddor index from temperature, pressure, relative humidity 0..1 and CO2), for ``environment(air=...)`` or one ``gap(air=...)``. ``apply_to_gaps=True`` uses it as the "Air" of every gap (off by default: existing results do not change). ``kind="hitran"`` (hitran plugin) adds line-by-line absorption and dispersion: see ``ultrafast_hitran.air``.
 
-### `environment(air: Optional[Mapping[str, Any]] = None, index_reference: Optional[str] = None, *, gas: Any = None, pressure_pa: Optional[float] = None, temperature_k: Optional[float] = None, relative_humidity: Optional[float] = None, dew_point_k: Optional[float] = None, co2_ppm: Optional[float] = None, regions: Optional[Sequence[Any]] = None) -> 'T.Environment'`
+### `environment(air: Optional[Mapping[str, Any]] = None, index_reference: Optional[str] = None, *, gas: Any = None, pressure_pa: Optional[float] = None, temperature_k: Optional[float] = None, relative_humidity: Optional[float] = None, dew_point_k: Optional[float] = None, co2_ppm: Optional[float] = None, density_model: Optional[str] = None, regions: Optional[Sequence[Any]] = None) -> 'T.Environment'`
 
 The system's ``environment``: the lab air and whether quoted data are relative to "air" or "vacuum".
 
-### `environment_region(*, elements: Optional[Sequence[str]] = None, z_range_m: Optional[Sequence[float]] = None, name: Optional[str] = None, gas: Any = None, pressure_pa: Optional[float] = None, temperature_k: Optional[float] = None, relative_humidity: Optional[float] = None, dew_point_k: Optional[float] = None, co2_ppm: Optional[float] = None) -> 'T.EnvironmentRegion'`
+### `environment_region(*, elements: Optional[Sequence[str]] = None, z_range_m: Optional[Sequence[float]] = None, name: Optional[str] = None, gas: Any = None, pressure_pa: Optional[float] = None, temperature_k: Optional[float] = None, relative_humidity: Optional[float] = None, dew_point_k: Optional[float] = None, co2_ppm: Optional[float] = None, density_model: Optional[str] = None) -> 'T.EnvironmentRegion'`
 
 A region of the environment: ``elements`` (ids, a trailing ``*`` matches a prefix) or ``z_range_m`` ``[z0, z1]`` select whole elements; the other keys replace the environment's state there (``environment_region(elements=["cell*"], gas="Ar", pressure_pa=2e5)``).
 
@@ -460,7 +460,9 @@ A soft (Gaussian, or super-Gaussian of ``order``) aperture acting on a carried t
 
 ### `sellmeier(B: Sequence[float], C: Sequence[float]) -> dict`
 
-### `gas(species: str, pressure_bar: float = 1.0, temperature_k: float = 293.15) -> dict`
+### `gas(species: str, pressure_bar: float = 1.0, temperature_k: float = 293.15, density_model: Optional[str] = None) -> dict`
+
+A gas material block; ``density_model="virial"`` uses the second virial coefficient (He, Ne, Ar, N2, O2) for the density.
 
 ### `coating_layer(material: Optional[str] = None, *, n: Optional[float] = None, k: Optional[float] = None, thickness_m: Optional[float] = None, qwot: Optional[float] = None, name: Optional[str] = None) -> 'T.CoatingLayer'`
 

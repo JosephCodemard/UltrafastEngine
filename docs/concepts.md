@@ -21,6 +21,10 @@ e(t) = sqrt(2) Re{a(t) exp(-i omega0 t)} so that the cycle average of e^2 is the
 * positive GDD puts red first; Kerr SPM is +i gamma |A|^2 A; self-steepening is (1 + Omega/omega0);
   Raman red-shifts. The test-suite checks all of these directions explicitly.
 
+**Noise is off unless asked for.** A pulse without a `noise` key carries no shot noise and the run is deterministic. With a `noise` object the kind defaults to
+`onePhotonPerMode` and the seed to 1. Switch it on for modulation instability, noise-seeded supercontinuum, Raman from vacuum and soliton-fission seeding
+([Shot noise and determinism](reference/nonlinear.md#shot-noise-and-determinism)).
+
 ## Co-moving frame and lab time
 
 Each element's carrier phase and carrier group delay are removed before it is applied, i.e. the pulse is

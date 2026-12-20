@@ -1724,6 +1724,7 @@ Laboratory air.
 | `relativeHumidity` | number |  | 0 | Relative humidity of air, 0..1 |
 | `dewPointK` | number | K |  | Dew point of air (instead of relativeHumidity): RH = Svp(Td) / Svp(T) |
 | `co2Ppm` | number | ppm | 450 | CO2 of air |
+| `densityModel` | `"ideal"` \| `"virial"` |  | ideal | How the gas density follows from pressure and temperature: the ideal gas, or the second virial coefficient (single gases He, Ne, Ar, N2, O2; docs/reference/gases.md#real-gas-density) |
 | `regions` | array of `environmentRegion` |  |  | Places where the gas differs (a sealed or gas-filled cell): each names elements or a z range and gives the keys to change |
 
 ### `environmentRegion`
@@ -1741,6 +1742,7 @@ One region of the environment: the elements it covers and the gas state there.
 | `relativeHumidity` | number |  |  | Relative humidity of air, 0..1 |
 | `dewPointK` | number | K |  | Dew point of air |
 | `co2Ppm` | number | ppm |  | CO2 of air |
+| `densityModel` | `"ideal"` \| `"virial"` |  |  | Density model in the region (see environment.densityModel) |
 
 ### `face`
 
@@ -2197,6 +2199,7 @@ A gas at pressure and temperature.
 | `pressureBar` | number | bar | 1 | Pressure |
 | `pressurePa` | number | Pa |  | Pressure (alternative) |
 | `temperatureK` | number | K | 293.15 | Temperature |
+| `densityModel` | `"ideal"` \| `"virial"` |  | ideal | How the density follows from pressure and temperature: "ideal" (n = p / k T), or "virial" (p = n k T (1 + B2 n) with the second virial coefficient B2(T) of the catalogue; He, Ne, Ar, N2, O2; warns when \|B2 n\| > 0.05; docs/reference/gases.md#real-gas-density) |
 
 ### `ghosts`
 

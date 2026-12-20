@@ -13,7 +13,7 @@ How the files work, how to override a value and how runs report the values they 
 
 A run that uses an `approximate` or `unverified` value says so in its notes and lists it under `unverifiedInputs` in `summary.json`.
 
-**225 quantities in 58 entries: 53 verified, 72 approximate, 98 unverified.**
+**230 quantities in 58 entries: 57 verified, 73 approximate, 98 unverified.**
 
 ## Solids and liquids
 
@@ -386,6 +386,7 @@ Helium. Aliases: `HELIUM`.
 
 | quantity | values | status | uncertainty | source |
 |---|---|---|---|---|
+| `secondVirial` | model = table; temperatureK = [100, 200, 273.15, ... (7 values)]; b2Cm3PerMol = [11.67507, 12.16462, 11.92814, ... (7 values)]; validRangeK = [100, 1000] | verified | standard uncertainty 0.0001 to 0.0003 cm3/mol (Table II); the spline interpolation between rows adds about 0.01 cm3/mol | second virial coefficient of helium-4 from the ab initio pair potential: P. Czachorowski, M. Przybytek, M. Lesiuk, M. Puchalski, B. Jeziorski, arXiv:2007.09767 (2020), Table II (column B2020), interpolated with a natural cubic spline between these rows Check: values read from Table II of arXiv:2007.09767; B2020(300 K) = 11.81940 cm3/mol. |
 | `index` | model = borzsonyi; coefficients = [4.97777E-05, 2.854E-05, 1.85694E-05, 0.00776]; validRangeUm = [0.4, 1] (temperatureK 273, pressureBar 1.01325) | verified |  | A. Borzsonyi, Z. Heiner, M. P. Kalashnikov, A. P. Kovacs, K. Osvay, Appl. Opt. 47, 4856 (2008) (refractiveindex.info main/He/Borzsonyi), 273 K and 1 bar Check: agrees vs refractiveindex.info main/He/Borzsonyi: max \|dn\| = 0.0e+00. |
 | `n2Electronic` | valueM2PerWPerBar273K = 3.5E-25 (wavelengthM 8E-07, pressureBar 1, temperatureK 273) | approximate | about 20 % | electronic (instantaneous) n2 at 1 bar and 273 K near 800 nm; the original code cites the compilation of Lehmeier 1985 / Borzsonyi 2010 / Wahlstrand 2012; values differ by ~20 % between sources; not re-checked |
 | `ionization` | ionizationEv = 24.587; orbitalL = 0; zEff = 1 | approximate | ionisation potentials are tabulated constants; the effective charge and orbital l are model choices | ionisation potential: NIST Atomic Spectra Database (as cited by the original code); orbital l and zEff: standard ADK / PPT choices |
@@ -396,6 +397,7 @@ Neon. Aliases: `NEON`.
 
 | quantity | values | status | uncertainty | source |
 |---|---|---|---|---|
+| `secondVirial` | model = table; temperatureK = [100, 120, 140, ... (11 values)]; b2Cm3PerMol = [-4.327, 0.174, 3.23, ... (11 values)]; validRangeK = [100, 430] | approximate | 0.01 to 0.05 cm3/mol up to 293 K (Table II u(B)); 0.15 cm3/mol at 348 K and 0.10 cm3/mol at 430 K; the spline adds about 0.05 cm3/mol where the rows are 50 K apart | experimental B2 of neon, reanalysed by Hellmann et al., arXiv:2601.21721, Table II: von Preetzmann and Span (100 to 283.15 K), McLinden (293.15 and 429.75 K), Evers et al. (348.15 K); natural cubic spline between the rows Check: values read from Table II of arXiv:2601.21721 (the 298.15 K row of Evers et al., u = 0.46 cm3/mol, is not used). |
 | `index` | model = borzsonyi; coefficients = [9.15448E-05, 0.00065697, 4.01863E-05, 0.005728]; validRangeUm = [0.4, 1] (temperatureK 273, pressureBar 1.01325) | verified |  | A. Borzsonyi, Z. Heiner, M. P. Kalashnikov, A. P. Kovacs, K. Osvay, Appl. Opt. 47, 4856 (2008) (refractiveindex.info main/Ne/Borzsonyi), 273 K and 1 bar Check: agrees vs refractiveindex.info main/Ne/Borzsonyi: max \|dn\| = 0.0e+00. |
 | `n2Electronic` | valueM2PerWPerBar273K = 7.5E-25 (wavelengthM 8E-07, pressureBar 1, temperatureK 273) | approximate | about 20 % | electronic (instantaneous) n2 at 1 bar and 273 K near 800 nm; the original code cites the compilation of Lehmeier 1985 / Borzsonyi 2010 / Wahlstrand 2012; values differ by ~20 % between sources; not re-checked |
 | `ionization` | ionizationEv = 21.565; orbitalL = 1; zEff = 1 | approximate | ionisation potentials are tabulated constants; the effective charge and orbital l are model choices | ionisation potential: NIST Atomic Spectra Database (as cited by the original code); orbital l and zEff: standard ADK / PPT choices |
@@ -406,6 +408,7 @@ Argon. Aliases: `ARGON`.
 
 | quantity | values | status | uncertainty | source |
 |---|---|---|---|---|
+| `secondVirial` | model = table; temperatureK = [120, 130, 140, ... (17 values)]; b2Cm3PerMol = [-130.28, -112.71, -98.29, ... (17 values)]; validRangeK = [120, 340] | verified | 0.25 cm3/mol (1.3 cm3/mol at 120 K) as stated in Table 16; the spline adds less than 0.05 cm3/mol | Ch. Tegeler, R. Span, W. Wagner, J. Phys. Chem. Ref. Data 28, 779 (1999), Table 16: B2 from the reevaluated p-rho-T data of Gilgen et al. (1994); natural cubic spline between the rows Check: values read from Table 16 (subset of its rows); agrees with the quantum calculation of arXiv:2304.14719 Table VI: -19.39(29) at 280 K, -8.15(24) at 340 K. |
 | `index` | model = borzsonyi; coefficients = [0.0002033229, 0.00020612, 0.0003445831, 0.008066]; validRangeUm = [0.4, 1] (temperatureK 273, pressureBar 1.01325) | verified |  | A. Borzsonyi, Z. Heiner, M. P. Kalashnikov, A. P. Kovacs, K. Osvay, Appl. Opt. 47, 4856 (2008) (refractiveindex.info main/Ar/Borzsonyi), 273 K and 1 bar Check: agrees vs refractiveindex.info main/Ar/Borzsonyi: max \|dn\| = 0.0e+00. |
 | `n2Electronic` | valueM2PerWPerBar273K = 1E-23 (wavelengthM 8E-07, pressureBar 1, temperatureK 273) | approximate | about 20 % | electronic (instantaneous) n2 at 1 bar and 273 K near 800 nm; the original code cites the compilation of Lehmeier 1985 / Borzsonyi 2010 / Wahlstrand 2012; values differ by ~20 % between sources; not re-checked |
 | `ionization` | ionizationEv = 15.76; orbitalL = 1; zEff = 1 | approximate | ionisation potentials are tabulated constants; the effective charge and orbital l are model choices | ionisation potential: NIST Atomic Spectra Database (as cited by the original code); orbital l and zEff: standard ADK / PPT choices |
@@ -436,6 +439,7 @@ Nitrogen. Aliases: `NITROGEN`.
 
 | quantity | values | status | uncertainty | source |
 |---|---|---|---|---|
+| `secondVirial` | model = hellmannCorrelation; aCm3PerMol = [377.901252, -55.4851973, -315.831429, ... (10 values)]; exponents = [-0.27224891, -0.103437798, -0.414337589, ... (10 values)]; validRangeK = [20, 3000] | verified | 0.05 cm3/mol (k = 2) from 150 to 500 K, 0.01 T/(100 K) cm3/mol above 500 K (Eq. 17) | R. Hellmann, G. Garberoglio, A. H. Harvey, Recommended second virial coefficients for nitrogen and oxygen (NIST), Eq. (15) and Table 2: B(T) / (cm3/mol) = sum a_i (T/100 K)^b_i Check: reproduces the check value of the paper: B(300 K) = -4.4726027 cm3/mol. |
 | `index` | model = borzsonyi; coefficients = [0.0003920995, 0.00114624, 0.0001880648, 0.013476]; validRangeUm = [0.4, 1] (temperatureK 273, pressureBar 1.01325) | verified |  | A. Borzsonyi, Z. Heiner, M. P. Kalashnikov, A. P. Kovacs, K. Osvay, Appl. Opt. 47, 4856 (2008) (refractiveindex.info main/N2/Borzsonyi), 273 K and 1 bar Check: agrees vs refractiveindex.info main/N2/Borzsonyi: max \|dn\| = 0.0e+00. |
 | `n2Electronic` | valueM2PerWPerBar273K = 8E-24 (wavelengthM 8E-07, pressureBar 1, temperatureK 273) | approximate | about 20 % | electronic (instantaneous) n2 at 1 bar and 273 K near 800 nm; the original code cites the compilation of Lehmeier 1985 / Borzsonyi 2010 / Wahlstrand 2012; values differ by ~20 % between sources; not re-checked |
 | `ionization` | ionizationEv = 15.581; orbitalL = 0; zEff = 0.9 | approximate | ionisation potentials are tabulated constants; the effective charge and orbital l are model choices | ionisation potential: NIST Atomic Spectra Database (as cited by the original code); orbital l and zEff: standard ADK / PPT choices; the effective charge of the molecule is an empirical choice |
@@ -448,6 +452,7 @@ Oxygen. Aliases: `OXYGEN`.
 
 | quantity | values | status | uncertainty | source |
 |---|---|---|---|---|
+| `secondVirial` | model = hellmannCorrelation; aCm3PerMol = [200.532304, -40.3578707, -213.340129, ... (11 values)]; exponents = [-0.278782772, -0.154921077, -0.601115805, ... (11 values)]; validRangeK = [20, 2000] | verified | 0.2 cm3/mol (k = 2) from 300 to 400 K, 0.175 + 0.00625 T/(100 K) cm3/mol above 400 K (Eq. 18) | R. Hellmann, G. Garberoglio, A. H. Harvey, Recommended second virial coefficients for nitrogen and oxygen (NIST), Eq. (15) and Table 2: B(T) / (cm3/mol) = sum a_i (T/100 K)^b_i Check: reproduces the check value of the paper: B(300 K) = -15.506385 cm3/mol. |
 | `index` | model = dispersionFormula; c0 = 0.0001181494; b = [0.009708931]; cPerUm2 = [75.4]; referenceTemperatureK = 293.15 (temperatureK 293.15, pressureBar 1.01325) | verified |  | Zhang et al., Appl. Opt. 47, 3143 (2008), 293.15 K (refractiveindex.info main/O2/Zhang) Check: agrees with main/O2/Zhang.yml: max \|dn\| = 0.0e+00. |
 | `n2Electronic` | valueM2PerWPerBar273K = 1.03E-23 (wavelengthM 8E-07, pressureBar 1, temperatureK 273) | approximate | about 20 % | electronic (instantaneous) n2 at 1 bar and 273 K near 800 nm; the original code cites the compilation of Lehmeier 1985 / Borzsonyi 2010 / Wahlstrand 2012; values differ by ~20 % between sources; not re-checked |
 | `ionization` | ionizationEv = 12.07; orbitalL = 1; zEff = 0.53 | approximate | ionisation potentials are tabulated constants; the effective charge and orbital l are model choices | ionisation potential: NIST Atomic Spectra Database (as cited by the original code); orbital l and zEff: standard ADK / PPT choices; the effective charge of the molecule is an empirical choice |
@@ -795,6 +800,7 @@ The to-do list for anyone with the papers: every quantity whose status is not `v
 | MgF2 | `ionization` | unverified | typical values; the original code did not record a source |
 | He | `n2Electronic` | approximate | electronic (instantaneous) n2 at 1 bar and 273 K near 800 nm; the original code cites the compilation of Lehmeier 1985 / Borzsonyi 2010 / Wahlstrand 2012; values differ by ~20 % between sources; not re-checked |
 | He | `ionization` | approximate | ionisation potential: NIST Atomic Spectra Database (as cited by the original code); orbital l and zEff: standard ADK / PPT choices |
+| Ne | `secondVirial` | approximate | experimental B2 of neon, reanalysed by Hellmann et al., arXiv:2601.21721, Table II: von Preetzmann and Span (100 to 283.15 K), McLinden (293.15 and 429.75 K), Evers et al. (348.15 K); natural cubic spline between the rows |
 | Ne | `n2Electronic` | approximate | electronic (instantaneous) n2 at 1 bar and 273 K near 800 nm; the original code cites the compilation of Lehmeier 1985 / Borzsonyi 2010 / Wahlstrand 2012; values differ by ~20 % between sources; not re-checked |
 | Ne | `ionization` | approximate | ionisation potential: NIST Atomic Spectra Database (as cited by the original code); orbital l and zEff: standard ADK / PPT choices |
 | Ar | `n2Electronic` | approximate | electronic (instantaneous) n2 at 1 bar and 273 K near 800 nm; the original code cites the compilation of Lehmeier 1985 / Borzsonyi 2010 / Wahlstrand 2012; values differ by ~20 % between sources; not re-checked |

@@ -115,12 +115,14 @@ namespace UltrafastEngine.Materials
 
         /// <summary>A gas at pressure and temperature: index (Borzsonyi fits, or dispersion formulas for O2, CO2, H2), electronic
         /// n2 scaled with density, and for molecules the rotational Raman response (docs/reference/gases.md).</summary>
-        public static Material Gas(string species, double pressureBar, double temperatureK)
+        public static Material Gas(string species, double pressureBar, double temperatureK, string densityModel = "ideal")
         {
             var g = GasData.Get(species);
             string sp = g?.Species ?? species;
+            bool virial = GasVirial.ParseModel(densityModel, "gas " + species);
             if (string.Equals(sp, "air", StringComparison.OrdinalIgnoreCase))
             {
+                if (virial) throw new ModelException("densityModel \"virial\" is not available for air (a mixture; no cross virial coefficients are tabulated; gases with data: " + string.Join(", ", GasVirial.Species) + "). Use \"densityModel\": \"ideal\" for air, or give N2 or O2 alone.");
                 var am = BuiltIn("Air");   // keeps its catalogue quantities (Used); only the state changes below
                 am.Index = new CiddorAirIndex(temperatureK - 273.15, pressureBar * 1e5, 0, 450);
                 double f = pressureBar / 1.01325 * 293.15 / temperatureK;
@@ -128,18 +130,24 @@ namespace UltrafastEngine.Materials
                 am.GasPressureBar = pressureBar; am.GasTemperatureK = temperatureK; am.Name = "Air" + (pressureBar != 1.01325 ? "@" + pressureBar.ToString("G4", System.Globalization.CultureInfo.InvariantCulture) + "bar" : "");
                 return am;
             }
+            // the real density is the ideal one at the equivalent pressure p n / n_ideal: every density-scaled quantity below uses it
+            string vWarn = null; double ratio = virial ? GasVirial.DensityRatio(sp, pressureBar, temperatureK, out vWarn) : 1.0;
+            double pEff = pressureBar * ratio;
             Models.IRefractiveIndex idx; double density;
-            if (GasFormulaIndex.Knows(sp)) { var gi = new GasFormulaIndex(sp, pressureBar, temperatureK); idx = gi; density = gi.DensityFactor; }
-            else { var gi = new GasIndex(sp, pressureBar, temperatureK); idx = gi; density = gi.DensityFactor; }
+            if (GasFormulaIndex.Knows(sp)) { var gi = new GasFormulaIndex(sp, pEff, temperatureK); idx = gi; density = gi.DensityFactor; }
+            else { var gi = new GasIndex(sp, pEff, temperatureK); idx = gi; density = gi.DensityFactor; }
             double n2 = GasN2PerBar.TryGetValue(sp, out var v) ? v * density : 0.0;
-            var rot = g != null && g.Molecular ? RotationalRamanResponse.For(new[] { (sp, 1.0) }, pressureBar, temperatureK) : null;
+            var rot = g != null && g.Molecular ? RotationalRamanResponse.For(new[] { (sp, 1.0) }, pEff, temperatureK) : null;
             var mat = new Material
             {
                 Name = sp + (pressureBar != 1.0 ? "@" + pressureBar.ToString("G4", System.Globalization.CultureInfo.InvariantCulture) + "bar" : ""),
                 Index = idx, IsGas = true, N2 = n2, Rotational = rot, GasSpecies = sp, GasPressureBar = pressureBar, GasTemperatureK = temperatureK,
-                Notes = "electronic n2 scaled with density from " + (GasN2PerBar.TryGetValue(sp, out var b) ? b.ToString("G3", System.Globalization.CultureInfo.InvariantCulture) : "?") + " m^2/W at 1 bar, 273 K" + (rot != null ? "; plus rotational Raman (adiabatic n2 " + rot.AdiabaticN2.ToString("G3", System.Globalization.CultureInfo.InvariantCulture) + " m^2/W)" : "")
+                GasDensityRatio = ratio, GasDensityModel = virial ? "virial" : "ideal",
+                Notes = (virial ? "real-gas density from the second virial coefficient (B2 = " + GasVirial.B2Cm3PerMol(sp, temperatureK).ToString("G4", System.Globalization.CultureInfo.InvariantCulture) + " cm^3/mol; density " + ((ratio - 1) * 100).ToString("+0.00;-0.00", System.Globalization.CultureInfo.InvariantCulture) + " % from the ideal gas); " : "") + "electronic n2 scaled with density from " + (GasN2PerBar.TryGetValue(sp, out var b) ? b.ToString("G3", System.Globalization.CultureInfo.InvariantCulture) : "?") + " m^2/W at 1 bar, 273 K" + (rot != null ? "; plus rotational Raman (adiabatic n2 " + rot.AdiabaticN2.ToString("G3", System.Globalization.CultureInfo.InvariantCulture) + " m^2/W)" : "")
             };
+            if (vWarn != null) mat.Warnings.Add(vWarn);
             var ge = Catalogue.Find(sp, "gas");
+            if (ge != null && virial) mat.Used["secondVirial"] = ge.Q("secondVirial");
             if (ge != null) { mat.Used["index"] = ge.Q("index"); if (ge.Has("n2Electronic")) mat.Used["n2"] = ge.Q("n2Electronic"); UseRotation(mat, sp); }
             return mat;
         }
@@ -154,12 +162,19 @@ namespace UltrafastEngine.Materials
         ///   "gas": {"species":"Ar","pressureBar":2.0,"temperatureK":293} }
         /// </code>
         /// </summary>
+        /// <summary>The pressure of a "gas" block in bar: pressureBar, or pressurePa / 1e5 (giving both is an error).</summary>
+        public static double GasPressureBarOf(JsonObject gas, string origin)
+        {
+            if (gas.Has("pressurePa") && gas.Has("pressureBar")) throw new ModelException(origin + ": give the pressure as pressureBar or pressurePa, not both.");
+            return gas.Has("pressurePa") ? gas.GetDouble("pressurePa", 101325) / 1e5 : gas.GetDouble("pressureBar", 1.0);
+        }
+
         public static Material FromJson(string name, JsonObject o, ModelRegistry reg, Func<string, Material> lookup, ModelSource source, string origin)
         {
             Material m;
             var gas = o.GetObject("gas");
             if (gas != null)
-                m = Gas(gas.GetRequiredString("species", origin), gas.GetDouble("pressureBar", 1.0), gas.GetDouble("temperatureK", 293.15));
+                m = Gas(gas.GetRequiredString("species", origin), GasPressureBarOf(gas, origin), gas.GetDouble("temperatureK", 293.15), gas.GetString("densityModel", "ideal"));
             else if (o.Has("base"))
                 m = (lookup?.Invoke(o.GetString("base")) ?? BuiltIn(o.GetString("base"))).Clone();
             else if (IsBuiltIn(name) && !o.Has("index"))

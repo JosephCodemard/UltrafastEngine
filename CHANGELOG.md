@@ -2,6 +2,11 @@
 
 ## 1.0.0 (2026-12-04)
 
+**Real-gas density and shot-noise documentation**
+- Added: `densityModel` (`"ideal"` default, or `"virial"`) on a material's `gas` block, the `environment` and its regions: the density from p = n k T (1 + B2(T) n) with the second virial coefficient of the catalogue (He, Ne, Ar, N2, O2; sources and status in the catalogue), a warning above |B2 n| 0.05, an error naming the gases with data for the others. Python: `density_model=` on `environment`, `environment_region` and `gas`.
+- Documented: shot noise is off unless the pulse has `noise` (deterministic runs) and when to turn it on.
+- Tests: `GasVirialTests` (7), 2 Python tests.
+
 **Overriding anything: guide page and Python arguments**
 - Added: the reference page "Overriding anything" (forms, modes, signals, callbacks in Python / C# / C, layer rules, the plasma and population hooks, which levels and back-ends honour each, limits, provenance).
 - Added: `overrides` (layer rules) on the Python wrappers `response`, `field_map`, `n2_leff`, `penetration`, `emulate_measurement`, `monte_carlo`, `nonlinear_tmm`, `fdtd` and `nonlinear_compare` of the coatings plugin, and `arrival_s` on the last three.

@@ -187,6 +187,7 @@ The sections above describe the main flow. These tables name the remaining files
 | `Materials/MaterialLibrary.cs` | the built-in materials and the resolver for material definitions and overrides |
 | `Materials/IndexModels.cs` | helpers shared by the index models |
 | `Materials/RamanModels.cs` | the Raman response models (Lin and Agrawal fused silica, Blow-Wood, tables) |
+| `Materials/GasVirial.cs` | `GasVirial` | the selectable real-gas density (`densityModel: "virial"`): B2(T) from the catalogue `secondVirial` quantity (table spline or NIST correlation), the density ratio from p = n k T (1 + B2 n), the |B2 n| warning, errors listing the gases with data |
 | `Materials/Gases.cs` | the built-in gases, read from the catalogue |
 | `Materials/RefractiveIndexInfo.cs` | reader for the refractiveindex.info page format |
 | `Retrieval/Retrieval.cs`, `MultiTraceRetrieval.cs`, `PhaseRetrieval.cs` | the retrieval trace and its methods; retrieval of several traces that share unknown pulses; Gerchberg-Saxton wavefront retrieval |

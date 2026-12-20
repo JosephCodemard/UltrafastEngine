@@ -1,6 +1,6 @@
 {
   "title": "A voltage pulse over a three-layer capacitor stack",
-  "summary": "A 50 V pulse over three electro-optic layers at the top of a dielectric mirror changes their indices by up to 1.3e-3 to 2.8e-3 while the pulse reflects; the reflected pulse gains a phase of 8.90 mrad at its peak and its spectrum shifts by -2.73e10 rad/s, and the core's Level 1.5, the coatings plugin's quasi-static Level 2 and its Maxwell Level 3 agree to 0.5 %.",
+  "summary": "A 50 V pulse over three electro-optic layers at the top of a dielectric mirror changes their indices by up to 1.3e-3 to 2.8e-3 while the pulse reflects; the reflected pulse gains a phase of 8.91 mrad at its peak and its spectrum shifts by -2.74e10 rad/s, and the core's Level 1.5, the coatings plugin's quasi-static Level 2 and its Maxwell Level 3 agree to 0.5 %.",
   "group": "Nonlinear",
   "script": "capacitor_stack_voltage.py",
   "plugins": ["coatings"],
