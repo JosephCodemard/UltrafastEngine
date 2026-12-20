@@ -341,6 +341,32 @@ namespace UltrafastEngine.Tests
             for (int i = 0; i < n; i += 13) if (inst[i] > 0) Assert.Close(Expected(i, inst[i]), im[i], 1e-12, 0, "carrier-resolved, quasiStatic: added part divided by I_inst, sample " + i);
         }
 
+        [Test(Reference = "energy bookkeeping: an added constant rate makes electrons where there is no light; the field books Ip per electron only where I >= 1e-6 of the peak (there Ip rho_n W (1-W dt)^i = 2 k0 Im(dn) I), is finite in the wings, and a warning names the unbooked share", Tolerance = "1e-12 (booked part)")]
+        public void AddedConstantRate_InTheDark_BooksOnlyWhereTheFieldCanPay_AndWarns()
+        {
+            double wc = 1e9, rhoN = 2.5e25, ipk = 1e16, dt = 0.05e-15, w0 = W(800e-9), k0 = w0 / C, ip = IpArEv * Qe; int n = 400;
+            var t = new double[n]; var iav = new double[n];
+            for (int i = 0; i < n; i++) { t[i] = -10e-15 + i * dt; iav[i] = ipk * Math.Exp(-Math.Pow((t[i] - 3e-15) / 1.5e-15, 2) * 8); }   // narrow pulse: wings fall far below 1e-6 of the peak
+            var p = AddedToAdk(Rule("element:x", "add", wc, "channel", "Ar"));
+            var ctx = new ResponseContext { T = t, TLab = (double[])t.Clone(), Intensity = iav, InstantIntensity = iav, Omega0 = w0 };
+            var re = new double[n]; var im = new double[n];
+            p.EvaluateSplit(ctx, re, im, new double[n], new double[n]);
+            int paid = 0, unpaid = 0;
+            for (int i = 0; i < n; i++)
+            {
+                Assert.True(!double.IsNaN(im[i]) && !double.IsInfinity(im[i]), "finite at sample " + i);
+                if (iav[i] >= 1e-6 * ipk)
+                {
+                    paid++;
+                    double expected = wc * rhoN * Math.Pow(1 - wc * dt, i) * ip / (2 * k0 * iav[i]);
+                    Assert.Close(expected, im[i], 1e-12, 0, "booked where the field can pay, sample " + i);
+                }
+                else { unpaid++; Assert.Close(0, im[i], 0, 1e-300, "not booked in the dark, sample " + i); }
+            }
+            Assert.True(paid > 0 && unpaid > 0, "the pulse has both regions");
+            Assert.True(p.RunWarnings.Any(w => w.StartsWith("ionisation without light") && w.Contains("W(0) > 0")), "warning: " + string.Join(" | ", p.RunWarnings));
+        }
+
         // ------------------------------------------------------------------------------------- quasiStatic in carrier-resolved mode
 
         /// <summary>A 20 um argon cell (0.1 bar, no Kerr, no avalanche, no recombination, collision time 1e-3 s), 2 um, 30 fs, 3.2 mJ on 1e-7 m^2,

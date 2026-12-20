@@ -388,6 +388,11 @@ namespace UltrafastEngine.Physics
                 var pw = Populations.SelectMany(p => p.RunWarnings).ToList();
                 lock (_lock)
                 {
+                    if (_unpaidShare > 0)
+                        pw.Add(string.Format(CultureInfo.InvariantCulture,
+                            "ionisation without light: {0:P2} of the ionisation energy was made where the intensity is below {1:G1} of the peak (first at t = {2:G4} fs, I = {3:G3} W/m^2), where the field cannot pay for it, so it is not booked as absorption. "
+                            + "A user ionisation rate with W(0) > 0 (a constant, a flat table, an expression with a constant term) makes electrons in the dark: multiply it by an intensity factor (for example w*I/(I + I0)) if they should come from the field",
+                            _unpaidShare, UnpaidFloor, _unpaidT * 1e15, _unpaidI));
                     if (!(_avalancheExcess > 0)) return pw;
                     if (_excessAfterIndex)
                         return pw.Concat(new[] { string.Format(CultureInfo.InvariantCulture,
@@ -405,6 +410,17 @@ namespace UltrafastEngine.Physics
         }
 
         /// <summary>Records the largest avalanche excess of a History call (<see cref="RunWarnings"/>).</summary>
+        /// <summary>Intensity (relative to the peak of the pulse) below which the ionisation power is not booked as absorption: the field cannot pay for electrons born where there is no light.</summary>
+        internal const double UnpaidFloor = 1e-6;
+        /// <summary>The warning appears when more than this share of the ionisation energy was not booked.</summary>
+        internal const double UnpaidWarnFraction = 1e-6;
+        private double _unpaidShare, _unpaidT, _unpaidI;
+
+        internal void NoteUnpaid(double share, double t, double I)
+        {
+            lock (_lock) if (share > _unpaidShare) { _unpaidShare = share; _unpaidT = t; _unpaidI = I; }
+        }
+
         internal void NoteAvalancheExcess(double ratio, double t, double rho, double I, bool afterIndex = false)
         {
             lock (_lock) if (ratio > _avalancheExcess) { _avalancheExcess = ratio; _excessT = t; _excessRho = rho; _excessI = I; _excessAfterIndex = afterIndex; }
@@ -525,6 +541,13 @@ namespace UltrafastEngine.Physics
                 }
                 if (at >= 0) NoteAvalancheExcess(worst, ctx.T != null && at < ctx.T.Length ? ctx.T[at] : 0, rho[at], ctx.Intensity[at], true);
             }
+            // Where the field can pay: a user rate with W(0) > 0 makes electrons where there is no light, and loss / I grows without bound as I -> 0.
+            // The ionisation power is booked as absorption only where I >= UnpaidFloor x the peak intensity; below that the electrons are made but the
+            // field does not pay for them, and the energy that was not booked is reported (RunWarnings) so it is never silently lost.
+            double iPeak = 0, iInstPeak = 0;
+            for (int i = 0; i < n; i++) { iPeak = Math.Max(iPeak, ctx.Intensity[i]); if (ctx.InstantIntensity != null) iInstPeak = Math.Max(iInstPeak, ctx.InstantIntensity[i]); }
+            double floorI = UnpaidFloor * iPeak, floorInst = UnpaidFloor * iInstPeak, dtRun = n > 1 && ctx.T != null ? Math.Abs(ctx.T[1] - ctx.T[0]) : 0;
+            double paidJ = 0, unpaidJ = 0, unpaidT = 0, unpaidI = 0;
             for (int i = 0; i < n; i++)
             {
                 double I = ctx.Intensity[i];
@@ -536,10 +559,17 @@ namespace UltrafastEngine.Physics
                     if (bIm == null) dIm[i] += drude * rho[i] / wt;
                     // The avalanche takes its energy from the inverse-bremsstrahlung absorption already booked in the Drude
                     // imaginary part: aval * uMean / (I 2 k0) = sigma rho / (2 k0) = drude rho / wt. Adding it again would count it twice.
-                    if (I > 0) dnIm[i] += loss[i] / I / (2 * k0);
-                    if (lossStatic != null && lossStatic[i] > 0 && ctx.InstantIntensity[i] > 0) dnIm[i] += lossStatic[i] / ctx.InstantIntensity[i] / (2 * k0);
+                    if (I > 0 && I >= floorI) { dnIm[i] += loss[i] / I / (2 * k0); paidJ += loss[i] * dtRun; }
+                    else if (loss[i] > 0) { if (unpaidJ == 0) { unpaidT = ctx.T != null ? ctx.T[i] : 0; unpaidI = I; } unpaidJ += loss[i] * dtRun; }
+                    if (lossStatic != null && lossStatic[i] > 0)
+                    {
+                        double ii = ctx.InstantIntensity[i];
+                        if (ii > 0 && ii >= floorInst) { dnIm[i] += lossStatic[i] / ii / (2 * k0); paidJ += lossStatic[i] * dtRun; }
+                        else { unpaidJ += lossStatic[i] * dtRun; }
+                    }
                 }
             }
+            if (unpaidJ > UnpaidWarnFraction * (paidJ + unpaidJ)) NoteUnpaid(unpaidJ / (paidJ + unpaidJ), unpaidT, unpaidI);
         }
 
         /// <summary>The Drude index change Δn = dRe + i dIm of a density ρ at carrier ω and background index n: dRe = -ρ / (2 n ρ_c (1 + 1/(ωτ)²)), dIm = -dRe / (ωτ)
