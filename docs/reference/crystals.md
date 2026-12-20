@@ -371,6 +371,7 @@ Checked against the mismatched parametric gain G = 1 + (Γ/g)² sinh²(gL), g² 
 ## Limits
 
 * **An input's own second harmonic in non-collinear SHG.** Each beam also makes a collinear second harmonic in a real crystal, if the cut suits. The model has only the cross term, which is the background-free signal.
+* **Carrier-resolved χ(2).** Besides the `crystal` element, the carrier-resolved field model has a broadband χ(2) time response (`"kind": "chi2"`, with `periodM` for quasi-phase matching) that gives second-harmonic and difference-frequency generation and optical rectification from one real field ([Nonlinear](nonlinear.md#carrier-resolved-field-model)). It is scalar and has no birefringent phase matching. Only second-harmonic generation is compared with a reference; rectification, difference-frequency generation and the `periodM` branch have no analytic test yet.
 * **Angular spread of the sum at each frequency.** In 1-D the sum wave stays on the axis for every frequency. This matters for spectra a large fraction of the carrier wide at large angles.
 * **Depletion across the beam in 1-D.** Conversion is uniform across it. Use a spatial model near depletion.
 * **A tilt out of the tuning plane.** The angle is taken from the x tilts; a y tilt raises a warning. The x axis is taken to lie in the tuning plane.

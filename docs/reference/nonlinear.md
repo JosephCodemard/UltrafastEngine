@@ -18,6 +18,8 @@ The keys that matter; every key with its default is in the [option reference](op
 | run spec [`physics`](options.md#physics) | `nonlinear`, `selfSteepening`, `raman`, `fieldMode` (`auto`, `envelope`, `carrier`), `fieldHarmonic` (default 3), `polarization` (`jones`, `scalar`) |
 | run spec [`stepper`](options.md#stepper) | `method` (`adaptive`, `rk4ip`), `tolerance` (1e-6), `maxPhasePerStepRad` (0.01), `maxAreaChangePerStep` (0.05), `minStepM`, `maxStepM`, `maxSteps`, `steps` |
 
+Bulk elements have no `shockTimeS`: their self-steepening factor is 1 + Ω/ω0. Only fibres take a set shock time. There is no built-in n4, n6 or saturating Kerr kind; a higher-order Kerr term has to be written as a user `timeResponse` (`expression`).
+
 The delayed-response kinds and their parameters are under *Model kinds* in the option reference
 ([`silica`](options.md#delayedresponse-silica), [`linAgrawal`](options.md#delayedresponse-linagrawal),
 [`hollenbeck`](options.md#delayedresponse-hollenbeck), [`dampedOscillator`](options.md#delayedresponse-dampedoscillator),
