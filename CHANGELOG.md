@@ -2,6 +2,10 @@
 
 ## 1.0.0 (2026-12-04)
 
+**Time-dependent layer rules: two findings closed (no code change)**
+- Documented: a change present at the arrival keeps its carrier phase and group delay in the stored field, a static layer rule moves them into the frame; a coating with a `nonlinear` key plans a finer grid than one without.
+- Tests: `LayerRampReferenceTests` (2).
+
 **Populations in coating layers (Level 1.5) and presets**
 - Added: the override property `population` with a `layer` selector on a mirror at Level 1.5: one state vector per depth sample driven by the local intensity, index change through the first-order term of the time-dependent layers, energy booked as `population LABEL: absorbed` (emitted / stored / heat in the record).
 - Added: population presets `excitedState` and `trap` (equal to their written-out expressions); unverified self-trapped exciton trapping time of fused silica in the catalogue.

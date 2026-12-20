@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1471 tests** in 159 classes. **1131** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **43** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1473 tests** in 160 classes. **1133** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **43** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -97,6 +97,7 @@ Every C# test of the engine: **1471 tests** in 159 classes. **1131** of them che
 | [Kerr lens of the 1-D beam](#kerrlenstests) | `KerrLensTests` | 11 | 11 |
 | [Lasers: Haus master equation, absorbers, cavities, apertures, carrier-resolved χ(2)](#lasertests) | `LaserTests` | 12 | 7 |
 | [Overrides: coating layers (index, extinction, n2) in the transfer matrix](#layeroverridetests) | `LayerOverrideTests` | 9 | 5 |
+| [Overrides: time-dependent coating layers, ramps and the nonlinear key](#layerrampreferencetests) | `LayerRampReferenceTests` | 2 | 2 |
 | [Overrides: time-dependent coating layers in the coatings plugin's Levels 2 and 3](#layertimevaryinglevelstests) | `LayerTimeVaryingLevelsTests` | 7 | 7 |
 | [Overrides: time-dependent coating layers in reflection (first-order term)](#layertimevaryingtests) | `LayerTimeVaryingTests` | 14 | 12 |
 | [Lens sampling warning](#lenssamplingtests) | `LensSamplingTests` | 1 | 1 |
@@ -1712,6 +1713,15 @@ Overrides: coating layers (index, extinction, n2) in the transfer matrix.
 | `SharedMaterial_IsNeverChanged_AndThePerturbationReachesTheCacheFingerprint` | -- | -- |
 | `WrongLayer_IsAnError_ListingTheValidNames` | -- | -- |
 | `ZeroPerturbation_IsBitIdentical_AndBaseIsTheLayersDispersiveIndex` | Identity: a zero change and the transform "base" leave every value of the stack unchanged | bit for bit; 1e-15 on n |
+
+## LayerRampReferenceTests
+
+Overrides: time-dependent coating layers, ramps and the nonlinear key.
+
+| test | reference | tolerance |
+|---|---|---|
+| `ChangePresentAtTheArrival_DiffersFromTheStaticRule_ByTheFrameCarrierPhaseAndDelayOnly` | Transfer matrix (Abeles) r(n + dn) / r(n): the stored envelopes of the time-dependent rule and of the static rule differ by the carrier phase and the group delay of the change | magnitude 1e-9; phase 1e-3 of the change's phase |
+| `NonlinearKeyWithZeroN2_PlusATimeDependentRule_IsTheSameFieldOnTheSameGrid` | Identity: n2 = 0 adds nothing; on a fixed grid the coating with a nonlinear key and the coating without give the same field | 0 (bit for bit); planner: finer time step with the key |
 
 ## LayerTimeVaryingLevelsTests
 

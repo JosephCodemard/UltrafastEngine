@@ -282,6 +282,12 @@ and with many.
   are solved on the pulse's band (the spectrum above 1e-10 of its peak, widened): the sidebands of a faster change that
   fall outside it are dropped, and the run warns with their share when it exceeds 1e-3. Level 1.5 holds for a change on
   the scale of the pulse; Level 1 also needs a change slow against the stack's response time (its group delay).
+* **Carrier phase and delay of a change present at the arrival.** A change that is already there when the pulse arrives is
+  taken exactly, and its carrier phase and group delay stay in the stored field. The same value written as a static layer
+  rule moves them into the frame (the path ledger), so the stored envelopes of the two differ by an overall phase and
+  a delay (the true fields are equal; the magnitudes are). Compare the two through the frame, not envelope against envelope.
+* **Grid.** A coating with a `nonlinear` key is a nonlinear run for the grid planner (room for new frequencies), so it gets a
+  finer time step than the same coating without the key even when `n2` is 0. On the same grid the two give the same field.
 * **No `pass`.** A coating layer has no pass count: a layer rule that reads `pass` is an error. Use `t_lab` (the lab time
   of each reflection) or a signal of time to change a layer from one reflection to the next.
 * **Both polarisations.** A pulse with s and p components is accepted up to 5° of incidence (the s fields serve both);
