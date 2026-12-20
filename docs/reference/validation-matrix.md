@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1510 tests** in 165 classes. **1168** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **43** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1527 tests** in 169 classes. **1184** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **44** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -29,6 +29,7 @@ Every C# test of the engine: **1510 tests** in 165 classes. **1168** of them che
 | [Retrieval from the command line](#cliretrievetests) | `CliRetrieveTests` | 4 | 4 |
 | [Coatings plugin: substrate and calculators](#coatingcalculatortests) | `CoatingCalculatorTests` | 10 | 10 |
 | [Coatings: Level 1.5 free carriers against independent references](#coatingcarrierreferencetests) | `CoatingCarrierReferenceTests` | 11 | 11 |
+| [Overrides: plasma-coupled populations in coating layers (Level 1.5)](#coatingcoupledpopulationtests) | `CoatingCoupledPopulationTests` | 3 | 3 |
 | [Coatings plugin: design generators and tolerances (K6)](#coatingdesigntests) | `CoatingDesignTests` | 8 | 8 |
 | [Coatings: nonlinear faces and mirrors, follow-ups (critical angle, lossy stacks, mixed polarisation, energy and phase bookkeeping)](#coatingfacefollowuptests) | `CoatingFaceFollowUpTests` | 15 | 15 |
 | [Coatings: nonlinear coating of a face in transmission (faces.front / faces.back coating.nonlinear)](#coatingfacenonlineartests) | `CoatingFaceNonlinearTests` | 13 | 13 |
@@ -40,7 +41,7 @@ Every C# test of the engine: **1510 tests** in 165 classes. **1168** of them che
 | [Coatings: Level 1 nonlinear coating (K8a)](#coatingnonlineartests) | `CoatingNonlinearTests` | 7 | 7 |
 | [Fitting plugin: coating operators and hold](#coatingoperatortests) | `CoatingOperatorTests` | 11 | 11 |
 | [Overrides: populations in coating layers in the coatings plugin's Levels 2 and 3](#coatingpopulationlevelstests) | `CoatingPopulationLevelsTests` | 5 | 5 |
-| [Overrides: populations in coating layers (Level 1.5)](#coatingpopulationtests) | `CoatingPopulationTests` | 8 | 8 |
+| [Overrides: populations in coating layers (Level 1.5)](#coatingpopulationtests) | `CoatingPopulationTests` | 9 | 9 |
 | [Nonlinear coating on a carried transverse profile: the pointwise thin screen (Kerr lens, radial B, radial carriers)](#coatingscreentests) | `CoatingScreenTests` | 14 | 14 |
 | [Coatings: Level 1 on slow stacks (stack group delay against the pulse)](#coatingstacktimetests) | `CoatingStackTimeTests` | 5 | 5 |
 | [Coatings: Level 1 nonlinear coating with two polarisations (B1)](#coatingtwopolarisationtests) | `CoatingTwoPolarisationTests` | 12 | 12 |
@@ -50,17 +51,18 @@ Every C# test of the engine: **1510 tests** in 165 classes. **1168** of them che
 | [CPU FFTs and compute back-ends](#computetests) | `ComputeTests` | 5 | 1 |
 | [Core sweep: element keys that override the material's must be read from the element itself](#coresweeptests) | `CoreSweepTests` | 5 | 5 |
 | [Crystal chains and phase-matching limits: SHG to THG, length against bandwidth](#crystalchaintests) | `CrystalChainTests` | 16 | 16 |
+| [χ(2) crystals: spatial walk-off](#crystalwalkofftests) | `CrystalWalkOffTests` | 1 | 1 |
 | [Curved end faces in the tracked beam: surface power, Coddington astigmatism, cylindrical faces, errors](#curvedfacetests) | `CurvedFaceTests` | 22 | 22 |
 | [Delayed light: the tail ledger, ghosts, echoes, coating ripple, scatter, detectors](#delayedlighttests) | `DelayedLightTests` | 34 | 12 |
 | [Cameras, wavefront sensor, Wigner and space-time probes](#diagnosticstests) | `DiagnosticsTests` | 5 | 4 |
 | [Diffraction by apertures](#diffractiontests) | `DiffractionTests` | 8 | 6 |
-| [Fibres: Dudley, Genty and Coen (2006) supercontinuum example](#dudleytests) | `DudleyTests` | 5 | 5 |
+| [Fibres: Dudley, Genty and Coen (2006) supercontinuum example](#dudleytests) | `DudleyTests` | 6 | 6 |
 | [Environment setting: gas, pressure, humidity, regions](#environmenttests) | `EnvironmentTests` | 9 | 3 |
 | [Conic face sag and the conicConstant key](#facesagtests) | `FaceSagTests` | 7 | 7 |
 | [Curved faces and conic mirrors as sag phase screens on the transverse field; glass thickness profile for n2](#facescreentests) | `FaceScreenTests` | 9 | 9 |
 | [Element faces: coated and bare end faces of bulk pieces, crystals, gain media, amplifiers, lenses, waveplates, Faraday rotators, polarisers and plates](#facetests) | `FaceTests` | 16 | 16 |
 | [Element faces: tilted and Brewster faces, wedges, prism faces; amplifier faces in the reported phase and the time window](#facetilttests) | `FaceTiltTests` | 14 | 14 |
-| [Fibres: frequency-dependent effective area and shock time](#fibermodeareatests) | `FiberModeAreaTests` | 7 | 7 |
+| [Fibres: frequency-dependent effective area and shock time](#fibermodeareatests) | `FiberModeAreaTests` | 9 | 9 |
 | [Fibre rate-equation gain with forward and backward ASE](#fiberrateequationtests) | `FiberRateEquationTests` | 10 | 6 |
 | [Fibres: capillary tapers and gradient fill](#fibertapertests) | `FiberTaperTests` | 5 | 5 |
 | [Fibres: solitons, dispersion, loss and gain, Raman, noise and coherence](#fibertests) | `FiberTests` | 12 | 12 |
@@ -80,10 +82,11 @@ Every C# test of the engine: **1510 tests** in 165 classes. **1168** of them che
 | [Gain catalogue consistency (Fuchtbauer-Ladenburg)](#gaincatalogueconsistencytests) | `GainCatalogueConsistencyTests` | 2 | 2 |
 | [Gain media, pumping, thermal lens and position-dependent properties](#gaintests) | `GainTests` | 10 | 6 |
 | [Gases: rotational Raman, indices, the refractiveindex.info database](#gastests) | `GasTests` | 8 | 7 |
+| [Gases: vibrational Raman (H2, N2), density-dependent dephasing](#gasvibrationalramantests) | `GasVibrationalRamanTests` | 7 | 7 |
 | [Real-gas density from the second virial coefficient](#gasvirialtests) | `GasVirialTests` | 7 | 5 |
 | [Memory safety: GPU](#gpumemorytests) | `GpuMemoryTests` | 5 | 5 |
 | [GPU back-ends: rate-equation gain against the CPU](#gpurateequationtests) | `GpuRateEquationTests` | 6 | 6 |
-| [GPU back-ends (CUDA / OpenCL) against the CPU](#gputests) | `GpuTests` | 56 | 51 |
+| [GPU back-ends (CUDA / OpenCL) against the CPU](#gputests) | `GpuTests` | 57 | 52 |
 | [Transverse grid boundary check and adaptive widening](#gridboundarytests) | `GridBoundaryTests` | 3 | 3 |
 | [Grid, carrier and solver accuracy](#gridsolvertests) | `GridSolverTests` | 13 | 13 |
 | [Grid planner: B-integral estimate reuses the group delays](#groupdelayplanningtests) | `GroupDelayPlanningTests` | 3 | 1 |
@@ -115,6 +118,7 @@ Every C# test of the engine: **1510 tests** in 165 classes. **1168** of them che
 | [GPU back-ends: Metal (Apple GPUs, single precision)](#metaltests) | `MetalTests` | 10 | 10 |
 | [Overrides: model functions (one callback for index, attenuation, n2, field and Raman)](#modelfunctiontests) | `ModelFunctionTests` | 10 | 9 |
 | [Modelled instruments: IAC, FTS, FROG from elements; study node cache and array outputs](#modelledinstrumentstests) | `ModelledInstrumentsTests` | 4 | 3 |
+| [Fibres: modulation instability gain](#modulationinstabilitytests) | `ModulationInstabilityTests` | 1 | 1 |
 | [Modulator: pixelated phase and amplitude devices (SLM, DM surface), quantisation, fill factor, chromatic rules](#modulatortests) | `ModulatorTests` | 24 | 24 |
 | [Multi-trace FROG retrieval (double FROG)](#multitraceretrievaltests) | `MultiTraceRetrievalTests` | 2 | 2 |
 | [Nonlinear ellipse rotation and the vector Kerr / Raman tensor](#nertests) | `NerTests` | 10 | 10 |
@@ -563,6 +567,16 @@ Coatings: Level 1.5 free carriers against independent references.
 | `UniformThinLayer_DensityDrudeChangeAndPhotonBudget_MatchTheClosedForm` | closed form of a single layer (n = 2, 5 nm, on n = 1.45, s, normal incidence): the standing wave E(y) = D (e^{-i beta y} + r12 e^{i beta y}) with D and r from the Airy conditions at the top; the density of each depth from the core bulk PlasmaResponse (3-photon ionisation, a grid 64 times finer) at the local intensity (n / n0) \|E(y)\|^2 I(t); the Drude change of the reflection z = (i k0 / (2 n0 r)) int d eps(y) E(y)^2 dy, d eps = -rho / rho_c (first-order perturbation; for a uniform layer -omega_p^2 L E^2 / (2 c n0 r omega_c)); the absorbed energy = K hbar omega per carrier (photon budget) + the drift energy U_p = I_loc / (2 n c rho_c) of each electron born at rest | mean density 1e-4; z at 1.2 FWHM after the peak (the density complete) 0.5 %; absorbed energy 0.5 % (the drift part is 3 % of it) |
 | `WeakReflectionBins_AreCountedAndDropped` | bookkeeping of the bins where the stack does not reflect: with \|r\|^2 set to 1e-4 (below the 1e-3 threshold) on 16 bins inside the pulse's band (6 % of the first-order change), those bins are counted, their first-order change is dropped (the output there is the input) and the rest of the spectrum is unchanged | count exact; dropped bins: change 0; other bins: 1e-12 of the baseline change |
 
+## CoatingCoupledPopulationTests
+
+Overrides: plasma-coupled populations in coating layers (Level 1.5).
+
+| test | reference | tolerance |
+|---|---|---|
+| `CoupledIndex_ActsLikeTheDrudeTerm` | a coupled population is read out like the Drude term: with the frequency-independent Drude (frequencyResolved false, no collisions, no ionisation loss) a coupled state with dn = -rho / (2 n0 rho_c) adds the Drude change a second time, so the first-order change of the reflected field with the population is twice the change without it | 1e-9 of the largest change (the same arithmetic) |
+| `TrapInTheLayers_EqualsTheBulkAtTheSameIntensity` | the trap preset in the coating's carrier layers equals the bulk plasma with the same preset at the same local intensity of every depth (the peak density of the layer over all depths), and the bulk element's own state history: the same core call | 1e-9 relative on the peak density |
+| `Trap_EqualsItsClosedForm_InTheLayers` | closed form of the trap: with no release, no saturation and negligible depletion d rho / dt = S(t) - rho / tau_trap, S(t) = N_n W(I_j(t)); solved exactly for S linear between the samples at every depth; the layer's peak density (the mean of the values before and after each step) against it; tau_trap = 1 s leaves the density of the free carriers | 1e-3 relative (the time discretisation of the intensity at 1 fs steps of a 120 fs pulse; depletion 5e-6); tau_trap = 1 s: 1e-6 |
+
 ## CoatingDesignTests
 
 Coatings plugin: design generators and tolerances (K6).
@@ -742,13 +756,14 @@ Overrides: populations in coating layers (Level 1.5).
 
 | test | reference | tolerance |
 |---|---|---|
+| `CoupledTrap_RunsInTheCarrierLayers` | a plasma-coupled population (trap) in the carrier layers of a mirror runs at Level 1.5: the trap lowers the free-carrier density and reports its states; it is refused at Level 1 | density with the trap < 0.7 x without (tau_trap = 5 fs, tMax unlimited: the density follows tau_trap x the source) |
 | `ExcitedStatePreset_K2_EqualsTheTwoPhotonCarrierDensity` | K = 2 excited-state density of the preset = the K = 2 photo-ionisation density of the carrier model (sigma_2 = beta_2 / (2 hbar omega0), no depletion, RK4) | 1e-12 relative |
 | `Ledger_Closes_WithAnAbsorbingAndAGainPopulation` | energy conservation with one absorbing and one gain population in the same layer: the shares are signed (the gain one keeps its negative share), they add up to the net absorbed energy, and input - output = the booked losses | 1e-9 of the input energy (ledger); 1e-12 relative (shares) |
 | `Ledger_Closes_WithPopulationEntries` | energy conservation: input - output = the booked losses, with the population entries (absorbed = emitted + stored + heat) | 1e-9 of the input energy |
 | `OneThread_EqualsAllThreads` | identity: 1 thread = all threads | 0 |
 | `Population_EqualsTheSameDnWrittenAsALayerRule` | a state held at X0 (rate 0) with dn = a X0, and one decaying as X0 exp(-(t - ts)/tau) with dn = a X: the same dn(t) as a time-dependent layer rule (first-order reflection formula) | 1e-9 of the peak field |
 | `Preset_EqualsItsWrittenOutExpressions` | preset = written-out expressions (excitedState with emission, ESA and a non-radiative channel): the same reflected field and ledger | 1e-12 of the peak field |
-| `Refusals_NameTheFix` | refusals: Level 1 names Level 1.5; a transmission face; plasma-coupled states in a layer | exact |
+| `Refusals_NameTheFix` | refusals: Level 1 names Level 1.5; a plasma-coupled population without carriers names the carriers | exact |
 | `ZeroPopulation_IsTheStaticMirror_BitForBit` | identity: a population that never leaves zero (no source, X0 = 0) is the plain mirror bit for bit | 0 |
 
 ## CoatingScreenTests
@@ -915,6 +930,14 @@ Crystal chains and phase-matching limits: SHG to THG, length against bandwidth.
 | `ShgThenSfg_MainAndFedBeamsCanSwap` | the crystal does not care which beam is called main | 1e-3 |
 | `YTiltOnAnArm_Warns` | a y tilt is not in the crystal's plane: it must say so | exact |
 
+## CrystalWalkOffTests
+
+χ(2) crystals: spatial walk-off.
+
+| test | reference | tolerance |
+|---|---|---|
+| `ExtraordinarySecondHarmonic_WalksOffByHalfLTanRho` | Boyd, Nonlinear Optics, sect. 2.3: tan(rho) = (1/2) n_e(theta)^2 (1/n_e^2 - 1/n_o^2) sin(2 theta); centroid of the generated beam (L / 2) tan(rho) | 1 % (centroid displacement) |
+
 ## CurvedFaceTests
 
 Curved end faces in the tracked beam: surface power, Coddington astigmatism, cylindrical faces, errors.
@@ -1023,6 +1046,7 @@ Fibres: Dudley, Genty and Coen (2006) supercontinuum example.
 | `FissionLength_OfTheN3Soliton_IsWhereTheBandwidthPeaks` | Dudley, Genty & Coen, Rev. Mod. Phys. 78, 1135 (2006), Fig. 7: onset of fission near L_D / N = 2.3 cm for N = 3; Dianov et al. 1986 optimum compression distance | 5 % (no Raman vs analytic optimum), 30 % (with Raman vs L_D / N) |
 | `Lengths_AndSolitonOrder_AgreeWithThePublishedValues` | Dudley, Genty & Coen, Rev. Mod. Phys. 78, 1135 (2006), Sec. III.A: L_D = 6.8 cm, z_sol = 10.6 cm, N = 8.5 (formula 8.65 with gamma P0 = 1.1 /m) | 1 % (L_D, z_sol), 2 % (N: the paper rounds) |
 | `OutputSpectrum_CoversThePublishedOctave` | Dudley, Genty & Coen, Rev. Mod. Phys. 78, 1135 (2006), Sec. III.A: -20 dB octave 550-1100 nm | extent contains the published range; the engine's range is 500-1225 nm |
+| `ShockTerm_ConservesThePhotonNumberWeightedByTheShockFactor` | GNLSE with the first-order shock term i tau_shock d/dt: invariant sum \|A\|^2 / (1 + Omega tau_shock) of the Kerr nonlinearity (analytic: d/dz = 2 Re[i gamma sum A* \|A\|^2 A] = 0); dispersion conserves every \|A(Omega)\|^2 | 1e-4 (weighted photon number, no Raman), 5e-4 (with Raman); the 1 / omega photon number drifts by 0.5-1.5 % (no Raman) and 3-5 % (Raman), the difference of the two weights |
 
 ## EnvironmentTests
 
@@ -1121,12 +1145,14 @@ Fibres: frequency-dependent effective area and shock time.
 | test | reference | tolerance |
 |---|---|---|
 | `AreaTable_Errors_SayWhatIsWrong` | input validation | -- |
+| `CarrierResolvedField_ShocksAtTheEnvelopeShockDistance` | Anderson & Lisak, PRA 27, 1393 (1983): shock distance of the first-order envelope equation; carrier-resolved model agrees to the order of 1 / (omega0 T0) | 2 % (envelope centroid delay); carrier model: bracket 0.5-1.02 of the envelope delay and steepening only (phase-matched third harmonic) |
 | `ConstantAreaTable_AndShockTimeOneOverOmega0_EqualTheDefault` | identity: A_eff(w) = const and tau = 1/w0 are the default model | 1e-12, 1e-10 |
 | `DeviceSpec_RejectsTheAreaTable_AndCarriesTheShockTime` | device spec contract (plugins/gpu: factor 1 + OmegaOffset / OmegaCenter) | -- |
 | `DudleyBenchmark_WithItsPublishedShockTime_PutsTheDispersiveWaveAtTheResonance` | Dudley, Genty & Coen, Rev. Mod. Phys. 78, 1135 (2006), Fig. 3: N = 8.7, tau_shock = 0.56 fs; dispersive-wave phase matching | 1 % (N), 2 % (dispersive wave) |
 | `LinearAreaSlope_ShiftsTheSteepeningTime_ByOneThirdOfTheSlope` | first-order expansion of the Laegsgaard (2007) form: tau_eff = 1/w0 - (dlnA_eff/dw)/3 (derived in docs/reference/fibers.md) | 1 % |
 | `PhotonNumber_IsConserved_WithAStronglyVaryingEffectiveArea` | Laegsgaard, Opt. Express 15, 16110 (2007): photon-number-conserving pseudo-field form | 1e-6 |
 | `UserShockTime_DelaysThePeak_AndSteepensTheEdge_AsTheKinematicSolution` | Anderson & Lisak, PRA 27, 1393 (1983): Gaussian shock distance; kinematic self-steepening | 1 % (peak delay), 3 % (edge slope) |
+| `UserShockTime_UpToAndPastTheShockDistance` | Anderson & Lisak, PRA 27, 1393 (1983): Gaussian shock distance z_s = sqrt(e/2) T0 / (3 gamma P0 tau); method of characteristics for dP/dz + 3 gamma tau P dP/dt = 0 | 1e-4 (z_s formula against the numerical minimum); steepening and finite-field signatures at 1.0 and 1.5 z_s |
 
 ## FiberRateEquationTests
 
@@ -1399,6 +1425,20 @@ Gases: rotational Raman, indices, the refractiveindex.info database.
 | `RotationalRaman_RevivalActsOnAProbeAtTheRevival_AndTheWindowNeedsNoRoomForIt` | first-order alignment: the index change at the revival dn(t) = (R * I)(t), R the rigid-rotor kernel (quadrature of KernelAt); linear (zero-padded) convolution: the window does not need to hold the revival | probe phase 2 % of its swing; window independence 1e-6 relative |
 | `RotationalRaman_RevivalsAtTheRotationalPeriod` | rotational revival period 1 / (2 B c) | 5 % |
 
+## GasVibrationalRamanTests
+
+Gases: vibrational Raman (H2, N2), density-dependent dephasing.
+
+| test | reference | tolerance |
+|---|---|---|
+| `Dephasing_FollowsTheDensityAndTemperatureLaw` | Luna.jl / Lallemand-type law: linewidth FWHM = A / rho + B rho (rho in amagat), A scaling as sqrt(T); dephasing time 1 / (pi FWHM) | 1e-9 (the law); 1e-3 (sqrt T) |
+| `GridGuard_WarnsWhenTheGridCannotHoldTheShift_AndStaysQuietOtherwise` | Nyquist limit of the time grid: the grid must hold the Stokes shift (H2: 124.6 THz) around the carrier | message names the shift, the span and the fix |
+| `RotationalRaman_IsUnchanged_WhenTheVibrationalOptionIsOff` | regression: the default gas (rotational Raman only) is unchanged by the vibrational option being off; the option adds lines only when asked | -- |
+| `SteadyStateGain_FromTheEngineNonlinearTerm_EqualsTheAnalyticGain` | steady-state Raman gain g = 2 (omega_s / c) \|Im R~(Omega)\| in m/W for a pump and a weak Stokes wave (Boyd, Nonlinear Optics, 10.2; here from the same kernel the engine convolves) | 2 % |
+| `VectorRun_WithAVibrationalLine_IsRefused` | vibrational Raman is scalar: a two-polarisation run is refused with the fix in the message | -- |
+| `VibrationalLine_PeaksAtTheVibrationFrequency_WithFwhmOneOverPiT2` | a damped oscillator R(t) = W sin(Omega t) exp(-t/T2): Lorentzian line at Omega of FWHM 1/(pi T2) (Hz) | 1e-3 relative (peak position and FWHM); transform against numerical integration of the kernel 1e-3 |
+| `VibrationalResponse_IsPositiveAndNormalised` | static limit of the damped oscillator: integral R = W Omega / (Gamma^2 + Omega^2) > 0 (the adiabatic vibrational n2); Stokes gain positive | -- |
+
 ## GasVirialTests
 
 Real-gas density from the second virial coefficient.
@@ -1481,6 +1521,7 @@ GPU back-ends (CUDA / OpenCL) against the CPU.
 | `MixedPrecision_IsRefusedForHighDynamicRangeInstruments_AndIgnoredOnTheCpu` | -- | -- |
 | `MixedPrecision_SpmPlateMpcSolitonAndShg_MeetTheFp32Criteria` | acceptance of the FP32 study (docs/reference/speed.md): energy 1e-6, spectrum L1 1e-4 against double precision | 1e-6, 1e-4 |
 | `NonlinearTransformOperators_RunOnTheDevice` | the kerr + freeCarriers transform operators run as a thin core segment (Kerr, K-photon plasma with an effective Drude mass) on the device; the result equals the CPU run | 1e-9 |
+| `Plasma_ExponentialIntegrator_MatchesTheCpuInAllThreeKernels` | cross-check: the CPU exponential step (PlasmaRates.Exponential: exact avalanche / first-order loss, exact two-body recombination, density at the sample) against the three device plasma kernels (1-D envelope, spatial, chi(2) crystal) with ionization.integrator "exponential"; avalanche in fused silica / BBO, inverse bremsstrahlung in argon (the cases of PlasmaIntegratorTests, through whole runs) | 1e-9 on a double-precision device (same arithmetic as the CPU up to exp() rounding; the 1-D MPI-free cases take the rate from the ln W / ln I table, which adds the 1e-4 field / 1e-3 peak density of Plasma_IonisationDrudeAndAvalanche_MatchTheCpu); the exponential result must differ from the Euler one by more than 10x the tolerance, so the kernel branch is exercised |
 | `Plasma_IonisationDrudeAndAvalanche_MatchTheCpu` | cross-check: the CPU solver (PlasmaResponse.Run, DispersiveResponses.AddRate); the device takes the rate from a ln W / ln I table (PlasmaDeviceSpec) | 1e-12 with an exact table (MPI); 1e-4 field, 1e-3 peak density and B for PPT / Keldysh (table at channel kinks, step path) |
 | `PointwiseKerrScreen_UnderADeviceBackEnd_RunsOnTheCpu_WithANote` | definition: the pointwise thin screen of a kerr operator on an exact carried profile (S3.2) runs on the CPU under a device back-end, with a note that says so, and gives the CPU result bit for bit (no device needed: the note depends on the back-end asked for) | bit-identical |
 | `SinglePrecisionOnlyDevice_TakesSingleRunsOnly_OtherElementsAndRunsStayOnTheCpu` | G1, G7: a device without FP64 (the Apple GPU) is used only with compute.precision single, and only for elements whose kernels exist in single precision | -- |
@@ -1987,6 +2028,14 @@ Modelled instruments: IAC, FTS, FROG from elements; study node cache and array o
 | `Iac_FromElements_HasTheEightToOneRatio` | interferometric autocorrelation: peak to background 8:1 | 1 % |
 | `NodeCache_RerunsOnlyWhatFollowsTheChange_WithTheSameResult` | -- | -- |
 
+## ModulationInstabilityTests
+
+Fibres: modulation instability gain.
+
+| test | reference | tolerance |
+|---|---|---|
+| `SidebandGrowth_FollowsTheLinearisedGain` | Agrawal, Nonlinear Fiber Optics, sect. 5.1: g(Omega) = \|beta2 Omega\| sqrt(Omega_c^2 - Omega^2), Omega_c^2 = 4 gamma P0 / \|beta2\|; linearised solution with the input sidebands | 4 % (band sum), 5 % (peak frequency) |
+
 ## ModulatorTests
 
 Modulator: pixelated phase and amplitude devices (SLM, DM surface), quantisation, fill factor, chromatic rules.
@@ -2222,7 +2271,7 @@ Plasma integrators.
 |---|---|---|
 | `Exponential_Avalanche_IsExactAtALargeRateTimesStep` | avalanche d rho / dt = a rho at a flat intensity (a = sigma I / U): rho(t) = rho0 exp(a t), at a x step = 0.34 | 1e-9 exponential; forward Euler reaches (1 + a dt)^n / exp(a t), measured 0.62 at 10 steps |
 | `Exponential_InverseBremsstrahlung_HasNoHalfStepLagOnTheDefaultGrid` | inverse bremsstrahlung sigma int rho I dt per electron (Couairon & Mysyrowicz, Phys. Rep. 441, 47 (2007), eq. 15), integrated on a 0.01 fs Euler step | exponential 2 % on the default 2.5 fs grid; forward Euler 8 % low |
-| `Exponential_Parse_NamesTheIntegrator` | the exponential integrator takes the built-in rates only | exact refusal |
+| `Exponential_Parse_NamesTheIntegrator` | the exponential step is in the device plasma kernels (the euler step too); rk4 stays on the CPU | exact |
 | `Exponential_Recombination_FollowsTheClosedFormsAtACoarseStep` | first-order recombination rho0 exp(-t / tau); two-body rho0 / (1 + beta rho0 t) | 1e-6 at steps of tau (first order) and t1 / 4 (two-body) |
 
 ## PluginAuthoringTests

@@ -178,6 +178,8 @@ Four things to include when you compare B with k0 n2 I0 L_eff by hand:
 
 ### Raman models
 
+The gas Raman responses (rotational orientation and the vibrational Q-branch Stokes line, with density-dependent dephasing) are on the [Gases](gases.md#vibrational-raman-q-branch-stokes-line) page.
+
 The delayed response h_R(t) is a material property (`"raman"` in a material, or on a `bulk` / `fiber` element), with
 the Raman fraction fR:
 

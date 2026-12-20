@@ -26,6 +26,14 @@ namespace UltrafastEngine.Materials
         /// nuclear-spin weights of even / odd J, and the rotational coherence (dephasing) time at 1 bar, 293 K (s).</summary>
         public double RotB, RotD, AnisotropyA3, GEven, GOdd, T2At1Bar;
         public bool Molecular => RotB > 0;
+        /// <summary>Vibrational Q-branch data (catalogue quantity "vibration"): frequency (Hz), derivative of the mean polarisability volume with the
+        /// normal coordinate (m^2), reduced mass (u), the density-dependent linewidth FWHM = A / rho + B rho + C (A in Hz amagat, B in Hz / amagat, C in Hz;
+        /// rho in amagat; A is scaled with sqrt(T / reference) as the diffusion-limited, Dicke-narrowed term) or a constant dephasing time T2 (s, NaN when
+        /// the linewidth law is given).</summary>
+        public double VibFrequencyHz, VibAlphaDerivM2, VibReducedMassU, VibA, VibB, VibC, VibT2S = double.NaN, VibRefTemperatureK = 293.15;
+        public bool HasVibration => VibFrequencyHz > 0;
+        /// <summary>Optional density-dependent rotational linewidth law FWHM = A / rho + B rho (catalogue quantity "rotationalLinewidth").</summary>
+        public double RotLinewidthA, RotLinewidthB; public bool HasRotationalLinewidthLaw;
 
         /// <summary>The catalogue entry of the gas (its quantities carry the source and status of each number).</summary>
         public CatalogueEntry Entry;
@@ -46,6 +54,16 @@ namespace UltrafastEngine.Materials
                     g.GEven = rot.Number("nuclearSpinWeightEven"); g.GOdd = rot.Number("nuclearSpinWeightOdd");
                     g.T2At1Bar = e.Q("dephasing").Number("t2At1BarS");
                 }
+                var vib = e.TryQ("vibration");
+                if (vib != null)
+                {
+                    var j = vib.Json;
+                    g.VibFrequencyHz = vib.Number("vibrationalFrequencyHz"); g.VibAlphaDerivM2 = vib.Number("polarizabilityDerivativeM2"); g.VibReducedMassU = vib.Number("reducedMassU");
+                    g.VibA = j.GetDouble("linewidthAHzAmagat", 0); g.VibB = j.GetDouble("linewidthBHzPerAmagat", 0); g.VibC = j.GetDouble("linewidthCHz", 0);
+                    g.VibT2S = j.GetDouble("dephasingTimeS", double.NaN); g.VibRefTemperatureK = j.GetDouble("referenceTemperatureK", 293.15);
+                }
+                var rl = e.TryQ("rotationalLinewidth");
+                if (rl != null) { g.RotLinewidthA = rl.Json.GetDouble("linewidthAHzAmagat", 0); g.RotLinewidthB = rl.Json.GetDouble("linewidthBHzPerAmagat", 0); g.HasRotationalLinewidthLaw = true; }
                 t[e.Id] = g;
             }
             return t;
@@ -75,6 +93,12 @@ namespace UltrafastEngine.Materials
     /// <code>R(τ) = N Δα² χ(τ) / (4 n0² c ε0²)</code> and perpendicular light sees -1/2 of it. Its time integral is
     /// the adiabatic orientational n2 (for an isolated molecule 3/4 of the thermal-equilibrium value, approached at room
     /// temperature: ∫χ → 1 / (15 kT)). Mixtures add their kernels.
+    /// <para>The same class also hosts the vibrational Q-branch lines of a gas (<see cref="Vibrational"/>): an isotropic damped oscillator
+    /// Q'' + 2 Γ Q' + Ω² Q = α' ⟨E²⟩ / (2 μ), index change Δn = N α' Q / (2 n0 ε0), so
+    /// <code>R(τ) = N α'² / (4 n0² c ε0² μ Ω) sin(Ω τ) exp(-Γ τ),  α' = 4π ε0 dα/dQ</code>
+    /// (dα/dQ in m², the polarisability volume per unit length) and a line of FWHM Γ / π (Hz). Its steady-state Raman gain at the Stokes shift is
+    /// g = (ω_s / c) N α'² / (4 n0² c ε0² μ Ω Γ) (intensity, m/W). It adds the same way to every path that already convolves the rotational kernel
+    /// (envelope, spatial, device kernels) and is scalar: a two-polarisation run with it is refused.</para>
     /// </summary>
     public sealed class RotationalRamanResponse : IAnisotropicResponse, Physics.IPaddedKernelResponse
     {
@@ -89,9 +113,89 @@ namespace UltrafastEngine.Materials
         public IReadOnlyList<(double Omega, double Weight, double Gamma)> Lines => _lines;
 
         private RotationalRamanResponse(string d) { _d = d; }
+        private int _vibCount;
+        /// <summary>Number of vibrational Q-branch lines (they follow the rotational lines in <see cref="Lines"/>).</summary>
+        public int VibrationalLineCount => _vibCount;
+        /// <summary>The largest vibrational angular frequency (rad/s), 0 without vibrational lines: the Stokes shift the grid must span.</summary>
+        public double VibrationalOmegaRadPerS => _vibCount == 0 ? 0 : _lines.Skip(_lines.Count - _vibCount).Max(l => l.Omega);
+
+        /// <summary>The Raman response behind a (possibly scaled) anisotropic response, or null.</summary>
+        public static RotationalRamanResponse Unwrap(IAnisotropicResponse r)
+        {
+            while (r is ScaledAnisotropicResponse s) r = s.Inner;
+            return r as RotationalRamanResponse;
+        }
+
+        /// <summary>Number density of one amagat (m^-3): 101325 Pa at 273.15 K.</summary>
+        public const double AmagatPerM3 = 2.6867774e25;
+
+        /// <summary>Linewidth FWHM (Hz) of the density-dependent law A_eff / rho + B rho + C, rho in amagat, A_eff = A sqrt(T / Tref): the first
+        /// term is the diffusion-limited (Dicke-narrowed Doppler) width, the second the collisional width. The dephasing time (the decay time
+        /// of the oscillation amplitude) is 1 / (pi FWHM).</summary>
+        public static double LinewidthHz(double aHzAmagat, double bHzPerAmagat, double cHz, double densityAmagat, double temperatureK, double referenceTemperatureK)
+        {
+            if (!(densityAmagat > 0)) return double.PositiveInfinity;
+            return aHzAmagat * Math.Sqrt(temperatureK / referenceTemperatureK) / densityAmagat + bHzPerAmagat * densityAmagat + cHz;
+        }
+
+        /// <summary>One damped-oscillator Q-branch line of N molecules per m^3: dAlphaDQM2 in m^2, reducedMassKg in kg, t2S the decay time of the amplitude.</summary>
+        public static RotationalRamanResponse FromVibration(double numberDensityPerM3, double omegaRadPerS, double dAlphaDQM2, double reducedMassKg, double t2S, double n0 = 1.0, string label = null)
+        {
+            if (!(numberDensityPerM3 > 0) || !(omegaRadPerS > 0) || !(reducedMassKg > 0) || !(t2S > 0)) throw new ArgumentException("a vibrational Raman line needs positive number density, frequency, reduced mass and dephasing time");
+            double ap = 4 * Math.PI * Eps0 * dAlphaDQM2;
+            double w = numberDensityPerM3 * ap * ap / (4 * n0 * n0 * 2.99792458e8 * Eps0 * Eps0 * reducedMassKg * omegaRadPerS);
+            var r = new RotationalRamanResponse(string.Format(CultureInfo.InvariantCulture, "vibrational Raman: {0} line at {1:G6} THz, T2 = {2:G3} ps", label ?? "Q-branch", omegaRadPerS / (2 * Math.PI) * 1e-12, t2S * 1e12));
+            r._lines.Add((omegaRadPerS, w, 1 / t2S)); r._vibCount = 1;
+            return r;
+        }
+
+        /// <summary>Steady-state intensity Raman gain (m/W) of a Stokes wave at angular frequency stokesOmega for the pump of this response's line number
+        /// <paramref name="line"/> (exact for the single damped oscillator, counter-rotating term included): g = 2 (ω_s / c) |Im R~(Ω)|,
+        /// R~(Δ) = ∫ R e^{-iΔτ} dτ.</summary>
+        public double SteadyStateGainMPerW(int line, double stokesOmegaRadPerS)
+        {
+            var (om, w, g) = _lines[line];
+            // R~(Δ = Ω) = W / (2i) [1 / Γ - 1 / (Γ + 2 i Ω)]
+            var rt = w / (2 * Complex.ImaginaryOne) * (1 / new Complex(g, 0) - 1 / new Complex(g, 2 * om));
+            return 2 * stokesOmegaRadPerS / 2.99792458e8 * Math.Abs(rt.Imaginary);
+        }
+
+        /// <summary>Vibrational Q-branch response of a gas (or mixture) at pressure / temperature: the catalogue's frequency, polarisability derivative
+        /// and reduced mass with the density-dependent linewidth law (or its constant T2); <paramref name="t2Override"/> replaces the dephasing time.
+        /// Each species uses its own partial density (self-broadening; foreign-gas broadening is not modelled). Null when no species has vibrational data.</summary>
+        public static RotationalRamanResponse Vibrational(IEnumerable<(string Species, double Fraction)> mixture, double pressureBar, double temperatureK, double n0 = 1.0, double t2Override = double.NaN)
+        {
+            const double Mu = 1.66053906660e-27;
+            RotationalRamanResponse res = null;
+            double ntot = pressureBar * 1e5 / (Kb * temperatureK);
+            foreach (var (sp, frac) in mixture)
+            {
+                var g = GasData.Get(sp);
+                if (g == null || !g.HasVibration || frac <= 0) continue;
+                double N = ntot * frac, rho = N / AmagatPerM3;
+                double t2 = !double.IsNaN(t2Override) ? t2Override
+                    : !double.IsNaN(g.VibT2S) ? g.VibT2S
+                    : 1 / (Math.PI * LinewidthHz(g.VibA, g.VibB, g.VibC, rho, temperatureK, g.VibRefTemperatureK));
+                var one = FromVibration(N, 2 * Math.PI * g.VibFrequencyHz, g.VibAlphaDerivM2, g.VibReducedMassU * Mu, t2, n0, sp + string.Format(CultureInfo.InvariantCulture, " x{0:G3} at {1:G4} bar, {2:G4} K", frac, pressureBar, temperatureK));
+                res = res == null ? one : Combine(res, one);
+            }
+            return res;
+        }
+
+        /// <summary>The sum of two responses (rotational lines of <paramref name="a"/> and <paramref name="b"/> first, vibrational lines last); null counts as empty.</summary>
+        public static RotationalRamanResponse Combine(RotationalRamanResponse a, RotationalRamanResponse b)
+        {
+            if (a == null) return b;
+            if (b == null) return a;
+            var r = new RotationalRamanResponse(a._d + "; " + b._d);
+            var rot = a._lines.Take(a._lines.Count - a._vibCount).Concat(b._lines.Take(b._lines.Count - b._vibCount));
+            var vib = a._lines.Skip(a._lines.Count - a._vibCount).Concat(b._lines.Skip(b._lines.Count - b._vibCount));
+            r._lines.AddRange(rot); r._lines.AddRange(vib); r._vibCount = a._vibCount + b._vibCount;
+            return r;
+        }
 
         /// <summary>Response of a gas (or mixture: species with mole fractions) at pressure / temperature.</summary>
-        public static RotationalRamanResponse For(IEnumerable<(string Species, double Fraction)> mixture, double pressureBar, double temperatureK, double n0 = 1.0, double t2Override = double.NaN)
+        public static RotationalRamanResponse For(IEnumerable<(string Species, double Fraction)> mixture, double pressureBar, double temperatureK, double n0 = 1.0, double t2Override = double.NaN, bool linewidthLaw = false)
         {
             var parts = new List<string>();
             var r = new RotationalRamanResponse(null);
@@ -103,7 +207,14 @@ namespace UltrafastEngine.Materials
                 double N = ntot * frac;
                 double da = 4 * Math.PI * Eps0 * g.AnisotropyA3 * 1e-30;
                 double pref = N * da * da / (4 * n0 * n0 * 2.99792458e8 * Eps0 * Eps0) * 4 / (15 * Hbar);
-                double t2 = double.IsNaN(t2Override) ? g.T2At1Bar / Math.Max(pressureBar, 1e-6) * Math.Sqrt(temperatureK / 293.15) : t2Override;
+                double t2;
+                if (!double.IsNaN(t2Override)) t2 = t2Override;
+                else if (linewidthLaw)
+                {
+                    if (!g.HasRotationalLinewidthLaw) throw new ArgumentException("dephasingModel \"linewidthLaw\": the catalogue has no rotational linewidth law for " + sp + " (it has one for " + string.Join(", ", GasData.Table.Values.Where(x => x.HasRotationalLinewidthLaw).Select(x => x.Species)) + "); give dephasingTimeS instead");
+                    t2 = 1 / (Math.PI * LinewidthHz(g.RotLinewidthA, g.RotLinewidthB, 0, N / AmagatPerM3, temperatureK, 293.15));
+                }
+                else t2 = g.T2At1Bar / Math.Max(pressureBar, 1e-6) * Math.Sqrt(temperatureK / 293.15);
                 double gam = 1 / t2;
                 // populations
                 Func<int, double> E = J => Hc * (g.RotB * J * (J + 1) - g.RotD * J * J * (J + 1) * (J + 1));

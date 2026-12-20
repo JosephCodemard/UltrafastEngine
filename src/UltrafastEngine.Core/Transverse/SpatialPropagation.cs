@@ -59,6 +59,8 @@ namespace UltrafastEngine.Transverse
         {
             if (!vector && medium != null && medium.IsActive && medium.HasCubicAnisotropy)
                 throw new InvalidOperationException("A cubic-anisotropic Kerr medium needs vector (x, y) propagation on the transverse grid: the orthogonal wave (XPW) would be lost.");
+            if (vector && Materials.RotationalRamanResponse.Unwrap(medium?.Rotational) is Materials.RotationalRamanResponse vibr && vibr.VibrationalLineCount > 0)
+                throw new InvalidOperationException("Element '" + elementId + "': the vibrational (Q-branch) Raman response of a gas is scalar: it is not defined for two polarisation components. Use a linearly polarised pulse (transverse.polarization \"scalar\") or switch it off (vibrationalRaman: false).");
             if (medium?.SpectralWeight != null)
                 throw new InvalidOperationException("a spectral weight of the nonlinear rate (a coating Kerr path) is defined for the 1-D envelope problem only, not on a transverse grid");
             Vector = vector;

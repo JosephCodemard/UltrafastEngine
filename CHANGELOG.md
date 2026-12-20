@@ -2,6 +2,12 @@
 
 ## 1.0.0 (2026-12-04)
 
+**Vibrational Raman of gases and density-dependent dephasing**
+- Added: `vibrationalRaman` on a gas material (off by default): the Q-branch Stokes line of H2 and N2 from the catalogue, or any molecule from an explicit frequency, polarisability derivative, reduced mass and dephasing; it rides in the rotational Raman convolution (1-D, spatial, device, carrier-resolved). Normalised so the steady-state gain is g = 2 (omega_s / c) |Im R(Omega)|.
+- Added: the density law FWHM = A / rho + B rho (+ C), A scaled with sqrt(T), for the vibrational lines and, opt-in, the rotational ones (`rotationalRaman.dephasingModel: "linewidthLaw"`); catalogue quantities `vibration` and `rotationalLinewidth` for H2 and N2 (secondary source, unverified).
+- Added: a grid that cannot hold the Stokes shift warns (error under `grid.strict`); a vector run with the scalar vibrational line is refused.
+- Tests: `GasVibrationalRamanTests` (7).
+
 **Exponential plasma integrator on the device**
 - Added: `ionization.integrator` `"exponential"` in the three device plasma kernels (1-D envelope, spatial, chi(2) crystal): exact avalanche and first-order loss per step, exact two-body recombination, density at the sample. Euler stays the default and is unchanged bit for bit; `rk4` stays on the CPU with a note.
 - Documented: verified against the CPU on PoCL in double precision (1e-9; 1e-4 / 1e-3 for the PPT table); not run on CUDA hardware or Metal.

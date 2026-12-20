@@ -164,6 +164,47 @@ build.environment_region(elements=[...], gas=...)])`.
 
 Gases can ionise: see [Ionisation and plasma](ionization.md).
 
+### Vibrational Raman (Q-branch Stokes line)
+
+Molecular gases also scatter on the molecular vibration: a narrow, strong line far from the pump (H2 124.6 THz, N2 69.9 THz).
+It is off by default (`"vibrationalRaman": true` in the material, or an object with `species`, `pressureBar`, `temperatureK`,
+`dephasingTimeS`). The line is a damped oscillator, added to the rotational lines in the same convolution (so it works in 1-D, on spatial
+grids and in carrier-resolved mode, and through the same padded-kernel path on the device (the device path was not run with a vibrational line):
+
+R(τ) = N α'² / (4 n₀² c ε₀² μ Ω) sin(Ωτ) e^{−τ/T2},  α' = 4π ε₀ ∂α/∂Q,
+
+with N the number density of the species, Ω the vibration frequency, μ the reduced mass, ∂α/∂Q the polarisability derivative (in m², as
+tabulated) and T2 the dephasing time. The response is the same one the rotational lines use: a positive index change that follows the
+intensity (the sign is that of the static limit ∫R dτ = W Ω / (Γ² + Ω²) > 0, which is the adiabatic vibrational n2), and a Stokes wave at ω_p − Ω
+sees the steady-state intensity gain g = 2 (ω_s / c) |Im R~(Ω)| ≈ (ω_s / c) N α'² / (4 n₀² c ε₀² μ Ω Γ) in m/W, with Γ = 1/T2 and R~(Δ) = ∫ R e^{−iΔτ} dτ.
+The line peaks at Ω and its FWHM is 1/(π T2) Hz.
+
+**Dephasing.** The linewidth (FWHM, Hz) follows the density law
+
+Δν = A_eff / ρ + B ρ + C,  A_eff = A √(T / 293.15 K),
+
+with ρ the density of the species in amagat (2.6867774e25 m⁻³): the first term is the diffusion (Dicke-narrowed) width, the second the collisional width,
+the dephasing time is T2 = 1 / (π Δν). The √T scaling of the diffusion term is a kinetic-theory assumption of this engine (the sources give the law at one
+temperature); the collisional term is not scaled with T. N2 uses a constant T2. `dephasingTimeS` replaces the law. In a mixture each species
+uses its own partial density (self-broadening only; foreign-gas broadening is not modelled). For the rotational lines the same law is opt-in
+(`"rotationalRaman": {"dephasingModel": "linewidthLaw"}`), with the default still the single T2 scaled with 1/p and √T above.
+
+| gas | Ω/2π (THz) | ∂α/∂Q (m²) | μ (u) | linewidth | source |
+|---|---|---|---|---|---|
+| H2 | 124.5669 | 1.3e-20 | 0.50392 | A = 309 MHz amagat, B = 52.2 MHz/amagat | Luna.jl `PhysData.jl` / `Raman.jl` (secondary; its references: Phys. Rev. A **92**, 063828 (2015) for ∂α/∂Q, Phys. Rev. A **33**, 3113 (1986) for the linewidth) |
+| N2 | 69.8516 | 1.75e-20 | 7.00335 | T2 = 6 ps | Luna.jl (secondary; Appl. Spectrosc. **23**, 211 (1969), J. Phys. Chem. **91**, 41 (1987)) |
+
+H2 rotational lines with the law: B = 114 MHz/amagat, A = 6.15 MHz amagat; N2: B = 3.3 GHz/amagat (Luna.jl, Phys. Rev. A **34**, 1944 (1986)).
+All of these are marked *unverified* (±30 %) in the [material catalogue](materials-catalogue.md): they were taken from the secondary source, the
+primary papers were not re-read. D2, CH4 and O2 are not in the catalogue (D2 and CH4 have no gas entry; O2 has no dephasing source). Any molecule
+works with an explicit line: `{"vibrationalFrequencyHz": ..., "polarizabilityDerivativeM2": ..., "reducedMassU": ..., "dephasingTimeS": ...}` (or
+`linewidthAHzAmagat`, `linewidthBHzPerAmagat`, `linewidthCHz`), with `species`, `pressureBar` and `temperatureK` as above.
+
+**Grid.** The grid has to hold the Stokes shift: its half-span π/Δt must exceed it (H2: 125 THz needs Δt below 4 fs). The planner raises the
+minimum frequency span for such a gas; if the grid is fixed or limited by `grid.maxN` and still too small, the run warns with the shift, the span and the
+fix (an error under `grid.strict`). **Polarisation.** The line is scalar: a two-polarisation (vector) run with it is refused with a message
+naming the fix. Because it is a damped oscillator with T2 of ns at low pressure, it needs no grid memory window.
+
 ### refractiveindex.info pages
 
 Any gas page of the refractiveindex.info database works as an index (formula 6 pages are scaled to your pressure and
@@ -190,6 +231,9 @@ temperature from the page's SPECS): see [Materials](materials.md#refractiveindex
   the dew point against the vapour pressures of water (1228 Pa at 10 °C, 2339 Pa at 20 °C), 0.5 %; mixtures; an argon cell by region and by
   `zRangeM`; **water free-induction decay proportional to the water column** (equal columns give equal tails, 1e-3; a doubled column
   gives four times the tail power, 3 %; the dew point path equals the RH path);
+* `GasVibrationalRamanTests`: the H2 line peaks at Ω_v with FWHM 1/(π T2), 1e-3, and the closed-form transform equals the numerical integral of the kernel,
+  1e-3; the kernel integral and the sign; the steady-state gain of a pump and a weak Stokes wave from the engine's nonlinear term equals the analytic g,
+  2 %; the dephasing law in density and √T, 1e-9 / 1e-3; the grid guard; the vector refusal; rotational Raman unchanged with the option off;
 * published refractivities of the gases, 2 % (`Gases_IndicesOfNewSpecies`); refractiveindex.info formulas and tables
   (`RefractiveIndexInfo_*`).
 
@@ -197,6 +241,8 @@ temperature from the page's SPECS): see [Materials](materials.md#refractiveindex
 
 * The rotational response is first order in the field (no saturation of the alignment, no rotational heating), with one
   dephasing time per species.
+* The vibrational line is scalar, has no temperature data of its own (the √T of the diffusion term is an assumption), uses self-broadening only and its
+  catalogue values come from a secondary source (±30 %); the gain was checked against the analytic formula, not against a measured gain.
 * The electronic n2 values are good to 10-30 % (CO2 ±50 %, H2 ±30 %).
 * Environment: `environment.air` keys (and its `kind`) are the base of the state once any state key is given, but a gap's own `air` `kind` is not used there; `zRangeM` and the reported water column use the `lengthM` written in the file (not sweeps or overrides); the gas is uniform in an element (split an element to change gas inside it); water vapour does not dilute the dry-air n2
   and Raman (about 2 % at 20 °C and full humidity); the hitran lines exist for air only; a mixture's ionisation uses all its species at

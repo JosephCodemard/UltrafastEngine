@@ -132,6 +132,7 @@ namespace UltrafastEngine.Physics
     public sealed class ScaledAnisotropicResponse : IAnisotropicResponse, IPaddedKernelResponse
     {
         private readonly IAnisotropicResponse _inner; private readonly double _scale;
+        public IAnisotropicResponse Inner => _inner;
         public ScaledAnisotropicResponse(IAnisotropicResponse inner, double scale) { _inner = inner; _scale = scale; }
         public string Description => _inner.Description + string.Format(System.Globalization.CultureInfo.InvariantCulture, " x {0:G5}", _scale);
         public double[] Convolve(double[] x, double dt) { var y = _inner.Convolve(x, dt); for (int i = 0; i < y.Length; i++) y[i] *= _scale; return y; }
@@ -259,6 +260,8 @@ namespace UltrafastEngine.Physics
             double[] phX, double[] ampX, double[] phY, double[] ampY, bool scalar, double tArrivalAtStart, double elementCarrierGroupDelay, string elementId)
         {
             if (scalar && medium.HasCubicAnisotropy) throw new InvalidOperationException("A cubic-anisotropic Kerr medium needs vector (x, y) propagation: the orthogonal wave (XPW) would be lost.");
+            if (!scalar && Materials.RotationalRamanResponse.Unwrap(medium.Rotational) is Materials.RotationalRamanResponse vr && vr.VibrationalLineCount > 0)
+                throw new InvalidOperationException("Element '" + elementId + "': the vibrational (Q-branch) Raman response of a gas is scalar: it is not defined for two polarisation components. Use a linearly polarised pulse (polarization linear, transverse.polarization \"scalar\") or switch it off (vibrationalRaman: false).");
             _g = grid; _m = medium; _beam = beam; LengthM = lengthM; _scalar = scalar; _id = elementId;
             _tArrival0 = tArrivalAtStart; _tauElement = elementCarrierGroupDelay;
             _k0 = grid.ReportOmega / PhysicalConstants.SpeedOfLightMPerS;   // the requested carrier: the pulse is built there, not at the snapped lattice centre

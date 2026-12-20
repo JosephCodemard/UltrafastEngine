@@ -71,6 +71,30 @@
         "pressureBar": 1.0,
         "temperatureK": 293.15
       }
+    },
+    "rotationalLinewidth": {
+      "linewidthBHzPerAmagat": 3.3e9,
+      "linewidthAHzAmagat": 0.0,
+      "source": "rotational Raman linewidth law FWHM = A / rho + B rho (rho in amagat, Hz) as compiled in Luna.jl (src/PhysData.jl, raman_parameters, Brr and Arr, citing Phys. Rev. A 34, 1944 (1986); B is for J = 8, its J dependence is ignored there); read from the Luna source, the primary paper was not re-read; the law is used only when a material asks for dephasingModel \"linewidthLaw\" (the default is the single T2 above)",
+      "status": "unverified",
+      "relativeUncertainty": 0.3,
+      "conditions": {
+        "temperatureK": 293.15
+      }
+    },
+    "vibration": {
+      "vibrationalFrequencyHz": 69.8516e12,
+      "polarizabilityDerivativeM2": 1.75e-20,
+      "reducedMassU": 7.00335,
+      "dephasingTimeS": 6e-12,
+      "referenceTemperatureK": 293.15,
+      "source": "Q-branch of N2 (v = 0 -> 1) as compiled in Luna.jl (src/PhysData.jl, raman_parameters): 2330 cm^-1 (J. Raman Spectrosc. 2, 133 (1974)), d alpha / dQ = 1.75e-20 m^2 (Appl. Spectrosc. 23, 211 (1969)), reduced mass m_N / 2 (m_N = 14.0067 u), T2 = 6 ps (J. Phys. Chem. 91, 41 (1987); G. V. Mikhailov, Sov. Phys. JETP 36 (1959), who finds the pressure dependence extremely weak up to 120 bar), a constant independent of density (FWHM 1.8 cm^-1, the unresolved rotational structure); read from the Luna source, the primary papers were not re-read",
+      "status": "unverified",
+      "relativeUncertainty": 0.3,
+      "uncertainty": "secondary compilation; the dephasing time is a constant of the source, with no temperature dependence",
+      "conditions": {
+        "temperatureK": 293.15
+      }
     }
   }
 }

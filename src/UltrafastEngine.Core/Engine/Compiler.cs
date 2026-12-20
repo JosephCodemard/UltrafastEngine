@@ -1631,7 +1631,7 @@ namespace UltrafastEngine.Engine
             if (!kerrOverridden && med.KerrAnisotropy != 0) U("kerrAnisotropy", "kerrAnisotropy");
             if (!ramanOverridden && med.EffectiveRamanFraction > 0) { U("raman", "raman"); U("ramanFraction", "ramanFraction"); }
             if (med.Rotational != null && c.Run.Physics.Raman)
-                foreach (var key in m.Used.Keys.Where(k => k.StartsWith("rotation:", StringComparison.Ordinal) || k.StartsWith("dephasing:", StringComparison.Ordinal)).ToList()) U(key.Replace(':', '.'), key);
+                foreach (var key in m.Used.Keys.Where(k => k.StartsWith("rotation:", StringComparison.Ordinal) || k.StartsWith("dephasing:", StringComparison.Ordinal) || k.StartsWith("vibration:", StringComparison.Ordinal)).ToList()) U(key.Replace(':', '.'), key);
         }
 
         /// <summary>The ionisation data (band gap or ionisation potential, ...) come from the catalogue unless the ionization block gives them itself.</summary>
@@ -2546,6 +2546,14 @@ namespace UltrafastEngine.Engine
             return "unknown element type \"" + type + "\". Known types: " + string.Join(", ", ElementTypes.Concat(Plugins.PluginManager.ElementTypes)) + ".";
         }
 
+        /// <summary>The largest vibrational Raman shift (rad/s) of a gas in the element (0 without one): the grid must span it around the carrier.</summary>
+        internal static double VibrationalShiftRadPerS(CompiledElement x)
+        {
+            var med = x.Nonlinear?.Medium ?? (x.Active as Transverse.SpatialBulkElement)?.Medium;
+            var r = RotationalRamanResponse.Unwrap(med?.Rotational);
+            return r == null || !x.Enabled ? 0.0 : r.VibrationalOmegaRadPerS;
+        }
+
         /// <summary>Delay room (s) the window needs for the satellites of <paramref name="elements"/>: the largest delay at
         /// which the satellites of all elements together can reach <paramref name="threshold"/> relative intensity.
         /// The satellites of successive elements combine (a ghost of a ghost); satellites that land at the same delay
@@ -2702,7 +2710,11 @@ namespace UltrafastEngine.Engine
                 if (m > memoryS) { memoryS = m; memoryOwner = x.Id; }
             }
             if (memoryS > 5 * tl) c.Out.Notes.Add(string.Format(CultureInfo.InvariantCulture, "A delayed response in the system keeps the index changed for {0:G3} s after the pulse: the window is sized to hold it.", memoryS));
-            var plan = GridPlanner.Plan(p0, tau, margin, anyNl ? run.Grid.MinSpanFraction : 0.0, window0, run.Grid.ExplicitResolution ? run.Grid.N : n0, run.Grid.MaxN, run.Grid.Auto || run.Grid.ExtendForSatellites, run.Grid.ExplicitResolution, Results.PulseMetrics.Fwhm(g0.Time, Results.PulseMetrics.TransformLimitedPower(p0)) / run.Grid.MinPointsPerFwhm,
+            // the vibrational Raman line of a gas sits far from the pump (H2: 125 THz): the grid must span the Stokes (and anti-Stokes) shift
+            double vibShift = enabled.Select(x => VibrationalShiftRadPerS(x)).DefaultIfEmpty(0.0).Max();
+            double minSpan = anyNl ? run.Grid.MinSpanFraction : 0.0;
+            if (vibShift > 0) minSpan = Math.Max(minSpan, 1.25 * vibShift / c.Omega0);
+            var plan = GridPlanner.Plan(p0, tau, margin, minSpan, window0, run.Grid.ExplicitResolution ? run.Grid.N : n0, run.Grid.MaxN, run.Grid.Auto || run.Grid.ExtendForSatellites, run.Grid.ExplicitResolution, Results.PulseMetrics.Fwhm(g0.Time, Results.PulseMetrics.TransformLimitedPower(p0)) / run.Grid.MinPointsPerFwhm,
                 (run.Grid.TailEnabled ? 0.0 : SatelliteRoom(c.Out.Elements.Where(x => x.Enabled), run.Grid.SatelliteLevel, c.Out.Notes)) + run.Pulse.SatelliteHalfWindowS() + memoryS,
                 c.Out.Elements.Where(x => x.Enabled).Sum(x => Math.Abs(x.ProgrammedGddS2)));
             if (run.Grid.TailEnabled) c.Out.Notes.Add("grid.tail: ghosts, echoes and other satellites are carried on the long tail grid; the main window is sized for the pulse only.");
@@ -2719,6 +2731,19 @@ namespace UltrafastEngine.Engine
                     if (run.Grid.Strict) throw new JsonException("grid.strict: " + string.Join(" ", wraps));
                     c.Out.Warnings.AddRange(wraps);
                 }
+            }
+            if (vibShift > 0)
+            {
+                double dtP = plan.N > 0 ? plan.WindowS / plan.N : window0 / (run.Grid.ExplicitResolution ? run.Grid.N : n0);
+                double halfSpan = Math.PI / dtP;   // rad/s: the grid holds omega_0 +- halfSpan
+                if (halfSpan < 1.05 * vibShift)
+                {
+                    string msg = string.Format(CultureInfo.InvariantCulture, "A gas vibrational Raman line in the system shifts the Stokes wave by {0:G4} THz, but the grid holds only +-{1:G4} THz around the carrier (dt = {2:G4} fs). The Stokes wave would alias. Use a time step below {3:G4} fs (grid.n larger or grid.windowS smaller, or raise grid.maxN) or switch the line off (vibrationalRaman: false).",
+                        vibShift / (2 * Math.PI) * 1e-12, halfSpan / (2 * Math.PI) * 1e-12, dtP * 1e15, Math.PI / (1.05 * vibShift) * 1e15);
+                    if (run.Grid.Strict) throw new JsonException("grid.strict: " + msg);
+                    c.Out.Warnings.Add(msg);
+                }
+                else c.Out.Notes.Add(string.Format(CultureInfo.InvariantCulture, "Gas vibrational Raman line at {0:G4} THz: the grid spans +-{1:G4} THz around the carrier.", vibShift / (2 * Math.PI) * 1e-12, halfSpan / (2 * Math.PI) * 1e-12));
             }
             var grid = GridPlanner.Create(plan.N, plan.WindowS, c.Omega0, run.Grid.SnapCarrier, out double w0s);
             if (w0s != c.Omega0)

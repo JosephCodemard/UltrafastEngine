@@ -2369,7 +2369,8 @@ A material (docs/reference/materials.md).
 | `gain` | object |  |  | A user gain medium (docs/reference/gain.md) |
 | `densityKgPerM3` | number | kg/m^3 |  | Density (informational) |
 | `name` | string |  |  | Display name |
-| `rotationalRaman` | any |  | on for N2, O2, CO2, H2, air | Molecular gases: false, or {species, pressureBar, temperatureK, dephasingTimeS} |
+| `rotationalRaman` | any |  | on for N2, O2, CO2, H2, air | Molecular gases: false, or {species, pressureBar, temperatureK, dephasingTimeS, dephasingModel: scaled \| linewidthLaw} |
+| `vibrationalRaman` | any |  | off | Molecular gases: true, or {species, pressureBar, temperatureK, dephasingTimeS} (catalogue: H2, N2), or an explicit line {vibrationalFrequencyHz, polarizabilityDerivativeM2, reducedMassU, dephasingTimeS \| linewidthAHzAmagat, linewidthBHzPerAmagat, linewidthCHz}: the Q-branch Stokes line (scalar; the grid must span the shift) |
 
 ### `materialPath`
 

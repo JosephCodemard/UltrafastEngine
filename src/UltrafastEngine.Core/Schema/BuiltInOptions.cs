@@ -338,7 +338,8 @@ namespace UltrafastEngine.Schema
                 .Free("crystal", ParamType.Object, "A user chi(2) crystal (docs/reference/crystals.md#user-crystals)")
                 .Free("gain", ParamType.Object, "A user gain medium (docs/reference/gain.md)")
                 .Num("densityKgPerM3", "kg/m^3", "Density (informational)").Str("name", "Display name")
-                .P("rotationalRaman", ParamType.Any, "", "Molecular gases: false, or {species, pressureBar, temperatureK, dephasingTimeS}", "on for N2, O2, CO2, H2, air"));
+                .P("rotationalRaman", ParamType.Any, "", "Molecular gases: false, or {species, pressureBar, temperatureK, dephasingTimeS, dephasingModel: scaled | linewidthLaw}", "on for N2, O2, CO2, H2, air")
+                .P("vibrationalRaman", ParamType.Any, "", "Molecular gases: true, or {species, pressureBar, temperatureK, dephasingTimeS} (catalogue: H2, N2), or an explicit line {vibrationalFrequencyHz, polarizabilityDerivativeM2, reducedMassU, dephasingTimeS | linewidthAHzAmagat, linewidthBHzPerAmagat, linewidthCHz}: the Q-branch Stokes line (scalar; the grid must span the shift)", "off"));
             add(new ComponentSpec("lidt", "", "Laser-induced damage threshold.")
                 .Num("fluenceJPerCm2", "J/cm^2", "Threshold fluence", required: true)
                 .Num("pulseDurationS", "s", "Pulse duration the threshold was measured at")

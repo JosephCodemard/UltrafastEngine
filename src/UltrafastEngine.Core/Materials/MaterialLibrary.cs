@@ -169,6 +169,38 @@ namespace UltrafastEngine.Materials
             return gas.Has("pressurePa") ? gas.GetDouble("pressurePa", 101325) / 1e5 : gas.GetDouble("pressureBar", 1.0);
         }
 
+        /// <summary>The vibrational Q-branch response of a gas material: from the catalogue (species, pressureBar, temperatureK default to the material's own gas),
+        /// or from explicit {vibrationalFrequencyHz, polarizabilityDerivativeM2, reducedMassU, and dephasingTimeS or linewidthAHzAmagat / linewidthBHzPerAmagat /
+        /// linewidthCHz} at the material's gas density (any molecule; the number density is that of the species at the pressure and temperature).</summary>
+        private static RotationalRamanResponse BuildVibrational(Material m, JsonObject vo, string origin)
+        {
+            double p = vo.GetDouble("pressureBar", double.NaN), T = vo.GetDouble("temperatureK", double.NaN);
+            if (double.IsNaN(p)) p = double.IsNaN(m.GasPressureBar) ? 1.0 : m.GasPressureBar * (m.GasDensityRatio > 0 ? m.GasDensityRatio : 1.0);
+            if (double.IsNaN(T)) T = double.IsNaN(m.GasTemperatureK) ? 293.15 : m.GasTemperatureK;
+            double t2o = vo.GetDouble("dephasingTimeS", double.NaN);
+            RotationalRamanResponse r;
+            if (vo.Has("vibrationalFrequencyHz"))
+            {
+                const double Mu = 1.66053906660e-27, Kb = 1.380649e-23;
+                double a = vo.GetDouble("linewidthAHzAmagat", 0), b = vo.GetDouble("linewidthBHzPerAmagat", 0), c = vo.GetDouble("linewidthCHz", 0);
+                double N = p * 1e5 / (Kb * T), rho = N / RotationalRamanResponse.AmagatPerM3;
+                double t2 = !double.IsNaN(t2o) ? t2o : (a > 0 || b > 0 || c > 0) ? 1 / (Math.PI * RotationalRamanResponse.LinewidthHz(a, b, c, rho, T, vo.GetDouble("referenceTemperatureK", 293.15))) : double.NaN;
+                if (double.IsNaN(t2)) throw new ModelException(origin + ": an explicit vibrational line needs dephasingTimeS or a linewidth law (linewidthAHzAmagat, linewidthBHzPerAmagat, linewidthCHz).");
+                if (!vo.Has("polarizabilityDerivativeM2") || !vo.Has("reducedMassU")) throw new ModelException(origin + ": an explicit vibrational line needs vibrationalFrequencyHz, polarizabilityDerivativeM2 (m^2) and reducedMassU.");
+                r = RotationalRamanResponse.FromVibration(N * vo.GetDouble("fraction", 1.0), 2 * Math.PI * vo.GetDouble("vibrationalFrequencyHz", 0), vo.GetDouble("polarizabilityDerivativeM2", 0), vo.GetDouble("reducedMassU", 0) * Mu, t2, 1.0,
+                    "explicit " + (vo.GetString("species", m.GasSpecies ?? "molecule")) + string.Format(System.Globalization.CultureInfo.InvariantCulture, " at {0:G4} bar, {1:G4} K", p, T));
+            }
+            else
+            {
+                string sp = vo.GetString("species", m.GasSpecies);
+                if (sp == null) throw new ModelException(origin + " needs a gas: give the material a \"gas\" block or \"species\".");
+                var mix = string.Equals(sp, "air", StringComparison.OrdinalIgnoreCase) ? GasData.AirComposition : new[] { (sp, 1.0) };
+                r = RotationalRamanResponse.Vibrational(mix, p, T, 1.0, t2o);
+                if (r == null) throw new ModelException(origin + ": the catalogue has no vibrational Raman data for " + sp + " (it has: " + string.Join(", ", GasData.Table.Values.Where(x => x.HasVibration).Select(x => x.Species)) + "). Give vibrationalFrequencyHz, polarizabilityDerivativeM2, reducedMassU and a dephasing law yourself.");
+            }
+            return r;
+        }
+
         public static Material FromJson(string name, JsonObject o, ModelRegistry reg, Func<string, Material> lookup, ModelSource source, string origin)
         {
             Material m;
@@ -245,9 +277,25 @@ namespace UltrafastEngine.Materials
                     var ro = rr.AsObject();
                     string sp = ro.GetString("species", m.GasSpecies ?? "N2");
                     var mix = string.Equals(sp, "air", StringComparison.OrdinalIgnoreCase) ? GasData.AirComposition : new[] { (sp, 1.0) };
-                    m.Rotational = RotationalRamanResponse.For(mix, ro.GetDouble("pressureBar", double.IsNaN(m.GasPressureBar) ? 1.0 : m.GasPressureBar), ro.GetDouble("temperatureK", double.IsNaN(m.GasTemperatureK) ? 293.15 : m.GasTemperatureK), 1.0, ro.GetDouble("dephasingTimeS", double.NaN));
+                    string dm = ro.GetString("dephasingModel", "scaled");
+                    if (!string.Equals(dm, "scaled", StringComparison.OrdinalIgnoreCase) && !string.Equals(dm, "linewidthLaw", StringComparison.OrdinalIgnoreCase))
+                        throw new ModelException(origin + ".rotationalRaman.dephasingModel is \"" + dm + "\"; use \"scaled\" (one T2 scaled with 1/p and sqrt(T), the default) or \"linewidthLaw\" (FWHM = A / rho + B rho with the density rho in amagat).");
+                    m.Rotational = RotationalRamanResponse.For(mix, ro.GetDouble("pressureBar", double.IsNaN(m.GasPressureBar) ? 1.0 : m.GasPressureBar), ro.GetDouble("temperatureK", double.IsNaN(m.GasTemperatureK) ? 293.15 : m.GasTemperatureK), 1.0, ro.GetDouble("dephasingTimeS", double.NaN),
+                        string.Equals(dm, "linewidthLaw", StringComparison.OrdinalIgnoreCase));
                 }
                 m.Provenance["rotationalRaman"] = (m.Rotational?.Description ?? "off", source, origin);
+            }
+            if (o.TryGet("vibrationalRaman", out var vr) && !vr.IsNull)
+            {
+                if (vr.Kind == JsonKind.Bool && !vr.AsBool()) { }
+                else
+                {
+                    var vo = vr.Kind == JsonKind.Object ? vr.AsObject() : new JsonObject();
+                    var vib = BuildVibrational(m, vo, origin + ".vibrationalRaman");
+                    m.Rotational = RotationalRamanResponse.Combine(RotationalRamanResponse.Unwrap(m.Rotational), vib);
+                    m.Provenance["vibrationalRaman"] = (vib.Description, source, origin);
+                    if (m.GasSpecies != null && GasData.Get(m.GasSpecies)?.Entry?.TryQ("vibration") is CatalogueQuantity vq && !vo.Has("vibrationalFrequencyHz")) m.Used["vibration:" + m.GasSpecies] = vq;
+                }
             }
             if (o.Has("ramanFraction")) { m.RamanFraction = o.GetDouble("ramanFraction", 0); m.Used.Remove("ramanFraction"); }
             if (o.Has("raman"))

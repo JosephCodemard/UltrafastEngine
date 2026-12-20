@@ -63,6 +63,32 @@
         "pressureBar": 1.0,
         "temperatureK": 293.15
       }
+    },
+    "rotationalLinewidth": {
+      "linewidthBHzPerAmagat": 114e6,
+      "linewidthAHzAmagat": 6.15e6,
+      "source": "rotational Raman linewidth law FWHM = A / rho + B rho (rho in amagat, Hz) as compiled in Luna.jl (src/PhysData.jl, raman_parameters, Brr and Arr, citing Phys. Rev. A 34, 1944 (1986)); read from the Luna source, the primary paper was not re-read; the law is used only when a material asks for dephasingModel \"linewidthLaw\" (the default is the single T2 above)",
+      "status": "unverified",
+      "relativeUncertainty": 0.3,
+      "conditions": {
+        "temperatureK": 293.15
+      }
+    },
+    "vibration": {
+      "vibrationalFrequencyHz": 124.5669e12,
+      "polarizabilityDerivativeM2": 1.3e-20,
+      "reducedMassU": 0.50392,
+      "linewidthAHzAmagat": 309e6,
+      "linewidthBHzPerAmagat": 52.2e6,
+      "linewidthCHz": 0.0,
+      "referenceTemperatureK": 293.15,
+      "source": "Q-branch of H2 (v = 0 -> 1), values as compiled in Luna.jl (src/PhysData.jl, raman_parameters): frequency 124.5669 THz, d alpha / dQ = 1.3e-20 m^2 (SI polarisability volume per unit length; Phys. Rev. A 92, 063828 (2015)), reduced mass m_H / 2 (m_H = 1.00784 u), Q-branch linewidth FWHM = A / rho + B rho (rho in amagat; Phys. Rev. A 33, 3113 (1986)); read from the Luna source, the primary papers were not re-read; the reference temperature of the linewidth is not stated by the source, 293.15 K is assumed",
+      "status": "unverified",
+      "relativeUncertainty": 0.3,
+      "uncertainty": "secondary compilation; d alpha / dQ and the linewidth coefficients are each good to about 10-30 %; the sqrt(T) scaling of the A term is a kinetic-theory assumption, not a measurement",
+      "conditions": {
+        "temperatureK": 293.15
+      }
     }
   }
 }
