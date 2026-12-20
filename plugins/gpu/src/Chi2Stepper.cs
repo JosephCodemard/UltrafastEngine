@@ -123,7 +123,7 @@ namespace UltrafastEngine.Plugins.Gpu
                 {
                     // the plasma term after chi(2) and chi(3), before the transform back (Chi2Problem.Nonlinear); one density history per point
                     S.Launch("uf_chi2_plasma_rate", _gN, _T, _block, _K, _plPrm, _plI, _plW, _plIt);
-                    S.Launch("uf_chi2_plasma_scan", C.Groups(_M), _plI, _plW, _n, _M, _K, _plPrm, _pl.DtS, _plRho, _plLoss, _plPeak);
+                    S.Launch("uf_chi2_plasma_scan", C.Groups(_M), _plI, _plW, _n, _M, _K, _plPrm, _pl.DtS, _plRho, _plLoss, _plPeak, _pl.Exponential ? 1 : 0);
                     S.Launch("uf_chi2_plasma_add", _gN, _T, _block, _K, _plPrm, _pl.Absorption ? 1 : 0, _plRho, _plLoss, _plIt, Rt, _plPart);
                 }
                 _fft.Transform(Rt, +1, false);

@@ -536,7 +536,7 @@ namespace UltrafastEngine.Plugins.Gpu
                     drift, _plLnF ?? _plTab, BirthPhase.TableN, BirthPhase.DLnI, _plDef ?? _plW);
                 S.Launch("uf_plasma_scan", 1, _plI, _plW, _n, K, _plDens, _plEnergy, _dtResp, _pl.Drude, _pl.OmegaTauC, _pl.K0, _pl.Sigma, _pl.UMean,
                     _pl.Avalanche ? 1 : 0, _pl.Absorption ? 1 : 0, _pl.RecombinationRatePerS, _pl.RecombinationBetaM3PerS, _pl.InitialDensityM3,
-                    _pl.FrequencyResolved ? 1 : 0, _U, _user != null ? 1 : 0, _plD ?? _U, _plIon, _plPeak, drift, _plDef ?? _plW, _pl.DriftCoefficient);
+                    _pl.FrequencyResolved ? 1 : 0, _U, _user != null ? 1 : 0, _plD ?? _U, _plIon, _plPeak, drift, _plDef ?? _plW, _pl.DriftCoefficient, _pl.Exponential ? 1 : 0);
                 disp = _pl.FrequencyResolved;
             }
             bool anyU = _user != null || _pl != null;

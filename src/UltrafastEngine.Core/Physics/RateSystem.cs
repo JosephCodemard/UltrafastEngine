@@ -59,9 +59,6 @@ namespace UltrafastEngine.Physics
         /// <summary>Why an element with an RK4 rate system stays on the CPU.</summary>
         public const string Rk4DeviceReason = "ionization.integrator \"rk4\", which the device plasma kernel does not have (it integrates with forward Euler); the CPU runs the element";
 
-        /// <summary>Why an element with the exponential rate integrator stays on the CPU.</summary>
-        public const string ExponentialDeviceReason = "ionization.integrator \"exponential\", which the device plasma kernel does not have (it integrates with forward Euler); the CPU runs the element";
-
         /// <summary>The integrator named by the key <c>ionization.integrator</c>: "euler" (null too), "rk4" or "exponential".</summary>
         public static RateIntegrator Parse(string name)
         {

@@ -281,7 +281,7 @@ namespace UltrafastEngine.Plugins.Gpu
                     _plI, _plW, drift, _plLnF ?? _plTab, BirthPhase.TableN, BirthPhase.DLnI, _plDef ?? _plW);
                 S.Launch("uf_sp_plasma_scan", C.Groups(_M), _plI, _plW, _n, _M, K, _plDens, _plEnergy, _plDt, _pl.Drude, _pl.OmegaTauC, _pl.K0, _pl.Sigma, _pl.UMean,
                     _pl.Avalanche ? 1 : 0, _pl.Absorption ? 1 : 0, _pl.RecombinationRatePerS, _pl.RecombinationBetaM3PerS, _pl.InitialDensityM3,
-                    _pl.FrequencyResolved ? 1 : 0, _U, _user != null ? 1 : 0, _plD ?? _U, _plIon, _plPeak, drift, _plDef ?? _plW, _pl.DriftCoefficient);
+                    _pl.FrequencyResolved ? 1 : 0, _U, _user != null ? 1 : 0, _plD ?? _U, _plIon, _plPeak, drift, _plDef ?? _plW, _pl.DriftCoefficient, _pl.Exponential ? 1 : 0);
                 disp = _pl.FrequencyResolved;
             }
             double cc = _p.Vector ? _p.N2 * (1 - _p.RamanFraction) * (1 - _p.CubicAnisotropy) / 3.0 : 0.0;

@@ -92,11 +92,12 @@ namespace UltrafastEngine.Tests
             Assert.Less(euler, reference * 0.95, "forward Euler lags");
         }
 
-        [Test(Reference = "the exponential integrator takes the built-in rates only", Tolerance = "exact refusal")]
+        [Test(Reference = "the exponential step is in the device plasma kernels (the euler step too); rk4 stays on the CPU", Tolerance = "exact")]
         public void Exponential_Parse_NamesTheIntegrator()
         {
             Assert.True(RateSystem.Parse("Exponential") == RateIntegrator.Exponential, "parsed");
-            Assert.True(Seeded(0, true, RateIntegrator.Exponential).DeviceReason != null, "the device route falls back");
+            Assert.True(Seeded(0, true, RateIntegrator.Exponential).DeviceReason == null, "the device kernels take the exponential step");
+            Assert.True(Seeded(0, true, RateIntegrator.Rk4).DeviceReason != null, "rk4 falls back to the CPU");
         }
     }
 }

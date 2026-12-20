@@ -111,7 +111,7 @@ Runge-Kutta method between samples instead, with the intensity interpolated line
 sub-steps as keep (largest rate) × (sub-step) at or below 0.05; the outputs are still taken at the samples. It is fourth
 order for recombination, trapping and avalanche (fast decay, two-body recombination), but only second order in the
 sampling of the intensity (the linear interpolation), so for generation by a short pulse it is not more accurate than
-Euler. An element with `rk4` runs on the CPU (the device plasma kernel uses Euler), with a note.
+Euler. An element with `rk4` runs on the CPU (the device plasma kernels do not have it), with a note.
 
 `"integrator": "exponential"` integrates the avalanche and the first-order loss exactly over each step (the density is
 multiplied by exp(a dt), a being the mean rate over the step), uses the exact solution of the two-body recombination, and
@@ -120,7 +120,8 @@ takes the density at the sample itself, so the half-step lag of Euler is gone. W
 pulse at 2 um in argon on the default 2.5 fs grid it gives 117.97 eV per electron against 117.93 eV from a 0.01 fs
 reference (Euler: 109.25 eV, 7.4 % low). It needs the built-in avalanche and recombination: with user recombination,
 avalanche or population rules the element refuses with a message naming `rk4`. An element with `exponential` runs on the
-CPU, with a note.
+CPU and in the three device plasma kernels (1-D envelope, spatial and chi(2) crystal), with the same step: a device run equals the
+CPU run to 1e-9 in the field and the peak density (1e-4 and 1e-3 where the rate comes from the PPT table).
 
 Every element reports `peakElectronDensityM3` and `peakIonizationFraction`.
 

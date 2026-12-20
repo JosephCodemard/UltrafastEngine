@@ -726,6 +726,59 @@ namespace UltrafastEngine.Tests
             }
         }
 
+        [Test(Category = "gpu", Reference = "cross-check: the CPU exponential step (PlasmaRates.Exponential: exact avalanche / first-order loss, exact two-body recombination, density at the sample) against the three device plasma kernels (1-D envelope, spatial, chi(2) crystal) with ionization.integrator \"exponential\"; avalanche in fused silica / BBO, inverse bremsstrahlung in argon (the cases of PlasmaIntegratorTests, through whole runs)", Tolerance = "1e-9 on a double-precision device (same arithmetic as the CPU up to exp() rounding; the 1-D MPI-free cases take the rate from the ln W / ln I table, which adds the 1e-4 field / 1e-3 peak density of Plasma_IonisationDrudeAndAvalanche_MatchTheCpu); the exponential result must differ from the Euler one by more than 10x the tolerance, so the kernel branch is exercised")]
+        public void Plasma_ExponentialIntegrator_MatchesTheCpuInAllThreeKernels()
+        {
+            var devices = AllDevices();
+            var argon = O("argon", O("gas", O("species", "Ar", "pressureBar", 1.0)));
+            JsonObject Expo(JsonObject ion) { ion.Set("integrator", "exponential"); return ion; }
+            JsonObject Eul(JsonObject ion) { ion.Set("integrator", "euler"); return ion; }
+            // (name, exact, run(compute, exponential))
+            var cases = new (string Name, bool Exact, Func<JsonObject, bool, RunResult> Run)[]
+            {
+                ("1-D argon MPI (exact table) + avalanche (tau_c 350 fs), recombination", true,
+                    (c, ex) => { var ion = O("skipNegligible", false, "model", "mpi", "sigmaK", 1e-186, "photons", 11, "recombinationTimeS", 500e-15, "recombinationBetaM3PerS", 1e-18); return PlasmaCell(c, "argon", argon, ex ? Expo(ion) : Eul(ion), "x", 4e-3, 800e-9); }),
+                ("1-D argon PPT, inverse bremsstrahlung, Drude at every frequency", false,
+                    (c, ex) => { var ion = O("skipNegligible", false); return PlasmaCell(c, "argon", argon, ex ? Expo(ion) : Eul(ion), "x", 4e-3, 800e-9); }),
+                ("spatial radial fused silica Keldysh + avalanche (closed-form rate)", true,
+                    (c, ex) => { var ion = O("skipNegligible", false, "collisionTimeS", 5e-15, "recombinationTimeS", 150e-15);
+                                 return SpatialPlasmaPlate(c, "FusedSilica", null, ex ? Expo(ion) : Eul(ion), "x", 6e-6, 800e-9, 0.3e-3, 20e-6, O("model", "radial", "points", 16, "radiusM", 80e-6)); }),
+                ("BBO OPA chi(2) crystal, Keldysh, recombination, prepared plasma", true,
+                    (c, ex) =>
+                    {
+                        JsonObject Gp(double lam, double fwhm, double e) => O("shape", "gaussian", "centerWavelengthM", lam, "durationFwhmS", fwhm, "energyJ", e);
+                        var ion = O("bandGapEv", 6.5, "effectiveMass", 0.5, "neutralDensityM3", 2e28, "collisionTimeS", 2e-15, "recombinationTimeS", 150e-15,
+                            "recombinationBetaM3PerS", 2e-15, "electronDensityM3", 1e23, "skipNegligible", false);
+                        var opa = O("id", "x", "type", "crystal", "crystal", "BBO", "lengthM", 2e-3, "interaction", O("process", "opa", "type", "I"),
+                            "beam", O("kind", "gaussian", "w0M", 60e-6), "aux", A(O("role", "pump", "pulse", Gp(515e-9, 300e-15, 40e-6), "beam", O("kind", "gaussian", "radiusM", 60e-6), "delayS", 0.0)),
+                            "ionization", ex ? Expo(ion) : Eul(ion), "output", "signal");
+                        var sys = Systems.SystemDescription.FromJson(O("format", "ultrafast-system", "version", 2, "name", "opa", "elements", A(opa)));
+                        return Simulation.Run(sys, Specs.RunSpec.FromJson(O("format", "ultrafast-run", "version", 2, "pulse", Gp(800e-9, 300e-15, 1e-9), "compute", c)));
+                    }),
+            };
+            foreach (var (name, exact, run) in cases)
+            {
+                var c = run(O("backend", "cpu"), true);
+                var eu = run(O("backend", "cpu"), false);
+                double rho = c.Records[0].Values["peakElectronDensityM3"];
+                Assert.Greater(rho, 1e18, name + ": a plasma forms");
+                double euler = Math.Abs(rho - eu.Records[0].Values["peakElectronDensityM3"]) / rho;
+                Console.WriteLine("    " + name + ": exponential vs Euler peak density differs by " + euler.ToString("E2") + ", fields by " + Diff(eu, c).ToString("E2"));
+                foreach (var b in devices)
+                {
+                    var d = run(On(b), true);
+                    var rd = d.Records[0]; string label = b.Name + " " + name;
+                    Assert.True(OnDevice(d), label + " ran on the device: " + Notes(d));
+                    Console.WriteLine("    " + label + ": rel. field error " + Diff(d, c).ToString("E2") + ", peak density " + rho.ToString("E3") + " (device " + rd.Values["peakElectronDensityM3"].ToString("E3") + ")");
+                    Assert.Less(Diff(d, c), exact ? 1e-9 : 1e-4, label + ": output field");
+                    Assert.Close(c.Output.TotalEnergyJ(), d.Output.TotalEnergyJ(), exact ? 1e-9 : 1e-5, 0, label + ": energy");
+                    Assert.Close(rho, rd.Values["peakElectronDensityM3"], exact ? 1e-9 : 1e-3, 0, label + ": peak electron density");
+                    // not vacuous: the device exponential result is closer to the CPU exponential than to the CPU Euler result by a wide margin
+                    Assert.Greater(Diff(d, eu), 20 * Diff(d, c), label + ": the device took the exponential step, not the Euler step");
+                }
+            }
+        }
+
         // ------------------------------------------------------------------------------------------ curved faces: the glass thickness scales n2 per point
 
         /// <summary>The self-test plate (Kerr + Raman, self-steepening; radial or cartesian) with a curved front face of radius <paramref name="frontR"/>:

@@ -58,6 +58,8 @@ namespace UltrafastEngine.Physics
         public double[] LnRate;
         public double Drude, OmegaTauC, K0, Sigma, UMean, RecombinationRatePerS, RecombinationBetaM3PerS, InitialDensityM3;
         public bool Avalanche, Absorption, FrequencyResolved;
+        /// <summary>True for <c>ionization.integrator "exponential"</c>: the kernels take the exponential step of <c>PlasmaRates.Exponential</c> (false: forward Euler, as <c>PlasmaResponse.Run</c>).</summary>
+        public bool Exponential;
         /// <summary>i (omega / c) R(omega, omega0) per bin, centred order (0 for omega &lt;= 0); null unless <see cref="FrequencyResolved"/>.</summary>
         public System.Numerics.Complex[] SpectralRate;
         /// <summary>Birth phase (<see cref="BirthPhase"/>): ln f on <see cref="BirthPhase.TableN"/> nodes per channel (channel-major; 0 for a rate without a

@@ -61,6 +61,8 @@ namespace UltrafastEngine.Crystals
         public double[] Parameters;
         /// <summary>Time step of the density integral (s): T[1] - T[0] of field 0's grid, as the CPU.</summary>
         public double DtS;
+        /// <summary>True for <c>ionization.integrator "exponential"</c>: the scan kernel takes the exponential step of <c>PlasmaRates.Exponential</c> (false: forward Euler).</summary>
+        public bool Exponential;
         /// <summary>Inverse-bremsstrahlung and ionisation loss on (field 0's switch, as the CPU).</summary>
         public bool Absorption;
         /// <summary>Called by the device back-end with the peak total electron density it found (1/m^3).</summary>
@@ -221,6 +223,7 @@ namespace UltrafastEngine.Crystals
                 if (Plasmas == null) return null;
                 foreach (var p in Plasmas)
                 {
+                    if (p != null && p.Integrator != Plasmas[0].Integrator) return "fields of one crystal with different ionization.integrator settings";
                     if (p == null || p.Channels.Count != 1) return "photo-ionisation with more than one channel per field in a chi(2) crystal";
                     var r = p.Channels[0].Rate;
                     if (!(r is MpiRate) && !(r is KeldyshRate)) return "photo-ionisation with a rate model that has no device form (" + r.Description + ")";
@@ -267,7 +270,7 @@ namespace UltrafastEngine.Crystals
             var t = _f[0].Grid.Time;
             return new Chi2PlasmaDeviceSpec
             {
-                K = _K, Parameters = q, DtS = _n > 1 ? t[1] - t[0] : 0, Absorption = p0.Absorption,
+                K = _K, Parameters = q, DtS = _n > 1 ? t[1] - t[0] : 0, Absorption = p0.Absorption, Exponential = p0.Integrator == RateIntegrator.Exponential,
                 ReportPeakDensity = rho => { lock (_rhoLock) if (rho > _peakRho) _peakRho = rho; }
             };
         }

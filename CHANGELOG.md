@@ -2,6 +2,11 @@
 
 ## 1.0.0 (2026-12-04)
 
+**Exponential plasma integrator on the device**
+- Added: `ionization.integrator` `"exponential"` in the three device plasma kernels (1-D envelope, spatial, chi(2) crystal): exact avalanche and first-order loss per step, exact two-body recombination, density at the sample. Euler stays the default and is unchanged bit for bit; `rk4` stays on the CPU with a note.
+- Documented: verified against the CPU on PoCL in double precision (1e-9; 1e-4 / 1e-3 for the PPT table); not run on CUDA hardware or Metal.
+- Tests: `GpuTests.Plasma_ExponentialIntegrator_MatchesTheCpuInAllThreeKernels` (1).
+
 **Real-gas density and shot-noise documentation**
 - Added: `densityModel` (`"ideal"` default, or `"virial"`) on a material's `gas` block, the `environment` and its regions: the density from p = n k T (1 + B2(T) n) with the second virial coefficient of the catalogue (He, Ne, Ar, N2, O2; sources and status in the catalogue), a warning above |B2 n| 0.05, an error naming the gases with data for the others. Python: `density_model=` on `environment`, `environment_region` and `gas`.
 - Documented: shot noise is off unless the pulse has `noise` (deterministic runs) and when to turn it on.

@@ -328,14 +328,13 @@ namespace UltrafastEngine.Physics
         public List<PopulationResponse> Populations { get; } = new List<PopulationResponse>();
         private double _avalancheExcess, _excessT, _excessRho, _excessI; private bool _excessAfterIndex;
         /// <summary>Why the device plasma kernel cannot run this response (null when it can): the RK4 integrator, or a user ionisation rate that
-        /// depends on more than I.</summary>
+        /// depends on more than I. The exponential integrator runs on the device (its step is in the three plasma kernels).</summary>
         public string DeviceReason
         {
             get
             {
                 if (Populations.Count > 0) return Populations[0].DeviceReason;
                 if (Integrator == RateIntegrator.Rk4) return RateSystem.Rk4DeviceReason;
-                if (Integrator == RateIntegrator.Exponential) return RateSystem.ExponentialDeviceReason;
                 if (Hooks != null && !Hooks.IsEmpty) return Hooks.DeviceReason;
                 if (HasIndexHooks) return IndexHooks.DeviceReason;
                 foreach (var ch in Channels) if (ch.Rate is ExpressionIonizationRate u && u.DeviceReason != null) return u.DeviceReason;
@@ -367,7 +366,7 @@ namespace UltrafastEngine.Physics
         /// <see cref="NegligibleAt"/> bounds its effect below 1e-6 rad of phase and 1e-9 of the energy.</summary>
         public bool SkipNegligible { get; set; } = true;
         /// <summary>Integrator of the density history (key <c>ionization.integrator</c>): forward Euler on the time grid (default), classical RK4
-        /// with sub-steps or the exponential integrator (<see cref="RateSystem"/>); the last two keep the element on the CPU.</summary>
+        /// with sub-steps (CPU only) or the exponential integrator (<see cref="RateSystem"/>; CPU and device).</summary>
         public RateIntegrator Integrator { get; set; } = RateIntegrator.Euler;
         /// <summary>Intensity and duration margin of <see cref="NegligibleAt"/>: the bound is evaluated at this many times the entry peak
         /// intensity, over this many times the pulse's effective duration (the pulse may compress or focus inside the element).</summary>
@@ -610,7 +609,7 @@ namespace UltrafastEngine.Physics
                 Drude = 1 / (2 * N0 * rhoC) / (1 + 1 / (wt * wt)), OmegaTauC = wt, K0 = k0, Sigma = k0 * omega0 * CollisionTimeS / (N0 * rhoC * (1 + wt * wt)),
                 UMean = Channels.Count > 0 ? Channels.Average(ch => ch.Rate.EnergyJ) : 1,
                 RecombinationRatePerS = double.IsInfinity(RecombinationTimeS) ? 0 : 1 / RecombinationTimeS, RecombinationBetaM3PerS = RecombinationBetaM3PerS,
-                InitialDensityM3 = InitialDensityM3, Avalanche = Avalanche, Absorption = Absorption, FrequencyResolved = FrequencyResolved,
+                InitialDensityM3 = InitialDensityM3, Exponential = Integrator == RateIntegrator.Exponential, Avalanche = Avalanche, Absorption = Absorption, FrequencyResolved = FrequencyResolved,
                 ReportPeakDensity = rho => { lock (_lock) if (rho > _peakRho) _peakRho = rho; }
             };
             int nt = PlasmaDeviceSpec.TableN;

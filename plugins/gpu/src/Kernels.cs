@@ -810,6 +810,9 @@ KERNEL void uf_plasma_rate(G const cplx* T, int n, int scalar, double invA, int 
     }
 }
 
+/* avalanche rate sigma I / U of the exponential step (0 without avalanche) */
+DEVFN double av0(int aval, double sigma, double it, double umean) { return aval ? sigma * it / umean : 0.0; }
+
 /* uf_plasma_scan: one work-item walks the pulse in time order (centred index c = natural d - n/2) and integrates the electron density
    exactly as PlasmaResponse.Run: depletion per channel, avalanche, recombination; writes the index change U (carrier part; added to U when
    accumulate) and, when fres, the Drude part to Dd (it is applied at every frequency afterwards). ion: K doubles of work space; peak[0]:
@@ -817,7 +820,7 @@ KERNEL void uf_plasma_rate(G const cplx* T, int n, int scalar, double invA, int 
 KERNEL void uf_plasma_scan(G const double* I, G const double* W, int n, int K, G const double* dens, G const double* uj, double dt,
                            double drude, double wt, double k0, double sigma, double umean, int aval, int absorb, double recRate, double recBeta,
                            double rho0, int fres, G cplx* U, int accumulate, G cplx* Dd, G double* ion, G double* peak,
-                           int drift, G const double* D, double dcoef)
+                           int drift, G const double* D, double dcoef, int expo)
 {
     if (GID != 0) return;
     int h = n >> 1;
@@ -831,7 +834,7 @@ KERNEL void uf_plasma_scan(G const double* I, G const double* W, int n, int K, G
             double g = W[k * n + d] * avail;
             gen += g; loss += g * uj[k];
             if (drift && g > 0.0) def += g * D[k * n + d];
-            ion[k] = fmin(dens[k], ion[k] + g * dt);
+            if (!expo) ion[k] = fmin(dens[k], ion[k] + g * dt);   /* exponential: the depletion is advanced below, after the sample is booked */
         }
         double av = aval ? sigma * it / umean * rho : 0.0;
         double dre = -drude * rho, dim = 0.0, cim = drift ? -def * dcoef : 0.0;   /* the drift energy the crests do not give (PlasmaResponse.Run) */
@@ -840,6 +843,24 @@ KERNEL void uf_plasma_scan(G const double* I, G const double* W, int n, int K, G
         if (fres) { Dd[d] = C2(dre, dim); u = C2(u.x, u.y + cim); }
         else u = C2(u.x + dre, u.y + dim + cim);
         U[d] = u;
+        if (expo) {   /* RateSystem PlasmaRates.Exponential: depletion at the mean rate of the two samples, exact avalanche / loss, exact two-body step */
+            if (c + 1 < n) {
+                int dn = d + 1; if (dn >= n) dn -= n;
+                double dion = 0.0;
+                for (int k = 0; k < K; k++) {
+                    double left = fmax(0.0, dens[k] - ion[k]);
+                    double nx = dens[k] - left * exp(-0.5 * (W[k * n + d] + W[k * n + dn]) * dt);
+                    dion += nx - ion[k]; ion[k] = fmin(dens[k], nx);
+                }
+                double a = 0.5 * (av0(aval, sigma, it, umean) + av0(aval, sigma, I[dn], umean)) - recRate, x = a * dt;
+                double e = exp(x), big = fabs(x) < 1e-8 ? dt : (e - 1.0) / a;
+                rho += 0.5 * dion;
+                rho = rho * e / (1.0 + recBeta * rho * big);
+                rho = fmax(0.0, rho + 0.5 * dion);
+                pk = fmax(pk, rho);
+            }
+            continue;
+        }
         double drho = gen + av - rho * recRate - recBeta * rho * rho;
         rho = fmax(0.0, rho + drho * dt);
         pk = fmax(pk, rho);
@@ -933,7 +954,7 @@ KERNEL void uf_chi2_plasma_rate(G const cplx* T, int n, int K, G const double* p
    at j M n + m n); per field the density history of PlasmaResponse.History (one channel: depletion, avalanche with the field's own
    intensity and density, recombination) in time order (centred c = natural d - n/2). rho[m n + d], loss[m n + d]: the sums over the
    fields of the density made before sample d and of the ionisation power density there. peak[m]: running maximum of rho in row m. */
-KERNEL void uf_chi2_plasma_scan(G const double* I, G const double* W, int n, int M, int K, G const double* prm, double dt, G double* rho, G double* loss, G double* peak)
+KERNEL void uf_chi2_plasma_scan(G const double* I, G const double* W, int n, int M, int K, G const double* prm, double dt, G double* rho, G double* loss, G double* peak, int expo)
 {
     int h = n >> 1;
     long fs = (long)M * n;
@@ -948,10 +969,24 @@ KERNEL void uf_chi2_plasma_scan(G const double* I, G const double* W, int n, int
                 double it = I[j * fs + o + d];
                 double avail = fmax(0.0, dens - ion);
                 double g = W[j * fs + o + d] * avail;
-                ion = fmin(dens, ion + g * dt);
+                if (!expo) ion = fmin(dens, ion + g * dt);
                 double av = aval ? sigma * it / umean * r : 0.0;
                 if (j == 0) { rho[o + d] = 0.0 + r; loss[o + d] = 0.0 + g * uj; }
                 else { rho[o + d] += r; loss[o + d] += g * uj; }
+                if (expo) {   /* the exponential step of PlasmaRates.Exponential (one channel per field) */
+                    if (c + 1 < n) {
+                        int dn = d + 1; if (dn >= n) dn -= n;
+                        double left = fmax(0.0, dens - ion);
+                        double nx = dens - left * exp(-0.5 * (W[j * fs + o + d] + W[j * fs + o + dn]) * dt);
+                        double dion = nx - ion; ion = fmin(dens, nx);
+                        double a = 0.5 * (av0(aval, sigma, it, umean) + av0(aval, sigma, I[j * fs + o + dn], umean)) - (rec ? 1.0 / tr : 0.0), x = a * dt;
+                        double e = exp(x), big = fabs(x) < 1e-8 ? dt : (e - 1.0) / a;
+                        r += 0.5 * dion;
+                        r = r * e / (1.0 + beta * r * big);
+                        r = fmax(0.0, r + 0.5 * dion);
+                    }
+                    continue;
+                }
                 double drho = g + av - (rec ? r / tr : 0.0) - beta * r * r;
                 r = fmax(0.0, r + drho * dt);
             }
@@ -1038,7 +1073,7 @@ KERNEL void uf_sp_plasma_rate(G const cplx* T, int block, int vector, int K, G c
 KERNEL void uf_sp_plasma_scan(G const double* I, G const double* W, int n, int M, int K, G const double* dens, G const double* uj, double dt,
                               double drude, double wt, double k0, double sigma, double umean, int aval, int absorb, double recRate, double recBeta,
                               double rho0, int fres, G cplx* U, int accumulate, G cplx* Dd, G double* ion, G double* peak,
-                              int drift, G const double* D, double dcoef)
+                              int drift, G const double* D, double dcoef, int expo)
 {
     int h = n >> 1;
     long block = (long)M * n;
@@ -1056,7 +1091,7 @@ KERNEL void uf_sp_plasma_scan(G const double* I, G const double* W, int n, int M
                 double g = W[k * block + x] * avail;
                 gen += g; loss += g * uj[k];
                 if (drift && g > 0.0) def += g * D[k * block + x];
-                io[k] = fmin(dens[k], io[k] + g * dt);
+                if (!expo) io[k] = fmin(dens[k], io[k] + g * dt);
             }
             double av = aval ? sigma * it / umean * rho : 0.0;
             double dre = -drude * rho, dim = 0.0, cim = drift ? -def * dcoef : 0.0;
@@ -1065,6 +1100,25 @@ KERNEL void uf_sp_plasma_scan(G const double* I, G const double* W, int n, int M
             if (fres) { Dd[x] = C2(dre, dim); u = C2(u.x, u.y + cim); }
             else u = C2(u.x + dre, u.y + dim + cim);
             U[x] = u;
+            if (expo) {   /* as uf_plasma_scan: the exponential step of PlasmaRates.Exponential */
+                if (c + 1 < n) {
+                    int dn = d + 1; if (dn >= n) dn -= n;
+                    long xn = o + dn;
+                    double dion = 0.0;
+                    for (int k = 0; k < K; k++) {
+                        double left = fmax(0.0, dens[k] - io[k]);
+                        double nx = dens[k] - left * exp(-0.5 * (W[k * block + x] + W[k * block + xn]) * dt);
+                        dion += nx - io[k]; io[k] = fmin(dens[k], nx);
+                    }
+                    double a = 0.5 * (av0(aval, sigma, it, umean) + av0(aval, sigma, I[xn], umean)) - recRate, xx = a * dt;
+                    double e = exp(xx), big = fabs(xx) < 1e-8 ? dt : (e - 1.0) / a;
+                    rho += 0.5 * dion;
+                    rho = rho * e / (1.0 + recBeta * rho * big);
+                    rho = fmax(0.0, rho + 0.5 * dion);
+                    pk = fmax(pk, rho);
+                }
+                continue;
+            }
             double drho = gen + av - rho * recRate - recBeta * rho * rho;
             rho = fmax(0.0, rho + drho * dt);
             pk = fmax(pk, rho);
