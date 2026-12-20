@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1478 tests** in 161 classes. **1138** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **43** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1484 tests** in 162 classes. **1144** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **43** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -93,7 +93,7 @@ Every C# test of the engine: **1478 tests** in 161 classes. **1138** of them che
 | [Instrument device models: resolution, acceptance, detectors, filters](#instrumentdevicetests) | `InstrumentDeviceTests` | 8 | 3 |
 | [Instrument fixes: band edges, IAC peak, cross-correlator resolution and arms](#instrumentfixestests) | `InstrumentFixesTests` | 5 | 5 |
 | [Instruments: autocorrelators, spectrometer, compressor, polarimeter, d-scan](#instrumenttests) | `InstrumentTests` | 5 | 4 |
-| [Photo-ionisation and plasma](#ionizationrateoverridetests) | `IonizationRateOverrideTests` | 14 | 14 |
+| [Photo-ionisation and plasma](#ionizationrateoverridetests) | `IonizationRateOverrideTests` | 16 | 16 |
 | [Photo-ionisation and plasma](#ionizationtests) | `IonizationTests` | 17 | 15 |
 | [Kerr lens of the 1-D beam](#kerrlenstests) | `KerrLensTests` | 11 | 11 |
 | [Lasers: Haus master equation, absorbers, cavities, apertures, carrier-resolved χ(2)](#lasertests) | `LaserTests` | 12 | 7 |
@@ -117,6 +117,7 @@ Every C# test of the engine: **1478 tests** in 161 classes. **1138** of them che
 | [Multi-trace FROG retrieval (double FROG)](#multitraceretrievaltests) | `MultiTraceRetrievalTests` | 2 | 2 |
 | [Nonlinear ellipse rotation and the vector Kerr / Raman tensor](#nertests) | `NerTests` | 10 | 10 |
 | [Non-collinear OPA and DFG: angle from the arms, output tilts, parametric gain](#noncollinearopatests) | `NoncollinearOpaTests` | 8 | 8 |
+| [Nonlinear audit (analytic checks)](#nonlinearaudittests) | `NonlinearAuditTests` | 4 | 4 |
 | [Fitting plugin: nonlinear operators (kerr, freeCarriers)](#nonlinearoperatortests) | `NonlinearOperatorTests` | 6 | 5 |
 | [Grid, carrier and solver accuracy](#onecycletests) | `OneCycleTests` | 5 | 5 |
 | [Regressions from the open-bug sweep](#openbugregressiontests) | `OpenBugRegressionTests` | 11 | 8 |
@@ -1635,7 +1636,9 @@ Photo-ionisation and plasma.
 
 | test | reference | tolerance |
 |---|---|---|
+| `AddedConstantRate_AtAFarWingPoint_UsesTheStepPeakForTheFloor` | the 'field can pay' floor is a share of the step's peak intensity (ReferenceIntensityWPerM2, set by the spatial model over all points), not of the point's own peak: a far-wing point at 1 W/m^2 of a 1e16 W/m^2 beam books nothing and stays finite | exact |
 | `AddedConstantRate_BooksIpPerElectron_EnvelopeAndCarrierResolved` | energy per electron of an added constant rate W_c on ADK at 1e16 W/m^2 (ADK there below 1e-60 /s): forward Euler gives g_i = W_c rho_n (1 - W_c dt)^i, and the field must lose g_i Ip = 2 k0 Im(dn) I at every sample: on the envelope split path without the birth-phase refund of the built-in (which would take kappa (1 - f) U_p off each added electron), in carrier-resolved mode divided by the cycle-averaged I (with quasiStatic on the add rule: by the instantaneous I) | 1e-12 |
+| `AddedConstantRate_InTheDark_BooksOnlyWhereTheFieldCanPay_AndWarns` | energy bookkeeping: an added constant rate makes electrons where there is no light; the field books Ip per electron only where I >= 1e-6 of the peak (there Ip rho_n W (1-W dt)^i = 2 k0 Im(dn) I), is finite in the wings, and a warning names the unbooked share | 1e-12 (booked part) |
 | `BuiltInKindsByName_ReplaceAndAdd` | built-in kinds by name and add mode: replace with {kind: ppt} = the element's own PPT channel; add with an MPI model = base + sigma I^K | bit for bit; 1e-15 |
 | `CallbackAndTable_EqualTheExpression` | identity: a model function returning sigma I^3 = the expression sigma*I^3; a table W(I) = the expression at its nodes (and between them, a power law being straight in ln W / ln I) | 1e-15 (function, nodes); 1e-12 between nodes |
 | `ExpressionOfI_RunsOnTheDevice_AndMatchesTheCpu` | cross-check: the CPU solver; an expression of I alone is tabulated into the device plasma kernel (ln W against ln I: exact for a power law) | 1e-12 (field, energy, peak density) |
@@ -2023,6 +2026,17 @@ Non-collinear OPA and DFG: angle from the arms, output tilts, parametric gain.
 | `Nopa_OutputTilts_ConserveTransverseMomentum` | transverse momentum at the exit face: w_p sin t_p = w_s sin t_s + w_i sin t_i | 1e-6 |
 | `Nopa_PlaneWaveGain_FollowsTheMismatchedParametricGain` | Cerullo & De Silvestri, Rev. Sci. Instrum. 74, 1 (2003): G = 1 + (Gamma/g)^2 sinh^2(g L), g^2 = Gamma^2 - (dk/2)^2 | 2 % |
 | `SequentialAndBranched_GiveTheSameNopa` | one crystal as a Sequential and as a Branched system | 1e-9 |
+
+## NonlinearAuditTests
+
+Nonlinear audit (analytic checks).
+
+| test | reference | tolerance |
+|---|---|---|
+| `Avalanche_FlatIntensity_GrowsExponentiallyAndConvergesWithTheStep` | avalanche d rho / dt = sigma I rho / U (sigma = PlasmaResponse.AvalancheCrossSection): rho(t) = rho0 exp(sigma I t / U) at a flat intensity | 1e-8 (RK4); Euler error halves with the step |
+| `Recombination_FirstOrder_DecaysAsAnExponential` | exponential recombination d rho / dt = -rho / tau: rho(t) = rho0 exp(-t / tau) | 5e-8 (RK4 global error (h/tau)^4 t/(120 tau) = 2e-8 at 5 tau, checked to 10 tau) |
+| `Recombination_TwoBody_FollowsTheHyperbolicLaw` | two-body recombination d rho / dt = -beta rho^2: rho(t) = rho0 / (1 + beta rho0 t) | 1e-8 (RK4, 40 samples per decay time) |
+| `TwoPhotonAbsorption_GaussianPulse_MatchesTheAnalyticTransmission` | plane-wave two-photon absorption dI/dz = -beta I^2: I(L) = I0 / (1 + beta I0 L), integrated over the Gaussian pulse (dispersionless, n2 = 0) | 2e-3 (transmitted energy) |
 
 ## NonlinearOperatorTests
 

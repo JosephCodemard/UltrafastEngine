@@ -729,8 +729,7 @@ may also list the lower-priority candidates it shadowed (`shadowed`) and, for a 
 
 ## Limits
 
-* No test compares `twoPhotonAbsorption` with the analytic plane-wave transmission 1 / (1 + β I0 L); it is checked
-  only between the CPU and the device.
+* `twoPhotonAbsorption` is checked against the analytic transmission of a Gaussian pulse, the integral of I0(t) / (1 + β I0(t) L), to 2e-3, and between the CPU and the device.
 * `timeResponse` callbacks run on the CPU; with a GPU back-end an element that has one stays on the CPU.
 * A replace-mode `timeResponse` override also removes the element's own added responses; to keep them, use `add` and
   `"replaceKerr": true`.
