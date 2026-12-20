@@ -175,6 +175,20 @@ envelope model with f and the carrier-resolved model then agree to 3 % in the en
 collision time (2 fs at 2 µm) and in air with its two channels (N2, O2); the spatial model books Ip + f U_p at each point
 of the beam (`BirthPhaseTests`).
 
+**Two polarisations in carrier-resolved mode.** When the pulse has a y component, the carrier-resolved model propagates both
+real fields and the plasma follows the total field: the rate is evaluated at |E|² = E_x² + E_y², the Drude current and the
+ionisation loss act along E, and one electron density serves both components. Linear light at any azimuth ionises like linear
+light along x and gives the rotated field (to 1e-9); circular light has a constant |E| and ionises at that field. Only the
+built-in plasma runs in this form (built-in rate models, Drude with its frequency dependence, avalanche, recombination,
+prepared density). A user ionisation rate, recombination / trapping / avalanche hooks, a plasma index override, populations
+coupled to the plasma, a rotational Raman response and other time responses are scalar there: with an elliptical pulse the
+run warns that the y component is propagated linearly only (the message names the response and the fix: linear polarisation
+along x, `physics.fieldMode` `"envelope"`, or removing the term); in a cubic-anisotropic Kerr crystal (XPW) they are an
+error. The quasi-static ADK and PPT rates are rates for linear fields evaluated at |E|, an approximation for elliptical
+light. The device back-ends have no carrier-resolved field propagator, so this form runs on the CPU. The ionisation energy
+is booked linearly in the density: the energy per electron comes out 0.4 % low at 0.3 % ionised and 2 % low at 1 % in this
+form and in the scalar one alike (`VectorPlasmaTests`).
+
 ### User ionisation rate
 
 An override rule with `"property": "ionizationRate"` changes the rate W (1/s per neutral) of a plasma channel in a bulk

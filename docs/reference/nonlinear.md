@@ -245,6 +245,8 @@ I0 = P / A_eff for the whole beam. The XPW beam is √3 narrower than the input 
 In the [carrier-resolved field model](#carrier-resolved-field-model) a cubic crystal is propagated with both real fields
 e_x, e_y (the record notes "vector (x, y) carrier-resolved propagation"); see the vector form there.
 
+A pulse with a y component in a medium with a [plasma](ionization.md#plasma) also runs this vector form: the plasma is isotropic and follows E_x² + E_y².
+
 ### Critical power
 
 The reported ratio of peak power to critical power (`criticalPowerRatio` in the element table, `peakPowerOverCritical`

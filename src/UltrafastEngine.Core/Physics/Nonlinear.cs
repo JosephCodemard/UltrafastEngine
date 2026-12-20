@@ -1035,8 +1035,8 @@ namespace UltrafastEngine.Physics
             double tArrivalAtStart, double elementCarrierGroupDelay, string elementId, double[] phY = null, double[] ampY = null, bool vector = false)
         {
             if (!vector && medium.HasCubicAnisotropy) throw new InvalidOperationException("A cubic-anisotropic Kerr medium needs vector (x, y) carrier-resolved propagation: the orthogonal wave (XPW) would be lost.");
-            if (vector && (medium.ExtraResponses.Count > 0 || medium.Rotational != null))
-                throw new InvalidOperationException("Vector carrier-resolved propagation takes the Kerr and Raman responses only; the extra (" + string.Join(", ", medium.ExtraResponses.Select(r => r.Description)) + (medium.Rotational != null ? (medium.ExtraResponses.Count > 0 ? ", " : "") + "rotational Raman" : "") + ") responses are scalar in this mode.");
+            if (vector && VectorResponseReason(medium) is string why)
+                throw new InvalidOperationException("Vector carrier-resolved propagation takes the Kerr and Raman responses only, plus the built-in plasma; " + why + ".");
             _map = map; _m = medium; _beam = beam; LengthM = lengthM; _id = elementId; _vector = vector;
             _tArrival0 = tArrivalAtStart; _tauElement = elementCarrierGroupDelay;
             var g = map.Field;
@@ -1074,6 +1074,27 @@ namespace UltrafastEngine.Physics
             }
             _tLab = new double[nf];
         }
+
+        /// <summary>Why the vector (x, y) carrier-resolved form cannot run this medium's extra responses (null when it can): only the built-in
+        /// plasma (built-in rate channels, Drude, avalanche, recombination) is isotropic and local in |E|^2 and so acts on both components alike.</summary>
+        public static string VectorResponseReason(NonlinearMedium medium)
+        {
+            if (medium.Rotational != null) return "rotational Raman is scalar in this mode";
+            foreach (var r in medium.ExtraResponses)
+            {
+                if (!(r is PlasmaResponse pl)) return "the " + r.Description + " response is scalar in this mode";
+                if (pl.HasUserRate) return "a user ionisation rate reads the signed field of one component";
+                if (pl.Hooks != null && !pl.Hooks.IsEmpty) return "user recombination / trapping / avalanche rates are scalar in this mode";
+                if (pl.HasIndexHooks) return "a user plasma index is scalar in this mode";
+                if (pl.Populations.Count > 0) return "populations coupled to the plasma are scalar in this mode";
+            }
+            return null;
+        }
+
+        /// <summary>True when the vector (x, y) form is needed and possible for a pulse with a y component: the medium has a plasma (the scalar
+        /// path would ionise with the x field alone) and every extra response is vector-capable.</summary>
+        public static bool UsesVectorForPlasma(NonlinearMedium medium) =>
+            !medium.HasCubicAnisotropy && medium.ExtraResponses.Any(r => r is PlasmaResponse) && VectorResponseReason(medium) == null;
 
         public double AreaAt(double z) => _beam.EffectiveArea(Math.Max(0, Math.Min(LengthM, z)));
 
@@ -1213,18 +1234,61 @@ namespace UltrafastEngine.Physics
                     grx[i] = px; gry[i] = py;
                 }
             }
+            // the plasma (isotropic, local in |E|^2): one scalar index change on the total field, applied to both components
+            double[] pRe = null, pIm = null; List<DispersiveTerm> disp = null;
+            if (_m.ExtraResponses.Count > 0)
+            {
+                pRe = new double[nf]; pIm = new double[nf];
+                double tArr = _tArrival0 + _tauElement * (z / LengthM);
+                for (int i = 0; i < nf; i++) _tLab[i] = g.Time[i] + tArr;
+                var itot = new double[nf]; var ixp = new double[nf]; var iyp = new double[nf]; var iinst = new double[nf];
+                for (int i = 0; i < nf; i++)
+                {
+                    ixp[i] = (a[i].Real * a[i].Real + a[i].Imaginary * a[i].Imaginary) / (2 * aeff);
+                    iyp[i] = (b[i].Real * b[i].Real + b[i].Imaginary * b[i].Imaginary) / (2 * aeff);
+                    itot[i] = ixp[i] + iyp[i];
+                    iinst[i] = (ex[i] * ex[i] + ey[i] * ey[i]) / aeff;
+                }
+                var ctx = new ResponseContext
+                {
+                    T = g.Time, TArrival = tArr, TLab = _tLab, Z = z, ElementLength = LengthM, Intensity = itot, IntensityX = ixp, IntensityY = iyp,
+                    InstantIntensity = iinst, Field = ex, Omega0 = _map.Envelope.ReportOmega, CarrierResolved = true, EffectiveAreaM2 = aeff, ElementId = _id, N0 = N0, Signals = _signals
+                };
+                disp = DispersiveResponses.Evaluate(ctx, _m.ExtraResponses, pRe, pIm, false);
+            }
             double peak = 0;
             for (int i = 0; i < nf; i++)
             {
                 double e2 = ex[i] * ex[i] + ey[i] * ey[i];
-                if (e2 > 0) { double d = Math.Abs((ex[i] * grx[i] + ey[i] * gry[i]) / e2); if (d > peak) peak = d; }
+                double d = e2 > 0 ? (ex[i] * grx[i] + ey[i] * gry[i]) / e2 : 0.0;
+                if (pRe != null) d += pRe[i];
+                d = Math.Abs(d); if (d > peak) peak = d;
             }
+            if (disp != null) foreach (var t in disp) for (int i = 0; i < nf; i++) { double pk = Math.Abs(t.Re[i]); if (pk > peak) peak = pk; }
             var cx = new Complex[nf]; var cy = new Complex[nf];
+            bool anyIm = false;
+            Complex[] ix2 = null, iy2 = null;
+            if (pRe != null)
+            {
+                for (int i = 0; i < nf; i++) { grx[i] += pRe[i] * ex[i]; gry[i] += pRe[i] * ey[i]; if (pIm[i] != 0) anyIm = true; }
+                if (anyIm)
+                {
+                    ix2 = new Complex[nf]; iy2 = new Complex[nf];
+                    for (int i = 0; i < nf; i++) { ix2[i] = pIm[i] * ex[i]; iy2[i] = pIm[i] * ey[i]; }
+                }
+            }
             for (int i = 0; i < nf; i++) { cx[i] = grx[i]; cy[i] = gry[i]; }
             Complex[] GX = null, GY = null;
             if (ParallelismSettings.MaxDegreeOfParallelism > 1 && nf >= ParallelismSettings.MinLengthToParallelize)
                 Parallel.Invoke(() => GX = SpectralTransform.TimeToFreq(cx), () => GY = SpectralTransform.TimeToFreq(cy));
             else { GX = SpectralTransform.TimeToFreq(cx); GY = SpectralTransform.TimeToFreq(cy); }
+            Complex[] IX = null, IY = null;
+            if (anyIm)
+            {
+                if (ParallelismSettings.MaxDegreeOfParallelism > 1 && nf >= ParallelismSettings.MinLengthToParallelize)
+                    Parallel.Invoke(() => IX = SpectralTransform.TimeToFreq(ix2), () => IY = SpectralTransform.TimeToFreq(iy2));
+                else { IX = SpectralTransform.TimeToFreq(ix2); IY = SpectralTransform.TimeToFreq(iy2); }
+            }
             double c = PhysicalConstants.SpeedOfLightMPerS, w0 = _map.Envelope.ReportOmega;
             for (int j = 0; j <= h; j++) { rate[j] = Complex.Zero; rate[nf + j] = Complex.Zero; }   // negative frequencies and DC are not driven (analytic signal)
             for (int j = h + 1; j < nf; j++)
@@ -1233,7 +1297,21 @@ namespace UltrafastEngine.Physics
                 double ws = _m.EnableSelfSteepening ? (double.IsNaN(_m.ShockTimeS) ? w : Math.Max(0.0, w0 * EnvelopeProblem.SteepeningFactor(w, w0, _m.ShockTimeS))) : w0;
                 var f = Complex.ImaginaryOne * (ws / c);
                 rate[j] = f * GX[j]; rate[nf + j] = f * GY[j];
+                if (anyIm) { double aw = Math.Abs(ws) / c; rate[j] -= aw * IX[j]; rate[nf + j] -= aw * IY[j]; }
                 if (_areaW != null) { rate[j] *= _areaW[j]; rate[nf + j] *= _areaW[j]; }
+            }
+            if (disp != null)
+            {
+                var cax = new Complex[nf]; var cay = new Complex[nf];
+                for (int i = 0; i < nf; i++) { cax[i] = ex[i]; cay[i] = ey[i]; }
+                var tx = new Complex[nf]; var ty = new Complex[nf];
+                DispersiveResponses.AddRate(disp, cax, g.OmegaAbsolute, tx, 0, h + 1, double.PositiveInfinity);
+                DispersiveResponses.AddRate(disp, cay, g.OmegaAbsolute, ty, 0, h + 1, double.PositiveInfinity);
+                for (int j = h + 1; j < nf; j++)
+                {
+                    if (_areaW != null) { tx[j] *= _areaW[j]; ty[j] *= _areaW[j]; }
+                    rate[j] += tx[j]; rate[nf + j] += ty[j];
+                }
             }
             return peak * w0 / c * 0.75;
         }

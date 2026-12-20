@@ -2,6 +2,11 @@
 
 ## 1.0.0 (2026-12-04)
 
+**Plasma in the vector carrier-resolved model**
+- Added: a pulse with a y component (linear at any azimuth, elliptical, circular) in a medium with photo-ionisation runs both real fields in carrier-resolved mode; the rate follows |E|^2 = E_x^2 + E_y^2, the Drude current and the ionisation loss act along E, one density serves both components; cubic Kerr anisotropy (XPW) now also takes the built-in plasma.
+- Documented: user rates, plasma hooks, populations and other time responses stay scalar in this form (a warning for elliptical light, an error in a cubic crystal, each naming the fix); the energy per electron is 0.4 % low at 0.3 % ionised and 2 % low at 1 % (scalar form too).
+- Tests: `VectorPlasmaTests` (5).
+
 **Vibrational Raman of gases and density-dependent dephasing**
 - Added: `vibrationalRaman` on a gas material (off by default): the Q-branch Stokes line of H2 and N2 from the catalogue, or any molecule from an explicit frequency, polarisability derivative, reduced mass and dephasing; it rides in the rotational Raman convolution (1-D, spatial, device, carrier-resolved). Normalised so the steady-state gain is g = 2 (omega_s / c) |Im R(Omega)|.
 - Added: the density law FWHM = A / rho + B rho (+ C), A scaled with sqrt(T), for the vibrational lines and, opt-in, the rotational ones (`rotationalRaman.dephasingModel: "linewidthLaw"`); catalogue quantities `vibration` and `rotationalLinewidth` for H2 and N2 (secondary source, unverified).

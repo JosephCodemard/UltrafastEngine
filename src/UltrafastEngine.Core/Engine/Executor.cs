@@ -1081,14 +1081,15 @@ namespace UltrafastEngine.Engine
                 if (phYp != null) for (int i = 0; i < phYp.Length; i++) phYp[i] += slipRad;
             }
             // WP X2: a cubic-anisotropic (m3m) Kerr medium runs both components (the XPW starts from zero y); everything else stays scalar (x)
-            bool vector = seg.Medium.HasCubicAnisotropy;
+            // a plasma with a y component in the pulse also runs the vector form (ionisation follows |E|^2 = e_x^2 + e_y^2, circular light included)
+            bool vector = seg.Medium.HasCubicAnisotropy || (FieldProblem.UsesVectorForPlasma(seg.Medium) && p.Ay.Any(c => c != Complex.Zero));
             var prob = new FieldProblem(map, seg.Medium, seg.Beam, seg.LengthM, phX, ampX, arrival, tauEl, id, phYp, ampYp, vector) { N0 = seg.Material.IndexAt(g.ReportOmega) };   // the index at the pulse carrier, where the responses are evaluated
             int nf = map.Field.N;
             var e0 = map.ToField(p.Ax);
             if (vector) e0 = e0.Concat(map.ToField(p.Ay)).ToArray();
             stats.Representation = "carrier-resolved field (" + nf + " points, x" + map.Oversample + (vector ? ", x and y" : "") + ")";
             rec.Values["fieldSamplesPerCycle"] = 2 * Math.PI / (g.ReportOmega * map.Field.DTime);   // WP fix-8a: read by the birth-phase warning
-            if (vector) rec.Notes.Add("vector (x, y) carrier-resolved propagation (cubic Kerr anisotropy: the orthogonal wave, XPW, needs the y component)");
+            if (vector) rec.Notes.Add(seg.Medium.HasCubicAnisotropy ? "vector (x, y) carrier-resolved propagation (cubic Kerr anisotropy: the orthogonal wave, XPW, needs the y component)" : "vector (x, y) carrier-resolved propagation (the plasma follows |E|^2 = Ex^2 + Ey^2 of the two components)");
             Complex[] NoSlip(double z, Complex[] s) { if (slipRad == 0) return s; var q = (Complex[])s.Clone(); RemoveSlip(q, nf, slipRad * z / seg.LengthM); return q; }   // the slip builds up linearly along the element
             if (vector) zs?.Attach(stats, (z, s) => { var q = NoSlip(z, s); return (map.ToEnvelope(q.Take(nf).ToArray()), map.ToEnvelope(q.Skip(nf).ToArray())); });
             else zs?.Attach(stats, (z, s) => (map.ToEnvelope(NoSlip(z, s)), null));
