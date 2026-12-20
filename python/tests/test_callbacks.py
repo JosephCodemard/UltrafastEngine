@@ -118,7 +118,9 @@ def test_model_function_index_add_and_transform_equal_the_expression():
     run.function("dn", dn)
     got = run.execute()
     a, c = output_field(expr), output_field(got)
-    assert np.max(np.abs(a - c)) <= 1e-15 * np.max(np.abs(a))
+    # the same formula through two evaluators (the engine's expression, numpy): the phase is ~1e3 rad, so rounding differences of the
+    # last bit of n reach ~4e-14 of the field on another libm / FMA (measured on Linux CI); 1e-12 is far below any physical difference
+    assert np.max(np.abs(a - c)) <= 1e-12 * np.max(np.abs(a))
     # an index is evaluated for the element that propagates through the material (docs/reference/models.md#time-in-the-index)
     assert seen["mode"] == "transform" and seen["category"] == "index" and seen["element_id"] == "b" and seen["params"] == {"a": 2.0}
     assert np.issubdtype(seen["dtype"], np.complexfloating)    # the base of an index is n + i k
@@ -133,7 +135,7 @@ def test_model_function_index_add_and_transform_equal_the_expression():
     run2.function("add", add)
     expr2 = uf.run(plate_system(), linear_spec([b.override("material:FusedSilica", "index", "0.01*lambda_um*lambda_um", mode="add")]))
     a2, c2 = output_field(expr2), output_field(run2.execute())
-    assert np.max(np.abs(a2 - c2)) <= 1e-15 * np.max(np.abs(a2))
+    assert np.max(np.abs(a2 - c2)) <= 1e-12 * np.max(np.abs(a2))    # same reason as above
     assert {"omega", "lambda_", "lambda_um", "lambda_nm", "nu", "signals", "params", "category", "mode", "element_id", "layer", "pass_"} <= keys
 
 
