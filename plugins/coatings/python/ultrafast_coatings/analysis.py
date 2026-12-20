@@ -17,7 +17,10 @@ from typing import Any, Dict, List, Mapping, Optional, Sequence
 
 import numpy as np
 
-from . import StackSpec, field_map, response
+from . import StackSpec, _cmd, field_map, response
+
+#: A layer rule from ``ultrafast.build.override(..., layer=...)``: the type of the ``overrides`` argument of every helper below.
+OverrideRules = Optional[Sequence[Mapping[str, Any]]]
 
 __all__ = ["admittance_locus", "phase_thickness_table", "ellipsometry", "angle_wavelength_map", "band_average", "bandwidth_above",
            "cone_average", "layer_loss_budget", "lidt_ranking", "BANDGAP_EV_UNVERIFIED"]
@@ -112,7 +115,19 @@ def _admittance(n: complex, cos_t: complex, pol: str) -> complex:
     return n * cos_t if pol == "s" else n / cos_t
 
 
-def _setup(stack: StackSpec, wavelength_m: float, aoi_deg: float, pol: str):
+def _ruled_indices(stack: StackSpec, wavelength_m: float, aoi_deg: float, pol: str, overrides: OverrideRules, n_layers: int) -> List[complex]:
+    """Complex index n + i k of every layer after the layer rules ``overrides``, from the engine command ``coatings.admittance`` (the rules are applied
+    by the engine, not re-implemented here; the rules are static, a rule that reads time is an error of the engine)."""
+    req: Dict[str, Any] = {"command": "coatings.admittance", "stack": stack, "wavelengthM": wavelength_m, "aoiDeg": aoi_deg, "pol": pol,
+                           "pointsPerLayer": 0, "overrides": [dict(o) for o in (overrides or [])]}
+    rows = _cmd(req)["layers"]
+    if len(rows) != n_layers:
+        raise ValueError("the layer rules cut the stack into %d layers (a depth profile on z_layer slices a layer) and this helper needs one admittance per "
+                         "layer (%d): use a rule without z_layer, or call the engine command coatings.admittance" % (len(rows), n_layers))
+    return [complex(float(r["n"]), float(r["k"])) for r in rows]
+
+
+def _setup(stack: StackSpec, wavelength_m: float, aoi_deg: float, pol: str, overrides: OverrideRules = None):
     if pol not in ("s", "p"):
         raise ValueError('pol must be "s" or "p"')
     layers = _layers(stack)
@@ -123,6 +138,8 @@ def _setup(stack: StackSpec, wavelength_m: float, aoi_deg: float, pol: str):
     n0 = _complex_index(stack.get("incident", "Air"), wavelength_m)
     ns = _complex_index(stack.get("substrate", "FusedSilica"), wavelength_m)
     nl = [_complex_index(l["material"], wavelength_m) for l in layers]
+    if overrides:
+        nl = _ruled_indices(stack, wavelength_m, aoi_deg, pol, overrides, len(layers))
     cos_l = [_cos_theta(n0, aoi_deg, n) for n in nl]
     cos_0 = _cos_theta(n0, aoi_deg, n0)
     cos_s = _cos_theta(n0, aoi_deg, ns)
@@ -142,15 +159,19 @@ def _lift(y_in: complex, delta: np.ndarray, eta: complex) -> np.ndarray:
 # ----------------------------------------------------------------------------------------------------------------------------------
 # (1) admittance
 
-def admittance_locus(stack: StackSpec, wavelength_m: float, aoi_deg: float = 0.0, pol: str = "s", points_per_layer: int = 64) -> Dict[str, Any]:
+def admittance_locus(stack: StackSpec, wavelength_m: float, aoi_deg: float = 0.0, pol: str = "s", points_per_layer: int = 64, *, overrides: OverrideRules = None) -> Dict[str, Any]:
     """Admittance diagram (Macleod): the optical admittance Y = C / B seen looking into the stack, traced layer by layer from the substrate up.
 
     Returns ``substrate_admittance`` (eta_s), ``incident_admittance`` (eta_0), ``interface_admittance`` (complex, one per layer, from the incident
     side: entry ``i`` is Y at the top surface of layer ``i``, so entry 0 is the Y of the whole stack), ``locus`` (a list per layer of complex
     arrays, traced from the bottom to the top of the layer: the curve to draw in the Y plane, Re Y against Im Y), ``reflectance`` from
     ``(eta_0 - Y)^2 / (eta_0 + Y)^2`` and ``r`` (complex, same convention as ``response``). A quarter-wave layer of index n on a substrate of
-    admittance eta_s ends at Y = n^2 / eta_s."""
-    layers, d, n0, ns, nl, cos_0, cos_s, cos_l = _setup(stack, wavelength_m, aoi_deg, pol)
+    admittance eta_s ends at Y = n^2 / eta_s.
+
+    ``overrides``: static layer rules (``ultrafast.build.override("coating:*", "index", 0.01, mode="add", layer="H")``; docs/reference/overriding.md)
+    applied to the layers' index before the admittance is traced; the engine applies them (``coatings.admittance``).
+    Example: ``admittance_locus(stack, 1.03e-6, overrides=[b.override("coating:*", "index", 0.01, mode="add", layer="H")])``."""
+    layers, d, n0, ns, nl, cos_0, cos_s, cos_l = _setup(stack, wavelength_m, aoi_deg, pol, overrides)
     eta0, eta_s = _admittance(n0, cos_0, pol), _admittance(ns, cos_s, pol)
     y = eta_s
     iface = [0j] * len(layers)
@@ -167,12 +188,12 @@ def admittance_locus(stack: StackSpec, wavelength_m: float, aoi_deg: float = 0.0
             "interface_admittance": np.array(iface), "locus": locus, "stack_admittance": y, "r": r, "reflectance": float(abs(r) ** 2)}
 
 
-def phase_thickness_table(stack: StackSpec, wavelength_m: float, aoi_deg: float = 0.0, pol: str = "s") -> Dict[str, Any]:
+def phase_thickness_table(stack: StackSpec, wavelength_m: float, aoi_deg: float = 0.0, pol: str = "s", *, overrides: OverrideRules = None) -> Dict[str, Any]:
     """Per layer, from the incident side: index (``n``, ``k``), ``thickness_m``, ``optical_thickness_m`` (n t), ``qwot`` (4 n t cos(theta) /
     lambda, quarter-waves in the layer at this angle), ``delta_rad`` (real part of the phase thickness 2 pi N t cos(theta) / lambda; ``delta`` is
     the complex value), ``eta`` (tilted admittance) and ``matrix`` (shape (layers, 2, 2), the characteristic matrix of each layer), plus the total
-    ``matrix_total`` (product, incident side first) whose columns give B and C of the stack: ``Y = C / B`` with ``[B, C] = M [1, eta_s]``."""
-    layers, d, n0, ns, nl, cos_0, cos_s, cos_l = _setup(stack, wavelength_m, aoi_deg, pol)
+    ``matrix_total`` (product, incident side first) whose columns give B and C of the stack: ``Y = C / B`` with ``[B, C] = M [1, eta_s]``. ``overrides``: static layer rules, as for :func:`admittance_locus`."""
+    layers, d, n0, ns, nl, cos_0, cos_s, cos_l = _setup(stack, wavelength_m, aoi_deg, pol, overrides)
     eta_s = _admittance(ns, cos_s, pol)
     mats = []
     for i in range(len(layers)):
@@ -194,7 +215,7 @@ def phase_thickness_table(stack: StackSpec, wavelength_m: float, aoi_deg: float 
 # ----------------------------------------------------------------------------------------------------------------------------------
 # (2) ellipsometry
 
-def ellipsometry(stack: StackSpec, wavelengths_m: Sequence[float], aoi_deg: float, time_convention: str = "exp(-iwt)") -> Dict[str, Any]:
+def ellipsometry(stack: StackSpec, wavelengths_m: Sequence[float], aoi_deg: float, time_convention: str = "exp(-iwt)", *, overrides: OverrideRules = None) -> Dict[str, Any]:
     """Ellipsometric angles psi and delta (degrees) from rho = r_p / r_s = tan(psi) exp(i Delta) of :func:`response`.
 
     Sign convention: the engine's r_p is defined so that r_p = r_s at normal incidence (the reflected and incident p axes are mirror images), as
@@ -202,10 +223,14 @@ def ellipsometry(stack: StackSpec, wavelengths_m: Sequence[float], aoi_deg: floa
     dielectric has Delta = 180 degrees below and 0 above the Brewster angle and rho = -1 at normal incidence. This function uses the ellipsometry
     convention, rho = -r_p(engine) / r_s(engine), with the engine's time dependence exp(-i omega t) (``time_convention="exp(-iwt)"``, Delta in
     [-180, 180]); ``"exp(+iwt)"`` conjugates rho (Delta changes sign), the convention of most commercial instruments. Returns ``psi_deg``, ``delta_deg``,
-    ``rho`` (complex), ``r_s`` and ``r_p`` (complex, engine sign)."""
+    ``rho`` (complex), ``r_s`` and ``r_p`` (complex, engine sign).
+
+    ``overrides``: layer rules passed to :func:`response` (``ultrafast.build.override("coating:*", "index", 0.01, mode="add", layer="H")``;
+    docs/reference/overriding.md); ``None`` changes nothing.
+    Example: ``ellipsometry(stack, wl, 65.0, overrides=[b.override("coating:*", "index", 0.01, mode="add", layer="H")])``."""
     if time_convention not in ("exp(-iwt)", "exp(+iwt)"):
         raise ValueError('time_convention must be "exp(-iwt)" or "exp(+iwt)"')
-    r = response(stack, wavelengths_m, aoi_deg=aoi_deg, pol="both")
+    r = response(stack, wavelengths_m, aoi_deg=aoi_deg, pol="both", overrides=overrides)
     rs = r["s"]["r_re"] + 1j * r["s"]["r_im"]
     rp = r["p"]["r_re"] + 1j * r["p"]["r_im"]
     with np.errstate(divide="ignore", invalid="ignore"):
@@ -226,10 +251,12 @@ def _pol_quantity(r: Dict[str, Any], key: str, pol: str) -> np.ndarray:
 
 
 def angle_wavelength_map(stack: StackSpec, wavelengths_m: Sequence[float], aoi_degs: Sequence[float], quantities: Sequence[str] = ("R", "GD", "GDD"),
-                         pol: str = "s", hold_kx: bool = False) -> Dict[str, Any]:
+                         pol: str = "s", hold_kx: bool = False, *, overrides: OverrideRules = None) -> Dict[str, Any]:
     """Maps over angle and wavelength, one :func:`response` call per angle. ``quantities`` from R, T, A, GD (fs), GDD (fs^2), TOD (fs^3); ``pol`` is
     ``"s"``, ``"p"`` or ``"avg"`` (mean of s and p). Returns ``wavelengths_m``, ``aoi_deg`` and one array of shape (angles, wavelengths) per
-    quantity under its short name."""
+    quantity under its short name. ``overrides``: layer rules passed to every :func:`response` call (``ultrafast.build.override("coating:*",
+    "index", 0.01, mode="add", layer="H")``; docs/reference/overriding.md).
+    Example: ``angle_wavelength_map(stack, wl, [0, 45], overrides=[b.override("coating:*", "index", 0.01, mode="add", layer="H")])``."""
     if pol not in ("s", "p", "avg"):
         raise ValueError('pol must be "s", "p" or "avg"')
     for q in quantities:
@@ -239,7 +266,7 @@ def angle_wavelength_map(stack: StackSpec, wavelengths_m: Sequence[float], aoi_d
     out: Dict[str, Any] = {"wavelengths_m": wl, "aoi_deg": np.asarray(aoi_degs, float), "pol": pol}
     rows = {q: [] for q in quantities}
     for a in aoi_degs:
-        r = response(stack, wl, aoi_deg=float(a), pol="both" if pol == "avg" else pol, hold_kx=hold_kx)
+        r = response(stack, wl, aoi_deg=float(a), pol="both" if pol == "avg" else pol, hold_kx=hold_kx, overrides=overrides)
         for q in quantities:
             rows[q].append(_pol_quantity(r, _QUANTITY[q], pol))
     for q in quantities:
@@ -251,13 +278,14 @@ def angle_wavelength_map(stack: StackSpec, wavelengths_m: Sequence[float], aoi_d
 # (4) band numbers
 
 def band_average(stack: StackSpec, wavelengths_m: Sequence[float], aoi_deg: float = 0.0, pol: str = "s", weights: Optional[Sequence[float]] = None,
-                 quantity: str = "R") -> Dict[str, Any]:
+                 quantity: str = "R", *, overrides: OverrideRules = None) -> Dict[str, Any]:
     """Weighted mean of a quantity over a band: ``integral w q d(lambda) / integral w d(lambda)`` by the trapezoid rule on ``wavelengths_m``
     (ascending, as many points as needed to resolve the spectrum). ``weights`` (default flat) are a spectral density on the same points, for example
     a pulse spectrum; ``pol`` s, p or avg; ``quantity`` as in :func:`angle_wavelength_map`. Returns ``mean``, ``minimum``, ``maximum`` and the
-    sampled ``values``."""
+    sampled ``values``. ``overrides``: layer rules, as for :func:`angle_wavelength_map`.
+    Example: ``band_average(stack, wl, overrides=[b.override("coating:*", "index", 0.01, mode="add", layer="H")])["mean"]``."""
     wl = np.asarray(wavelengths_m, float)
-    q = angle_wavelength_map(stack, wl, [aoi_deg], (quantity,), pol)[quantity][0]
+    q = angle_wavelength_map(stack, wl, [aoi_deg], (quantity,), pol, overrides=overrides)[quantity][0]
     w = np.ones_like(wl) if weights is None else np.asarray(weights, float)
     if w.shape != wl.shape:
         raise ValueError("weights must have one value per wavelength")
@@ -340,14 +368,16 @@ def cone_average(stack: StackSpec, wavelengths_m: Sequence[float], aoi_deg: floa
 # ----------------------------------------------------------------------------------------------------------------------------------
 # (6) loss budget
 
-def layer_loss_budget(stack: StackSpec, wavelength_m: float, aoi_deg: float = 0.0, pol: str = "s") -> Dict[str, Any]:
+def layer_loss_budget(stack: StackSpec, wavelength_m: float, aoi_deg: float = 0.0, pol: str = "s", *, overrides: OverrideRules = None) -> Dict[str, Any]:
     """Absorbed fraction of the incident power in each layer (from the field map: k |E|^2 integrated over the layer, so it includes the k of every
     layer, and the closed form of the core), the share of each layer and the closure against the total absorptance of :func:`response`.
     Returns ``layers`` (``name``, ``thickness_m``, ``absorbed_fraction``, ``share``), ``total_absorbed``, ``absorptance`` (from ``response``),
     ``closure`` (their difference; below 1e-6 for a correct engine), ``reflectance`` and ``transmittance``. Roughness scatter (TIS) is not
-    included: it is a surface property of the core mirror, not of the layer matrices."""
-    fm = field_map(stack, wavelength_m, aoi_deg=aoi_deg, pol=pol, points_per_layer=4)
-    r = response(stack, [wavelength_m], aoi_deg=aoi_deg, pol=pol)[pol]
+    included: it is a surface property of the core mirror, not of the layer matrices. ``overrides``: layer rules passed to :func:`field_map` and :func:`response` (an ``extinction`` rule moves
+    the absorbed fraction of its layer; ``ultrafast.build.override("coating:*", "extinction", 1e-4, mode="add", layer="H")``).
+    Example: ``layer_loss_budget(stack, 1.03e-6, overrides=[b.override("coating:*", "extinction", 1e-4, mode="add", layer="H")])``."""
+    fm = field_map(stack, wavelength_m, aoi_deg=aoi_deg, pol=pol, points_per_layer=4, overrides=overrides)
+    r = response(stack, [wavelength_m], aoi_deg=aoi_deg, pol=pol, overrides=overrides)[pol]
     rows = [{"name": l["material"], "thickness_m": float(l["thickness_m"]), "absorbed_fraction": float(l["absorbed_fraction"])} for l in fm["layers"]]
     total = float(sum(x["absorbed_fraction"] for x in rows))
     for x in rows:
@@ -380,7 +410,7 @@ def _catalogue_bandgap(name: str) -> Optional[Dict[str, Any]]:
 def lidt_ranking(stack: StackSpec, wavelength_m: float, aoi_deg: float = 0.0, pol: str = "s", pulse_s: float = 1e-12, *,
                  bandgap_ev: Optional[Mapping[str, float]] = None, damage_fluence_j_cm2: Optional[Mapping[str, float]] = None,
                  tau_exponent: float = 0.3, bandgap_exponent: float = 1.0, fluence_scale_j_cm2_per_ev: float = 1.0,
-                 reference_pulse_s: float = 1e-12) -> Dict[str, Any]:
+                 reference_pulse_s: float = 1e-12, overrides: OverrideRules = None) -> Dict[str, Any]:
     """Rank the layers by how early they would reach their damage threshold: a ranking tool, NOT a damage prediction.
 
     Model (``source``, returned as ``model_source``): the damage fluence of a layer is ``F_th = c Eg^p (tau / tau_ref)^q`` with ``q = tau_exponent`` =
@@ -396,9 +426,13 @@ def lidt_ranking(stack: StackSpec, wavelength_m: float, aoi_deg: float = 0.0, po
 
     Returns ``ranking`` (layers, lowest allowed incident fluence first: ``index``, ``name``, ``peak_local_intensity_rel``, ``bandgap_ev``,
     ``bandgap_status``, ``damage_fluence_j_cm2``, ``allowed_incident_fluence_j_cm2``, ``relative_to_limit`` (1 for the limiting layer)),
-    ``limiting`` (the first entry or None), ``unranked`` (layers without a band gap), ``model_source`` and ``disclaimer``."""
+    ``limiting`` (the first entry or None), ``unranked`` (layers without a band gap), ``model_source`` and ``disclaimer``.
+
+    ``overrides``: layer rules passed to :func:`field_map`, so the field in each layer is that of the ruled stack (``ultrafast.build.override(
+    "coating:*", "index", 0.01, mode="add", layer="H")``; docs/reference/overriding.md); band gaps and thresholds are not changed by a rule.
+    Example: ``lidt_ranking(stack, 1.03e-6, overrides=[b.override("coating:*", "index", 0.01, mode="add", layer="H")])["limiting"]``."""
     layers = _layers(stack)
-    fm = field_map(stack, wavelength_m, aoi_deg=aoi_deg, pol=pol, points_per_layer=64)
+    fm = field_map(stack, wavelength_m, aoi_deg=aoi_deg, pol=pol, points_per_layer=64, overrides=overrides)
     bg = dict(bandgap_ev or {})
     fth = dict(damage_fluence_j_cm2 or {})
     rows, unranked = [], []

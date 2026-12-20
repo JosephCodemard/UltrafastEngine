@@ -333,6 +333,8 @@ unless stated.
 | `layer_loss_budget(stack, wavelength_m, aoi_deg, pol)` | absorbed fraction per layer from the field map, share, closure against the `response` absorptance | layers n = 2.0 + 0.002i, SiO2, Ta2O5 at 40 degrees: 2.802e-3 in the lossy layer, none in the others, total 2.802e-3, closure -1.7e-16 |
 | `lidt_ranking(stack, wavelength_m, aoi_deg, pol, pulse_s, ...)` | layers ranked by the incident fluence at which they would reach a band-gap-scaled threshold | (HL)^4 H at 1030 nm, 100 fs: the first Ta2O5 layer limits (peak local intensity 1.86), the third follows at 2.03 times the limit, the first SiO2 layer at 3.05 |
 
+Every function above except `bandwidth_above` and `cone_average` takes the keyword `overrides` (`ultrafast.build.override("coating:*", "index", 0.01, mode="add", layer="H")`): the layer rules are applied by the engine, through `response`, `field_map` or `coatings.admittance`, never re-implemented in Python; with `overrides=None` the result is unchanged. A static rule only: a rule that reads time, or a depth profile that slices a layer (`admittance_locus`), is an error that says so.
+
 Conventions. The admittance functions use the core's: exp(-i omega t), N = n + i k, eta = N cos(theta) (s) or N / cos(theta) (p), r = (eta0 - Y) /
 (eta0 + Y). Catalogue indices are interpolated from the tabulated values and a catalogue layer has k = 0 there (give `layer(n=, k=)` for an absorbing
 layer); the absorbed fractions of the loss budget come from the engine and do include k. `ellipsometry` uses the ellipsometry sign of r_p (rho = -1

@@ -147,6 +147,8 @@ r = co.nonlinear_tmm(stack, 800e-9, 100.0, 1e9, n2_m2_per_w={"H": 0, "L": 0},
                      overrides=[b.override("coating:*", "index", step, mode="add", layer="H")], arrival_s=1e-9)
 ```
 
+The Python helpers of the plugin (`ellipsometry`, `angle_wavelength_map`, `band_average`, `layer_loss_budget`, `lidt_ranking`, `admittance_locus`) take the same rules through their `overrides` argument; the engine applies them.
+
 Every rule gives one `User override active` warning. A layer has no pass count: a rule that reads `pass` is an error.
 Details and errors: [Surfaces: overriding layers](coatings.md#overriding-layers).
 
