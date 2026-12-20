@@ -145,5 +145,33 @@ namespace UltrafastEngine.Tests
             Assert.Close(1.0, Ph(r.Output) / Ph(r.Input), 0.05, 0, "photon number with tau_shock = 0.56 fs");
             Assert.Less(En(r.Output) / En(r.Input), 0.95, "Raman red-shift and the shock term lower the envelope energy");
         }
+            /// <summary>The weighted photon number sum |A(Omega)|^2 / (1 + Omega tau) (Omega: the offset from the carrier, tau = <paramref name="tauS"/>).</summary>
+        private static double PhShock(PulseField p, double tauS)
+        {
+            double s = 0; var w = p.Grid.OmegaAbsolute; double w0 = p.Grid.ReportOmega; var A = p.Ax;
+            for (int i = 0; i < A.Length; i++) s += (A[i].Real * A[i].Real + A[i].Imaginary * A[i].Imaginary) / (1 + (w[i] - w0) * tauS);
+            return s;
+        }
+
+        /// <summary>The first-order shock term i tau d/dt (|A|^2 A) in the envelope equation multiplies the nonlinear polarisation of every frequency by
+        /// (1 + Omega tau), so the quantity sum |A|^2 / (1 + Omega tau) is conserved exactly by the Kerr term with that factor (d/dz of it is
+        /// 2 Re[i gamma sum A* |A|^2 A] = 0); dispersion conserves every |A(Omega)|^2, and the Raman response (a real, causal convolution of |A|^2 that only
+        /// moves photons between frequencies) leaves it unchanged as well. Here tau is the shock time used, 0.56 fs, not 1 / omega0 = 0.443 fs, so the
+        /// photon number sum |A|^2 / omega (weight 1 / (1 + Omega / omega0)) is not the invariant of this equation: it drifts by 0.8 % without Raman and 4 % with
+        /// Raman over this octave-wide spectrum (the Raman red shift moves photons to where the two weights differ most). That drift is a property of the
+        /// equation (the first-order expansion with the paper's round shock time), not an error: the test pins the right invariant.</summary>
+        [Test(Reference = "GNLSE with the first-order shock term i tau_shock d/dt: invariant sum |A|^2 / (1 + Omega tau_shock) of the Kerr nonlinearity (analytic: d/dz = 2 Re[i gamma sum A* |A|^2 A] = 0); dispersion conserves every |A(Omega)|^2", Tolerance = "1e-4 (weighted photon number, no Raman), 5e-4 (with Raman); the 1 / omega photon number drifts by 0.5-1.5 % (no Raman) and 3-5 % (Raman), the difference of the two weights")]
+        public void ShockTerm_ConservesThePhotonNumberWeightedByTheShockFactor()
+        {
+            var r = Go15(0.15, 10e3, BetasPsKm, true, raman: "none");
+            double tau = 0.56e-15;
+            double a = PhShock(r.Output, tau) / PhShock(r.Input, tau), b = Ph(r.Output) / Ph(r.Input);
+            var rr = Full.Value; double d = PhShock(rr.Output, tau) / PhShock(rr.Input, tau);
+            Console.WriteLine($"    no Raman: weighted by (1 + Omega tau_shock) {a:F6}; by 1/omega {b:F6}; with Raman, weighted by tau_shock {d:F6}, by 1/omega {Ph(rr.Output) / Ph(rr.Input):F6}");
+            Assert.Close(1.0, a, 1e-4, 0, "photon number weighted by the shock factor, no Raman");
+            Assert.Close(1.0, d, 5e-4, 0, "photon number weighted by the shock factor, with Raman");
+            Assert.True(Math.Abs(b - 1) > 5e-3 && Math.Abs(b - 1) < 0.015, "no Raman: the 1 / omega photon number drifts by the weight difference, " + (b - 1));
+            Assert.True(Math.Abs(Ph(rr.Output) / Ph(rr.Input) - 1) > 0.03 && Math.Abs(Ph(rr.Output) / Ph(rr.Input) - 1) < 0.05, "with Raman: the drift of the Conservation test");
+        }
     }
 }

@@ -19,8 +19,12 @@
 
 **Populations in the coatings plugin's Levels 2 and 3**
 - Added: `population` rules in `coatings.nonlinear_tmm`, `coatings.fdtd` and `coatings.nonlinear_compare`: a state vector per sublayer (Level 2) and per FDTD node (Level 3), outer fixed-point over the run (`populationPasses`), dn as permittivity change, dk as conduction current, absorbed energy booked per population (`populationAbsorbedFluenceJM2.LABEL`); the `level1` block is omitted with a population.
-- Changed: the linear commands still refuse populations, with a clearer message; plasma-coupled populations stay refused at every level.
+- Changed: the linear commands still refuse populations, with a clearer message; plasma-coupled populations stay refused in the plugin's Levels 2 and 3.
+- Added: plasma-coupled populations (`couplesTo: "plasma"`, the `trap` preset) in the carrier layers of a mirror coating at Level 1.5: the states are integrated with the carriers' rate equation at every depth and act at the carrier; the coating needs `carriers`. Tests: `CoatingCoupledPopulationTests` (3), `CoatingPopulationTests.CoupledTrap_RunsInTheCarrierLayers`.
 - Tests: `CoatingPopulationLevelsTests` (5).
+
+**New physics checks (no code change)**
+- Tests: the self-steepening invariant of the envelope equation is the photon number weighted by 1 / (1 + Ω τ_shock), not the plain photon number (`DudleyTests.ShockTerm_*`, documented in the nonlinear reference: the plain photon number drifts by 1 % without Raman and 4 % with it for the 0.56 fs shock time of the supercontinuum benchmark); the Gaussian shock distance up to and past z_s and the carrier-resolved field in a flat Kerr medium (`FiberModeAreaTests`, 2 tests); modulation-instability gain (`ModulationInstabilityTests`); walk-off of the extraordinary second harmonic (`CrystalWalkOffTests`).
 
 **Populations in coating layers (Level 1.5) and presets**
 - Added: the override property `population` with a `layer` selector on a mirror at Level 1.5: one state vector per depth sample driven by the local intensity, index change through the first-order term of the time-dependent layers, energy booked as `population LABEL: absorbed` (emitted / stored / heat in the record).

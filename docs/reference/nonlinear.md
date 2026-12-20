@@ -19,6 +19,7 @@ The keys that matter; every key with its default is in the [option reference](op
 | run spec [`stepper`](options.md#stepper) | `method` (`adaptive`, `rk4ip`), `tolerance` (1e-6), `maxPhasePerStepRad` (0.01), `maxAreaChangePerStep` (0.05), `minStepM`, `maxStepM`, `maxSteps`, `steps` |
 
 Bulk elements have no `shockTimeS`: their self-steepening factor is 1 + Ω/ω0. Only fibres take a set shock time. There is no built-in n4, n6 or saturating Kerr kind; a higher-order Kerr term has to be written as a user `timeResponse` (`expression`), as [below](#higher-order-kerr-terms-through-an-extra-response).
+With self-steepening the conserved quantity of the Kerr term is not the energy but the photon number weighted by the shock factor, Σ |A(Ω)|² / (1 + Ω τ_shock) (for the default τ_shock = 1/ω0 this is the usual photon number Σ |A|² / ω). A fibre with its own shock time (the 0.56 fs of the supercontinuum benchmark against 1/ω0 = 0.44 fs at 835 nm) therefore changes the plain photon number Σ |A|² / ω by about 1 % without Raman and 4 % with it over an octave-wide spectrum; the weighted number stays constant to 1e-4 (`DudleyTests.ShockTerm_*`). Raman scattering moves photons to lower frequencies and lowers the energy but leaves this number unchanged.
 
 The delayed-response kinds and their parameters are under *Model kinds* in the option reference
 ([`silica`](options.md#delayedresponse-silica), [`linAgrawal`](options.md#delayedresponse-linagrawal),

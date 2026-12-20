@@ -234,5 +234,72 @@ namespace UltrafastEngine.Tests
             var m2 = Msg(() => Run(Flat(0.1, "effectiveArea", O("wavelengthsM", new[] { 1e-6, 2e-6 }, "areasM2", new[] { 1e-11, -2e-11 })), pulse, 1024, 4e-12));
             Assert.True(m2.Contains("positive"), m2);
         }
+
+        /// <summary>Derivation of the Gaussian shock distance used above: along the characteristics t = t0 + k f(t0) z (k = 3 gamma tau P0, f = exp(-t0^2/T0^2))
+        /// the slope is P0 f'(t0) / (1 + k z f'(t0)), which diverges first where f' is most negative, f'(t0) = -sqrt(2/e) / T0 at t0 = T0 / sqrt 2, i.e. at
+        /// z_s = sqrt(e/2) T0 / k. The test checks the formula numerically (the first z at which min over t0 of 1 + k z f' reaches zero), then runs the
+        /// dispersionless fibre up to 1.0 and 1.5 z_s: the trailing-edge slope grows monotonically (0.6 z_s, 1.0 z_s, 1.5 z_s: 2.5, 50 and 280 times the input slope), at z_s it is many times
+        /// that at 0.6 z_s (the continuum slope is infinite there; the grid regularises it), the peak keeps P0 within 2 % up to z_s (measured 1.0010) and nothing is NaN.
+        /// Past z_s the front is a numerical shock (the engine has no shock-capturing term): the peak rings up to 1.30 P0 and stays below 1.5 P0; only
+        /// these robust signatures are asserted, not a slope.</summary>
+        [Test(Reference = "Anderson & Lisak, PRA 27, 1393 (1983): Gaussian shock distance z_s = sqrt(e/2) T0 / (3 gamma P0 tau); method of characteristics for dP/dz + 3 gamma tau P dP/dt = 0", Tolerance = "1e-4 (z_s formula against the numerical minimum); steepening and finite-field signatures at 1.0 and 1.5 z_s")]
+        public void UserShockTime_UpToAndPastTheShockDistance()
+        {
+            double tau = 3e-15, k = 3 * Gamma * tau * P0, zs = Math.Sqrt(Math.E / 2) * T0 / k;
+            double fmin = 0;
+            for (int i = 1; i < 400000; i++) { double x = i * 1e-5, f1 = -2 * x / T0 * Math.Exp(-x * x); fmin = Math.Min(fmin, f1 * T0); }
+            Assert.Close(zs, T0 / (k * -fmin), 1e-4, 0, "z_s from the numerical minimum of f'");
+            var slopes = new double[3]; var fr = new[] { 0.6, 1.0, 1.5 };
+            for (int j = 0; j < 3; j++)
+            {
+                var r = Run(Flat(fr[j] * zs, "shockTimeS", tau), GaussP(), 16384, 8e-12);
+                var a = r.Output.TemporalAx(); double pk = 0;
+                foreach (var c in a) { Assert.True(!double.IsNaN(c.Real) && !double.IsNaN(c.Imaginary), "NaN at " + fr[j] + " z_s"); pk = Math.Max(pk, c.Real * c.Real + c.Imaginary * c.Imaginary); }
+                slopes[j] = MaxSlope(r.Output);
+                Console.WriteLine($"    {fr[j]} z_s: max slope {slopes[j] / MaxSlope(r.Input):F2} x input, peak {pk / P0:F4} P0");
+                if (j < 2) Assert.Close(P0, pk, 0.02, 0, "peak power at " + fr[j] + " z_s"); else Assert.Less(pk, 1.5 * P0, "beyond z_s the numerical shock overshoots (measured 1.30 P0) but stays bounded");
+            }
+            Assert.Greater(slopes[1], 3 * slopes[0], "the edge at z_s is much steeper than at 0.6 z_s");
+            Assert.Greater(slopes[2], slopes[1], "and steeper still beyond it");
+        }
+
+        /// <summary>The carrier-resolved field model (fieldMode "carrier", the real field E(t) with the instantaneous chi(3) polarisation) of a
+        /// dispersionless, Raman-free fibre shocks at the same distance as the envelope model with the default shock time 1/omega0: a 10 fs
+        /// Gaussian at 1030 nm in a flat Kerr medium (n2 = 2.5e-20 m^2/W, no dispersion), run to 0.3, 0.6 and 1.0 z_s (z_s = sqrt(e/2) T0 / (3 gamma P0 / omega0), set to 1 mm by the peak power). The two models
+        /// steepen the same way. The envelope model's centroid delay equals the kinematic value
+        /// k z / (2 sqrt 2) of dP/dz = -(3 gamma tau / 2) d(P^2)/dt (d<t P>/dz = (3 gamma tau / 2) int P^2 dt, int P^2 / int P = P0 / sqrt 2 for a Gaussian) to 2 %
+        /// (measured 1e-4). Without dispersion the third harmonic is phase matched, which the carrier model includes: its fundamental is delayed by
+        /// 0.75 of the envelope value, so only a bracket is asserted for the delay.</summary>
+        [Test(Reference = "Anderson & Lisak, PRA 27, 1393 (1983): shock distance of the first-order envelope equation; carrier-resolved model agrees to the order of 1 / (omega0 T0)", Tolerance = "2 % (envelope centroid delay); carrier model: bracket 0.5-1.02 of the envelope delay and steepening only (phase-matched third harmonic)")]
+        public void CarrierResolvedField_ShocksAtTheEnvelopeShockDistance()
+        {
+            double lam = 1030e-9, w0 = 2 * Math.PI * C / lam, t0 = 10e-15, n2 = 2.5e-20, area = 1e-8, gam = n2 * w0 / (C * area);
+            double zs = 1e-3, k = Math.Sqrt(Math.E / 2) * t0 / zs, p0 = k * w0 / (3 * gam);   // k = 3 gamma tau P0 with tau = 1/omega0, so that z_s = 1 mm
+            var pulse = O("shape", "gaussian", "centerWavelengthM", lam, "durationFwhmS", 2 * Math.Sqrt(Math.Log(2)) * t0, "peakPowerW", p0);
+            foreach (double f in new[] { 0.3, 0.6, 1.0 })
+            {
+                RunResult Go2(string mode)
+                    => Go(PropagationTests.FlatKerrSystem(f * zs), Spec(pulse, O("grid", O("auto", false, "n", 16384, "windowS", 1e-12), "physics", O("selfSteepening", true, "fieldMode", mode, "raman", false), "stepper", O("tolerance", 1e-8))));
+                var env = Go2("envelope"); var car = Go2("carrier");
+                // the carrier model's output also holds the third harmonic (offset 2 omega0); the fundamental's envelope is compared
+                PulseField Fund(PulseField q) { var x = (Complex[])q.Ax.Clone(); for (int i = 0; i < x.Length; i++) if (Math.Abs(q.Grid.OmegaOffset[i]) > w0) x[i] = Complex.Zero; return q.WithSpectrum(x, new Complex[x.Length]); }
+                double Centroid(PulseField q) { var a = q.TemporalAx(); var t = q.Grid.Time; double m0 = 0, m1 = 0; for (int i = 0; i < a.Length; i++) { double pw = a[i].Real * a[i].Real + a[i].Imaginary * a[i].Imaginary; m0 += pw; m1 += pw * t[i]; } return m1 / m0; }
+                double dE = Centroid(Fund(env.Output)) - Centroid(Fund(env.Input)), dC = Centroid(Fund(car.Output)) - Centroid(Fund(car.Input)), dA = k * f * zs / (2 * Math.Sqrt(2));
+                double sE = MaxSlope(Fund(env.Output)), sC = MaxSlope(Fund(car.Output));
+                Console.WriteLine($"    {f} z_s: centroid delay envelope {dE * 1e15:F3} fs, carrier {dC * 1e15:F3} fs (analytic k z / 2 sqrt 2 = {dA * 1e15:F3}); steepest edge carrier / envelope {sC / sE:F3}");
+                if (f >= 1.0)
+                {
+                    // at z_s the front is a numerical shock in both models (the centroid is then 4 % below the kinematic value): edge only
+                    Assert.Greater(sC, 2 * MaxSlope(Fund(car.Input)), "carrier-resolved front has steepened at z_s (3.1 x measured: the phase-matched third harmonic takes the sharpest part of the front)");
+                    Assert.Greater(sE, 2 * MaxSlope(Fund(env.Input)), "envelope front has steepened at z_s (4.3 x measured after the low-pass to the fundamental)");
+                    continue;
+                }
+                Assert.Close(dA, dE, 0.02, 0, "envelope centroid delay against the kinematic value");
+                // dispersionless: the third harmonic is phase matched and takes part of the nonlinear drive, so the carrier model's fundamental is
+                // delayed by less than the envelope model's (0.75 of it at 0.6 z_s): only the sign and the bracket are asserted, not an equality
+                Assert.Greater(dC, 0.5 * dE, "carrier model delays the centroid, same sign"); Assert.Less(dC, 1.02 * dE, "and by no more than the envelope model");
+                Assert.Greater(sC, MaxSlope(Fund(car.Input)), "carrier-resolved edge has steepened at " + f + " z_s");
+            }
+        }
     }
 }
