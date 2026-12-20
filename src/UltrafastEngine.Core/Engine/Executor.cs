@@ -1022,6 +1022,32 @@ namespace UltrafastEngine.Engine
             return p.WithSpectrum(ax, ay);
         }
 
+        /// <summary>Sum over the terms of phi(w0) - tau w0 (the constant that <see cref="PhaseTerm"/> removes together with the delay), in rad;
+        /// terms whose carrier phase is unknown (data give only a delay) count as zero.</summary>
+        internal static double CarrierSlipRad(IEnumerable<LinearTerm> terms, FrequencyGrid g)
+        {
+            double c = 0;
+            foreach (var t in terms)
+            {
+                var d = Reported(t, g);
+                if (d.PhaseUnknown) continue;
+                double v = d.FramePhaseRad - d.FrameDelayS * g.OmegaCenter;
+                if (!double.IsNaN(v) && !double.IsInfinity(v)) c += v;
+            }
+            return c;
+        }
+
+        /// <summary>Multiplies the positive-frequency bins of a field state (one or two components of nf bins) by exp(-i slip), the negative ones by its conjugate.</summary>
+        private static void RemoveSlip(Complex[] state, int nf, double slipRad)
+        {
+            var back = Complex.FromPolarCoordinates(1, -slipRad);
+            for (int k = 0; k < state.Length; k++)
+            {
+                int j = k % nf;
+                if (j > nf / 2) state[k] *= back; else if (j < nf / 2) state[k] *= Complex.Conjugate(back);
+            }
+        }
+
         private static PulseField PropagateField(CompiledRun cr, PulseField p, NonlinearSegment seg, double arrival, double tauEl, string id, StepStatistics stats, ElementRecord rec, Action<double> prog, ZSnapshotSink zs = null)
         {
             var g = p.Grid; int n = g.N;
@@ -1044,6 +1070,16 @@ namespace UltrafastEngine.Engine
                     seg.Medium.EnableSelfSteepening ? "" : "; with selfSteepening off the drive of every frequency uses omega0, so the third harmonic is a third of its physical value (turn selfSteepening on for harmonics)"));
             var pos = map.PositiveAxis();
             Combine(seg.Background, pos, out var phX, out var ampX, out var phYp, out var ampYp);
+            // The frame removal of a linear term takes out phi(w0) and tau (w - w0): a constant phase as well as a delay. On an envelope that
+            // constant is a global phase; on the real field it is not (mixing products of two waves would carry it once, the generated wave
+            // not at all, a spurious mismatch of omega0 (n - n_g) L / c). Keep the carrier-envelope slip c = phi(w0) - tau w0 inside the
+            // propagation and take it out of the result again.
+            double slipRad = CarrierSlipRad(seg.Background, g);
+            if (slipRad != 0)
+            {
+                for (int i = 0; i < phX.Length; i++) phX[i] += slipRad;
+                if (phYp != null) for (int i = 0; i < phYp.Length; i++) phYp[i] += slipRad;
+            }
             // WP X2: a cubic-anisotropic (m3m) Kerr medium runs both components (the XPW starts from zero y); everything else stays scalar (x)
             bool vector = seg.Medium.HasCubicAnisotropy;
             var prob = new FieldProblem(map, seg.Medium, seg.Beam, seg.LengthM, phX, ampX, arrival, tauEl, id, phYp, ampYp, vector) { N0 = seg.Material.IndexAt(g.ReportOmega) };   // the index at the pulse carrier, where the responses are evaluated
@@ -1053,9 +1089,11 @@ namespace UltrafastEngine.Engine
             stats.Representation = "carrier-resolved field (" + nf + " points, x" + map.Oversample + (vector ? ", x and y" : "") + ")";
             rec.Values["fieldSamplesPerCycle"] = 2 * Math.PI / (g.ReportOmega * map.Field.DTime);   // WP fix-8a: read by the birth-phase warning
             if (vector) rec.Notes.Add("vector (x, y) carrier-resolved propagation (cubic Kerr anisotropy: the orthogonal wave, XPW, needs the y component)");
-            if (vector) zs?.Attach(stats, s => (map.ToEnvelope(s.Take(nf).ToArray()), map.ToEnvelope(s.Skip(nf).ToArray())));
-            else zs?.Attach(stats, s => (map.ToEnvelope(s), null));
+            Complex[] NoSlip(double z, Complex[] s) { if (slipRad == 0) return s; var q = (Complex[])s.Clone(); RemoveSlip(q, nf, slipRad * z / seg.LengthM); return q; }   // the slip builds up linearly along the element
+            if (vector) zs?.Attach(stats, (z, s) => { var q = NoSlip(z, s); return (map.ToEnvelope(q.Take(nf).ToArray()), map.ToEnvelope(q.Skip(nf).ToArray())); });
+            else zs?.Attach(stats, (z, s) => (map.ToEnvelope(NoSlip(z, s)), null));
             var eAll = Steppers.Propagate(prob, e0, cr.Run.Stepper, stats, prog);
+            if (slipRad != 0) RemoveSlip(eAll, nf, slipRad);
             var e1 = vector ? eAll.Take(nf).ToArray() : eAll;
             var e1y = vector ? eAll.Skip(nf).ToArray() : null;
             // energy that left the envelope band (harmonics)

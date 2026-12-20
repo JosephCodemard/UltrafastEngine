@@ -43,6 +43,13 @@ namespace UltrafastEngine.Engine
         public static ZSnapshotSink For(CompiledRun cr, CompiledElement el, double lengthM, RunResult res)
             => Selects(cr.Run.Outputs, el.Id) && lengthM > 0 ? new ZSnapshotSink(cr.Run.Outputs.ZSnapshots, lengthM) : null;
 
+        /// <summary>As <see cref="Attach(StepStatistics, Func{Complex[], ValueTuple{Complex[], Complex[]}})"/>, the converter also gets the snapshot position z (m).</summary>
+        public void Attach(StepStatistics stats, Func<double, Complex[], (Complex[] ax, Complex[] ay)> convert)
+        {
+            stats.SnapshotZ = _z;
+            stats.OnSnapshot = (k, z, s) => { var (x, y) = convert(z, s); _ax.Add(x); _ay.Add(y); };
+        }
+
         public void Attach(StepStatistics stats, Func<Complex[], (Complex[] ax, Complex[] ay)> convert)
         {
             stats.SnapshotZ = _z;

@@ -155,9 +155,9 @@ namespace UltrafastEngine.Tests
         /// ~ B^2 / (dk L) ~ 2e-7 of the field, and the steps must resolve the coherence length pi / dk ~ 3 um (fewer steps alias the
         /// third-harmonic drive: 400 steps over 5 mm gave 5e-6, 1600 and 6400 steps 1.1e-6 at B = 0.065 there, the cascaded floor).
         /// Every sample of A_x and A_y agrees within 1e-6 of the peak field (observed 3.6e-7; the XPW peak is 1.2e-2 of it), the XPW
-        /// energy (8.3e-5 of the output) within 1e-4 relative (observed 1.5e-5), the B-integral within 1e-3 (observed 5e-4: the field
-        /// form takes the cycle-averaged index from the instantaneous one).</summary>
-        [Test(Category = "physics", Reference = "cross-model: the 1-D vector envelope model with the cubic chi(3) term", Tolerance = "1e-6 of the peak field; XPW energy 1e-4 relative; B 1e-3")]
+        /// energy (8.3e-5 of the output) within 1e-4 relative (observed 1.5e-5), the B-integral within 3e-3 (observed 1.8e-3: the field
+        /// form takes the cycle-averaged index from the instantaneous one and peaks on the beat with the third harmonic).</summary>
+        [Test(Category = "physics", Reference = "cross-model: the 1-D vector envelope model with the cubic chi(3) term", Tolerance = "1e-6 of the peak field; XPW energy 1e-4 relative; B 3e-3")]
         public void FieldXpw_LongPulse_EqualsTheEnvelopeResult()
         {
             double L = 0.01, e = EnergyForB(0.04, L, 200e-15);
@@ -170,7 +170,7 @@ namespace UltrafastEngine.Tests
             Assert.Greater(yPeak, 1e-2, "the case makes a cross-polarised wave");
             Assert.Less(dev, 1e-6, "field = envelope, every sample of A_x and A_y, relative to the peak field");
             Assert.Close(PerpFraction(env.Output, 0), PerpFraction(fld.Output, 0), 1e-4, 0, "XPW energy fraction");
-            Assert.Close(env.Records[0].BIntegralRad, fld.Records[0].BIntegralRad, 1e-3, 0, "B-integral");
+            Assert.Close(env.Records[0].BIntegralRad, fld.Records[0].BIntegralRad, 3e-3, 0, "B-integral (the field form peaks on the beat of the fundamental with its third harmonic, whose phase now follows the medium's carrier-envelope slip: 1.8e-3 here)");
         }
 
         /// <summary>The low-conversion law of WP G1 in the field model: input along x, [001] cut turned by beta, a 300 fs pulse through

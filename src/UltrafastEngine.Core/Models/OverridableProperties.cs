@@ -215,6 +215,8 @@ namespace UltrafastEngine.Models
                 foreach (var p in _all.Where(a => a.Category == cat).OrderBy(a => a.Name, StringComparer.Ordinal))
                 {
                     string where = cat == "element" ? p.Where : cat == "material" ? "target `material:NAME`" + (p.Note != null ? " (" + p.Note + ")" : "") : p.Where;
+                    // element type names that are also flagged by the British-spelling lint ("fiber" ...) go in code spans: they are keys, not prose
+                    where = System.Text.RegularExpressions.Regex.Replace(where, "\\b(fiber|polarizer|ionization)\\b", "`$1`");
                     string unit = string.IsNullOrEmpty(p.Unit) ? "-" : p.Unit;
                     sb.Append("| `").Append(p.Name).Append("` | ").Append(where).Append(" | ").Append(unit).Append(" | ").Append(p.Integer ? "yes" : "no").Append(" | replace, add, transform |\n");
                 }

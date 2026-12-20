@@ -299,5 +299,51 @@ namespace UltrafastEngine.Tests
                 Assert.Close(frac, low / flat, tol, tol, "idler energy over " + n + " periods, as a fraction of the unflipped energy");
             }
         }
+
+        private const string DispersiveIndex = "2 + 0.02 / lambda_um^2";
+
+        /// <summary>dk = k_p - k_s - k_i of 900 nm + 1200 nm -> 3600 nm, k = 2 pi n / lambda at each wave's own wavelength.</summary>
+        private static double DispersiveDk()
+        {
+            double lp = 900e-9, ls = 1200e-9, li = 1 / (1 / lp - 1 / ls);
+            Func<double, double> k = l => 2 * Math.PI * (2 + 0.02 / (l * l * 1e12)) / l;
+            return k(lp) - k(ls) - k(li);
+        }
+
+        /// <summary>Idler energy of 900 nm + 1200 nm in the dispersive medium (n = 2 + 0.02 / lambda_um^2), over the phase-matched energy of the same length
+        /// with the index at 1030 nm (the engine's coupling uses it), and dk = k_p - k_s - k_i from each wave's own index.</summary>
+        private static double DispersiveDfgRatio(double lengthM, double periodM, double stepTolerance)
+        {
+            double T = 1e-12, A0 = 1e-10, d = 0.2, lp = 900e-9, ls = 1200e-9, li = 1 / (1 / lp - 1 / ls);
+            double wi = 2 * Math.PI * C * (1 / lp - 1 / ls);
+            var pulse = TwoLinePulse(lp, 2e-6, ls, 1e-6, T, 1030e-9);
+            double low = LowFrequencyJ(pulse, DispersiveIndex, lengthM, A0, d, periodM, out var r, stepTolerance);
+            var (es, ep) = LineEnergies(r, 2 * Math.PI * C / 1050e-9);
+            double n0 = 2 + 0.02 / 1.03 / 1.03;
+            double matched = 2 * Math.Pow(wi * Kappa(d, n0, A0) * lengthM / C, 2) * ep * es * Math.Sqrt(2 * Math.Log(2) / Math.PI) / T;
+            return low / matched;
+        }
+
+        [Test(Reference = "difference-frequency generation in a dispersive medium, undepleted: the idler energy is its phase-matched value times sinc^2(dk L / 2), dk = k_p - k_s - k_i with k = 2 pi n(lambda) / lambda at each wave's own wavelength (n = 2 + 0.02 / lambda_um^2, 900 nm + 1200 nm -> 3600 nm; dk = 9.7e4 /m)", Tolerance = "1e-3 relative plus 1e-3 absolute (measured 3e-5, 2e-5 and 3e-4 of the ratio, d_eff = 0.2 pm/V so the depletion is below 1e-3; at 2 pm/V the ratio is 0.4 % off at 2.4 and 2 % at 0.8, the L^2 depletion)")]
+        public void DifferenceFrequency_Dispersive_FollowsSincSquaredOfTheMismatch()
+        {
+            foreach (double x in new[] { 0.8, 1.6, 2.4 })
+            {
+                double dk = DispersiveDk();
+                double L = 2 * x / dk, sinc = Math.Pow(Math.Sin(x) / x, 2);
+                double ratio = DispersiveDfgRatio(L, 0, 1e-7);
+                Assert.Close(sinc, ratio, 1e-3, 1e-3, "idler energy over the phase-matched value at dk L / 2 = " + x);
+            }
+        }
+
+        [Test(Reference = "first-order quasi-phase matching of difference-frequency generation in a dispersive medium (periodM = 2 pi / dk, a full period of the sign flip): the effective coefficient is 2 / pi of d_eff, so the idler energy is 4 / pi^2 of the phase-matched flat-medium value; a period 1.4 times longer (the old, wrong resonance) gives far less", Tolerance = "3e-3 relative over 4 periods (measured 5e-4; the non-resonant terms vanish over whole periods, the rest is depletion at d_eff = 0.2 pm/V; step tolerance 1e-9 resolves the domain walls)")]
+        public void QuasiPhaseMatching_Dispersive_FirstOrderIsFourOverPiSquared()
+        {
+            double dk = DispersiveDk(), period = 2 * Math.PI / dk;
+            double ratio = DispersiveDfgRatio(4 * period, period, 1e-9);
+            Assert.Close(4 / (Math.PI * Math.PI), ratio, 3e-3, 0, "first-order QPM energy over the phase-matched value");
+            double off = DispersiveDfgRatio(4 * period * 1.4, period * 1.4, 1e-9);
+            Assert.Greater(ratio, 5 * off, "the textbook period is the resonance, 1.4 times the period is not");
+        }
     }
 }

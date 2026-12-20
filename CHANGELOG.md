@@ -23,6 +23,9 @@
 - Changed: a population in a coating layer is no longer refused at parse time; Level 1, a face in transmission, plasma-coupled states and the coatings plugin's Levels 2 and 3 refuse it with the fix.
 - Tests: `CoatingPopulationTests` (7).
 
+**Carrier-resolved chi(2) in a dispersive medium**
+- Fixed: the carrier-resolved field model dropped the constant phase phi(omega0) - tau omega0 of a dispersive medium that the envelope convention removes, so waves generated in the medium (difference frequency, quasi-phase matching, third harmonic) saw a mismatch of about 1.4 times k_p - k_s - k_i. They now follow sinc^2(dk L / 2) and first-order `periodM` gives 4 / pi^2 of the matched energy (tests in `NonlinearAuditTests`).
+
 **Review fixes to the user rate hooks**
 - Fixed: with a `plasmaIndex` rule the avalanche energy is checked against the absorption the index applies (2 k0 dk I after the rules), for the built-in avalanche too; a replace rule without enough dk now warns "avalanche faster than the plasma absorption allows" (before, electrons appeared that the field never paid for, silently).
 - Fixed: a user ionisation rate that stays above 1e-6 /s below the device rate table (1e8 W/m^2: a constant, a flat table, W(0) > 0) keeps the element on the CPU with a note; the device gave W = 0 there.
