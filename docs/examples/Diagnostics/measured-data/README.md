@@ -174,7 +174,7 @@ its peak, with the data scaled onto it by least squares). The run reports a χ²
       energyJ: measured 1.441E-07 +- 4.3E-09, simulated 1.2E-07 (-5.6 sigma)
 ```
 
-The first guesses are clearly off: the d-scan and the power meter disagree with the model. `measurements.png` shows
+The first guesses are off: the d-scan and the power meter disagree with the model. `measurements.png` shows
 every comparison: the curves with their residuals, the measured and simulated d-scan and their difference, and the
 scalar readings in units of σ.
 

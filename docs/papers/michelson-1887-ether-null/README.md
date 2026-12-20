@@ -16,13 +16,13 @@ one fourth" of the orbital velocity (p. 341).
 
 ## What the engine can and cannot do
 
-The engine propagates light that travels at c in every direction. It has no ether and no moving frame, so:
+The engine propagates light that travels at c in every direction. It has no ether and no co-moving frame, so:
 
 * **Not simulable: the physics of the experiment.** The null result is built into the engine: equal arms give the same fringe at
   every azimuth. Passing it is not evidence for anything. Aberration, strain from turning, temperature drift, vibration and the
   statistics of the readings are also outside the engine.
 * **Simulable: the instrument.** The paper's first-order prediction for the ether wind (an input from the paper's theory) is entered as
-  the arm lengths 2D(1 + b^2 (1 - sin^2 theta / 2)), and the engine's Michelson (`beamSplitter`, two `delay` arms, the plate met
+  the arm lengths 2 D(1 + b^2 (1 - sin^2 theta / 2)), and the engine's Michelson (`beamSplitter`, two `delay` arms, the plate met
   again with `sameAs` and `side: 2`; [branches](../../reference/branches.md)) reads the fringe position at the 16 marks.
   This shows the readout has the right fringe period (one wavelength of path difference), full visibility, the resolution to see
   0.01 fringe, and that the shift scales as v^2. It is a check of the interferometer model, not a discovery.
@@ -30,7 +30,7 @@ The engine propagates light that travels at c in every direction. It has no ethe
   a broadband pulse gives fringes only within a coherence length of zero path difference.
 
 Run: `python run.py --tier fast` (seconds); `--tier full --figures` writes the figures here.
-Setup: beamSplitter (50:50) -> two delays of 2D (22 m) -> the same splitter, `side: 2`; source cw at 550 nm (a 150 nm
+Setup: beamSplitter (50:50) -> two delays of 22 m (2 x 11 m) -> the same splitter, `side: 2`; source cw at 550 nm (a 150 nm
 Gaussian pulse for the white-light case). At each azimuth the readout scans arm B over one wavelength and fits
 `P = a + c cos(ks) + e sin(ks)`, whose phase is the fringe position.
 
@@ -84,7 +84,7 @@ test reads the carrier, not the physics.
 | expected shift 2 D v^2/V^2, D = 11 m | 0.4 fringe (p. 341) | 0.4000 | agrees (circular) | the paper's own first-order formula is the input; the engine only reads it out |
 | first experiment, D = 2e6 waves | 0.04 fringe (p. 336) | 0.0400 | agrees (circular) | same |
 | shift at v/4, v/6 | 1/16; 0.0111 | 0.0625; 0.0111 | agrees (arithmetic) | same |
-| observed displacement | less than about 0.01 fringe (p. 340) | no ether: 0 | agrees trivially | engine limitation: no ether, no moving frame, so the null is built in and cannot be tested |
+| observed displacement | less than about 0.01 fringe (p. 340) | no ether: 0 | agrees trivially | engine limitation: no ether, no co-moving frame, so the null is built in and cannot be tested |
 | velocity bounds | < 1/6 probable, < 1/4 certain (p. 341) | 0.158, 0.224 | agrees (arithmetic) | |
 | the 16 readings and the p. 340 tables, Fig. 6 | data and curves | not compared | not tested | the tables are not used (no numbers taken from them) |
 | white-light central fringe (p. 339) | fringes only near zero path | Gaussian envelope, coherence length 1.07 um for 150 nm | agrees | the paper gives no bandwidth: the 150 nm is our assumption |

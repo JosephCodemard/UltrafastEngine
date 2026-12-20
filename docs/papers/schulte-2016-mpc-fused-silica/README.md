@@ -1,4 +1,4 @@
-# Schulte et al. 2016: nonlinear pulse compression in a fused-silica multi-pass cell
+# Schulte et al. 2016: nonlinear pulse compression in a fused-silica multipass cell (MPC)
 
 J. Schulte, T. Sartorius, J. Weitenberg, A. Vernaleken, P. Russbueldt, Opt. Lett. 41, 4511 (2016), DOI 10.1364/OL.41.004511.
 
@@ -150,7 +150,7 @@ each power, and the AR/HR split of the 9 % loss (taken as even per bounce).
 | stability window of the cell | works (experiment) | 540 mm air gap stable; 514 mm air gap unstable | not comparable | engine limitation (our substrate lens is lumped into a thin mirror; no meniscus lens, no M2); the paper does not give the glass position |
 
 **Overall judgement.** The engine reproduces the headline numbers of this paper (bandwidth at three powers within 1 nm, compression to ~150 fs, B and peak power) with a cell
-geometry that is inferred, not given. The result is robust to the launch beam: the Kerr-matched mode and the trial value give the same spectra to 0.1 nm, so the model's weak points are the geometry
+geometry that is inferred, not given. The result does not depend on the launch beam: the Kerr-matched mode and the trial value give the same spectra to 0.1 nm, so the model's weak points are the geometry
 (radius of curvature, where the glass sits, no meniscus lens) and the measured spectral shape, not the solver. To close the remaining gap one needs the actual substrate/mirror prescription,
 the measured input spectrum and the compressor's GDD curve, and a stability analysis of the Kerr-matched mode for the 514 mm reading.
 

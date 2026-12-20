@@ -105,7 +105,7 @@ Drude index, so `absorption: false` keeps it.
 
 **Integrator** (`integrator`). By default the density equation is stepped with forward Euler on the time grid: the
 density at a sample is the one made before it, and the generation is a rectangle sum of the rates at the samples. For
-a pulse sampled finely against its width this sum is very accurate (the rectangle rule of a smooth pulse); the
+a pulse sampled finely against its width this sum is accurate (the rectangle rule of a smooth pulse); the
 recombination and avalanche terms are first order in the time step. `"integrator": "rk4"` uses the classical
 Runge-Kutta method between samples instead, with the intensity interpolated linearly between them and as many equal
 sub-steps as keep (largest rate) × (sub-step) at or below 0.05; the outputs are still taken at the samples. It is fourth

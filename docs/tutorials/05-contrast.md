@@ -122,6 +122,6 @@ are cached and only the rod and compressor are recomputed ([Parameter studies](.
 * Replace the window by an `ndFilter` (`"kind": "reflective"`): its ghost is much stronger.
 * Add `{ "kind": "prePulse", "delayS": 12e-12, "relativeIntensity": 1e-6 }` to the pedestal and watch it in the
   cross-correlator, or a `phaseNoise` component for the coherent pedestal of a real stretcher.
-* Optimise instead of scanning: `"mode": "optimize", "objective": {"output": "instrument:xc/prePulseContrastDb",
-  "goal": "target", "target": -40}` with the energy as the only parameter (no `points`) finds 1.88 mJ in 40
+* Optimise instead of scanning: `"mode": "optimize", "objective": {"output": "instrument:xc/prePulseContrastDb",`
+  `"goal": "target", "target": -40}` with the energy as the only parameter (no `points`) finds 1.88 mJ in 40
   runs (`analysis.optimum`).

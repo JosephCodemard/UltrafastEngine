@@ -74,7 +74,7 @@ Add `"measured"` to the instruments that have data:
   is good to 0.5 % and the autocorrelation to 1 %. The power meter is calibrated to 3 %.
 * Curves are compared after normalising (by default, the simulation to its peak and the data scaled onto it), so
   the arbitrary counts do not matter. Absolute numbers are compared through `values` or a JSON file.
-* File names are relative to the run file.
+* File names are relative to the run spec.
 
 ```bash
 python make_data.py                                   # only for this tutorial
@@ -144,7 +144,7 @@ minimising the total χ² over all measured instruments. The uncertainties come 
 minimum. The rules for paths, bounds and the warnings it gives (strong correlations, parameters the data do not
 determine, values at a bound) are in [Calibration fit](../plugins/fitting.md#calibration-fit).
 
-What you can fit: anything numeric in the system or run file, such as `element:compressor/separationM`,
+What you can fit: anything numeric in the system or run spec, such as `element:compressor/separationM`,
 `element:amp/pump/powerW`, `element:plate/beam/w0M`, or `material:FusedSilica/n2` (applied as an override).
 
 ## 4. Predicting
@@ -167,7 +167,7 @@ run without `"measured"`. The prediction can be upstream of the data, at the inp
 `docs/examples/Diagnostics/measured-data` does this for a few-cycle line: a far-field **fibre** spectrum after an SPM plate
 (sampled as in tutorial 2), an autocorrelation, a **d-scan** saved as NPZ, and a power meter. Three parameters are
 fitted: input chirp, energy and compressor GDD. It shows a typical result: the instruments after the compressor fix
-the *sum* of input chirp and compressor GDD very well, but each one less well. The fit warns about this correlation
+the *sum* of input chirp and compressor GDD well, but each one less well. The fit warns about this correlation
 and suggests what to measure to separate them.
 
 ## Checklist for your own data

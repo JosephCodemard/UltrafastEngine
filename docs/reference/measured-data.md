@@ -238,7 +238,7 @@ then called `x`/`y` (or picked with `"columns"`).
 
 | key | default | meaning |
 |---|---|---|
-| `file` | | CSV / NPZ / JSON, relative to the run file |
+| `file` | | CSV / NPZ / JSON, relative to the run spec |
 | `columns` | auto | see above |
 | `normalize` | `peak` | an unknown value is taken as `peak`. `peak`: the simulation is scaled to a maximum of 1 and the data are scaled onto it by least squares, so noise on the measured maximum does not set the scale. `maximum`: both divided by their maxima. `area`: both to unit area. `scale`: the simulation times a best-fit factor (reported as `measuredScale`), with the data left in their own units. `none` (or `absolute`): absolute comparison (data in SI units of the simulated reading). |
 | `sigma` | 0.02 | uncertainty of each point, relative to the data peak (when there is no sigma column) |

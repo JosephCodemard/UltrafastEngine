@@ -48,7 +48,7 @@ quoted with its location. "Ours" is from the full tier.
 | the same SD trace retrieved with the wrong kind (`pg-frog`) | (not in the paper) | G = 1.2e-2, ten times the SD fit | the kind matters |
 | integral of the SD trace over frequency = third-order autocorrelation (p. 575) | identity | difference < 1e-15 (numpy); engine SD delay marginal FWHM 245.2 fs vs sqrt(3/2) x 200 fs = 244.9 | agrees |
 | third-order autocorrelation FWHM of the 200 fs pulse | not given in the text (Fig. 9) | 245.0 fs = sqrt(3/2) x 200 fs (analytic 244.95); engine PG marginal 245.2 fs | analytic check |
-| 3 mm BK-7, 25 GW/cm^2: B integral | "negligible spectral broadening" (p. 574, no number) | B = 0.255 rad (2 pi/lambda n2 I L with the paper's 25 GW/cm^2 and the library n2 = 3.4e-20 m^2/W gives 0.258; the engine is 1.3 % lower because the chirped pulse disperses in the window); spectral rms width +8 %, FWHM +13 % (engine and a numpy Kerr step agree to 3e-7) | see below |
+| 3 mm BK-7, 25 GW/cm^2: B-integral | "negligible spectral broadening" (p. 574, no number) | B = 0.255 rad (2 pi/lambda n2 I L with the paper's 25 GW/cm^2 and the library n2 = 3.4e-20 m^2/W gives 0.258; the engine is 1.3 % lower because the chirped pulse disperses in the window); spectral rms width +8 %, FWHM +13 % (engine and a numpy Kerr step agree to 3e-7) | see below |
 | 3 mm BK-7: GDD at 620 nm | "negligible" (p. 574, no number) | 196 fs^2 (3 % FWHM change) | consistent |
 | fitted pulse (Eqs. 5-7): FWHM | "about 200 fs" (p. 575) | 204.3 fs (engine from spectrum + phase: 205.2 fs) | agrees (coefficients as printed) |
 | fitted pulse: chirp-to-transform-limit | ~2 (p. 575) | 2.07 | agrees |
@@ -104,7 +104,7 @@ its spectrum with and without the fitted phase (right).
   Fig. 11's spectra. The paper's own retrieval algorithm is announced as future work in the paper; the engine's PCGPA
   and ePIE (kinds `sd-frog`, `pg-frog`, `shg-frog`) are used on the engine's own traces.
 * The checks in `checks.json` compare the engine with the paper's appendix laws and with analytic Gaussian results.
-  The B integral and peak-intensity checks of the BK-7 window are hard (they use the paper's 25 GW/cm^2 and the
+  The B-integral and peak-intensity checks of the BK-7 window are hard (they use the paper's 25 GW/cm^2 and the
   library n2); the fitted-pulse numbers, which depend on the printed coefficients, and the random-seed sign check of the SHG
   retrieval, are soft (`hard: false`).
 * **Retrieval kind.** `uf.retrieve("pcgpa", dict)` without `kind` runs an SHG retrieval, so the kind must be given for a PG or SD

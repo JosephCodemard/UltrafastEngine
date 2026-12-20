@@ -13,7 +13,7 @@ Delta, 2 Delta, 3 Delta, ... (Delta = 2 e cos i for plate spacing e), with ampli
 bright line instead of a cosine (p. 91): **I = I0 / (1 + (4f/(1-f)^2) sin^2(pi Delta/lambda))**, f the reflecting power of each
 plate; for f = 0.8 the coefficient is **80**. Two near lines give two fringe systems that coincide and separate periodically; the
 period in path difference is Omega = lambda lambda'/(lambda - lambda') (pp. 96-98). The paper uses coincidences to find the order of
-a fringe and to compare wavelengths (Hg against Cd lines), and reads the resolving power from the order: two lines are clearly
+a fringe and to compare wavelengths (Hg against Cd lines), and reads the resolving power from the order: two lines are
 separate when their rings are 1/5 of a ring spacing apart (p. 99).
 
 ## What the engine can and cannot do
@@ -49,7 +49,7 @@ orders), refined by a parabola; the period of coincidence follows from the two m
 | period, Na D lines | "about 1000" (p. 98) | 987 (from tabulated D wavelengths; soft) |
 | ring offset when lines are 1e-5 apart, e = 5 mm | 1/5 of the spacing at p = 20,000 (p. 99) | 0.2000 of the spacing at p = 19,999 |
 | the same at e = 5 cm (eps/lambda = 1e-6) | 1/5 at p = 200,000 (p. 99) | 0.2000 at p = 199,861 (the engine's eps/lambda is 1.0007e-6) |
-| two lines at that separation | "clearly visible" (p. 99) | two distinct peaks; valley at 22 % of the peak of the sum |
+| two lines at that separation | "clearly visible" (p. 99) | two distinct peaks; valley at 22 % of the peak of the sum | <!-- style: ignore -->
 
 The coincidence periods reproduce to the paper's printed digits: they are fixed by the wavelengths, and the engine's etalon peaks
 sit exactly lambda apart (to 1e-9). The agreement of the two-line comparison therefore tests that the etalon's fringe lattice is

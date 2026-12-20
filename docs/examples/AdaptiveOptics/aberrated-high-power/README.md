@@ -4,7 +4,7 @@ A deformable mirror removes the hot spots of an aberrated 2 GW beam and cuts the
 
 At high peak power an aberrated beam is not just blurry: after some distance of free space its aberrations turn into
 **hot spots**, and a Kerr medium (a window, an amplifier crystal, air) writes the hot spots into the beam as nonlinear phase. A 0.2 mJ,
-100 fs pulse (2 GW) with astigmatism and coma passes 0.6 m of free space and then a 5 mm plate of Kerr material (n₂ = 3 x 10⁻²⁰ m²/W).
+100 fs pulse (2 GW) with astigmatism and coma passes 0.6 m of free space and then a 5 mm plate of Kerr material (n2 = 3 x 10⁻²⁰ m²/W).
 The deformable mirror at the start of the line, set to cancel the aberration, removes the hot spots: peak fluence on the plate falls
 from 234 to 106 J/m², the peak nonlinear phase from 1.55 to 0.70 rad, and the focus gets 3.9 times brighter.
 

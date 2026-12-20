@@ -114,7 +114,7 @@ E' = A E + B F + E_el,      F' = C E + D F + F_el
 | element | own dispersion |
 |---|---|
 | `grating` with `linesPerMm` (and `order`, default −1) | sin θ_out = sin θ_in + m λ / Λ; dθ_out/dλ = m / (Λ cos θ_out); magnification cos θ_out / cos θ_in |
-| `interface` / `surface` (refract) at an angle | Snell's law between dispersive media: n₂ dθ₂/dω = (sin θ₁ dn₁/dω − sin θ₂ dn₂/dω) / cos θ₂ |
+| `interface` / `surface` (refract) at an angle | Snell's law between dispersive media: n2 dθ₂/dω = (sin θ₁ dn₁/dω − sin θ₂ dn₂/dω) / cos θ₂ |
 | `plate` / `window` at an angle | its two faces: spatial chirp ~ L sin θ / n, and a GDD above that of the carrier path (see [Plate](#plate)) |
 | element with tilted `faces` or `wedgeDeg`; `prism` | its two faces, as two refracting interfaces at their angles ([Tilted faces](#tilted-faces-brewster-faces-and-wedges)) |
 | `gratingPair` with `passes: 1` | the output's spatial chirp G cos α / cos²β · dβ/dω |

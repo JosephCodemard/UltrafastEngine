@@ -1,4 +1,4 @@
-# Kaur et al. 2024: nonlinear ellipse rotation and XPW in a multi-pass cell
+# Kaur et al. 2024: nonlinear ellipse rotation and XPW in a multipass cell (MPC)
 
 J. Kaur et al., J. Phys. Photonics 6, 015001 (2024), DOI 10.1088/2515-7647/ad078a (open access, CC BY 4.0).
 
@@ -63,7 +63,7 @@ The NER numbers are from the 1-D plane-wave run (argon, 800 nm).
 ## XPW and the 64.5 deg angle
 
 **Reading of the paper.** p. 7 says "holographic cut BaF2" crystals "aligned with the same orientation"; p. 8 says the input polarisation is
-"64.5 deg with respect to the optical axes of the BaF2 crystals, which maximizes XPW conversion efficiency per pass". It does not say which
+"64.5 deg with respect to the optical axes of the BaF2 crystals, which maximizes XPW conversion efficiency per pass". It does not say which <!-- style: ignore -->
 axis, and it does not name the cut index. The engine's tensor gives, at low conversion:
 
 * [001] cut, angle beta from [100]: XPW proportional to sin^2(4 beta), maximum at 22.5 deg (and 67.5 deg).

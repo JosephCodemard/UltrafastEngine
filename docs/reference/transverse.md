@@ -120,7 +120,7 @@ grows where the beam is intense: it comes out √3 narrower than the input and, 
 efficiency for a Gaussian beam. With `auto` the element is vector even for an x-polarised input (the record notes it);
 `"scalar"` is an error. The memory estimate counts both components for such an element.
 
-`"equation": "uppe"` replaces the paraxial drive of the nonlinear polarisation, i ω n₂ I A / c, by the
+`"equation": "uppe"` replaces the paraxial drive of the nonlinear polarisation, i ω n2 I A / c, by the
 unidirectional pulse propagation equation's i ω² P_NL / (2 ε₀ c² k_z(ω, k⊥)) for every plane-wave component. It
 matters when the beam is focused tightly or collapses (filaments, [Ionisation](ionization.md)); for paraxial beams
 both agree (test `Uppe_AgreesWithEnvelopeForParaxialBeams_AndPlasmaClampsTheFocus`).
@@ -267,7 +267,7 @@ the carrier (before 2026-11-10 it was the low edge of the band, 3e-6 off for a 1
 it is the nearest bin above 1e-3 of the peak. A cw source's single bin is snapped to its grid
 lattice: the run notes print its wavelength (1.2e-6 from the request at 1030 nm).
 
-**Cylindrical lens:** `lens` with `focalLengthXM` and `focalLengthYM`; give the axis without power a very long focal length (`1e30`). Tested:
+**Cylindrical lens:** `lens` with `focalLengthXM` and `focalLengthYM`; give the axis without power a focal length of `1e30` m. Tested:
 x focuses to λ f / (π w) while y diffracts freely, 2 % (`CylindricalLens_FocusesOneAxisOnly`).
 
 ### Masks

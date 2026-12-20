@@ -179,8 +179,8 @@ The table lists the properties; a rule on a name that is not in it is an error t
 | `aoiDeg` | beamSplitter, chirpedMirror, dichroic, ... (10 types) | deg | no | replace, add, transform |
 | `aoiRad` | beamSplitter, chirpedMirror, dichroic, ... (9 types) | rad | no | replace, add, transform |
 | `apexDeg` | prism | deg | no | replace, add, transform |
-| `axisDeg` | polarizer, thinFilmPolarizer, waveplate | deg | no | replace, add, transform |
-| `axisRad` | polarizer, thinFilmPolarizer, waveplate | rad | no | replace, add, transform |
+| `axisDeg` | `polarizer`, thinFilmPolarizer, waveplate | deg | no | replace, add, transform |
+| `axisRad` | `polarizer`, thinFilmPolarizer, waveplate | rad | no | replace, add, transform |
 | `bandPosition` | thinFilmPolarizer | - | no | replace, add, transform |
 | `beamRadiusM` | wavefront | m | no | replace, add, transform |
 | `bounces` | chirpedMirror | - | yes | replace, add, transform |
@@ -201,11 +201,11 @@ The table lists the properties; a rule on a name that is not in it is an error t
 | `direction` | faradayRotator | - | no | replace, add, transform |
 | `edgeWavelengthM` | dichroic | m | no | replace, add, transform |
 | `edgeWidthM` | dichroic | m | no | replace, add, transform |
-| `effectiveAreaM2` | fiber | m^2 | no | replace, add, transform |
-| `effectiveIndex` | fiber | - | no | replace, add, transform |
+| `effectiveAreaM2` | `fiber` | m^2 | no | replace, add, transform |
+| `effectiveIndex` | `fiber` | - | no | replace, add, transform |
 | `efficiency` | gratingPair | - | no | replace, add, transform |
 | `energyJ` | measuredField | J | no | replace, add, transform |
-| `extinctionRatio` | polarizer | - | no | replace, add, transform |
+| `extinctionRatio` | `polarizer` | - | no | replace, add, transform |
 | `fR` | bulk, faradayRotator, gap, ... (6 types) | - | no | replace, add, transform |
 | `fieldT` | faradayRotator | T | no | replace, add, transform |
 | `fieldTesla` | faradayRotator | T | no | replace, add, transform |
@@ -215,7 +215,7 @@ The table lists the properties; a rule on a name that is not in it is an error t
 | `focalLengthYM` | lens, wavefront | m | no | replace, add, transform |
 | `fodFs4` | chirpedMirror, dispersion | fs^4 | no | replace, add, transform |
 | `fodS4` | chirpedMirror, dispersion | s^4 | no | replace, add, transform |
-| `gainDbPerM` | fiber | dB/m | no | replace, add, transform |
+| `gainDbPerM` | `fiber` | dB/m | no | replace, add, transform |
 | `gapTransmission` | modulator | - | no | replace, add, transform |
 | `gddFs2` | chirpedMirror, dispersion, leakMirror, oscillator | fs^2 | no | replace, add, transform |
 | `gddS2` | chirpedMirror, dispersion, oscillator | s^2 | no | replace, add, transform |
@@ -230,7 +230,7 @@ The table lists the properties; a rule on a name that is not in it is an error t
 | `linesPerM` | grating, gratingPair, interface, mirror | 1/m | no | replace, add, transform |
 | `linesPerMm` | grating, gratingPair, interface, mirror | 1/mm | no | replace, add, transform |
 | `lossPerRoundTrip` | oscillator | - | no | replace, add, transform |
-| `modeFieldDiameterM` | fiber | m | no | replace, add, transform |
+| `modeFieldDiameterM` | `fiber` | m | no | replace, add, transform |
 | `n2` | bulk, crystal, faradayRotator, ... (8 types) | m^2/W | no | replace, add, transform |
 | `offsetXM` | delay, modulator | m | no | replace, add, transform |
 | `offsetYM` | delay, modulator | m | no | replace, add, transform |
@@ -249,8 +249,8 @@ The table lists the properties; a rule on a name that is not in it is an error t
 | `quantisationLevels` | modulator | - | yes | replace, add, transform |
 | `radiusM` | aperture, wavefront | m | no | replace, add, transform |
 | `radiusOfCurvatureM` | grating, interface, mirror | m | no | replace, add, transform |
-| `ramanFraction` | fiber | - | no | replace, add, transform |
-| `referenceWavelengthM` | chirpedMirror, dispersion, fiber, ... (5 types) | m | no | replace, add, transform |
+| `ramanFraction` | `fiber` | - | no | replace, add, transform |
+| `referenceWavelengthM` | chirpedMirror, dispersion, `fiber`, ... (5 types) | m | no | replace, add, transform |
 | `reflectance` | chirpedMirror | - | no | replace, add, transform |
 | `reflectanceP` | thinFilmPolarizer | - | no | replace, add, transform |
 | `reflectanceS` | thinFilmPolarizer | - | no | replace, add, transform |
@@ -271,7 +271,7 @@ The table lists the properties; a rule on a name that is not in it is an error t
 | `seedEnergyJ` | oscillator | J | no | replace, add, transform |
 | `semiDiameterM` | grating, interface, mirror | m | no | replace, add, transform |
 | `separationM` | gratingPair, mask | m | no | replace, add, transform |
-| `shockTimeS` | fiber | s | no | replace, add, transform |
+| `shockTimeS` | `fiber` | s | no | replace, add, transform |
 | `softRadiusM` | aperture | m | no | replace, add, transform |
 | `spectralMargin` | crystal | - | no | replace, add, transform |
 | `spmRadPerW` | oscillator | rad/W | no | replace, add, transform |
@@ -281,7 +281,7 @@ The table lists the properties; a rule on a name that is not in it is an error t
 | `tiltYRad` | delay | rad | no | replace, add, transform |
 | `todFs3` | chirpedMirror, dispersion, oscillator | fs^3 | no | replace, add, transform |
 | `todS3` | chirpedMirror, dispersion, oscillator | s^3 | no | replace, add, transform |
-| `transmission` | faradayRotator, leakMirror, polarizer | - | no | replace, add, transform |
+| `transmission` | faradayRotator, leakMirror, `polarizer` | - | no | replace, add, transform |
 | `transmissionP` | polarizingSplitter, thinFilmPolarizer | - | no | replace, add, transform |
 | `transmissionS` | thinFilmPolarizer | - | no | replace, add, transform |
 | `transmittedThicknessM` | beamSplitter, polarizingSplitter | m | no | replace, add, transform |
@@ -290,17 +290,17 @@ The table lists the properties; a rule on a name that is not in it is an error t
 | `wedgeDeg` | bulk, crystal, faradayRotator, ... (7 types) | deg | no | replace, add, transform |
 | `widthM` | mask | m | no | replace, add, transform |
 | `zeroOrderLeak` | modulator | - | no | replace, add, transform |
-| `ionization.bandGapEv` | ionization (solids) | eV | no | replace, add, transform |
-| `ionization.collisionTimeS` | ionization | s | no | replace, add, transform |
-| `ionization.effectiveMass` | ionization (solids) | m_e | no | replace, add, transform |
-| `ionization.electronDensityM3` | ionization | 1/m^3 | no | replace, add, transform |
-| `ionization.ionizationEv` | ionization (gases) | eV | no | replace, add, transform |
-| `ionization.neutralDensityM3` | ionization | 1/m^3 | no | replace, add, transform |
-| `ionization.photons` | ionization (mpi model) | - | yes | replace, add, transform |
-| `ionization.recombinationBetaM3PerS` | ionization (gases) | m^3/s | no | replace, add, transform |
-| `ionization.recombinationTimeS` | ionization | s | no | replace, add, transform |
-| `ionization.sigmaK` | ionization (mpi model) | 1/s per (W/m^2)^K | no | replace, add, transform |
-| `ionization.zEff` | ionization (gases) | - | no | replace, add, transform |
+| `ionization.bandGapEv` | `ionization` (solids) | eV | no | replace, add, transform |
+| `ionization.collisionTimeS` | `ionization` | s | no | replace, add, transform |
+| `ionization.effectiveMass` | `ionization` (solids) | m_e | no | replace, add, transform |
+| `ionization.electronDensityM3` | `ionization` | 1/m^3 | no | replace, add, transform |
+| `ionization.ionizationEv` | `ionization` (gases) | eV | no | replace, add, transform |
+| `ionization.neutralDensityM3` | `ionization` | 1/m^3 | no | replace, add, transform |
+| `ionization.photons` | `ionization` (mpi model) | - | yes | replace, add, transform |
+| `ionization.recombinationBetaM3PerS` | `ionization` (gases) | m^3/s | no | replace, add, transform |
+| `ionization.recombinationTimeS` | `ionization` | s | no | replace, add, transform |
+| `ionization.sigmaK` | `ionization` (mpi model) | 1/s per (W/m^2)^K | no | replace, add, transform |
+| `ionization.zEff` | `ionization` (gases) | - | no | replace, add, transform |
 | `lidt.fluenceJPerCm2` | lidt | J/cm^2 | no | replace, add, transform |
 | `lidt.pulseDurationS` | lidt | s | no | replace, add, transform |
 | `bandGapEv` | target `material:NAME` (solids; a gas is an error (use ionizationEv)) | eV | no | replace, add, transform |

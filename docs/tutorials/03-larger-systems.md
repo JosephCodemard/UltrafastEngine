@@ -86,7 +86,7 @@ The amplifier also reports its own numbers (`summary.json → elements → ampli
 after 28 pulses, small-signal gain per pass 2.9, thermal lens f = 14 cm. `gain.png` shows the gain spectrum, the
 inversion and the pulse-train convergence. `probes.png` shows the pulse stretched, amplified and compressed.
 
-Note that the summary line reports T = 60 600 %: the output energy relative to the 1 µJ seed, which includes the
+The summary line reports T = 60 600 %: the output energy relative to the 1 µJ seed, which includes the
 gain.
 
 ## 3. The same system from Python
