@@ -30,6 +30,7 @@ folder-level `CLAUDE.md` files (loaded only when you work in that folder), in th
 * Never tag, release or publish.
 * Docs: plain British English, no work-package tags or decision ids (those live in `*.internal.md` and `docs/design/`). Example snippets that need polarisation or the spatial model set `fidelity="full"` (quick fidelity makes polarisation scalar and the spatial model 1-D).
 * Commits: path-staged, one per work package; run `/verify` only before commits that change code (full verify as the plan says); tick WORKPACKAGES in the same step; update `HANDOFF.internal.md` at every stop.
+* **Close every item; show and reschedule what stays open.** Finish every planned work package in its session: a package is `[x]` only when it is fully done (code, tests, docs). If something must stay open (budget, an owner decision, a blocker), (1) say so plainly to the owner in the closing message with the reason, (2) move it to a named later session in the `WORKPACKAGES.internal.md` session map (the row's packages column) and keep its own entry unticked with "NOT DONE, moved to session N", (3) list it first among the open items in `HANDOFF.internal.md` and in the next session's prompt. Never mark a session or package DONE while it carries a leftover that is not rescheduled: check each item of the session row against the commits before writing "DONE".
 
 ## Commands (fast path first)
 
