@@ -1836,6 +1836,8 @@ namespace UltrafastEngine.Engine
                 ApplyStateRateRules(c, e, m, pr, ce);
                 if (coupledPops.Count > 0)
                 {
+                    if (pr.Integrator == RateIntegrator.Exponential)
+                        throw new ModelException("element " + e.Id + ": ionization.integrator \"exponential\" cannot integrate the population " + string.Join(", ", coupledPops.Select(p => p.Model.Label)) + " coupled to the plasma; use \"rk4\" (or leave the integrator unset, the compiler then uses rk4)");
                     pr.Populations.AddRange(coupledPops);
                     if (pr.Integrator != RateIntegrator.Rk4)
                     {
@@ -1843,8 +1845,12 @@ namespace UltrafastEngine.Engine
                         ce.Notes.Add("population " + string.Join(", ", coupledPops.Select(p => p.Model.Label)) + " is coupled to the plasma: the plasma is integrated with rk4 together with the states (ionization.integrator was euler)");
                     }
                 }
+                if (pr.Integrator == RateIntegrator.Exponential && pr.Hooks != null && !pr.Hooks.IsEmpty)
+                    throw new ModelException("element " + e.Id + ": ionization.integrator \"exponential\" takes the built-in avalanche and recombination only, but user recombination / avalanche rules apply (" + pr.Hooks.Description + "); use \"rk4\"");
                 ApplyPlasmaIndexRules(c, e, m, pr, ce);
                 med.ExtraResponses.Add(pr);
+                if (pr.Integrator == RateIntegrator.Exponential)
+                    ce.Notes.Add("ionization.integrator exponential: avalanche and recombination are integrated exactly over each step and the density is taken at the sample time (forward Euler lags half a step); the element runs on the CPU");
                 if (pr.Integrator == RateIntegrator.Rk4)
                     ce.Notes.Add("ionization.integrator rk4: the electron density is integrated with classical Runge-Kutta, sub-steps so that rate x step <= " + RateSystem.MaxRateStep.ToString(CultureInfo.InvariantCulture) + ", the intensity interpolated linearly between samples (forward Euler on the time grid is the default); the element runs on the CPU");
                 c.Out.Provenance.Record("element:" + e.Id, "ionization", pr.Description, ionOv?.Source ?? ModelSource.SystemData, ionOv?.Origin ?? (e.Json.Has("ionization") ? "system file" : "run spec physics.ionization"));

@@ -2333,7 +2333,7 @@ Photo-ionisation and plasma (docs/reference/ionization.md).
 | `avalanche` | boolean |  | true for solids; false for gases, unless collisionTimeS is given, which switches it on | Avalanche (impact) ionisation |
 | `absorption` | boolean |  | true | Plasma and ionisation losses |
 | `species` | string |  |  | Gas species (when the material does not say) |
-| `integrator` | `"euler"` \| `"rk4"` |  | euler | Integrator of the electron-density rate equation: euler = forward Euler on the time grid; rk4 = classical Runge-Kutta, intensity interpolated linearly between samples, sub-steps so that rate x step <= 0.05 (the element runs on the CPU, with a note) |
+| `integrator` | `"euler"` \| `"rk4"` \| `"exponential"` |  | euler | Integrator of the electron-density rate equation: euler = forward Euler on the time grid; rk4 = classical Runge-Kutta, intensity interpolated linearly between samples, sub-steps so that rate x step <= 0.05 (the element runs on the CPU, with a note); exponential = avalanche and recombination integrated exactly over each step with the density at the sample time (no half-step lag), built-in avalanche and recombination only (user rates or coupled populations need rk4), CPU only |
 
 ### `lidt`
 

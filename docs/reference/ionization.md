@@ -27,7 +27,7 @@ the run:
 | `electronDensityM3` | a plasma present before the pulse (a prepared plasma or a discharge); it decays with the recombination time |
 | `frequencyResolved` | apply the Drude index at every frequency of the pulse (default `true`) or at the carrier only |
 | `skipNegligible` | leave out an element's plasma term when a bound shows it negligible (default `true`, 1-D elements) |
-| `integrator` | time integration of the density equation: `euler` (default) or `rk4` (see **Integrator** below) |
+| `integrator` | time integration of the density equation: `euler` (default), `rk4` or `exponential` (see **Integrator** below) |
 
 ## Model
 
@@ -112,6 +112,15 @@ sub-steps as keep (largest rate) × (sub-step) at or below 0.05; the outputs are
 order for recombination, trapping and avalanche (fast decay, two-body recombination), but only second order in the
 sampling of the intensity (the linear interpolation), so for generation by a short pulse it is not more accurate than
 Euler. An element with `rk4` runs on the CPU (the device plasma kernel uses Euler), with a note.
+
+`"integrator": "exponential"` integrates the avalanche and the first-order loss exactly over each step (the density is
+multiplied by exp(a dt), a being the mean rate over the step), uses the exact solution of the two-body recombination, and
+takes the density at the sample itself, so the half-step lag of Euler is gone. With an avalanche rate times the step of
+0.34 it reproduces the closed form to 1e-9 where Euler reaches 0.62 of it; for the inverse bremsstrahlung of a 30 fs
+pulse at 2 um in argon on the default 2.5 fs grid it gives 117.97 eV per electron against 117.93 eV from a 0.01 fs
+reference (Euler: 109.25 eV, 7.4 % low). It needs the built-in avalanche and recombination: with user recombination,
+avalanche or population rules the element refuses with a message naming `rk4`. An element with `exponential` runs on the
+CPU, with a note.
 
 Every element reports `peakElectronDensityM3` and `peakIonizationFraction`.
 

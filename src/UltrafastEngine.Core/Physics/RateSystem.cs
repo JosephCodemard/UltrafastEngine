@@ -2,16 +2,16 @@
 // (PlasmaResponse.History) and, later, the user rate hooks and population states.
 //
 // Main types:
-//   enum RateIntegrator { Euler, Rk4 }                         key ionization.integrator ("euler" default, "rk4")
+//   enum RateIntegrator { Euler, Rk4, Exponential }            key ionization.integrator ("euler" default, "rk4", "exponential")
 //   interface IRateModel                                       dy/dt = f(t, y; drive at sample i + s), clamp, stiffness bound
 //     int StateCount; void Derivative(int i, double s, double[] y, double[] dy); double MaxRate(int i, double[] y); void Clamp(double[] y)
 //   static class RateSystem
-//     RateIntegrator Parse(string)                              "euler" | "rk4" (case-insensitive), else a JsonException
+//     RateIntegrator Parse(string)                              "euler" | "rk4" | "exponential" (case-insensitive), else a JsonException
 //     int SubSteps(double maxRate, double dt)                   n with maxRate * dt / n <= MaxRateStep (0.05)
 //     void Rk4Interval(IRateModel m, int i, double dt, double[] y, RateScratch s)   classical RK4 from t_i to t_i + dt, drive interpolated linearly
 //   sealed class RateScratch                                  per-worker work arrays (no allocation in the time loop)
 //   sealed class PlasmaRates : IRateModel (internal)           state (rho, ionised_k[, population states]): generation, avalanche, recombination of PlasmaResponse
-//     double Euler(...), double Rk4(...)                        the two paths of PlasmaResponse.History; return the peak density
+//     double Euler(...), Rk4(...), Exponential(...)             the three paths of PlasmaResponse.History; return the peak density
 //     PopulationHistory[] Populations                           after Rk4: the histories of the coupled populations (Physics/UserPopulation.cs)
 //
 // The Euler path is today's forward-Euler loop, unchanged term by term (bit-identical results). A channel with a user ionisation rate
@@ -27,8 +27,8 @@ using UltrafastEngine.Numerics;
 
 namespace UltrafastEngine.Physics
 {
-    /// <summary>Time integrator of a rate system: forward Euler on the sample grid (default) or classical RK4 with sub-steps.</summary>
-    public enum RateIntegrator { Euler, Rk4 }
+    /// <summary>Time integrator of a rate system: forward Euler on the sample grid (default), classical RK4 with sub-steps, or the exponential integrator (exact avalanche / linear loss per step).</summary>
+    public enum RateIntegrator { Euler, Rk4, Exponential }
 
     /// <summary>A rate system dy/dt = f(t, y) whose drive (intensity, field) is sampled on a time grid. <c>Derivative(i, s, y, dy)</c> evaluates
     /// f at t_i + s (t_{i+1} - t_i), 0 &lt;= s &lt;= 1, with the drive interpolated linearly between samples i and i + 1.</summary>
@@ -59,12 +59,16 @@ namespace UltrafastEngine.Physics
         /// <summary>Why an element with an RK4 rate system stays on the CPU.</summary>
         public const string Rk4DeviceReason = "ionization.integrator \"rk4\", which the device plasma kernel does not have (it integrates with forward Euler); the CPU runs the element";
 
-        /// <summary>The integrator named by the key <c>ionization.integrator</c>: "euler" (null too) or "rk4".</summary>
+        /// <summary>Why an element with the exponential rate integrator stays on the CPU.</summary>
+        public const string ExponentialDeviceReason = "ionization.integrator \"exponential\", which the device plasma kernel does not have (it integrates with forward Euler); the CPU runs the element";
+
+        /// <summary>The integrator named by the key <c>ionization.integrator</c>: "euler" (null too), "rk4" or "exponential".</summary>
         public static RateIntegrator Parse(string name)
         {
             if (name == null || string.Equals(name, "euler", StringComparison.OrdinalIgnoreCase)) return RateIntegrator.Euler;
             if (string.Equals(name, "rk4", StringComparison.OrdinalIgnoreCase)) return RateIntegrator.Rk4;
-            throw new Serialization.JsonException("ionization.integrator: \"" + name + "\" is not an integrator; use \"euler\" (forward Euler on the time grid, the default) or \"rk4\" (classical Runge-Kutta with sub-steps)");
+            if (string.Equals(name, "exponential", StringComparison.OrdinalIgnoreCase)) return RateIntegrator.Exponential;
+            throw new Serialization.JsonException("ionization.integrator: \"" + name + "\" is not an integrator; use \"euler\" (forward Euler on the time grid, the default), \"rk4\" (classical Runge-Kutta with sub-steps) or \"exponential\" (exact avalanche and recombination per step)");
         }
 
         /// <summary>The number of sub-steps n (at least 1) for which maxRate dt / n &lt;= <see cref="MaxRateStep"/>.</summary>
@@ -244,6 +248,55 @@ namespace UltrafastEngine.Physics
                 if (r > peak) peak = r;
             }
             Finish();
+            return peak;
+        }
+
+        /// <summary>Exponential integrator on the sample grid (built-in avalanche and recombination only). Per interval [t_i, t_i + dt]: the depletion
+        /// ionised_k relaxes exactly at the mean rate of the two samples, the avalanche and first-order loss grow / decay as exp(a dt) with a the mean
+        /// avalanche rate minus 1/tau_rec, two-body recombination is the exact Bernoulli solution of d rho / dt = a rho - beta rho^2, and the ionisation
+        /// source (the change of the depletion states) is added half before and half after (Strang). rho[i] is the density at t_i (time-centred,
+        /// so the half-step lag of forward Euler is gone); the ionisation power at sample i is booked as on the Euler path.</summary>
+        public double Exponential(double[] rho, double[] lossWPerM3, double[] driftDeficit, double[] lossQuasiStaticWPerM3)
+        {
+            if (_pops != null || _hooks != null) throw new InvalidOperationException("the exponential integrator takes the built-in avalanche and recombination only; use ionization.integrator \"rk4\" with user rates or coupled populations");
+            var ctx = _ctx; int n = ctx.N, K = _k;
+            var ionised = new double[K];
+            double r = _p.InitialDensityM3, peak = r, tauLoss = double.IsInfinity(_p.RecombinationTimeS) ? 0 : 1 / _p.RecombinationTimeS, beta = _p.RecombinationBetaM3PerS;
+            for (int i = 0; i < n; i++)
+            {
+                double I = ctx.Intensity[i], loss = 0;
+                for (int k = 0; k < K; k++)
+                {
+                    var ch = _p.Channels[k];
+                    bool quasiStatic = _quasiStatic[k];
+                    double avail = Math.Max(0, ch.DensityM3 - ionised[k]);
+                    double g = RateAt(k, i, 0, I, quasiStatic ? ctx.InstantIntensity[i] : 0) * avail;
+                    Book(k, i, g, avail, quasiStatic, I, ref loss, driftDeficit, lossQuasiStaticWPerM3);
+                }
+                double a0 = _p.Avalanche ? _sigma * I / _uMean : 0;
+                if (AvalancheDrudeWPerM3 != null) AvalancheDrudeWPerM3[i] = a0 * r * _uMean;
+                rho[i] = r; lossWPerM3[i] = loss;
+                if (i + 1 < n)
+                {
+                    double dt = ctx.T[i + 1] - ctx.T[i], I1 = ctx.Intensity[i + 1];
+                    double dIon = 0;
+                    for (int k = 0; k < K; k++)
+                    {
+                        var ch = _p.Channels[k];
+                        bool qs = _quasiStatic[k];
+                        double w0 = RateAt(k, i, 0, I, qs ? ctx.InstantIntensity[i] : 0), w1 = RateAt(k, i + 1, 0, I1, qs ? ctx.InstantIntensity[i + 1] : 0);
+                        double left = Math.Max(0, ch.DensityM3 - ionised[k]);
+                        double next = ch.DensityM3 - left * Math.Exp(-0.5 * (w0 + w1) * dt);
+                        dIon += next - ionised[k]; ionised[k] = Math.Min(ch.DensityM3, next);
+                    }
+                    double a = 0.5 * (a0 + (_p.Avalanche ? _sigma * I1 / _uMean : 0)) - tauLoss, x = a * dt;
+                    double e = Math.Exp(x), big = Math.Abs(x) < 1e-8 ? dt : (e - 1) / a;
+                    r += 0.5 * dIon;
+                    r = r * e / (1 + beta * r * big);
+                    r = Math.Max(0, r + 0.5 * dIon);
+                    if (r > peak) peak = r;
+                }
+            }
             return peak;
         }
 

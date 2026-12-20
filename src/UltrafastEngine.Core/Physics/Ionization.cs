@@ -335,6 +335,7 @@ namespace UltrafastEngine.Physics
             {
                 if (Populations.Count > 0) return Populations[0].DeviceReason;
                 if (Integrator == RateIntegrator.Rk4) return RateSystem.Rk4DeviceReason;
+                if (Integrator == RateIntegrator.Exponential) return RateSystem.ExponentialDeviceReason;
                 if (Hooks != null && !Hooks.IsEmpty) return Hooks.DeviceReason;
                 if (HasIndexHooks) return IndexHooks.DeviceReason;
                 foreach (var ch in Channels) if (ch.Rate is ExpressionIonizationRate u && u.DeviceReason != null) return u.DeviceReason;
@@ -365,8 +366,8 @@ namespace UltrafastEngine.Physics
         /// <summary>True (default, key <c>ionization.skipNegligible</c>): the executor leaves the plasma term out of an element when
         /// <see cref="NegligibleAt"/> bounds its effect below 1e-6 rad of phase and 1e-9 of the energy.</summary>
         public bool SkipNegligible { get; set; } = true;
-        /// <summary>Integrator of the density history (key <c>ionization.integrator</c>): forward Euler on the time grid (default) or classical RK4
-        /// with sub-steps (<see cref="RateSystem"/>); RK4 keeps the element on the CPU.</summary>
+        /// <summary>Integrator of the density history (key <c>ionization.integrator</c>): forward Euler on the time grid (default), classical RK4
+        /// with sub-steps or the exponential integrator (<see cref="RateSystem"/>); the last two keep the element on the CPU.</summary>
         public RateIntegrator Integrator { get; set; } = RateIntegrator.Euler;
         /// <summary>Intensity and duration margin of <see cref="NegligibleAt"/>: the bound is evaluated at this many times the entry peak
         /// intensity, over this many times the pulse's effective duration (the pulse may compress or focus inside the element).</summary>
@@ -375,7 +376,7 @@ namespace UltrafastEngine.Physics
         private readonly object _lock = new object();
 
         public string Description => "plasma" + (FrequencyResolved ? " (Drude index at every frequency)" : " (Drude index at the carrier)") + (InitialDensityM3 > 0 ? string.Format(CultureInfo.InvariantCulture, ", prepared " + "{0:G3} /m^3", InitialDensityM3) : "") + ": " + string.Join(", ", Channels.Select(c => c.Name + " " + c.Rate.Description + string.Format(CultureInfo.InvariantCulture, " ({0:G3} /m^3)", c.DensityM3))) +
-            string.Format(CultureInfo.InvariantCulture, ", tau_c = {0:G3} fs{1}{2}", CollisionTimeS * 1e15, Avalanche ? ", avalanche" : "", double.IsInfinity(RecombinationTimeS) ? "" : ", tau_rec = " + (RecombinationTimeS * 1e15).ToString("G3", CultureInfo.InvariantCulture) + " fs") + (Integrator == RateIntegrator.Rk4 ? ", rk4 integrator" : "") + (Hooks != null && !Hooks.IsEmpty ? "; " + Hooks.Description : "") + (HasIndexHooks ? "; " + IndexHooks.Description : "") + string.Concat(Populations.Select(p => "; " + p.Description));
+            string.Format(CultureInfo.InvariantCulture, ", tau_c = {0:G3} fs{1}{2}", CollisionTimeS * 1e15, Avalanche ? ", avalanche" : "", double.IsInfinity(RecombinationTimeS) ? "" : ", tau_rec = " + (RecombinationTimeS * 1e15).ToString("G3", CultureInfo.InvariantCulture) + " fs") + (Integrator == RateIntegrator.Rk4 ? ", rk4 integrator" : Integrator == RateIntegrator.Exponential ? ", exponential integrator" : "") + (Hooks != null && !Hooks.IsEmpty ? "; " + Hooks.Description : "") + (HasIndexHooks ? "; " + IndexHooks.Description : "") + string.Concat(Populations.Select(p => "; " + p.Description));
         public bool NeedsCarrierResolution => false;
         public double PeakElectronDensityM3 { get { lock (_lock) return _peakRho; } }
 
@@ -468,7 +469,9 @@ namespace UltrafastEngine.Physics
         internal PopulationHistory[] HistoryWithPopulations(ResponseContext ctx, double[] rho, double[] lossWPerM3, double[] driftDeficit, double[] lossQuasiStaticWPerM3, double[] avalancheDrudeWPerM3)
         {
             var rates = new PlasmaRates(this, ctx) { AvalancheDrudeWPerM3 = avalancheDrudeWPerM3 };
-            double peak = Integrator == RateIntegrator.Rk4 ? rates.Rk4(rho, lossWPerM3, driftDeficit, lossQuasiStaticWPerM3) : rates.Euler(rho, lossWPerM3, driftDeficit, lossQuasiStaticWPerM3);
+            double peak = Integrator == RateIntegrator.Rk4 ? rates.Rk4(rho, lossWPerM3, driftDeficit, lossQuasiStaticWPerM3)
+                : Integrator == RateIntegrator.Exponential ? rates.Exponential(rho, lossWPerM3, driftDeficit, lossQuasiStaticWPerM3)
+                : rates.Euler(rho, lossWPerM3, driftDeficit, lossQuasiStaticWPerM3);
             lock (_lock) if (peak > _peakRho) _peakRho = peak;
             return rates.Populations;
         }

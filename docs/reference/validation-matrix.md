@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1484 tests** in 162 classes. **1144** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **43** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1488 tests** in 163 classes. **1148** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **43** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -127,6 +127,7 @@ Every C# test of the engine: **1484 tests** in 162 classes. **1144** of them che
 | [Pedestal decomposition](#pedestaldecompositiontests) | `PedestalDecompositionTests` | 9 | 9 |
 | [Physics review 2026-10-30: dispersed rays in glass, reversed cavity passes, stress depolarisation, mode truncation](#physicsreviewtests) | `PhysicsReviewTests` | 9 | 5 |
 | [Photo-ionisation and plasma](#plasmaindexoverridetests) | `PlasmaIndexOverrideTests` | 9 | 9 |
+| [Plasma integrators](#plasmaintegratortests) | `PlasmaIntegratorTests` | 4 | 4 |
 | [Plugin authoring guide](#pluginauthoringtests) | `PluginAuthoringTests` | 6 | 2 |
 | [Plugins: registration, installation, versions, cameras](#plugintests) | `PluginTests` | 8 | 2 |
 | [Polarisation: waveplates, Brewster windows, basis transport](#polarizationtests) | `PolarizationTests` | 4 | 3 |
@@ -2174,6 +2175,17 @@ Photo-ionisation and plasma.
 | `StudyCache_HitsWithAnExpression` | the study node cache keys an element with a plasmaIndex expression by its text: 4 x 3 + 2 = 14 reused element runs, the same outputs as an uncached run | 1e-12 relative |
 | `TransformBase_IsNoOverride_BitForBit` | identity: transform base (and baseIm) = no override, on an ionising plate with avalanche and a prepared density, frequency-resolved Drude | bit for bit |
 | `WrongNamesAndKinds_AreErrorsThatListTheValidNames` | error messages: an unknown variable lists the variables; a constant or a table lists the forms; transform with kind drude names replace and add | exact |
+
+## PlasmaIntegratorTests
+
+Plasma integrators.
+
+| test | reference | tolerance |
+|---|---|---|
+| `Exponential_Avalanche_IsExactAtALargeRateTimesStep` | avalanche d rho / dt = a rho at a flat intensity (a = sigma I / U): rho(t) = rho0 exp(a t), at a x step = 0.34 | 1e-9 exponential; forward Euler reaches (1 + a dt)^n / exp(a t), measured 0.62 at 10 steps |
+| `Exponential_InverseBremsstrahlung_HasNoHalfStepLagOnTheDefaultGrid` | inverse bremsstrahlung sigma int rho I dt per electron (Couairon & Mysyrowicz, Phys. Rep. 441, 47 (2007), eq. 15), integrated on a 0.01 fs Euler step | exponential 2 % on the default 2.5 fs grid; forward Euler 8 % low |
+| `Exponential_Parse_NamesTheIntegrator` | the exponential integrator takes the built-in rates only | exact refusal |
+| `Exponential_Recombination_FollowsTheClosedFormsAtACoarseStep` | first-order recombination rho0 exp(-t / tau); two-body rho0 / (1 + beta rho0 t) | 1e-6 at steps of tau (first order) and t1 / 4 (two-body) |
 
 ## PluginAuthoringTests
 
