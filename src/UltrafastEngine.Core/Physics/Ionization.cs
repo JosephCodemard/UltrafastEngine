@@ -417,6 +417,17 @@ namespace UltrafastEngine.Physics
         internal const double UnpaidWarnFraction = 1e-6;
         private double _unpaidShare, _unpaidT, _unpaidI;
 
+        /// <summary>Clears the warning tallies and the peak density before an execution of the element (a study or a fit executes the same compiled run again).</summary>
+        internal void ResetTally()
+        {
+            lock (_lock)
+            {
+                _unpaidShare = _unpaidT = _unpaidI = 0;
+                _avalancheExcess = _excessT = _excessRho = _excessI = 0; _excessAfterIndex = false;
+                _peakRho = 0;
+            }
+        }
+
         internal void NoteUnpaid(double share, double t, double I)
         {
             lock (_lock) if (share > _unpaidShare) { _unpaidShare = share; _unpaidT = t; _unpaidI = I; }

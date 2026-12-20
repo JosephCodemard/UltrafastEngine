@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1488 tests** in 163 classes. **1148** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **43** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1491 tests** in 163 classes. **1151** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **43** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -40,7 +40,7 @@ Every C# test of the engine: **1488 tests** in 163 classes. **1148** of them che
 | [Coatings: Level 1 nonlinear coating (K8a)](#coatingnonlineartests) | `CoatingNonlinearTests` | 7 | 7 |
 | [Fitting plugin: coating operators and hold](#coatingoperatortests) | `CoatingOperatorTests` | 11 | 11 |
 | [Overrides: populations in coating layers in the coatings plugin's Levels 2 and 3](#coatingpopulationlevelstests) | `CoatingPopulationLevelsTests` | 5 | 5 |
-| [Overrides: populations in coating layers (Level 1.5)](#coatingpopulationtests) | `CoatingPopulationTests` | 7 | 7 |
+| [Overrides: populations in coating layers (Level 1.5)](#coatingpopulationtests) | `CoatingPopulationTests` | 8 | 8 |
 | [Nonlinear coating on a carried transverse profile: the pointwise thin screen (Kerr lens, radial B, radial carriers)](#coatingscreentests) | `CoatingScreenTests` | 14 | 14 |
 | [Coatings: Level 1 on slow stacks (stack group delay against the pulse)](#coatingstacktimetests) | `CoatingStackTimeTests` | 5 | 5 |
 | [Coatings: Level 1 nonlinear coating with two polarisations (B1)](#coatingtwopolarisationtests) | `CoatingTwoPolarisationTests` | 12 | 12 |
@@ -93,7 +93,7 @@ Every C# test of the engine: **1488 tests** in 163 classes. **1148** of them che
 | [Instrument device models: resolution, acceptance, detectors, filters](#instrumentdevicetests) | `InstrumentDeviceTests` | 8 | 3 |
 | [Instrument fixes: band edges, IAC peak, cross-correlator resolution and arms](#instrumentfixestests) | `InstrumentFixesTests` | 5 | 5 |
 | [Instruments: autocorrelators, spectrometer, compressor, polarimeter, d-scan](#instrumenttests) | `InstrumentTests` | 5 | 4 |
-| [Photo-ionisation and plasma](#ionizationrateoverridetests) | `IonizationRateOverrideTests` | 16 | 16 |
+| [Photo-ionisation and plasma](#ionizationrateoverridetests) | `IonizationRateOverrideTests` | 18 | 18 |
 | [Photo-ionisation and plasma](#ionizationtests) | `IonizationTests` | 17 | 15 |
 | [Kerr lens of the 1-D beam](#kerrlenstests) | `KerrLensTests` | 11 | 11 |
 | [Lasers: Haus master equation, absorbers, cavities, apertures, carrier-resolved χ(2)](#lasertests) | `LaserTests` | 12 | 7 |
@@ -741,6 +741,7 @@ Overrides: populations in coating layers (Level 1.5).
 | test | reference | tolerance |
 |---|---|---|
 | `ExcitedStatePreset_K2_EqualsTheTwoPhotonCarrierDensity` | K = 2 excited-state density of the preset = the K = 2 photo-ionisation density of the carrier model (sigma_2 = beta_2 / (2 hbar omega0), no depletion, RK4) | 1e-12 relative |
+| `Ledger_Closes_WithAnAbsorbingAndAGainPopulation` | energy conservation with one absorbing and one gain population in the same layer: the shares are signed (the gain one keeps its negative share), they add up to the net absorbed energy, and input - output = the booked losses | 1e-9 of the input energy (ledger); 1e-12 relative (shares) |
 | `Ledger_Closes_WithPopulationEntries` | energy conservation: input - output = the booked losses, with the population entries (absorbed = emitted + stored + heat) | 1e-9 of the input energy |
 | `OneThread_EqualsAllThreads` | identity: 1 thread = all threads | 0 |
 | `Population_EqualsTheSameDnWrittenAsALayerRule` | a state held at X0 (rate 0) with dn = a X0, and one decaying as X0 exp(-(t - ts)/tau) with dn = a X: the same dn(t) as a time-dependent layer rule (first-order reflection formula) | 1e-9 of the peak field |
@@ -1637,6 +1638,7 @@ Photo-ionisation and plasma.
 
 | test | reference | tolerance |
 |---|---|---|
+| `AbsurdRate_ErrorNamesTheOverflowTheUnitAndTheFix` | error message: an absurd user rate (1e24 /s on argon) stops the run with a message that says the rate is not finite, where (sample, time, intensity), the unit (1/s) and the fix | exact |
 | `AddedConstantRate_AtAFarWingPoint_UsesTheStepPeakForTheFloor` | the 'field can pay' floor is a share of the step's peak intensity (ReferenceIntensityWPerM2, set by the spatial model over all points), not of the point's own peak: a far-wing point at 1 W/m^2 of a 1e16 W/m^2 beam books nothing and stays finite | exact |
 | `AddedConstantRate_BooksIpPerElectron_EnvelopeAndCarrierResolved` | energy per electron of an added constant rate W_c on ADK at 1e16 W/m^2 (ADK there below 1e-60 /s): forward Euler gives g_i = W_c rho_n (1 - W_c dt)^i, and the field must lose g_i Ip = 2 k0 Im(dn) I at every sample: on the envelope split path without the birth-phase refund of the built-in (which would take kappa (1 - f) U_p off each added electron), in carrier-resolved mode divided by the cycle-averaged I (with quasiStatic on the add rule: by the instantaneous I) | 1e-12 |
 | `AddedConstantRate_InTheDark_BooksOnlyWhereTheFieldCanPay_AndWarns` | energy bookkeeping: an added constant rate makes electrons where there is no light; the field books Ip per electron only where I >= 1e-6 of the peak (there Ip rho_n W (1-W dt)^i = 2 k0 Im(dn) I), is finite in the wings, and a warning names the unbooked share | 1e-12 (booked part) |
@@ -1652,6 +1654,7 @@ Photo-ionisation and plasma.
 | `StudyCache_HitsWithAnExpression_NotWithAModelFunction` | identity: the same rate as an expression (node cache: 4 x 3 + 2 = 14 reused element runs) and as a model function (only the upstream delay reused, 3; note "callback: not cached") | 1e-12 relative |
 | `TransformBase_OnKeldyshAndPpt_IsNoOverrideBitForBit` | identity: transform with the expression base is the built-in rate (Keldysh in fused silica, PPT in argon with its birth-phase term) | bit for bit |
 | `TwiceTheBase_GivesTwiceTheDensity` | linearity of d rho/dt = W rho_n without depletion: twice the rate gives twice the density (Keldysh and PPT; rho / rho_n below 1e-8) | 1e-8 |
+| `WarningTallies_AreClearedBeforeEachExecution` | re-execution: the warning tallies of a compiled plasma are cleared before each execution, so a clean second run (a study point, a fit step) carries no warning of the first | exact |
 | `WrongChannel_IsAnErrorListingTheChannels` | error messages: a channel the plasma does not have lists the channels; quasiStatic (replace and add) and channel belong to ionizationRate rules | exact |
 
 ## IonizationTests

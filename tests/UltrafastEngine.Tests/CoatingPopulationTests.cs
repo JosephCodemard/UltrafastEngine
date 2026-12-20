@@ -158,6 +158,23 @@ namespace UltrafastEngine.Tests
             Assert.True(rec.LossJ.Keys.Any(k => k.StartsWith("population es")), "population entry booked: " + string.Join(", ", rec.LossJ.Keys));
         }
 
+        [Test(Reference = "energy conservation with one absorbing and one gain population in the same layer: the shares are signed (the gain one keeps its negative share), they add up to the net absorbed energy, and input - output = the booked losses", Tolerance = "1e-9 of the input energy (ledger); 1e-12 relative (shares)")]
+        public void Ledger_Closes_WithAnAbsorbingAndAGainPopulation()
+        {
+            var gain = O("kind", "rateEquations", "label", "gn", "states", O("G", O("initialM3", 0.0, "energyJ", "1*hbar*omega0")),
+                "rates", O("G", "1e3*I/(hbar*omega0)"), "absorbedPower", "-3e5*I", "indexIm", "0*G");
+            var r = Go(Mirror(), Run(A(Rule("population", ExcitedStatePreset()), Rule("population", gain))));
+            var rec = r.Records.First(x => x.Id == "M1");
+            double lost = rec.EnergyInJ - r.Output.TotalEnergyJ(), booked = rec.LossJ.Values.Sum();
+            Assert.Close(lost, booked, 0, 1e-9 * rec.EnergyInJ, "ledger closes");
+            var es = rec.LossJ.Where(k => k.Key.StartsWith("population es")).Select(k => k.Value).ToList();
+            var gn = rec.LossJ.Where(k => k.Key.StartsWith("population gn")).Select(k => k.Value).ToList();
+            Assert.True(es.Count > 0 && gn.Count > 0, "both populations booked: " + string.Join(", ", rec.LossJ.Keys));
+            Assert.True(gn.Sum() < 0 && es.Sum() > 0, "gain keeps its negative share: es " + es.Sum() + ", gn " + gn.Sum());
+            double pa = rec.Values.Where(k => k.Key.StartsWith("populationAbsorbedJ.")).Sum(k => k.Value);
+            Assert.Close(pa, es.Sum() + gn.Sum(), 1e-12, 0, "the shares add up to the net absorbed energy");
+        }
+
         [Test(Reference = "identity: 1 thread = all threads", Tolerance = "0")]
         public void OneThread_EqualsAllThreads()
         {

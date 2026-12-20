@@ -405,11 +405,12 @@ namespace UltrafastEngine.Physics
             }
             // the absorbed energy by population: the shares of each population's own tally of the energy it took (the same pulse, the same depths)
             var tot = Populations.Select(p => p.Response.Totals()).ToArray();
-            double sumAbs = tot.Sum(x => Math.Max(0, x.Abs));
+            // signed: a population whose absorbedPower is negative (gain) keeps its negative share, so the shares add up to the net absorbed energy of the layer stack
+            double sumAbs = tot.Sum(x => x.Abs);
             for (int k = 0; k < Populations.Count; k++)
             {
                 var pop = Populations[k]; string label = pop.Label;
-                double a = sumAbs > 0 ? absorbedJ * Math.Max(0, tot[k].Abs) / sumAbs : 0;
+                double a = sumAbs != 0 ? absorbedJ * tot[k].Abs / sumAbs : 0;
                 booking?.PopulationAbsorbedJ.Add(new KeyValuePair<string, double>(label, a));
                 double fe = tot[k].Abs != 0 ? tot[k].Em / tot[k].Abs : 0, fs = tot[k].Abs != 0 ? tot[k].Stored / tot[k].Abs : 0, fa = tot[k].Abs != 0 ? tot[k].After / tot[k].Abs : 0;
                 double em = a * fe, st = a * fs, after = a * fa;

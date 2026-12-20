@@ -774,7 +774,11 @@ namespace UltrafastEngine.Physics
         }
 
         /// <summary>Clears the tallies of every population of <paramref name="m"/> (before an execution of the element).</summary>
-        public static void ResetAll(NonlinearMedium m) { foreach (var p in In(m)) p.ResetTally(); }
+        public static void ResetAll(NonlinearMedium m)
+        {
+            foreach (var p in In(m)) p.ResetTally();
+            if (m != null) foreach (var pl in m.ExtraResponses.OfType<PlasmaResponse>()) pl.ResetTally();
+        }
 
         /// <summary>True when something in <paramref name="m"/> other than its populations may take energy from the field: a plasma, another
         /// absorbing response, Raman.</summary>

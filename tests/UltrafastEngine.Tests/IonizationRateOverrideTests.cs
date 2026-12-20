@@ -381,6 +381,33 @@ namespace UltrafastEngine.Tests
             Assert.True(p.RunWarnings.Any(w => w.StartsWith("ionisation without light")), "warning");
         }
 
+        [Test(Reference = "re-execution: the warning tallies of a compiled plasma are cleared before each execution, so a clean second run (a study point, a fit step) carries no warning of the first", Tolerance = "exact")]
+        public void WarningTallies_AreClearedBeforeEachExecution()
+        {
+            double wc = 1e9, w0 = W(800e-9); int n = 64; double dt = 0.5e-15;
+            var t = new double[n]; var dark = new double[n]; var lit = new double[n];
+            for (int i = 0; i < n; i++) { t[i] = -16e-15 + i * dt; dark[i] = 1e16 * Math.Exp(-Math.Pow(t[i] / 2e-15, 2)); lit[i] = 1e16; }
+            var p = AddedToAdk(Rule("element:x", "add", wc, "channel", "Ar"));
+            void Go1(double[] iav) { var ctx = new ResponseContext { T = t, TLab = (double[])t.Clone(), Intensity = iav, InstantIntensity = iav, Omega0 = w0 }; p.EvaluateSplit(ctx, new double[n], new double[n], new double[n], new double[n]); }
+            Go1(dark);
+            Assert.True(p.RunWarnings.Any(w => w.StartsWith("ionisation without light")), "first execution warns");
+            Go1(dark);
+            Assert.True(p.RunWarnings.Count(w => w.StartsWith("ionisation without light")) == 1, "two executions give one warning, not two");
+            p.ResetTally();
+            Go1(lit);
+            Assert.True(!p.RunWarnings.Any(w => w.StartsWith("ionisation without light")), "a clean execution after the reset has no warning: " + string.Join(" | ", p.RunWarnings));
+        }
+
+        [Test(Reference = "error message: an absurd user rate (1e24 /s on argon) stops the run with a message that says the rate is not finite, where (sample, time, intensity), the unit (1/s) and the fix", Tolerance = "exact")]
+        public void AbsurdRate_ErrorNamesTheOverflowTheUnitAndTheFix()
+        {
+            string msg = null;
+            try { ArgonCell(A(O("target", "element:p", "property", "ionizationRate", "mode", "add", "model", 1e24, "channel", "Ar"))); }
+            catch (Exception ex) { msg = ex.Message; }
+            Assert.True(msg != null, "the absurd rate is an error, not hidden");
+            Assert.True(msg.Contains("not finite") && msg.Contains("overflowed") && msg.Contains("sample") && msg.Contains("W/m^2") && msg.Contains("1/s") && msg.Contains("rk4"), "message: " + msg);
+        }
+
         // ------------------------------------------------------------------------------------- quasiStatic in carrier-resolved mode
 
         /// <summary>A 20 um argon cell (0.1 bar, no Kerr, no avalanche, no recombination, collision time 1e-3 s), 2 um, 30 fs, 3.2 mJ on 1e-7 m^2,

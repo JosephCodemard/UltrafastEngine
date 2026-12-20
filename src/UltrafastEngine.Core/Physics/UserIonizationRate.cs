@@ -292,8 +292,13 @@ namespace UltrafastEngine.Physics
                 double v = w[i];
                 if (v >= 0 && !double.IsPositiveInfinity(v)) continue;
                 if (double.IsNaN(v) || double.IsInfinity(v))
-                    throw new ModelException(_origin + ": the rate is " + v.ToString(CultureInfo.InvariantCulture) + " at sample " + i + " (t = " + (ctx.T != null && i < ctx.T.Length ? ctx.T[i].ToString("G4", CultureInfo.InvariantCulture) : "?") + " s, I = "
-                        + I[i].ToString("G4", CultureInfo.InvariantCulture) + " W/m^2). An ionisation rate must be a finite number >= 0 (1/s): check the expression where the intensity is 0 (a power of I, a log of I).");
+                    {
+                    bool inf = double.IsInfinity(v);
+                    throw new ModelException(_origin + ": the rate is not finite (" + v.ToString(CultureInfo.InvariantCulture) + (inf ? ", it overflowed" : "") + ") at sample " + i + " (t = " + (ctx.T != null && i < ctx.T.Length ? ctx.T[i].ToString("G4", CultureInfo.InvariantCulture) : "?") + " s, intensity there I = "
+                        + I[i].ToString("G4", CultureInfo.InvariantCulture) + " W/m^2). An ionisation rate must be a finite number >= 0 in 1/s. "
+                        + (inf && I[i] > 1e20 ? "An intensity this far above any physical pulse means the field has already blown up numerically: the rate is so fast that it empties the ground state and the field in one step, and the blow-up fed back into the rate. Check the units of the rate (it is in 1/s, not 1/fs or 1/(m^3 s)), lower it, use a smaller propagation step, or set ionization.integrator \"rk4\" (or \"exponential\") so the density cannot overshoot within a step."
+                            : "Check the expression where the intensity is 0 (a power of I, a log of I) and the units of its parameters (the rate is in 1/s, the intensity in W/m^2)."));
+                }
                 w[i] = 0;   // a negative rate would un-ionise: 0
             }
             if (!parts) return;
