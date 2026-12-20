@@ -223,8 +223,8 @@ run notes say which rule kept it there.
 * Plasma hooks and populations act in bulk elements. Crystals and coatings keep their built-in carriers, except that a
   population can be added to coating layers.
 * A population starts from its `initialM3` at every pass through the element and has no memory between passes.
-* A population that couples to the plasma (`couplesTo`, as the `trap` preset does) is refused in a coating layer at every
-  level.
+* A population that couples to the plasma (`couplesTo`, as the `trap` preset does) runs in a coating layer only together with
+  the coating's free carriers (`nonlinear.carriers`, Level 1.5); without carriers it is refused.
 * **A user ionisation rate should be 0 where there is no light.** A rate with W(0) > 0 (a constant, a table that does
   not fall to 0, an expression with a constant term) makes electrons where the intensity is zero, and the field cannot
   pay for them. The engine books the ionisation energy as absorption only where the intensity is at least 1e-6 of the

@@ -179,7 +179,7 @@ namespace UltrafastEngine.Plugins.Coatings
             {
                 var model = PopulationModel.Create(r, reg, name => name);
                 if (model.CouplesToPlasma)
-                    throw new ModelException(model.Origin + ": population \"" + model.Label + "\" couples to the plasma (\"couplesTo\": \"plasma\"); the free carriers of a coating layer do not take coupled populations in this version. Remove couplesTo (the population then reads the layer's intensity and sets its index only).");
+                    throw new ModelException(model.Origin + ": population \"" + model.Label + "\" couples to the plasma (\"couplesTo\": \"plasma\"); Levels 2 and 3 of the coatings plugin take no coupled populations (the engine's mirror coating takes them at Level 1.5 together with its carriers). Remove couplesTo (the population then reads the layer's intensity and sets its index only).");
                 if (!labels.Add(model.Label)) throw new ModelException(model.Origin + ": the stack already has a population labelled \"" + model.Label + "\"; give each population its own \"label\".");
                 foreach (var sn in model.StateNames)
                     if (!states.Add(sn)) throw new ModelException(model.Origin + ": state \"" + sn + "\" is already a state of another population of the stack; state names must be unique within a coating.");

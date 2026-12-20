@@ -128,7 +128,7 @@ namespace UltrafastEngine.Tests
             Assert.Equal(ra.LossJ.Count, rb.LossJ.Count, "same ledger entries");
         }
 
-        [Test(Reference = "refusals: Level 1 names Level 1.5; a transmission face; plasma-coupled states in a layer", Tolerance = "exact")]
+        [Test(Reference = "refusals: Level 1 names Level 1.5; a plasma-coupled population without carriers names the carriers", Tolerance = "exact")]
         public void Refusals_NameTheFix()
         {
             var rule = Rule("population", ExcitedStatePreset());
@@ -136,7 +136,21 @@ namespace UltrafastEngine.Tests
             Assert.True(m1.Contains("1.5"), "Level 1: " + m1);
             var trap = Rule("population", O("preset", "trap", "params", O("tauTrapS", 150e-15)));
             string m2 = Msg(() => Go(Mirror(), Run(A(trap))));
-            Assert.True(m2.Contains("plasma"), "plasma-coupled: " + m2);
+            Assert.True(m2.Contains("plasma") && m2.Contains("carriers"), "plasma-coupled without carriers: " + m2);
+        }
+
+        [Test(Reference = "a plasma-coupled population (trap) in the carrier layers of a mirror runs at Level 1.5: the trap lowers the free-carrier density and reports its states; it is refused at Level 1", Tolerance = "density with the trap < 0.7 x without (tau_trap = 5 fs, tMax unlimited: the density follows tau_trap x the source)")]
+        public void CoupledTrap_RunsInTheCarrierLayers()
+        {
+            var trap = Rule("population", O("preset", "trap", "params", O("tauTrapS", 5e-15)));
+            double Dens(RunResult r) => r.Records.First(x => x.Id == "M1").Values["peakLayerCarrierDensityM3"];
+            var free = Go(Mirror(Coating("level1.5")), Spec(Gauss(Lam, 100e-15, 3e-6), O("physics", O("nonlinear", true), "compute", O("threads", 1))));
+            var with = Go(Mirror(Coating("level1.5")), Spec(Gauss(Lam, 100e-15, 3e-6), O("physics", O("nonlinear", true), "compute", O("threads", 1), "overrides", A(trap))));
+            Console.WriteLine($"    peak layer density: free {Dens(free):E3}, with the trap {Dens(with):E3}");
+            Assert.Greater(Dens(free), 1e18, "the carriers are made");
+            Assert.Less(Dens(with), 0.7 * Dens(free), "the trap takes carriers");
+            string m1 = Msg(() => Go(Mirror(Coating("level1")), Spec(Gauss(Lam, 100e-15, 3e-6), O("physics", O("nonlinear", true), "overrides", A(trap)))));
+            Assert.True(m1.Contains("1.5"), "Level 1: " + m1);
         }
 
         [Test(Reference = "identity: a population that never leaves zero (no source, X0 = 0) is the plain mirror bit for bit", Tolerance = "0")]

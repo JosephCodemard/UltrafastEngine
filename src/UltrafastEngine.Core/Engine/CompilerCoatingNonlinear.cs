@@ -137,18 +137,20 @@ namespace UltrafastEngine.Engine
             // and the perturbation of the materials (override rules with their numbers): the index samples above miss a change elsewhere in the band
             string perturbation = CoatingNonlinearSegment.PerturbationFingerprint(fs);
             string perturbationExtra = null;
-            List<CoatingPopulation> pops = null;
+            List<CoatingPopulation> pops = null, coupledPops = null;
             if (hasPops)
             {
                 if (transmission) throw new ModelException(where + ": a population in a coating layer acts in reflection only at Level 1.5 (a mirror, or an interface with mode \"reflect\"); this is a face in transmission. Remove the population rule or use a mirror.");
                 if (carriers != null && string.Equals(carriers.GetString("model", null), "level1", StringComparison.OrdinalIgnoreCase))
                     throw new ModelException(where + ": a population in a coating layer needs Level 1.5 (the time-resolved field of each depth); Level 1 (carriers.model \"level1\") has the carrier standing wave only. Set carriers.model \"level1.5\", or leave carriers.model out.");
-                pops = CompileLayerPopulations(c, e, ce, popRules, fs, matNames, keyPath, where);
+                var allPops = CompileLayerPopulations(c, e, ce, popRules, fs, matNames, keyPath, where, carriers != null);
+                pops = allPops.Where(p => !p.Response.Model.CouplesToPlasma).ToList();
+                coupledPops = allPops.Where(p => p.Response.Model.CouplesToPlasma).ToList();
                 perturbationExtra = string.Join("|", popRules.Select(r => r.Origin + ":" + (r.Model?.Json.ToString() ?? "") + ":" + r.Layer));
             }
             CoatingNonlinearSegment Make(bool p) => new CoatingNonlinearSegment
             {
-                Populations = pops,
+                Populations = pops, CoupledPopulations = coupledPops,
                 Stack = () => fs, N2 = n2Spec, Carriers = carriers, SelfSteepening = o.GetBool("selfSteepening", true), AoiDeg = aoiRad * 180 / Math.PI, IsP = p,
                 Key = key, Perturbation = perturbation + perturbationExtra, Area = Area, Transmission = transmission, TimeOnly = timeOnly || (hasPops && n2.All(v => v == 0) && carriers == null),
                 SinglePolarisationAdvice = transmission ? "a polariser before the element, or a pulse that is s or p polarised at this face" : "a polariser before the mirror, or a pulse that is s or p polarised at this surface",
@@ -208,7 +210,7 @@ namespace UltrafastEngine.Engine
 
         /// <summary>The populations of the coating's layers (Physics/CoatingPopulationResponse.cs): layers selected like a layer rule's, one response each;
         /// warns once per rule ("User override active") and records the provenance. State names and labels are unique within the coating.</summary>
-        private static List<CoatingPopulation> CompileLayerPopulations(Ctx c, SystemElement e, CompiledElement ce, List<OverrideRule> rules, FilmStack fs, List<string> matNames, string keyPath, string where)
+        private static List<CoatingPopulation> CompileLayerPopulations(Ctx c, SystemElement e, CompiledElement ce, List<OverrideRule> rules, FilmStack fs, List<string> matNames, string keyPath, string where, bool hasCarriers)
         {
             string Fingerprint(string name)
             {
@@ -220,8 +222,8 @@ namespace UltrafastEngine.Engine
             foreach (var r in rules)
             {
                 var model = PopulationModel.Create(r, c.Reg, Fingerprint);
-                if (model.CouplesToPlasma)
-                    throw new ModelException(model.Origin + ": population \"" + model.Label + "\" couples to the plasma (\"couplesTo\": \"plasma\"); the free carriers of a coating layer do not take coupled populations in this version. Remove couplesTo (the population then runs on the local intensity alone) or put it in a bulk element.");
+                if (model.CouplesToPlasma && !hasCarriers)
+                    throw new ModelException(model.Origin + ": population \"" + model.Label + "\" couples to the plasma (\"couplesTo\": \"plasma\") but " + where + " has no free carriers to couple to. Add \"carriers\" (material, order, sigmaK, ...) to the coating's nonlinear block, or remove couplesTo (the population then runs on the local intensity alone).");
                 if (!labels.Add(model.Label)) throw new ModelException(model.Origin + ": " + where + " already has a population labelled \"" + model.Label + "\"; give each population its own \"label\".");
                 foreach (var sn in model.StateNames)
                     if (!stateNames.Add(sn)) throw new ModelException(model.Origin + ": state \"" + sn + "\" is already a state of another population of " + where + "; state names must be unique within a coating.");
@@ -232,6 +234,9 @@ namespace UltrafastEngine.Engine
                 list.Add(new CoatingPopulation { Response = resp, Layers = layers });
                 WarnModifier(c, r, "element " + e.Id + " " + keyPath, model.Description);
                 c.Out.Provenance.Record("element:" + e.Id, keyPath + ".population", model.Description, r.Source, r.Origin);
+                if (model.CouplesToPlasma)
+                    ce.Notes.Add(keyPath + ".population " + model.Label + ": coupled to the free carriers of layer(s) " + string.Join(", ", Enumerable.Range(0, layers.Length).Where(l => layers[l]).Select(l => fs.LayerNames[l])) + " (Level 1.5: the carriers' rate equation and the states are integrated together with classical RK4 at every depth sample, driven by that depth's linear intensity; they act at the carrier like the Drude term and reset at every reflection)");
+                else
                 ce.Notes.Add(keyPath + ".population " + model.Label + ": in layer(s) " + string.Join(", ", Enumerable.Range(0, layers.Length).Where(l => layers[l]).Select(l => fs.LayerNames[l])) + " at Level 1.5 (one state vector per depth sample, driven by that depth's linear intensity; the states are integrated with classical RK4 and reset at every reflection; " + resp.DeviceReason + ")");
             }
             return list;

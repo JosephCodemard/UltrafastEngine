@@ -331,8 +331,12 @@ with mode `"reflect"`) at Level 1.5. The model is the one of [User populations](
   Level 1.5. A face in transmission refuses populations. The coatings plugin's commands `coatings.nonlinear_tmm`,
   `coatings.fdtd` and `coatings.nonlinear_compare` take them at Levels 2 and 3
   ([populations in Levels 2 and 3](../plugins/coatings.md#populations-in-levels-2-and-3)); the linear commands refuse them.
-* **Not yet.** A population that couples to the plasma (`couplesTo`, as the `trap` preset does) is refused in a layer at every
-  level; use it in a bulk element.
+* **Populations coupled to the plasma.** A population with `couplesTo: "plasma"` (the `trap` preset) runs with the free
+  carriers of the layers it selects, at Level 1.5: the coating needs `carriers`, and at every depth the carriers' rate
+  equation and the population's states are integrated together (classical RK4, driven by that depth's linear intensity).
+  The states take carriers from the density and their index change and absorption act at the carrier frequency, like the
+  ionisation loss. A coupled population without `carriers` is refused with the fix. The plugin's Level 2 and 3 commands
+  take uncoupled populations only.
 
 ## Validation
 

@@ -723,7 +723,8 @@ namespace UltrafastEngine.Physics
         /// collisions, recombination), asked once per carrier layer. <paramref name="spectrumY"/>: a second polarisation component (normal incidence: the same
         /// stack fields; the carriers see the sum of the two intensities), or null. <paramref name="higherOrder"/> false: first order only (tests).</summary>
         public static CoatingCarrierResult Run(CoatingDepthFields f, Complex[] spectrum, double[] omegaAbs, double[] time, double areaM2,
-            Func<int, PlasmaResponse> plasmaForLayer, bool frequencyResolved, int order, Complex[] spectrumY = null, bool higherOrder = true)
+            Func<int, PlasmaResponse> plasmaForLayer, bool frequencyResolved, int order, Complex[] spectrumY = null, bool higherOrder = true,
+            double[] tLab = null, double[] layerStartM = null, string elementId = null)
         {
             var sw = System.Diagnostics.Stopwatch.StartNew();
             int N = spectrum.Length, ns = f.Samples, k0 = f.BandFirst, nband = f.BandCount; double wc = f.OmegaC, c = PhysicalConstants.SpeedOfLightMPerS, k0c = wc / c;
@@ -793,7 +794,7 @@ namespace UltrafastEngine.Physics
                         ld += W * Math.Pow(ratio * ec, order);
                     }
                     Array.Clear(rho, 0, N); Array.Clear(loss, 0, N);
-                    var (m, rate) = History(plasma, time, I, wc, n, rho, loss);
+                    var (m, rate, ph) = History(plasma, time, I, wc, n, rho, loss, tLab, layerStartM != null ? layerStartM[f.Layer[j]] + f.DepthM[j] : 0, f.ThicknessM, W * areaM2 / (f.Cos0 > 0 ? f.Cos0 : 1), elementId);
                     lm = Math.Max(lm, m); if (m >= MaxSubsteps && rate * dt / m > MaxRateStep) { lcap++; lcapRate = Math.Max(lcapRate, rate * dt / m); }
                     var zc = W * (f.CarrierX[j] * f.CarrierX[j] - (f.IsP ? f.CarrierZ[j] * f.CarrierZ[j] : Complex.Zero));
                     for (int t = 0; t < N; t++)
@@ -801,6 +802,7 @@ namespace UltrafastEngine.Physics
                         var d = plasma.Drude(rho[t], wc, n);
                         eD[t] = 2 * n * new Complex(d.Re, d.Im);
                         eI[t] = I[t] > 0 && plasma.Absorption ? 2 * n * Complex.ImaginaryOne * loss[t] / I[t] / (2 * k0c) : Complex.Zero;
+                        if (ph != null) foreach (var h in ph) eI[t] += 2 * n * new Complex(h.Dn[t], h.Dk[t]);   // coupled populations act at the carrier, like the ionisation loss
                         lz[t] += zc * (eD[t] + eI[t]);
                         lrho[t] += W * rho[t]; if (rho[t] > lpk) lpk = rho[t];
                     }
@@ -890,29 +892,51 @@ namespace UltrafastEngine.Physics
         /// depletion (ionisation) rate times the step exceeds <see cref="MaxRateStep"/>, on a grid m times finer (the intensity interpolated linearly; m at
         /// most <see cref="MaxSubsteps"/>), read back at the grid's samples as the mean of the values before and after the step (second order).
         /// Returns m and the largest rate (1/s).</summary>
-        private static (int m, double rate) History(PlasmaResponse plasma, double[] time, double[] I, double wc, double n, double[] rho, double[] loss)
+        private static (int m, double rate, PopulationHistory[] pops) History(PlasmaResponse plasma, double[] time, double[] I, double wc, double n, double[] rho, double[] loss,
+            double[] tLab, double zM, double thicknessM, double effAreaM2, string elementId)
         {
             int N = I.Length; double dt = N > 1 ? time[1] - time[0] : 0, imax = 0;
             foreach (var v in I) imax = Math.Max(imax, v);
             double lam = (plasma.Avalanche ? plasma.AvalancheCrossSection(wc, n) * imax / plasma.MeanEnergyJ : 0) + (double.IsInfinity(plasma.RecombinationTimeS) ? 0 : 1 / plasma.RecombinationTimeS);
             foreach (var ch in plasma.Channels) { double w = ch.Rate.Rate(imax); if (w > 0 && !double.IsNaN(w)) lam += w; }
             int m = Math.Min(MaxSubsteps, Math.Max(1, (int)Math.Ceiling(lam * dt / MaxRateStep)));
+            var sig = plasma.Populations.Select(p => p.Signals).FirstOrDefault(x => x != null);
+            Models.ResponseContext Ctx(double[] t, double[] tl, double[] inten) => new Models.ResponseContext
+            {
+                T = t, TLab = tl, TArrival = tl != null && tl.Length > 0 ? tl[0] - t[0] : 0, Intensity = inten, InstantIntensity = plasma.Populations.Count > 0 ? inten : null, Omega0 = wc, N0 = n,
+                Z = zM, ElementLength = thicknessM, EffectiveAreaM2 = effAreaM2, ElementId = elementId, Signals = sig
+            };
             if (m == 1)
             {
-                plasma.History(new Models.ResponseContext { T = time, Intensity = I, Omega0 = wc, N0 = n }, rho, loss);
+                var ph = plasma.HistoryWithPopulations(Ctx(time, tLab, I), rho, loss);
                 for (int i = 0; i + 1 < N; i++) rho[i] = 0.5 * (rho[i] + rho[i + 1]);
-                return (1, lam);
+                // the populations are read like the density: the mean of the values before and after the step
+                if (ph != null) foreach (var h in ph) for (int i = 0; i + 1 < N; i++) { h.Dn[i] = 0.5 * (h.Dn[i] + h.Dn[i + 1]); h.Dk[i] = 0.5 * (h.Dk[i] + h.Dk[i + 1]); }
+                return (1, lam, ph);
             }
             int M = N * m; var tf = new double[M]; var If = new double[M]; var rf = new double[M]; var lf = new double[M];
+            double[] tlf = tLab != null ? new double[M] : null;
             for (int i = 0; i < M; i++)
             {
                 int a = i / m; double u = (double)(i % m) / m;
                 tf[i] = time[0] + i * dt / m;
+                if (tlf != null) tlf[i] = tLab[0] + i * dt / m;
                 If[i] = a + 1 < N ? (1 - u) * I[a] + u * I[a + 1] : I[N - 1];
             }
-            plasma.History(new Models.ResponseContext { T = tf, Intensity = If, Omega0 = wc, N0 = n }, rf, lf);
+            var phf = plasma.HistoryWithPopulations(Ctx(tf, tlf, If), rf, lf);
             for (int i = 0; i < N; i++) { int q = i * m; rho[i] = q + 1 < M ? 0.5 * (rf[q] + rf[q + 1]) : rf[q]; loss[i] = lf[q]; }
-            return (m, lam);
+            PopulationHistory[] pc = null;
+            if (phf != null)
+            {
+                pc = new PopulationHistory[phf.Length];
+                for (int k = 0; k < phf.Length; k++)
+                {
+                    var h = phf[k]; var c = new PopulationHistory { Dn = new double[N], Dk = new double[N] };
+                    for (int i = 0; i < N; i++) { int q = i * m; c.Dn[i] = q + 1 < M ? 0.5 * (h.Dn[q] + h.Dn[q + 1]) : h.Dn[q]; c.Dk[i] = q + 1 < M ? 0.5 * (h.Dk[q] + h.Dk[q + 1]) : h.Dk[q]; }
+                    pc[k] = c;
+                }
+            }
+            return (m, lam, pc);
         }
 
         /// <summary>The time field of one component: F^-1[S(omega) E(omega)] with E given on the band (from bin k0).</summary>

@@ -101,6 +101,10 @@ namespace UltrafastEngine.Physics
         /// reflection at Level 1.5 (<see cref="RunPopulations"/>).</summary>
         public List<CoatingPopulation> Populations { get; set; }
         public bool HasPopulations => Populations != null && Populations.Count > 0;
+        /// <summary>Populations coupled to the plasma (<c>couplesTo</c>: the trap preset): they run with the free carriers of the layers they select, at Level 1.5
+        /// (<see cref="RunLevelOneAndAHalf"/>); null or empty for none.</summary>
+        public List<CoatingPopulation> CoupledPopulations { get; set; }
+        public bool HasCoupledPopulations => CoupledPopulations != null && CoupledPopulations.Count > 0;
         private bool[] _tvMask; private bool _tvKnown;
         /// <summary>The stack layers whose index changes in time (layer override rules that read time; Physics/CoatingLayerModulation.cs), or null.</summary>
         public bool[] TimeVaryingLayers
@@ -794,11 +798,31 @@ namespace UltrafastEngine.Physics
                 var spec = CarrierSpec(sol, area, where, collisionsChecked: true); spec.Set("enhancement", 1.0); spec.Set("layerIndex", stack.Layers[l].Material.IndexAt(w0));
                 double tau = CollisionTime(stack, l, where);
                 if (double.IsInfinity(tau)) spec.Remove("collisionTimeS"); else spec.Set("collisionTimeS", tau);
-                return ThinLayerSegment.Plasma(spec, w0, host.SpecWhere("freeCarriers"));
+                var pl = ThinLayerSegment.Plasma(spec, w0, host.SpecWhere("freeCarriers"));
+                if (HasCoupledPopulations)
+                    foreach (var cp in CoupledPopulations)
+                        if (cp.Layers[l]) { pl.Populations.Add(cp.Response); pl.Integrator = RateIntegrator.Rk4; }
+                return pl;
+            }
+            if (HasCoupledPopulations && fields == null) foreach (var cp in CoupledPopulations) cp.Response.ResetTally();
+            double[] tLab = null; double[] starts = null;
+            if (HasCoupledPopulations)
+            {
+                var tg = q.Grid.Time; tLab = new double[tg.Length]; double arr = ctx?.ArrivalS ?? 0;
+                for (int i = 0; i < tg.Length; i++) tLab[i] = tg[i] + arr;
+                starts = CoatingPopulationResponse.LayerStartsM(stack.Layers);
             }
             bool two = q.Ay.Any(z => z != Complex.Zero);
             double e0 = q.TotalEnergyJ();
-            var res = CoatingCarrierResponse.Run(f, q.Ax, q.Grid.OmegaAbsolute, q.Grid.Time, area, PlasmaFor, fr, K, two ? q.Ay : null, HigherOrder);
+            var res = CoatingCarrierResponse.Run(f, q.Ax, q.Grid.OmegaAbsolute, q.Grid.Time, area, PlasmaFor, fr, K, two ? q.Ay : null, HigherOrder, tLab, starts, host.ElementId);
+            if (HasCoupledPopulations)
+                foreach (var cp in CoupledPopulations)
+                {
+                    var vals = new Dictionary<string, double>(); cp.Response.Report(vals);
+                    foreach (var kv in vals) host.AddValue(kv.Key, kv.Value);
+                    foreach (var n in cp.Response.Notes()) if (!host.Notes.Contains(n)) host.Notes.Add(n);
+                    foreach (var w in cp.Response.RunWarnings) if (!host.Warnings.Contains(w)) host.Warnings.Add(w);
+                }
             var outX = SpectralTransform.TimeToFreq(res.Temporal);
             var outY = two ? SpectralTransform.TimeToFreq(res.TemporalY) : new Complex[q.Ax.Length];
             var r = q.WithSpectrum(outX, outY);
