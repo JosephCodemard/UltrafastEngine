@@ -149,6 +149,16 @@ namespace UltrafastEngine.Schema
                 .Int("points", "Time rows", "256").Num("gateFwhmS", "s", "> 0: spectrogram gate", "0").Int("maxN", "Grid cap", "65536"));
             add(new ComponentSpec("instrument", "fieldProbe", "Temporal phase, instantaneous wavelength, group delay, CEP (virtual).").DocAt(D + "virtual-instruments")
                 .Num("threshold", "", "Relative intensity threshold", "1e-3").Bool("realField", "Also the real field on the optical cycle", "false").Int("maxN", "Grid cap", "8192"));
+            add(new ComponentSpec("instrument", "sfaSpectrum", "Single-atom high-harmonic spectrum of the pulse in the strong-field approximation (virtual; no phase matching, no back-action).").DocAt(D + "virtual-instruments")
+                .Str("gas", "Gas of the catalogue: its ionisation potential (and ADK rate for depletion)")
+                .Num("ionisationPotentialEv", "eV", "Ionisation potential (overrides the gas)")
+                .Num("intensityScaleWPerM2", "W/m^2", "Peak intensity of the pulse at this location, in vacuum (a 1-D run has no beam area)", required: true)
+                .Bool("gate", "sin^2 gate on the excursion time (short trajectories only)", "true")
+                .Num("maxDelayCycles", "", "Longest excursion time in driver cycles when the gate is off", "3")
+                .Bool("depletion", "Ground-state depletion from the ADK rate of the gas", "false")
+                .Num("harmonicsMax", "", "Highest harmonic order written to the arrays", "50")
+                .Num("samplesPerCycle", "", "Time samples per optical cycle of the real field", "1024")
+                .Int("maxSamples", "Largest number of real-field samples", "2097152"));
             add(new ComponentSpec("instrument", "spaceTime", "I(r, t) and S(r, lambda) across the beam (virtual).").DocAt(D + "virtual-instruments")
                 .Int("points", "Time samples", "512").Num("maxRadiusM", "m", "Largest radius", "2.5 w").Enum("axis", new[] { "x", "y" }, "Cartesian cut axis", "x"));
             add(new ComponentSpec("instrument", "singleShotCorrelator", "Single-shot time-to-space cross-correlator: two beams cross in a nonlinear crystal and the signal across the overlap is a delay trace (window and resolution from the geometry).").DocAt(D + "singleshotcorrelator")

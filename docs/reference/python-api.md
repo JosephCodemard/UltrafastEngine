@@ -1305,6 +1305,10 @@ Near-field or far-field camera with a described sensor. Kind ``camera``; paramet
 
 Shack-Hartmann-like wavefront map and Zernike coefficients (Noll, rms waves). Kind ``wavefrontSensor``; parameters: docs/reference/instruments.md.
 
+### `SfaSpectrum(at: str = 'end', name: Optional[str] = None, **params) -> dict`
+
+Single-atom high-harmonic spectrum of the pulse (strong-field approximation). Kind ``sfaSpectrum``; give ``gas`` or ``ionisationPotentialEv`` and ``intensityScaleWPerM2``; parameters: docs/reference/instruments.md.
+
 ## `ultrafast.algorithms.zernike`
 
 Zernike polynomials (Noll), fit and evaluate, in NumPy.

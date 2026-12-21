@@ -2,6 +2,12 @@
 
 ## 1.0.0 (2026-12-04)
 
+**High harmonics: cut-off knee, depletion from the engine rate, `sfaSpectrum` instrument**
+- Added: `sfaSpectrum` (virtual instrument): single-atom harmonic spectrum of the pulse at its location in the strong-field approximation (hydrogen-like dipole, gate, optional ADK depletion), with the cut-off knee in its values; Python `SfaSpectrum`.
+- Changed: the cut-off is the knee of the spectrum (plateau meets the fitted exponential fall), within 2 orders of (3.17 U_p + 1.32 I_p) / hbar omega for argon at 800 nm; the older 1 % definition sat 2 decades down the fall.
+- Documented: depletion uses the ground-state amplitude exp(-1/2 integral W); Luna.jl multiplies populations exp(-integral W) at both ends.
+- Tests: `SfaTests` (8).
+
 **Exact UPPE coupling, evanescent and large-angle diagnostics**
 - Changed: `transverse.equation: "uppe"` uses the exact factor n omega / (c k_z) = 1 / cos(angle) on every plane-wave component; the clamp at 10 (angles above 84.3 degrees) is gone, so runs with energy below that angle are unchanged. The option name and the default (`envelope`) are unchanged; the engine never switches the equation itself.
 - Added: records `evanescentEnergyFraction` and `largeAngleEnergyFraction` (beyond 0.3 rad) for nonlinear spatial elements; a warning for an evanescent share above 0.1 % and, on the envelope equation, for more than 1 % of the energy beyond 0.3 rad, naming `transverse.equation: "uppe"`.

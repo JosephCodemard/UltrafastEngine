@@ -4698,6 +4698,155 @@
       },
       "additionalProperties": false
     },
+    "instrument.sfaSpectrum": {
+      "type": "object",
+      "description": "Single-atom high-harmonic spectrum of the pulse in the strong-field approximation (virtual; no phase matching, no back-action). (docs/reference/instruments.md#virtual-instruments)",
+      "properties": {
+        "gas": {
+          "type": "string",
+          "description": "Gas of the catalogue: its ionisation potential (and ADK rate for depletion)"
+        },
+        "ionisationPotentialEv": {
+          "type": "number",
+          "description": "Ionisation potential (overrides the gas) [eV]"
+        },
+        "intensityScaleWPerM2": {
+          "type": "number",
+          "description": "Peak intensity of the pulse at this location, in vacuum (a 1-D run has no beam area) [W/m^2]"
+        },
+        "gate": {
+          "type": "boolean",
+          "description": "sin^2 gate on the excursion time (short trajectories only) Default: true."
+        },
+        "maxDelayCycles": {
+          "type": "number",
+          "description": "Longest excursion time in driver cycles when the gate is off Default: 3."
+        },
+        "depletion": {
+          "type": "boolean",
+          "description": "Ground-state depletion from the ADK rate of the gas Default: false."
+        },
+        "harmonicsMax": {
+          "type": "number",
+          "description": "Highest harmonic order written to the arrays Default: 50."
+        },
+        "samplesPerCycle": {
+          "type": "number",
+          "description": "Time samples per optical cycle of the real field Default: 1024."
+        },
+        "maxSamples": {
+          "type": "integer",
+          "description": "Largest number of real-field samples Default: 2097152."
+        },
+        "kind": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string",
+          "description": "Name in the results (unique; repeated names get _2, _3) Default: kind_at."
+        },
+        "at": {
+          "type": "string",
+          "description": "\"input\", an element id (after that element) or \"end\" Default: \"end\"."
+        },
+        "sampling": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/obj.sampling"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "description": "What part of the beam the instrument sees: near / far field, pinhole, fibre, slit (non-imaging instruments)"
+        },
+        "beam": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": ["callback", "constant", "expression", "gaussian", "sampled"]
+                }
+              }
+            },
+            {
+              "type": "array"
+            }
+          ],
+          "description": "Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, sampled)."
+        },
+        "filter": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": ["callback", "constant", "expression", "gaussian", "superGaussian", "table"]
+                }
+              }
+            },
+            {
+              "type": "array"
+            }
+          ],
+          "description": "Spectral transmission in front of the instrument (optics, detector spectral response): applied to the field before it is measured A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, superGaussian, table)."
+        },
+        "detector": {
+          "description": "Read-out of the recorded trace / readings: an object (calibration, noise, noise floor, bit depth, saturation, spectral response) or the name of a preset from the run spec's detectors, or {preset: name | file, ...overrides}"
+        },
+        "axis": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/obj.instrumentAxis"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "description": "Where a curve instrument takes its readings: explicit points or from / to / step, bin (pixel) width, Gaussian resolution"
+        },
+        "measured": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/obj.measured"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "description": "Recorded data to compare this instrument with: a file name (CSV, NPZ, JSON), or an object (file, columns, normalize, sigma, background, rangeX, units, values, weight, resolutionM / resolutionS). docs/reference/measured-data.md"
+        },
+        "comment": {
+          "description": "Free text."
+        },
+        "description": {
+          "description": "Free text."
+        },
+        "notes": {
+          "description": "Free text."
+        }
+      },
+      "required": ["intensityScaleWPerM2"],
+      "patternProperties": {
+        "^_": {}
+      },
+      "additionalProperties": false
+    },
     "instrument.singleShotCorrelator": {
       "type": "object",
       "description": "Single-shot time-to-space cross-correlator: two beams cross in a nonlinear crystal and the signal across the overlap is a delay trace (window and resolution from the geometry). (docs/reference/instruments.md#singleshotcorrelator)",
@@ -5644,7 +5793,7 @@
       "properties": {
         "kind": {
           "type": "string",
-          "enum": ["autocorrelator", "beamProfile", "camera", "compressor", "contrast", "conversion", "crossCorrelator", "delayScan", "dscan", "energyMeter", "farFieldCamera", "fieldProbe", "frog", "nearFieldCamera", "phaseMatchingCurve", "photodiode", "polarimeter", "powerMeter", "pulseSummary", "scope", "sfgFrog", "singleShotCorrelator", "spaceTime", "spectrometer", "thirdOrderCorrelator", "wavefrontSensor", "wigner", "xfrog"],
+          "enum": ["autocorrelator", "beamProfile", "camera", "compressor", "contrast", "conversion", "crossCorrelator", "delayScan", "dscan", "energyMeter", "farFieldCamera", "fieldProbe", "frog", "nearFieldCamera", "phaseMatchingCurve", "photodiode", "polarimeter", "powerMeter", "pulseSummary", "scope", "sfaSpectrum", "sfgFrog", "singleShotCorrelator", "spaceTime", "spectrometer", "thirdOrderCorrelator", "wavefrontSensor", "wigner", "xfrog"],
           "description": "Instrument kind."
         }
       },
@@ -5855,6 +6004,19 @@
           },
           "then": {
             "$ref": "#/definitions/instrument.scope"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "enum": ["sfaSpectrum"]
+              }
+            },
+            "required": ["kind"]
+          },
+          "then": {
+            "$ref": "#/definitions/instrument.sfaSpectrum"
           }
         },
         {

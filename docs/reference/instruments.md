@@ -42,7 +42,7 @@ There are 24 kinds. Every key, with its unit and default, is in the [option refe
 | `beamProfile` | fluence vs radius (radial) or x / y cuts and map (cartesian); second-moment radius, `m2` (`m2Y` on 2-D grids), true peak fluence ([Spatial models](transverse.md)) | `at`: after an element with a transverse model |
 | `camera` (`nearFieldCamera`, `farFieldCamera`) | fluence image, radii, centroid, `strehlRatio` ([Camera](#camera)) | `imaging`, `sensor` |
 | `wavefrontSensor` | wavefront map, slope maps, Zernike coefficients ([Wavefront sensor](#wavefront-sensor)) | `pixels`, `zernikeTerms` |
-| `wigner`, `fieldProbe`, `spaceTime` | virtual instruments ([below](#virtual-instruments)) | see there |
+| `wigner`, `fieldProbe`, `spaceTime`, `sfaSpectrum` | virtual instruments ([below](#virtual-instruments)) | see there |
 
 Repeated names: the default name is the kind at `end` and `kind_<id>` elsewhere. A repeated name is made unique with a suffix (`spectrometer_plate_2`); the run warns when a name you gave is used twice and notes it otherwise.
 
@@ -460,7 +460,7 @@ radius λf/(πw0) < 0.5 %, wavefront curvature R(z) < 1 % (radial) / 2 % (cartes
 ## Virtual instruments
 
 Virtual instruments read things no real device can measure directly -- the complete complex field, its absolute
-phase, both time and frequency at once, the field at every point of the beam vs time. The three below are flagged
+phase, both time and frequency at once, the field at every point of the beam vs time. The four below are flagged
 `"virtual": true` in their values and drawn with a square (□) marker and *(virtual)* titles in the plots, so their
 output is never mistaken for a lab measurement. `pulseSummary`, `compressor`, `conversion`, `beamProfile`, `phaseMatchingCurve` and `delayScan` are ideal too, but carry no flag.
 
@@ -469,6 +469,38 @@ output is never mistaken for a lab measurement. `pulseSummary`, `compressor`, `c
 | `wigner` | `points` (256 time rows), `gateFwhmS` (> 0: spectrogram with a Gaussian gate), `maxN` | Wigner distribution W(t, ω) [time][frequency] (normalised to max |W|; negative values are interference terms), its time and frequency axes; the time marginal is |A(t)|² |
 | `fieldProbe` | `threshold` (1e-3), `realField` (false), `maxN` | temporal phase and instantaneous wavelength vs time, group delay and GDD vs wavelength, carrier-envelope phase, linear chirp rate; with `realField` the real field Re[A(t) e^(-iω0t)] on the optical cycle |
 | `spaceTime` | `points` (512), `maxRadiusM` (2.5 w), `axis` (`x`/`y`, cartesian) | intensity I(r, t) and spectral fluence S(r, λ) across the beam, arrival time, local FWHM and centroid wavelength vs position; pulse-front delay and spatial chirp at r = w, on-axis vs r = w duration |
+| `sfaSpectrum` | `gas` or `ionisationPotentialEv`, `intensityScaleWPerM2` (required), `gate` (true), `maxDelayCycles` (3), `depletion` (false), `harmonicsMax` (50), `samplesPerCycle` (1024), `maxSamples` | single-atom harmonic spectrum, see [High harmonics](#high-harmonics) |
+
+## High harmonics
+
+`sfaSpectrum` computes the high-harmonic dipole of a single atom driven by the pulse at its location, in the strong-field
+approximation (Lewenstein, Balcou, Ivanov, L'Huillier and Corkum, Phys. Rev. A 49, 2117 (1994)). It reads the pulse, never changes it,
+and is a post-processor: there is no back-action on the pump and no phase matching of the harmonics.
+
+* **Field.** The envelope is cropped to its support, upsampled to `samplesPerCycle` points per optical cycle and multiplied by the
+  carrier with the run's absolute time, so the carrier-envelope phase is kept. Only the x polarisation is used. A 1-D run has no beam
+  area, so you give the peak intensity at this location in vacuum, `intensityScaleWPerM2`; the field amplitude is sqrt(2 I / (c eps0)).
+* **Atom.** `gas` takes the ionisation potential from the gas catalogue, or give `ionisationPotentialEv`. The bound-free dipole is the
+  hydrogen-like 1s one, which is quantitatively poor for noble gases but gives the right cut-off and plateau shape.
+* **Gate.** `gate` (default on) keeps the short trajectories: the excursion time is open for 0.5 cycle and falls as sin^2 to zero at 0.75 cycle.
+  With the gate off, `maxDelayCycles` cuts the excursion time.
+* **Depletion.** `depletion: true` multiplies the integrand by the ground-state amplitudes at birth and at return, a = exp(-1/2 integral W dt),
+  with W the quasi-static ADK rate of the gas at the instantaneous field (population exp(-integral W)). Luna.jl multiplies the populations
+  exp(-integral W) at both ends instead, which depletes twice as strongly for the same rate.
+* **Output.** `emission_spectrum` is |x(w)|^2 w^4 against `harmonic_order` up to `harmonicsMax` (proportional to the emitted single-atom spectrum,
+  not absolute), with `time_s`, `field_vpm` and `dipole_position_m`. The values carry `ponderomotiveEnergyEv`, `classicalCutoffOrder`
+  (I_p + 3.17 U_p, in units of the photon energy) and `cutoffOrder`, the knee of the spectrum: where the plateau level meets a straight line
+  fitted to the logarithm of the odd-harmonic peaks over the exponential fall.
+
+The cut-off follows the SFA's own law 3.17 U_p + 1.32 I_p to within 2 harmonic orders for 10-cycle fields of argon at 800 nm and 1e14 and
+2e14 W/cm^2 (measured +1.3 and +0.6 orders), and moves with intensity by 3.17 dU_p / hbar w to 1 order. For a 30 fs Gaussian pulse the knee
+is 3 orders below that law but within 0.1 order of I_p + 3.17 U_p. Cost grows with the number of samples times the excursion window
+(about 750 samples per cycle at the defaults), so long pulses are refused above `maxSamples`.
+
+```python
+from ultrafast.instruments import SfaSpectrum
+SfaSpectrum(at="end", name="hhg", gas="Ar", intensityScaleWPerM2=1.0e18, depletion=True, harmonicsMax=60)
+```
 
 ## Where an instrument sits
 

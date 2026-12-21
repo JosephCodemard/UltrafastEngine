@@ -1261,6 +1261,22 @@ Detected power vs time with a rise time / bandwidth. More: [instruments.md#scope
 | `bandwidthHz` | number | Hz |  | Bandwidth (alternative: rise time = 0.35 / bandwidth) |
 | `points` | integer |  | 4096 | Output points |
 
+### `sfaSpectrum`
+
+Single-atom high-harmonic spectrum of the pulse in the strong-field approximation (virtual; no phase matching, no back-action). More: [instruments.md#virtual-instruments](instruments.md#virtual-instruments)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `gas` | string |  |  | Gas of the catalogue: its ionisation potential (and ADK rate for depletion) |
+| `ionisationPotentialEv` | number | eV |  | Ionisation potential (overrides the gas) |
+| `intensityScaleWPerM2` | number | W/m^2 |  | Peak intensity of the pulse at this location, in vacuum (a 1-D run has no beam area) **Required.** |
+| `gate` | boolean |  | true | sin^2 gate on the excursion time (short trajectories only) |
+| `maxDelayCycles` | number |  | 3 | Longest excursion time in driver cycles when the gate is off |
+| `depletion` | boolean |  | false | Ground-state depletion from the ADK rate of the gas |
+| `harmonicsMax` | number |  | 50 | Highest harmonic order written to the arrays |
+| `samplesPerCycle` | number |  | 1024 | Time samples per optical cycle of the real field |
+| `maxSamples` | integer |  | 2097152 | Largest number of real-field samples |
+
 ### `singleShotCorrelator`
 
 Single-shot time-to-space cross-correlator: two beams cross in a nonlinear crystal and the signal across the overlap is a delay trace (window and resolution from the geometry). More: [instruments.md#singleshotcorrelator](instruments.md#singleshotcorrelator)

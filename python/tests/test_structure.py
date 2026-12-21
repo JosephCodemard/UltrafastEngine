@@ -56,6 +56,7 @@ def test_aliases_are_the_builders_so_typed_returns_are_kept():
     assert sy.Sequential is b.Sequential and sy.Branched is b.Branched and sy.link is b.link
     assert ins.Spectrometer(name="o") == b.instrument("spectrometer", "end", "o")
     assert ins.Frog("end", "f", type="pg") == b.instrument("frog", "end", "f", type="pg")
+    assert ins.SfaSpectrum(name="h", gas="Ar", intensityScaleWPerM2=1e18) == b.instrument("sfaSpectrum", "end", "h", gas="Ar", intensityScaleWPerM2=1e18)
 
 
 def test_every_builder_is_grouped_or_listed_as_build_only():

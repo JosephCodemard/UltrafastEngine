@@ -124,6 +124,7 @@ namespace UltrafastEngine.Instruments
             { "fieldProbe", s => new FieldProbe() },
             { "spaceTime", s => new SpaceTime() },
             { "singleShotCorrelator", s => new SingleShotCorrelator() },
+            { "sfaSpectrum", s => new SfaInstrument() },
         };
 
         public static IEnumerable<string> Known => Kinds.Keys.OrderBy(k => k);

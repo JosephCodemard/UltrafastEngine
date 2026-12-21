@@ -11,7 +11,8 @@
 //   SfaDipole.PositionAu(double[] fieldAu, double dtAu, double ipAu, ...)        -> double[]       (the kernel, atomic units)
 //   SfaDipole.HydrogenLike(k, ipAu); SfaDipole.Gate(tauCycles, flat, ramp)
 //   SfaDipole.PonderomotiveEnergyEv(peakFieldVPerM, w0); SfaDipole.ClassicalCutoffEv(ipEv, upEv)
-//   SfaDipole.CutoffHarmonic(SfaResult, fraction, plateauFromOrder, plateauToOrder)  (the cut-off definition used by the tests)
+//   SfaDipole.CutoffKnee(SfaResult, plateauFromOrder, plateauToOrder)   (the cut-off definition used by the tests: plateau meets the fall)
+//   SfaDipole.CutoffHarmonic(SfaResult, fraction, plateauFromOrder, plateauToOrder)  (alternative: level where the envelope falls below a fraction)
 //
 // Equations (Lewenstein, Balcou, Ivanov, L'Huillier and Corkum, Phys. Rev. A 49, 2117 (1994), as implemented in Luna.jl
 // src/SFA.jl, sfa_dipole), atomic units, field along x:
@@ -27,6 +28,10 @@
 // Hydrogen-like (1s) bound-free dipole: d(k) = i (2^{7/2} (2 Ip)^{5/4} / pi) k / (k^2 + 2 Ip)^3.
 // Spectrum: x(w) = integral x(t) exp(+i w t) dt (the engine's convention E(t) = Re{A exp(-i w t)}, docs/concepts.md);
 // the emitted single-atom spectrum is |x(w)|^2 w^4 (dipole acceleration, up to constant factors).
+// Depletion convention: the integrand carries the ground-state AMPLITUDES at birth and at return, a(t) a(t - tau), with
+// a = exp(-1/2 integral W dt) (population |a|^2 = exp(-integral W)); GroundStateAmplitudeFromRate builds it from the engine's
+// quasi-static ADK / PPT rate. Luna.jl (SFA.jl) instead multiplies the POPULATIONS exp(-integral W) at birth and return (read from
+// its source 2026-12-21), which is the amplitude convention with W doubled; it is available as exponent = 1.
 // Cost: O(N_t N_delay) complex exponentials; the time integral is direct (no saddle-point approximation). The tau^{-3/2}
 // prefactor is integrable only in the regularised form; with eps = 0 the integral starts at tau = dt (as Luna does),
 // which changes the low-frequency (linear) response but not the harmonic plateau or the cut-off.
@@ -223,6 +228,27 @@ namespace UltrafastEngine.Physics
             };
         }
 
+        /// <summary>Ground-state amplitude a(t) = exp(-<paramref name="exponent"/> integral_0^t W dt') per field sample, built from the engine's
+        /// quasi-static ionisation rate W(|E(t)|) (<see cref="IIonizationRate.StaticRate"/>, 1/s per neutral; ADK or the static limit of PPT),
+        /// integrated by the trapezoid rule from the first sample. exponent = 1/2 (default) gives the amplitude the kernel needs, so the
+        /// population is |a|^2 = exp(-integral W). exponent = 1 reproduces Luna.jl's convention (population exp(-integral W) used as the
+        /// factor at each end, i.e. the dipole carries exp(-integral W) at birth and at return, the square of the amplitude convention).</summary>
+        public static double[] GroundStateAmplitudeFromRate(double[] fieldVPerM, double dtS, IIonizationRate rate, double exponent = 0.5)
+        {
+            if (fieldVPerM == null || rate == null) throw new ArgumentException("SFA: the field and the ionisation rate are required.");
+            int n = fieldVPerM.Length; var a = new double[n];
+            double cum = 0, prev = rate.StaticRate(Math.Abs(fieldVPerM[0]));
+            if (double.IsNaN(prev)) throw new ArgumentException("SFA: the ionisation rate has no quasi-static limit (" + rate.Description + "); use ADK or PPT.");
+            a[0] = 1.0;
+            for (int i = 1; i < n; i++)
+            {
+                double w = rate.StaticRate(Math.Abs(fieldVPerM[i]));
+                cum += 0.5 * dtS * (w + prev); prev = w;
+                a[i] = Math.Exp(-exponent * cum);
+            }
+            return a;
+        }
+
         /// <summary>Peak of the emission spectrum in the band [q - 1, q + 1] of harmonic order around each odd order q (index q).</summary>
         public static double[] OddHarmonicPeaks(SfaResult r, int maxOrder)
         {
@@ -255,6 +281,38 @@ namespace UltrafastEngine.Physics
             if (last < 0 || last + 2 > maxOrder) return double.NaN;
             double l1 = Math.Log(peaks[last]), l2 = Math.Log(Math.Max(peaks[last + 2], 1e-300));
             return last + 2 * (l1 - level) / (l1 - l2);
+        }
+
+        /// <summary>Cut-off as the KNEE of the spectrum: the harmonic order where the plateau level (geometric mean of the odd-order peaks
+        /// in [<paramref name="plateauFromOrder"/>, <paramref name="plateauToOrder"/>]) meets a straight line fitted to log(peak) against
+        /// order over the exponential fall, taken as the odd orders whose peak lies between <paramref name="fallUpperFraction"/> and
+        /// <paramref name="fallLowerFraction"/> of the plateau level (after the first order that drops below the upper fraction).</summary>
+        public static double CutoffKnee(SfaResult r, double plateauFromOrder, double plateauToOrder,
+            double fallUpperFraction = 0.1, double fallLowerFraction = 1e-5)
+        {
+            int maxOrder = (int)Math.Floor(r.HarmonicOrder[r.HarmonicOrder.Length - 1]) - 2;
+            var peaks = OddHarmonicPeaks(r, maxOrder);
+            double logSum = 0; int count = 0;
+            for (int q = 1; q <= maxOrder; q += 2)
+                if (q >= plateauFromOrder && q <= plateauToOrder && peaks[q] > 0) { logSum += Math.Log(peaks[q]); count++; }
+            if (count == 0) throw new ArgumentException("SFA: no harmonic in the plateau range.");
+            double plateau = logSum / count, hi = plateau + Math.Log(fallUpperFraction), lo = plateau + Math.Log(fallLowerFraction);
+            // first odd order above the plateau window whose peak is below the upper level; the fall is monotone from there
+            int start = -1;
+            for (int q = (int)plateauToOrder | 1; q <= maxOrder; q += 2) if (peaks[q] > 0 && Math.Log(peaks[q]) < hi) { start = q; break; }
+            if (start < 0) return double.NaN;
+            double sx = 0, sy = 0, sxx = 0, sxy = 0; int m = 0;
+            for (int q = start; q <= maxOrder; q += 2)
+            {
+                if (!(peaks[q] > 0)) break;
+                double y = Math.Log(peaks[q]);
+                if (y < lo) break;
+                sx += q; sy += y; sxx += (double)q * q; sxy += q * y; m++;
+            }
+            if (m < 3) return double.NaN;
+            double slope = (m * sxy - sx * sy) / (m * sxx - sx * sx), icpt = (sy - slope * sx) / m;
+            if (!(slope < 0)) return double.NaN;
+            return (plateau - icpt) / slope;
         }
 
         /// <summary>Photon energy (eV) of harmonic order q of a driver of central wavelength <paramref name="wavelengthM"/>.</summary>

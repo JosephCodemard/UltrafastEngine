@@ -16,7 +16,7 @@ Detector = detector
 Measured = measured
 
 __all__ = ["Instrument", "Axis", "Detector", "Measured", "instrument", "axis", "detector", "detector_preset", "detector_response",
-           "detector_segment", "measured", "EnergyMeter", "Spectrometer", "Scope", "Autocorrelator", "Frog", "XFrog", "DScan", "Contrast", "Polarimeter", "PulseSummary", "Compressor", "Conversion", "PhaseMatchingCurve", "DelayScan", "BeamProfile", "CrossCorrelator", "Camera", "WavefrontSensor"]
+           "detector_segment", "measured", "EnergyMeter", "Spectrometer", "Scope", "Autocorrelator", "Frog", "XFrog", "DScan", "Contrast", "Polarimeter", "PulseSummary", "Compressor", "Conversion", "PhaseMatchingCurve", "DelayScan", "BeamProfile", "CrossCorrelator", "Camera", "WavefrontSensor", "SfaSpectrum"]
 
 
 def EnergyMeter(at: str = "end", name: Optional[str] = None, **params: Any) -> dict:
@@ -107,3 +107,9 @@ def Camera(at: str = "end", name: Optional[str] = None, **params: Any) -> dict:
 def WavefrontSensor(at: str = "end", name: Optional[str] = None, **params: Any) -> dict:
     """Shack-Hartmann-like wavefront map and Zernike coefficients (Noll, rms waves). Kind ``wavefrontSensor``; parameters: docs/reference/instruments.md."""
     return instrument("wavefrontSensor", at, name, **params)
+
+
+def SfaSpectrum(at: str = "end", name: Optional[str] = None, **params: Any) -> dict:
+    """Single-atom high-harmonic spectrum of the pulse (strong-field approximation). Kind ``sfaSpectrum``; give ``gas`` or
+    ``ionisationPotentialEv`` and ``intensityScaleWPerM2``; parameters: docs/reference/instruments.md."""
+    return instrument("sfaSpectrum", at, name, **params)

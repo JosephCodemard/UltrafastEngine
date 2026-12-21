@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1538 tests** in 171 classes. **1195** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **44** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1547 tests** in 172 classes. **1204** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **44** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -150,6 +150,7 @@ Every C# test of the engine: **1538 tests** in 171 classes. **1195** of them che
 | [Regressions from the review: M^2, second moments, packets at ports, steady-state loops](#reviewregressiontests) | `ReviewRegressionTests` | 8 | 8 |
 | [Identical elements (sameAs) with transverse models](#sameastests) | `SameAsTests` | 1 | 1 |
 | [Schemas, validation and migrations](#schematests) | `SchemaTests` | 10 | 1 |
+| [High harmonics (SFA)](#sfatests) | `SfaTests` | 9 | 9 |
 | [Overrides: signals (named functions of time in expressions and model functions)](#signaltests) | `SignalTests` | 10 | 10 |
 | [Single-shot time-to-space cross-correlator (window, resolution, position to delay)](#singleshotcorrelatortests) | `SingleShotCorrelatorTests` | 8 | 8 |
 | [Single-shot correlator: face reflections, stripe filter, air scatter, fibre array](#singleshotdetectiontests) | `SingleShotDetectionTests` | 6 | 6 |
@@ -2500,6 +2501,22 @@ Schemas, validation and migrations.
 | `TableFieldModel_DeclaresItsAxisArrays` | -- | -- |
 | `UnitInKeyRenames_OldNamesStillWork_AndNewOnesAreDeclared` | 1.0.0 renames (the unit goes into the key): the old names are rewritten on load with a note, give an identical run, and the new names pass the strict key check | exact |
 | `UnknownKey_IsReportedWithSuggestion` | -- | -- |
+
+## SfaTests
+
+High harmonics (SFA).
+
+| test | reference | tolerance |
+|---|---|---|
+| `Cutoff_Argon800nm_MovesWithIntensityBy317UpOverHbarOmega` | cut-off law Ip + 3.17 Up: Corkum, PRL 71, 1994 (1993); Lewenstein et al., PRA 49, 2117 (1994) | 1 harmonic order |
+| `Depletion_FromTheEngineRate_LowersTheSpectrumAndConstantRateScalesBySquare` | depleted dipole = undepleted dipole x a(t) a(t - tau); for a constant amplitude the factor is a^2 | 1e-12 |
+| `Dipole_ReversedField_FlipsSign` | symmetry of the Lewenstein integral: E -> -E gives x -> -x | exact |
+| `FlatTop10Cycles_OddHarmonicsOnly` | half-wave symmetry E(t + T/2) = -E(t) gives x(t + T/2) = -x(t) and odd harmonics only | 1e-10; 1e-3 |
+| `GroundStateAmplitude_ConstantRate_IsExponentialHalfRate` | constant rate W: ground-state amplitude a(t) = exp(-W t / 2), population exp(-W t) | 1e-9 |
+| `GroundStateAmplitude_ConstantScalesTheDipoleByItsSquare` | the integrand is multiplied by a(t) a(t - tau): a constant amplitude c scales x by c^2 | 1e-12 |
+| `LunaGaussExample_PlateauAndCutoff` | Luna.jl examples/low_level_interface/SFA_gauss.jl: argon, 800 nm, 30 fs Gaussian, 3e18 W/m^2 (read 2026-12-21; units not stated by the source), depletion and gate on; harmonic plateau ending at Ip + 3.17 Up | 2 harmonic orders on the knee; shape qualitative |
+| `PonderomotiveEnergy_MatchesTheStandardFormula` | Up [eV] = 9.337e-14 I [W/cm^2] lambda[um]^2 | 1e-3 |
+| `SfaSpectrumInstrument_EqualsTheDirectKernelOnTheSameField` | the instrument is the kernel on the instrument's own real field (same field, same options) | 1e-12 relative |
 
 ## SignalTests
 
