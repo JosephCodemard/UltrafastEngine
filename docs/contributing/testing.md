@@ -265,7 +265,7 @@ The last recorded runs, which the README badges follow:
 
 | check | result |
 |---|---|
-| C# tests (`--slow`, net10.0) | 1372 passed, 0 failed, 2 skipped (two HITRAN checks that need ULTRAFAST_HITRAN_BENCH or ULTRAFAST_HITRAN_VALIDATE_DIR); net48 on Mono is run in CI only |
+| C# tests (`--slow`, net10.0) | 1572 passed, 0 failed, 2 skipped (two HITRAN checks that need ULTRAFAST_HITRAN_BENCH or ULTRAFAST_HITRAN_VALIDATE_DIR); net48 on Mono is run in CI only |
 | Python tests (`python/tests`, with pyNLO) | 857 passed, 0 failed, 11 skipped (853 passed in the full run, the 4 failures of that run were stale example snippets and passed on re-run after the fix; skips include the Windows-only install check and the native-library check) |
 | component checks (`tests/components/`) | 1695 of 1695 |
 | paper replications (`docs/papers/`) | 12 paper folders, each with its `paper.json` and comparison |
