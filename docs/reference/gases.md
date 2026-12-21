@@ -169,7 +169,7 @@ Gases can ionise: see [Ionisation and plasma](ionization.md).
 Molecular gases also scatter on the molecular vibration: a narrow, strong line far from the pump (H2 124.6 THz, N2 69.9 THz).
 It is off by default (`"vibrationalRaman": true` in the material, or an object with `species`, `pressureBar`, `temperatureK`,
 `dephasingTimeS`). The line is a damped oscillator, added to the rotational lines in the same convolution (so it works in 1-D, on spatial
-grids and in carrier-resolved mode, and through the same padded-kernel path on the device (the device path was not run with a vibrational line):
+grids and in carrier-resolved mode, and through the same padded-kernel path on the device (OpenCL on PoCL equals the CPU to 1e-13 with the H2 line; CUDA and Metal were not run):
 
 R(τ) = N α'² / (4 n₀² c ε₀² μ Ω) sin(Ωτ) e^{−τ/T2},  α' = 4π ε₀ ∂α/∂Q,
 
@@ -195,8 +195,15 @@ uses its own partial density (self-broadening only; foreign-gas broadening is no
 | N2 | 69.8516 | 1.75e-20 | 7.00335 | T2 = 6 ps | Luna.jl (secondary; Appl. Spectrosc. **23**, 211 (1969), J. Phys. Chem. **91**, 41 (1987)) |
 
 H2 rotational lines with the law: B = 114 MHz/amagat, A = 6.15 MHz amagat; N2: B = 3.3 GHz/amagat (Luna.jl, Phys. Rev. A **34**, 1944 (1986)).
-All of these are marked *unverified* (±30 %) in the [material catalogue](materials-catalogue.md): they were taken from the secondary source, the
-primary papers were not re-read. D2, CH4 and O2 are not in the catalogue (D2 and CH4 have no gas entry; O2 has no dephasing source). Any molecule
+All of these are marked *unverified* (±30 %) in the [material catalogue](materials-catalogue.md): they were taken from the secondary source and the
+primary papers could not be read (paywalled). What independent literature says:
+
+* H2 collisional term: B = 52.2 MHz/amagat agrees within 3 % with the isotropic Q(1) coefficient 54(3) MHz/amagat at 296 K (Farrow and Sitz, J. Opt. Soc. Am. B **6**, 865 (1989)). A review that quotes Bischel and Dyer (arXiv 1211.4904, Table 3) lists A = 257(12) MHz amagat and B = 76.6(8) MHz/amagat for normal H2 at 298 K, which differs from the catalogue (A = 309, B = 52.2): the width differs by 8 % at 1 amagat and 30 % at 10 amagat. Which row belongs to the Q(1) line is unresolved, so the value was not replaced.
+* H2 diffusion term: the same table gives A = 189(40) MHz amagat at 81 K and 257(12) at 298 K, a temperature exponent of about 0.24 (0.09 to 0.42), not the 0.5 assumed here. The √T scaling is therefore not supported; it matters only away from room temperature.
+* Strength: the Q-branch intensity of H2 relative to N2 from the tabulated ∂α/∂Q is 2.8 (isotropic part only); measured, 2.4 (Fenner et al., J. Opt. Soc. Am. **63**, 73 (1973)). For N2 alone the tabulated value gives 5.4e-31 cm²/sr at 488 nm against 3.3(11)e-31 measured, so ∂α/∂Q may be 10 to 20 % high. Both are within the ±30 % stated.
+* N2: the 6 ps is the width of the unresolved rotational structure of the band, not a collisional dephasing time; no primary measurement was read.
+
+D2, CH4 and O2 are not in the catalogue: no primary source for their frequency, ∂α/∂Q and dephasing could be read (the values Luna.jl uses for D2 and O2 are secondary, and O2 has no dephasing at all; CH4 ν1 has none in the compilation). Any molecule
 works with an explicit line: `{"vibrationalFrequencyHz": ..., "polarizabilityDerivativeM2": ..., "reducedMassU": ..., "dephasingTimeS": ...}` (or
 `linewidthAHzAmagat`, `linewidthBHzPerAmagat`, `linewidthCHz`), with `species`, `pressureBar` and `temperatureK` as above.
 
@@ -242,7 +249,7 @@ temperature from the page's SPECS): see [Materials](materials.md#refractiveindex
 * The rotational response is first order in the field (no saturation of the alignment, no rotational heating), with one
   dephasing time per species.
 * The vibrational line is scalar, has no temperature data of its own (the √T of the diffusion term is an assumption), uses self-broadening only and its
-  catalogue values come from a secondary source (±30 %); the gain was checked against the analytic formula, not against a measured gain.
+  catalogue values come from a secondary source (±30 %, two of the independent checks above disagree with it by 10 to 50 %); the gain was checked against the analytic formula, not against a measured gain.
 * The electronic n2 values are good to 10-30 % (CO2 ±50 %, H2 ±30 %).
 * Environment: `environment.air` keys (and its `kind`) are the base of the state once any state key is given, but a gap's own `air` `kind` is not used there; `zRangeM` and the reported water column use the `lengthM` written in the file (not sweeps or overrides); the gas is uniform in an element (split an element to change gas inside it); water vapour does not dilute the dry-air n2
   and Raman (about 2 % at 20 °C and full humidity); the hitran lines exist for air only; a mixture's ionisation uses all its species at

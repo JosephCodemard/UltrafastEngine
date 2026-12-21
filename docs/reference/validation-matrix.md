@@ -2,10 +2,11 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1556 tests** in 172 classes. **1213** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **44** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1568 tests** in 176 classes. **1224** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **45** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
+| [Photo-ionisation and plasma](#adkanalytictests) | `AdkAnalyticTests` | 2 | 2 |
 | [AO plugin: deformable mirror, SLM, spectral shaper and AOPDF elements](#aodevicetests) | `AoDeviceTests` | 29 | 29 |
 | [Inter-pulse ASE (both directions, spectrally resolved) and the stress-birefringence pattern](#asestresstests) | `AseStressTests` | 9 | 9 |
 | [Nonlinear envelope propagation](#bintegralquadraturetests) | `BIntegralQuadratureTests` | 5 | 5 |
@@ -56,13 +57,14 @@ Every C# test of the engine: **1556 tests** in 172 classes. **1213** of them che
 | [Delayed light: the tail ledger, ghosts, echoes, coating ripple, scatter, detectors](#delayedlighttests) | `DelayedLightTests` | 34 | 12 |
 | [Cameras, wavefront sensor, Wigner and space-time probes](#diagnosticstests) | `DiagnosticsTests` | 5 | 4 |
 | [Diffraction by apertures](#diffractiontests) | `DiffractionTests` | 8 | 6 |
+| [Fibres: dispersion-only analogues of the Luna examples](#dispersiononlyanaloguetests) | `DispersionOnlyAnalogueTests` | 2 | 2 |
 | [Fibres: Dudley, Genty and Coen (2006) supercontinuum example](#dudleytests) | `DudleyTests` | 6 | 6 |
 | [Environment setting: gas, pressure, humidity, regions](#environmenttests) | `EnvironmentTests` | 9 | 3 |
 | [Conic face sag and the conicConstant key](#facesagtests) | `FaceSagTests` | 7 | 7 |
 | [Curved faces and conic mirrors as sag phase screens on the transverse field; glass thickness profile for n2](#facescreentests) | `FaceScreenTests` | 9 | 9 |
 | [Element faces: coated and bare end faces of bulk pieces, crystals, gain media, amplifiers, lenses, waveplates, Faraday rotators, polarisers and plates](#facetests) | `FaceTests` | 16 | 16 |
 | [Element faces: tilted and Brewster faces, wedges, prism faces; amplifier faces in the reported phase and the time window](#facetilttests) | `FaceTiltTests` | 14 | 14 |
-| [Fibres: frequency-dependent effective area and shock time](#fibermodeareatests) | `FiberModeAreaTests` | 9 | 9 |
+| [Fibres: frequency-dependent effective area and shock time](#fibermodeareatests) | `FiberModeAreaTests` | 11 | 11 |
 | [Fibre rate-equation gain with forward and backward ASE](#fiberrateequationtests) | `FiberRateEquationTests` | 10 | 6 |
 | [Fibres: capillary tapers and gradient fill](#fibertapertests) | `FiberTaperTests` | 5 | 5 |
 | [Fibres: solitons, dispersion, loss and gain, Raman, noise and coherence](#fibertests) | `FiberTests` | 12 | 12 |
@@ -86,7 +88,7 @@ Every C# test of the engine: **1556 tests** in 172 classes. **1213** of them che
 | [Real-gas density from the second virial coefficient](#gasvirialtests) | `GasVirialTests` | 7 | 5 |
 | [Memory safety: GPU](#gpumemorytests) | `GpuMemoryTests` | 5 | 5 |
 | [GPU back-ends: rate-equation gain against the CPU](#gpurateequationtests) | `GpuRateEquationTests` | 6 | 6 |
-| [GPU back-ends (CUDA / OpenCL) against the CPU](#gputests) | `GpuTests` | 57 | 52 |
+| [GPU back-ends (CUDA / OpenCL) against the CPU](#gputests) | `GpuTests` | 58 | 53 |
 | [Transverse grid boundary check and adaptive widening](#gridboundarytests) | `GridBoundaryTests` | 3 | 3 |
 | [Grid, carrier and solver accuracy](#gridsolvertests) | `GridSolverTests` | 13 | 13 |
 | [Grid planner: B-integral estimate reuses the group delays](#groupdelayplanningtests) | `GroupDelayPlanningTests` | 3 | 1 |
@@ -132,6 +134,8 @@ Every C# test of the engine: **1556 tests** in 172 classes. **1213** of them che
 | [Overrides: modes add and transform on index and attenuation](#overridemodetests) | `OverrideModeTests` | 9 | 6 |
 | [Pedestal decomposition](#pedestaldecompositiontests) | `PedestalDecompositionTests` | 9 | 9 |
 | [Physics review 2026-10-30: dispersed rays in glass, reversed cavity passes, stress depolarisation, mode truncation](#physicsreviewtests) | `PhysicsReviewTests` | 9 | 5 |
+| [Photo-ionisation and plasma](#plasmablueshiftandhelicityfwmtests) | `PlasmaBlueshiftAndHelicityFwmTests` | 3 | 3 |
+| [Photo-ionisation and plasma](#plasmaenergybookingtests) | `PlasmaEnergyBookingTests` | 2 | 2 |
 | [Photo-ionisation and plasma](#plasmaindexoverridetests) | `PlasmaIndexOverrideTests` | 9 | 9 |
 | [Plasma integrators](#plasmaintegratortests) | `PlasmaIntegratorTests` | 4 | 4 |
 | [Plugin authoring guide](#pluginauthoringtests) | `PluginAuthoringTests` | 6 | 2 |
@@ -178,6 +182,15 @@ Every C# test of the engine: **1556 tests** in 172 classes. **1213** of them che
 | [Outputs: z snapshots](#zsnapshottests) | `ZSnapshotTests` | 9 | 9 |
 | [Zemax plugin: ZOS-API connection](#zemaxconnectiontests) | `ZemaxConnectionTests` | 9 | 0 |
 | [Zemax plugin: export and replay](#zemaxtests) | `ZemaxTests` | 17 | 6 |
+
+## AdkAnalyticTests
+
+Photo-ionisation and plasma.
+
+| test | reference | tolerance |
+|---|---|---|
+| `Adk_Helium_DiffersFromLunaByTheStatedConventionsOnly` | Luna.jl test/test_ionisation.jl: ionrate_ADK(:He, 1e10 V/m) = 2*1.2416371415312408e-18 /s, ionrate_ADK(:He, 2e10 V/m) = 2*1.0772390893742478 /s (fetched 2026-12-21) | 1 % after the two convention factors (occupancy 2, C^2 with l* = 0) |
+| `Adk_Hydrogen1s_EqualsTheTunnellingLimit` | Hydrogen 1s weak-field tunnelling limit W = (4/F) exp(-2/(3F)) (a.u.), Landau & Lifshitz QM sect. 77; ADK with n* = 1 reduces to it exactly | 1e-6 (static), 1e-6 (cycle-averaged factor) |
 
 ## AoDeviceTests
 
@@ -1038,6 +1051,15 @@ Diffraction by apertures.
 | `SquareShapeOnARadialGrid_IsRejected_AndUnknownKindsAreErrors` | -- | -- |
 | `UniformBeamThroughRoundIris_OnAxisFluenceFollowsFresnelZones` | Born & Wolf 8.8: on-axis 4 I0 sin²(πN/2) | 0.3 %, 1.5 % |
 
+## DispersionOnlyAnalogueTests
+
+Fibres: dispersion-only analogues of the Luna examples.
+
+| test | reference | tolerance |
+|---|---|---|
+| `DispersiveWave_SitsAtThePhaseMatchingRoot` | Resonant dispersive wave (Akhmediev & Karlsson, Phys. Rev. A 51, 2602 (1995); Travers et al., Nature Photonics 13, 547 (2019) for the hollow-fibre case): the wave is emitted where the linear dispersion in the soliton's frame equals the soliton's nonlinear phase, beta2 Omega^2 / 2 + beta3 Omega^3 / 6 - delta Omega = gamma P0 / 2 (Raman and self-steepening off); delta = beta3 <Omega^2> / 2 = beta3 / (6 T0^2) is the group-delay shift the third-order dispersion gives the soliton (first order in beta3; <Omega^2> = 1 / (3 T0^2) of a sech^2 spectrum). Without delta the root is 7 % low here, because beta3 / (\|beta2\| T0) = 1 is not small (the wave must lie in the soliton's spectral tail to be seen) | 2 % of the corrected root at 0.5 and 0.75 m (0.07 % and 1.1 % measured); the recoil of the soliton moves the peak by about 1 % per 0.25 m, so the peak is gated at short lengths |
+| `Ssfs_FollowsFirstOrderTheory_AndGordonsFormulaInItsLimit` | Gordon, Opt. Lett. 11, 662 (1986): d(Omega)/dz = -8 T_R \|beta2\| / (15 T0^4) for a fundamental sech soliton; the same coefficient with 1/T0^4 and 8/15 is printed as Eq. (26) of Karpov et al. (arXiv:1610.08145, fetched 2026-12-21, 'identical to the form previously derived'), T_R = f_R * first moment of h_R (Blow-Wood: 2 tau1^2 tau2 / (tau1^2 + tau2^2) = 8.12 fs, f_R 0.18) | 5 % against first-order perturbation theory with the full response, 35 % against the linear-slope formula (response time not small against T0) |
+
 ## DudleyTests
 
 Fibres: Dudley, Genty and Coen (2006) supercontinuum example.
@@ -1149,6 +1171,8 @@ Fibres: frequency-dependent effective area and shock time.
 |---|---|---|
 | `AreaTable_Errors_SayWhatIsWrong` | input validation | -- |
 | `CarrierResolvedField_ShocksAtTheEnvelopeShockDistance` | Anderson & Lisak, PRA 27, 1393 (1983): shock distance of the first-order envelope equation; carrier-resolved model agrees to the order of 1 / (omega0 T0) | 2 % (envelope centroid delay); carrier model: bracket 0.5-1.02 of the envelope delay and steepening only (phase-matched third harmonic) |
+| `CarrierResolvedShockDelay_ApproachesTheEnvelopeWithAMismatchedThirdHarmonic` | limit: a phase-mismatched third harmonic (quadratic-phase medium, dk = 2 b2 w0^2) leaves the envelope model's shock delay, with the shortfall 0.50 gamma P0 / dk (measured coefficient, not derived) | delay ratio 1 - c gamma P0 / dk with c = 0.50 +- 10 %, at three mismatches a factor 5 and 4 apart |
+| `CarrierResolvedShockDelay_FollowsTheCharacteristicsSolution` | exact characteristics solution E(z, t0 + 3 alpha z E0^2) = E0 of the dispersionless, instantaneous-Kerr carrier-resolved model (alpha = 4 gamma / 3 w0 from the envelope limit), fundamental by analytic-signal filtering | carrier-resolved centroid delay within 2e-3 of the characteristics solution at 0.005 to 0.03 z_s (before the carrier shock at 0.035 z_s) |
 | `ConstantAreaTable_AndShockTimeOneOverOmega0_EqualTheDefault` | identity: A_eff(w) = const and tau = 1/w0 are the default model | 1e-12, 1e-10 |
 | `DeviceSpec_RejectsTheAreaTable_AndCarriesTheShockTime` | device spec contract (plugins/gpu: factor 1 + OmegaOffset / OmegaCenter) | -- |
 | `DudleyBenchmark_WithItsPublishedShockTime_PutsTheDispersiveWaveAtTheResonance` | Dudley, Genty & Coen, Rev. Mod. Phys. 78, 1135 (2006), Fig. 3: N = 8.7, tau_shock = 0.56 fs; dispersive-wave phase matching | 1 % (N), 2 % (dispersive wave) |
@@ -1513,6 +1537,7 @@ GPU back-ends (CUDA / OpenCL) against the CPU.
 | `Fft_SinglePrecision_UsesTheVendorPlanWhereThereIsOne_AndIsAsAccurateAsTheBuiltInKernels` | cuFFT C2C plan for single and mixed precision, cross-check against the double-precision FFT of the same (float-rounded) input | 5e-6 (float rounding) |
 | `GasRotationalRaman_ScalarAndVector_MatchTheCpu` | cross-check: the CPU solver (RotationalRamanResponse.Convolve, EnvelopeProblem.Nonlinear) | 1e-09 |
 | `GasRotationalRaman_Spatial_RadialAndCartesian_MatchTheCpu` | cross-check: the CPU solver (SpatialEnvelopeProblem.Nonlinear with the orientational response) | 1e-09 |
+| `GasVibrationalRaman_MatchesTheCpu` | cross-check: the CPU solver with the gas vibrational Raman line (H2 Q-branch, 124.6 THz, damped oscillator added to the rotational kernel); the line is a real term (switching it off moves the field by far more than the tolerance) and the device carries it | 1e-09 |
 | `GpuMemoryLimit_AllocEnforcesTheCap_AndFftPlansAreCounted` | R1: GpuContext.Alloc enforces compute.gpuMemoryLimitBytes on the live total (buffers and built-in FFT scratch, all streams of the context): the request that would pass the cap throws, nothing is counted for it, freeing makes room again; no cap: no limit | exact byte counts |
 | `GpuMemoryLimit_ExplicitBackendRefuses_AndALargeCapChangesNothing` | compute.gpuMemoryLimitBytes: an explicit back-end refuses an element above the cap with a clear message; a large cap changes nothing | exact |
 | `GpuMemoryLimit_OverLimit_IsAPureComparison` | pure function: a problem above compute.gpuMemoryLimitBytes is named, one at or below it, or with no limit, is not | exact |
@@ -2249,6 +2274,25 @@ Physics review 2026-10-30: dispersed rays in glass, reversed cavity passes, stre
 | `ProfileMode_APrismTiltsTheProfile_ByItsExitAngle` | Snell's law at both faces, exit-angle dispersion by finite difference | 1 % |
 | `ProfileMode_WithoutACarriedProfile_Warns` | -- | -- |
 | `StressDepolarization_DependsOnTheBeam` | gaussian average: D = x^2 / (1 + x^2) / 4, x = C w^2 / (2 r0^2); filled rod (1 - sin C / C) / 4 (Koechner) | 1e-6 |
+
+## PlasmaBlueshiftAndHelicityFwmTests
+
+Photo-ionisation and plasma.
+
+| test | reference | tolerance |
+|---|---|---|
+| `CircularKerrFwm_IdlerFollowsTheSelectionRule_AndTheCoupledModeSolution` | Kerr four-wave mixing in an isotropic medium (Agrawal, Nonlinear Fiber Optics, ch. 10; Boyd, Nonlinear Optics, sect. 4.2 for the circular-basis form): two tones of the same circular helicity obey the scalar equation dA/dz = i (2 gamma / 3) \|A\|^2 A and their idler 2 w1 - w2 has that helicity; tones of opposite helicity have P(w) ~ (E1 . E1) E2* + 2 (E1 . E2*) E1 = 0 at 2 w1 - w2 (both dot products of a circular vector with a circular vector of the same sense vanish: e_R . e_R = 0), so no idler. Coupled-mode reference: the three-tone equations solved per time sample (RK4) | 5 % of the idler energy against the coupled-mode solution at two powers (0.1 % at 300 W, 0.5 % at 600 W measured), helicity of the idler within 1e-3 of the pumps', opposite helicity: idler energy below 2e-3 of the same-helicity idler (0.94e-3 measured: the tail of the SPM-broadened tone 1, which has tone 1's helicity) |
+| `Filament_InAir_IntensityIsClampedNearThePublishedValue` (slow) | intensity clamping of a femtosecond filament in air at 800 nm: 'balance clamps the filaments intensity to typically 50 TW/cm2' (= 5e13 W/cm2), Mongin, Schubert, Berti, Kasparian and Wolf, arXiv:1704.04015 (2016), introduction, citing Kasparian, Sauerbrey and Chin, Appl. Phys. B 71, 877 (2000) and Becker et al., Appl. Phys. B 73, 287 (2001) (read 2026-12-21; Couairon and Mysyrowicz, Phys. Rep. 441, 47 (2007) was not reachable). The value depends on the model: the ionisation rate (ADK here), the pulse, the focusing and the intensity proxy (peak fluence / (1.064 tau) of the input pulse length, which neglects the plasma's shortening of the pulse), so the gate is a loose range | clamped intensity within a factor 5 of 5e13 W/cm2 (measured 3.0e13: 0.6 of it); the peak is steady (spread below 15 %) over 0.55-0.65 m |
+| `PlasmaOnly_Blueshift_FollowsTheIonisationRise` | Plasma-only blueshift (Wood, Joshi & Meyerhofer / Saleh et al., Phys. Rev. Lett. 107, 203902 (2011) for the fibre case): a thin plasma of density rho(t) << rho_c gives the phase phi = -omega0 z rho(t) / (2 c rho_c) and the intensity-weighted frequency shift delta omega = (omega0 z / (2 c rho_c)) <d rho / dt>_I; so the shift is proportional to z and to the gas density | 5 % against the quadrature of the engine's own ADK rate on the input pulse; ratios of 2 (length, pressure) within 5 % |
+
+## PlasmaEnergyBookingTests
+
+Photo-ionisation and plasma.
+
+| test | reference | tolerance |
+|---|---|---|
+| `IonisationEnergyPerElectron_IsIp_ForEveryIonisedFraction` | energy conservation: every electron costs exactly Ip (argon 15.76 eV) whatever the ionised fraction; the cell is 10 nm (0.005 wavelength) thin, so the pulse is not depleted along z (the peak density of the record is the entrance density) | 1e-3 relative (the depletion error is proportional to the length, see the scaling test; at 10 nm it is a few 1e-4 of Ip) |
+| `LongCellShortfall_IsPulseDepletion_ProportionalToLength` | the apparent shortfall of the energy per electron in a long cell is the depletion of the pulse along z (downstream slices see less light and make fewer electrons than the entrance density the record reports): it vanishes in proportion to the length | shortfall ratio of cells 4x apart 4 +- 12 % |
 
 ## PlasmaIndexOverrideTests
 

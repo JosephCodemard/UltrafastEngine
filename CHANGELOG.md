@@ -2,6 +2,10 @@
 
 ## 1.0.0 (2026-12-04)
 
+**Gas vibrational Raman: checks against the literature, device check**
+- Documented: the H2 collisional linewidth term agrees within 3 % with an independent Q(1) measurement, but a review quoting Bischel and Dyer lists different coefficients (A 17 %, B 47 % away) and an exponent of about 0.24 for the temperature scaling of the diffusion term (the engine assumes 0.5); the vibrational strengths agree with measured Q-branch cross sections to about 20 %. Values stay marked unverified; D2, CH4 and O2 stay out of the catalogue (no primary source read).
+- Test: `GpuTests.GasVibrationalRaman_MatchesTheCpu` (the H2 line on OpenCL / PoCL equals the CPU to 1e-13).
+
 **Static ionisation rate against hydrogen, dispersion-only analogues, filament clamping**
 - Documented: the engine's ADK rate equals the hydrogen 1s weak-field limit to 1e-6; Luna.jl's helium rate is 1.56 times the engine's because it counts both 1s electrons and uses l* = 0 in the coefficient (the two conventions predict 1.565). No engine change.
 - Documented: the fibre cases (soliton self-frequency shift, dispersive wave, circular four-wave mixing) are dispersion-only analogues of capillary experiments, with the measured agreement: first-order Raman theory 0.1 % / 1 %, Gordon's closed form 26 % / 14 % low at T0 = 50 / 70 fs, dispersive-wave root with the soliton group-delay shift 0.1 %, idler energy against the coupled-mode equations 0.5 %.

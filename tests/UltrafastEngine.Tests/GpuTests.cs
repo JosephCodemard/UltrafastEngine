@@ -175,6 +175,32 @@ namespace UltrafastEngine.Tests
             Assert.Greater(Diff(off, GasCell("cpu", null, O("gas", O("species", "N2", "pressureBar", 1.0)), "x", "adaptive")), 1e-3, "rotational Raman is a real term");
         }
 
+        [Test(Category = "gpu", Reference = "cross-check: the CPU solver with the gas vibrational Raman line (H2 Q-branch, 124.6 THz, damped oscillator added to the rotational kernel); the line is a real term (switching it off moves the field by far more than the tolerance) and the device carries it", Tolerance = "1e-09")]
+        public void GasVibrationalRaman_MatchesTheCpu()
+        {
+            var gas = O("gas", O("species", "H2", "pressureBar", 5.0), "vibrationalRaman", true);
+            RunResult Go1(string backend, GpuBackend b, JsonObject g)
+            {
+                var sys = Systems.SystemDescription.FromJson(O("format", "ultrafast-system", "version", 2, "name", "gas", "materials", O("g", g),
+                    "elements", A(O("id", "cell", "type", "bulk", "material", "g", "lengthM", 0.2, "beam", O("kind", "constant", "areaM2", 1e-8)))));
+                var pulse = O("shape", "gaussian", "centerWavelengthM", 1030e-9, "durationFwhmS", 100e-15, "peakPowerW", 5e9, "polarization", "x");
+                var run = O("format", "ultrafast-run", "version", 2, "pulse", pulse, "grid", O("auto", false, "n", 8192, "windowS", 5e-12),
+                    "stepper", O("method", "adaptive"), "compute", backend == "cpu" ? O("backend", "cpu") : On(b));
+                return Simulation.Run(sys, Specs.RunSpec.FromJson(run));
+            }
+            var c = Go1("cpu", null, gas);
+            var noVib = Go1("cpu", null, O("gas", O("species", "H2", "pressureBar", 5.0)));
+            Assert.Greater(Diff(noVib, c), 1e-4, "the vibrational line is a real term");
+            foreach (var b in AllDevices())
+            {
+                var d = Go1(b.Name, b, gas);
+                Assert.True(OnDevice(d), b.Name + " H2 vibrational: ran on the device (not a silent fall-back): " + Notes(d));
+                Console.WriteLine("    " + b.Name + " H2 vibrational: rel. field error " + Diff(d, c).ToString("E2") + ", line vs none " + Diff(noVib, c).ToString("E2"));
+                Assert.Less(Diff(d, c), 1e-9, b.Name + ": output field");
+                Assert.Close(c.Records[0].BIntegralRad, d.Records[0].BIntegralRad, 1e-9, 0, b.Name + ": B-integral");
+            }
+        }
+
         /// <summary>An expression that uses every function, operator and response variable: a real index change (Kerr-like terms
         /// with t, t_lab, F, Ix, Iy, z / L) plus a small term (1e-10) that only exercises the rest. Comparisons are on quantities
         /// that are bit-identical on the CPU and the device (t, z, exact zeros), so no threshold can flip on a rounding difference.</summary>
