@@ -185,9 +185,13 @@ coupled to the plasma, a rotational Raman response and other time responses are 
 run warns that the y component is propagated linearly only (the message names the response and the fix: linear polarisation
 along x, `physics.fieldMode` `"envelope"`, or removing the term); in a cubic-anisotropic Kerr crystal (XPW) they are an
 error. The quasi-static ADK and PPT rates are rates for linear fields evaluated at |E|, an approximation for elliptical
-light. The device back-ends have no carrier-resolved field propagator, so this form runs on the CPU. The ionisation energy
-is booked linearly in the density: the energy per electron comes out 0.4 % low at 0.3 % ionised and 2 % low at 1 % in this
-form and in the scalar one alike (`VectorPlasmaTests`).
+light. The device back-ends have no carrier-resolved field propagator, so this form runs on the CPU. Each electron costs
+exactly its ionisation energy at every ionised fraction (argon, 15.76 eV, within 1e-3 from 1 % to 100 % ionised, scalar,
+vector, carrier-resolved and envelope; `PlasmaEnergyBookingTests`). In a long cell the energy lost divided by the electron
+count of the record comes out low (15.4 eV at 1 % ionised and 12.3 eV at 95 % in a 20 µm cell of argon at 2 µm): this is
+the depletion of the pulse along the cell, because the record reports the peak (entrance) density while the downstream
+slices see less light and make fewer electrons. The shortfall is proportional to the cell length and vanishes for a thin
+cell; it is not a booking error.
 
 ### User ionisation rate
 

@@ -301,5 +301,78 @@ namespace UltrafastEngine.Tests
                 Assert.Greater(sC, MaxSlope(Fund(car.Input)), "carrier-resolved edge has steepened at " + f + " z_s");
             }
         }
+
+        /// <summary>In a dispersive medium with a phase-mismatched third harmonic the carrier-resolved fundamental follows the envelope model: the
+        /// harmonic is no longer phase matched, so it stops taking part of the nonlinear drive. The relation is measured, not derived in closed form: the
+        /// shortfall of the carrier-resolved centroid delay against the envelope model's, 1 - delay_carrier / delay_envelope, is 0.50 gamma P0 / dk
+        /// (dk = k(3 w0) - 3 k(w0) = 2 b2 w0^2 the mismatch of a quadratic-phase medium; measured coefficient 0.50, 0.50, 0.48 over dk = 1.3e5 to 2.7e6 / m with
+        /// gamma P0 = 7.1e3 / m). It has the cascaded-THG size and scaling (a first-order cascaded estimate with the shock factors of both harmonics gives
+        /// a coefficient near 1, a factor 2 above the measurement: not resolved, recorded as a finding). The flat (dk = 0) 0.75 is a shock effect (see the characteristics test).
+        /// Both models carry the same group-velocity dispersion b2.</summary>
+        [Test(Reference = "limit: a phase-mismatched third harmonic (quadratic-phase medium, dk = 2 b2 w0^2) leaves the envelope model's shock delay, with the shortfall 0.50 gamma P0 / dk (measured coefficient, not derived)", Tolerance = "delay ratio 1 - c gamma P0 / dk with c = 0.50 +- 10 %, at three mismatches a factor 5 and 4 apart")]
+        public void CarrierResolvedShockDelay_ApproachesTheEnvelopeWithAMismatchedThirdHarmonic()
+        {
+            double lam = 1030e-9, w0 = 2 * Math.PI * C / lam, t0 = 10e-15, n2 = 2.5e-20, area = 1e-8, gam = n2 * w0 / (C * area);
+            double zs = 1e-3, k = Math.Sqrt(Math.E / 2) * t0 / zs, p0 = k * w0 / (3 * gam), f = 0.3;
+            var pulse = O("shape", "gaussian", "centerWavelengthM", lam, "durationFwhmS", 2 * Math.Sqrt(Math.Log(2)) * t0, "peakPowerW", p0);
+            PulseField Fund(PulseField q) { var x = (Complex[])q.Ax.Clone(); for (int i = 0; i < x.Length; i++) if (Math.Abs(q.Grid.OmegaOffset[i]) > w0) x[i] = Complex.Zero; return q.WithSpectrum(x, new Complex[x.Length]); }
+            double Centroid(PulseField q) { var a = q.TemporalAx(); var t = q.Grid.Time; double m0 = 0, m1 = 0; for (int i = 0; i < a.Length; i++) { double pw = a[i].Real * a[i].Real + a[i].Imaginary * a[i].Imaginary; m0 += pw; m1 += pw * t[i]; } return m1 / m0; }
+            foreach (double b2 in new[] { 2e-26, 1e-25, 4e-25 })
+            {
+                RunResult Go2(string mode) => Go(PropagationTests.FlatKerrSystem(f * zs, n2, PropagationTests.Beta2Material(b2, n2), "custom"), Spec(pulse, O("grid", O("auto", false, "n", 16384, "windowS", 1e-12), "physics", O("selfSteepening", true, "fieldMode", mode, "raman", false), "stepper", O("tolerance", 1e-8))));
+                var env = Go2("envelope"); var car = Go2("carrier");
+                double dE = Centroid(Fund(env.Output)) - Centroid(Fund(env.Input)), dC = Centroid(Fund(car.Output)) - Centroid(Fund(car.Input)), dk = 2 * b2 * w0 * w0;
+                double c = (1 - dC / dE) * dk / (gam * p0);
+                Console.WriteLine($"    dk = {dk:G3} /m: envelope {dE * 1e15:F4} fs, carrier {dC * 1e15:F4} fs, ratio {dC / dE:F4}, coefficient {c:F3}");
+                Assert.Close(0.5, c, 0.10, 0, "shortfall coefficient (1 - ratio) dk / (gamma P0) at dk = " + dk.ToString("G3"));
+            }
+        }
+
+        /// <summary>The carrier-resolved shock delay of the fundamental, derived exactly. A dispersionless, Raman-free Kerr medium propagates the real
+        /// field E(z, t) (in sqrt(W): E = Re[A exp(i w0 t)], A the envelope, A^2 the power) by the unidirectional wave equation with the instantaneous
+        /// polarisation, E_z = -alpha d(E^3)/dt. Matching its first-order fundamental, -(3 alpha / 4) d(A^3)/dt, to the envelope model's
+        /// -gamma tau d(A^3)/dt (tau = 1/w0) gives alpha = 4 gamma / (3 w0). This is the inviscid Burgers equation E_z + 3 alpha E^2 E_t = 0, solved by its
+        /// characteristics until the shock: E(z, t0 + 3 alpha z E0(t0)^2) = E0(t0). The test applies that map to the input field (a cosine carrier under
+        /// a Gaussian envelope), keeps the fundamental (analytic signal, angular frequency 0 to 2 w0, as the engine's own comparison does) and compares the
+        /// centroid of its power with the carrier-resolved model's (measured agreement 1e-4; the map is single valued up to the carrier shock at
+        /// z_b = 1 / (6 alpha w0 A^2 / 2) = 1 / (4 gamma P0) = 0.035 z_s of the flat-medium test above, so the delay of 0.75 of the envelope's measured at 0.3 to 0.6 z_s there is a
+        /// post-shock number of the grid-regularised carrier front and has no closed form; the envelope delay is k z / (2 sqrt 2) and the carrier's is 0.999, 0.997, 0.987, 0.970 of it
+        /// at 0.005, 0.01, 0.02, 0.03 z_s).</summary>
+        [Test(Reference = "exact characteristics solution E(z, t0 + 3 alpha z E0^2) = E0 of the dispersionless, instantaneous-Kerr carrier-resolved model (alpha = 4 gamma / 3 w0 from the envelope limit), fundamental by analytic-signal filtering", Tolerance = "carrier-resolved centroid delay within 2e-3 of the characteristics solution at 0.005 to 0.03 z_s (before the carrier shock at 0.035 z_s)")]
+        public void CarrierResolvedShockDelay_FollowsTheCharacteristicsSolution()
+        {
+            double lam = 1030e-9, w0 = 2 * Math.PI * C / lam, t0 = 10e-15, n2 = 2.5e-20, area = 1e-8, gam = n2 * w0 / (C * area);
+            double zs = 1e-3, k = Math.Sqrt(Math.E / 2) * t0 / zs, p0 = k * w0 / (3 * gam), alpha = 4 * gam / (3 * w0);
+            var pulse = O("shape", "gaussian", "centerWavelengthM", lam, "durationFwhmS", 2 * Math.Sqrt(Math.Log(2)) * t0, "peakPowerW", p0);
+            const int N = 65536; const double Win = 1e-12; double dt = Win / N;
+            double Ref(double z)
+            {
+                // E(t) on the uniform grid from the map t = t0' + 3 alpha z E0(t0')^2 (monotone before the shock)
+                var tx = new double[N]; var ev = new double[N];
+                for (int i = 0; i < N; i++) { double a = (i - N / 2) * dt; double e0 = Math.Sqrt(p0) * Math.Exp(-a * a / (2 * t0 * t0)) * Math.Cos(w0 * a); tx[i] = a + 3 * alpha * z * e0 * e0; ev[i] = e0; }
+                var e = new Complex[N]; int j = 0;
+                for (int i = 0; i < N; i++)
+                {
+                    double t = (i - N / 2) * dt;
+                    while (j < N - 2 && tx[j + 1] < t) j++;
+                    double u = (t - tx[j]) / (tx[j + 1] - tx[j]); e[i] = ev[j] + Math.Max(0, Math.Min(1, u)) * (ev[j + 1] - ev[j]);
+                }
+                var sp = UltrafastEngine.Numerics.ComplexFft.Forward(e);
+                for (int i = 0; i < N; i++) { double w = 2 * Math.PI * (i < N / 2 ? i : i - N) / Win; if (w <= 0 || w > 2 * w0) sp[i] = Complex.Zero; }
+                var an = UltrafastEngine.Numerics.ComplexFft.Inverse(sp); double m0 = 0, m1 = 0;
+                for (int i = 0; i < N; i++) { double pw = an[i].Real * an[i].Real + an[i].Imaginary * an[i].Imaginary; m0 += pw; m1 += pw * (i - N / 2) * dt; }
+                return m1 / m0;
+            }
+            double c0 = Ref(0);
+                        foreach (double f in new[] { 0.005, 0.01, 0.02, 0.03 })   // z_b = 1 / (4 gamma P0) = 0.035 z_s: the map is single valued before it
+            {
+                var car = Go(PropagationTests.FlatKerrSystem(f * zs), Spec(pulse, O("grid", O("auto", false, "n", 16384, "windowS", Win), "physics", O("selfSteepening", true, "fieldMode", "carrier", "raman", false), "stepper", O("tolerance", 1e-8))));
+                PulseField Fund(PulseField q) { var x = (Complex[])q.Ax.Clone(); for (int i = 0; i < x.Length; i++) if (Math.Abs(q.Grid.OmegaOffset[i]) > w0) x[i] = Complex.Zero; return q.WithSpectrum(x, new Complex[x.Length]); }
+                double Centroid(PulseField q) { var a = q.TemporalAx(); var t = q.Grid.Time; double m0 = 0, m1 = 0; for (int i = 0; i < a.Length; i++) { double pw = a[i].Real * a[i].Real + a[i].Imaginary * a[i].Imaginary; m0 += pw; m1 += pw * t[i]; } return m1 / m0; }
+                double dC = Centroid(Fund(car.Output)) - Centroid(Fund(car.Input)), dR = Ref(f * zs) - c0, dEnv = k * f * zs / (2 * Math.Sqrt(2));
+                Console.WriteLine($"    {f} z_s: carrier centroid delay {dC * 1e15:F4} fs, characteristics {dR * 1e15:F4} fs, envelope model {dEnv * 1e15:F4} fs (carrier / envelope {dC / dEnv:F3}, characteristics / envelope {dR / dEnv:F3})");
+                Assert.Close(dR, dC, 2e-3, 0, "carrier-resolved centroid delay against the characteristics solution at " + f + " z_s");
+            }
+        }
     }
 }

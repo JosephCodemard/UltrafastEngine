@@ -2,6 +2,11 @@
 
 ## 1.0.0 (2026-12-04)
 
+**Ionisation energy per electron, carrier-resolved shock delay**
+- Documented: the energy per electron comes out low in a long cell because the pulse is depleted along z (the record's peak density is the entrance value), not because of the booking: Ip to 1e-3 in a thin cell from 1 % to 100 % ionised, shortfall proportional to the length.
+- Documented: the carrier-resolved centroid delay follows the exact characteristics solution before the carrier shock; with a mismatched third harmonic it approaches the envelope model's (shortfall about 0.5 gamma P0 / dk, measured).
+- Tests: `PlasmaEnergyBookingTests` (2), `FiberModeAreaTests` (+2).
+
 **High harmonics: cut-off knee, depletion from the engine rate, `sfaSpectrum` instrument**
 - Added: `sfaSpectrum` (virtual instrument): single-atom harmonic spectrum of the pulse at its location in the strong-field approximation (hydrogen-like dipole, gate, optional ADK depletion), with the cut-off knee in its values; Python `SfaSpectrum`.
 - Changed: the cut-off is the knee of the spectrum (plateau meets the fitted exponential fall), within 2 orders of (3.17 U_p + 1.32 I_p) / hbar omega for argon at 800 nm; the older 1 % definition sat 2 decades down the fall.

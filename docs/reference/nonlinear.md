@@ -362,7 +362,7 @@ cycles. Without dispersion and Raman, with self-steepening on, its Kerr equation
 carrier breaks (a carrier shock) near B = k0 n2 I0 z ≈ 1/4. For 10 fs at 2 µm and B = 0.1 the engine follows this
 solution to 5e-4 of the nonlinear change (the envelope model, without the harmonic, is 70 % off;
 `OneCycleTests.CarrierResolved_OneCyclePulse_FollowsTheSimpleWaveSolution`). A dispersionless full-field run far past
-B = 1/4 is therefore not meaningful; give the medium its dispersion, which phase-mismatches the harmonics. Input
+B = 1/4 is therefore not meaningful; give the medium its dispersion, which phase-mismatches the harmonics. The delay of the pulse centroid before the carrier shock follows the same solution (`FiberModeAreaTests.CarrierResolvedShockDelay_FollowsTheCharacteristicsSolution`, agreement 1e-4 up to 0.03 of the envelope shock distance); past it the flat-medium delay is a grid-regularised shock number (0.75 of the envelope model's at 0.3 to 0.6 of the envelope shock distance) with no closed form. With a phase-mismatched third harmonic the fundamental's delay approaches the envelope model's, the shortfall being about 0.5 γ P0 / Δk (Δk = k(3ω0) − 3 k(ω0); measured coefficient, not derived). Input
 light at ω ≤ 0 has no place in the real field and is booked as `spectrum at non-positive frequency`; light generated
 below the envelope band is booked as `low frequencies (out of band)`, light above it as `harmonics (out of band)`.
 
