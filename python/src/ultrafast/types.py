@@ -6233,6 +6233,8 @@ class Transverse(TypedDict, total=False):
     """Jones (vector) fields on the grid: auto = when the beam carries a y component Default: auto."""
     equation: Literal["envelope", "uppe"]
     """Nonlinear coupling: paraxial envelope (default; warns when the beam holds energy beyond 0.3 rad), or UPPE (the exact factor n omega / (c k_z) = 1 / cos(angle) on every plane-wave component, forward wave, no clamp, evanescent components not driven) Default: envelope."""
+    longitudinal: bool
+    """Include the longitudinal field E_z = -(k_perp . E_perp) / k_z in the Kerr term and project the nonlinear polarisation on the transverse plane of each plane wave (needs equation 'uppe' and model 'cartesian'; electronic Kerr only, no Raman or plasma; CPU only) Default: false."""
     spectralSamples: int
     """Frequencies at which the transverse profile is stored and (linear elements) propagated; fewer is faster for narrowband pulses Default: 48."""
     frequencyBlock: int

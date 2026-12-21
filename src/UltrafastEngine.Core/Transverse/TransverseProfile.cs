@@ -40,6 +40,8 @@ namespace UltrafastEngine.Transverse
         /// <summary>"envelope" (paraxial nonlinear coupling) or "uppe" (unidirectional pulse propagation equation: the
         /// nonlinear drive of each plane-wave component scales with n omega / (c k_z)).</summary>
         public string Equation { get; set; } = "envelope";
+        /// <summary>Longitudinal field E_z in the Kerr term and projection of the polarisation on the transverse plane of each plane wave (needs equation "uppe", model "cartesian").</summary>
+        public bool Longitudinal { get; set; }
         /// <summary>Frequencies at which the carried profile is stored (and linear elements propagate it).</summary>
         public int SpectralSamples { get; set; } = 48;
         /// <summary>Linear spatial elements propagate the stored frequencies in blocks of this many (streaming; 0 = all at once). The result does not depend on it.</summary>
@@ -89,6 +91,7 @@ namespace UltrafastEngine.Transverse
             if (s.Polarization != "auto" && s.Polarization != "scalar" && s.Polarization != "vector") throw new JsonException("transverse.polarization must be \"auto\", \"scalar\" or \"vector\".");
             s.Equation = o.GetString("equation", "envelope").ToLowerInvariant();
             if (s.Equation != "envelope" && s.Equation != "uppe") throw new JsonException("transverse.equation must be \"envelope\" or \"uppe\".");
+            s.Longitudinal = o.GetBool("longitudinal", false);
             s.SpectralSamples = o.GetInt("spectralSamples", 48);
             if (s.SpectralSamples < 1) throw new JsonException("transverse.spectralSamples must be at least 1.");
             s.FrequencyBlock = o.GetInt("frequencyBlock", 0);

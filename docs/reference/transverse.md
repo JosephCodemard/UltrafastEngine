@@ -41,6 +41,7 @@ Options (all optional):
 | `transport` | how a profile is brought in from before (below): `auto`, `exact`, `rescale`, `beam` | `auto` |
 | `polarization` | `auto` (vector when the beam carries a y component), `scalar`, `vector`: Jones fields on the grid ([below](#vector-fields-and-the-uppe-coupling)) | `auto` |
 | `equation` | nonlinear coupling: `envelope` (paraxial, the default; warns when the beam has energy beyond 0.3 rad) or `uppe` (the exact factor n ω / (c k_z) per plane wave, [below](#exact-non-paraxial-coupling-equation-uppe)) | `envelope` |
+| `longitudinal` | `true` adds the longitudinal field E_z to the Kerr term ([below](#longitudinal-field)); needs `equation: "uppe"` and `model: "cartesian"`; electronic Kerr only; CPU only | `false` |
 | `initialProfile` | the field at the first spatial element ([below](#initial-profile)) | from the element's `beam` |
 | `absorbingBoundary` | absorb the light that reaches the grid's edge, in linear and nonlinear elements: `true` (outer 15 %) or `{"widthFraction": f}` with 0 ≤ f < 0.5 (else an error) ([below](#diffraction-and-apertures)) | `false` |
 | `spectralSamples` | frequencies at which the carried profile is stored (and linear elements propagate it), at least 1; fewer is faster and smaller for narrowband pulses | 48 |
@@ -137,8 +138,30 @@ What `equation` changes is the nonlinear coupling of each plane-wave component. 
 n ω / (c k_z) = 1 / cos θ (θ the angle of the component to the axis): a plane wave at 30° gets a Kerr phase 1.155 times and
 one at 60° twice the paraxial value k₀ n2 I L, which is the same phase along the longer path of the tilted ray (tested to 1e-9).
 The factor is not clamped. Evanescent components (k⊥ above n ω / c) are not driven. The wave is forward only (no reflected or backward
-field) and the nonlinear polarisation is that of the transverse field: the longitudinal field E_z of a tightly focused beam is not
-in it yet, so for numerical apertures above about 0.5 the correction of order NA² to the Kerr phase is missing.
+field) and, unless `longitudinal` is set, the nonlinear polarisation is that of the transverse field: the longitudinal field E_z of a
+tightly focused beam is then not in it, and the correction of order θ0² to the Kerr phase is missing (see [below](#longitudinal-field)).
+
+Checks against an independent first-order (Born) reference built from the exact angular spectrum: for a focused Gaussian beam in a
+Kerr slab, the on-axis nonlinear field of `uppe` agrees to 1e-3 (measured 1e-5 at beam half-angles θ0 = 2 / (k w0) of 0.2 and 0.3 rad,
+in vacuum and at n = 1.45), and the envelope equation differs from it by the expected factor. For a thin slab at the focus `uppe` exceeds
+the envelope phase by 1.5 θ0² (0.3758 % against 0.375 % at θ0 = 0.05). A beam with θ0 = 0.45 converges with the grid radius R about as R^(-1/2),
+because the field near grazing angles is sampled coarsely.
+
+#### Longitudinal field
+
+With `"longitudinal": true` the engine builds, for every plane-wave component of the transverse field, the longitudinal field
+E_z = −(k_x E_x + k_y E_y) / k_z and evaluates the full vector Kerr polarisation
+N_j = i k₀ n2 [ (2/3) (E · E*) E_j + (1/3) (E · E) E_j* ] with all three components. The result is projected on the plane perpendicular to
+each plane wave, so that only the transverse part drives the field, with the exact factor k / k_z. The projected term conserves the
+flux Σ k_z |E|² of a lossless Kerr medium (to 1e-13 in the test). For a thin slab at the focus, to leading order the on-axis Kerr
+phase changes by −(4/3) θ0² for linear polarisation along x and by −θ0² for circular polarisation. At θ0 = 0.1 the measured
+changes are −1.357 % and −1.029 % (against −1.333 % and −1.000 %); the difference is of order θ0⁴.
+
+Limits: forward wave in a homogeneous medium, electronic Kerr only (a Raman response, rotational response, cubic anisotropy, plasma or
+user response, index or absorption profile is refused with a message that names the option), the cartesian model only, and the CPU only
+(the GPU kernels do not have E_z; a device run falls back to the CPU and says so). The record `longitudinalEnergyFraction` is the share of
+|E|² carried by E_z at the end of the element. At high numerical aperture the quantity conserved by a lossless Kerr medium is the flux Σ k_z |E|², not Σ |E_perp|²:
+at θ0 = 0.4 and B = 0.1 the first changes by 4e-15 and Σ |E|² by −1.4e-3, so energy reports at high aperture depend on which is meant.
 
 Every nonlinear spatial element records `evanescentEnergyFraction` (the share of its input energy at k⊥ above n ω / c) and
 `largeAngleEnergyFraction` (the share propagating more than 0.3 rad from the axis). It warns when the evanescent share is

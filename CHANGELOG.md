@@ -8,6 +8,10 @@
 - Documented: depletion uses the ground-state amplitude exp(-1/2 integral W); Luna.jl multiplies populations exp(-integral W) at both ends.
 - Tests: `SfaTests` (8).
 
+**Longitudinal field in the Kerr term, focused-Kerr reference tests**
+- Added: `transverse.longitudinal` (default `false`): E_z = -(k_perp . E_perp) / k_z enters the isotropic Kerr polarisation and the result is projected on the transverse plane of each plane wave (needs `equation: "uppe"` and `model: "cartesian"`; electronic Kerr only; CPU only, the GPU reports the reason and the CPU runs it). Raman, rotational, cubic anisotropy, plasma, user responses and index or absorption profiles are refused with the fix named. Records `longitudinalEnergyFraction`.
+- Tests: `UppeExactTests` (15): first-order Born reference for a focused Kerr slab, thin-slab 1.5 theta0^2 and -(4/3) / -1 theta0^2 shifts, flux conservation. Measured: the lossless Kerr flux sum k_z |E|^2 is conserved, sum |E|^2 is not (-1.4e-3 at theta0 0.4); the energy booking was not changed.
+
 **Exact UPPE coupling, evanescent and large-angle diagnostics**
 - Changed: `transverse.equation: "uppe"` uses the exact factor n omega / (c k_z) = 1 / cos(angle) on every plane-wave component; the clamp at 10 (angles above 84.3 degrees) is gone, so runs with energy below that angle are unchanged. The option name and the default (`envelope`) are unchanged; the engine never switches the equation itself.
 - Added: records `evanescentEnergyFraction` and `largeAngleEnergyFraction` (beyond 0.3 rad) for nonlinear spatial elements; a warning for an evanescent share above 0.1 % and, on the envelope equation, for more than 1 % of the energy beyond 0.3 rad, naming `transverse.equation: "uppe"`.
