@@ -75,6 +75,16 @@ namespace UltrafastEngine.Tests
             Assert.Close(1 / 6e-12, n.Lines[0].Gamma, 1e-12, 0, "N2 T2 = 6 ps");
         }
 
+        [Test(Category = "gases", Reference = "H2 Q(1) steady-state Stokes gain at 1 atm, 532 nm pump: about 1 to 1.5 cm/GW (order quoted in the Raman-gas literature; Bischel and Dyer, Phys. Rev. A 33, 3113 (1986) could not be read, so this is an order check, not a primary value)", Tolerance = "factor 2 around 1.25 cm/GW; the measured ratio is reported")]
+        public void H2Gain_At1Atm_532nm_IsOfThePublishedOrder()
+        {
+            var r = H2Vib(1.01325); double om = r.Lines[0].Omega, ws = 2 * Math.PI * 2.99792458e8 / 532e-9 - om;
+            double gCmPerGw = r.SteadyStateGainMPerW(0, ws) * 100 * 1e9;   // m/W -> cm/GW
+            Console.WriteLine("  [H2 Q(1) gain] 1 atm, 532 nm: " + gCmPerGw.ToString("G4") + " cm/GW; ratio to 1.25 cm/GW = " + (gCmPerGw / 1.25).ToString("G3"));
+            Assert.Greater(gCmPerGw, 0.6, "gain at least half the published order (cm/GW)");
+            Assert.Less(gCmPerGw, 2.5, "gain at most twice the published order (cm/GW)");
+        }
+
         [Test(Reference = "steady-state Raman gain g = 2 (omega_s / c) |Im R~(Omega)| in m/W for a pump and a weak Stokes wave (Boyd, Nonlinear Optics, 10.2; here from the same kernel the engine convolves)", Tolerance = "2 %")]
         public void SteadyStateGain_FromTheEngineNonlinearTerm_EqualsTheAnalyticGain()
         {

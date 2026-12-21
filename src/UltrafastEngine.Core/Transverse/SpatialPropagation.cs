@@ -205,6 +205,20 @@ namespace UltrafastEngine.Transverse
             return f;
         }
 
+        /// <summary>The conserved z-flux of a lossless forward-UPPE Kerr step, sum cos(theta) |a|^2 = sum (k_z / k) |a|^2 over the positive-frequency propagating
+        /// modes of a k-space state (both polarisation blocks when the state holds two), and the plain sum |a|^2 over the same modes.</summary>
+        internal static (double Flux, double Power) UppeFlux(FrequencyGrid grid, ITransverseBasis basis, Func<double, double> indexAt, Complex[] stateK)
+        {
+            var f = UppeFactor(grid, basis, indexAt); int block = f.Length; double sum = 0, power = 0;
+            for (int j = 0; j < stateK.Length; j++)
+            {
+                double fj = f[j % block]; if (!(fj > 0)) continue;
+                double a2 = stateK[j].Real * stateK[j].Real + stateK[j].Imaginary * stateK[j].Imaginary;
+                sum += a2 / fj; power += a2;
+            }
+            return (sum, power);
+        }
+
         /// <summary>Angle to the axis (rad) beyond which the paraxial envelope coupling is no longer a good approximation: the
         /// envelope element warns when its input holds at least <see cref="LargeAngleWarnShare"/> of the energy there (1 / cos 0.3 rad = 1.047:
         /// the exact coupling is 4.7 % stronger).</summary>
@@ -847,7 +861,10 @@ namespace UltrafastEngine.Transverse
             if (Properties != null && Properties.Any) ctx.Note("position-dependent properties: " + Properties.Describe());
             var stats = new StepStatistics();
             if (Medium != null) Physics.PopulationResponse.ResetAll(Medium);   // the population states and their ledger start afresh at every pass
+            bool fluxBooking = uppe && Medium != null && Medium.IsActive && LengthM > 0;
+            var flux0 = fluxBooking ? SpatialEnvelopeProblem.UppeFlux(g, basis, idx, state) : (Flux: 0.0, Power: 0.0);
             var outS = LengthM > 0 ? Steppers.Propagate(prob, state, ctx.Run.Run.Stepper, stats, ctx.Progress) : state;
+            var flux1 = fluxBooking ? SpatialEnvelopeProblem.UppeFlux(g, basis, idx, outS) : (Flux: 0.0, Power: 0.0);
             Complex[] outK = outS, outKy = null;
             if (vector) { outK = new Complex[block]; outKy = new Complex[block]; Array.Copy(outS, 0, outK, 0, block); Array.Copy(outS, block, outKy, 0, block); basis.ToSpace(outKy, n); }
             basis.ToSpace(outK, n);
@@ -907,6 +924,14 @@ namespace UltrafastEngine.Transverse
             if (Medium != null && Physics.PopulationResponse.In(Medium).Count > 0)
                 spLost = Physics.PopulationResponse.Book(Medium, spLost, LengthM, boundary || Bg(ctx).Any(b => b.Mechanism == "absorption") || Properties?.Absorption != null || Physics.PopulationResponse.OthersTakeEnergy(Medium),
                     ctx.Energy, ctx.Record.Values, ctx.Record.Notes);
+            if (fluxBooking && flux0.Flux > 0 && flux0.Power > 0 && !boundary && !absorbs && Physics.PopulationResponse.In(Medium).Count == 0)
+            {
+                // the exact UPPE Kerr step conserves the z-flux sum cos(theta) |E_perp|^2, not sum |E_perp|^2 (which energy is measured as): the difference, taken over the
+                // propagating modes (the decay of evanescent input stays with the usual mechanism), is a convention of the energy measure, not a loss. Book it by name; what the flux itself loses is the solver error and stays with the usual mechanism.
+                double conv = e0 * ((flux0.Power - flux1.Power) / flux0.Power - (flux0.Flux - flux1.Flux) / flux0.Flux);
+                ctx.Energy("uppe flux convention", conv); spLost -= conv;
+                ctx.Record.Values["uppeFluxConventionFraction"] = e0 > 0 ? conv / e0 : 0.0;
+            }
             ctx.Energy(boundary && !absorbs ? "grid boundary" : absorbs ? "absorption" : (Medium != null && Medium.IsActive ? Medium.EnergyMechanism(false) : "numerical"), spLost);
             return q;
         }

@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1568 tests** in 176 classes. **1224** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **45** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1574 tests** in 176 classes. **1230** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **45** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -84,7 +84,7 @@ Every C# test of the engine: **1568 tests** in 176 classes. **1224** of them che
 | [Gain catalogue consistency (Fuchtbauer-Ladenburg)](#gaincatalogueconsistencytests) | `GainCatalogueConsistencyTests` | 2 | 2 |
 | [Gain media, pumping, thermal lens and position-dependent properties](#gaintests) | `GainTests` | 10 | 6 |
 | [Gases: rotational Raman, indices, the refractiveindex.info database](#gastests) | `GasTests` | 8 | 7 |
-| [Gases: vibrational Raman (H2, N2), density-dependent dephasing](#gasvibrationalramantests) | `GasVibrationalRamanTests` | 7 | 7 |
+| [Gases: vibrational Raman (H2, N2), density-dependent dephasing](#gasvibrationalramantests) | `GasVibrationalRamanTests` | 8 | 8 |
 | [Real-gas density from the second virial coefficient](#gasvirialtests) | `GasVirialTests` | 7 | 5 |
 | [Memory safety: GPU](#gpumemorytests) | `GpuMemoryTests` | 5 | 5 |
 | [GPU back-ends: rate-equation gain against the CPU](#gpurateequationtests) | `GpuRateEquationTests` | 6 | 6 |
@@ -154,7 +154,7 @@ Every C# test of the engine: **1568 tests** in 176 classes. **1224** of them che
 | [Regressions from the review: M^2, second moments, packets at ports, steady-state loops](#reviewregressiontests) | `ReviewRegressionTests` | 8 | 8 |
 | [Identical elements (sameAs) with transverse models](#sameastests) | `SameAsTests` | 1 | 1 |
 | [Schemas, validation and migrations](#schematests) | `SchemaTests` | 10 | 1 |
-| [High harmonics (SFA)](#sfatests) | `SfaTests` | 9 | 9 |
+| [High harmonics (SFA)](#sfatests) | `SfaTests` | 13 | 13 |
 | [Overrides: signals (named functions of time in expressions and model functions)](#signaltests) | `SignalTests` | 10 | 10 |
 | [Single-shot time-to-space cross-correlator (window, resolution, position to delay)](#singleshotcorrelatortests) | `SingleShotCorrelatorTests` | 8 | 8 |
 | [Single-shot correlator: face reflections, stripe filter, air scatter, fibre array](#singleshotdetectiontests) | `SingleShotDetectionTests` | 6 | 6 |
@@ -174,7 +174,7 @@ Every C# test of the engine: **1568 tests** in 176 classes. **1224** of them che
 | [Cross-correlator (TOCC)](#toccinstrumenttests) | `ToccInstrumentTests` | 11 | 10 |
 | [Fitting plugin: transforms in the native library and in multipass cells](#transformspeedtests) | `TransformSpeedTests` | 4 | 4 |
 | [Fitting plugin: transforms, backward propagation, fits](#transformtests) | `TransformTests` | 25 | 4 |
-| [Exact UPPE (non-paraxial free-space propagation)](#uppeexacttests) | `UppeExactTests` | 15 | 15 |
+| [Exact UPPE (non-paraxial free-space propagation)](#uppeexacttests) | `UppeExactTests` | 16 | 16 |
 | [User-facing text carries no internal planning tags](#userfacingtexttests) | `UserFacingTextTests` | 2 | 2 |
 | [The test framework and the generated validation matrix](#validationmatrixtests) | `ValidationMatrixTests` | 2 | 0 |
 | [Run validity and pulse metrics](#validitytests) | `ValidityTests` | 11 | 7 |
@@ -1460,6 +1460,7 @@ Gases: vibrational Raman (H2, N2), density-dependent dephasing.
 |---|---|---|
 | `Dephasing_FollowsTheDensityAndTemperatureLaw` | Luna.jl / Lallemand-type law: linewidth FWHM = A / rho + B rho (rho in amagat), A scaling as sqrt(T); dephasing time 1 / (pi FWHM) | 1e-9 (the law); 1e-3 (sqrt T) |
 | `GridGuard_WarnsWhenTheGridCannotHoldTheShift_AndStaysQuietOtherwise` | Nyquist limit of the time grid: the grid must hold the Stokes shift (H2: 124.6 THz) around the carrier | message names the shift, the span and the fix |
+| `H2Gain_At1Atm_532nm_IsOfThePublishedOrder` | H2 Q(1) steady-state Stokes gain at 1 atm, 532 nm pump: about 1 to 1.5 cm/GW (order quoted in the Raman-gas literature; Bischel and Dyer, Phys. Rev. A 33, 3113 (1986) could not be read, so this is an order check, not a primary value) | factor 2 around 1.25 cm/GW; the measured ratio is reported |
 | `RotationalRaman_IsUnchanged_WhenTheVibrationalOptionIsOff` | regression: the default gas (rotational Raman only) is unchanged by the vibrational option being off; the option adds lines only when asked | -- |
 | `SteadyStateGain_FromTheEngineNonlinearTerm_EqualsTheAnalyticGain` | steady-state Raman gain g = 2 (omega_s / c) \|Im R~(Omega)\| in m/W for a pump and a weak Stokes wave (Boyd, Nonlinear Optics, 10.2; here from the same kernel the engine convolves) | 2 % |
 | `VectorRun_WithAVibrationalLine_IsRefused` | vibrational Raman is scalar: a two-polarisation run is refused with the fix in the message | -- |
@@ -2553,6 +2554,7 @@ High harmonics (SFA).
 | test | reference | tolerance |
 |---|---|---|
 | `Cutoff_Argon800nm_MovesWithIntensityBy317UpOverHbarOmega` | cut-off law Ip + 3.17 Up: Corkum, PRL 71, 1994 (1993); Lewenstein et al., PRA 49, 2117 (1994) | 1 harmonic order |
+| `Depletion_ConstantRate_DipoleRatioIsExpMinusWt` | constant rate W: x_dep(t) = int a(t) a(t - tau) d(t, tau) dtau with a(t) a(t - tau) = exp(-W t) exp(W tau / 2); for W tau_max << 1 the ratio x_dep / x_undep = exp(-W t) (1 + O(W tau_max / 2)) | W tau_max / 2 = 3e-6 relative (first order in the neglected exp(W tau / 2) factor), 1e-5 asserted |
 | `Depletion_FromTheEngineRate_LowersTheSpectrumAndConstantRateScalesBySquare` | depleted dipole = undepleted dipole x a(t) a(t - tau); for a constant amplitude the factor is a^2 | 1e-12 |
 | `Dipole_ReversedField_FlipsSign` | symmetry of the Lewenstein integral: E -> -E gives x -> -x | exact |
 | `FlatTop10Cycles_OddHarmonicsOnly` | half-wave symmetry E(t + T/2) = -E(t) gives x(t + T/2) = -x(t) and odd harmonics only | 1e-10; 1e-3 |
@@ -2560,7 +2562,10 @@ High harmonics (SFA).
 | `GroundStateAmplitude_ConstantScalesTheDipoleByItsSquare` | the integrand is multiplied by a(t) a(t - tau): a constant amplitude c scales x by c^2 | 1e-12 |
 | `LunaGaussExample_PlateauAndCutoff` | Luna.jl examples/low_level_interface/SFA_gauss.jl: argon, 800 nm, 30 fs Gaussian, 3e18 W/m^2 (read 2026-12-21; units not stated by the source), depletion and gate on; harmonic plateau ending at Ip + 3.17 Up | 2 harmonic orders on the knee; shape qualitative |
 | `PonderomotiveEnergy_MatchesTheStandardFormula` | Up [eV] = 9.337e-14 I [W/cm^2] lambda[um]^2 | 1e-3 |
+| `RealField_ReproducesTheAnalyticField_ForEveryParityOfTheSupport` | E(t) = env(t) cos(w t - cep) (A = env e^{i cep}) with the carrier off the lattice centre; even and odd support lengths reproduced against the analytic field | 1e-3 of the peak (support crop 1e-7 of the power, margin 4) |
+| `RealField_ZeroCep_IsACosinePeakingAtTimeZero` | zero carrier-envelope phase: a cosine pulse peaks at t = 0 with the full field amplitude | 1e-4 of the peak |
 | `SfaSpectrumInstrument_EqualsTheDirectKernelOnTheSameField` | the instrument is the kernel on the instrument's own real field (same field, same options) | 1e-12 relative |
+| `SfaSpectrumInstrument_UsesTheTrueCarrierForTheHarmonicAxis` | harmonic axis = angular frequency / true carrier (not the snapped lattice centre); odd harmonics of a zero-CEP pulse peak at integer orders | axis 1e-9; peaks within 2 order steps (about 0.1 order) |
 
 ## SignalTests
 
@@ -2878,6 +2883,7 @@ Exact UPPE (non-paraxial free-space propagation).
 | `ParaxialAndExact_DifferAtHighNa_ByTheFirstCorrection` | exact angular spectrum quadrature; first-order estimate \|dE/E\| = zeta / (2 (1 + zeta^2)) (lambda / pi w0)^2 of the dropped q^4 term (derived in the file header) | exact equals the quadrature to 1e-6 at w0 = lambda; paraxial minus exact within a factor 1.5 of the estimate at w0 = 1, 2, 4, 8 lambda, and falls by 4 +- 1.5 per doubling of w0 (as w0^-2) |
 | `TightBeam_OnTheEnvelopeEquation_WarnsAndNamesUppe_AndUppeDoesNotWarnAboutAngle` | k_perp > n omega / c carries no power; paraxial envelope coupling wrong by 1 / cos(0.3 rad) - 1 = 4.7 % | warning text and recorded fractions |
 | `UppeFactor_IsOneOverCosTheta_WithoutClamp_AndZeroForEvanescentModes` | k / k_z = 1 / cos(theta) exactly; the clamp at 10 (above 84.3 degrees) is gone | 1e-14 relative |
+| `UppeFluxConvention_AtHighNa_IsBookedByName_AndTheBudgetCloses` | forward UPPE: the exact Kerr step conserves sum cos(theta)\|E_perp\|^2, so the energy sum \|E_perp\|^2 changes by a convention term of order theta0^2 B (measured at theta0 = 0.4: +1.2e-4 at B = 0.017, 1e-5 at B = 0.09 and -1.5e-3 at B = 0.18 for a waist at the entrance of a z_R / 4 plate; -1.4e-3 at B = 0.1 for a waist at the middle of a z_R plate, single frequency) | loss budget closes to 1e-9 of the input; the convention term is booked under its own name, is linear in B in the small-B regime (B = 0.005 and 0.010: ratio 2 +- 15 %) and exceeds the solver remainder by 10x |
 
 ## UserFacingTextTests
 

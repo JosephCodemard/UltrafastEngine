@@ -544,6 +544,34 @@ namespace UltrafastEngine.Tests
             Assert.Less(Math.Abs(f1 / f0 - 1), 1e-6, "the z-flux sum k_z |E_perp|^2 is the conserved quantity of the lossless uppe Kerr step: " + (f1 / f0 - 1).ToString("G4"));
         }
 
+        private static UltrafastEngine.Results.RunResult FocusedPlate(double energyJ)
+        {
+            // theta0 = 2 / (k w0) = 0.4 in silica at 1030 nm; L = z_R / 4
+            double k = 2 * Math.PI * 1.45 / 1030e-9, w0 = 2 / (k * 0.4), zr = k * w0 * w0 / 2;
+            var tv = O("model", "radial", "points", 128, "radiusM", 40 * 1030e-9 / 1.45, "equation", "uppe");
+            var sys = Sys(O("id", "plate", "type", "bulk", "material", "FusedSilica", "lengthM", zr / 4, "beam", O("kind", "gaussian", "w0M", w0), "transverse", tv));
+            return Go(sys, Spec(O("shape", "gaussian", "centerWavelengthM", 1030e-9, "durationFwhmS", 100e-15, "energyJ", energyJ, "polarization", "x"), O("physics", O("selfSteepening", false, "raman", false))));
+        }
+
+        [Test(Category = "transverse", Reference = "forward UPPE: the exact Kerr step conserves sum cos(theta)|E_perp|^2, so the energy sum |E_perp|^2 changes by a convention term of order theta0^2 B (measured at theta0 = 0.4: +1.2e-4 at B = 0.017, 1e-5 at B = 0.09 and -1.5e-3 at B = 0.18 for a waist at the entrance of a z_R / 4 plate; -1.4e-3 at B = 0.1 for a waist at the middle of a z_R plate, single frequency)", Tolerance = "loss budget closes to 1e-9 of the input; the convention term is booked under its own name, is linear in B in the small-B regime (B = 0.005 and 0.010: ratio 2 +- 15 %) and exceeds the solver remainder by 10x")]
+        public void UppeFluxConvention_AtHighNa_IsBookedByName_AndTheBudgetCloses()
+        {
+            var lo = FocusedPlate(0.005e-6); var hi = FocusedPlate(0.01e-6);
+            double[] frac = new double[2], num = new double[2]; int i = 0;
+            foreach (var r in new[] { lo, hi })
+            {
+                var rec = r.Records[0];
+                Assert.True(rec.LossJ.ContainsKey("uppe flux convention"), "booked by name: " + string.Join(", ", rec.LossJ.Keys));
+                double booked = rec.LossJ.Values.Sum();
+                Assert.Close(0, (rec.EnergyInJ - rec.EnergyOutJ - booked) / rec.EnergyInJ, 0, 1e-9, "the budget closes");
+                frac[i] = rec.LossJ["uppe flux convention"] / rec.EnergyInJ; num[i] = (booked - rec.LossJ["uppe flux convention"]) / rec.EnergyInJ; i++;
+                Console.WriteLine("  [uppe flux convention] E " + (i == 1 ? 1 : 2) + " uJ: B " + rec.BIntegralRad.ToString("G3") + ", convention " + frac[i - 1].ToString("G4") + ", remainder " + num[i - 1].ToString("G3"));
+            }
+            Assert.True(Math.Abs(frac[0]) > 1e-6, "a measurable convention term");
+            Assert.Close(2.0, frac[1] / frac[0], 0.15, 0, "linear in B");
+            Assert.Greater(Math.Abs(frac[0]), 10 * Math.Abs(num[0]), "the solver remainder is far below the convention term");
+        }
+
         // ================================================================== U6: the longitudinal field in the Kerr term (cartesian grid)
         // E_z = -(k_x E_x + k_y E_y) / k_z per plane wave (Gauss, forward wave). The two stored polarisations are driven by the projection of the full vector Kerr polarisation
         // N_j = i k0 n2 [(2/3)(E.E*) E_j + (1/3)(E.E) E_j*] on the transverse plane of each wave, rate_t = f [N_t - k_t (k_perp.N_perp + k_z N_z) / k^2], f = k / k_z.

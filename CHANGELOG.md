@@ -2,6 +2,12 @@
 
 ## 1.0.0 (2026-12-04)
 
+**Review fixes: `sfaSpectrum` carrier, UPPE energy booking, H2 gain check**
+- Fixed: `sfaSpectrum` took the harmonic axis, U_p, gate and wavelength from the snapped lattice centre instead of the true carrier (odd harmonics were off integer orders by about 4e-4); and a pulse support of odd length was reconstructed with a time shift of one sample (the segment is now forced to even length).
+- Changed: on `transverse.equation: "uppe"` the part of the energy change that comes from the flux convention (the exact Kerr step conserves the flux, not the plain sum of |E_perp|^2) is booked as `uppe flux convention` (record `uppeFluxConventionFraction`) instead of `numerical`; the budget still closes.
+- Documented: the vibrational Raman line models only the isotropic polarisability derivative; the H2 gain at 1 atm and 532 nm is 0.66 cm/GW against the literature order 1 to 1.5 cm/GW (finding).
+- Tests: `SfaTests` (+5), `UppeExactTests` (+1), `GasVibrationalRamanTests` (+1).
+
 **Gas vibrational Raman: checks against the literature, device check**
 - Documented: the H2 collisional linewidth term agrees within 3 % with an independent Q(1) measurement, but a review quoting Bischel and Dyer lists different coefficients (A 17 %, B 47 % away) and an exponent of about 0.24 for the temperature scaling of the diffusion term (the engine assumes 0.5); the vibrational strengths agree with measured Q-branch cross sections to about 20 %. Values stay marked unverified; D2, CH4 and O2 stay out of the catalogue (no primary source read).
 - Test: `GpuTests.GasVibrationalRaman_MatchesTheCpu` (the H2 line on OpenCL / PoCL equals the CPU to 1e-13).

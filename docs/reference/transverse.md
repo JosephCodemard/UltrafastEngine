@@ -163,6 +163,15 @@ user response, index or absorption profile is refused with a message that names 
 |E|² carried by E_z at the end of the element. At high numerical aperture the quantity conserved by a lossless Kerr medium is the flux Σ k_z |E|², not Σ |E_perp|²:
 at θ0 = 0.4 and B = 0.1 the first changes by 4e-15 and Σ |E|² by −1.4e-3, so energy reports at high aperture depend on which is meant.
 
+On `equation: "uppe"` the engine's energy is the plain sum Σ |E_perp|² (the input energy is normalised on it), while the exact Kerr step conserves
+the flux Σ cos θ |E_perp|² (cos θ = k_z / k). The change of the plain sum that this causes is not a loss and not solver error: it is booked under its
+own mechanism, `uppe flux convention`, and recorded as `uppeFluxConventionFraction` (share of the input energy; it is of order θ0² B and its sign
+depends on the geometry). It is measured over the propagating modes; what the flux itself loses stays with the usual mechanism (`numerical`, a few
+1e-6 here), so the loss budget closes exactly. For a waist at the entrance of a plate of length z_R / 4 in silica at θ0 = 0.4 the booked share is
+3.4e-5 at B = 0.004 and 6.4e-5 at B = 0.009 (test `UppeFluxConvention_AtHighNa_IsBookedByName_AndTheBudgetCloses`). Plane waves normalised
+as Σ |a|² carry a flux that is cos θ times that, so the stated pulse energy at a large aperture means "energy of the transverse amplitudes", which is
+larger than the flux through the plane by a factor of order 1 + θ0² / 2.
+
 Every nonlinear spatial element records `evanescentEnergyFraction` (the share of its input energy at k⊥ above n ω / c) and
 `largeAngleEnergyFraction` (the share propagating more than 0.3 rad from the axis). It warns when the evanescent share is
 above 0.1 % (a waist of less than about one wavelength: use a larger waist) and, on the envelope equation, when the share beyond 0.3 rad

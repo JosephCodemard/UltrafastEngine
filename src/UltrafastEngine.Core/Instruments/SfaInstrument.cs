@@ -9,7 +9,8 @@
 // The envelope A (sqrt(W)) is cropped to its temporal support and upsampled by zero-padding its spectrum (exact for a band-limited
 // envelope); the carrier is restored with the absolute time of the run grid, so the carrier-envelope phase is kept. The scale s
 // sets the peak of the envelope intensity to "intensityScaleWPerM2" (n = 1): E_peak = sqrt(2 I / (c eps0)). A 1-D run has no beam
-// area, so the intensity must be given. Keys: gas or ionisationPotentialEv, intensityScaleWPerM2, gate, maxDelayCycles, depletion
+// area, so the intensity must be given. Harmonic orders, Up, the gate and the wavelength use the true carrier (FrequencyGrid.ReportOmega),
+// not the snapped lattice centre. The segment length (hence the padded length) is forced even. Keys: gas or ionisationPotentialEv, intensityScaleWPerM2, gate, maxDelayCycles, depletion
 // (ground-state amplitude from the ADK rate of the gas), harmonicsMax, samplesPerCycle, maxSamples.
 using System;
 using System.Linq;
@@ -32,6 +33,7 @@ namespace UltrafastEngine.Instruments
         {
             var g = p.Grid; var a = p.TemporalAx(); var pw = PulseMetrics.TemporalPower(p);
             var (lo, hi) = PulseMetrics.SupportRange(pw, 1e-7, 4);
+            if (((hi - lo + 1) & 1) == 1) { if (hi + 1 < g.N) hi++; else lo--; }   // an even segment: the engine's centred transforms (SpectralTransform, ArrayShift) are exact only for even lengths
             int m = hi - lo + 1;
             double period = 2 * Math.PI / g.OmegaCenter, target = period / samplesPerCycle;
             int up = Math.Max(1, (int)Math.Ceiling(g.DTime / target - 1e-9));
@@ -67,7 +69,7 @@ namespace UltrafastEngine.Instruments
             if (gas != null && gd == null) throw new ArgumentException($"sfaSpectrum: gas \"{gas}\" has no ionisation data (known: {string.Join(", ", GasData.Table.Keys.OrderBy(k => k))}).");
             double ip = spec.GetDouble("ionisationPotentialEv", gd != null ? gd.IonizationEv : double.NaN);
             if (!(ip > 0)) throw new ArgumentException("sfaSpectrum: give a gas or ionisationPotentialEv (eV).");
-            double w0 = g.OmegaCenter, lambda = 2 * Math.PI * PhysicalConstants.SpeedOfLightMPerS / w0;
+            double w0 = g.ReportOmega, lambda = 2 * Math.PI * PhysicalConstants.SpeedOfLightMPerS / w0;
             double qMax = spec.GetDouble("harmonicsMax", 50);
             var e = RealField(p, intensity, spec.GetDouble("samplesPerCycle", 1024), spec.GetInt("maxSamples", 1 << 21), out double dt, out double t0);
             var opt = new SfaOptions

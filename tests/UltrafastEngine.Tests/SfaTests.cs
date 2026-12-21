@@ -19,11 +19,14 @@
 //
 // Depletion (H3) and the Luna.jl example (H4): argon, 800 nm, 30 fs Gaussian, 3e18 W/m^2 (= 3e14 W/cm^2, Up = 17.93 eV), ADK
 // depletion (final ground-state amplitude 0.30). Knee 46.75 undepleted, 46.15 depleted; Luna's dashed line Ip + 3.17 Up = 46.84 (gated).
+// The Luna shape test (LunaGaussExample_...) checks shape only (plateau, knee, ordering): Luna's amplitude is the population exp(-int W) (exponent 1
+// reproduces it, GroundStateAmplitude_ConstantRate...), ours the amplitude exp(-int W / 2), so absolute levels differ by design.
 // FINDING (open, not gated): the knee lies 3.3 orders BELOW the SFA quantum law (3.17 Up + 1.32 Ip) / hbar w = 50.09 here, although the
 // flat-top fields agree with it to +1.3 / +0.6. Likely cause: in a 30 fs pulse the highest harmonics come only from the few cycles
 // near the peak, so the fitted fall (to 1e-5 of the plateau) starts earlier; not investigated further.
 using System;
 using System.Linq;
+using UltrafastEngine.Instruments;
 using UltrafastEngine.Materials;
 using UltrafastEngine.Physics;
 using static UltrafastEngine.Tests.U;
@@ -176,6 +179,23 @@ namespace UltrafastEngine.Tests
             Assert.Close(Math.Exp(-0.5 * w * 1000 * Dt) * Math.Exp(-0.5 * w * 900 * Dt), ac[1000] * ac[900], 1e-9, 0, "product a(t) a(t - tau)");
         }
 
+        [Test(Reference = "constant rate W: x_dep(t) = int a(t) a(t - tau) d(t, tau) dtau with a(t) a(t - tau) = exp(-W t) exp(W tau / 2); for W tau_max << 1 the ratio x_dep / x_undep = exp(-W t) (1 + O(W tau_max / 2))", Tolerance = "W tau_max / 2 = 3e-6 relative (first order in the neglected exp(W tau / 2) factor), 1e-5 asserted")]
+        public void Depletion_ConstantRate_DipoleRatioIsExpMinusWt()
+        {
+            const double w = 2.0e8;   // 1/s; tau_max = 3 cycles = 8 fs, so W tau_max / 2 = 8e-7
+            var e = FlatTop(FieldOf(1e14));
+            var a = SfaDipole.GroundStateAmplitudeFromRate(e, Dt, new ConstantRate(w));
+            var xu = Run(e).PositionM; var xd = Run(e, a).PositionM;
+            double peak = xu.Max(Math.Abs); int checkedPoints = 0;
+            for (int i = 0; i < xu.Length; i++)
+            {
+                if (Math.Abs(xu[i]) < 0.05 * peak) continue;
+                Assert.Close(Math.Exp(-w * i * Dt), xd[i] / xu[i], 1e-5, 0, $"ratio at sample {i}");
+                checkedPoints++;
+            }
+            Assert.Greater(checkedPoints, 100, "enough points compared");
+        }
+
         sealed class ConstantRate : IIonizationRate
         {
             readonly double _w;
@@ -221,7 +241,7 @@ namespace UltrafastEngine.Tests
             var t = Arr("time_s"); var e = Arr("field_vpm"); var em = Arr("emission_spectrum");
             double e0 = Math.Sqrt(2 * intensity / (2.99792458e8 * 8.8541878128e-12));
             Assert.Close(e0, e.Max(Math.Abs), 5e-3, 0, "peak real field against sqrt(2 I / c eps0)");
-            double dt = t[1] - t[0], w0 = 2 * Math.PI / (e.Length * dt) / Arr("harmonic_order")[1], lambda = 2 * Math.PI * 2.99792458e8 / w0;   // carrier from the order axis
+            double dt = t[1] - t[0], lambda = 800e-9;   // the carrier asked for in the run spec (independent of the instrument's own axis)
             var direct = SfaDipole.Compute(e, dt, GasData.Get("Ar").IonizationEv, new SfaOptions { CentralWavelengthM = lambda, StartTimeS = t[0] });
             Assert.Greater(em.Length, 100, "harmonic spectrum has points");
             double peak = em.Max();
@@ -229,6 +249,67 @@ namespace UltrafastEngine.Tests
             Assert.True(o.Values.GetBool("virtual", false), "flagged virtual");
             var bad = Go(sys, Spec(Gauss(800e-9, 12e-15, 1e-6), O("instruments", A(O("kind", "sfaSpectrum", "at", "end", "gas", "Ar")))));
             Assert.True(bad.Warnings.Any(w => w.Contains("intensityScaleWPerM2")), "a missing intensity is reported as a warning naming the key");
+        }
+
+        static (UltrafastEngine.Pulses.PulseField p, double wTrue, double dOmega) OffLatticePulse(double tauS, double cepRad = 0)
+        {
+            const int n = 4096; const double dt = 0.5e-15;
+            double wc = 2 * Math.PI * 2.99792458e8 / 800e-9;
+            var g = UltrafastEngine.Pulses.FrequencyGrid.Create(n, dt, wc);
+            double wTrue = wc + 0.37 * g.DOmega; g.RequestedOmega = wTrue;   // carrier 0.37 of a frequency step off the lattice centre
+            var a = new System.Numerics.Complex[n];
+            for (int i = 0; i < n; i++) { double t = g.Time[i]; a[i] = Math.Exp(-t * t / (tauS * tauS)) * System.Numerics.Complex.FromPolarCoordinates(1, cepRad - 0.37 * g.DOmega * t); }
+            var spec = UltrafastEngine.Numerics.SpectralTransform.TimeToFreq(a);
+            return (new UltrafastEngine.Pulses.PulseField(g, spec, new System.Numerics.Complex[n]), wTrue, g.DOmega);
+        }
+
+        [Test(Category = "instruments", Reference = "E(t) = env(t) cos(w t - cep) (A = env e^{i cep}) with the carrier off the lattice centre; even and odd support lengths reproduced against the analytic field", Tolerance = "1e-3 of the peak (support crop 1e-7 of the power, margin 4)")]
+        public void RealField_ReproducesTheAnalyticField_ForEveryParityOfTheSupport()
+        {
+            for (int k = 0; k < 8; k++)
+            {
+                double tau = (9.0 + 0.77 * k) * 1e-15, cep = 0.6;
+                var (p, wTrue, _) = OffLatticePulse(tau, cep);
+                var e = SfaInstrument.RealField(p, 1e18, 512, 1 << 22, out double dt, out double t0);
+                double e0 = Math.Sqrt(2 * 1e18 / (2.99792458e8 * 8.8541878128e-12));
+                Assert.True(e.Length % 2 == 0, "padded length is even");
+                double worst = 0;
+                for (int i = 0; i < e.Length; i++)
+                {
+                    double t = t0 + i * dt;
+                    worst = Math.Max(worst, Math.Abs(e[i] - e0 * Math.Exp(-t * t / (tau * tau)) * Math.Cos(wTrue * t - cep)));
+                }
+                Assert.Less(worst / e0, 1e-3, $"tau {tau * 1e15:F2} fs, n {e.Length}");
+            }
+        }
+
+        [Test(Category = "instruments", Reference = "zero carrier-envelope phase: a cosine pulse peaks at t = 0 with the full field amplitude", Tolerance = "1e-4 of the peak")]
+        public void RealField_ZeroCep_IsACosinePeakingAtTimeZero()
+        {
+            var (p, _, _) = OffLatticePulse(12e-15, 0);
+            var e = SfaInstrument.RealField(p, 1e18, 1024, 1 << 22, out double dt, out double t0);
+            int i0 = (int)Math.Round(-t0 / dt);
+            Assert.Close(0.0, t0 + i0 * dt, 0, 1e-3 * dt, "the sample grid contains t = 0");
+            Assert.Close(e.Max(Math.Abs), e[i0], 0, 1e-4 * e.Max(Math.Abs), "E(0) is the field maximum");
+        }
+
+        [Test(Category = "instruments", Reference = "harmonic axis = angular frequency / true carrier (not the snapped lattice centre); odd harmonics of a zero-CEP pulse peak at integer orders", Tolerance = "axis 1e-9; peaks within 2 order steps (about 0.1 order)")]
+        public void SfaSpectrumInstrument_UsesTheTrueCarrierForTheHarmonicAxis()
+        {
+            var sys = Sys(O("id", "v", "type", "gap", "material", "Vacuum", "lengthM", 1e-3));
+            const double lam = 803.17e-9;   // not on the frequency lattice
+            var spec = Spec(Gauss(lam, 120e-15, 1e-6), O("instruments", A(O("kind", "sfaSpectrum", "at", "end", "ionisationPotentialEv", 15.76,
+                "intensityScaleWPerM2", 1.0e18, "harmonicsMax", 31, "samplesPerCycle", 512))));
+            var o = Go(sys, spec).Instruments.First(i => i.Kind == "sfaSpectrum");
+            double[] Arr(string n) => o.Arrays.First(x => x.Name.EndsWith(n)).Data;
+            var t = Arr("time_s"); var q = Arr("harmonic_order"); var em = Arr("emission_spectrum");
+            double dq = 1.0 / (t.Length * (t[1] - t[0])) / (2.99792458e8 / lam);   // order step from the requested wavelength alone
+            Assert.Close(dq, q[1] - q[0], 1e-9, 0, "order step");
+            foreach (int h in new[] { 15, 17, 19, 21, 23 })
+            {
+                int best = 0; for (int i = 0; i < q.Length; i++) if (Math.Abs(q[i] - h) < 1 && (best == 0 || em[i] > em[best])) best = i;
+                Assert.Close(h, q[best], 0, Math.Max(2 * dq, 0.1), $"harmonic {h} peak");
+            }
         }
     }
 }
