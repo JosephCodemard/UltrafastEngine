@@ -40,6 +40,12 @@ the run:
 | `keldysh` (solids, default) | dielectrics | Keldysh 1965 (in the form of Couairon & Mysyrowicz, Phys. Rep. 441, 47 (2007)): band gap, reduced mass, valence density |
 | `mpi` | any | σ_K I^K (`sigmaK`, `photons`; for a gas the default order is the number of photons that reach Ip) |
 
+The ADK rate counts one electron per atom with the coefficient C²_{n*l*} for the quantum numbers of the gas table (`l*` = n* − 1). For hydrogen 1s it equals
+the textbook weak-field limit W = (4 / F) exp(−2 / (3 F)) in atomic units (Landau & Lifshitz, *Quantum Mechanics*, §77) to 1e-6, static and cycle averaged.
+Other codes differ by convention, not by physics: Luna.jl's `ionrate_ADK` multiplies by the occupancy of the shell (2 for helium) and uses a
+coefficient with l* = 0 in the Gamma functions, which together give 1.56 times the engine's static helium rate (1.5584 at 1e10 V/m, 1.5617 at 2e10 V/m; the two
+conventions predict 1.565). Compare absolute rates only after matching the electron count.
+
 γ = ω √(2 m Ip) / (e E) is the Keldysh parameter. Gas data (Ip, l, effective charge) come from the
 [gas table](gases.md); air ionises through N2 and O2 with their own densities. Solids with ionisation data in the
 catalogue (all marked `unverified`):
@@ -586,6 +592,8 @@ focused; for paraxial beams it agrees with the envelope model.
   (`Plasma_Avalanche_DoesNotAbsorbTheFieldASecondTime`); the skip leaves the result unchanged
   (`NegligibleIonisation_IsSkipped_AndTheResultDoesNotChange`); UPPE against the envelope model for paraxial beams, and
   plasma clamping of the focus (`Uppe_AgreesWithEnvelopeForParaxialBeams_AndPlasmaClampsTheFocus`).
+* `AdkAnalyticTests`: the hydrogen 1s weak-field limit to 1e-6 (static and cycle averaged, three field strengths); the helium ratio to Luna.jl's `ionrate_ADK` values (1.56) explained by its electron count and its coefficient to 0.5 %.
+* `PlasmaBlueshiftAndHelicityFwmTests`: the plasma-only blueshift of an 800 nm pulse in argon against the Drude phase integrated over the ionisation rise (0.3 % at 2 mJ, 1 mm; 1 % at 1.9e-3 ionised); the density and length scaling to 5 %. Slow test: a 1 mJ, 40 fs, 800 nm beam in air (w0 = 0.5 mm, radial model, ADK) clamps at about 3e13 W/cm² (from the peak fluence and the input pulse length), against the published typical 5e13 W/cm² (Mongin et al., arXiv:1704.04015); the gate is a factor 5 because the clamped value depends on the ionisation model, the focusing and the pulse.
 * `BirthPhaseTests`: f against its tunnel limit 3F/κ³ and the table against the quadrature (1e-4); carrier-resolved ADK
   (argon, 2 µm, 30 fs, 10¹⁴ W/cm²) against Corkum's f U_p per electron (3 % at `fieldHarmonic` 24, the error falling as
   dt²) and Ip per electron (1 %); the envelope model against the carrier-resolved one (3 % in the energy per electron,

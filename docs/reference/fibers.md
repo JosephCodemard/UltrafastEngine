@@ -328,6 +328,17 @@ engine's `"linAgrawal"` follows the paper.
 In C#, `FiberTests.FundamentalSoliton_PropagatesUnchanged_AndMetricsAreRight` checks a fundamental soliton and the
 reported lengths.
 
+### Dispersion-only analogues of capillary experiments
+
+The checks below use a solid fibre with silica Raman and a constant effective area. They test the dispersion, Kerr, Raman and
+plasma terms that a gas-filled capillary also has, but not its mode structure or loss: they are analogues, not capillary
+benchmarks. Capillary modes are not part of this version.
+
+* Soliton self-frequency shift (`DispersionOnlyAnalogueTests`): the centroid slope of a fundamental soliton (1550 nm, β2 = −20 ps²/km, γ = 1 /W/km) follows first-order perturbation theory with the full Blow-Wood response to 0.1 % (T0 = 50 fs) and 1 % (70 fs). Gordon's closed form −8 T_R |β2| / (15 T0⁴) assumes a Raman time short against T0; with T_R from the first moment of the response it is 26 % low at T0 = 50 fs and 14 % low at 70 fs, approaching the measured slope as T0 grows.
+* Dispersive wave (`DispersiveWave_SitsAtThePhaseMatchingRoot`): the peak of the emitted band is at the root of β2 Ω²/2 + β3 Ω³/6 − δ Ω = γ P0 / 2 within 2 %. δ = β3 / (6 T0²) is the group-delay shift of the soliton by third-order dispersion; leaving it out puts the root 7-9 % low when β3 / (|β2| T0) is of order 1. The peak drifts by about 1 % per 0.25 m (soliton recoil), so the test reads it at 0.5 and 0.75 m.
+* Plasma blueshift: see [Ionisation](ionization.md#validation).
+* Circular four-wave mixing (`CircularKerrFwm_IdlerFollowsTheSelectionRule_AndTheCoupledModeSolution`): in a dispersionless Kerr fibre two tones of the same circular helicity make an idler at 2ω1 − ω2 of that helicity, and its energy follows the three-tone coupled-mode equations (γ_eff = 2γ/3) to 0.1 % at 300 W and 0.5 % at 600 W. Tones of opposite helicity (made from a 45° two-colour input and a waveplate of 10.25 and 10.75 waves) make an idler below 1e-3 of that energy, as the selection rule requires.
+
 ### Effective area and shock time
 
 `FiberModeAreaTests` checks the following:

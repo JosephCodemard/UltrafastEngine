@@ -2,6 +2,11 @@
 
 ## 1.0.0 (2026-12-04)
 
+**Static ionisation rate against hydrogen, dispersion-only analogues, filament clamping**
+- Documented: the engine's ADK rate equals the hydrogen 1s weak-field limit to 1e-6; Luna.jl's helium rate is 1.56 times the engine's because it counts both 1s electrons and uses l* = 0 in the coefficient (the two conventions predict 1.565). No engine change.
+- Documented: the fibre cases (soliton self-frequency shift, dispersive wave, circular four-wave mixing) are dispersion-only analogues of capillary experiments, with the measured agreement: first-order Raman theory 0.1 % / 1 %, Gordon's closed form 26 % / 14 % low at T0 = 50 / 70 fs, dispersive-wave root with the soliton group-delay shift 0.1 %, idler energy against the coupled-mode equations 0.5 %.
+- Tests: `AdkAnalyticTests` (2), `DispersionOnlyAnalogueTests` (2), `PlasmaBlueshiftAndHelicityFwmTests` (3, one slow: filament in air, clamped intensity within a factor 5 of the published 5e13 W/cm2).
+
 **Ionisation energy per electron, carrier-resolved shock delay**
 - Documented: the energy per electron comes out low in a long cell because the pulse is depleted along z (the record's peak density is the entrance value), not because of the booking: Ip to 1e-3 in a thin cell from 1 % to 100 % ionised, shortfall proportional to the length.
 - Documented: the carrier-resolved centroid delay follows the exact characteristics solution before the carrier shock; with a mismatched third harmonic it approaches the envelope model's (shortfall about 0.5 gamma P0 / dk, measured).
