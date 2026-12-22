@@ -82,38 +82,76 @@ namespace UltrafastEngine.Engine
         public const double Chi2DepletionWarn = 0.1;
 
         /// <summary>
-        /// The second harmonic of this reflection (Physics/CoatingChi2.cs), in the lab components: <paramref name="forward"/> leaves with the reflected
-        /// beam, <paramref name="back"/> goes into the substrate. Returns the fundamental scaled so that the three energies add to the input's.
+        /// The second harmonic of this reflection (Physics/CoatingChi2.cs): <paramref name="emission"/> holds what leaves with the reflected beam
+        /// and what goes into the substrate, both referred to the surface and without the frame's phase (<see cref="SecondHarmonicEmission.Reference"/>).
+        /// Returns the fundamental scaled so that the three energies add to the input's. On an exact carried profile (the area taken from it) the
+        /// second harmonic is made at every transverse grid point; else one amplitude on a beam of half the area. With
+        /// <paramref name="mainField"/> the reflected one is made on the pulse's own grid, to be added after the surface's r(omega).
         /// </summary>
-        public PulseField SecondHarmonic(PulseField p, CoreSegmentHost host, out PulseField forward, out PulseField back, out double forwardJ, out double backJ)
+        public PulseField SecondHarmonic(PulseField p, CoreSegmentHost host, bool mainField, out SecondHarmonicEmission emission)
         {
             int n = p.Grid.N;
             double b11 = Basis[0], b12 = Basis[1], b21 = Basis[2], b22 = Basis[3];
-            forward = back = null; forwardJ = backJ = 0;
+            emission = null;
             double eIn = p.TotalEnergyJ();
             if (!(eIn > 0)) return p;
-            var es = new Complex[n]; var ep = new Complex[n];
-            for (int i = 0; i < n; i++) { es[i] = b11 * p.Ax[i] + b12 * p.Ay[i]; ep[i] = b21 * p.Ax[i] + b22 * p.Ay[i]; }
             var area = S.Area(p);
-            var r = CoatingChi2.Reflect(S.Stack(), Chi2, S.ThetaRad, p.WithSpectrum(es, ep), area.Item1);
-            forwardJ = r.ForwardJ; backJ = r.BackJ;
-            double eta = (forwardJ + backJ) / eIn;
-            if (!(eta < 1)) throw new ModelException(host.Where("chi2") + ": the undepleted second harmonic would take " + eta.ToString("G3", CultureInfo.InvariantCulture) + " times the pulse energy, so first order does not hold; reduce chi2 or the intensity, or model the layer as a crystal element.");
-            if (eta > Chi2DepletionWarn)
-                host.Warnings.Add(host.Where("chi2") + ": the second harmonic takes " + eta.ToString("G3", CultureInfo.InvariantCulture) + " of the pulse energy; it is computed undepleted (first order), so it is too large; reduce the intensity or model the layer as a crystal element.");
-            PulseField Lab(PulseField q)
+            var emitter = new CoatingChi2.Emitter(S.Stack(), Chi2, S.ThetaRad, p.Grid, mainField);
+            var e = new SecondHarmonicEmission { Grid = emitter.Grid, MainField = mainField, RepRateHz = p.RepRateHz, ElementId = ElementId, CarrierOmega = p.Grid.CarrierOmega };
+            // (x, y) lab components in, s and p to the coating, lab components out (B transposed)
+            (Complex[][] Fwd, Complex[][] Back) Point(Complex[] ax, Complex[] ay, double areaM2, double shAreaM2)
             {
-                var ax = new Complex[n]; var ay = new Complex[n];
-                for (int i = 0; i < n; i++) { ax[i] = b11 * q.Ax[i] + b21 * q.Ay[i]; ay[i] = b12 * q.Ax[i] + b22 * q.Ay[i]; }
-                return new PulseField(q.Grid, ax, ay, q.RepRateHz);
+                var es = new Complex[n]; var ep = new Complex[n];
+                for (int i = 0; i < n; i++) { es[i] = b11 * ax[i] + b12 * ay[i]; ep[i] = b21 * ax[i] + b22 * ay[i]; }
+                var (fs, fp, bs, bp) = emitter.Emit(es, ep, areaM2, shAreaM2);
+                Complex[][] Lab(Complex[] s, Complex[] q)
+                {
+                    var x = new Complex[n]; var y = new Complex[n];
+                    for (int i = 0; i < n; i++) { x[i] = b11 * s[i] + b21 * q[i]; y[i] = b12 * s[i] + b22 * q[i]; }
+                    return new[] { x, y };
+                }
+                return (Lab(fs, fp), Lab(bs, bp));
             }
-            forward = Lab(r.Forward); back = Lab(r.Back);
-            host.AddValue("coatingSecondHarmonicJ", forwardJ, true);
-            host.AddValue("coatingSecondHarmonicBackJ", backJ, true);
+            double EnergyOf(Complex[][] v) => new PulseField(emitter.Grid, v[0], v[1], p.RepRateHz).TotalEnergyJ();
+            if (Physics.PointwiseScreen.AreaFromProfile(p, area.Item2))
+            {
+                var prof = p.Profile; int M = prof.Basis.M;
+                var om = p.Grid.OmegaAbsolute;
+                var ex = Transverse.TransverseOps.Expand(p.Ax, om, prof);
+                var ey = p.Ay.All(z => z == Complex.Zero) ? new Complex[M * n] : Transverse.TransverseOps.ExpandY(p.Ay, om, prof);
+                var fwd = new[] { new Complex[M * n], new Complex[M * n] }; var back = new[] { new Complex[M * n], new Complex[M * n] };
+                var jf = new double[M]; var jb = new double[M];
+                System.Threading.Tasks.Parallel.For(0, M, new System.Threading.Tasks.ParallelOptions { MaxDegreeOfParallelism = Numerics.ParallelismSettings.MaxDegreeOfParallelism }, m =>
+                {
+                    var ax = new Complex[n]; var ay = new Complex[n];
+                    Array.Copy(ex, m * n, ax, 0, n); Array.Copy(ey, m * n, ay, 0, n);
+                    // a point's spectrum is in sqrt(W/m^2): an area of 1 m^2 for the pump and for the harmonic made there
+                    var (f, b) = Point(ax, ay, 1, 1);
+                    for (int c = 0; c < 2; c++) { Array.Copy(f[c], 0, fwd[c], m * n, n); Array.Copy(b[c], 0, back[c], m * n, n); }
+                    jf[m] = EnergyOf(f); jb[m] = EnergyOf(b);
+                });
+                e.Basis = prof.Basis; e.ForwardPoints = fwd; e.BackPoints = back;
+                for (int m = 0; m < M; m++) { e.ForwardJ += prof.Basis.Weights[m] * jf[m]; e.BackJ += prof.Basis.Weights[m] * jb[m]; }
+            }
+            else
+            {
+                var (f, b) = Point(p.Ax, p.Ay, area.Item1, area.Item1 / 2);
+                e.Forward = f; e.Back = b; e.ForwardJ = EnergyOf(f); e.BackJ = EnergyOf(b);
+                if (p.Profile != null) host.Notes.Add(host.Label("chi2") + ": one second-harmonic amplitude on a Gaussian beam of half the area (" + area.Item2 + "), without a transverse profile of its own" + (mainField ? "; the carried profile is marked not exact" : "; the fundamental keeps its profile"));
+            }
+            double eta = (e.ForwardJ + e.BackJ) / eIn;
+            // the fundamental: the light below the second-harmonic band
+            double split = CoatingChi2.BandSplit * p.Grid.CarrierOmega;
+            double eFund = SecondHarmonicEmission.BandEnergy(p, split);
+            double share = eFund > 0 ? (e.ForwardJ + e.BackJ) / eFund : 0;
+            if (!(share < 1)) throw new ModelException(host.Where("chi2") + ": the undepleted second harmonic would take " + share.ToString("G3", CultureInfo.InvariantCulture) + " times the pulse energy, so first order does not hold; reduce chi2 or the intensity, or model the layer as a crystal element.");
+            if (share > Chi2DepletionWarn)
+                host.Warnings.Add(host.Where("chi2") + ": the second harmonic takes " + share.ToString("G3", CultureInfo.InvariantCulture) + " of the pulse energy; it is computed undepleted (first order), so it is too large; reduce the intensity or model the layer as a crystal element.");
+            emission = e;
+            host.AddValue("coatingSecondHarmonicJ", e.ForwardJ, true);
+            host.AddValue("coatingSecondHarmonicBackJ", e.BackJ, true);
             host.AddValue("coatingSecondHarmonicEfficiency", eta);
-            if (p.Profile != null) host.Notes.Add(host.Label("chi2") + ": the second harmonic carries no transverse profile (one amplitude on a Gaussian beam of half the area, " + area.Item2 + "); the fundamental keeps its profile");
-            double k = Math.Sqrt(1 - eta);
-            return p.WithSpectrum(p.Ax.Select(z => z * k).ToArray(), p.Ay.Select(z => z * k).ToArray());
+            return SecondHarmonicEmission.ScaleBand(p, split, Math.Sqrt(1 - share));
         }
 
         /// <summary>k0 n2 Leff / A (rad/W) for this pulse: p's when the pulse is p at this surface, s's when it is s; a mixed pulse (an estimate; the run takes
@@ -224,6 +262,104 @@ namespace UltrafastEngine.Engine
             var ax = new Complex[n]; var ay = new Complex[n];
             for (int i = 0; i < n; i++) { ax[i] = b11 * cs[i] + b21 * cp[i]; ay[i] = b12 * cs[i] + b22 * cp[i]; }
             return r.WithSpectrum(ax, ay);
+        }
+    }
+
+    /// <summary>The second harmonic of one reflection, lab (x, y) spectra on <see cref="Grid"/>: one pair per direction, or one pair per transverse
+    /// grid point (<see cref="ForwardPoints"/>, M x n).</summary>
+    public sealed class SecondHarmonicEmission
+    {
+        public FrequencyGrid Grid;
+        /// <summary>True: the reflected second harmonic joins the main field (<see cref="AddForward"/>); false: it is the by-product "sh".</summary>
+        public bool MainField;
+        public double ForwardJ, BackJ, RepRateHz, CarrierOmega;
+        public string ElementId;
+        public Complex[][] Forward, Back;
+        public Transverse.ITransverseBasis Basis;
+        public Complex[][] ForwardPoints, BackPoints;
+
+        /// <summary>
+        /// Refer the second harmonic to the stored (frame) representation. The path took phi + T (omega - omega_c) out of the fundamental before
+        /// this surface; a field made from two fundamental waves keeps the constant phi - T omega_c of that. The surface then takes
+        /// phiSurface + tauSurface (omega - omega_c) out of the reflected light, the second harmonic included.
+        /// </summary>
+        public void Reference(double pathPhaseRad, double pathDelayS, double surfacePhaseRad, double surfaceDelayS)
+        {
+            int n = Grid.N;
+            var f = new Complex[n];
+            for (int i = 0; i < n; i++)
+                f[i] = Complex.FromPolarCoordinates(1, pathPhaseRad - pathDelayS * CarrierOmega - surfacePhaseRad - surfaceDelayS * (Grid.OmegaAbsolute[i] - CarrierOmega));
+            foreach (var v in new[] { Forward, Back, ForwardPoints, BackPoints })
+                if (v != null)
+                    foreach (var c in v)
+                        for (int i = 0; i < c.Length; i++) c[i] *= f[i % n];
+        }
+
+        /// <summary>The reflected or substrate-side second harmonic as a pulse (with its own transverse profile when made point by point).</summary>
+        public PulseField ByProduct(bool back)
+        {
+            var v = back ? Back : Forward; var pts = back ? BackPoints : ForwardPoints;
+            if (pts == null) return new PulseField(Grid, v[0], v[1], RepRateHz);
+            if (!((back ? BackJ : ForwardJ) > 0)) return new PulseField(Grid, new Complex[Grid.N], new Complex[Grid.N], RepRateHz);
+            return Collapse(pts[0], pts[1], Basis, Grid, RepRateHz, ElementId);
+        }
+
+        private static PulseField Collapse(Complex[] ex, Complex[] ey, Transverse.ITransverseBasis basis, FrequencyGrid g, double repRateHz, string origin)
+        {
+            Transverse.TransverseProfile prof; Complex[] ax, ay;
+            if (ey.All(z => z == Complex.Zero)) { ax = Transverse.TransverseOps.Collapse(ex, basis, g.OmegaAbsolute, origin, out prof); ay = new Complex[g.N]; }
+            else (ax, ay) = Transverse.TransverseOps.CollapseVector(ex, ey, basis, g.OmegaAbsolute, origin, out prof);
+            prof.Exact = true;
+            return new PulseField(g, ax, ay, repRateHz) { Profile = prof };
+        }
+
+        /// <summary>
+        /// Add the reflected second harmonic to the reflected field <paramref name="q"/> (on <see cref="Grid"/>). A second harmonic already in the
+        /// field interferes with the new one; the fundamental is scaled so that the total energy is that of q plus the new light.
+        /// </summary>
+        public PulseField AddForward(PulseField q, List<string> notes)
+        {
+            int n = Grid.N;
+            double before = q.TotalEnergyJ();
+            PulseField sum;
+            if (ForwardPoints != null && q.Profile != null && q.Profile.Exact && ReferenceEquals(q.Profile.Basis, Basis))
+            {
+                int M = Basis.M; var om = q.Grid.OmegaAbsolute;
+                var ex = Transverse.TransverseOps.Expand(q.Ax, om, q.Profile);
+                var ey = q.Ay.All(z => z == Complex.Zero) ? new Complex[M * n] : Transverse.TransverseOps.ExpandY(q.Ay, om, q.Profile);
+                for (int k = 0; k < ex.Length; k++) { ex[k] += ForwardPoints[0][k]; ey[k] += ForwardPoints[1][k]; }
+                sum = Collapse(ex, ey, Basis, q.Grid, q.RepRateHz, ElementId);
+            }
+            else
+            {
+                var f = ForwardPoints == null ? null : ByProduct(false);
+                var fx = f == null ? Forward[0] : f.Ax; var fy = f == null ? Forward[1] : f.Ay;
+                var ax = new Complex[n]; var ay = new Complex[n];
+                for (int i = 0; i < n; i++) { ax[i] = q.Ax[i] + fx[i]; ay[i] = q.Ay[i] + fy[i]; }
+                sum = q.WithSpectrum(ax, ay);
+                if (sum.Profile != null && sum.Profile.Exact)
+                {
+                    sum.Profile = sum.Profile.Clone(); sum.Profile.Exact = false;
+                    notes.Add("coating chi2: the second harmonic joins a beam whose transverse profile it does not share; the profile is marked not exact");
+                }
+            }
+            double total = sum.TotalEnergyJ(), cross = total - before - ForwardJ;
+            if (Math.Abs(cross) <= 1e-12 * total) return sum;
+            double split = CoatingChi2.BandSplit * CarrierOmega, fund = BandEnergy(sum, split);
+            if (!(cross < fund)) throw new ModelException("Element '" + ElementId + "' chi2: the interference with the second harmonic already in the field takes more than the fundamental's energy, so first order does not hold; reduce chi2 or the intensity.");
+            return ScaleBand(sum, split, Math.Sqrt(1 - cross / fund));
+        }
+
+        internal static double BandEnergy(PulseField p, double belowRadPerS)
+        {
+            var w = p.Grid.OmegaAbsolute;
+            return p.WithSpectrum(p.Ax.Select((z, i) => w[i] < belowRadPerS ? z : Complex.Zero).ToArray(), p.Ay.Select((z, i) => w[i] < belowRadPerS ? z : Complex.Zero).ToArray()).TotalEnergyJ();
+        }
+
+        internal static PulseField ScaleBand(PulseField p, double belowRadPerS, double k)
+        {
+            var w = p.Grid.OmegaAbsolute;
+            return p.WithSpectrum(p.Ax.Select((z, i) => w[i] < belowRadPerS ? z * k : z).ToArray(), p.Ay.Select((z, i) => w[i] < belowRadPerS ? z * k : z).ToArray());
         }
     }
 

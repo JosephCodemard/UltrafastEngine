@@ -213,7 +213,7 @@ namespace UltrafastEngine.Engine
                 PulseField built;
                 lock (Spectrum)   // the parsed spectrum belongs to the compiled element; runs sharing it set the carrier in turn
                 {
-                    Spectrum.CenterWavelengthM = 2 * Math.PI * PhysicalConstants.SpeedOfLightMPerS / g.OmegaCenter;
+                    Spectrum.CenterWavelengthM = 2 * Math.PI * PhysicalConstants.SpeedOfLightMPerS / g.CarrierOmega;
                     Spectrum.RepRateHz = p.RepRateHz;
                     built = Spectrum.Build(g, false, notes);
                 }

@@ -2718,9 +2718,24 @@ namespace UltrafastEngine.Engine
             double vibShift = enabled.Select(x => VibrationalShiftRadPerS(x)).DefaultIfEmpty(0.0).Max();
             double minSpan = anyNl ? run.Grid.MinSpanFraction : 0.0;
             if (vibShift > 0) minSpan = Math.Max(minSpan, 1.25 * vibShift / c.Omega0);
+            // a coating's second harmonic that propagates in the main field (chi2.secondHarmonic "mainField"): the grid must hold it at 2 omega0,
+            // +- margin x its width (sqrt(2) x the fundamental's rms width)
+            var mainChi2 = enabled.SelectMany(x => x.FaceSegments.Where(f => f.Segment.Chi2 != null && !f.Segment.Chi2.ByProduct).Select(f => (x.Id, f.Segment))).ToList();
+            List<(double, double)> bands = null;
+            if (mainChi2.Count > 0)
+            {
+                var sp = p0.SpectralIntensity(); var om = g0.OmegaAbsolute;
+                double s0 = 0, s1 = 0, s2 = 0;
+                for (int i = 0; i < sp.Length; i++) { double d = om[i] - c.Omega0; s0 += sp[i]; s1 += sp[i] * d; s2 += sp[i] * d * d; }
+                double half = margin * Math.Sqrt(2) * Math.Sqrt(Math.Max(0, s2 / s0 - (s1 / s0) * (s1 / s0)));
+                bands = new List<(double, double)> { (2 * c.Omega0 - half, 2 * c.Omega0 + half) };
+            }
             var plan = GridPlanner.Plan(p0, tau, margin, minSpan, window0, run.Grid.ExplicitResolution ? run.Grid.N : n0, run.Grid.MaxN, run.Grid.Auto || run.Grid.ExtendForSatellites, run.Grid.ExplicitResolution, Results.PulseMetrics.Fwhm(g0.Time, Results.PulseMetrics.TransformLimitedPower(p0)) / run.Grid.MinPointsPerFwhm,
                 (run.Grid.TailEnabled ? 0.0 : SatelliteRoom(c.Out.Elements.Where(x => x.Enabled), run.Grid.SatelliteLevel, c.Out.Notes)) + run.Pulse.SatelliteHalfWindowS() + memoryS,
-                c.Out.Elements.Where(x => x.Enabled).Sum(x => Math.Abs(x.ProgrammedGddS2)));
+                c.Out.Elements.Where(x => x.Enabled).Sum(x => Math.Abs(x.ProgrammedGddS2)), bands);
+            if (plan.BandRefusedN > 0)
+                throw new ModelException(string.Format(CultureInfo.InvariantCulture, "Element '{0}' {1}.chi2: the second harmonic needs the grid to reach {2:G4} rad/s (N = {3}, above grid.maxN = {4}{5}); raise grid.maxN, or set chi2.secondHarmonic \"byproduct\"",
+                    mainChi2[0].Id, mainChi2[0].Segment.KeyPath, plan.BandTopRad, plan.BandRefusedN, run.Grid.MaxN, run.Grid.Auto ? "" : "; grid.auto is false, so the given grid is kept"));
             if (run.Grid.TailEnabled) c.Out.Notes.Add("grid.tail: ghosts, echoes and other satellites are carried on the long tail grid; the main window is sized for the pulse only.");
             c.Out.GridPlan = plan;
             c.Out.Notes.AddRange(plan.Notes);
@@ -2749,7 +2764,17 @@ namespace UltrafastEngine.Engine
                 }
                 else c.Out.Notes.Add(string.Format(CultureInfo.InvariantCulture, "Gas vibrational Raman line at {0:G4} THz: the grid spans +-{1:G4} THz around the carrier.", vibShift / (2 * Math.PI) * 1e-12, halfSpan / (2 * Math.PI) * 1e-12));
             }
-            var grid = GridPlanner.Create(plan.N, plan.WindowS, c.Omega0, run.Grid.SnapCarrier, out double w0s);
+            // with a second harmonic in the main field the carrier and the centre sit on the frequency lattice (the harmonic is then a whole-bin shift)
+            var grid = GridPlanner.Create(plan.N, plan.WindowS, c.Omega0, run.Grid.SnapCarrier || mainChi2.Count > 0, out double w0s);
+            if (mainChi2.Count > 0)
+            {
+                if (!double.IsNaN(plan.CenterRadPerS))
+                {
+                    grid = GridPlanner.Create(plan.N, plan.WindowS, plan.CenterRadPerS, true, out _).WithSecondBand(1.5 * c.Omega0, c.Omega0);
+                    w0s = grid.CarrierOmega;
+                }
+                else grid.WithSecondBand(1.5 * c.Omega0);
+            }
             if (w0s != c.Omega0)
                 c.Out.Notes.Add(string.Format(CultureInfo.InvariantCulture, "Carrier snapped to the frequency grid: {0:F4} -> {1:F4} nm.",
                     2 * Math.PI * PhysicalConstants.SpeedOfLightMPerS / c.Omega0 * 1e9, 2 * Math.PI * PhysicalConstants.SpeedOfLightMPerS / w0s * 1e9));

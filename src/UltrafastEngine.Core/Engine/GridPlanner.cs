@@ -21,6 +21,11 @@ namespace UltrafastEngine.Engine
             public double RequiredWindowS;
             public double RequiredDtS;
             public bool Changed;
+            /// <summary>Set when a required second band moved the lattice centre off the carrier (rad/s); NaN: the centre is the carrier.</summary>
+            public double CenterRadPerS = double.NaN;
+            /// <summary>The samples the required bands need when they exceed maxN or a fixed grid (0: they fit).</summary>
+            public long BandRefusedN;
+            public double BandTopRad;
             public double DelaySpreadMinS, DelaySpreadMaxS;
             public List<string> Notes = new List<string>();
             public List<string> Warnings = new List<string>();
@@ -37,7 +42,50 @@ namespace UltrafastEngine.Engine
             return (lo, hi);
         }
 
-        public static GridPlan Plan(PulseField pulse, IReadOnlyList<Func<double, double>> elementGroupDelays, double spectralMargin, double minSpanFraction, double configuredWindowS, int configuredN, int maxN, bool autoSize, bool keepConfiguredDt = true, double maxDtS = double.PositiveInfinity, double satelliteDelayS = 0, double programmedGddS2 = 0)
+        public static GridPlan Plan(PulseField pulse, IReadOnlyList<Func<double, double>> elementGroupDelays, double spectralMargin, double minSpanFraction, double configuredWindowS, int configuredN, int maxN, bool autoSize, bool keepConfiguredDt = true, double maxDtS = double.PositiveInfinity, double satelliteDelayS = 0, double programmedGddS2 = 0, IReadOnlyList<(double LoRadPerS, double HiRadPerS)> requiredBands = null)
+        {
+            var planned = PlanCarrier(pulse, elementGroupDelays, spectralMargin, minSpanFraction, configuredWindowS, configuredN, maxN, autoSize, keepConfiguredDt, maxDtS, satelliteDelayS, programmedGddS2);
+            if (requiredBands != null && requiredBands.Count > 0) CoverBands(planned, pulse, requiredBands, spectralMargin, maxN, autoSize);
+            return planned;
+        }
+
+        /// <summary>
+        /// Makes the planned grid hold the required bands as well as the pulse's own (the second harmonic of a coating): nothing changes when
+        /// they lie inside +-pi/dt of the carrier; else the lattice centre moves (<see cref="GridPlan.CenterRadPerS"/>) and dt shortens, at the
+        /// planned window, until the span covers both. A grid that would need more than maxN samples, or a fixed grid whose span is too small,
+        /// sets <see cref="GridPlan.BandRefusedN"/>.
+        /// </summary>
+        private static void CoverBands(GridPlan plan, PulseField pulse, IReadOnlyList<(double LoRadPerS, double HiRadPerS)> bands, double spectralMargin, int maxN, bool autoSize)
+        {
+            var g = pulse.Grid;
+            double wc = g.CarrierOmega, dt = plan.WindowS / plan.N;
+            var (wLo, wHi) = SpectralExtent(pulse);
+            double dev = Math.Min(Math.Max(wc - wLo, wHi - wc) * Math.Max(1.0, spectralMargin), 0.95 * wc);
+            double lo = Math.Min(wc - dev, bands.Min(x => x.LoRadPerS)), hi = Math.Max(wc + dev, bands.Max(x => x.HiRadPerS));
+            plan.BandTopRad = hi;
+            var ci = System.Globalization.CultureInfo.InvariantCulture;
+            if (hi <= wc + Math.PI / dt && lo >= wc - Math.PI / dt)
+            {
+                plan.Notes.Add(string.Format(ci, "Second harmonic band up to {0:G4} rad/s: inside the grid (N = {1} with or without it).", hi, plan.N));
+                return;
+            }
+            double dtNeed = Math.PI / (1.1 * 0.5 * (hi - lo));
+            int without = plan.N;
+            if (dt > dtNeed)
+            {
+                long n = 64; while (n < plan.WindowS / dtNeed && n < (1L << 40)) n <<= 1;
+                if (autoSize && n <= maxN) { plan.N = (int)n; dt = plan.WindowS / n; }
+                else if (dt > 2 * Math.PI / (hi - lo)) { plan.BandRefusedN = n; return; }
+            }
+            double half = Math.PI / dt;
+            // the lower edge stays at or above zero frequency where the span allows it
+            plan.CenterRadPerS = Math.Min(lo + half, Math.Max(0.5 * (lo + hi), half));
+            plan.Changed = true;
+            plan.Notes.Add(string.Format(ci, "Second harmonic band up to {0:G4} rad/s: grid centre moved to {1:G4} rad/s; N = {2} with the band, {3} without it (window {4:G4} ps, dt = {5:G4} fs).",
+                hi, plan.CenterRadPerS, plan.N, without, plan.WindowS * 1e12, dt * 1e15));
+        }
+
+        private static GridPlan PlanCarrier(PulseField pulse, IReadOnlyList<Func<double, double>> elementGroupDelays, double spectralMargin, double minSpanFraction, double configuredWindowS, int configuredN, int maxN, bool autoSize, bool keepConfiguredDt, double maxDtS, double satelliteDelayS, double programmedGddS2)
         {
             var g = pulse.Grid;
             var plan = new GridPlan { WindowS = configuredWindowS, N = configuredN };
@@ -51,7 +99,7 @@ namespace UltrafastEngine.Engine
             double cum0 = 0;
             foreach (var gd in elementGroupDelays)
             {
-                double g0 = gd(g.OmegaCenter); if (double.IsNaN(g0) || double.IsInfinity(g0)) g0 = 0;
+                double g0 = gd(g.CarrierOmega); if (double.IsNaN(g0) || double.IsInfinity(g0)) g0 = 0;
                 cum0 += g0;
                 for (int k = 0; k <= K; k++)
                 {
@@ -77,9 +125,9 @@ namespace UltrafastEngine.Engine
             double halfNeeded = Math.Max(Math.Abs(tMin), Math.Abs(tMax)) + 0.5 * inputExtent + Math.Abs(satelliteDelayS) + 0.5 * stretchS;
             plan.RequiredWindowS = 2.0 * 1.25 * halfNeeded;
 
-            double devMax = Math.Max(g.OmegaCenter - wLo, wHi - g.OmegaCenter) * Math.Max(1.0, spectralMargin);
-            devMax = Math.Max(devMax, minSpanFraction * g.OmegaCenter);  // nonlinear runs: leave room for new frequencies
-            devMax = Math.Min(devMax, 0.95 * g.OmegaCenter); // never reach zero frequency in the envelope grid
+            double devMax = Math.Max(g.CarrierOmega - wLo, wHi - g.CarrierOmega) * Math.Max(1.0, spectralMargin);
+            devMax = Math.Max(devMax, minSpanFraction * g.CarrierOmega);  // nonlinear runs: leave room for new frequencies
+            devMax = Math.Min(devMax, 0.95 * g.CarrierOmega); // never reach zero frequency in the envelope grid
             plan.RequiredDtS = Math.Min(Math.PI / (1.1 * devMax), maxDtS);
 
             double currentDt = configuredWindowS / configuredN;
@@ -118,7 +166,7 @@ namespace UltrafastEngine.Engine
             if (n > maxN)
             {
                 n = maxN;
-                double dtSpectrumOnly = Math.PI / (1.1 * Math.Max(g.OmegaCenter - wLo, wHi - g.OmegaCenter));
+                double dtSpectrumOnly = Math.PI / (1.1 * Math.Max(g.CarrierOmega - wLo, wHi - g.CarrierOmega));
                 dt = window / n;
                 if (dt > dtSpectrumOnly)
                 {

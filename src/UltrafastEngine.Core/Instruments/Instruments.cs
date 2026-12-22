@@ -166,7 +166,7 @@ namespace UltrafastEngine.Instruments
             else if (!double.IsNaN(fw)) dt = g.DTime;
             int n = GridPow2(span / dt);
             if (n > maxN) { n = maxN; dt = span / n; note = "trace grid limited to " + maxN + " points: pulse too long/broad to resolve fully"; }
-            var ng = FrequencyGrid.Create(n, dt, g.OmegaCenter);
+            var ng = FrequencyGrid.Create(n, dt, g.OmegaCenter).WithShiftOf(g);
             var ax = p.TemporalAx(); var ay = p.TemporalAy();
             // spectral centroid offset -> keep carrier
             var nx = new Complex[n]; var ny = new Complex[n];
@@ -399,7 +399,7 @@ namespace UltrafastEngine.Instruments
                 int m = Math.Min(Tools.GridPow2(Math.Max(64, s.GetInt("acceptancePoints", 512))), 1024);
                 var ax = p.TemporalAx();
                 double win = g.N * g.DTime, dtm = win / m;
-                var gm = FrequencyGrid.Create(m, dtm, g.OmegaCenter);
+                var gm = FrequencyGrid.Create(m, dtm, g.OmegaCenter).WithShiftOf(g);
                 var e = new Complex[m];
                 for (int i = 0; i < m; i++) { double f = (gm.Time[i] - g.Time[0]) / g.DTime; int k = (int)Math.Floor(f); double u = f - k; if (k >= 0 && k < n - 1) e[i] = ax[k] * (1 - u) + ax[k + 1] * u; }
                 var tr = Frog.Trace(e, "shg", m);
@@ -506,7 +506,7 @@ namespace UltrafastEngine.Instruments
             var g0 = p.Grid; var a0 = p.TemporalAx(); var b0 = p.TemporalAy();
             double win = g0.N * g0.DTime;
             double dt = win / m;
-            var g = FrequencyGrid.Create(m, dt, g0.OmegaCenter);
+            var g = FrequencyGrid.Create(m, dt, g0.OmegaCenter).WithShiftOf(g0);
             var e = new Complex[m];
             for (int i = 0; i < m; i++)
             {
@@ -641,15 +641,15 @@ namespace UltrafastEngine.Instruments
             {
                 var nIdx = new double[n];
                 mat.Index.Evaluate(g.OmegaAbsolute, nIdx);
-                double ng0 = mat.GroupIndexAt(g.OmegaCenter), n0 = mat.IndexAt(g.OmegaCenter);
+                double ng0 = mat.GroupIndexAt(g.CarrierOmega), n0 = mat.IndexAt(g.CarrierOmega);
                 for (int i = 0; i < n; i++)
                 {
                     double w = g.OmegaAbsolute[i];
                     // phase per metre, carrier phase and group delay removed
-                    phiUnit[i] = double.IsNaN(nIdx[i]) ? 0 : (nIdx[i] * w - n0 * g.OmegaCenter - ng0 * (w - g.OmegaCenter)) / Tools.C;
+                    phiUnit[i] = double.IsNaN(nIdx[i]) ? 0 : (nIdx[i] * w - n0 * g.CarrierOmega - ng0 * (w - g.CarrierOmega)) / Tools.C;
                 }
             }
-            else for (int i = 0; i < n; i++) phiUnit[i] = 0.5 * g.OmegaOffset[i] * g.OmegaOffset[i];
+            else for (int i = 0; i < n; i++) phiUnit[i] = 0.5 * g.CarrierOffset[i] * g.CarrierOffset[i];
             var x = Tools.Linspace(range[0], range[1], steps);
             // SHG spectral window around 2 w0
             var (sl, sh) = PulseMetrics.SupportRange(p.SpectralIntensity(), 1e-6, 4);

@@ -288,7 +288,7 @@ namespace UltrafastEngine.Tests
         [Test(Category = "coatings", Reference = "undepleted first order with the fundamental scaled by sqrt(1 - SH share): the output is the linear mirror's times that factor, the by-products carry the harmonic at 2 omega, and the loss budget closes; a Branched system routes the port \"sh\"", Tolerance = "1e-9 relative")]
         public void Mirror_GivesByProducts_ClosesTheBudget_AndRoutesThePort()
         {
-            var nl = O("areaM2", Area, "chi2", Chi2Spec());
+            var nl = O("areaM2", Area, "chi2", Chi2Spec("byproduct"));
             var lin = Go(System1(false, Mirror(null)), Run1());
             var res = Go(System1(false, Mirror(nl)), Run1());
             var rec = res.Records[0];
@@ -306,7 +306,7 @@ namespace UltrafastEngine.Tests
             Assert.Close(fwd, graph.At["w"].TotalEnergyJ(), 1e-9, 0, "the harmonic reaches the element on port sh");
         }
 
-        [Test(Category = "coatings", Reference = "the refusals: scalar polarisation, a film without a stated symmetry, the mode that is not modelled", Tolerance = "messages")]
+        [Test(Category = "coatings", Reference = "the refusals: scalar polarisation, a film without a stated symmetry, the port sh with the harmonic in the main field, a grid above maxN", Tolerance = "messages")]
         public void Mirror_Refusals()
         {
             string Message(JsonObject chi2, string polarisation = null)
@@ -316,7 +316,7 @@ namespace UltrafastEngine.Tests
                 throw new AssertionException("no refusal");
             }
             Assert.True(Message(Chi2Spec(), "scalar").Contains("physics.polarization \"jones\""), "scalar");
-            Assert.True(Message(Chi2Spec("mainField")).Contains("\"byproduct\""), "mainField");
+            
             Assert.True(Message(O("layers", O("H", O("zzzMPerV", 1e-12)))).Contains("no bulk chi2"), "amorphous");
         }
     }

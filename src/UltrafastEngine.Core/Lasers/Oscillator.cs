@@ -288,7 +288,7 @@ namespace UltrafastEngine.Lasers
                         cur = sub.Output;
                         bRt += sub.Records.Sum(x => x.BIntegralRad);
                         double gddSum = sub.Records.Sum(x => x.Own.GddS2);
-                        gddRt = gddSum + (S.Cavity != null ? S.Cavity.Passes * new BulkTerm(S.Cavity.S.Host, S.Cavity.S.LengthM).DispersionAt(g.OmegaCenter).GddS2 : 0);
+                        gddRt = gddSum + (S.Cavity != null ? S.Cavity.Passes * new BulkTerm(S.Cavity.S.Host, S.Cavity.S.LengthM).DispersionAt(g.CarrierOmega).GddS2 : 0);
                         if (rt == 1 || rt % every == 0) { subRecords.Clear(); subRecords.AddRange(sub.Records); }
                     }
                     ax = cur.Ax; ay = cur.Ay;
@@ -353,7 +353,7 @@ namespace UltrafastEngine.Lasers
             if (!converged) ctx.Result.Warnings.Add("Oscillator '" + S.Id + "': no steady state within " + S.MaxRoundTrips + " round trips (tolerance " + S.Tolerance.ToString("G2", CultureInfo.InvariantCulture) + ").");
             // QML criterion (Hoenninger 1999): E_p^2 > E_sat,L E_sat,A dR
             var abs = S.Absorber ?? S.Elements.Select(e => (e.Active as SaturableAbsorberElement)?.A).FirstOrDefault(a => a != null);
-            double esatL = S.Cavity != null ? S.Cavity.FluenceSaturationEnergy(g.OmegaCenter) : (S.Simple?.QmlSaturationEnergyJ ?? double.NaN);
+            double esatL = S.Cavity != null ? S.Cavity.FluenceSaturationEnergy(g.CarrierOmega) : (S.Simple?.QmlSaturationEnergyJ ?? double.NaN);
             if (abs != null && abs.Kind == "slow" && esatL > 0)
             {
                 double qml = ei * ei / (esatL * abs.SaturationEnergyJ * abs.ModulationDepth);
@@ -363,7 +363,7 @@ namespace UltrafastEngine.Lasers
             if (S.Cavity != null)
             {
                 v["inversionFraction"] = S.Cavity.Crystal.MeanInversionFraction();
-                v["smallSignalGainPerPass"] = S.Cavity.Crystal.SmallSignalGain(new[] { g.OmegaCenter })[0];
+                v["smallSignalGainPerPass"] = S.Cavity.Crystal.SmallSignalGain(new[] { g.CarrierOmega })[0];
                 double absJ = 0; S.Cavity.Crystal.PumpCw(1e-3 * S.Cavity.S.Medium.LifetimeS, 4, true); absJ = S.Cavity.Crystal.AbsorbedPumpJ.Sum();
                 v["absorbedPumpPowerW"] = absJ / (1e-3 * S.Cavity.S.Medium.LifetimeS);
                 v["opticalEfficiency"] = eo * frep / Math.Max(1e-300, S.Cavity.S.Pump.PowerW);

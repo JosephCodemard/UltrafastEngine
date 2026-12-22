@@ -4426,13 +4426,13 @@ class Chirp(TypedDict, total=False):
 
 
 class CoatingChi2(TypedDict, total=False):
-    """Second-order susceptibility of a coating: the second harmonic of the reflection, undepleted first order, recorded as the by-products sh and shBack. No catalogue values. (docs/plugins/coatings.md#second-harmonic-of-films-and-interfaces)"""
+    """Second-order susceptibility of a coating: the second harmonic of the reflection, undepleted first order; the reflected harmonic propagates in the main beam (or is the by-product sh), the one into the substrate is the by-product shBack. No catalogue values. (docs/plugins/coatings.md#second-harmonic-of-films-and-interfaces)"""
     layers: Any
     """By layer or material name: {symmetry: "cinfv", zzzMPerV, zxxMPerV, xzxMPerV} (m/V); an amorphous film has no bulk chi2, so the symmetry must be stated Default: none."""
     interfaces: Any
     """List of {index (between layer index - 1 and index; 0 is the top surface), zzzM2PerV, zxxM2PerV, xzxM2PerV (m^2/V), side: incident | substrate (where E_z is taken)} Default: none."""
-    secondHarmonic: Literal["byproduct", "mainField"]
-    """byproduct: the second harmonic on its own grid around 2 omega0; mainField is not modelled yet Default: byproduct."""
+    secondHarmonic: Literal["mainField", "byproduct"]
+    """mainField: the reflected second harmonic joins the main beam at 2 omega0 (the grid is widened to hold it) and later elements act on it; byproduct: it is recorded on its own grid as the by-product sh Default: mainField."""
     comment: Any
     """Free text."""
     description: Any

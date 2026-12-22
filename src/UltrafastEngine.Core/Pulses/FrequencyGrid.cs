@@ -18,7 +18,8 @@ namespace UltrafastEngine.Pulses
     ///   - OmegaAbsolute = OmegaCenter + OmegaOffset -- same index order as OmegaOffset,
     ///     just shifted by the carrier. This is what you interpolate physical
     ///     (Zemax-derived) dispersion data onto.
-    ///   - CarrierIndex is always exactly N/2 by construction (OmegaOffset[N/2] == 0).
+    ///   - CarrierIndex is N/2 (OmegaOffset[N/2] == 0), except on a grid whose centre was moved off the carrier to hold a second band
+    ///     (CarrierShifted): then it is the carrier's bin.
     /// </summary>
     public sealed class FrequencyGrid
     {
@@ -30,7 +31,36 @@ namespace UltrafastEngine.Pulses
         /// NaN when the grid is not a run grid. Reported dispersion (GD, GDD, TOD of elements) is evaluated here.</summary>
         public double RequestedOmega { get; set; } = double.NaN;
         /// <summary>The frequency at which element dispersion is reported: the requested carrier when it is on this grid, else the centre.</summary>
-        public double ReportOmega => !double.IsNaN(RequestedOmega) && Math.Abs(RequestedOmega - OmegaCenter) <= FrameReach ? RequestedOmega : OmegaCenter;
+        public double ReportOmega => CarrierShifted || !double.IsNaN(RequestedOmega) && Math.Abs(RequestedOmega - OmegaCenter) <= FrameReach ? RequestedOmega : OmegaCenter;
+        /// <summary>True when the lattice centre was moved off the pulse carrier so that the grid also holds a second spectral band (the second
+        /// harmonic of a coating, GridPlanner requiredBands); <see cref="RequestedOmega"/> is then the carrier.</summary>
+        public bool CarrierShifted { get; private set; }
+        /// <summary>The lattice frequency of the pulse carrier: <see cref="OmegaCenter"/> unless the centre was moved. Envelopes are referred to
+        /// <see cref="OmegaCenter"/> (field = Re{A e^{-i OmegaCenter t}}); everything that means "the carrier" uses this.</summary>
+        public double CarrierOmega => CarrierShifted ? OmegaAbsolute[CarrierIndex] : OmegaCenter;
+        /// <summary>Frequency offsets from <see cref="CarrierOmega"/>: <see cref="OmegaOffset"/> unless the centre was moved.</summary>
+        public double[] CarrierOffset
+        {
+            get
+            {
+                if (!CarrierShifted) return OmegaOffset;
+                if (_carrierOffset == null) { double c = CarrierOmega; var o = new double[N]; for (int i = 0; i < N; i++) o[i] = OmegaAbsolute[i] - c; _carrierOffset = o; }
+                return _carrierOffset;
+            }
+        }
+        private double[] _carrierOffset;
+        /// <summary>Above this frequency the grid holds a second harmonic band of its own (0: none): stored transverse profiles keep samples on
+        /// both sides of it, and a re-planned grid keeps the time step.</summary>
+        public double SecondBandFromRad { get; private set; }
+        /// <summary>Marks the grid as holding a second band above <paramref name="fromRad"/>; with <paramref name="carrier"/> given, the lattice
+        /// centre was moved and <paramref name="carrier"/> is the pulse carrier. Call on a freshly created grid.</summary>
+        public FrequencyGrid WithSecondBand(double fromRad, double carrier = double.NaN)
+        {
+            if (!double.IsNaN(carrier)) { RequestedOmega = carrier; CarrierShifted = true; }
+            SecondBandFromRad = fromRad;
+            if (fromRad > 0) Transverse.TransverseOps.MarkSecondBand(OmegaAbsolute, fromRad);
+            return this;
+        }
         /// <summary>The frequency of the co-moving frame (rad/s): linear terms remove the group delay at this frequency, so the window moves
         /// with the pulse carrier, not with the lattice centre (WP P9). Equal to <see cref="ReportOmega"/>.</summary>
         public double FrameOmega => ReportOmega;
@@ -45,18 +75,29 @@ namespace UltrafastEngine.Pulses
         public FrequencyGrid WithFrameOf(FrequencyGrid parent)
         {
             if (parent == null || double.IsNaN(parent.RequestedOmega)) return this;
+            if (parent.SecondBandFromRad > 0 && OmegaAbsolute[N - 1] > parent.SecondBandFromRad)
+                WithSecondBand(parent.SecondBandFromRad);
+            if (parent.CarrierShifted && Math.Abs(parent.OmegaCenter - OmegaCenter) <= Math.Max(DOmega, parent.DOmega))
+            {
+                RequestedOmega = parent.RequestedOmega; CarrierShifted = true;
+                _parentStep = Math.Max(parent.DOmega, parent._parentStep);
+                return this;
+            }
             double reach = Math.Max(Math.Max(DOmega, parent.DOmega), parent._parentStep);
             if (Math.Abs(parent.RequestedOmega - OmegaCenter) > reach) return this;
             RequestedOmega = parent.RequestedOmega;
             _parentStep = Math.Max(parent.DOmega, parent._parentStep);
             return this;
         }
+        /// <summary><see cref="WithFrameOf"/> when the parent's centre was moved off its carrier, else this grid unchanged (a lattice-centred helper
+        /// grid of an instrument).</summary>
+        public FrequencyGrid WithShiftOf(FrequencyGrid parent) => parent != null && parent.CarrierShifted ? WithFrameOf(parent) : this;
         public double[] OmegaOffset { get; }
         /// <summary>Frequency offsets from <see cref="ReportOmega"/> (equal to <see cref="OmegaOffset"/> when the carrier is not snapped).</summary>
         public double[] OmegaOffsetFromReport() { double r = ReportOmega; if (r == OmegaCenter) return OmegaOffset; var o = new double[N]; for (int i = 0; i < N; i++) o[i] = OmegaAbsolute[i] - r; return o; }
         public double[] OmegaAbsolute { get; }
         public double DOmega { get; }
-        public int CarrierIndex => N / 2;
+        public int CarrierIndex => CarrierShifted ? N / 2 + (int)Math.Round((RequestedOmega - OmegaCenter) / DOmega) : N / 2;
 
         private FrequencyGrid(int n, double dTime, double[] time, double omegaCenter,
                                double[] omegaOffset, double[] omegaAbsolute, double dOmega)

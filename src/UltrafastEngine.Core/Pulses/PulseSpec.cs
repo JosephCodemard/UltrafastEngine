@@ -288,12 +288,13 @@ namespace UltrafastEngine.Pulses
             if (shape != "cw")
             {
                 double wc = 2 * Math.PI * PhysicalConstants.SpeedOfLightMPerS / ResolveCenterWavelengthM();
-                if (Math.Abs(wc - grid.OmegaCenter) <= grid.DOmega) carrierShift = wc - grid.OmegaCenter;
+                // on a grid whose centre was moved off the carrier the offset is large; a pulse of another colour is built at the grid's carrier
+                carrierShift = Math.Abs(wc - grid.CarrierOmega) <= grid.DOmega ? wc - grid.OmegaCenter : grid.CarrierOmega - grid.OmegaCenter;
             }
             if (shape == "cw")
             {
                 int best = 0;
-                for (int i = 1; i < n; i++) if (Math.Abs(grid.OmegaOffset[i]) < Math.Abs(grid.OmegaOffset[best])) best = i;
+                for (int i = 1; i < n; i++) if (Math.Abs(grid.CarrierOffset[i]) < Math.Abs(grid.CarrierOffset[best])) best = i;
                 a[best] = Complex.One;
             }
             else if (shape == "spectrum")
@@ -373,7 +374,7 @@ namespace UltrafastEngine.Pulses
                     a[i] *= Complex.FromPolarCoordinates(1, Gdd * d * d / 2 + Tod * d * d * d / 6 + Fod * d * d * d * d / 24);
                 }
             if (shape == "spectrum" && DelayS != 0)
-                for (int i = 0; i < n; i++) a[i] *= Complex.FromPolarCoordinates(1, grid.OmegaOffset[i] * DelayS);
+                for (int i = 0; i < n; i++) a[i] *= Complex.FromPolarCoordinates(1, grid.CarrierOffset[i] * DelayS);
 
             var ax = new Complex[n]; var ay = new Complex[n];
             for (int i = 0; i < n; i++) { ax[i] = a[i] * pol.Ex; ay[i] = a[i] * pol.Ey; }

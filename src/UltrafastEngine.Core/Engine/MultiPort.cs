@@ -116,8 +116,8 @@ namespace UltrafastEngine.Engine
             var target = a.Pulse.Grid.N * a.Pulse.Grid.DOmega >= b.Pulse.Grid.N * b.Pulse.Grid.DOmega ? a.Pulse.Grid : b.Pulse.Grid;
             target = Spanning(target, a.Pulse, b.Pulse);
             double tauRef = 0.5 * (a.Path.FrameDelayS + b.Path.FrameDelayS), phiRef = a.Path.PhaseRad;
-            var pa = Rebased(a, target, tauRef, phiRef, target.OmegaCenter, ctx);
-            var pb = Rebased(b, target, tauRef, phiRef, target.OmegaCenter, ctx);
+            var pa = Rebased(a, target, tauRef, phiRef, target.CarrierOmega, ctx);
+            var pb = Rebased(b, target, tauRef, phiRef, target.CarrierOmega, ctx);
             var path = a.Path.Clone();
             path.ArrivalS += tauRef - a.Path.FrameDelayS;
             path.FrameDelayS = tauRef; path.PhaseRad = phiRef;
@@ -191,9 +191,9 @@ namespace UltrafastEngine.Engine
             if (a.Path.Tail == null || b.Path.Tail == null) return a.Path.Tail ?? b.Path.Tail;
             double dA = a.Path.FrameDelayS - tauRef, pA = a.Path.PhaseRad - phiRef, dB = b.Path.FrameDelayS - tauRef, pB = b.Path.PhaseRad - phiRef;
             var t = a.Path.Tail.Clone();
-            t.Multiply(w => Complex.FromPolarCoordinates(1, pA + (w - a.Pulse.Grid.OmegaCenter) * dA));
+            t.Multiply(w => Complex.FromPolarCoordinates(1, pA + (w - a.Pulse.Grid.CarrierOmega) * dA));
             var u = b.Path.Tail.Clone();
-            u.Multiply(w => Complex.FromPolarCoordinates(1, pB + (w - b.Pulse.Grid.OmegaCenter) * dB));
+            u.Multiply(w => Complex.FromPolarCoordinates(1, pB + (w - b.Pulse.Grid.CarrierOmega) * dB));
             t.Add(u);
             return t;
         }
@@ -206,7 +206,7 @@ namespace UltrafastEngine.Engine
             for (int i = 0; i < n; i++)
             {
                 double w = g.OmegaAbsolute[i];
-                var f = Complex.FromPolarCoordinates(1, p.Path.PhaseRad + (w - g.OmegaCenter) * p.Path.FrameDelayS - phiRef - (w - omegaRef) * tauRef);
+                var f = Complex.FromPolarCoordinates(1, p.Path.PhaseRad + (w - g.CarrierOmega) * p.Path.FrameDelayS - phiRef - (w - omegaRef) * tauRef);
                 ax[i] = p.Pulse.Ax[i] * f; ay[i] = p.Pulse.Ay[i] * f;
             }
             var q = p.Pulse.WithSpectrum(ax, ay);
@@ -336,8 +336,8 @@ namespace UltrafastEngine.Engine
         /// about <paramref name="omega0"/>) so the two add coherently: times exp(i (phi_v + tau_v (w - w_v)) - i (phi_m + tau_m (w - w0))).</summary>
         private static PulseField Reframe(PulseField v, DispersionPoint own, DispersionPoint main, double omega0)
         {
-            if (own.FramePhaseRad == main.FramePhaseRad && own.FrameDelayS == main.FrameDelayS && v.Grid.OmegaCenter == omega0) return v;
-            int n = v.Grid.N; double wv = v.Grid.OmegaCenter;
+            if (own.FramePhaseRad == main.FramePhaseRad && own.FrameDelayS == main.FrameDelayS && v.Grid.CarrierOmega == omega0) return v;
+            int n = v.Grid.N; double wv = v.Grid.CarrierOmega;
             var ax = new Complex[n]; var ay = new Complex[n];
             for (int i = 0; i < n; i++)
             {
@@ -415,7 +415,7 @@ namespace UltrafastEngine.Engine
             for (int i = 0; i < n; i++)
             {
                 if (p.Ax[i] == Complex.Zero && p.Ay[i] == Complex.Zero) continue;
-                var (x, y) = Coefficient(inPort, outPort, p.Grid.OmegaAbsolute[i], p.Grid.OmegaCenter);
+                var (x, y) = Coefficient(inPort, outPort, p.Grid.OmegaAbsolute[i], p.Grid.CarrierOmega);
                 ax[i] = p.Ax[i] * x; ay[i] = p.Ay[i] * y;
             }
             var q = p.WithSpectrum(ax, ay);
@@ -453,8 +453,8 @@ namespace UltrafastEngine.Engine
                 if (HasGlass)
                 {
                     DispersionPoint vgc = new DispersionPoint(), vgd = new DispersionPoint();
-                    vc = Reframe(ThroughGlass(vc, _b, _c, ctx.Record, ref vgc), vgc, glassC, p.Grid.OmegaCenter);
-                    vd = Reframe(ThroughGlass(vd, _b, _d, ctx.Record, ref vgd), vgd, glassD, p.Grid.OmegaCenter);
+                    vc = Reframe(ThroughGlass(vc, _b, _c, ctx.Record, ref vgc), vgc, glassC, p.Grid.CarrierOmega);
+                    vd = Reframe(ThroughGlass(vd, _b, _d, ctx.Record, ref vgd), vgd, glassD, p.Grid.CarrierOmega);
                 }
                 if (!ReferenceEquals(vg, p.Grid))
                 {

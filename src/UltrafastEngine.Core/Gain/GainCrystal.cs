@@ -409,7 +409,7 @@ namespace UltrafastEngine.Gain
         public GridData Prepare(FrequencyGrid g, Material host)
         {
             int n = g.N; var d = new GridData { Grid = g, SigmaE = new double[n], SigmaA = new double[n], KRel = new double[n], OmegaAbs = g.OmegaAbsolute };
-            double w0 = g.OmegaCenter, dw = 1e-4 * w0;
+            double w0 = g.CarrierOmega, dw = 1e-4 * w0;
             double k(double w) => host.IndexAt(w) * w / C;
             double k0 = k(w0), k1 = (k(w0 + dw) - k(w0 - dw)) / (2 * dw);
             d.K0 = k0;
@@ -482,14 +482,14 @@ namespace UltrafastEngine.Gain
             var half = new Complex[n]; for (int i = 0; i < n; i++) half[i] = Complex.FromPolarCoordinates(1, d.KRel[i] * dz / 2);
             bool dispersive = d.KRel.Any(k => k != 0);
             // SPM sub-steps from the B-integral estimate of the pass (peak power at the entrance, unsaturated gain)
-            int spmEvery = 0; double kerr = (g.OmegaCenter / C) * n2;
+            int spmEvery = 0; double kerr = (g.CarrierOmega / C) * n2;
             double[] sPrev = null;   // the power shape P(t) / E at the start of the sub-step
             double eNow = SpectralEnergy(ax, hasY ? ay : null), stepW = 0, passW = 0;
             if (n2 != 0)
             {
                 sPrev = TimePower(ax, hasY ? ay : null);
                 double pk = sPrev.Max();
-                double G = SmallSignalGain(new[] { g.OmegaCenter })[0];
+                double G = SmallSignalGain(new[] { g.CarrierOmega })[0];
                 double Best = kerr * pk / A * LengthM * Math.Max(1, G);
                 int steps = SpmSubStepsOverride > 0 ? Math.Min(Nz, SpmSubStepsOverride) : Best < 1e-4 ? 0 : Math.Max(1, Math.Min(Nz, (int)Math.Ceiling(Best / 0.05)));
                 spmEvery = steps == 0 ? 0 : Math.Max(1, Nz / steps);
@@ -771,7 +771,7 @@ namespace UltrafastEngine.Gain
                         double eOut = SpectralEnergy(row, null), leff = eOut > 0 ? dz * LogMean(eIn, eOut) / eOut : dz;
                         SpectralTransform.FreqToTimeInPlace(row);
                         double sc = n2s != null ? n2s[m] : 1;
-                        for (int i = 0; i < n; i++) { double I = row[i].Real * row[i].Real + row[i].Imaginary * row[i].Imaginary, phi = (g.OmegaCenter / C) * sc * n2 * I * leff; row[i] *= Complex.FromPolarCoordinates(1, phi); pk = Math.Max(pk, phi); }
+                        for (int i = 0; i < n; i++) { double I = row[i].Real * row[i].Real + row[i].Imaginary * row[i].Imaginary, phi = (g.CarrierOmega / C) * sc * n2 * I * leff; row[i] *= Complex.FromPolarCoordinates(1, phi); pk = Math.Max(pk, phi); }
                         SpectralTransform.TimeToFreqInPlace(row);
                     }
                     Array.Copy(row, 0, Ek, m * n, n);

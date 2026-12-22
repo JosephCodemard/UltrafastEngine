@@ -778,21 +778,32 @@ s harmonic needs s and p light together. `index` 0 is the top surface and `index
 interface, so `side` says on which side it is taken. These layer indices count from the incident side.
 
 **Method.** The pump is the carrier's standing wave times the pulse's envelope. The harmonic is undepleted and first order, computed at every frequency
-from Lorentz reciprocity with the stack's own field at that frequency. Two waves come out, and both are recorded as by-products of the element:
+from Lorentz reciprocity with the stack's own field at that frequency. Two waves come out: one leaves with the reflected beam, one goes into the
+substrate. `secondHarmonic` says where the reflected one goes:
 
-* `<id>#sh`: leaves with the reflected beam;
-* `<id>#shBack`: goes into the substrate.
+* `"mainField"` (default): it joins the main beam at its own frequencies, so later elements act on it: dispersion, the reflection of later coatings at
+  twice the carrier, apertures, Kerr segments, crystals and instruments. The one into the substrate is the by-product `<id>#shBack`.
+* `"byproduct"`: it is recorded as `<id>#sh` on its own grid around twice the carrier, beside `<id>#shBack`. In a Branched system `sh` and `shBack` are
+  output ports you can name in `next`; in a Sequential system later elements do not act on them.
 
-Each has its own grid around twice the carrier, with the fundamental's time step. In a Branched system, `sh` and `shBack` are output ports you can name in
-`next`; in a Sequential system later elements do not act on them. The fundamental is scaled by sqrt(1 - share), where `share` is the harmonic's energy over
-the pulse's, so the energy budget closes (`to <id>#sh`, `to <id>#shBack`). The record holds `coatingSecondHarmonicJ`, `coatingSecondHarmonicBackJ` and
-`coatingSecondHarmonicEfficiency`. A share above 0.1 warns, since first order is then too large.
+**The grid** (`"mainField"`). The planner keeps room for a band at twice the carrier, as wide as the spectral margin times sqrt(2) times the pulse's rms
+width. When the band does not fit the grid, the centre of the frequency grid moves off the carrier and the time step shortens; the notes give the number
+of samples with and without the band. Dispersion is still reported at the fundamental. A grid that would need more than `grid.maxN` samples is an error,
+as is a fixed grid (`grid.auto` false) that is too coarse. Light below 1.5 times the carrier counts as fundamental: it alone drives the second harmonic,
+so a second chi2 mirror adds its harmonic to the first one's as fields, with the phase the path between them gives.
 
-**The beam.** The area is that of the pump (peak intensity = power / area). The harmonic of a Gaussian beam has half that area, and its energy is counted
-so. The harmonic carries no transverse profile, also when the pulse has one.
+**Energy.** The fundamental is scaled so that the energy closes: by sqrt(1 - share), where `share` is the harmonic's energy over the fundamental's. The
+harmonic into the substrate is booked as `to coating second harmonic (back)` (`"byproduct"`: `to <id>#sh` and `to <id>#shBack`). The record holds
+`coatingSecondHarmonicJ`, `coatingSecondHarmonicBackJ` and `coatingSecondHarmonicEfficiency`. A share above 0.1 warns, since first order is then too
+large.
 
-**Needs and limits.** `physics.polarization` "jones" (fidelity "full"); reflection only, not a face in transmission; `secondHarmonic` is "byproduct"
-("mainField", the harmonic added to the main field, is not modelled yet); backward propagation passes the pulse through chi2 unchanged. It runs on the
+**The beam.** On a carried transverse profile (no `areaM2`, `beamRadiusM` or element beam) the harmonic is made at every grid point, so its profile is
+the square of the fundamental's; the stored profile keeps samples in both bands. Otherwise it is one amplitude on a Gaussian beam of half the pump's
+area, with its energy counted so. In the main beam of a one-dimensional run, later elements then give it the fundamental's beam area, and a carried
+profile is marked not exact.
+
+**Needs and limits.** `physics.polarization` "jones" (fidelity "full"); reflection only, not a face in transmission; inside a cavity (nested elements)
+or after a change of carrier the harmonic is a by-product, with a warning; backward propagation passes the pulse through chi2 unchanged. It runs on the
 CPU. Against the 1-D FDTD (`coatings.fdtd` with `chi2`) on a three-layer stack at 45 degrees with 100 fs pulses, the two energies agree within 1 %.
 
 ### Validation levels 2 and 3

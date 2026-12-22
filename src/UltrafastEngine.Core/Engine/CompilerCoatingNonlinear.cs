@@ -98,7 +98,8 @@ namespace UltrafastEngine.Engine
                     if (surfaceTerm == null) throw new JsonException(where + ": chi2 is modelled on a mirror or an interface in reflection, not on this element's internal passes.");
                     if (string.Equals(c.Run.Physics.Polarization, "scalar", StringComparison.OrdinalIgnoreCase))
                         throw new JsonException(where + ": chi2 of a coating needs physics.polarization \"jones\" (the second harmonic's polarisation follows the C-infinity-v selection rules); use fidelity \"full\"");
-                    if (!chi2.ByProduct) throw new JsonException(where + ".chi2.secondHarmonic: \"mainField\" is not modelled yet; set \"byproduct\" (the default).");
+                    if (!chi2.ByProduct && e.Json.TryGet("next", out var next) && next.Kind == JsonKind.Object && next.AsObject().Keys.Any(k => string.Equals(k, "sh", StringComparison.OrdinalIgnoreCase)))
+                        throw new JsonException(where + ".chi2: the port \"sh\" exists only with secondHarmonic \"byproduct\"; with \"mainField\" (the default) the reflected second harmonic stays in the main beam (port \"out\").");
                 }
             }
             bool noKerr = n2.All(v => v == 0) && noN4 && carriers == null && mpaSpec == null && !tvLayers && !hasPops;
@@ -210,9 +211,11 @@ namespace UltrafastEngine.Engine
                 tvLayers ? "; time-varying index of layer(s) " + tvNames : "");
             if (chi2 != null)
             {
-                const string shText = "second harmonic of the layers and interfaces (chi2, undepleted first order), as by-products \"sh\" (with the reflected beam) and \"shBack\" (into the substrate)";
+                string shText = chi2.ByProduct
+                    ? "second harmonic of the layers and interfaces (chi2, undepleted first order), as by-products \"sh\" (with the reflected beam) and \"shBack\" (into the substrate)"
+                    : "second harmonic of the layers and interfaces (chi2, undepleted first order): the reflected one joins the main beam at 2 omega0, the one into the substrate is the by-product \"shBack\"";
                 seg.Description = seg.Chi2Only ? shText : seg.Description + "; " + shText;
-                if (c.Sys != null && c.Out.Graph?.IsBranched != true) ce.Notes.Add(keyNl + ".chi2: the second harmonic is recorded as " + e.Id + "#sh and " + e.Id + "#shBack; later elements of a Sequential system do not act on it (link the ports \"sh\" / \"shBack\" in a Branched system)");
+                if (chi2.ByProduct && c.Sys != null && c.Out.Graph?.IsBranched != true) ce.Notes.Add(keyNl + ".chi2: the second harmonic is recorded as " + e.Id + "#sh and " + e.Id + "#shBack; later elements of a Sequential system do not act on it (link the ports \"sh\" / \"shBack\" in a Branched system)");
             }
             if (timeOnly) ce.Notes.Add(keyPath + ": " + seg.Description + "; the static part (t = 0, t_lab = 0) is in the reflection r(omega), a change already present when the pulse arrives is taken exactly through the transfer matrix of that moment, and the change acts whatever physics.nonlinear says (it is not an intensity effect)");
             else ce.Notes.Add(keyNl + ": " + seg.Description + (unset.Count > 0 ? "; no n2 for " + string.Join(", ", unset) + " (catalogue n2 is 0: give n2M2PerW)" : "")

@@ -282,7 +282,7 @@ namespace UltrafastEngine.Crystals
             if (DeviceUnsupportedReason != null) return null;
             var steep = _steep ? new double[_K * _n] : null;
             if (steep != null)
-                for (int j = 0; j < _K; j++) { var g = _f[j].Grid; for (int i = 0; i < _n; i++) steep[j * _n + i] = 1.0 + g.OmegaOffset[i] / g.OmegaCenter; }
+                for (int j = 0; j < _K; j++) { var g = _f[j].Grid; for (int i = 0; i < _n; i++) steep[j * _n + i] = 1.0 + g.CarrierOffset[i] / g.CarrierOmega; }
             var xf = new double[_K * _K]; var xa = new double[_K * _K];
             for (int a = 0; a < _K; a++) for (int b = 0; b < _K; b++) { xf[a * _K + b] = _xpmFactor[a, b]; xa[a * _K + b] = _b == null ? _xpmArea[a, b] : 1.0; }
             var spec = new Chi2DeviceSpec
@@ -386,7 +386,7 @@ namespace UltrafastEngine.Crystals
                 for (int j = 0; j < K; j++)
                 {
                     var nf = nt[j]; SpectralTransform.TimeToFreqInPlace(nf);
-                    if (_steep) { var g = _f[j].Grid; for (int i = 0; i < n; i++) nf[i] *= 1.0 + g.OmegaOffset[i] / g.OmegaCenter; }
+                    if (_steep) { var g = _f[j].Grid; for (int i = 0; i < n; i++) nf[i] *= 1.0 + g.CarrierOffset[i] / g.CarrierOmega; }
                     Array.Copy(nf, 0, data[j], m * n, n);
                 }
                 return lp;

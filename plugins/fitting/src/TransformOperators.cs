@@ -462,7 +462,7 @@ namespace UltrafastEngine.Plugins.Fitting
         private PulseField Run(PulseField p, double sign)
         {
             var terms = Terms();
-            double lamRef = Wavelength("wavelength", 2 * Math.PI * C / p.Grid.OmegaCenter);
+            double lamRef = Wavelength("wavelength", 2 * Math.PI * C / p.Grid.CarrierOmega);
             double rmsWaves = Math.Sqrt(terms.Where(t => t.J > 3).Sum(t => t.Waves * t.Waves));   // piston and tilt do not reduce the Strehl ratio
             Context.Values["wavefrontRmsWaves"] = rmsWaves;
             Context.Values["strehlEstimate"] = Math.Exp(-Math.Pow(2 * Math.PI * rmsWaves, 2));

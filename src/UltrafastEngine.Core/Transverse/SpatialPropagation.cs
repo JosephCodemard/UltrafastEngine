@@ -849,7 +849,7 @@ namespace UltrafastEngine.Transverse
             bool boundary = Spec.AbsorbingBoundary > 0;
             if (boundary)
             {
-                double theta = Math.Min(1.0, Math.Sqrt(basis.K2.Max()) * PhysicalConstants.SpeedOfLightMPerS / (g.OmegaCenter * idx(g.OmegaCenter))) / 3;
+                double theta = Math.Min(1.0, Math.Sqrt(basis.K2.Max()) * PhysicalConstants.SpeedOfLightMPerS / (g.CarrierOmega * idx(g.CarrierOmega))) / 3;
                 props = SpatialProperties.Combine(props, new SpatialProperties { Absorption = new PointValuesField(TransverseOps.AbsorberAlpha(basis, Spec.AbsorbingBoundary, theta), "absorbing boundary") });
                 ctx.Note(string.Format(CultureInfo.InvariantCulture, "absorbing boundary: outer {0:P0} of the grid, as an absorption", Spec.AbsorbingBoundary));
             }
@@ -922,7 +922,7 @@ namespace UltrafastEngine.Transverse
                 for (int i = 0; i < n; i++)
                 {
                     double v = ax[i].Real * ax[i].Real + ax[i].Imaginary * ax[i].Imaginary + (vector ? ay[i].Real * ay[i].Real + ay[i].Imaginary * ay[i].Imaginary : 0);
-                    all += v; if (g.OmegaAbsolute[i] < 0.5 * g.OmegaCenter) low += v;
+                    all += v; if (g.OmegaAbsolute[i] < 0.5 * g.CarrierOmega) low += v;
                 }
                 double lowFraction = all > 0 ? low / all : 0;
                 if (lowFraction > 1e-7)

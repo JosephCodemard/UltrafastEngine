@@ -228,7 +228,7 @@ namespace UltrafastEngine.Crystals
         {
             var notes = ctx.Record.Notes;
             var g0 = p.Grid; int n0 = g0.N;
-            double wMain = g0.OmegaCenter;
+            double wMain = g0.CarrierOmega;
             bool spatial = Transverse.IsSpatial;
             // ---------------------------------------------------------------- field carriers and names
             double wAux = Aux.Count > 0 ? Aux[0].CenterOmega() : double.NaN;
@@ -266,10 +266,10 @@ namespace UltrafastEngine.Crystals
             FrequencyGrid GridAt(double w) => FrequencyGrid.Create(n, gMain.DTime, Math.Round(w / dwInt) * dwInt);
             // carriers snapped so that w3 = w1 + w2 exactly
             double s1, s2, s3;
-            if (Process == "shg") { s1 = s2 = gMain.OmegaCenter; s3 = 2 * s1; }
+            if (Process == "shg") { s1 = s2 = gMain.CarrierOmega; s3 = 2 * s1; }
             else
             {
-                double sm = gMain.OmegaCenter;
+                double sm = gMain.CarrierOmega;
                 double[] ws = { w1, w2, w1 + w2 };
                 var snapped = ws.Select(x => Math.Round(x / dwInt) * dwInt).ToArray();
                 snapped[mainWave] = sm;
@@ -296,7 +296,7 @@ namespace UltrafastEngine.Crystals
             for (int k = 0; k < K; k++)
             {
                 int wv = waveOf[k];
-                var f = new Chi2Field { Name = names[wv], Role = Roles[wv], Omega0 = wc[wv], Grid = Math.Abs(wc[wv] - gMain.OmegaCenter) < 1e-9 * wc[wv] ? gMain : GridAt(wc[wv]) };
+                var f = new Chi2Field { Name = names[wv], Role = Roles[wv], Omega0 = wc[wv], Grid = Math.Abs(wc[wv] - gMain.CarrierOmega) < 1e-9 * wc[wv] ? gMain : GridAt(wc[wv]) };
                 f.AngleRad = geo.AngleToRefRad[wv];
                 f.N0 = geo.N[wv]; f.Ng = tw.GroupIndex(wv, w1, w2);
                 f.Kz = new double[n];
@@ -506,7 +506,7 @@ namespace UltrafastEngine.Crystals
                 double angleRad = tilts ? geo.AngleToRefRad[crossingWave] : 0, sinExt = tilts ? Math.Sin(angleRad) * geo.N[crossingWave] : 0;
                 if (sinExt != 0)
                     for (int m = 0; m < M; m++)
-                        for (int i = 0; i < n; i++) e[m * n + i] *= Complex.FromPolarCoordinates(1, g.OmegaOffset[i] * sinExt * basis.X[m] / C);
+                        for (int i = 0; i < n; i++) e[m * n + i] *= Complex.FromPolarCoordinates(1, g.CarrierOffset[i] * sinExt * basis.X[m] / C);
                 basis.ToK(e, n);
                 // and starts to the side, by what it drifts in half the crystal
                 if (angleRad != 0 && basis is CartesianBasis)
@@ -654,12 +654,12 @@ namespace UltrafastEngine.Crystals
                 string otherRole = fields[mainIdx].Role == "slow" ? "fast" : "slow";
                 var dir = geo.Directions[waveOf[mainIdx]];
                 var lf = new Complex[n];
-                double kc = Crystal.Mode(gMain.OmegaCenter, dir, otherRole).N * gMain.OmegaCenter / C;
+                double kc = Crystal.Mode(gMain.CarrierOmega, dir, otherRole).N * gMain.CarrierOmega / C;
                 for (int i = 0; i < n; i++)
                 {
                     double w = gMain.OmegaAbsolute[i]; if (w <= 0) continue;
                     double k = Crystal.Mode(w, dir, otherRole).N * w / C;
-                    lf[i] = leftover[i] * Complex.FromPolarCoordinates(1, (k - kc - (w - gMain.OmegaCenter) * vRefInv) * LengthM);
+                    lf[i] = leftover[i] * Complex.FromPolarCoordinates(1, (k - kc - (w - gMain.CarrierOmega) * vRefInv) * LengthM);
                 }
                 double ca = Math.Cos(PolarizationAxisRad), sa = Math.Sin(PolarizationAxisRad);
                 var axisOther = otherRole == "slow" ? new JonesVector(ca, sa) : new JonesVector(-sa, ca);

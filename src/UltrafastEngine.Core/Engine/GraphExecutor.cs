@@ -154,7 +154,7 @@ namespace UltrafastEngine.Engine
             double lam = spec.Pulse?.ResolveCenterWavelengthM() ?? double.NaN;
             if (double.IsNaN(lam) || lam <= 0) return main;
             double w = 2 * Math.PI * PhysicalConstants.SpeedOfLightMPerS / lam;
-            if (Math.Abs(w - main.OmegaCenter) <= 0.5 * main.DOmega) return main;
+            if (Math.Abs(w - main.CarrierOmega) <= 0.5 * main.DOmega) return main;
             return GridResampler.Derive(main, 0, 0, w);
         }
 
@@ -358,7 +358,7 @@ namespace UltrafastEngine.Engine
 
         private static void ScaleTail(TailLedger tail, BeamSplitterElement bs, string inPort, string outPort, ElementRecord rec)
         {
-            tail.MultiplyPolarized(w => bs.Coefficient(inPort, outPort, w, tail.Long.OmegaCenter));
+            tail.MultiplyPolarized(w => bs.Coefficient(inPort, outPort, w, tail.Long.CarrierOmega));
             var glass = bs.GlassOn(inPort, outPort);
             if (glass.Count > 0) tail.PropagateTail(glass, (m, dE) => AddLoss(rec, m, dE));
         }

@@ -286,7 +286,7 @@ namespace UltrafastEngine.Engine
                 rec.Values["indexPass"] = pass;
             }
             var own = new DispersionPoint();
-            double omegaIn = pulse.Grid.OmegaCenter;
+            double omegaIn = pulse.Grid.CarrierOmega;
             // the Kerr-lensed beam carried from an earlier kerrLens element (null: the compile-time tracked beam holds); CarriedBeam.cs
             var carriedIn = path.CarriedBeam; Optics.BeamState carriedOut = null; bool lensedHere = false, endCarried = false;
 
@@ -360,15 +360,38 @@ namespace UltrafastEngine.Engine
                         // the Kerr phase and the carriers' Drude phase change the carrier phase by an amount the path ledger does not hold
                         if (host.BIntegralRad != 0 || slot.Segment.HasCarriers) path.PhaseKnown = false;
                     }
+                    SecondHarmonicEmission emission = null;
+                    double pathPhase = path.PhaseRad + own.FramePhaseRad, pathDelay = path.FrameDelayS + own.FrameDelayS;
                     if (slot.Segment.Chi2 != null)
                     {
-                        pin = slot.Segment.SecondHarmonic(pin, host, out var sh, out var shBack, out double shJ, out double shBackJ);
-                        if (sh != null)
+                        // into the main field when the grid was planned for it (GridPlanner requiredBands); an element inside another (a cavity) or a
+                        // grid that lost the band keeps the second harmonic as a by-product
+                        bool main = !slot.Segment.Chi2.ByProduct && HoldsSecondHarmonic(pin.Grid);
+                        if (!slot.Segment.Chi2.ByProduct && !main)
                         {
-                            if (shOut == null) shOut = new Dictionary<string, PulseField>(StringComparer.OrdinalIgnoreCase);
-                            shOut["sh"] = sh; shOut["shBack"] = shBack;
-                            sctx.Energy("to " + el.Id + "#sh", shJ);
-                            sctx.Energy("to " + el.Id + "#shBack", shBackJ);
+                            string w = "Element '" + el.Id + "' " + slot.Segment.KeyPath + ".chi2: the grid at this element does not hold the second harmonic (a grid of a cavity, a new carrier); it is recorded as the by-product " + el.Id + "#sh, on which later elements do not act.";
+                            if (!res.Warnings.Contains(w)) res.Warnings.Add(w);
+                        }
+                        pin = slot.Segment.SecondHarmonic(pin, host, main, out emission);
+                    }
+                    if (emission != null)
+                    {
+                        // the surface's own term now, so that its removed phase is known for the second harmonic (which holds r(2 omega) already)
+                        var ownBefore = own;
+                        if (at < terms.Count) { pin = ApplyLinear(tail, pin, terms.GetRange(at, 1), AxisOf(pin.Grid), rec, ref own, AxisOf, cr.Run.Grid.TailExactSteps); from = at + 1; }
+                        emission.Reference(pathPhase, pathDelay, own.FramePhaseRad - ownBefore.FramePhaseRad, own.FrameDelayS - ownBefore.FrameDelayS);
+                        if (shOut == null) shOut = new Dictionary<string, PulseField>(StringComparer.OrdinalIgnoreCase);
+                        shOut["shBack"] = emission.ByProduct(true);
+                        if (emission.MainField)
+                        {
+                            pin = emission.AddForward(pin, rec.Notes);
+                            sctx.Energy("to coating second harmonic (back)", emission.BackJ);
+                        }
+                        else
+                        {
+                            shOut["sh"] = emission.ByProduct(false);
+                            sctx.Energy("to " + el.Id + "#sh", emission.ForwardJ);
+                            sctx.Energy("to " + el.Id + "#shBack", emission.BackJ);
                         }
                     }
                     rec.Terms.Add(slot.Segment.Description);
@@ -461,7 +484,7 @@ namespace UltrafastEngine.Engine
                     // self-focusing of the 1-D beam: thin Kerr lenses of the power at the entry (Physics/KerrLens.cs)
                     var pw = PulseMetrics.TemporalPower(pulse);
                     lensPowerBefore = KerrLens.EffectivePowerW(pw, seg.KerrLens);
-                    var lensed = KerrLens.Integrate(gb0, seg.Medium.SelfFocusingN2(pulse), seg.Material.IndexAt(grid.OmegaCenter), lensPowerBefore, seg.LengthM, KerrLens.LensFactor(seg.KerrLensModel), out double collapseAt, out KerrLensExit lensExit);
+                    var lensed = KerrLens.Integrate(gb0, seg.Medium.SelfFocusingN2(pulse), seg.Material.IndexAt(grid.CarrierOmega), lensPowerBefore, seg.LengthM, KerrLens.LensFactor(seg.KerrLensModel), out double collapseAt, out KerrLensExit lensExit);
                     rec.Values["kerrLensPowerW"] = lensPowerBefore;
                     rec.Values["kerrLensExitRadiusXM"] = lensed.RadiusX(seg.LengthM); rec.Values["kerrLensExitRadiusYM"] = lensed.RadiusY(seg.LengthM);
                     // the lensed beam goes on to the later elements (beam tracking on); with a beam of the element's own, its lens acts on the arriving beam
@@ -610,14 +633,14 @@ namespace UltrafastEngine.Engine
                 rec.Notes.Add((el.LengthM > 0 ? "1-D element with length" : "1-D element with curved faces") + ": the transverse profile carried from '" + q.Profile.Origin + "' will be rescaled (not propagated) at the next spatial element, from the tracked beam, which includes the faces");
             }
 
-            bool carrierChanged = Math.Abs(pulse.Grid.OmegaCenter - omegaIn) > 1e-3 * omegaIn;
+            bool carrierChanged = Math.Abs(pulse.Grid.CarrierOmega - omegaIn) > 1e-3 * omegaIn;
             arrival += own.GroupDelayS;
             path.Add(own);
             if (carrierChanged)
             {
                 system = new DispersionPoint();
                 rec.Notes.Add(string.Format(CultureInfo.InvariantCulture, "carrier changed {0:F2} -> {1:F2} nm: system dispersion is accumulated afresh from here (new field)",
-                    2 * Math.PI * PhysicalConstants.SpeedOfLightMPerS / omegaIn * 1e9, 2 * Math.PI * PhysicalConstants.SpeedOfLightMPerS / pulse.Grid.OmegaCenter * 1e9));
+                    2 * Math.PI * PhysicalConstants.SpeedOfLightMPerS / omegaIn * 1e9, 2 * Math.PI * PhysicalConstants.SpeedOfLightMPerS / pulse.Grid.CarrierOmega * 1e9));
             }
             else system += own;
             cumLen += el.LengthM;
@@ -787,7 +810,7 @@ namespace UltrafastEngine.Engine
             var rest = cr.Elements.Skip(fromIndex).Where(x => x.Enabled).ToList();
             var tau = rest.Select(x => (Func<double, double>)x.GroupDelayAt).ToList();
             bool anyNl = rest.Any(x => x.Nonlinear != null || x.Active != null || x.FaceSegments.Any(f => !f.Segment.TimeOnly));
-            double pk = PulseMetrics.TemporalPower(p).Max(), k0 = g.OmegaCenter / PhysicalConstants.SpeedOfLightMPerS, bEst = 0;
+            double pk = PulseMetrics.TemporalPower(p).Max(), k0 = g.CarrierOmega / PhysicalConstants.SpeedOfLightMPerS, bEst = 0;
             foreach (var x in rest)
             {
                 foreach (var fsl in x.FaceSegments) { double bs = fsl.Segment.BPerW(p); if (bs > 0) bEst += bs * pk; }
@@ -817,6 +840,8 @@ namespace UltrafastEngine.Engine
                 if (n < 64) { a++; continue; }
                 break;
             }
+            // a second harmonic band on the grid (coating chi2): the rest of the system keeps it, so the step is not coarsened (and the window not cut)
+            if (g.SecondBandFromRad > 0) { b = Math.Min(b, 0); a = Math.Max(a, 0); }
             if (a == 0 && b == 0) return g;
             var ng = GridResampler.Derive(g, a, b, g.OmegaCenter).WithFrameOf(g);
             notes?.Add(string.Format(CultureInfo.InvariantCulture, "grid re-planned for the rest of the system: N = {0}, window {1:G4} ps, dt {2:G4} fs (carrier {3:F2} nm)",
@@ -900,9 +925,9 @@ namespace UltrafastEngine.Engine
 
         internal static DispersionPoint Reported(LinearTerm t, FrequencyGrid g)
         {
-            var d = t.DispersionAt(g.OmegaCenter);
+            var d = t.DispersionAt(g.CarrierOmega);
             double w = g.FrameOmega;
-            if (w == g.OmegaCenter) return d;
+            if (w == g.CarrierOmega) return d;
             var r = t.DispersionAt(w);
             d.GroupDelayS = r.GroupDelayS; d.FrameDelayS = r.FrameDelayS; d.GddS2 = r.GddS2; d.TodS3 = r.TodS3;
             return d;
@@ -1060,7 +1085,7 @@ namespace UltrafastEngine.Engine
                 for (int i = 0; i < n; i++)
                 {
                     double e2 = ax[i].Real * ax[i].Real + ax[i].Imaginary * ax[i].Imaginary + (scalar ? 0 : ay[i].Real * ay[i].Real + ay[i].Imaginary * ay[i].Imaginary);
-                    all += e2; if (g.OmegaAbsolute[i] < 0.5 * g.OmegaCenter) low += e2;
+                    all += e2; if (g.OmegaAbsolute[i] < 0.5 * g.CarrierOmega) low += e2;
                 }
                 lowFraction = all > 0 ? low / all : 0;
             }
@@ -1076,7 +1101,7 @@ namespace UltrafastEngine.Engine
             {
                 var d = Reported(t, g);
                 if (d.PhaseUnknown) continue;
-                double v = d.FramePhaseRad - d.FrameDelayS * g.OmegaCenter;
+                double v = d.FramePhaseRad - d.FrameDelayS * g.CarrierOmega;
                 if (!double.IsNaN(v) && !double.IsInfinity(v)) c += v;
             }
             return c;
@@ -1092,6 +1117,10 @@ namespace UltrafastEngine.Engine
                 if (j > nf / 2) state[k] *= back; else if (j < nf / 2) state[k] *= Complex.Conjugate(back);
             }
         }
+
+        /// <summary>True when the grid was marked for a second harmonic band (and still reaches it) with its centre on the frequency lattice.</summary>
+        private static bool HoldsSecondHarmonic(FrequencyGrid g) =>
+            g.SecondBandFromRad > 0 && g.OmegaAbsolute[g.N - 1] > g.SecondBandFromRad && Math.Abs(g.OmegaCenter / g.DOmega - Math.Round(g.OmegaCenter / g.DOmega)) < 1e-6;
 
         private static PulseField PropagateField(CompiledRun cr, PulseField p, NonlinearSegment seg, double arrival, double tauEl, string id, StepStatistics stats, ElementRecord rec, Action<double> prog, ZSnapshotSink zs = null)
         {

@@ -58,12 +58,12 @@ namespace UltrafastEngine.Instruments
             Tools.Put(o, "mainEnergyOutJ", rec.EnergyOutJ);
             Tools.Put(o, "efficiencyVsInput", rec.EnergyOutJ / Math.Max(1e-300, ein));
             Tools.Put(o, "efficiencyVsTotalIn", rec.EnergyOutJ / Math.Max(1e-300, ein + auxIn));
-            Tools.Put(o, "mainPhotons", rec.EnergyOutJ / (ActiveTools.Hbar * p.Grid.OmegaCenter));
+            Tools.Put(o, "mainPhotons", rec.EnergyOutJ / (ActiveTools.Hbar * p.Grid.CarrierOmega));
             foreach (var kv in rec.Byproducts)
             {
                 if (!ctx.Run.At.TryGetValue(rec.Id + "#" + kv.Key, out var bp)) continue;
                 Tools.Put(o, kv.Key + "EnergyJ", kv.Value.EnergyJ);
-                Tools.Put(o, kv.Key + "Photons", kv.Value.EnergyJ / (ActiveTools.Hbar * bp.Grid.OmegaCenter));
+                Tools.Put(o, kv.Key + "Photons", kv.Value.EnergyJ / (ActiveTools.Hbar * bp.Grid.CarrierOmega));
                 Tools.Put(o, kv.Key + "CentroidWavelengthM", kv.Value.CentroidWavelengthM);
             }
         }
@@ -82,7 +82,7 @@ namespace UltrafastEngine.Instruments
             var cr = ActiveTools.Crystal(ctx, out var rec);
             string scan = ctx.Spec.GetString("scan", "angle").ToLowerInvariant();
             int pts = ctx.Spec.GetInt("points", 201);
-            double wMain = ActiveTools.InputOf(ctx.Run, cr.Id).Grid.OmegaCenter;
+            double wMain = ActiveTools.InputOf(ctx.Run, cr.Id).Grid.CarrierOmega;
             double wAux = cr.Aux.Count > 0 ? cr.Aux[0].CenterOmega() : double.NaN;
             var x = new double[pts]; var s2 = new double[pts]; var dks = new double[pts];
             double range = ctx.Spec.GetDouble(scan == "angle" ? "rangeDeg" : scan == "temperature" ? "rangeK" : "rangeM", scan == "angle" ? 1.0 : scan == "temperature" ? 20 : scan == "period" ? 0.2e-6 : 20e-9);

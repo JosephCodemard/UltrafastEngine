@@ -12,7 +12,9 @@
 //   CoatingChi2Spec  LayerZzz / LayerZxx / LayerXzx (m/V per layer), Sheets (interface Index, m^2/V, side of E_z), ByProduct;
 //                    static FromJson(JsonObject, layerNames, materialNames, where); IsZero.
 //   CoatingChi2      static Pump(stack, omegaC, thetaRad) -> Fields; Kernel(stack, spec, thetaRad, pump, omega, intoSubstrate) -> [out s|p, ss|sp|pp];
-//                    Reflect(stack, spec, thetaRad, PulseField (x = s, y = p), areaM2) -> Result (forward and back second harmonic on a grid around 2 omega_c).
+//                    Reflect(stack, spec, thetaRad, PulseField (x = s, y = p), areaM2) -> Result (forward and back second harmonic on a grid around 2 omega_c);
+//                    Emitter(stack, spec, thetaRad, grid, mainField).Emit(es, ep, area, shArea): the same on the pulse's own grid (the second harmonic in
+//                    the main field) or per transverse grid point. Only the light below 1.5 omega_c drives.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -47,7 +49,7 @@ namespace UltrafastEngine.Physics
             var spec = new CoatingChi2Spec { LayerZzz = new double[n], LayerZxx = new double[n], LayerXzx = new double[n] };
             foreach (var k in o.Keys)
                 if (k != "layers" && k != "interfaces" && k != "secondHarmonic") throw new JsonException(where + ": unknown key \"" + k + "\" (layers, interfaces, secondHarmonic)");
-            string mode = o.GetString("secondHarmonic", "byproduct");
+            string mode = o.GetString("secondHarmonic", "mainField");
             if (mode != "mainField" && mode != "byproduct") throw new JsonException(where + ".secondHarmonic must be \"mainField\" or \"byproduct\"");
             spec.ByProduct = mode == "byproduct";
             var map = o.GetObject("layers");
@@ -196,60 +198,105 @@ namespace UltrafastEngine.Physics
             public double ForwardJ, BackJ;
         }
 
+        /// <summary>Frequencies from this multiple of the carrier up are the second-harmonic band: the drive is the light below it, the second
+        /// harmonic is made above it.</summary>
+        public const double BandSplit = 1.5;
+
         /// <summary>
         /// The second harmonic of one reflection of <paramref name="pulse"/> (x = s, y = p at the coating) on a beam of effective area
-        /// <paramref name="areaM2"/> (peak intensity = power / area). The second-harmonic beam of a Gaussian beam has half that area.
+        /// <paramref name="areaM2"/> (peak intensity = power / area), on its own grid around twice the carrier. The second-harmonic beam of a
+        /// Gaussian beam has half that area.
         /// </summary>
         public static Result Reflect(FilmStack stack, CoatingChi2Spec spec, double thetaRad, PulseField pulse, double areaM2)
         {
-            var g = pulse.Grid; int n = g.N;
-            double omegaC = g.OmegaCenter;
-            var shGrid = FrequencyGrid.Create(n, g.DTime, 2 * omegaC);
-            double toField = Math.Sqrt(2 / (Eps0 * C * stack.Incident.IndexAt(omegaC) * areaM2));   // |a| (V/m) per sqrt(W)
-            var ats = pulse.TemporalAx(); var atp = pulse.TemporalAy();
-            var prod = new[] { new Complex[n], new Complex[n], new Complex[n] };
-            for (int i = 0; i < n; i++)
+            var e = new Emitter(stack, spec, thetaRad, pulse.Grid, false);
+            var f = e.Emit(pulse.Ax, pulse.Ay, areaM2, areaM2 / 2);
+            var res = new Result { Forward = new PulseField(e.Grid, f.Fs, f.Fp, pulse.RepRateHz), Back = new PulseField(e.Grid, f.Bs, f.Bp, pulse.RepRateHz) };
+            res.ForwardJ = res.Forward.TotalEnergyJ(); res.BackJ = res.Back.TotalEnergyJ();
+            return res;
+        }
+
+        /// <summary>
+        /// The second harmonic of one coating for pulses on one grid: the stack's response per frequency bin is solved once and kept, so many
+        /// transverse grid points cost one transfer-matrix pass. The output is on <see cref="Grid"/>: the pulse's own grid
+        /// (<c>mainField</c>; its centre must sit on the frequency lattice, the harmonic is then a whole-bin shift), or a grid of the same step
+        /// around twice the carrier. <see cref="Emit"/> may run on several threads.
+        /// </summary>
+        public sealed class Emitter
+        {
+            public FrequencyGrid Grid { get; }
+            private readonly FilmStack _stack; private readonly CoatingChi2Spec _spec; private readonly double _theta, _omegaC, _areaIndex;
+            private readonly FrequencyGrid _in;
+            private readonly int _shift;   // output bin j takes the product's bin j + shift (modulo N: a sampled product's spectrum is periodic)
+            private readonly Fields _pump;
+            private readonly Complex[][,] _forward, _back;
+
+            public Emitter(FilmStack stack, CoatingChi2Spec spec, double thetaRad, FrequencyGrid grid, bool mainField)
             {
-                Complex s = ats[i] * toField, p = atp[i] * toField;
-                prod[0][i] = s * s; prod[1][i] = s * p; prod[2][i] = p * p;
+                _stack = stack; _spec = spec; _theta = thetaRad; _in = grid; _omegaC = grid.CarrierOmega;
+                _areaIndex = stack.Incident.IndexAt(_omegaC);
+                Grid = mainField ? grid : FrequencyGrid.Create(grid.N, grid.DTime, 2 * grid.CarrierOmega);
+                _shift = (int)Math.Round((Grid.OmegaCenter - 2 * grid.OmegaCenter) / grid.DOmega);
+                _pump = Pump(stack, _omegaC, thetaRad);
+                _forward = new Complex[grid.N][,]; _back = new Complex[grid.N][,];
             }
-            var spec3 = prod.Select(x => x.All(z => z == Complex.Zero) ? new Complex[n] : SpectralTransform.TimeToFreq(x)).ToArray();
-            double peak = 0;
-            foreach (var x in spec3) foreach (var z in x) peak = Math.Max(peak, z.Real * z.Real + z.Imaginary * z.Imaginary);
-            var fs = new Complex[n]; var fp = new Complex[n]; var bs = new Complex[n]; var bp = new Complex[n];
-            if (peak > 0)
+
+            /// <summary>The second harmonic of the pump spectra <paramref name="es"/>, <paramref name="ep"/> (sqrt(W) conventions of
+            /// <see cref="PulseField"/>) on a beam of area <paramref name="areaM2"/>, as spectra of a beam of area <paramref name="shAreaM2"/>:
+            /// reflected (Fs, Fp) and into the substrate (Bs, Bp). Only the light below <see cref="BandSplit"/> times the carrier drives.</summary>
+            public (Complex[] Fs, Complex[] Fp, Complex[] Bs, Complex[] Bp) Emit(Complex[] es, Complex[] ep, double areaM2, double shAreaM2)
             {
-                var pump = Pump(stack, omegaC, thetaRad);
+                int n = _in.N;
+                double split = BandSplit * _omegaC;
+                double toField = Math.Sqrt(2 / (Eps0 * C * _areaIndex * areaM2));   // |a| (V/m) per sqrt(W)
+                Complex[] Time(Complex[] a)
+                {
+                    var low = new Complex[n];
+                    for (int i = 0; i < n; i++) if (_in.OmegaAbsolute[i] < split) low[i] = a[i];
+                    return low.All(z => z == Complex.Zero) ? low : SpectralTransform.FreqToTime(low);
+                }
+                var ats = Time(es); var atp = Time(ep);
+                var prod = new[] { new Complex[n], new Complex[n], new Complex[n] };
                 for (int i = 0; i < n; i++)
                 {
-                    double w = shGrid.OmegaAbsolute[i];
-                    if (!(w > 0.4 * omegaC)) continue;
+                    Complex s = ats[i] * toField, p = atp[i] * toField;
+                    prod[0][i] = s * s; prod[1][i] = s * p; prod[2][i] = p * p;
+                }
+                var spec3 = prod.Select(x => x.All(z => z == Complex.Zero) ? new Complex[n] : SpectralTransform.TimeToFreq(x)).ToArray();
+                double peak = 0;
+                foreach (var x in spec3) foreach (var z in x) peak = Math.Max(peak, z.Real * z.Real + z.Imaginary * z.Imaginary);
+                var fs = new Complex[n]; var fp = new Complex[n]; var bs = new Complex[n]; var bp = new Complex[n];
+                if (!(peak > 0)) return (fs, fp, bs, bp);
+                for (int j = 0; j < n; j++)
+                {
+                    int i = ((j + _shift) % n + n) % n;
+                    double w = Grid.OmegaAbsolute[j];
+                    if (!(w >= split)) continue;
                     double m = 0;
-                    for (int j = 0; j < 3; j++) m = Math.Max(m, spec3[j][i].Real * spec3[j][i].Real + spec3[j][i].Imaginary * spec3[j][i].Imaginary);
+                    for (int q = 0; q < 3; q++) m = Math.Max(m, spec3[q][i].Real * spec3[q][i].Real + spec3[q][i].Imaginary * spec3[q][i].Imaginary);
                     if (!(m > 1e-20 * peak)) continue;
                     for (int side = 0; side < 2; side++)
                     {
-                        var k = Kernel(stack, spec, thetaRad, pump, w, side == 1);
-                        var medium = side == 1 ? stack.Substrate : stack.Incident;
-                        double nOut = medium.IndexAt(w);
-                        double toAmplitude = Math.Sqrt(Eps0 * C * nOut * (areaM2 / 2) / 2);
+                        // two threads may solve the same bin: the result is the same
+                        var cache = side == 0 ? _forward : _back;
+                        var k = cache[j] ?? (cache[j] = Kernel(_stack, _spec, _theta, _pump, w, side == 1));
+                        var medium = side == 1 ? _stack.Substrate : _stack.Incident;
+                        double toAmplitude = Math.Sqrt(Eps0 * C * medium.IndexAt(w) * shAreaM2 / 2);
                         // the power through the surface goes with the normal component: the beam's cross-section changes with the angle in the substrate
                         if (side == 1)
                         {
-                            double xi = stack.Incident.IndexAt(w) * Math.Sin(thetaRad);
+                            double xi = _stack.Incident.IndexAt(w) * Math.Sin(_theta);
                             var cosOut = ThinFilm.CosTheta(ThinFilm.ComplexIndex(medium, w), xi);
-                            toAmplitude *= Math.Sqrt(Math.Max(0, cosOut.Real) / Math.Cos(thetaRad));
+                            toAmplitude *= Math.Sqrt(Math.Max(0, cosOut.Real) / Math.Cos(_theta));
                         }
                         Complex os = k[0, 0] * spec3[0][i] + k[0, 1] * spec3[1][i] + k[0, 2] * spec3[2][i];
                         Complex op = k[1, 0] * spec3[0][i] + k[1, 1] * spec3[1][i] + k[1, 2] * spec3[2][i];
-                        if (side == 0) { fs[i] = os * toAmplitude; fp[i] = op * toAmplitude; }
-                        else { bs[i] = os * toAmplitude; bp[i] = op * toAmplitude; }
+                        if (side == 0) { fs[j] = os * toAmplitude; fp[j] = op * toAmplitude; }
+                        else { bs[j] = os * toAmplitude; bp[j] = op * toAmplitude; }
                     }
                 }
+                return (fs, fp, bs, bp);
             }
-            var res = new Result { Forward = new PulseField(shGrid, fs, fp, pulse.RepRateHz), Back = new PulseField(shGrid, bs, bp, pulse.RepRateHz) };
-            res.ForwardJ = res.Forward.TotalEnergyJ(); res.BackJ = res.Back.TotalEnergyJ();
-            return res;
         }
     }
 }

@@ -420,6 +420,36 @@ namespace UltrafastEngine.Transverse
         /// spectral support of <paramref name="spectrum"/> (relative level 1e-6).</summary>
         public static int[] SampleBins(double[] spectrum, int count = 48)
         {
+            return SampleBins(spectrum, count, -1);
+        }
+
+        // grids that hold a second harmonic band (FrequencyGrid.WithSecondBand), keyed by their frequency array
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<double[], object> SecondBands = new System.Runtime.CompilerServices.ConditionalWeakTable<double[], object>();
+        internal static void MarkSecondBand(double[] omegaAbs, double fromRad) { SecondBands.Remove(omegaAbs); SecondBands.Add(omegaAbs, fromRad); }
+
+        /// <summary>The first bin of the second band of <paramref name="omegaAbs"/>, or -1.</summary>
+        private static int SplitBin(double[] omegaAbs)
+        {
+            if (!SecondBands.TryGetValue(omegaAbs, out var o)) return -1;
+            double from = (double)o; int i = 0;
+            while (i < omegaAbs.Length && omegaAbs[i] < from) i++;
+            return i;
+        }
+
+        /// <summary>As <see cref="SampleBins(double[], int)"/> with two separated bands, below and from <paramref name="split"/>: each band that
+        /// carries any light gets its own samples over its own support (at least 8 in the upper one, whatever its share of the power).</summary>
+        public static int[] SampleBins(double[] spectrum, int count, int split)
+        {
+            if (split > 0 && split < spectrum.Length && count > 1)
+            {
+                var low = new double[spectrum.Length]; var high = new double[spectrum.Length];
+                Array.Copy(spectrum, low, split); Array.Copy(spectrum, split, high, split, spectrum.Length - split);
+                if (low.Max() > 0 && high.Max() > 0)
+                {
+                    int upper = Math.Max(8, count / 4);
+                    return SampleBins(low, Math.Max(8, count - upper), -1).Concat(SampleBins(high, upper, -1)).ToArray();
+                }
+            }
             int n = spectrum.Length; double mx = spectrum.Max();
             int lo = 0, hi = n - 1;
             while (lo < n - 1 && spectrum[lo] < 1e-6 * mx) lo++;
@@ -581,7 +611,7 @@ namespace UltrafastEngine.Transverse
                 pwT[i] = s + ax[i].Real * ax[i].Real + ax[i].Imaginary * ax[i].Imaginary;
             }
             // re-sample both shapes at bins chosen from the total spectrum
-            var bins = SampleBins(pwT, samples);
+            var bins = SampleBins(pwT, samples, SplitBin(omegaAbs));
             var om = bins.Select(b => omegaAbs[b]).ToArray(); int nf = bins.Length;
             var dx = new Complex[M * nf]; var dy = new Complex[M * nf];
             for (int f = 0; f < nf; f++)
@@ -634,7 +664,7 @@ namespace UltrafastEngine.Transverse
                 double ph = c.Magnitude > 0 ? c.Phase : 0;
                 a[i] = Complex.FromPolarCoordinates(Math.Sqrt(s), ph);
             }
-            var bins = SampleBins(pw, samples);
+            var bins = SampleBins(pw, samples, SplitBin(omegaAbs));
             var om = bins.Select(b => omegaAbs[b]).ToArray();
             int nf = bins.Length;
             var data = new Complex[M * nf];

@@ -984,7 +984,7 @@ namespace UltrafastEngine.Physics
             int nf = Field.N;
             var w = new double[nf / 2 - 1];
             for (int k = 0; k < w.Length; k++) w[k] = Field.OmegaAbsolute[nf / 2 + 1 + k];
-            return new OmegaAxis(w, CarrierBin - 1, Envelope.FrameOmega);
+            return new OmegaAxis(w, CarrierBin + Envelope.CarrierIndex - Envelope.N / 2 - 1, Envelope.FrameOmega);
         }
     }
 

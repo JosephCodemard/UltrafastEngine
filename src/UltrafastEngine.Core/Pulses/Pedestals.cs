@@ -68,7 +68,7 @@ namespace UltrafastEngine.Pulses
                 double corr = c.GetDouble("correlationRadPerS", double.NaN);
                 if (double.IsNaN(corr) && c.Has("correlationNm"))
                 {
-                    double lam = 2 * Math.PI * PhysicalConstants.SpeedOfLightMPerS / g.OmegaCenter;
+                    double lam = 2 * Math.PI * PhysicalConstants.SpeedOfLightMPerS / g.CarrierOmega;
                     corr = 2 * Math.PI * PhysicalConstants.SpeedOfLightMPerS * c.GetDouble("correlationNm", 0) * 1e-9 / (lam * lam);
                 }
                 if (double.IsNaN(corr)) corr = 10 * g.DOmega;
@@ -94,7 +94,7 @@ namespace UltrafastEngine.Pulses
                         double phi = c.GetDouble("phaseRad", 0), gdd = c.GetDouble("gddFs2", 0) * 1e-30 + c.GetDouble("gddS2", 0);
                         for (int i = 0; i < n; i++)
                         {
-                            double d = g.OmegaOffset[i];
+                            double d = g.CarrierOffset[i];
                             // a delay tau appears as exp(+i d tau) in this engine's convention (positive dphi/dw = later)
                             total[i] += fieldFactor * a[i] * Complex.FromPolarCoordinates(1, d * delay + phi + gdd * d * d / 2);
                         }
@@ -130,7 +130,7 @@ namespace UltrafastEngine.Pulses
                         double[] shape;
                         if (c.Has("bandwidthFwhmM") || c.Has("bandwidthFwhmNm"))
                         {
-                            double lam = 2 * Math.PI * PhysicalConstants.SpeedOfLightMPerS / g.OmegaCenter;
+                            double lam = 2 * Math.PI * PhysicalConstants.SpeedOfLightMPerS / g.CarrierOmega;
                             double bw = c.GetDouble("bandwidthFwhmM", c.GetDouble("bandwidthFwhmNm", 0) * 1e-9);
                             double lc = c.GetDouble("centerWavelengthM", lam);
                             double wc = 2 * Math.PI * PhysicalConstants.SpeedOfLightMPerS / lc, dw = 2 * Math.PI * PhysicalConstants.SpeedOfLightMPerS * bw / (lc * lc);

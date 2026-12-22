@@ -228,10 +228,10 @@ namespace UltrafastEngine.Schema
                 .Bool("selfSteepening", "Self-steepening of the Kerr term", "true")
                 .Num("areaM2", "m^2", "Effective beam area at the mirror (intensity = power / area)", "the element's beam, the carried profile, the tracked beam or inputBeam")
                 .Num("beamRadiusM", "m", "1/e^2 beam radius at the mirror (area pi w^2 / 2)"));
-            add(new ComponentSpec("coatingChi2", "", "Second-order susceptibility of a coating: the second harmonic of the reflection, undepleted first order, recorded as the by-products sh and shBack. No catalogue values.").DocAt("plugins/coatings.md#second-harmonic-of-films-and-interfaces")
+            add(new ComponentSpec("coatingChi2", "", "Second-order susceptibility of a coating: the second harmonic of the reflection, undepleted first order; the reflected harmonic propagates in the main beam (or is the by-product sh), the one into the substrate is the by-product shBack. No catalogue values.").DocAt("plugins/coatings.md#second-harmonic-of-films-and-interfaces")
                 .P("layers", ParamType.Any, "", "By layer or material name: {symmetry: \"cinfv\", zzzMPerV, zxxMPerV, xzxMPerV} (m/V); an amorphous film has no bulk chi2, so the symmetry must be stated", "none")
                 .P("interfaces", ParamType.Any, "", "List of {index (between layer index - 1 and index; 0 is the top surface), zzzM2PerV, zxxM2PerV, xzxM2PerV (m^2/V), side: incident | substrate (where E_z is taken)}", "none")
-                .Enum("secondHarmonic", new[] { "byproduct", "mainField" }, "byproduct: the second harmonic on its own grid around 2 omega0; mainField is not modelled yet", "byproduct"));
+                .Enum("secondHarmonic", new[] { "mainField", "byproduct" }, "mainField: the reflected second harmonic joins the main beam at 2 omega0 (the grid is widened to hold it) and later elements act on it; byproduct: it is recorded on its own grid as the by-product sh", "mainField"));
             add(new ComponentSpec("coatingNonlinearCarriers", "", "Free carriers of a nonlinear coating: K-photon generation at the local intensity, the Drude index and absorption.").DocAt("plugins/coatings.md#level-1-nonlinear-coating")
                 .P("material", ParamType.Any, "", "The layers that make carriers: a layer name, a material name or alias, a layer index, or a list of them", required: true)
                 .Int("order", "Photons per carrier K (whole number >= 1)", required: true)

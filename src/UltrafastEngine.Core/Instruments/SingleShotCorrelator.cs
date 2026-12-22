@@ -90,7 +90,7 @@ namespace UltrafastEngine.Instruments
             double dt = g.DTime;
             string sampKind = s.GetString("samplingPulse", "secondHarmonic");
             if (sampKind != "secondHarmonic" && sampKind != "fundamental") throw new InvalidOperationException("singleShotCorrelator: samplingPulse is \"secondHarmonic\" or \"fundamental\".");
-            double omegaT = g.OmegaCenter, omegaS = sampKind == "secondHarmonic" ? 2 * omegaT : omegaT;
+            double omegaT = g.CarrierOmega, omegaS = sampKind == "secondHarmonic" ? 2 * omegaT : omegaT;
 
             // ---- indices
             double nT, nS, ngT, ngS; string how;

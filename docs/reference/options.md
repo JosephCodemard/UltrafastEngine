@@ -1639,13 +1639,13 @@ Spectral phase coefficients about the carrier.
 
 ### `coatingChi2`
 
-Second-order susceptibility of a coating: the second harmonic of the reflection, undepleted first order, recorded as the by-products sh and shBack. No catalogue values. More: [plugins/coatings.md#second-harmonic-of-films-and-interfaces](../plugins/coatings.md#second-harmonic-of-films-and-interfaces)
+Second-order susceptibility of a coating: the second harmonic of the reflection, undepleted first order; the reflected harmonic propagates in the main beam (or is the by-product sh), the one into the substrate is the by-product shBack. No catalogue values. More: [plugins/coatings.md#second-harmonic-of-films-and-interfaces](../plugins/coatings.md#second-harmonic-of-films-and-interfaces)
 
 | key | type | unit | default | meaning |
 |---|---|---|---|---|
 | `layers` | any |  | none | By layer or material name: {symmetry: "cinfv", zzzMPerV, zxxMPerV, xzxMPerV} (m/V); an amorphous film has no bulk chi2, so the symmetry must be stated |
 | `interfaces` | any |  | none | List of {index (between layer index - 1 and index; 0 is the top surface), zzzM2PerV, zxxM2PerV, xzxM2PerV (m^2/V), side: incident \| substrate (where E_z is taken)} |
-| `secondHarmonic` | `"byproduct"` \| `"mainField"` |  | byproduct | byproduct: the second harmonic on its own grid around 2 omega0; mainField is not modelled yet |
+| `secondHarmonic` | `"mainField"` \| `"byproduct"` |  | mainField | mainField: the reflected second harmonic joins the main beam at 2 omega0 (the grid is widened to hold it) and later elements act on it; byproduct: it is recorded on its own grid as the by-product sh |
 
 ### `coatingLayer`
 

@@ -110,7 +110,7 @@ namespace UltrafastEngine.Gain
                     double W = off[i];
                     _h[i] = Complex.FromPolarCoordinates(a, ph[i] + 0.5 * GddS2 * W * W + TodS3 * W * W * W / 6);
                 }
-                _kerr = Materials.Sum(t => t.M.N2 * t.L) * g.OmegaCenter / PhysicalConstants.SpeedOfLightMPerS;
+                _kerr = Materials.Sum(t => t.M.N2 * t.L) * g.CarrierOmega / PhysicalConstants.SpeedOfLightMPerS;
             }
             for (int i = 0; i < ax.Length; i++) { ax[i] *= _h[i]; if (ay != null) ay[i] *= _h[i]; }
             if (_kerr == 0) return 0;
@@ -415,7 +415,7 @@ namespace UltrafastEngine.Gain
             RateEquationDevices.Begin();
             var g = p.Grid; int n = g.N; var notes = ctx.Record.Notes; var r = ctx.Record;
             bool spatial = TransverseAware;
-            double w0 = g.OmegaCenter, wmode = GainRun.ModeRadius(S, p, notes, GainRun.TrackedOrCarried(ctx));
+            double w0 = g.CarrierOmega, wmode = GainRun.ModeRadius(S, p, notes, GainRun.TrackedOrCarried(ctx));
             double e0 = p.TotalEnergyJ();
             // host dispersion (frame-referenced, as for a bulk element)
             var axis = OmegaAxis.FromGrid(g);
@@ -614,7 +614,7 @@ namespace UltrafastEngine.Gain
         {
             RateEquationDevices.Begin();
             var g = p.Grid; int n = g.N; var notes = ctx.Record.Notes; var r = ctx.Record;
-            double w0 = g.OmegaCenter, wmode = GainRun.ModeRadius(S, p, notes, GainRun.TrackedOrCarried(ctx)), e0 = p.TotalEnergyJ();
+            double w0 = g.CarrierOmega, wmode = GainRun.ModeRadius(S, p, notes, GainRun.TrackedOrCarried(ctx)), e0 = p.TotalEnergyJ();
             var axis = OmegaAxis.FromGrid(g);
             Faces?.Prepare(axis);
             if (Faces != null)
