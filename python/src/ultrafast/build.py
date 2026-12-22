@@ -802,7 +802,8 @@ def coating_layer(material: Optional[str] = None, *, n: Optional[float] = None, 
                   qwot: Optional[float] = None, name: Optional[str] = None) -> "T.CoatingLayer":
     """One layer of a :func:`coating_stack`: a catalogue ``material`` or a constant index ``n`` (with extinction ``k``), and a physical
     thickness ``thickness_m`` or an optical thickness ``qwot`` in quarter waves at the stack's design wavelength (default 1). ``name``: a
-    label that :func:`coating_nonlinear` (``n2_m2_per_w``) and :func:`coating_carriers` (``material``) can address the layer by."""
+    label that :func:`coating_nonlinear` (``n2_m2_per_w``) and :func:`coating_carriers` (``material``) can address the layer by.
+    ``n`` / ``k`` cannot be given with ``material`` (the engine refuses the layer)."""
     return _clean({"material": material, "n": n, "k": k, "thicknessM": thickness_m, "qwot": qwot, "name": name})
 
 

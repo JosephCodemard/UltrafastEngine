@@ -76,6 +76,8 @@ def layer(material: Optional[Material] = None, *, thickness_m: Optional[float] =
     """A layer of a catalogue ``material`` (or constant ``n`` and ``k``) with a physical thickness or a number of quarter-waves."""
     out: Layer = {}
     if material is not None:
+        if n is not None or k:
+            raise ValueError("layer takes a catalogue material or a constant n (and k), not both")
         out["material"] = material
     elif n is not None:
         out["n"] = float(n)

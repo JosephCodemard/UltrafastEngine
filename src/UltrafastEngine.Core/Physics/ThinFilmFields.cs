@@ -106,6 +106,7 @@ namespace UltrafastEngine.Physics
             foreach (var lv in arr)
             {
                 var lo = lv.AsObject();
+                CheckLayerIndex(lo, origin + " layer " + i);
                 var m = lo.Has("material") ? ResolveMaterial(lo["material"], materials, origin + " layer " + i) : Constant(lo.GetRequiredDouble("n", origin + " layer " + i), lo.GetDouble("k", 0));
                 double d;
                 if (lo.Has("thicknessM")) d = lo.GetDouble("thicknessM", 0);
@@ -117,6 +118,14 @@ namespace UltrafastEngine.Physics
                 i++;
             }
             return s;
+        }
+
+        /// <summary>A layer is either a catalogue material or a constant index: n or k next to "material" is an error, not ignored.</summary>
+        public static void CheckLayerIndex(JsonObject layer, string origin)
+        {
+            if (layer.Has("material") && (layer.Has("n") || layer.Has("k")))
+                throw new JsonException(origin + ": \"n\" and \"k\" are not read with \"material\" (the layer takes the catalogue index and extinction). "
+                    + "Give a constant-index layer {\"n\": .., \"k\": .., \"thicknessM\" | \"qwot\": ..} without \"material\", or \"material\": {\"n\": .., \"k\": ..} in a coatings-plugin stack.");
         }
 
         /// <summary>A material from a JSON value: a name (through <paramref name="materials"/>), a constant index (number) or {"n": .., "k": ..}.</summary>

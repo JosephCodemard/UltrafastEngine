@@ -205,6 +205,7 @@ namespace UltrafastEngine.Physics
                     foreach (var lv in arr)
                     {
                         var lo = lv.AsObject();
+                        FilmStack.CheckLayerIndex(lo, origin + " layer " + layers.Count);
                         var m = lo.Has("material") ? materials(lo.GetRequiredString("material", origin + " layer")) : FilmStack.Constant(lo.GetRequiredDouble("n", origin + " layer (material or n)"), lo.GetDouble("k", 0));
                         double d = lo.Has("thicknessM") ? lo.GetDouble("thicknessM", 0) : lo.GetDouble("qwot", 1.0) * designL / (4 * m.IndexAt(2 * Math.PI * c / designL));
                         layers.Add(new FilmLayer { Material = m, ThicknessM = d });

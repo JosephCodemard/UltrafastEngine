@@ -466,7 +466,7 @@ A gas material block; ``density_model="virial"`` uses the second virial coeffici
 
 ### `coating_layer(material: Optional[str] = None, *, n: Optional[float] = None, k: Optional[float] = None, thickness_m: Optional[float] = None, qwot: Optional[float] = None, name: Optional[str] = None) -> 'T.CoatingLayer'`
 
-One layer of a :func:`coating_stack`: a catalogue ``material`` or a constant index ``n`` (with extinction ``k``), and a physical thickness ``thickness_m`` or an optical thickness ``qwot`` in quarter waves at the stack's design wavelength (default 1). ``name``: a label that :func:`coating_nonlinear` (``n2_m2_per_w``) and :func:`coating_carriers` (``material``) can address the layer by.
+One layer of a :func:`coating_stack`: a catalogue ``material`` or a constant index ``n`` (with extinction ``k``), and a physical thickness ``thickness_m`` or an optical thickness ``qwot`` in quarter waves at the stack's design wavelength (default 1). ``name``: a label that :func:`coating_nonlinear` (``n2_m2_per_w``) and :func:`coating_carriers` (``material``) can address the layer by. ``n`` / ``k`` cannot be given with ``material`` (the engine refuses the layer).
 
 ### `coating_carriers(material: Any, order: int, sigma_k: Optional[float] = None, *, neutral_density_m3: Optional[float] = None, effective_mass: Optional[float] = None, recombination_s: Optional[float] = None, collision_time_s: Any = None, avalanche: Optional[bool] = None, absorption: Optional[bool] = None, frequency_resolved: Optional[bool] = None, model: Optional[str] = None, rate: Optional[str] = None, band_gap_ev: Optional[float] = None, reduced_mass: Optional[float] = None) -> 'T.CoatingNonlinearCarriers'`
 

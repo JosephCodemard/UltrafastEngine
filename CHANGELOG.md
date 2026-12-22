@@ -14,6 +14,7 @@
 - Changed result (default on): mirrors, interfaces, plates and faces apply r(omega, k) to a carried transverse profile (lateral shift, spatial chirp, angular filtering, depolarisation); `physics.angleResolvedCoatings: false` restores the value at the central angle. 1-D runs are unchanged. The energy change is booked as `coating`. A radial grid at oblique incidence warns and keeps the uniform value.
 - Changed result: the oblique coated faces of a spatial bulk element (cartesian grid) take the factor on the element's (k, omega) field, at entry and exit, including the front face of the element that creates the profile.
 - Fixed: the collapse of a vector transverse field gives a cross-polarised shape that is odd across the beam the phase of the x component, not that of its rounding residue (which spoilt the interpolation between stored frequencies).
+- Fixed: a coating layer given with `material` and also `k` or `n` is an error (they were ignored).
 - Added (Python): `n4_m4_per_w2`, `raman`, `multiphoton_absorption` on the `coating` operator; the same with `chi2` and `thermal` on `coating_nonlinear`; `rate`, `band_gap_ev`, `reduced_mass` on `coating_carriers` (`sigma_k` now optional); `self_consistent` on `nonlinear_compare`.
 - Tests: `CoatingAngleResolvedTests` (9).
 

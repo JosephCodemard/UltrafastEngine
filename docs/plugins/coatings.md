@@ -63,7 +63,8 @@ stack = co.stack([co.layer("Ta2O5_film", qwot=1), co.layer("SiO2_film", thicknes
 ```
 
 A material is a catalogue name (including the thin-film materials of [Materials](../reference/materials.md#thin-film-materials)) or
-`{"n": 2.1, "k": 0.001}` for a constant index. Layers are listed from the incident medium. The incident medium must be lossless.
+`{"n": 2.1, "k": 0.001}` for a constant index. A layer takes one of the two: `n` or `k` next to `material` is an error (to change
+the extinction of a catalogue layer, use an [override rule](../reference/overriding.md) with `layer`). Layers are listed from the incident medium. The incident medium must be lossless.
 
 ### Conventions
 
