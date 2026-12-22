@@ -49,8 +49,9 @@ namespace UltrafastEngine.Physics
         /// change (no population in its layer, or dn = dk = 0 at every time). The populations are evaluated serially on the calling thread (user code
         /// may not be reentrant), in the order of <paramref name="pops"/> and of the depth samples.</summary>
         public static Complex[][] DepthEpsilon(CoatingDepthFields f, Complex[] spectrum, Complex[] spectrumY, double[] time, double[] tLab, double areaM2,
-            IList<CoatingPopulation> pops, double[] layerStartM, string elementId)
+            IList<CoatingPopulation> pops, double[] layerStartM, string elementId, CoatingDepthFields fieldsY = null)
         {
+            var fy = fieldsY ?? f;
             int N = spectrum.Length, ns = f.Samples, k0 = f.BandFirst;
             var res = new Complex[ns][];
             var bx = new Complex[N]; var bz = new Complex[N]; var byx = new Complex[N]; var byz = new Complex[N];
@@ -62,8 +63,8 @@ namespace UltrafastEngine.Physics
                 double n = f.LayerIndex[j], ratio = n / f.N0, W = f.WeightM[j];
                 var ex = Field(f.Ex[j], k0, spectrum, bx);
                 var ez = f.IsP ? Field(f.Ez[j], k0, spectrum, bz) : null;
-                var yx = spectrumY != null ? Field(f.Ex[j], k0, spectrumY, byx) : null;
-                var yz = spectrumY != null && f.IsP ? Field(f.Ez[j], k0, spectrumY, byz) : null;
+                var yx = spectrumY != null ? Field(fy.Ex[j], fy.BandFirst, spectrumY, byx) : null;
+                var yz = spectrumY != null && fy.IsP ? Field(fy.Ez[j], fy.BandFirst, spectrumY, byz) : null;
                 var I = new double[N];
                 for (int t = 0; t < N; t++)
                 {
@@ -101,13 +102,14 @@ namespace UltrafastEngine.Physics
         /// <summary>The first-order term of the populations on one reflection: <see cref="DepthEpsilon"/>, then the depth sum of
         /// <see cref="CoatingLayerModulation.Run(CoatingDepthFields, Complex[], double[], double, Func{int, Complex[]}, Complex[])"/>. Null when no depth changes.</summary>
         public static CoatingLayerModulationResult Run(CoatingDepthFields f, Complex[] spectrum, Complex[] spectrumY, double[] omegaAbs, double[] time, double[] tLab, double areaM2,
-            IList<CoatingPopulation> pops, double[] layerStartM, string elementId, out Complex[][] dEps)
+            IList<CoatingPopulation> pops, double[] layerStartM, string elementId, out Complex[][] dEps, CoatingDepthFields fieldsY = null)
         {
-            dEps = DepthEpsilon(f, spectrum, spectrumY, time, tLab, areaM2, pops, layerStartM, elementId);
+            dEps = DepthEpsilon(f, spectrum, spectrumY, time, tLab, areaM2, pops, layerStartM, elementId, fieldsY);
             if (dEps.All(x => x == null)) return null;
             double dt = time.Length > 1 ? time[1] - time[0] : 0;
             var d = dEps;
-            return CoatingLayerModulation.Run(f, spectrum, omegaAbs, dt, j => d[j], spectrumY);
+            if (fieldsY == null) return CoatingLayerModulation.Run(f, spectrum, omegaAbs, dt, j => d[j], spectrumY);
+            return CoatingLayerModulation.RunTwoFields(f, spectrum, fieldsY, spectrumY, omegaAbs, dt, j => d[j]);
         }
 
         private static Complex[] Field(Complex[] e, int k0, Complex[] s, Complex[] buf)

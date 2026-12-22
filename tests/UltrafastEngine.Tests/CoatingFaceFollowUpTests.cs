@@ -293,7 +293,7 @@ namespace UltrafastEngine.Tests
         private static RunSpec MirrorRun(double peakW, double angleDeg = 0) =>
             Spec(O("shape", "gaussian", "centerWavelengthM", Lam, "durationFwhmS", 100e-15, "peakPowerW", peakW, "polarization", O("angleDeg", angleDeg)), O("grid", O("auto", false, "n", 4096, "windowS", 8e-12), "physics", O("raman", false), "stepper", O("tolerance", 1e-11)));
 
-        [Test(Category = "coatings", Reference = "a pulse polarised at 30 deg to the s axis on a nonlinear quarter-wave mirror at 30 deg (Kerr only) takes the Jones weights: B = k0 P / A times c^4 G_ss + s^4 G_pp + c^2 s^2 (both cross-phase and coherent weights), c = cos 30, s = sin 30, the real parts of CoatingNonlinearity.JonesWeights at the carrier, and no warning; with carriers the same pulse is an error that says how to make the light s or p; a pure s pulse at 30 deg keeps the s weight", Tolerance = "1e-6 (the s share of the sampled pulse)")]
+        [Test(Category = "coatings", Reference = "a pulse polarised at 30 deg to the s axis on a nonlinear quarter-wave mirror at 30 deg (Kerr only) takes the Jones weights: B = k0 P / A times c^4 G_ss + s^4 G_pp + c^2 s^2 (both cross-phase and coherent weights), c = cos 30, s = sin 30, the real parts of CoatingNonlinearity.JonesWeights at the carrier, and no warning; with Level 1 carriers the same pulse is an error that says how to make the light s or p; a pure s pulse at 30 deg keeps the s weight", Tolerance = "1e-6 (the s share of the sampled pulse)")]
         public void MixedPolarisation_AboveFiveDegrees_KerrOnlyTakesTheJonesWeights_CarriersRefused()
         {
             double th = 30 * Math.PI / 180;

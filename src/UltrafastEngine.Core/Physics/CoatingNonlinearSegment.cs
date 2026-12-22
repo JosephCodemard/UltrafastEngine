@@ -20,7 +20,8 @@
 //                            1-D path at every transverse grid point, Physics/PointwiseScreen.cs; the profile stays exact. With an explicit area the
 //                            1-D path runs on the whole beam and the profile is marked not exact)
 //     static SolveCount, DepthSolveCount, AoiSolveCount (Jones solutions; cache misses, for the tests); static Band(spectralIntensity)
-//                            Both components at oblique incidence: the Kerr part runs the Jones weights (Physics/CoatingJonesKerr.cs).
+//                            Both components at oblique incidence: the Kerr part runs the Jones weights (Physics/CoatingJonesKerr.cs); Level 1.5 carriers,
+//                            time-varying layers and populations solve the depth fields of s and of p (Level 1 carriers: 5 deg at most).
 //     static double N2LeffAtCarrier(stack, n2, thetaRad, p, omegaC)  (the grid planner's B estimate)
 //
 // Physics: dA = F^-1[ i (omega / c) n2 Leff(omega) F[ |A|^2 A ] ] / A_eff over one reflection, n2 Leff(omega) = sum_l n2_l int eta(z, omega_c) w(z, omega) dz
@@ -141,8 +142,8 @@ namespace UltrafastEngine.Physics
         public const double ChangeWarnSize = 0.05;
         /// <summary>Internal-field share in the window's end strips (<see cref="CoatingCarrierResponse.EdgeShare"/>) above which the window-wrap warning is given.</summary>
         public const double WrapWarnFraction = 1e-4;
-        /// <summary>Largest angle of incidence (deg) at which a pulse with both components is accepted with carriers, a time-varying layer index,
-        /// populations or a gammaTable (they use the fields of one polarisation); the Kerr effect of a stack takes any angle (Jones weights).</summary>
+        /// <summary>Largest angle of incidence (deg) at which a pulse with both components is accepted with Level 1 carriers (one effective path) or a
+        /// gammaTable; the Kerr effect of a stack (Jones weights), Level 1.5 carriers, a time-varying layer index and populations take any angle.</summary>
         public const double MaxTwoPolarisationAoiDeg = 5;
         /// <summary>Non-Hermitian part of the Jones weights above which the run warns.</summary>
         public const double NonHermitianWarnSize = 1e-3;
@@ -370,10 +371,13 @@ namespace UltrafastEngine.Physics
             foreach (var pop in Populations) for (int l = 0; l < used.Length; l++) if (pop.Layers[l]) used[l] = true;
             bool two = q.Ay.Any(z => z != Complex.Zero);
             double eIn = q.TotalEnergyJ();
-            var f = DepthFields(q, host, null, used, "populations " + string.Join("", used.Select(b => b ? '1' : '0')));
-            if (InstantaneousFields || (Carriers != null && CarrierModel(host.SpecWhere("coating")) == "level1")) f = f.InstantaneousLimit();
+            string tag = "populations " + string.Join("", used.Select(b => b ? '1' : '0'));
+            bool separate = SeparateFields(two);
+            var f = DepthFields(q, host, null, used, tag, IsP);
+            var fy = separate ? DepthFields(q, host, null, used, tag, !IsP, f.Bytes) : null;
+            if (InstantaneousFields || (Carriers != null && CarrierModel(host.SpecWhere("coating")) == "level1")) { f = f.InstantaneousLimit(); fy = fy?.InstantaneousLimit(); }
             var starts = CoatingPopulationResponse.LayerStartsM(s.Layers);
-            var res = CoatingPopulationResponse.Run(f, q.Ax, two ? q.Ay : null, g.OmegaAbsolute, t, tl, ar.Item1, Populations, starts, host.ElementId, out var dEps);
+            var res = CoatingPopulationResponse.Run(f, q.Ax, two ? q.Ay : null, g.OmegaAbsolute, t, tl, ar.Item1, Populations, starts, host.ElementId, out var dEps, fy);
             if (res == null)
             {
                 host.Notes.Add(host.Label("coating, populations") + ": no population changes the index at any depth (the reflection is unchanged)");
@@ -455,7 +459,9 @@ namespace UltrafastEngine.Physics
             var used = new bool[mask.Length];
             for (int l = 0; l < used.Length; l++) used[l] = dEps[l] != null;
             bool two = q.Ay.Any(z => z != Complex.Zero);
-            var sx = (Complex[])q.Ax.Clone(); var sy = two ? (Complex[])q.Ay.Clone() : null;
+            // s and p light at oblique incidence: each component with the fields (and the static change) of its own polarisation
+            bool separate = SeparateFields(two);
+                        var sx = (Complex[])q.Ax.Clone(); var sy = two ? (Complex[])q.Ay.Clone() : null;
             double eIn = q.TotalEnergyJ(), sumS = 0;
             for (int k = 0; k < sx.Length; k++) sumS += sx[k].Real * sx[k].Real + sx[k].Imaginary * sx[k].Imaginary + (sy == null ? 0 : sy[k].Real * sy[k].Real + sy[k].Imaginary * sy[k].Imaginary);
             double staticAbsorbedJ = 0;
@@ -466,23 +472,28 @@ namespace UltrafastEngine.Physics
                 band = Band(q.SpectralIntensity());
                 if (sign > 0)
                 {
-                    double a = CoatingLayerModulation.StaticChange(s.Incident, s.Substrate, s.Layers, frozen, ThetaRad, IsP, g.OmegaAbsolute, band.first, band.last, w0, 1, sx, sy);
+                    double a = StaticChange(s, frozen, g.OmegaAbsolute, band, w0, 1, sx, sy, separate);
                     staticAbsorbedJ = sumS > 0 ? a * eIn / sumS : 0;
                 }
             }
-            CoatingDepthFields f = null; CoatingLayerModulationResult res = null; double outside = 0;
+            CoatingDepthFields f = null, fy = null; CoatingLayerModulationResult res = null; double outside = 0;
             bool level1 = Carriers != null && CarrierModel(host.SpecWhere("coating")) == "level1";
             if (first)
             {
-                f = moved ? CoatingDepthFields.Solve(s.Incident, s.Substrate, frozen, ThetaRad, IsP, w0, g.OmegaAbsolute, used, DepthPanelsPerHalfPeriod, band.first, band.last)
-                    : DepthFields(q, host, null, used, "layers " + string.Join("", used.Select(b => b ? '1' : '0')));
-                if (level1 || InstantaneousFields) f = f.InstantaneousLimit();
-                res = CoatingLayerModulation.Run(f, sx, g.OmegaAbsolute, g.DTime, dEps, sy);
+                string tag = "layers " + string.Join("", used.Select(b => b ? '1' : '0'));
+                CoatingDepthFields Fields(bool isP, long other) => moved
+                    ? CoatingDepthFields.Solve(s.Incident, s.Substrate, frozen, ThetaRad, isP, w0, g.OmegaAbsolute, used, DepthPanelsPerHalfPeriod, band.first, band.last)
+                    : DepthFields(q, host, null, used, tag, isP, other);
+                f = Fields(IsP, 0);
+                if (separate) fy = Fields(!IsP, f.Bytes);
+                if (level1 || InstantaneousFields) { f = f.InstantaneousLimit(); fy = fy?.InstantaneousLimit(); }
+                res = separate ? CoatingLayerModulation.RunTwoFields(f, sx, fy, sy, g.OmegaAbsolute, g.DTime, j => dEps[f.Layer[j]])
+                    : CoatingLayerModulation.Run(f, sx, g.OmegaAbsolute, g.DTime, dEps, sy);
                 sx = SpectralTransform.TimeToFreq(res.Temporal); if (two) sy = SpectralTransform.TimeToFreq(res.TemporalY);
                 if (sign > 0) outside = CoatingLayerModulation.OutOfBandFraction(dEps, SpectralTransform.FreqToTime(q.Ax), f.BandFirst, f.BandCount);
             }
             // backward: the inverse in the opposite order (first-order term, then the static change)
-            if (moved && sign <= 0) CoatingLayerModulation.StaticChange(s.Incident, s.Substrate, s.Layers, frozen, ThetaRad, IsP, g.OmegaAbsolute, band.first, band.last, w0, -1, sx, sy);
+            if (moved && sign <= 0) StaticChange(s, frozen, g.OmegaAbsolute, band, w0, -1, sx, sy, separate);
             var r = q.WithSpectrum(sx, two ? sy : q.Ay);
             double absorbedJ = (res?.AbsorbedJ ?? 0) + staticAbsorbedJ, workJ = res?.WorkJ ?? 0, size = res?.FirstOrderSize ?? 0;
             if (booking != null)
@@ -642,8 +653,11 @@ namespace UltrafastEngine.Physics
                     var (a0, a1) = Band(s.Points[m].SpectralIntensity());
                     u0 = Math.Min(u0, a0); u1 = Math.Max(u1, a1);
                 }
-                var f = DepthFields(s.Points[s.MostLoaded], host, u1 >= 0 ? (u0, u1) : ((int, int)?)null);
-                s.Map(host, (int m, PulseField pt, PointHost h, ActiveContext c, out double a) => RunLevelOneAndAHalf(pt, sol, 1.0, h, c, out a, f));
+                bool separate = SeparateFields(p.Ay.Any(z => z != Complex.Zero));
+                var band = u1 >= 0 ? (u0, u1) : ((int, int)?)null;
+                var f = DepthFields(s.Points[s.MostLoaded], host, band, null, "carriers", IsP);
+                var fy = separate ? DepthFields(s.Points[s.MostLoaded], host, band, null, "carriers", !IsP, f.Bytes) : null;
+                s.Map(host, (int m, PulseField pt, PointHost h, ActiveContext c, out double a) => RunLevelOneAndAHalf(pt, sol, 1.0, h, c, out a, f, fy));
                 return s;
             }
             var spec = CarrierSpec(sol, 1.0, where);
@@ -723,12 +737,14 @@ namespace UltrafastEngine.Physics
         /// <summary>The fields of the carrier layers at their sample depths on the pulse's band (cached per compile and grid, like <see cref="Solve"/>: a cached
         /// band that holds the pulse's band is used; a new one is solved its width wider on each side; the cache holds at most <see cref="DepthCacheBytes"/>).</summary>
         /// <paramref name="sampled"/>: the layers to sample (null: the carrier layers, carriers.material); <paramref name="tag"/> names that choice in the
-        /// cache key.
-        private CoatingDepthFields DepthFields(PulseField p, ICoatingSegmentHost host, (int first, int last)? band = null, bool[] sampled = null, string tag = "carriers")
+        /// cache key. <paramref name="isP"/>: the polarisation of the fields (null: <see cref="IsP"/>); <paramref name="otherBytes"/>: memory already held by the
+        /// other polarisation's fields (the limits apply to the sum).
+        private CoatingDepthFields DepthFields(PulseField p, ICoatingSegmentHost host, (int first, int last)? band = null, bool[] sampled = null, string tag = "carriers",
+            bool? isP = null, long otherBytes = 0)
         {
-            var g = p.Grid;
+            var g = p.Grid; bool pol = isP ?? IsP;
             var (b0, b1) = band ?? Band(p.SpectralIntensity());
-            string prefix = CacheKey(g) + "#" + DepthPanelsPerHalfPeriod + "#" + tag + "#";
+            string prefix = CacheKey(g) + (pol == IsP ? "" : pol ? "#fields:p" : "#fields:s") + "#" + DepthPanelsPerHalfPeriod + "#" + tag + "#";
             DepthCache d = null;
             if (host.CacheOwner != null && !UserCode)
             {
@@ -746,15 +762,15 @@ namespace UltrafastEngine.Physics
             var cl = sampled ?? FilmLayerSelector.Select(s.LayerNames, MaterialNames(s), Carriers["material"], host.SpecWhere("coating"), "carriers.material");
             double wTop = Math.Max(g.ReportOmega, g.OmegaAbsolute[b1]);
             int ns = CoatingDepthFields.Depths(s.Incident, s.Layers, ThetaRad, g.ReportOmega, wTop, cl, DepthPanelsPerHalfPeriod, out _).Count;
-            long bytes = CoatingDepthFields.FieldBytes(ns, b1 - b0 + 1, IsP);
-            if (bytes > DepthFieldLimitBytes)
+            long bytes = CoatingDepthFields.FieldBytes(ns, b1 - b0 + 1, pol);
+            if (bytes + otherBytes > DepthFieldLimitBytes)
                 throw new Models.ModelException(string.Format(CultureInfo.InvariantCulture,
                     "{0}: the Level 1.5 depth fields need {1:G3} GB ({2} depths x {3} frequency bins of the pulse's band{4}), more than the limit of {5:G3} GB. Use a grid with fewer points or a narrower time window, {6}",
-                    host.Where("coating"), bytes / 1e9, ns, b1 - b0 + 1, IsP ? ", x and z" : "", DepthFieldLimitBytes / 1e9,
+                    host.Where("coating"), (bytes + otherBytes) / 1e9, ns, b1 - b0 + 1, otherBytes > 0 ? ", s and p" : pol ? ", x and z" : "", DepthFieldLimitBytes / 1e9,
                     sampled == null ? "select fewer carrier layers in carriers.material, or use carriers.model \"level1\"" : "or give fewer layers a time-dependent index (layer override rules)"));
             System.Threading.Interlocked.Increment(ref _depthSolveCount);
-            var f = CoatingDepthFields.Solve(s.Incident, s.Substrate, s.Layers, ThetaRad, IsP, g.ReportOmega, g.OmegaAbsolute, cl, DepthPanelsPerHalfPeriod, b0, b1);
-            if (bytes > DepthCacheBytes)
+            var f = CoatingDepthFields.Solve(s.Incident, s.Substrate, s.Layers, ThetaRad, pol, g.ReportOmega, g.OmegaAbsolute, cl, DepthPanelsPerHalfPeriod, b0, b1);
+            if (bytes + otherBytes > DepthCacheBytes)
                 host.Notes.Add(string.Format(CultureInfo.InvariantCulture, "{0}: the Level 1.5 depth fields ({1:G3} GB: {2} depths x {3} bins) exceed the cache limit of {4:G3} GB and are solved again at every reflection ({5:G3} s each)",
                     host.Label("coating"), bytes / 1e9, ns, b1 - b0 + 1, DepthCacheBytes / 1e9, f.SolveS));
             else if (d != null) lock (d)
@@ -784,11 +800,16 @@ namespace UltrafastEngine.Physics
         /// <summary>Level 1.5 free carriers (core <see cref="CoatingCarrierResponse"/>): the carriers of each sample depth from the linear time-resolved internal
         /// field, the local rate equations (depletion, avalanche at the local intensity, recombination), the Drude and ionisation read-out at every frequency
         /// with that frequency's field. Each carrier layer has its own plasma (its index and collision time).</summary>
-        private PulseField RunLevelOneAndAHalf(PulseField q, CoatingSolution sol, double area, ICoatingSegmentHost host, ActiveContext ctx, out double absorbedJ, CoatingDepthFields fields = null)
+        private PulseField RunLevelOneAndAHalf(PulseField q, CoatingSolution sol, double area, ICoatingSegmentHost host, ActiveContext ctx, out double absorbedJ,
+            CoatingDepthFields fields = null, CoatingDepthFields fieldsY = null)
         {
             var sw = Stopwatch.StartNew();
-            var f = fields ?? DepthFields(q, host);
-            if (InstantaneousFields) f = f.InstantaneousLimit();
+            bool two = q.Ay.Any(z => z != Complex.Zero);
+            // s and p light at oblique incidence: the fields of each polarisation, one density per depth from the sum of the two intensities
+            bool separate = SeparateFields(two);
+            var f = fields ?? DepthFields(q, host, null, null, "carriers", IsP);
+            var fy = !separate ? null : fieldsY ?? DepthFields(q, host, null, null, "carriers", !IsP, f.Bytes);
+            if (InstantaneousFields) { f = f.InstantaneousLimit(); fy = fy?.InstantaneousLimit(); }
             string where = host.SpecWhere("coating");
             var c = Carriers; int K = CarrierOrder(c, where);
             double w0 = q.Grid.ReportOmega;
@@ -813,9 +834,8 @@ namespace UltrafastEngine.Physics
                 for (int i = 0; i < tg.Length; i++) tLab[i] = tg[i] + arr;
                 starts = CoatingPopulationResponse.LayerStartsM(stack.Layers);
             }
-            bool two = q.Ay.Any(z => z != Complex.Zero);
             double e0 = q.TotalEnergyJ();
-            var res = CoatingCarrierResponse.Run(f, q.Ax, q.Grid.OmegaAbsolute, q.Grid.Time, area, PlasmaFor, fr, K, two ? q.Ay : null, HigherOrder, tLab, starts, host.ElementId);
+            var res = CoatingCarrierResponse.Run(f, q.Ax, q.Grid.OmegaAbsolute, q.Grid.Time, area, PlasmaFor, fr, K, two ? q.Ay : null, HigherOrder, tLab, starts, host.ElementId, fy);
             if (HasCoupledPopulations)
                 foreach (var cp in CoupledPopulations)
                 {
@@ -929,14 +949,27 @@ namespace UltrafastEngine.Physics
             return p.Grid.ReportOmega / PhysicalConstants.SpeedOfLightMPerS * n2L * peak / areaM2;
         }
 
-        /// <summary>A pulse with x and y components at oblique incidence. The Kerr effect of a stack takes the Jones weights at any angle. What still has one
-        /// set of fields (carriers, a time-varying layer index, populations) and a gammaTable are accepted up to 5 deg (a warning with the s-p difference
-        /// at the carrier) and are an error above it.</summary>
+        /// <summary>True when the two components need their own depth fields: s and p light at oblique incidence on a stack (x is <see cref="IsP"/>'s
+        /// polarisation, y the other).</summary>
+        private bool SeparateFields(bool two) => two && AoiDeg != 0 && HasStack;
+
+        /// <summary>The exact static change of the stack on the spectra: each component with its own polarisation when they differ.</summary>
+        private double StaticChange(FilmStack s, List<FilmLayer> to, double[] omegas, (int first, int last) band, double w0, double sign, Complex[] sx, Complex[] sy, bool separate)
+        {
+            if (!separate) return CoatingLayerModulation.StaticChange(s.Incident, s.Substrate, s.Layers, to, ThetaRad, IsP, omegas, band.first, band.last, w0, sign, sx, sy);
+            return CoatingLayerModulation.StaticChange(s.Incident, s.Substrate, s.Layers, to, ThetaRad, IsP, omegas, band.first, band.last, w0, sign, sx, null)
+                + CoatingLayerModulation.StaticChange(s.Incident, s.Substrate, s.Layers, to, ThetaRad, !IsP, omegas, band.first, band.last, w0, sign, sy, null);
+        }
+
+        /// <summary>A pulse with x and y components at oblique incidence. The Kerr effect of a stack takes the Jones weights at any angle, and Level 1.5
+        /// carriers, a time-varying layer index and populations solve the fields of s and of p. What has one effective path (Level 1 carriers) is accepted up
+        /// to 5 deg (a warning with the s-p difference at the carrier) and is an error above it; a gammaTable is accepted up to 5 deg only.</summary>
         private void CheckTwoPolarisations(PulseField p, ICoatingSegmentHost host, bool forward)
         {
             double aoi = AoiDeg;
-            bool oneField = Carriers != null || HasPopulations || TimeVaryingLayers != null;
-            if (aoi == 0 || (HasStack && !oneField)) return;
+            if (aoi == 0) return;
+            bool level1 = HasStack && Carriers != null && CarrierModel(host.SpecWhere("coating")) == "level1";
+            if (HasStack && !level1) return;
             string where = host.Where("coating");
             if (Math.Abs(aoi) > MaxTwoPolarisationAoiDeg)
             {
@@ -944,8 +977,8 @@ namespace UltrafastEngine.Physics
                     throw new Models.ModelException(string.Format(CultureInfo.InvariantCulture,
                         "{0}: two polarisations at aoiDeg = {1:G4}: a gammaTable has no s and p fields for the Jones weights; give a stack, or make the light s or p", where, aoi));
                 throw new Models.ModelException(string.Format(CultureInfo.InvariantCulture,
-                    "{0}: the pulse has both polarisation components (x and y) and aoiDeg = {1:G4}; carriers, a time-varying layer index and populations take two polarisations only at near-normal incidence (|aoiDeg| <= {2:G2}), "
-                    + "because they use the fields of one polarisation. Use a single polarisation ({3}), reduce the angle to {2:G2} deg or less, or leave them out (the Kerr effect alone takes s and p at any angle).",
+                    "{0}: the pulse has both polarisation components (x and y) and aoiDeg = {1:G4}; carriers.model \"level1\" has one effective path; use \"level1.5\" (the free carriers from the fields of s and of p). "
+                    + "Level 1 takes two polarisations only at near-normal incidence, so otherwise (a face in transmission has Level 1 only) use a single polarisation, s or p ({3}), reduce the angle to {2:G2} deg or less, or leave out \"carriers\".",
                     where, aoi, MaxTwoPolarisationAoiDeg, SinglePolarisationAdvice));
             }
             if (!forward || !HasStack) return;
@@ -960,8 +993,8 @@ namespace UltrafastEngine.Physics
                 if (d != null) lock (d) { if (d.TryGetValue(key, out var raced)) { if (raced.Warned) return; a = raced; } a.Warned = true; d[key] = a; }
             }
             host.Warnings.Add(string.Format(CultureInfo.InvariantCulture,
-                "{0}: two polarisations at aoiDeg = {1:G4}: the Kerr effect takes s and p separately, but the carriers, time-varying layers and populations of both components use the fields of \"{2}\" (the s-p difference of n2 Leff at the carrier is {3:G3} relative: s = {4:G4}, p = {5:G4} m^3/W). "
-                + "The approximation is good when this number is small; use aoiDeg = 0 or a single polarisation for an exact model. (Stated once for all identical copies of this operator in the run.)",
+                "{0}: two polarisations at aoiDeg = {1:G4}: the Kerr effect takes s and p separately, but the Level 1 carriers of both components use the path of \"{2}\" (the s-p difference of n2 Leff at the carrier is {3:G3} relative: s = {4:G4}, p = {5:G4} m^3/W). "
+                + "The approximation is good when this number is small; use carriers.model \"level1.5\", aoiDeg = 0 or a single polarisation for an exact model. (Stated once for all identical copies of this operator in the run.)",
                 where, aoi, IsP ? "p" : "s", a.Gp != 0 && a.Gs != 0 ? (a.Gp - a.Gs) / a.Gs : 0, a.Gs, a.Gp));
         }
 

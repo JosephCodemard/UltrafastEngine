@@ -721,10 +721,13 @@ namespace UltrafastEngine.Physics
         /// <summary><paramref name="spectrum"/>: the pulse's spectrum on the bins of <paramref name="omegaAbs"/> (engine order and convention, sqrt(W));
         /// <paramref name="time"/> the grid's time axis (s); <paramref name="plasmaForLayer"/> a fresh core plasma response of a stack layer (its N0, channels,
         /// collisions, recombination), asked once per carrier layer. <paramref name="spectrumY"/>: a second polarisation component (normal incidence: the same
-        /// stack fields; the carriers see the sum of the two intensities), or null. <paramref name="higherOrder"/> false: first order only (tests).</summary>
+        /// stack fields; the carriers see the sum of the two intensities), or null. <paramref name="higherOrder"/> false: first order only (tests).
+        /// <paramref name="fieldsY"/>: the fields of the second component when they differ from <paramref name="f"/>'s (oblique incidence with s and p light:
+        /// <paramref name="f"/> and <paramref name="spectrum"/> one polarisation, these and <paramref name="spectrumY"/> the other, on the same sample depths).
+        /// U_s is perpendicular to U_p, so the two intensities add at every depth and each component is read out with its own fields only.</summary>
         public static CoatingCarrierResult Run(CoatingDepthFields f, Complex[] spectrum, double[] omegaAbs, double[] time, double areaM2,
             Func<int, PlasmaResponse> plasmaForLayer, bool frequencyResolved, int order, Complex[] spectrumY = null, bool higherOrder = true,
-            double[] tLab = null, double[] layerStartM = null, string elementId = null)
+            double[] tLab = null, double[] layerStartM = null, string elementId = null, CoatingDepthFields fieldsY = null)
         {
             var sw = System.Diagnostics.Stopwatch.StartNew();
             int N = spectrum.Length, ns = f.Samples, k0 = f.BandFirst, nband = f.BandCount; double wc = f.OmegaC, c = PhysicalConstants.SpeedOfLightMPerS, k0c = wc / c;
@@ -741,6 +744,17 @@ namespace UltrafastEngine.Physics
             }
             var a = SpectralTransform.FreqToTime(spectrum);
             var ay = spectrumY != null ? SpectralTransform.FreqToTime(spectrumY) : null;
+            var fy = fieldsY ?? f;
+            bool separate = !ReferenceEquals(fy, f) && ay != null;
+            if (separate && fy.Samples != ns) throw new ArgumentException("the two sets of depth fields have different sample depths");
+            // the share of each component in the incident energy (the carrier weight of Q when the two have different standing waves)
+            double shareY = 0;
+            if (separate)
+            {
+                double ex2 = 0, ey2 = 0;
+                for (int t = 0; t < N; t++) { ex2 += a[t].Real * a[t].Real + a[t].Imaginary * a[t].Imaginary; ey2 += ay[t].Real * ay[t].Real + ay[t].Imaginary * ay[t].Imaginary; }
+                shareY = ex2 + ey2 > 0 ? ey2 / (ex2 + ey2) : 0;
+            }
             double ik = 0, dt = N > 1 ? time[1] - time[0] : 0, et = 0, es = 0;
             for (int t = 0; t < N; t++)
             {
@@ -759,12 +773,13 @@ namespace UltrafastEngine.Physics
             const int chunk = 8;
             int nc = (ns + chunk - 1) / chunk;
             var cA = new Complex[nc][]; var cAy = new Complex[nc][]; var cRho = new double[nc][]; var cZ = new Complex[nc][];
+            var cZy = new Complex[nc][];
             var cPk = new double[nc]; var cQn = new double[nc]; var cQd = new double[nc]; var cAbsI = new double[nc]; var cAbsD = new double[nc];
             var cEdge = new double[nc]; var cTot = new double[nc]; var cM = new int[nc]; var cCap = new int[nc]; var cCapRate = new double[nc];
             Parallel.For(0, nc, ci =>
             {
                 var range = Tuple.Create(ci * chunk, Math.Min(ns, (ci + 1) * chunk));
-                var local = new Complex[N]; var localY = ay != null ? new Complex[N] : null; var lrho = new double[N]; var lz = new Complex[N];
+                var local = new Complex[N]; var localY = ay != null ? new Complex[N] : null; var lrho = new double[N]; var lz = new Complex[N]; var lzy = separate ? new Complex[N] : null;
                 double lpk = 0, lq = 0, ld = 0, labsI = 0, labsD = 0, ledge = 0, ltot = 0, lcapRate = 0; int lm = 1, lcap = 0;
                 var x = new Complex[N]; var I = new double[N]; var rho = new double[N]; var loss = new double[N];
                 var eD = new Complex[N]; var eI = new Complex[N];
@@ -775,8 +790,8 @@ namespace UltrafastEngine.Physics
                     var plasma = plasmas[f.Layer[j]]; var spD = spDBy[plasma.CollisionTimeS];
                     var ex = Field(f.Ex[j], k0, spectrum, bx);
                     var ez = f.IsP ? Field(f.Ez[j], k0, spectrum, bz) : null;
-                    var yx = ay != null ? Field(f.Ex[j], k0, spectrumY, byx) : null;
-                    var yz = ay != null && f.IsP ? Field(f.Ez[j], k0, spectrumY, byz) : null;
+                    var yx = ay != null ? Field(fy.Ex[j], fy.BandFirst, spectrumY, byx) : null;
+                    var yz = ay != null && fy.IsP ? Field(fy.Ez[j], fy.BandFirst, spectrumY, byz) : null;
                     for (int t = 0; t < N; t++)
                     {
                         double v = ex[t].Real * ex[t].Real + ex[t].Imaginary * ex[t].Imaginary;
@@ -791,12 +806,18 @@ namespace UltrafastEngine.Physics
                         double s = 0; for (int t = 0; t < N; t++) s += Math.Pow(I[t], order);
                         lq += W * s * dt;
                         double ec = f.CarrierX[j].Magnitude * f.CarrierX[j].Magnitude + (f.IsP ? f.CarrierZ[j].Magnitude * f.CarrierZ[j].Magnitude : 0);
+                        if (separate)
+                        {
+                            double ey = fy.CarrierX[j].Magnitude * fy.CarrierX[j].Magnitude + (fy.IsP ? fy.CarrierZ[j].Magnitude * fy.CarrierZ[j].Magnitude : 0);
+                            ec = (1 - shareY) * ec + shareY * ey;
+                        }
                         ld += W * Math.Pow(ratio * ec, order);
                     }
                     Array.Clear(rho, 0, N); Array.Clear(loss, 0, N);
                     var (m, rate, ph) = History(plasma, time, I, wc, n, rho, loss, tLab, layerStartM != null ? layerStartM[f.Layer[j]] + f.DepthM[j] : 0, f.ThicknessM, W * areaM2 / (f.Cos0 > 0 ? f.Cos0 : 1), elementId);
                     lm = Math.Max(lm, m); if (m >= MaxSubsteps && rate * dt / m > MaxRateStep) { lcap++; lcapRate = Math.Max(lcapRate, rate * dt / m); }
                     var zc = W * (f.CarrierX[j] * f.CarrierX[j] - (f.IsP ? f.CarrierZ[j] * f.CarrierZ[j] : Complex.Zero));
+                    var zcy = separate ? W * (fy.CarrierX[j] * fy.CarrierX[j] - (fy.IsP ? fy.CarrierZ[j] * fy.CarrierZ[j] : Complex.Zero)) : Complex.Zero;
                     for (int t = 0; t < N; t++)
                     {
                         var d = plasma.Drude(rho[t], wc, n);
@@ -804,23 +825,26 @@ namespace UltrafastEngine.Physics
                         eI[t] = I[t] > 0 && plasma.Absorption ? 2 * n * Complex.ImaginaryOne * loss[t] / I[t] / (2 * k0c) : Complex.Zero;
                         if (ph != null) foreach (var h in ph) eI[t] += 2 * n * new Complex(h.Dn[t], h.Dk[t]);   // coupled populations act at the carrier, like the ionisation loss
                         lz[t] += zc * (eD[t] + eI[t]);
+                        if (lzy != null) lzy[t] += zcy * (eD[t] + eI[t]);
                         lrho[t] += W * rho[t]; if (rho[t] > lpk) lpk = rho[t];
                     }
                     var rx = (f.ReadX ?? f.Ex)[j]; var rz = f.IsP ? (f.ReadZ ?? f.Ez)[j] : null;
                     Accumulate(local, rx, f.Ex[j], k0, spectrum, ex, eD, eI, spD, wc, W, +1, x, ref labsD, ref labsI);
                     if (ez != null) Accumulate(local, rz, f.Ez[j], k0, spectrum, ez, eD, eI, spD, wc, W, -1, x, ref labsD, ref labsI);
-                    if (yx != null) Accumulate(localY, rx, f.Ex[j], k0, spectrumY, yx, eD, eI, spD, wc, W, +1, x, ref labsD, ref labsI);
-                    if (yz != null) Accumulate(localY, rz, f.Ez[j], k0, spectrumY, yz, eD, eI, spD, wc, W, -1, x, ref labsD, ref labsI);
+                    var ryx = (fy.ReadX ?? fy.Ex)[j]; var ryz = fy.IsP ? (fy.ReadZ ?? fy.Ez)[j] : null;
+                    if (yx != null) Accumulate(localY, ryx, fy.Ex[j], fy.BandFirst, spectrumY, yx, eD, eI, spD, wc, W, +1, x, ref labsD, ref labsI);
+                    if (yz != null) Accumulate(localY, ryz, fy.Ez[j], fy.BandFirst, spectrumY, yz, eD, eI, spD, wc, W, -1, x, ref labsD, ref labsI);
                 }
                 cA[ci] = local; cAy[ci] = localY; cRho[ci] = lrho; cZ[ci] = lz; cPk[ci] = lpk; cQn[ci] = lq; cQd[ci] = ld; cAbsI[ci] = labsI; cAbsD[ci] = labsD;
+                cZy[ci] = lzy;
                 cEdge[ci] = ledge; cTot[ci] = ltot; cM[ci] = lm; cCap[ci] = lcap; cCapRate[ci] = lcapRate;
             });
-            var dA = new Complex[N]; var dAy = ay != null ? new Complex[N] : null; var meanRho = new double[N]; var zl = new Complex[N];
+            var dA = new Complex[N]; var dAy = ay != null ? new Complex[N] : null; var meanRho = new double[N]; var zl = new Complex[N]; var zly = separate ? new Complex[N] : null;
             double peakLocal = 0, qNum = 0, qDen = 0, absI = 0, absD = 0, eEdge = 0, eTot = 0;
             var res = new CoatingCarrierResult();
             for (int ci = 0; ci < nc; ci++)
             {
-                for (int k = 0; k < N; k++) { dA[k] += cA[ci][k]; meanRho[k] += cRho[ci][k]; zl[k] += cZ[ci][k]; if (dAy != null) dAy[k] += cAy[ci][k]; }
+                for (int k = 0; k < N; k++) { dA[k] += cA[ci][k]; meanRho[k] += cRho[ci][k]; zl[k] += cZ[ci][k]; if (dAy != null) dAy[k] += cAy[ci][k]; if (zly != null) zly[k] += cZy[ci][k]; }
                 peakLocal = Math.Max(peakLocal, cPk[ci]); qNum += cQn[ci]; qDen += cQd[ci]; absI += cAbsI[ci]; absD += cAbsD[ci]; eEdge += cEdge[ci]; eTot += cTot[ci];
                 res.Substeps = Math.Max(res.Substeps, cM[ci]); res.CappedDepths += cCap[ci]; res.CappedRateStep = Math.Max(res.CappedRateStep, cCapRate[ci]);
             }
@@ -836,21 +860,22 @@ namespace UltrafastEngine.Physics
             // the local exponent of the carrier standing wave
             var rc = f.RCarrier;
             for (int t = 0; t < N; t++) zl[t] = rc == Complex.Zero ? Complex.Zero : Complex.ImaginaryOne * pref * wc * zl[t] / rc;
+            if (zly != null) for (int t = 0; t < N; t++) zly[t] = fy.RCarrier == Complex.Zero ? Complex.Zero : Complex.ImaginaryOne * pref * wc * zly[t] / fy.RCarrier;
             // dA / r: the change of the field before the stack's linear reflection
             int weak = 0; double dropped = 0, all = 0;
             res.Temporal = Apply(f, a, dA, zl, higherOrder, ref weak, ref dropped, ref all, out double size);
             res.FirstOrderSize = size;
-            if (ay != null) { res.TemporalY = Apply(f, ay, dAy, zl, higherOrder, ref weak, ref dropped, ref all, out double sy); res.FirstOrderSize = Math.Max(size, sy); }
+            if (ay != null) { res.TemporalY = Apply(fy, ay, dAy, zly ?? zl, higherOrder, ref weak, ref dropped, ref all, out double sy); res.FirstOrderSize = Math.Max(size, sy); }
             res.WeakBins = weak; res.WeakFraction = all > 0 ? dropped / all : 0;
             // the reflected energy with r applied: sum |r|^2 (|S|^2 - |S_out|^2), in J through Parseval
-            double ReflLoss(Complex[] s0, Complex[] outT)
+            double ReflLoss(CoatingDepthFields fc, Complex[] s0, Complex[] outT)
             {
                 if (outT == null) return 0;
                 var so = SpectralTransform.TimeToFreq(outT); double d = 0;
-                for (int k = 0; k < N; k++) { double r2 = f.R[k].Real * f.R[k].Real + f.R[k].Imaginary * f.R[k].Imaginary; d += r2 * (s0[k].Real * s0[k].Real + s0[k].Imaginary * s0[k].Imaginary - so[k].Real * so[k].Real - so[k].Imaginary * so[k].Imaginary); }
+                for (int k = 0; k < N; k++) { double r2 = fc.R[k].Real * fc.R[k].Real + fc.R[k].Imaginary * fc.R[k].Imaginary; d += r2 * (s0[k].Real * s0[k].Real + s0[k].Imaginary * s0[k].Imaginary - so[k].Real * so[k].Real - so[k].Imaginary * so[k].Imaginary); }
                 return d * kappa;
             }
-            res.ReflectedLossJ = ReflLoss(spectrum, res.Temporal) + (spectrumY != null ? ReflLoss(spectrumY, res.TemporalY) : 0);
+            res.ReflectedLossJ = ReflLoss(f, spectrum, res.Temporal) + (spectrumY != null ? ReflLoss(fy, spectrumY, res.TemporalY) : 0);
             res.TransmittedChangeJ = res.ReflectedLossJ - res.AbsorbedJ;
             res.Seconds = sw.Elapsed.TotalSeconds;
             return res;

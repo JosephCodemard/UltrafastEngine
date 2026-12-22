@@ -189,10 +189,10 @@ namespace UltrafastEngine.Tests
 
         // ------------------------------------------------------------------ (4) angle limits
 
-        [Test(Category = "transform", Reference = "contract: a pulse with x and y at aoiDeg = 30 runs on a Kerr-only stack (Jones weights, no warning); with carriers it is an error that says what is unsupported and the fix, and with a gammaTable (no fields) too; at 3 deg with carriers it runs and warns with the s-p difference of n2 Leff at the carrier", Tolerance = "message text")]
-        public void TwoPolarisations_ObliqueRuns_CarriersAndTablesAreRefused_NearNormalCarriersWarn()
+        [Test(Category = "transform", Reference = "contract: a pulse with x and y at aoiDeg = 30 runs on a Kerr-only stack (Jones weights, no warning); with Level 1 carriers it is an error that says what is unsupported and the fix, and with a gammaTable (no fields) too; at 3 deg with Level 1 carriers it runs and warns with the s-p difference of n2 Leff at the carrier", Tolerance = "message text")]
+        public void TwoPolarisations_ObliqueRuns_LevelOneCarriersAndTablesAreRefused_NearNormalCarriersWarn()
         {
-            JsonObject Car() => O("material", "H", "order", 4, "sigmaK", 1e-62, "neutralDensityM3", 2e28, "effectiveMass", 0.5, "collisionTimeS", 1e-15);
+            JsonObject Car() => O("material", "H", "order", 4, "sigmaK", 1e-62, "neutralDensityM3", 2e28, "effectiveMass", 0.5, "collisionTimeS", 1e-15, "model", "level1");
             JsonObject Op(double aoi, bool carriers)
             {
                 var o = O("kind", "coating", "stack", QwStack(), "n2M2PerW", QwN2(), "aoiDeg", aoi, "areaM2", Area);
@@ -238,7 +238,7 @@ namespace UltrafastEngine.Tests
                 var ns = Cmd("coatings.n2leff", "stack", QwStack(), "wavelengthM", Lam, "aoiDeg", aoi, "pol", "s", "n2M2PerW", QwN2()).GetDouble("n2LeffAtCarrierM3PerW", 0);
                 var np = Cmd("coatings.n2leff", "stack", QwStack(), "wavelengthM", Lam, "aoiDeg", aoi, "pol", "p", "n2M2PerW", QwN2()).GetDouble("n2LeffAtCarrierM3PerW", 0);
                 var withCarriers = O("kind", "coating", "stack", QwStack(), "n2M2PerW", QwN2(), "aoiDeg", aoi, "areaM2", Area,
-                    "carriers", O("material", "H", "order", 4, "sigmaK", 1e-62, "neutralDensityM3", 2e28, "effectiveMass", 0.5, "collisionTimeS", 1e-15));
+                    "carriers", O("material", "H", "order", 4, "sigmaK", 1e-62, "neutralDensityM3", 2e28, "effectiveMass", 0.5, "collisionTimeS", 1e-15, "model", "level1"));
                 var r = Go(Sys(Tr("m", new[] { withCarriers })), Run(Pulse(100e-15, 1e8, 45, 0), false, 1024, 3e-12));
                 var w = r.Warnings.First(x => x.Contains("two polarisations at aoiDeg"));
                 double wns = Parse(w, @"s = ([0-9.eE+-]+), p ="), wnp = Parse(w, @"p = ([0-9.eE+-]+) m\^3/W\)");

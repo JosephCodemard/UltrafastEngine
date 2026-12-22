@@ -2,6 +2,11 @@
 
 ## 1.0.0 (2026-12-04)
 
+**Coatings: Level 1.5 with s and p light at oblique incidence**
+- Added: free carriers (Level 1.5), a time-varying layer index and populations take s and p light together at any angle: the depth fields of each polarisation, one density per depth from the sum of the intensities, each component read out with its own fields. They were an error above 5 degrees and an approximation below it.
+- Changed: with both polarisations only Level 1 carriers (and a `gammaTable`) are still limited to 5 degrees.
+- Tests: `CoatingObliqueCarrierTests` (3).
+
 **Coatings: s and p light together at oblique incidence (Jones Kerr weights)**
 - Added: the Kerr effect of a coating with both polarisations at any angle (operator, mirror, interface, face): the Jones weights of the isotropic film tensor, with `coatingJonesNonHermitian`. The power-share mixture and the near-normal warning for Kerr-only coatings are gone.
 - Fixed (correction): p light at oblique incidence used the weight of an index change n2 |E|^2; the isotropic film tensor gives less, by (4/3) n^2 |E_x|^2 |E_z|^2 over the depth (25-layer test mirror: the old value was 2.1 % high at 30 deg, 3.1 % at 45 deg). Oblique p results with a nonlinear coating change.

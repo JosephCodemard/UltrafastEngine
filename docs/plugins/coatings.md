@@ -437,7 +437,7 @@ The Kerr effect and the free carriers of a stack's layers enter a propagation at
   `areaM2` or `beamRadiusM`; without them the beam area comes from the element's `beam`, a carried transverse profile, the tracked beam or `inputBeam`.
   Layers of a `stack` coating take a `name` to be addressed by. The mirror picks s or p from the pulse at its surface (its `planeOfIncidenceDeg`): a pulse
   that is all s or all p uses that polarisation's n2 Leff(omega); a pulse with both runs the Jones form of the weights at any angle other than 0 deg
-  ([Two polarisations](#two-polarisations-ner-with-a-coating)), and the one n2 Leff at 0 deg. A coating with `carriers` and both components above 5 degrees is an error that says how to make the light s or p. n2 = 0 in every layer
+  ([Two polarisations](#two-polarisations-ner-with-a-coating)), and the one n2 Leff at 0 deg. A coating with Level 1 carriers and both components above 5 degrees is an error that says how to make the light s or p. n2 = 0 in every layer
   and no carriers give the linear mirror (with a warning that names the layers without an n2). `nonlinear` on another coating kind, on a refracting
   interface, on a splitter or on the old plate keys (`coating`, `coatingFront`, `coatingBack`) is an error that names the kind, the mode or the key.
   Backward propagation undoes the Kerr part (the same segment with -n2) and passes the carriers through with a note. A nonlinear coating marks the
@@ -686,9 +686,12 @@ component with the larger power gets the smaller phase, (2/3)(p+- + 2 p-+). With
 * p light alone also takes the tensor: at oblique incidence its n2 Leff is lower than that of an index change n2 |E|^2, by
   (4/3) n^2 |E_x|^2 |E_z|^2 integrated over the depth. On the 25-layer test mirror the index form is 2.1 % high at 30 degrees and 3.1 % at 45 degrees.
   Earlier builds used the index form; results for oblique p light changed accordingly.
-* Carriers, a time-varying layer index and populations still use the fields of one polarisation: with both components they are accepted up to
-  5 degrees (a warning with the s-p difference of n2 Leff) and are an error above it. A `gammaTable` has no fields: two polarisations above 5 degrees
-  are an error.
+* Level 1.5 carriers, a time-varying layer index and populations take s and p light at any angle. The fields of s and of p are solved at the same
+  depths. U_s is perpendicular to U_p, so at each depth the intensity is (n / n0)(|e_s|^2 + |e_p|^2), one rate equation is driven by the sum, and
+  each component is read out with its own fields. A change of the layers present when the pulse arrives is diag(r_s' / r_s, r_p' / r_p). The depth
+  fields need about three times the memory of the s fields alone (the 1 GiB cache and 4 GiB limit apply to the sum).
+* Level 1 carriers (`carriers.model` "level1", and every face) have one effective path: with both components they are accepted up to 5 degrees (a
+  warning with the s-p difference of n2 Leff) and are an error above it. A `gammaTable` has no fields: two polarisations above 5 degrees are an error.
 * A core mirror, interface or face takes the same Jones weights (in transmission for a face).
 * Against a core `bulk` plate 12 m or 24 m long (glass) the coating differs by 7e-7 or 1.4e-6 of the field, independent of the stepper tolerance: it is the arithmetic of the plate's
   linear phase of 1e8 to 2e8 rad (a delay of the output of about 1e-18 s), not the Kerr term; with a short plate the two agree to 1e-12.
@@ -1016,7 +1019,7 @@ Not modelled (the table says what happens instead):
 | Heating and thermal effects (absorbed power, heat diffusion, dn/dT, thermal lens, damage) | not modelled; the calculators rank layers by a band-gap law for the damage threshold only |
 | Electrons and holes with separate densities, hot-electron temperature, carrier diffusion | not modelled; one density per layer, no transport |
 | Externally applied fields (a voltage over a layer: the Pockels, Kerr and carrier-injection effects) | as an index change you give per layer (see below): static in every level, time-dependent at Levels 1 to 3 |
-| Carriers, time-varying layers and populations with s and p light above 5 degrees; two polarisations in Levels 2 and 3 | an error (carriers, layers, populations); Levels 2 and 3 take one polarisation |
+| Level 1 carriers with s and p light above 5 degrees; two polarisations in Levels 2 and 3 | an error (use `carriers.model` "level1.5"); Levels 2 and 3 take one polarisation |
 | Level 3 with dispersive layers, with depletion, avalanche or recombination | nondispersive layers at the carrier index; no depletion |
 
 ### Adding your own index change (a voltage over a layer)

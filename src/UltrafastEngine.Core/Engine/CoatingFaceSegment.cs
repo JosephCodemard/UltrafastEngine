@@ -143,18 +143,8 @@ namespace UltrafastEngine.Engine
             {
                 // at exactly 0 deg the isotropic Kerr term does not depend on the frame: run on the lab components
                 if (S.AoiDeg == 0) return S.Run(p, host, ctx, sign, kerrOnly, out absorbedJ, 0, booking);
-                bool steep = Math.Abs(S.AoiDeg) > CoatingNonlinearSegment.MaxTwoPolarisationAoiDeg;
-                if (steep && HasCarriers && !kerrOnly)
-                    throw new Models.ModelException(string.Format(CultureInfo.InvariantCulture,
-                        "{0}: the pulse has both polarisation components (s {1:G3}, p {2:G3} of the power) at an angle of incidence of {3:G4} deg; a coating with free carriers takes two polarisations only at near-normal incidence (|angle| <= {4:G2} deg), "
-                        + "because the carriers of the s and p standing waves differ. Make the light s or p at this surface (a polariser or a waveplate before it), reduce the angle to {4:G2} deg or less, or leave out \"carriers\" (the Kerr effect alone takes s and p at any angle).",
-                        host.Where("coating"), ws / tot, wp / tot, S.AoiDeg, CoatingNonlinearSegment.MaxTwoPolarisationAoiDeg));
-                if (steep && HasTimeVaryingLayers)
-                    throw new Models.ModelException(string.Format(CultureInfo.InvariantCulture,
-                        "{0}: the pulse has both polarisation components (s {1:G3}, p {2:G3} of the power) at an angle of incidence of {3:G4} deg; a time-varying layer index takes two polarisations only at near-normal incidence (|angle| <= {4:G2} deg), "
-                        + "because the s and p standing waves in the layers differ. Make the light s or p at this surface (a polariser or a waveplate before it), or reduce the angle to {4:G2} deg or less.",
-                        host.Where("coating"), ws / tot, wp / tot, S.AoiDeg, CoatingNonlinearSegment.MaxTwoPolarisationAoiDeg));
-                // oblique incidence: the Jones weights in the s-p frame (S has x = s), then back with B^T
+                // oblique incidence: the Jones weights and the fields of s and p in the s-p frame (S has x = s), then back with B^T
+                // (Level 1 carriers above 5 deg are refused by the segment)
                 return Rotated(S, es, ep, ctx, p, host, sign, kerrOnly, out absorbedJ, booking, "the light has both s and p components");
             }
             var seg = pureP ? P : S;

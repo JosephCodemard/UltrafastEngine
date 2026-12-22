@@ -43,6 +43,7 @@
 //     static double StaticChange(incident, substrate, from, to, thetaRad, p, omegaAbs, first, last, omegaC, double sign, Complex[] sx, Complex[] sy)
 //                                                                  spectrum *= r_to / r_from in place (sign -1: the inverse); returns sum |S|^2 dA
 //     static CoatingLayerModulationResult Run(CoatingDepthFields f, Complex[] spectrum, double[] omegaAbs, double dtS, Complex[][] dEps, Complex[] spectrumY)
+//     static CoatingLayerModulationResult RunTwoFields(fx, sx, fy, sy, omegaAbs, dtS, dEpsAt)   s and p light at oblique incidence: each with its own fields
 //     static double RelativeRate(Complex[][] dEps, double[] t, double[] power)   largest |d dEps/dt| / |dEps| where the pulse has power (1/s)
 //     static double OutOfBandFraction(Complex[][] dEps, Complex[] a, int first, int count)   share of F[d eps a] outside the solved band
 //     static void For(bool serial, int from, int to, Action<int> body)          Parallel.For, or a loop on the calling thread for user code
@@ -394,6 +395,22 @@ namespace UltrafastEngine.Physics
             if (ay != null) { res.TemporalY = Apply(f, ay, dAy, pref, ref weak, ref dropped, ref all, out double sy); res.FirstOrderSize = Math.Max(size, sy); }
             res.WeakBins = weak; res.WeakFraction = all > 0 ? dropped / all : 0;
             return res;
+        }
+
+        /// <summary>Oblique incidence with s and p light: one component with the fields of its polarisation each. d eps is a scalar and U_s is perpendicular to
+        /// U_p, so neither component reads the other and the two terms are those of each alone; the result carries the second in
+        /// <see cref="CoatingLayerModulationResult.TemporalY"/> (energies added, sizes the larger).</summary>
+        public static CoatingLayerModulationResult RunTwoFields(CoatingDepthFields fx, Complex[] sx, CoatingDepthFields fy, Complex[] sy, double[] omegaAbs, double dtS,
+            Func<int, Complex[]> dEpsAt)
+        {
+            var a = Run(fx, sx, omegaAbs, dtS, dEpsAt, null);
+            var b = Run(fy, sy, omegaAbs, dtS, dEpsAt, null);
+            double wa = a.WeakFraction, wb = b.WeakFraction;
+            a.TemporalY = b.Temporal;
+            a.AbsorbedJ += b.AbsorbedJ; a.WorkJ += b.WorkJ;
+            a.FirstOrderSize = Math.Max(a.FirstOrderSize, b.FirstOrderSize);
+            a.WeakBins += b.WeakBins; a.WeakFraction = Math.Max(wa, wb);
+            return a;
         }
 
         /// <summary>local(omega) += W sign E_read(omega) omega F[d eps e](omega) over the band; the work W sum Im[e(omega)^* omega F[x e](omega)] for
