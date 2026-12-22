@@ -99,7 +99,7 @@ An XFROG term without `gate` uses the reference stored in its trace as a known g
 (`MultiTraceRetrievalTests`).
 
 **Direction check.** A run that has not reached `tolerance` can sit in a local minimum with the time direction wrong. Reversing a
-pulse, E(t) -> E*(-t), leaves its SHG (PG, SD) trace unchanged, so the retrieval then reverses each set of its pulses (every non-empty
+pulse, E(t) -> E*(-t), leaves its SHG trace unchanged (a PG or SD trace is mirrored in delay), so the retrieval then reverses each set of its pulses (every non-empty
 subset for up to three pulses, only all of them beyond), iterates again from there for `twinCheckIterations` sweeps, and keeps a
 result only if its largest trace error is lower; a note says what was done. With two pulses this costs up to three further runs, and
 measured (noisy) traces rarely reach the default `tolerance`, so set `twinCheck` to false where the extra time is not wanted.

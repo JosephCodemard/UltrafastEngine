@@ -16,7 +16,7 @@
 // current signal onto its measured magnitudes and updates the pulses it involves: SHG / PG / SD by the principal-component step of PCGPA
 // (Kane 1999), XFROG by two least-squares steps (test pulse with the gate fixed, then gate with the test pulse fixed). Time origin: a common
 // Direction check: a run that has not converged can sit in the wrong-time-direction local minimum, so each subset of the pulses is
-// reversed (Reverse: conj E(-t), which leaves SHG / PG / SD traces unchanged) and iterated again; a lower largest error is kept. A
+// reversed (Reverse: conj E(-t), which leaves an SHG trace unchanged; a PG or SD trace is mirrored in delay) and iterated again; a lower largest error is kept. A
 // shift of all pulses is free (the traces fix their relative delays), so the first pulse is centred.
 using System;
 using System.Collections.Generic;

@@ -431,7 +431,7 @@ namespace UltrafastEngine.Tests
 
         private static string Asset(string name) => System.IO.Path.Combine(SchemaTests.RepoRoot(), "docs", "assets", name);
 
-        [Test(Category = "physics", Reference = "the same table from a file (units in the column names, path relative to the run file) and inline gives the same trace; the synthetic files in docs/assets are a two-sided exponential of 1/e length 0.3 mm and post-pulses at 2 and 4.5 ps of intensity 1e-4 and 3e-6", Tolerance = "exact (file vs inline); 1e-4 (answer)")]
+        [Test(Category = "physics", Reference = "the same table from a file (units in the column names, path relative to the run file) and inline gives the same trace; the synthetic files in docs/assets are a two-sided exponential of 1/e length 0.3 mm and post-pulses at 2 and 4.5 ps of intensity 1e-4 and 3e-6", Tolerance = "exact (file vs inline); 1e-4 (the exponential of the scatter file); 1e-2 (post-pulse height, read at the nearest pixel, up to half a pixel (5 fs) off the ghost's peak)")]
         public void MeasuredDetectionData_FileEqualsInline_AndMatchesItsAnswer()
         {
             var pu = Gauss(Lam, 100e-15, 1e-6);

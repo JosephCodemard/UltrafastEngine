@@ -267,7 +267,7 @@ namespace UltrafastEngine.Tests
             Assert.Close(1 / Math.Sqrt(c * c / (no * no) + s * s / (ne * ne)), v.GetDouble("indexSignal", 0), 1e-12, 0, "extraordinary signal index");
         }
 
-        [Test(Category = "physics", Reference = "thin undepleted sum frequency of a cut detuned from phase matching: signal energy times sinc^2(dk L / 2), dk from the three-wave geometry (ThreeWave); d_eff given, pulses of 10 ps so that the group-velocity walk (second order in walk over pulse width) is negligible", Tolerance = "1e-3")]
+        [Test(Category = "physics", Reference = "thin undepleted sum frequency of a cut detuned from phase matching: signal energy times sinc^2(dk L / 2) n_3(tuned) / n_3(detuned) (G^2 is proportional to 1 / n_3; n_3 extraordinary, from the index ellipsoid; the ordinary inputs do not change with the cut), dk from the three-wave geometry (ThreeWave); d_eff given, pulses of 10 ps so that the group-velocity walk (second order in walk over pulse width) is negligible", Tolerance = "1e-3")]
         public void DetunedCut_ReducesTheSignalBySincSquared()
         {
             var pu = Gauss(Lam1064, 10e-12, 1e-9); var grid = Grid(1024, 200e-12); double L = 2e-4;
@@ -283,8 +283,88 @@ namespace UltrafastEngine.Tests
             };
             double x = tw.At(wT, 2 * wT).DeltaK * L / 2;
             Assert.Greater(Math.Abs(x), 0.5, "well detuned");
-            double expected = Math.Pow(Math.Sin(x) / x, 2);
-            Assert.Close(expected, off.Values.GetDouble("signalEnergyJ", 0) / tuned.Values.GetDouble("signalEnergyJ", 1), 1e-3, 0, "sinc^2(dk L / 2) = " + expected.ToString("G4"));
+            var bbo = tw.Crystal;
+            double Idx(UltrafastEngine.Models.IRefractiveIndex n) { var o = new double[1]; n.Evaluate(new[] { 3 * wT }, o); return o[0]; }
+            double N3(double deg) => Ellipsoid(Idx(bbo.Nx), Idx(bbo.Nz), deg);
+            double expected = Math.Pow(Math.Sin(x) / x, 2) * N3(theta) / N3(detuned);
+            Assert.Close(expected, off.Values.GetDouble("signalEnergyJ", 0) / tuned.Values.GetDouble("signalEnergyJ", 1), 1e-3, 0, "sinc^2(dk L / 2) n3 / n3' = " + expected.ToString("G4"));
+        }
+
+        private static double Ellipsoid(double no, double ne, double thetaDeg)
+        {
+            double c = Math.Cos(thetaDeg * Math.PI / 180), s = Math.Sin(thetaDeg * Math.PI / 180);
+            return 1 / Math.Sqrt(c * c / (no * no) + s * s / (ne * ne));
+        }
+
+        // Born (undepleted) solution of the collinear sum frequency: A_3(W) ~ sum_W1 A_T(W1) A_S(W - W1) exp(-i L (v_T W1 + v_S W2) / 2)
+        // int_0^L exp(i dk(W1, W2) z) dz, with v the walk of each input against the signal and W2 = W - W1. The exponential is the delay that
+        // puts the inputs on top of each other at mid-depth. To first order dk = dk0 + v_T W1 + v_S W2, so the spectrum is moved towards the
+        // frequencies where dk = 0: with v_T, v_S < 0 (signal slowest) a positive dk0 moves it up.
+        [Test(Category = "physics", Reference = "undepleted (first-order Born) sum frequency of short pulses at a detuned cut: the signal spectrum centroid moves towards the phase-matched frequency, sign(shift) = sign(-dk0 / (v_T + v_S)), and equals the integral over the two input spectra with the BBO dispersion", Tolerance = "1e-3 of the shift (fixed-step integration)")]
+        public void DetunedCut_ShortPulse_MovesTheSignalSpectrumTowardsPhaseMatching()
+        {
+            const double L = 2e-4, fwhm = 100e-15;
+            double wT = 2 * Math.PI * C / Lam1064, wS = 2 * wT, w3 = wT + wS;
+            var bbo = UltrafastEngine.Crystals.CrystalLibrary.Get("BBO");
+            double Idx(UltrafastEngine.Models.IRefractiveIndex n, double w) { var o = new double[1]; n.Evaluate(new[] { w }, o); return o[0]; }
+            double No(double w) => Idx(bbo.Nx, w);
+            var tw = new UltrafastEngine.Crystals.ThreeWave { Crystal = bbo, Process = "sfg", PhiRad = Math.PI / 2, NoncollinearRad = 0, ReferenceWave = 1 };
+            double K3(double w, double deg) => Ellipsoid(Idx(bbo.Nx, w), Idx(bbo.Nz, w), deg) * w / C;
+            // the collinear type I cut from the ellipsoid: k_o(w_T) + k_o(w_S) = k_e(w_3, theta)
+            double lo = 10, hi = 60, kSum = (No(wT) * wT + No(wS) * wS) / C;
+            for (int it = 0; it < 60; it++) { double mid = 0.5 * (lo + hi); if (K3(w3, mid) > kSum) lo = mid; else hi = mid; }
+            double theta = 0.5 * (lo + hi);
+
+            var g = UltrafastEngine.Pulses.FrequencyGrid.Create(1024, 4e-15, wT);
+            var a = new System.Numerics.Complex[g.N];
+            for (int i = 0; i < g.N; i++) a[i] = Math.Exp(-2 * Math.Log(2) * Math.Pow(g.Time[i] / fwhm, 2));
+            double Spec(double om) => Math.Exp(-om * om * fwhm * fwhm / (8 * Math.Log(2)));
+
+            (double Model, double Born, double Sign) Centroid(double deg)
+            {
+                tw.ThetaRad = deg * Math.PI / 180;
+                double dk0 = tw.At(wT, wS).DeltaK;
+                Assert.Close(kSum - K3(w3, deg), dk0, 0, 1e-6, "dk0 = k_T + k_S - k_3");
+                var r = SingleShotPropagation.Run(new SingleShotPropagation.Setup
+                {
+                    Grid = g, PtTime = a, SamplingTime = a, OmegaT = wT, OmegaS = wS, SamplingEnergyJ = 1e-15,
+                    IndexT = No, IndexS = No, IndexSignal = w => K3(w, deg) * C / w, SignalIndexGiven = true, DeltaK0 = dk0,
+                    AngleTRad = 0, AngleSRad = 0, LengthM = L, DeffMPerV = 2e-12, AreaM2 = 1e-6, FrequencyFactor = false, KeepSpectra = true
+                }, new[] { 0.0 });
+                var sp = r.SignalSpectra[0]; var om = r.SignalGrid.OmegaOffset;
+                double model = 0, norm = 0;
+                for (int i = 0; i < sp.Length; i++) { model += om[i] * sp[i]; norm += sp[i]; }
+                model /= norm;
+                // Born integral on its own frequency mesh
+                double h = 5e11, dw = 1e11, vT, vS;
+                vT = (No(wT + dw) * (wT + dw) - No(wT - dw) * (wT - dw) - (K3(w3 + dw, deg) - K3(w3 - dw, deg)) * C) / (2 * dw * C);
+                vS = (No(wS + dw) * (wS + dw) - No(wS - dw) * (wS - dw) - (K3(w3 + dw, deg) - K3(w3 - dw, deg)) * C) / (2 * dw * C);
+                double num = 0, den = 0;
+                for (int i = -300; i <= 300; i++)
+                {
+                    double W = i * h; var sum = System.Numerics.Complex.Zero;
+                    for (int j = -300; j <= 300; j++)
+                    {
+                        double w1 = j * h, w2 = W - w1;
+                        double dk = No(wT + w1) * (wT + w1) / C + No(wS + w2) * (wS + w2) / C - K3(w3 + W, deg);
+                        double x = 0.5 * dk * L, sinc = Math.Abs(x) < 1e-8 ? 1 : Math.Sin(x) / x;
+                        sum += System.Numerics.Complex.FromPolarCoordinates(Spec(w1) * Spec(w2), x - 0.5 * L * (vT * w1 + vS * w2)) * sinc;
+                    }
+                    double p = sum.Real * sum.Real + sum.Imaginary * sum.Imaginary;
+                    num += W * p; den += p;
+                }
+                Assert.True(vT < 0 && vS < 0, "the signal is the slowest wave");
+                return (model, num / den, Math.Sign(-dk0 / (vT + vS)));
+            }
+
+            var up = Centroid(theta + 0.23); var down = Centroid(theta - 0.23); var tuned = Centroid(theta);
+            foreach (var (c, name) in new[] { (up, "theta + 0.23 deg"), (down, "theta - 0.23 deg") })
+            {
+                double shift = c.Model - tuned.Model;
+                Assert.Greater(c.Sign * shift, 1e11, name + ": shift towards phase matching, " + shift.ToString("G3") + " rad/s");
+                Assert.Close(c.Born - tuned.Born, shift, 1e-3, 0, name + ": shift equals the Born integral");
+            }
+            Assert.Less(up.Sign * down.Sign, 0, "opposite detunings, opposite shifts");
         }
 
         [Test(Category = "physics", Reference = "phaseMatchingType none is the default: ordinary index for all three waves", Tolerance = "exact")]

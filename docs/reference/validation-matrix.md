@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1709 tests** in 189 classes. **1364** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **46** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1710 tests** in 189 classes. **1365** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **46** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -171,7 +171,7 @@ Every C# test of the engine: **1709 tests** in 189 classes. **1364** of them che
 | [Overrides: signals (named functions of time in expressions and model functions)](#signaltests) | `SignalTests` | 10 | 10 |
 | [Single-shot time-to-space cross-correlator (window, resolution, position to delay)](#singleshotcorrelatortests) | `SingleShotCorrelatorTests` | 8 | 8 |
 | [Single-shot correlator: face reflections, stripe filter, air scatter, fibre array](#singleshotdetectiontests) | `SingleShotDetectionTests` | 20 | 20 |
-| [Single-shot time-to-space cross-correlator: crossed beams propagated through the crystal](#singleshotpropagationtests) | `SingleShotPropagationTests` | 12 | 12 |
+| [Single-shot time-to-space cross-correlator: crossed beams propagated through the crystal](#singleshotpropagationtests) | `SingleShotPropagationTests` | 13 | 13 |
 | [Small fixes: carrier-resolved warnings and aperture decentre](#smallfixestests) | `SmallFixesTests` | 2 | 2 |
 | [Small-scale self-focusing](#smallscaletests) | `SmallScaleTests` | 4 | 3 |
 | [Position-dependent properties of spatial elements](#spatialpropertytests) | `SpatialPropertyTests` | 4 | 2 |
@@ -2834,7 +2834,7 @@ Single-shot correlator: face reflections, stripe filter, air scatter, fibre arra
 | `GhostOrders_SitAtKTdWithIntensityRToThe2K` | ghost order k of two faces: k double reflections, delay k Td and amplitude R^k, so intensity R^(2k); PT ghosts are post-pulses at +k Td of the correlation, sampling ghosts pre-pulses at -k Td (thin crystal, ghosts well separated) | 1e-6 relative |
 | `GhostTable_ArbitraryRows_AppearAtTheirDelaysAndHeights` | each row of a ghost table is a post-pulse (pt) at +delay or a pre-pulse (sampling) at -delay of its relative intensity | 1e-6 relative |
 | `GhostTable_EqualsTheKeyedGhosts` | a table with the delays k Td and intensities R^(2k) of ghostOrders K is the keyed ghost series | 1e-12 |
-| `MeasuredDetectionData_FileEqualsInline_AndMatchesItsAnswer` | the same table from a file (units in the column names, path relative to the run file) and inline gives the same trace; the synthetic files in docs/assets are a two-sided exponential of 1/e length 0.3 mm and post-pulses at 2 and 4.5 ps of intensity 1e-4 and 3e-6 | exact (file vs inline); 1e-4 (answer) |
+| `MeasuredDetectionData_FileEqualsInline_AndMatchesItsAnswer` | the same table from a file (units in the column names, path relative to the run file) and inline gives the same trace; the synthetic files in docs/assets are a two-sided exponential of 1/e length 0.3 mm and post-pulses at 2 and 4.5 ps of intensity 1e-4 and 3e-6 | exact (file vs inline); 1e-4 (the exponential of the scatter file); 1e-2 (post-pulse height, read at the nearest pixel, up to half a pixel (5 fs) off the ghost's peak) |
 | `MeasuredDetectionData_Refusals` | refusals of measured detection data: each names the key and the fix | exact |
 | `ScatterKernel_GaussianOnAGaussian_AddsTheWidthsInQuadrature` | a Gaussian signal exp(-2 x^2 / ws^2) scattered by a Gaussian kernel of 1/e^2 half-width wk is a Gaussian of half-width sqrt(ws^2 + wk^2) and f times its area | 1e-4 |
 | `ScatterKernel_InTheInstrument_AddsToTheReportedTraceOnly` | in the instrument the scatter is added to the reported trace and not to the ideal one; a zero fraction changes nothing | 1e-12 |
@@ -2851,7 +2851,8 @@ Single-shot time-to-space cross-correlator: crossed beams propagated through the
 | test | reference | tolerance |
 |---|---|---|
 | `BeamProfiles_HoldThePulseEnergy` | the fluence E f / integral f of each profile holds the pulse energy over the plane (integral f computed here by the trapezoidal rule) | 1e-12 |
-| `DetunedCut_ReducesTheSignalBySincSquared` | thin undepleted sum frequency of a cut detuned from phase matching: signal energy times sinc^2(dk L / 2), dk from the three-wave geometry (ThreeWave); d_eff given, pulses of 10 ps so that the group-velocity walk (second order in walk over pulse width) is negligible | 1e-3 |
+| `DetunedCut_ReducesTheSignalBySincSquared` | thin undepleted sum frequency of a cut detuned from phase matching: signal energy times sinc^2(dk L / 2) n_3(tuned) / n_3(detuned) (G^2 is proportional to 1 / n_3; n_3 extraordinary, from the index ellipsoid; the ordinary inputs do not change with the cut), dk from the three-wave geometry (ThreeWave); d_eff given, pulses of 10 ps so that the group-velocity walk (second order in walk over pulse width) is negligible | 1e-3 |
+| `DetunedCut_ShortPulse_MovesTheSignalSpectrumTowardsPhaseMatching` | undepleted (first-order Born) sum frequency of short pulses at a detuned cut: the signal spectrum centroid moves towards the phase-matched frequency, sign(shift) = sign(-dk0 / (v_T + v_S)), and equals the integral over the two input spectra with the BBO dispersion | 1e-3 of the shift (fixed-step integration) |
 | `ExplicitFlatTopProfile_EqualsTheDefault` | a flat top given explicitly over W x H is the default beam | 1e-12 |
 | `FrequencyFactor_ScalesTheThinSignalSpectrumByOmegaOverCarrierSquared` | the (1 + Omega / w_3) factor of the coupling multiplies each component of a thin, undepleted signal by w / w_3 in amplitude: the ratio of the signal spectra with and without it is (w / w_3)^2 | 1e-6 |
 | `GaussianBeams_ThinCrystalSignalFollowsTheProfiles` | thin crystal, no depletion, Gaussian beams F_j = E_j f_j / integral f_j: the signal of a pixel is the flat-top law (w_3 G L)^2 integral F_T F_S dt / (cos a cos b) times integral c_T c_S dy, c = f W H / integral f (closed Gaussian integrals written out in the test); the analytic trace takes the same factor integral c_T c_S dy / H | 1e-6 |
