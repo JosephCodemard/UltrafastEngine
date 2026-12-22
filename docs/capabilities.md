@@ -177,7 +177,7 @@ The [roadmap](roadmap.md) says which are planned to close.
 
 ### Numerics and models
 
-* The Kerr-lens beam of a `kerrLens` element is carried to later 1-D elements and to crystals, gain media and amplifiers whose beam is the tracked one; it is not carried to spatial elements, couplings or an element with its own `beam`, which keep their compile-time beam. Use `transverse: radial` where the beam must follow the Kerr lens.
+* The Kerr-lens beam of a `kerrLens` element is carried to later 1-D elements and to crystals, gain media and amplifiers whose beam is the tracked one; a `kerrLens` element with its own `beam` applies its lens to the beam that arrives. It is not carried to spatial elements or couplings, which keep their compile-time values. Use `transverse: radial` where the beam must follow the Kerr lens.
 * A lens has dispersion only when it has `thicknessM`; its glass is a uniform slab (a note warns when a lens has a material but no thickness). Set `thicknessM` to the centre thickness.
 * Domain-resolved QPM at the default stepper tolerance (1e-6) is about 4e-4 from the converged field in a 1 mm PPLN crystal; set `stepper.tolerance` to 1e-8 for quantitative work. Fixed steps (`rk4ip`) ignore domain walls and warn.
 * Mixed and single precision are refused above 70 dB of instrument dynamic range (FP32 fills the contrast floor below about -85 dB); the run uses double precision with a note. Use `compute.precision: "double"` for contrast curves below that floor.

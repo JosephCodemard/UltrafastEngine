@@ -2,6 +2,11 @@
 
 ## 1.0.0 (2026-12-04)
 
+**Kerr-lensed beam from an element with its own `beam`**
+- Changed: a `kerrLens` element with a `beam` of its own now applies its lens (from that beam's intensity) to the beam that arrives and carries the result to the later elements; before, nothing was carried. The lensed medium has a ray matrix, integrated with the radius equation.
+- Changed: the Gouy phase of a lensed element is integrated on the Runge-Kutta stages (changes below 1e-6 rad).
+- Tests: `KerrLensTests` (+4).
+
 **Review fixes: `sfaSpectrum` carrier, UPPE energy booking, H2 gain check**
 - Fixed: `sfaSpectrum` took the harmonic axis, U_p, gate and wavelength from the snapped lattice centre instead of the true carrier (odd harmonics were off integer orders by about 4e-4); and a pulse support of odd length was reconstructed with a time shift of one sample (the segment is now forced to even length).
 - Changed: on `transverse.equation: "uppe"` the part of the energy change that comes from the flux convention (the exact Kerr step conserves the flux, not the plain sum of |E_perp|^2) is booked as `uppe flux convention` (record `uppeFluxConventionFraction`) instead of `numerical`; the budget still closes.

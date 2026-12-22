@@ -11,12 +11,15 @@
 // Main class: CarriedBeam (static).
 //   AfterKerrLens(CompiledElement el, BeamState carriedIn, KerrLensExit exit, double n) -> BeamState   the beam at the exit of a lensed element
 //                (the exit q inside, then the back face's matrix BeamAtBackVertex -> BeamOut when the faces are tilted or curved)
+//   AfterKerrLensMatrix(CompiledElement el, BeamState arriving, KerrLensExit exit) -> BeamState   the same, when the lens is that of the
+//                element's own beam: the lensed medium's ray matrix (KerrLensExit) between the front and back face matrices acts on the
+//                beam that arrives
 //   Inside(CompiledElement el, BeamState carried) -> BeamState    the carried beam behind a tilted or curved front face (BeamIn -> BeamInside)
 //   Through(CompiledElement el, BeamState carried, out string problem) -> BeamState                 advanced by the element's matrix, or null
 // Limits: the couplings (spatial / angular dispersion) and the ray bundle are the compile-time ones; elements that replace the tracked beam
 // (a fibre's mode, a resonator's eigenmode) end the carried beam. Crystals and gain / amplifier elements whose beam is the tracked one use the
 // carried beam (Inside) for their beam area (CrystalElement.CarriedBeamInside, GainRun.TrackedOrCarried); an element's own "beam" is kept, and
-// spatial elements keep their compile-time beam.
+// spatial elements keep their compile-time beam. A kerrLens element with its own beam self-focuses the arriving beam (AfterKerrLensMatrix).
 using System;
 using System.Globalization;
 using System.Numerics;
@@ -44,6 +47,24 @@ namespace UltrafastEngine.Engine
                 gouy += 0.5 * (mx[0] + mx[1] / qx).Phase + 0.5 * (my[0] + my[1] / qy).Phase;
                 qx = Abcd(qx, mx); qy = Abcd(qy, my);
             }
+            return el.BeamOut.WithMode(qx, qy, gouy);
+        }
+
+        /// <summary>The beam at the exit of a kerrLens element whose lens is that of its own beam: the run matrix M_back M_K M_front (front and
+        /// back the tracker's face matrices, identity without a tilted or curved face) applied to the beam that arrives.</summary>
+        public static BeamState AfterKerrLensMatrix(CompiledElement el, BeamState arriving, KerrLensExit exit)
+        {
+            var qx = arriving.Qx; var qy = arriving.Qy;
+            double gouy = arriving.GouyRad;
+            void Face(double[] mx, double[] my)
+            {
+                gouy += 0.5 * (mx[0] + mx[1] / qx).Phase + 0.5 * (my[0] + my[1] / qy).Phase;
+                qx = Abcd(qx, mx); qy = Abcd(qy, my);
+            }
+            if (el.BeamInside != null) Face(BeamState.Segment(el.BeamIn.MatrixX, el.BeamInside.MatrixX), BeamState.Segment(el.BeamIn.MatrixY, el.BeamInside.MatrixY));
+            gouy += exit.GouyStep(qx, qy);
+            qx = Abcd(qx, exit.MatrixX); qy = Abcd(qy, exit.MatrixY);
+            if (el.BeamAtBackVertex != null) Face(BeamState.Segment(el.BeamAtBackVertex.MatrixX, el.BeamOut.MatrixX), BeamState.Segment(el.BeamAtBackVertex.MatrixY, el.BeamOut.MatrixY));
             return el.BeamOut.WithMode(qx, qy, gouy);
         }
 

@@ -284,8 +284,11 @@ seen by the nonlinear step, the B-integral and the reported peak intensity use t
 * Off by default; with `off` every result is unchanged.
 * With beam tracking on and no `beam` on the element, the beam leaving the element is carried to the later elements, 1-D
   nonlinear elements, crystals and gain media included
-  ([Components: Kerr-lensed beam](components.md#kerr-lensed-beam-after-a-kerrlens-element)); an element with its own `beam` keeps the
-  effect inside itself.
+  ([Components: Kerr-lensed beam](components.md#kerr-lensed-beam-after-a-kerrlens-element)). An element with its own `beam`
+  takes the intensity from it and applies the lens to the beam that arrives.
+* The envelope equation above is that of the ray equation x″ = −K(z) x, K = c n2 I0 / (n w_axis²). The engine integrates its
+  fundamental matrix on the same Runge-Kutta steps, so the lensed medium has a ray matrix M_K = [[A, B / n], [n C, D]] in the
+  reduced beam parameter q̂ = q / n, which maps any Gaussian beam through the same lens.
 
 ## Higher-order Kerr terms through an extra response
 
@@ -422,6 +425,7 @@ see the coherence study in [fibres](fibers.md). The engine does not detect a noi
 | XPW fraction in the [001] and [011] cuts, SPM index against β | cubic χ(3) tensor (Boyd, *Nonlinear Optics*, sec. 4.2; Minkovski et al., Opt. Lett. 29, 2237 (2004)) | 3 %, 0.3 % | `MaterialsCrystalsTests.CubicKerr_*` |
 | XPW on the transverse grid: plane wave against the 1-D vector envelope; Gaussian beam (B0 σ sin 4β / 4)² / (3√3), a third of 1-D | identity; ∫ I³ dA / ∫ I dA = I0² / 3 | 1e-9 (observed 0); 0.5 %, 0.2 % (observed 1e-4) | `SpatialTests.SpatialXpw_*` |
 | Kerr lens: exact solution for c = 1 and 4 at P/P_c = 0, 0.5, 1, 2; collapse distance z_R / √(P/P_c − 1); the ratio 4/3.77 | Ermakov equation; Marburger (1975) | 1e-6, 1 % | `KerrLensTests` |
+| Kerr-lens ray matrix: exit radius and slope of the Ermakov integration; round-waist closed form; own beam equal to the tracked beam; thin element 1/f = c n2 L I0 / (n w²) on a different arriving beam | Ermakov equation; thin-lens ray optics | 1e-6, 1e-9, 1e-3 | `KerrLensTests.KerrLensMatrix_*`, `KerrLensTests.OwnBeam*` |
 | Kerr-lensed beam carried on: a Herriott cell with a Kerr plate per pass stays on the matched mode; tracked beam at low power; bit-identical at zero power | `cellMode` (self-consistent round trip); the ABCD law | 1 % (observed 2e-4), 1e-7, exact | `KerrLensTests.CarriedBeam_*` |
 | carrier-resolved, 3ω0 in the envelope band: fundamental SPM phase; third harmonic | k0 n2 I0 L and the envelope model; undepleted phase-matched THG \|A3/A1\| = k0 n2 I0 L (1/3 of it, × (1 − fR), with self-steepening off) | 0.1 %, 1 % | `FiberTests.CarrierResolved_GridHoldingTheThirdHarmonic_FundamentalSpmEqualsTheEnvelopeAndTheHarmonicIsPhaseMatched` |
 | 1.5-cycle SPM reaching zero frequency (envelope solver) | energy and photon number of the positive-frequency equation; an independent RK4 of it | 1e-6, 1e-5; 1e-4 of the peak | `OneCycleTests.PositiveFrequencyEquation_*` |

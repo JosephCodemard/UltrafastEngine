@@ -89,11 +89,14 @@ from the exit radius w and its slope w′ of each axis. The engine carries this 
 * `trackedBeamRadiusXM` / `YM`, `trackedCurvatureXM` / `YM`, the Gouy phase of the path and the cameras and `spaceTime` instruments use the
   carried beam.
 
+A `kerrLens` element with a `beam` of its own takes the intensity from that beam. Its lens then acts on the beam that actually
+arrives (the carried beam, or the tracked one), through the ray matrix of the lensed medium ([Nonlinear: Kerr
+lens](nonlinear.md#kerr-lens-in-a-1-d-element)) between the matrices of the front and back faces, and the result is carried on.
+
 Limits: the spatio-temporal couplings stay the compile-time ones. Spatial elements (`transverse`) keep their compile-time beam; the
 carried beam passes them by their ray matrix, with a note. An amplifier uses the carried beam where its medium starts for every pass;
 its compile-time thermal lens and pump overlap stay those of the tracked beam. An element that replaces the tracked beam (a fibre's
-mode, a resonator's eigenmode) ends the carried beam, and so does a Kerr lens that collapses the beam (warning `kerrLensCollapse`). The
-beam of an element with a `beam` of its own is not carried. A study run with a `kerrLens` element before the changed one does not use the
+mode, a resonator's eigenmode) ends the carried beam, and so does a Kerr lens that collapses the beam (warning `kerrLensCollapse`). A study run with a `kerrLens` element before the changed one does not use the
 prefix cache. At zero power nothing is carried and the run is the one without `kerrLens`, bit for bit.
 Tests: `CarriedBeamElementsTests` (a crystal's SHG efficiency and a gain medium's B and output energy equal, to 1e-9, those of the
 same run with the carried beam given as the element's own beam; the compile-time beam gives 21 % and 24 % less; an element with its own

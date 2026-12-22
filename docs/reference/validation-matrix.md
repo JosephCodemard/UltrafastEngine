@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1574 tests** in 176 classes. **1230** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **45** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1578 tests** in 176 classes. **1234** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **45** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -102,7 +102,7 @@ Every C# test of the engine: **1574 tests** in 176 classes. **1230** of them che
 | [Instruments: autocorrelators, spectrometer, compressor, polarimeter, d-scan](#instrumenttests) | `InstrumentTests` | 5 | 4 |
 | [Photo-ionisation and plasma](#ionizationrateoverridetests) | `IonizationRateOverrideTests` | 18 | 18 |
 | [Photo-ionisation and plasma](#ionizationtests) | `IonizationTests` | 17 | 15 |
-| [Kerr lens of the 1-D beam](#kerrlenstests) | `KerrLensTests` | 11 | 11 |
+| [Kerr lens of the 1-D beam](#kerrlenstests) | `KerrLensTests` | 15 | 15 |
 | [Lasers: Haus master equation, absorbers, cavities, apertures, carrier-resolved χ(2)](#lasertests) | `LaserTests` | 12 | 7 |
 | [Overrides: coating layers (index, extinction, n2) in the transfer matrix](#layeroverridetests) | `LayerOverrideTests` | 9 | 5 |
 | [Overrides: time-dependent coating layers, ramps and the nonlinear key](#layerrampreferencetests) | `LayerRampReferenceTests` | 2 | 2 |
@@ -1792,9 +1792,13 @@ Kerr lens of the 1-D beam.
 | `CarriedBeam_KerrLensOff_OrNoPower_IsBitIdentical` | no Kerr lens: the run is the one without kerrLens, bit for bit | exact |
 | `ElementN2_OverridesTheMaterial` | B = k0 n2 I L is linear in n2; the element key n2 overrides the material's (docs/reference/system-file.md) | 1e-3 (the pulse reshapes slightly at B = 0.1) |
 | `Integrate_RoundBeamAtItsWaist_FollowsTheExactSolution` | Ermakov equation w'' = w0^4 (1 - P/P_c) / (zR^2 w^3): w^2 = w0^2 [1 + (1 - P/P_c)(z/zR)^2] | 1e-6 (RK4) |
+| `KerrLensMatrix_ReproducesTheErmakovExit` | the Ermakov equation w'' = Lambda^2 / w^3 - K(z) w is the envelope equation of x'' = -K(z) x: the fundamental matrix of the latter maps the entrance q to the exit radius and slope | 1e-6 (RK4) |
+| `KerrLensMatrix_RoundWaist_IsTheClosedForm` | round beam at its waist: w^2 = w0^2 [1 + (1 - P/P_c)(z/zR)^2], here from the matrix-propagated q | 1e-6 |
 | `KerrLens_AtLowPower_ChangesNothing` | P -> 0: the lens vanishes | 1e-5 |
 | `KerrLens_InAnElement_ReproducesTheExactBeamAndRaisesTheB` | Ermakov solution with the pulse's own peak power | 0.1 % |
 | `ModelCriticalPower_IsWithinSixPercentOfMarburger` | Marburger, Prog. Quantum Electron. 4, 35 (1975): P_cr = 3.77 lambda^2 / (8 pi n0 n2) | 1 % (the ratio 4/3.77 of the second-moment model) |
+| `OwnBeamEqualToTracked_CarriesAsWithout` | an element's own beam equal to the tracked beam: the ray-matrix path gives the carried q and Gouy phase of the Ermakov path | 1e-9 |
+| `OwnBeam_ThinElement_IsAThinKerrLensOnTheArrivingBeam` | thin Kerr lens of the own beam on the arriving beam: change of the wavefront curvature 1/R against free propagation = -1/f, 1/f = c n2 L I0 / (n w_own^2), I0 = 2 P / (pi w_own^2) | 1e-3 (O(L / zR)) |
 | `PulseWeightedPower_IsBelowThePeakAndEqualsItForAFlatPulse` | weighted power sum(P^2)/sum(P) <= peak power | exact |
 
 ## LaserTests

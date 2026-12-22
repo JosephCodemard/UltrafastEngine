@@ -448,15 +448,21 @@ namespace UltrafastEngine.Engine
                     var lensed = KerrLens.Integrate(gb0, seg.Medium.SelfFocusingN2(pulse), seg.Material.IndexAt(grid.OmegaCenter), lensPowerBefore, seg.LengthM, KerrLens.LensFactor(seg.KerrLensModel), out double collapseAt, out KerrLensExit lensExit);
                     rec.Values["kerrLensPowerW"] = lensPowerBefore;
                     rec.Values["kerrLensExitRadiusXM"] = lensed.RadiusX(seg.LengthM); rec.Values["kerrLensExitRadiusYM"] = lensed.RadiusY(seg.LengthM);
-                    // the lensed beam goes on to the later elements when it is the tracked beam (beam tracking on, no beam of the element's own)
+                    // the lensed beam goes on to the later elements (beam tracking on); with a beam of the element's own, its lens acts on the arriving beam
                     string carry;
-                    if (!seg.BeamFromTracking || el.BeamIn == null || el.BeamOut == null) carry = "the beam leaving the element is not carried to later elements (it is the element's own beam, not the tracked one)";
+                    if (el.BeamIn == null || el.BeamOut == null) carry = "the beam leaving the element is not carried to later elements (no tracked beam)";
                     else if (!double.IsNaN(collapseAt)) { carry = "the collapsed beam is not carried to later elements (they use the compile-time tracked beam)"; endCarried = true; }
                     else if (!(lensPowerBefore > 0)) carry = "no power, no lens: the later elements keep the beam that entered";
-                    else
+                    else if (seg.BeamFromTracking)
                     {
                         carriedOut = CarriedBeam.AfterKerrLens(el, carriedIn, lensExit, seg.TrackedIndex); lensedHere = true;
                         carry = "the beam leaving the element (" + carriedOut.Describe() + ") is carried to the later elements";
+                    }
+                    else
+                    {
+                        var arriving = carriedIn ?? el.BeamIn;
+                        carriedOut = CarriedBeam.AfterKerrLensMatrix(el, arriving, lensExit); lensedHere = true;
+                        carry = string.Format(CultureInfo.InvariantCulture, "the Kerr lens of this element's own beam (w = {0:G4} um) acts on the beam that arrives ({1}); the beam leaving ({2}) is carried to the later elements", seg.Beam.RadiusX(0) * 1e6, arriving.Describe(), carriedOut.Describe());
                     }
                     rec.Notes.Add(string.Format(CultureInfo.InvariantCulture, "kerrLens ({0}, {1}): P = {2:G4} W; beam radius {3:G4} -> {4:G4} um (x) at the exit; {5}", seg.KerrLens, seg.KerrLensModel, lensPowerBefore, seg.Beam.RadiusX(seg.LengthM) * 1e6, lensed.RadiusX(seg.LengthM) * 1e6, carry));
                     if (!double.IsNaN(collapseAt))
