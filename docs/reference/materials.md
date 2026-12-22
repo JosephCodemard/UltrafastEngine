@@ -215,6 +215,18 @@ report for sputtered Ta2O5 at 800 nm; Mero et al., Phys. Rev. B 71, 115109 (2005
 k(λ) beyond the tables have no fetched source, so none is given; the damage threshold of the other five films and the bandgap / duration scaling as a
 formula are open. The calculators of [`calc.coatings`](calculators.md#coatings-calccoatings) take `n2`, the damage threshold, `beta_K` and the effective mass as arguments for that reason.
 
+### Thermal and elastic values
+
+`FusedSilica`, `SiO2_film` and `Ta2O5` carry `thermalConductivityWPerMK`, `thermalExpansionPerK`, `dnDTPerK` and
+`heatCapacityJPerM3K`; fused silica and the silica film also carry `poissonRatio`. All are **unverified**.
+
+* Fused silica: the Corning HPFS 7980 data sheet (25 °C). `dnDTPerK` is the value at 1014 to 1129 nm.
+* `SiO2_film`: the bulk fused-silica values. Measured film conductivities span 0.017 to 0.73 W/(m K).
+* `Ta2O5`: one photothermal measurement of an ion-beam-sputtered mirror (Farsi et al., J. Appl. Phys. 111, 043101 (2012)).
+  The literature spread is large, and no Poisson ratio is given.
+
+No other film has these values: give your own.
+
 ## Validation
 
 | check | reference | tolerance | test |

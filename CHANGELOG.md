@@ -2,6 +2,9 @@
 
 ## 1.0.0 (2026-12-04)
 
+**Materials: thermal values**
+- Added: thermal conductivity, expansion, dn/dT, heat capacity and (silica) Poisson ratio of `FusedSilica`, `SiO2_film` and `Ta2O5`, all unverified. No effect unless a thermal model reads them.
+
 **Coatings: angle dependence across the beam**
 - Changed result (default on): mirrors, interfaces, plates and faces apply r(omega, k) to a carried transverse profile (lateral shift, spatial chirp, angular filtering, depolarisation); `physics.angleResolvedCoatings: false` restores the value at the central angle. 1-D runs are unchanged. The energy change is booked as `coating`. A radial grid at oblique incidence warns and keeps the uniform value.
 - Tests: `CoatingAngleResolvedTests` (7).

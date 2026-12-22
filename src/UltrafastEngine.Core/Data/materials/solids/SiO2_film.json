@@ -80,6 +80,38 @@
       "source": "indicative order, to be checked against the literature; no source was fetched; the bulk fused-silica value of the catalogue is 2.6e-20 m^2/W",
       "status": "unverified",
       "uncertainty": "order of magnitude; not used by the engine (`n2` stays 0, not set)"
+    },
+    "thermalConductivityWPerMK": {
+      "valueWPerMK": 1.38,
+      "source": "Corning HPFS 7980 product brochure (2025-11), https://www.corning.com/media/worldwide/csm/documents/HPFS_Product_Brochure_All_Grades_2025_11.pdf (manufacturer sheet, 25 C); the bulk value used for the film, as Fejer et al. (arXiv:gr-qc/0402034) and Farsi et al. (arXiv:1109.4491) do",
+      "status": "unverified",
+      "uncertainty": "bulk value used for a film: film conductivities in the literature span 0.017 to 0.73 W/(m K)",
+      "conditions": {"temperatureK": 298.15}
+    },
+    "thermalExpansionPerK": {
+      "valuePerK": 5.2e-07,
+      "source": "Corning HPFS 7980 product brochure (2025-11), https://www.corning.com/media/worldwide/csm/documents/HPFS_Product_Brochure_All_Grades_2025_11.pdf (manufacturer sheet, 25 C); the bulk value used for the film, as Fejer et al. (arXiv:gr-qc/0402034) and Farsi et al. (arXiv:1109.4491) do",
+      "status": "unverified",
+      "uncertainty": "bulk value used for a film"
+    },
+    "poissonRatio": {
+      "value": 0.16,
+      "source": "Corning HPFS 7980 product brochure (2025-11), https://www.corning.com/media/worldwide/csm/documents/HPFS_Product_Brochure_All_Grades_2025_11.pdf (manufacturer sheet, 25 C); the bulk value used for the film, as Fejer et al. (arXiv:gr-qc/0402034) and Farsi et al. (arXiv:1109.4491) do",
+      "status": "unverified",
+      "uncertainty": "bulk value used for a film"
+    },
+    "dnDTPerK": {
+      "valuePerK": 9.6e-06,
+      "source": "Corning HPFS 7980 product brochure (2025-11), https://www.corning.com/media/worldwide/csm/documents/HPFS_Product_Brochure_All_Grades_2025_11.pdf (manufacturer sheet, 25 C); the bulk value used for the film, as Fejer et al. (arXiv:gr-qc/0402034) and Farsi et al. (arXiv:1109.4491) do",
+      "status": "unverified",
+      "uncertainty": "bulk value used for a film; the value at 1014 to 1129 nm; the sheet's dispersion formula is not stored",
+      "conditions": {"wavelengthM": 1.064e-06}
+    },
+    "heatCapacityJPerM3K": {
+      "valueJPerM3K": 1694000.0,
+      "source": "Corning HPFS 7980 product brochure (2025-11), https://www.corning.com/media/worldwide/csm/documents/HPFS_Product_Brochure_All_Grades_2025_11.pdf (manufacturer sheet, 25 C); 0.770 J/(g K) x 2.20 g/cm3; the bulk value used for the film, as Fejer et al. (arXiv:gr-qc/0402034) and Farsi et al. (arXiv:1109.4491) do",
+      "status": "unverified",
+      "uncertainty": "bulk value used for a film"
     }
   }
 }
