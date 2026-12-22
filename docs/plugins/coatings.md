@@ -756,6 +756,45 @@ in m^(2K-3)/W^(K-1) (two-photon: m/W). The power absorbed per volume is betaK I^
 where it came from are listed in the notes of the run. `sigmaK` is not needed; `order` is still required and sets only the reported Q. It needs
 `model: "level1.5"`, since Level 1 counts carriers with a power law.
 
+### Second harmonic of films and interfaces
+
+`chi2` on the nonlinear coating of a **mirror** (or an interface in reflection) gives the second harmonic of one reflection. An amorphous film is
+centrosymmetric and has no bulk chi2; what can be given is C-infinity-v symmetry with the axis along the surface normal: an interface, or a poled or
+textured film. There are no catalogue values, so the effect is off unless you give your own.
+
+```json
+"nonlinear": {
+  "areaM2": 1e-8,
+  "chi2": {
+    "layers": {"H": {"symmetry": "cinfv", "zzzMPerV": 2e-12, "zxxMPerV": 1e-12, "xzxMPerV": 1e-12}},
+    "interfaces": [{"index": 0, "zzzM2PerV": 2e-20, "side": "incident"}]
+  }
+}
+```
+
+With z from the incident medium into the substrate, P_z = eps0 (chi_zxx (E_x^2 + E_y^2) + chi_zzz E_z^2), P_x = 2 eps0 chi_xzx E_x E_z and
+P_y = 2 eps0 chi_xzx E_y E_z. It follows that there is no second harmonic at normal incidence, that s light gives only p-polarised harmonic, and that an
+s harmonic needs s and p light together. `index` 0 is the top surface and `index` n (the number of layers) the substrate surface. E_z jumps across an
+interface, so `side` says on which side it is taken. These layer indices count from the incident side.
+
+**Method.** The pump is the carrier's standing wave times the pulse's envelope. The harmonic is undepleted and first order, computed at every frequency
+from Lorentz reciprocity with the stack's own field at that frequency. Two waves come out, and both are recorded as by-products of the element:
+
+* `<id>#sh`: leaves with the reflected beam;
+* `<id>#shBack`: goes into the substrate.
+
+Each has its own grid around twice the carrier, with the fundamental's time step. In a Branched system, `sh` and `shBack` are output ports you can name in
+`next`; in a Sequential system later elements do not act on them. The fundamental is scaled by sqrt(1 - share), where `share` is the harmonic's energy over
+the pulse's, so the energy budget closes (`to <id>#sh`, `to <id>#shBack`). The record holds `coatingSecondHarmonicJ`, `coatingSecondHarmonicBackJ` and
+`coatingSecondHarmonicEfficiency`. A share above 0.1 warns, since first order is then too large.
+
+**The beam.** The area is that of the pump (peak intensity = power / area). The harmonic of a Gaussian beam has half that area, and its energy is counted
+so. The harmonic carries no transverse profile, also when the pulse has one.
+
+**Needs and limits.** `physics.polarization` "jones" (fidelity "full"); reflection only, not a face in transmission; `secondHarmonic` is "byproduct"
+("mainField", the harmonic added to the main field, is not modelled yet); backward propagation passes the pulse through chi2 unchanged. It runs on the
+CPU. Against the 1-D FDTD (`coatings.fdtd` with `chi2`) on a three-layer stack at 45 degrees with 100 fs pulses, the two energies agree within 1 %.
+
 ### Validation levels 2 and 3
 
 Level 1 is first order in the index change and ignores the time the stack needs to respond. Two slower models check it. Both are JSON commands of this
@@ -1122,6 +1161,7 @@ models; "Level 2" is the quasi-static transfer matrix and "Level 3" the 1-D FDTD
 | Dispersion inside the layers | yes | Levels 1, 1.5 and 2; Level 3 with `dispersive` |
 | Drude index of the free carriers (phase, blue shift) | yes | all levels; frequency-resolved (1 / omega^2) by default |
 | Inverse bremsstrahlung (free-carrier absorption with a collision time) | yes | Drude with `collisionTimeS`, also one time per layer in Level 1.5; Level 3 has the Drude current with its collision time |
+| Second harmonic of films and interfaces (chi2, C-infinity-v) | yes, with your own values | a mirror's coating in a propagation ([chi2](#second-harmonic-of-films-and-interfaces)) and Level 3 |
 | Third-harmonic generation by the film's chi3 | Level 3 only | the instantaneous chi3 of the FDTD; the envelope levels do not carry harmonics |
 | Standing-wave enhancement and the time the stack needs to respond (group delay) | yes | Level 1.5 (time-resolved internal field), Levels 2 and 3 |
 | Energy budget (absorption, change of the transmitted light, loss to carriers) | yes | `freeCarrierAbsorbedJ`, `coatingReflectedLossJ`, `coatingTransmittedChangeJ` |
@@ -1133,7 +1173,7 @@ Not modelled (the table says what happens instead):
 | Fluorescence and photoluminescence: absorption into an excited state, then emission over picoseconds to nanoseconds | not modelled; the carriers only decay with one recombination time, and the energy they take is booked as absorbed, not re-emitted |
 | Self-trapped excitons and defect-state trapping (relaxation of the carriers over 100 fs to ps into a state with its own absorption) | not modelled; one recombination rate stands in for it |
 | n6 and higher-order Kerr terms | not modelled |
-| Chi2 of a film or of an interface (second-harmonic generation) | `coatings.fdtd` only ([chi2](#level-3-dispersive-layers-and-film-laws)); not in a propagation; no Pockels effect |
+| Chi2 of a face in transmission, or the harmonic acting on the main beam | [chi2](#second-harmonic-of-films-and-interfaces) acts in reflection only and its harmonic is a by-product; `coatings.fdtd` also has it; no Pockels effect |
 | Heating and thermal effects (absorbed power, heat diffusion, dn/dT, thermal lens, damage) | not modelled; the calculators rank layers by a band-gap law for the damage threshold only |
 | Electrons and holes with separate densities, hot-electron temperature, carrier diffusion | not modelled; one density per layer, no transport |
 | Externally applied fields (a voltage over a layer: the Pockels, Kerr and carrier-injection effects) | as an index change you give per layer (see below): static in every level, time-dependent at Levels 1 to 3 |

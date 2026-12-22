@@ -2,6 +2,10 @@
 
 ## 1.0.0 (2026-12-04)
 
+**Coatings: second harmonic of films and interfaces**
+- Added: `coating.nonlinear.chi2` (C-infinity-v layers and interface sheets) on mirrors and reflecting interfaces: the harmonic of the reflection, as the by-products `sh` and `shBack` (ports in a Branched system); values `coatingSecondHarmonicJ`, `coatingSecondHarmonicBackJ`, `coatingSecondHarmonicEfficiency`. No values are built in.
+- Tests: `CoatingChi2Tests` (7).
+
 **Coatings: Level 3 with dispersive layers, film laws and chi2**
 - Added: `coatings.fdtd` takes `dispersive` / `lorentzPoles` (a Lorentz fit of each layer, absorbing layers included), `n4M4PerW2`, damped-oscillator `raman`, `multiphotonAbsorption`, the Keldysh rate, avalanche, recombination and `chi2` (second harmonic of C-infinity-v films and interfaces, reply `secondHarmonic`); Python `fdtd` takes the same.
 - Changed result: Level 3's carriers now deplete the neutrals (`carriers.depletion`, default true); densities move by about rho / rho_n.

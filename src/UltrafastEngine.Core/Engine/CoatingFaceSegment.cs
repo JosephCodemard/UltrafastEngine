@@ -25,6 +25,7 @@ using System.Globalization;
 using System.Linq;
 using System.Numerics;
 using UltrafastEngine.Materials;
+using UltrafastEngine.Models;
 using UltrafastEngine.Physics;
 using UltrafastEngine.Pulses;
 
@@ -58,6 +59,10 @@ namespace UltrafastEngine.Engine
         /// <summary>True: a face in transmission.</summary>
         public bool Transmission { get; set; }
         public bool HasCarriers { get; set; }
+        /// <summary>The second-order susceptibility of the layers and interfaces (null: none). Reflection only.</summary>
+        public CoatingChi2Spec Chi2 { get; set; }
+        /// <summary>True when the coating's nonlinearity is chi2 alone: the Kerr and carrier part does not run.</summary>
+        public bool Chi2Only { get; set; }
         /// <summary>True when a layer of the stack has a time-varying index (layer override rules that read time): the reflection runs it as a
         /// first-order term (Physics/CoatingLayerModulation.cs).</summary>
         public bool HasTimeVaryingLayers => S?.TimeVaryingLayers != null || S?.HasPopulations == true;
@@ -72,6 +77,44 @@ namespace UltrafastEngine.Engine
         public double BPerWAtCarrier { get; set; } = double.NaN;
         /// <summary>The same for p.</summary>
         public double BPerWAtCarrierP { get; set; } = double.NaN;
+
+        /// <summary>Above this share of the pulse energy in the second harmonic the undepleted first-order term warns.</summary>
+        public const double Chi2DepletionWarn = 0.1;
+
+        /// <summary>
+        /// The second harmonic of this reflection (Physics/CoatingChi2.cs), in the lab components: <paramref name="forward"/> leaves with the reflected
+        /// beam, <paramref name="back"/> goes into the substrate. Returns the fundamental scaled so that the three energies add to the input's.
+        /// </summary>
+        public PulseField SecondHarmonic(PulseField p, CoreSegmentHost host, out PulseField forward, out PulseField back, out double forwardJ, out double backJ)
+        {
+            int n = p.Grid.N;
+            double b11 = Basis[0], b12 = Basis[1], b21 = Basis[2], b22 = Basis[3];
+            forward = back = null; forwardJ = backJ = 0;
+            double eIn = p.TotalEnergyJ();
+            if (!(eIn > 0)) return p;
+            var es = new Complex[n]; var ep = new Complex[n];
+            for (int i = 0; i < n; i++) { es[i] = b11 * p.Ax[i] + b12 * p.Ay[i]; ep[i] = b21 * p.Ax[i] + b22 * p.Ay[i]; }
+            var area = S.Area(p);
+            var r = CoatingChi2.Reflect(S.Stack(), Chi2, S.ThetaRad, p.WithSpectrum(es, ep), area.Item1);
+            forwardJ = r.ForwardJ; backJ = r.BackJ;
+            double eta = (forwardJ + backJ) / eIn;
+            if (!(eta < 1)) throw new ModelException(host.Where("chi2") + ": the undepleted second harmonic would take " + eta.ToString("G3", CultureInfo.InvariantCulture) + " times the pulse energy, so first order does not hold; reduce chi2 or the intensity, or model the layer as a crystal element.");
+            if (eta > Chi2DepletionWarn)
+                host.Warnings.Add(host.Where("chi2") + ": the second harmonic takes " + eta.ToString("G3", CultureInfo.InvariantCulture) + " of the pulse energy; it is computed undepleted (first order), so it is too large; reduce the intensity or model the layer as a crystal element.");
+            PulseField Lab(PulseField q)
+            {
+                var ax = new Complex[n]; var ay = new Complex[n];
+                for (int i = 0; i < n; i++) { ax[i] = b11 * q.Ax[i] + b21 * q.Ay[i]; ay[i] = b12 * q.Ax[i] + b22 * q.Ay[i]; }
+                return new PulseField(q.Grid, ax, ay, q.RepRateHz);
+            }
+            forward = Lab(r.Forward); back = Lab(r.Back);
+            host.AddValue("coatingSecondHarmonicJ", forwardJ, true);
+            host.AddValue("coatingSecondHarmonicBackJ", backJ, true);
+            host.AddValue("coatingSecondHarmonicEfficiency", eta);
+            if (p.Profile != null) host.Notes.Add(host.Label("chi2") + ": the second harmonic carries no transverse profile (one amplitude on a Gaussian beam of half the area, " + area.Item2 + "); the fundamental keeps its profile");
+            double k = Math.Sqrt(1 - eta);
+            return p.WithSpectrum(p.Ax.Select(z => z * k).ToArray(), p.Ay.Select(z => z * k).ToArray());
+        }
 
         /// <summary>k0 n2 Leff / A (rad/W) for this pulse: p's when the pulse is p at this surface, s's when it is s; a mixed pulse (an estimate; the run takes
         /// the Jones weights): s's up to 5 deg, the power-share mixture above;
@@ -108,6 +151,8 @@ namespace UltrafastEngine.Engine
         /// <summary>Undo the Kerr part (backward propagation: the same segment with -n2 Leff); the carriers pass through with a note.</summary>
         public PulseField Invert(PulseField p, CoreSegmentHost host, ActiveContext ctx = null)
         {
+            if (Chi2 != null) host.Notes.Add(KeyPath + ": the second harmonic is not undone in backward propagation (the pulse passes chi2 unchanged)");
+            if (Chi2Only) return p;
             if (HasCarriers) host.Notes.Add(KeyPath + ": the free carriers cannot be undone (absorption, carrier history): passed through unchanged in backward propagation");
             if (HasTimeVaryingLayers) host.Notes.Add(KeyPath + ": the time-varying layer index is undone to first order (the same term with the opposite sign) in backward propagation");
             return Run(ctx, p, host, -1, true, out _, null);

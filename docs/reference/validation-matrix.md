@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1637 tests** in 185 classes. **1293** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **45** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1644 tests** in 186 classes. **1300** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **45** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -32,6 +32,7 @@ Every C# test of the engine: **1637 tests** in 185 classes. **1293** of them che
 | [Retrieval from the command line](#cliretrievetests) | `CliRetrieveTests` | 4 | 4 |
 | [Coatings plugin: substrate and calculators](#coatingcalculatortests) | `CoatingCalculatorTests` | 10 | 10 |
 | [Coatings: Level 1.5 free carriers against independent references](#coatingcarrierreferencetests) | `CoatingCarrierReferenceTests` | 11 | 11 |
+| [Coatings: second harmonic of films and interfaces (chi2)](#coatingchi2tests) | `CoatingChi2Tests` | 7 | 7 |
 | [Overrides: plasma-coupled populations in coating layers (Level 1.5)](#coatingcoupledpopulationtests) | `CoatingCoupledPopulationTests` | 3 | 3 |
 | [Coatings plugin: design generators and tolerances (K6)](#coatingdesigntests) | `CoatingDesignTests` | 8 | 8 |
 | [Coatings: nonlinear faces and mirrors, follow-ups (critical angle, lossy stacks, mixed polarisation, energy and phase bookkeeping)](#coatingfacefollowuptests) | `CoatingFaceFollowUpTests` | 14 | 14 |
@@ -612,6 +613,20 @@ Coatings: Level 1.5 free carriers against independent references.
 | `TwoCarrierMaterials_WithTheirOwnCollisionTimes_MatchTheSlicedTransferMatrix` | sliced transfer matrix (as the p-light test) for two carrier materials (H: n = 2, 120 nm; M: n = 1.7, 150 nm) with different collision times (2 fs and 10 fs: different Drude absorption, Im dn = -Re dn / (omega tau_c)), carriers.collisionTimeS given per material; a 10 ps pulse (the two contributions have opposite signs and partly cancel, so the layers' delay against the instantaneous reference counts double: 2 % at 1 ps, 0.2 % at 10 ps, 0.06 % at 30 ps); a collision-time object with Level 1, or one that misses a carrier layer, is an error | 0.5 % (measured 0.2 %); one collision time for both moves the reference by more than 5 %; errors |
 | `UniformThinLayer_DensityDrudeChangeAndPhotonBudget_MatchTheClosedForm` | closed form of a single layer (n = 2, 5 nm, on n = 1.45, s, normal incidence): the standing wave E(y) = D (e^{-i beta y} + r12 e^{i beta y}) with D and r from the Airy conditions at the top; the density of each depth from the core bulk PlasmaResponse (3-photon ionisation, a grid 64 times finer) at the local intensity (n / n0) \|E(y)\|^2 I(t); the Drude change of the reflection z = (i k0 / (2 n0 r)) int d eps(y) E(y)^2 dy, d eps = -rho / rho_c (first-order perturbation; for a uniform layer -omega_p^2 L E^2 / (2 c n0 r omega_c)); the absorbed energy = K hbar omega per carrier (photon budget) + the drift energy U_p = I_loc / (2 n c rho_c) of each electron born at rest | mean density 1e-4; z at 1.2 FWHM after the peak (the density complete) 0.5 %; absorbed energy 0.5 % (the drift part is 3 % of it) |
 | `WeakReflectionBins_AreCountedAndDropped` | bookkeeping of the bins where the stack does not reflect: with \|r\|^2 set to 1e-4 (below the 1e-3 threshold) on 16 bins inside the pulse's band (6 % of the first-order change), those bins are counted, their first-order change is dropped (the output there is the input) and the rest of the spectrum is unchanged | count exact; dropped bins: change 0; other bins: 1e-12 of the baseline change |
+
+## CoatingChi2Tests
+
+Coatings: second harmonic of films and interfaces (chi2).
+
+| test | reference | tolerance |
+|---|---|---|
+| `IndexMatchedLayer_HasTheUndepletedAmplitude` | undepleted, phase-matched second-harmonic generation in an index-matched layer at 45 deg (Boyd, Nonlinear Optics, sec. 2.2): \|a_2\| = omega_2 chi_eff \|a\|^2 L / (4 n c cos theta) in real field amplitudes, chi_eff = sin theta chi_zxx (s in) or sin theta (2 chi_xzx cos^2 + chi_zxx cos^2 + chi_zzz sin^2) (p in) | 1e-6 relative |
+| `Level1_AgreesWithTheFdtd_At45Degrees` | the 1-D FDTD with chi2 (Level 3) on a three-layer stack at 45 deg, s and p: the second-harmonic energy fractions of a plane wave | 2e-2 relative |
+| `Mirror_GivesByProducts_ClosesTheBudget_AndRoutesThePort` | undepleted first order with the fundamental scaled by sqrt(1 - SH share): the output is the linear mirror's times that factor, the by-products carry the harmonic at 2 omega, and the loss budget closes; a Branched system routes the port "sh" | 1e-9 relative |
+| `Mirror_Refusals` | the refusals: scalar polarisation, a film without a stated symmetry, the mode that is not modelled | messages |
+| `ReciprocityKernel_EqualsASourceTransferMatrix_OnAThirteenLayerStack` | a source transfer matrix from Maxwell's equations (sheet polarisations as jumps of the tangential fields; the multilayer method of Bethune, J. Opt. Soc. Am. B 6, 910 (1989)) on a 13-layer stack at 45 deg with bulk and interface chi2: the reflected and transmitted second harmonic for every product of the s and p pump | 1e-8 of the largest amplitude |
+| `SelectionRules_GiveExactZeros` | C-infinity-v about the normal: no second harmonic at normal incidence, and s light in gives no s light out | exactly 0 |
+| `ThinLayer_EqualsAnInterfaceSheet_ToFirstOrder` | a layer of thickness delta and susceptibility chi becomes the interface susceptibility chi delta on the side whose index it has, with an error of first order in delta | below 4 pi delta n / lambda, and 10 times smaller for delta / 10 (8 to 12) |
 
 ## CoatingCoupledPopulationTests
 

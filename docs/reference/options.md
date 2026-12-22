@@ -1637,6 +1637,16 @@ Spectral phase coefficients about the carrier.
 | `todFs3` | number | fs^3 |  | TOD in fs^3 |
 | `fodFs4` | number | fs^4 |  | FOD in fs^4 |
 
+### `coatingChi2`
+
+Second-order susceptibility of a coating: the second harmonic of the reflection, undepleted first order, recorded as the by-products sh and shBack. No catalogue values. More: [plugins/coatings.md#second-harmonic-of-films-and-interfaces](../plugins/coatings.md#second-harmonic-of-films-and-interfaces)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `layers` | any |  | none | By layer or material name: {symmetry: "cinfv", zzzMPerV, zxxMPerV, xzxMPerV} (m/V); an amorphous film has no bulk chi2, so the symmetry must be stated |
+| `interfaces` | any |  | none | List of {index (between layer index - 1 and index; 0 is the top surface), zzzM2PerV, zxxM2PerV, xzxM2PerV (m^2/V), side: incident \| substrate (where E_z is taken)} |
+| `secondHarmonic` | `"byproduct"` \| `"mainField"` |  | byproduct | byproduct: the second harmonic on its own grid around 2 omega0; mainField is not modelled yet |
+
 ### `coatingLayer`
 
 One layer of a stack coating: a catalogue material or a constant index, with a physical or an optical thickness. More: [coatings.md#coating-kinds](coatings.md#coating-kinds)
@@ -1672,6 +1682,7 @@ The nonlinear part of a stack or quarterWave coating on a mirror or an interface
 | `n4M4PerW2` | any | m^4/W^2 | 0 | Kerr saturation, dn = n2 I + n4 I^2: a number for every layer, or an object by layer name, material name or layer index |
 | `raman` | any |  | none | Delayed Raman of the films: an object by layer or material name, each a delayed-response model {kind, fraction, ...} (fraction: the delayed share of n2; default the model kind's own) |
 | `multiphotonAbsorption` | object (`coatingMultiphotonAbsorption`) |  |  | Standalone K-photon absorption beta I^K of some layers |
+| `chi2` | object (`coatingChi2`) |  |  | Second harmonic of films and interfaces (C-infinity-v, axis along the surface normal), mirrors and interfaces in reflection only |
 | `selfSteepening` | boolean |  | true | Self-steepening of the Kerr term |
 | `areaM2` | number | m^2 | the element's beam, the carried profile, the tracked beam or inputBeam | Effective beam area at the mirror (intensity = power / area) |
 | `beamRadiusM` | number | m |  | 1/e^2 beam radius at the mirror (area pi w^2 / 2) |

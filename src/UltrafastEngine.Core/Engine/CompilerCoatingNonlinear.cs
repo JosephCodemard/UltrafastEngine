@@ -86,7 +86,23 @@ namespace UltrafastEngine.Engine
             var n4Spec = o.Has("n4M4PerW2") ? o["n4M4PerW2"] : null;
             var n4 = n4Spec == null ? null : CoatingFilmLaws.LayerValues(fs, n4Spec, where + ".n4M4PerW2");
             bool noN4 = n4 == null || n4.All(v => v == 0);
-            if (n2.All(v => v == 0) && noN4 && carriers == null && mpaSpec == null && !tvLayers && !hasPops)
+            CoatingChi2Spec chi2 = null;
+            if (o.Has("chi2"))
+            {
+                var co = o.GetObject("chi2") ?? throw new JsonException(where + ".chi2 must be an object {layers, interfaces, secondHarmonic}.");
+                chi2 = CoatingChi2Spec.FromJson(co, fs.LayerNames, matNames, where + ".chi2");
+                if (chi2.IsZero) chi2 = null;
+                else
+                {
+                    if (transmission) throw new JsonException(where + ": chi2 on a face in transmission is not modelled; put the coating on a mirror or on an interface with mode \"reflect\".");
+                    if (surfaceTerm == null) throw new JsonException(where + ": chi2 is modelled on a mirror or an interface in reflection, not on this element's internal passes.");
+                    if (string.Equals(c.Run.Physics.Polarization, "scalar", StringComparison.OrdinalIgnoreCase))
+                        throw new JsonException(where + ": chi2 of a coating needs physics.polarization \"jones\" (the second harmonic's polarisation follows the C-infinity-v selection rules); use fidelity \"full\"");
+                    if (!chi2.ByProduct) throw new JsonException(where + ".chi2.secondHarmonic: \"mainField\" is not modelled yet; set \"byproduct\" (the default).");
+                }
+            }
+            bool noKerr = n2.All(v => v == 0) && noN4 && carriers == null && mpaSpec == null && !tvLayers && !hasPops;
+            if (noKerr && chi2 == null)
             {
                 // a "nonlinear" that does nothing is most likely a missing n2: say so as a warning, naming the layers whose catalogue n2 is 0
                 string msg = "Element '" + e.Id + "' " + keyNl + ": n2 is 0 in every layer and there are no carriers, so the " + what + " is linear"
@@ -164,7 +180,7 @@ namespace UltrafastEngine.Engine
                 DelayedModel = x => c.Reg.Create<IDelayedResponse>("delayedResponse", ModelSpec.FromJson(x, ModelSource.SystemData, where + ".raman")),
                 SinglePolarisationAdvice = transmission ? "a polariser before the element, or a pulse that is s or p polarised at this face" : "a polariser before the mirror, or a pulse that is s or p polarised at this surface",
             };
-            var seg = new CoatingFaceSegment { ElementId = e.Id, S = Make(false), P = Make(true), Basis = basis, CompileKey = (object)c.Run ?? c.Sys, HasCarriers = carriers != null || mpaSpec != null, KeyPath = timeOnly ? keyPath : keyNl, Transmission = transmission };
+            var seg = new CoatingFaceSegment { ElementId = e.Id, S = Make(false), P = Make(true), Basis = basis, CompileKey = (object)c.Run ?? c.Sys, HasCarriers = carriers != null || mpaSpec != null, Chi2 = chi2, Chi2Only = chi2 != null && noKerr, KeyPath = timeOnly ? keyPath : keyNl, Transmission = transmission };
             // compile-time checks of what the run would refuse
             if (carriers != null)
             {
@@ -192,6 +208,12 @@ namespace UltrafastEngine.Engine
                 carriers != null ? ", free carriers " + seg.S.CarrierModel(where) + " in " + carriers["material"].ToJson(false) : "", o.GetBool("selfSteepening", true) ? ", self-steepening" : "", n2Leff,
                 transmission ? (keyPath.Contains("back") ? "back face" : "front face") + " in transmission, before t(omega)" : "before the reflection",
                 tvLayers ? "; time-varying index of layer(s) " + tvNames : "");
+            if (chi2 != null)
+            {
+                const string shText = "second harmonic of the layers and interfaces (chi2, undepleted first order), as by-products \"sh\" (with the reflected beam) and \"shBack\" (into the substrate)";
+                seg.Description = seg.Chi2Only ? shText : seg.Description + "; " + shText;
+                if (c.Sys != null && c.Out.Graph?.IsBranched != true) ce.Notes.Add(keyNl + ".chi2: the second harmonic is recorded as " + e.Id + "#sh and " + e.Id + "#shBack; later elements of a Sequential system do not act on it (link the ports \"sh\" / \"shBack\" in a Branched system)");
+            }
             if (timeOnly) ce.Notes.Add(keyPath + ": " + seg.Description + "; the static part (t = 0, t_lab = 0) is in the reflection r(omega), a change already present when the pulse arrives is taken exactly through the transfer matrix of that moment, and the change acts whatever physics.nonlinear says (it is not an intensity effect)");
             else ce.Notes.Add(keyNl + ": " + seg.Description + (unset.Count > 0 ? "; no n2 for " + string.Join(", ", unset) + " (catalogue n2 is 0: give n2M2PerW)" : "")
                 + (Math.Abs(aoiRad) > 0 ? string.Format(CultureInfo.InvariantCulture, "; at the carrier's angle of incidence {0:G4} deg", aoiRad * 180 / Math.PI) : ""));

@@ -2,12 +2,24 @@
 // (z from the incident medium into the substrate): P_z / eps0 = chi_zxx (E_x^2 + E_y^2) + chi_zzz E_z^2, P_x / eps0 = 2 chi_xzx E_x E_z,
 // P_y / eps0 = 2 chi_xzx E_y E_z. An amorphous film has no bulk chi2: a layer needs the stated symmetry.
 //
+// Second harmonic of one reflection, undepleted and first order, from Lorentz reciprocity (envelope E = Re{a e^{-i omega t}}):
+//   P(z) = eps0 chi(z) : E(z) E(z) / 2 at 2 omega, E(z) = a_s U_s(z) + a_p U_p(z), U the stack's standing wave at the carrier;
+//   a_SH(Omega) = i Omega / (2 c n cos theta) int E_rev(z, Omega) . P(z, Omega) / eps0 dz, with E_rev the field of a unit wave at Omega arriving from
+//   the direction the second harmonic leaves in, with the opposite in-plane wavevector (from the incident medium: the reflected, "forward", second
+//   harmonic; from the substrate: the one sent into the substrate, "back").
+//
 // Main classes
 //   CoatingChi2Spec  LayerZzz / LayerZxx / LayerXzx (m/V per layer), Sheets (interface Index, m^2/V, side of E_z), ByProduct;
 //                    static FromJson(JsonObject, layerNames, materialNames, where); IsZero.
+//   CoatingChi2      static Pump(stack, omegaC, thetaRad) -> Fields; Kernel(stack, spec, thetaRad, pump, omega, intoSubstrate) -> [out s|p, ss|sp|pp];
+//                    Reflect(stack, spec, thetaRad, PulseField (x = s, y = p), areaM2) -> Result (forward and back second harmonic on a grid around 2 omega_c).
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Numerics;
+using UltrafastEngine.Materials;
+using UltrafastEngine.Numerics;
+using UltrafastEngine.Pulses;
 using UltrafastEngine.Serialization;
 
 namespace UltrafastEngine.Physics
@@ -35,7 +47,7 @@ namespace UltrafastEngine.Physics
             var spec = new CoatingChi2Spec { LayerZzz = new double[n], LayerZxx = new double[n], LayerXzx = new double[n] };
             foreach (var k in o.Keys)
                 if (k != "layers" && k != "interfaces" && k != "secondHarmonic") throw new JsonException(where + ": unknown key \"" + k + "\" (layers, interfaces, secondHarmonic)");
-            string mode = o.GetString("secondHarmonic", "mainField");
+            string mode = o.GetString("secondHarmonic", "byproduct");
             if (mode != "mainField" && mode != "byproduct") throw new JsonException(where + ".secondHarmonic must be \"mainField\" or \"byproduct\"");
             spec.ByProduct = mode == "byproduct";
             var map = o.GetObject("layers");
@@ -69,6 +81,175 @@ namespace UltrafastEngine.Physics
                     spec.Sheets.Add(new CoatingChi2Sheet { Index = (int)i, Zzz = e.GetDouble("zzzM2PerV", 0), Zxx = e.GetDouble("zxxM2PerV", 0), Xzx = e.GetDouble("xzxM2PerV", 0), SubstrateSide = side == "substrate" });
                 }
             return spec;
+        }
+    }
+
+    /// <summary>Second harmonic of a coating in reflection (see the file header).</summary>
+    public static class CoatingChi2
+    {
+        private const double C = PhysicalConstants.SpeedOfLightMPerS;
+        private const double Eps0 = 1.0 / (4e-7 * Math.PI * C * C);
+        private static readonly double[] GaussX = { -0.9324695142031521, -0.6612093864662645, -0.2386191860831969, 0.2386191860831969, 0.6612093864662645, 0.9324695142031521 };
+        private static readonly double[] GaussW = { 0.1713244923791704, 0.3607615730481386, 0.4679139345726910, 0.4679139345726910, 0.3607615730481386, 0.1713244923791704 };
+
+        /// <summary>The carrier solutions that drive the second harmonic.</summary>
+        public sealed class Fields
+        {
+            public PolSolution S, P;
+            public double OmegaC, Cos0;
+        }
+
+        public static Fields Pump(FilmStack stack, double omegaC, double thetaRad)
+        {
+            double xi = stack.Incident.IndexAt(omegaC) * Math.Sin(thetaRad);
+            return new Fields
+            {
+                S = ThinFilmFields.Solve(stack.Incident, stack.Substrate, stack.Layers, omegaC, xi, false),
+                P = ThinFilmFields.Solve(stack.Incident, stack.Substrate, stack.Layers, omegaC, xi, true),
+                OmegaC = omegaC, Cos0 = Math.Cos(thetaRad)
+            };
+        }
+
+        private struct Vec { public Complex X, Y, Z; }
+
+        /// <summary>
+        /// The second-harmonic amplitude per product of carrier amplitudes: k[out, in] with out 0 = s, 1 = p and in 0 = a_s a_s, 1 = a_s a_p, 2 = a_p a_p
+        /// (unit vector amplitudes, V/m), so a_SH,out = sum_in k[out, in] product (V/m). <paramref name="intoSubstrate"/>: the wave sent into the substrate
+        /// (referred to the substrate surface), else the reflected one (referred to the top surface). Zero where that wave does not propagate.
+        /// </summary>
+        public static Complex[,] Kernel(FilmStack stack, CoatingChi2Spec spec, double thetaRad, Fields pump, double omega, bool intoSubstrate)
+        {
+            var k = new Complex[2, 3];
+            int n = stack.Layers.Count;
+            double n0 = stack.Incident.IndexAt(omega), xi = n0 * Math.Sin(thetaRad);
+            var exit = intoSubstrate ? stack.Substrate : stack.Incident;
+            var nExit = ThinFilm.ComplexIndex(exit, omega); var cosExit = ThinFilm.CosTheta(nExit, xi);
+            if (Math.Abs((nExit * cosExit).Real) < 1e-9) return k;
+            var layers = intoSubstrate ? stack.Layers.AsEnumerable().Reverse().ToList() : stack.Layers;
+            var from = exit; var to = intoSubstrate ? stack.Incident : stack.Substrate;
+            var rs = ThinFilmFields.Solve(from, to, layers, omega, xi, false);
+            var rp = ThinFilmFields.Solve(from, to, layers, omega, xi, true);
+            double xiC = pump.S.Xi;
+            Complex s0Rev = cosExit;
+            var prefactor = Complex.ImaginaryOne * omega / (2 * C * nExit * cosExit) / 2;   // the last 1/2: P at 2 omega of a real field a cos(omega t)
+
+            // y in layer l is measured from its substrate side; the reversed stack counts from the other side
+            void Add(double weight, int l, double y, int side, double zzz, double zxx, double xzx)
+            {
+                var fs = pump.S.Layers[l]; var fp = pump.P.Layers[l];
+                var us = new Vec { Y = fs.At(y).B };
+                var (bp, cp) = fp.At(y);
+                int lr = intoSubstrate ? n - 1 - l : l; double yr = intoSubstrate ? stack.Layers[l].ThicknessM - y : y;
+                var es = rs.Layers[lr]; var ep = rp.Layers[lr];
+                var (brp, crp) = ep.At(yr);
+                Complex nPump = fp.Nc, nRev = ep.Nc;
+                // a sheet on an interface: B and C (tangential) are continuous, E_z takes the index of the named side
+                if (side >= 0)
+                {
+                    nPump = side == n ? ThinFilm.ComplexIndex(stack.Substrate, pump.OmegaC) : side < 0 ? nPump : side == n + 1 ? ThinFilm.ComplexIndex(stack.Incident, pump.OmegaC) : pump.P.Layers[side].Nc;
+                    nRev = ThinFilm.ComplexIndex(side == n ? stack.Substrate : side == n + 1 ? stack.Incident : stack.Layers[side].Material, omega);
+                }
+                var up = new Vec { X = pump.Cos0 * bp, Z = -pump.Cos0 * xiC * cp / (nPump * nPump) };
+                var rvs = es.At(yr).B;
+                // reciprocal p field: in the reversed stack's own frame the signs of E_x and E_z are those of the direct one
+                Complex rx = s0Rev * brp, rz = (intoSubstrate ? -1.0 : 1.0) * s0Rev * xi * crp / (nRev * nRev);
+                void Product(int i, Vec u, Vec v, double mult)
+                {
+                    Complex pz = zxx * (u.X * v.X + u.Y * v.Y) + zzz * u.Z * v.Z, px = xzx * (u.X * v.Z + u.Z * v.X), py = xzx * (u.Y * v.Z + u.Z * v.Y);
+                    k[0, i] += mult * weight * rvs * py;
+                    k[1, i] += mult * weight * (rx * px + rz * pz);
+                }
+                Product(0, us, us, 1); Product(1, us, up, 2); Product(2, up, up, 1);
+            }
+
+            for (int l = 0; l < n; l++)
+            {
+                double zzz = spec.LayerZzz[l], zxx = spec.LayerZxx[l], xzx = spec.LayerXzx[l], d = stack.Layers[l].ThicknessM;
+                if ((zzz == 0 && zxx == 0 && xzx == 0) || !(d > 0)) continue;
+                int lr = intoSubstrate ? n - 1 - l : l;
+                double beta = Math.Max(rp.Layers[lr].Beta.Magnitude, 2 * pump.P.Layers[l].Beta.Magnitude);
+                int panels = Math.Max(1, (int)Math.Ceiling(d * beta / (Math.PI / 4)));
+                double h = d / panels;
+                for (int q = 0; q < panels; q++)
+                    for (int j = 0; j < GaussX.Length; j++) Add(0.5 * h * GaussW[j], l, h * (q + 0.5 * (1 + GaussX[j])), -1, zzz, zxx, xzx);
+            }
+            if (n > 0)
+                foreach (var sh in spec.Sheets)
+                {
+                    int i = sh.Index;
+                    // the field point: interface i is the top of layer i (y = d), or the bottom of the last layer
+                    int l = i < n ? i : n - 1; double y = i < n ? stack.Layers[i].ThicknessM : 0;
+                    // the medium of the named side: a layer index, n = substrate, n + 1 = incident medium
+                    int side = sh.SubstrateSide ? i : i == 0 ? n + 1 : i - 1;
+                    Add(1, l, y, side, sh.Zzz, sh.Zxx, sh.Xzx);
+                }
+            for (int o = 0; o < 2; o++)
+                for (int i = 0; i < 3; i++) k[o, i] *= prefactor;
+            return k;
+        }
+
+        /// <summary>What one reflection sends out at the second harmonic. <see cref="Forward"/> and <see cref="Back"/> hold x = s, y = p on a grid around
+        /// 2 omega_c with the fundamental's time step; the energies are theirs.</summary>
+        public sealed class Result
+        {
+            public PulseField Forward, Back;
+            public double ForwardJ, BackJ;
+        }
+
+        /// <summary>
+        /// The second harmonic of one reflection of <paramref name="pulse"/> (x = s, y = p at the coating) on a beam of effective area
+        /// <paramref name="areaM2"/> (peak intensity = power / area). The second-harmonic beam of a Gaussian beam has half that area.
+        /// </summary>
+        public static Result Reflect(FilmStack stack, CoatingChi2Spec spec, double thetaRad, PulseField pulse, double areaM2)
+        {
+            var g = pulse.Grid; int n = g.N;
+            double omegaC = g.OmegaCenter;
+            var shGrid = FrequencyGrid.Create(n, g.DTime, 2 * omegaC);
+            double toField = Math.Sqrt(2 / (Eps0 * C * stack.Incident.IndexAt(omegaC) * areaM2));   // |a| (V/m) per sqrt(W)
+            var ats = pulse.TemporalAx(); var atp = pulse.TemporalAy();
+            var prod = new[] { new Complex[n], new Complex[n], new Complex[n] };
+            for (int i = 0; i < n; i++)
+            {
+                Complex s = ats[i] * toField, p = atp[i] * toField;
+                prod[0][i] = s * s; prod[1][i] = s * p; prod[2][i] = p * p;
+            }
+            var spec3 = prod.Select(x => x.All(z => z == Complex.Zero) ? new Complex[n] : SpectralTransform.TimeToFreq(x)).ToArray();
+            double peak = 0;
+            foreach (var x in spec3) foreach (var z in x) peak = Math.Max(peak, z.Real * z.Real + z.Imaginary * z.Imaginary);
+            var fs = new Complex[n]; var fp = new Complex[n]; var bs = new Complex[n]; var bp = new Complex[n];
+            if (peak > 0)
+            {
+                var pump = Pump(stack, omegaC, thetaRad);
+                for (int i = 0; i < n; i++)
+                {
+                    double w = shGrid.OmegaAbsolute[i];
+                    if (!(w > 0.4 * omegaC)) continue;
+                    double m = 0;
+                    for (int j = 0; j < 3; j++) m = Math.Max(m, spec3[j][i].Real * spec3[j][i].Real + spec3[j][i].Imaginary * spec3[j][i].Imaginary);
+                    if (!(m > 1e-20 * peak)) continue;
+                    for (int side = 0; side < 2; side++)
+                    {
+                        var k = Kernel(stack, spec, thetaRad, pump, w, side == 1);
+                        var medium = side == 1 ? stack.Substrate : stack.Incident;
+                        double nOut = medium.IndexAt(w);
+                        double toAmplitude = Math.Sqrt(Eps0 * C * nOut * (areaM2 / 2) / 2);
+                        // the power through the surface goes with the normal component: the beam's cross-section changes with the angle in the substrate
+                        if (side == 1)
+                        {
+                            double xi = stack.Incident.IndexAt(w) * Math.Sin(thetaRad);
+                            var cosOut = ThinFilm.CosTheta(ThinFilm.ComplexIndex(medium, w), xi);
+                            toAmplitude *= Math.Sqrt(Math.Max(0, cosOut.Real) / Math.Cos(thetaRad));
+                        }
+                        Complex os = k[0, 0] * spec3[0][i] + k[0, 1] * spec3[1][i] + k[0, 2] * spec3[2][i];
+                        Complex op = k[1, 0] * spec3[0][i] + k[1, 1] * spec3[1][i] + k[1, 2] * spec3[2][i];
+                        if (side == 0) { fs[i] = os * toAmplitude; fp[i] = op * toAmplitude; }
+                        else { bs[i] = os * toAmplitude; bp[i] = op * toAmplitude; }
+                    }
+                }
+            }
+            var res = new Result { Forward = new PulseField(shGrid, fs, fp, pulse.RepRateHz), Back = new PulseField(shGrid, bs, bp, pulse.RepRateHz) };
+            res.ForwardJ = res.Forward.TotalEnergyJ(); res.BackJ = res.Back.TotalEnergyJ();
+            return res;
         }
     }
 }

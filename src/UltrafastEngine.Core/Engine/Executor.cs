@@ -301,6 +301,8 @@ namespace UltrafastEngine.Engine
             double faceB = 0, faceBAvg = 0;
             // a nonlinear coating (coating.nonlinear of a mirror, an interface or a face) runs before its surface's term in Pre or Post: the linear terms
             // before it, the segment, the rest
+            // second harmonic of a coating: by-products of the element
+            Dictionary<string, PulseField> shOut = null;
             PulseField ApplyWithSegments(PulseField pin, List<LinearTerm> terms, bool post)
             {
                 var slots = el.FaceSegments.Where(x => x.InPost == post).OrderBy(x => post ? x.AtPost : x.AtPre).ToList();
@@ -313,48 +315,62 @@ namespace UltrafastEngine.Engine
                     from = Math.Max(from, at);
                     var sctx = new ActiveContext { Run = cr, Element = el, Record = rec, Result = res, Index = ei, Path = path, InputPort = st.InputPort, InGraph = cr.Graph?.IsBranched == true, ArrivalS = arrival, Cancel = cancel };
                     var host = slot.Segment.Host(rec.Values, rec.Notes, res.Warnings);
-                    double eSeg = pin.TotalEnergyJ(), shape = KerrShapeFactor(pin), nSeg = PhotonNumber(pin);
-                    var tvBook = new Physics.LayerModulationBooking();
-                    pin = slot.Segment.Execute(sctx, pin, host, out double absorbed, tvBook);
-                    double lost = eSeg - pin.TotalEnergyJ();
-                    if (tvBook.Applied)
+                    if (!slot.Segment.Chi2Only)
                     {
-                        // the time-varying layer index (first order): its imaginary part absorbs, its real part exchanges energy with the modulation,
-                        // the rest of its change of the field before r(omega) goes to the transmitted light
-                        double toPopulations = 0;
-                        foreach (var pa in tvBook.PopulationAbsorbedJ) { sctx.Energy("population " + pa.Key + ": absorbed", pa.Value); toPopulations += pa.Value; }
-                        sctx.Energy("absorption", tvBook.AbsorbedJ - toPopulations);
-                        sctx.Energy("time-varying index", tvBook.WorkJ);
-                        sctx.Energy("transmitted (time-varying layer index)", tvBook.EnergyChangeJ - tvBook.AbsorbedJ - tvBook.WorkJ);
-                        lost -= tvBook.EnergyChangeJ;
-                        path.PhaseKnown = false;
-                    }
-                    // the carriers absorb. A Kerr-only coating conserves the energy without self-steepening and the photon number with it (the
-                    // shock term moves energy between frequencies at a fixed photon number): the energy change is booked as "self-steepening" or
-                    // "numerical", and a change of the conserved quantity above KerrConservationTolerance is a warning (a solver or model fault)
-                    if (!slot.Segment.HasCarriers)
-                    {
-                        bool ss = slot.Segment.SelfSteepening;
-                        sctx.Energy(ss ? "self-steepening" : "numerical", lost);
-                        // with a time-varying layer index the check is on the Kerr part alone: the field just before that term (tvBook.Before)
-                        // against the segment's input (the time-varying term changes energy and photon number by its own booked amounts)
-                        var kerrOut = tvBook.Applied && tvBook.Before != null ? tvBook.Before : pin;
-                        double drift = ss ? (nSeg > 0 ? (nSeg - PhotonNumber(kerrOut)) / nSeg : 0) : (eSeg > 0 ? (eSeg - kerrOut.TotalEnergyJ()) / eSeg : 0);
-                        if (Math.Abs(drift) > KerrConservationTolerance)
+                        double eSeg = pin.TotalEnergyJ(), shape = KerrShapeFactor(pin), nSeg = PhotonNumber(pin);
+                        var tvBook = new Physics.LayerModulationBooking();
+                        pin = slot.Segment.Execute(sctx, pin, host, out double absorbed, tvBook);
+                        double lost = eSeg - pin.TotalEnergyJ();
+                        if (tvBook.Applied)
                         {
-                            string w = string.Format(CultureInfo.InvariantCulture,
-                                "Element '{0}' {1}: the Kerr-only coating changed the {2} by {3:G3} of its input (more than {4:G1}; it conserves the {2}{5}). The segment's result is in doubt: tighten grid.tolerance, refine the grid, or report the case.",
-                                el.Id, slot.Segment.KeyPath, ss ? "photon number" : "energy", drift, KerrConservationTolerance, ss ? " with self-steepening" : " without self-steepening");
-                            if (!res.Warnings.Contains(w)) res.Warnings.Add(w);
+                            // the time-varying layer index (first order): its imaginary part absorbs, its real part exchanges energy with the modulation,
+                            // the rest of its change of the field before r(omega) goes to the transmitted light
+                            double toPopulations = 0;
+                            foreach (var pa in tvBook.PopulationAbsorbedJ) { sctx.Energy("population " + pa.Key + ": absorbed", pa.Value); toPopulations += pa.Value; }
+                            sctx.Energy("absorption", tvBook.AbsorbedJ - toPopulations);
+                            sctx.Energy("time-varying index", tvBook.WorkJ);
+                            sctx.Energy("transmitted (time-varying layer index)", tvBook.EnergyChangeJ - tvBook.AbsorbedJ - tvBook.WorkJ);
+                            lost -= tvBook.EnergyChangeJ;
+                            path.PhaseKnown = false;
+                        }
+                        // the carriers absorb. A Kerr-only coating conserves the energy without self-steepening and the photon number with it (the
+                        // shock term moves energy between frequencies at a fixed photon number): the energy change is booked as "self-steepening" or
+                        // "numerical", and a change of the conserved quantity above KerrConservationTolerance is a warning (a solver or model fault)
+                        if (!slot.Segment.HasCarriers)
+                        {
+                            bool ss = slot.Segment.SelfSteepening;
+                            sctx.Energy(ss ? "self-steepening" : "numerical", lost);
+                            // with a time-varying layer index the check is on the Kerr part alone: the field just before that term (tvBook.Before)
+                            // against the segment's input (the time-varying term changes energy and photon number by its own booked amounts)
+                            var kerrOut = tvBook.Applied && tvBook.Before != null ? tvBook.Before : pin;
+                            double drift = ss ? (nSeg > 0 ? (nSeg - PhotonNumber(kerrOut)) / nSeg : 0) : (eSeg > 0 ? (eSeg - kerrOut.TotalEnergyJ()) / eSeg : 0);
+                            if (Math.Abs(drift) > KerrConservationTolerance)
+                            {
+                                string w = string.Format(CultureInfo.InvariantCulture,
+                                    "Element '{0}' {1}: the Kerr-only coating changed the {2} by {3:G3} of its input (more than {4:G1}; it conserves the {2}{5}). The segment's result is in doubt: tighten grid.tolerance, refine the grid, or report the case.",
+                                    el.Id, slot.Segment.KeyPath, ss ? "photon number" : "energy", drift, KerrConservationTolerance, ss ? " with self-steepening" : " without self-steepening");
+                                if (!res.Warnings.Contains(w)) res.Warnings.Add(w);
+                            }
+                        }
+                        else if (double.IsNaN(absorbed)) sctx.Energy("absorption", lost);
+                        else { sctx.Energy("absorption", absorbed); sctx.Energy("transmitted (free carriers)", lost - absorbed); }
+                        faceB += host.BIntegralRad;
+                        // a thin segment: the pulse-averaged B is the peak B times the entry pulse's shape factor sum P^2 / (sum P max P)
+                        faceBAvg += host.BIntegralRad * shape;
+                        // the Kerr phase and the carriers' Drude phase change the carrier phase by an amount the path ledger does not hold
+                        if (host.BIntegralRad != 0 || slot.Segment.HasCarriers) path.PhaseKnown = false;
+                    }
+                    if (slot.Segment.Chi2 != null)
+                    {
+                        pin = slot.Segment.SecondHarmonic(pin, host, out var sh, out var shBack, out double shJ, out double shBackJ);
+                        if (sh != null)
+                        {
+                            if (shOut == null) shOut = new Dictionary<string, PulseField>(StringComparer.OrdinalIgnoreCase);
+                            shOut["sh"] = sh; shOut["shBack"] = shBack;
+                            sctx.Energy("to " + el.Id + "#sh", shJ);
+                            sctx.Energy("to " + el.Id + "#shBack", shBackJ);
                         }
                     }
-                    else if (double.IsNaN(absorbed)) sctx.Energy("absorption", lost);
-                    else { sctx.Energy("absorption", absorbed); sctx.Energy("transmitted (free carriers)", lost - absorbed); }
-                    faceB += host.BIntegralRad;
-                    // a thin segment: the pulse-averaged B is the peak B times the entry pulse's shape factor sum P^2 / (sum P max P)
-                    faceBAvg += host.BIntegralRad * shape;
-                    // the Kerr phase and the carriers' Drude phase change the carrier phase by an amount the path ledger does not hold
-                    if (host.BIntegralRad != 0 || slot.Segment.HasCarriers) path.PhaseKnown = false;
                     rec.Terms.Add(slot.Segment.Description);
                     if (tail != null) rec.Notes.Add("delayed-light tail: the nonlinear coating acts on the main field only; the tail passes the surface's linear terms");
                 }
@@ -559,6 +575,17 @@ namespace UltrafastEngine.Engine
                 if (followed) rec.Notes.Add("ghosts: the overlap is that of the Kerr-lensed beam carried from '" + path.CarriedBeamFrom + "'");
             }
             pulse = ApplyWithSegments(pulse, post, true);
+            if (shOut != null)
+            {
+                foreach (var kv in shOut)
+                {
+                    rec.Byproducts[kv.Key] = PulseMetrics.Summarize(kv.Value);
+                    string key = el.Id + "#" + kv.Key;
+                    res.At[key] = kv.Value;
+                    res.Snapshots.Add(Snapshot(key, kv.Value, snapPoints));
+                }
+                st.LastOutputs = st.LastOutputs == null ? shOut : st.LastOutputs.Concat(shOut).ToDictionary(x => x.Key, x => x.Value, StringComparer.OrdinalIgnoreCase);
+            }
             rec.BIntegralRad += faceB;
             if (faceB != 0)   // a negative n2 gives a negative B: the pulse-averaged values are summed with their sign
             {

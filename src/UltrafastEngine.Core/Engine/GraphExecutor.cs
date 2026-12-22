@@ -343,7 +343,7 @@ namespace UltrafastEngine.Engine
                                 var dKeep = bs.PortDispersion(port, keep, wc); var dSide = bs.PortDispersion(port, kv.Key, wc);
                                 side.System.GddS2 += dSide.GddS2 - dKeep.GddS2;
                             }
-                            if (el.Active is Crystals.CrystalElement)
+                            if (el.Active is Crystals.CrystalElement || el.FaceSegments.Any(f => f.Segment.Chi2 != null))
                             {
                                 // a crystal books its by-products itself: an unlinked one stays booked, a linked one continues
                                 if (st.Cr.Graph.EdgeFrom(id, kv.Key) == null) continue;
