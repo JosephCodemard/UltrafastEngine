@@ -9,6 +9,7 @@
 //     HankelSurfaceRiseK / HankelBulgeHeightM   the same two by quadrature of the Hankel integrals
 //     LayerAbsorption(stack, omega, xi, p)      fraction of the incident power absorbed in each layer
 //     Shifted(stack, dn)                        the stack with dn added to each layer's index
+//   CoatingThermalData.FilmRiseK(stack, layerPowerW, extraPowerW, w)   mean series rise of each layer above the substrate surface, on the axis
 //   CoatingThermalData.Resolve(stack, spec, where, used)   the material values, from the spec or the catalogue
 // References: M. Lax, J. Appl. Phys. 48, 3919 (1977) (steady temperature under a Gaussian beam; bibliographic record read, not the text); the
 // half-space thermoelastic displacement is derived in docs/design/notes/s7-coatings-design.internal.md section 7, its prefactor (1 + nu) alpha / kappa
@@ -192,6 +193,25 @@ namespace UltrafastEngine.Physics
         /// <summary>Series temperature rise per unit surface flux (m^2 K / W): sum d / kappa over the layers with a conductivity.</summary>
         public double FilmResistance(FilmStack s)
             => s.Layers.Select((x, l) => FilmConductivityWPerMK[l] > 0 ? x.ThicknessM / FilmConductivityWPerMK[l] : 0).Sum();
+
+        /// <summary>Mean temperature rise (K, on the axis) of each layer above the substrate surface: 1-D series conduction of the surface flux
+        /// 2 P / (pi w^2) through films much thinner than w (radial shape exp(-2 r^2 / w^2), that of the beam). <paramref name="layerPowerW"/>:
+        /// power absorbed in each layer (layer 0 faces the incident medium), spread evenly over its thickness; <paramref name="extraPowerW"/>
+        /// enters at the incident surface. All of it leaves through the substrate. A layer without a conductivity adds no resistance.</summary>
+        public double[] FilmRiseK(FilmStack s, double[] layerPowerW, double extraPowerW, double w)
+        {
+            int nl = s.Layers.Count;
+            var rise = new double[nl];
+            double flux = 2 / (Math.PI * w * w), above = extraPowerW + layerPowerW.Sum(), below = 0;
+            for (int l = nl - 1; l >= 0; l--)
+            {
+                double p = layerPowerW[l], r = FilmConductivityWPerMK[l] > 0 ? s.Layers[l].ThicknessM / FilmConductivityWPerMK[l] : 0;
+                above -= p;   // now the power that enters layer l from the incident side
+                rise[l] = below + r * (above / 2 + p / 3) * flux;
+                below += r * (above + p / 2) * flux;
+            }
+            return rise;
+        }
 
         /// <summary>The warning when the substrate is too small for the half-space solution; null otherwise.</summary>
         public string HalfSpaceWarning(double w)

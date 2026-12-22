@@ -202,6 +202,69 @@ namespace UltrafastEngine.Tests
             Assert.Greater(-phi0 / slope, 1.0, "the Gaussian-weighted lens is weaker than the near-axis one");
         }
 
+        private static FilmStack Film(double k, double dnFilm)
+        {
+            var st = Stack.FromJson(O("incident", 1.0, "substrate", "FusedSilica", "layers", A(O("name", "F", "n", 1.45 + dnFilm, "k", k, "thicknessM", 5e-6))));
+            return new FilmStack { Incident = st.Incident, Substrate = st.Substrate, Layers = st.Layers, LayerNames = st.LayerNames };
+        }
+
+        [Test(Category = "coatings", Reference = "1-D steady conduction of a flux q(r) = 2 P / (pi w^2) e^(-2 r^2 / w^2) through a film much thinner than w: with all the heat entering at the top the temperature is linear across the film, so its mean is q d / (2 kappa) above the substrate surface; dn = (dn/dT) (dT0 e^-x I0(x) + q(r) d / (2 kappa))", Tolerance = "1e-13 (field), 1e-9 (screen and focal length)")]
+        public void FilmDominated_TheIndexChangeHasTheSeriesRiseAndItsRadialShape()
+        {
+            // 5 um at 1 W/mK, 1 W, w = 0.5 mm on diamond (2000 W/mK): the film rise (6.4 K mean, 12.7 K at the top) dwarfs the substrate rise (0.40 K)
+            const double w = 0.5e-3, power = 1.0, d = 5e-6, dndt = 1e-5, kSub = 2000;
+            double dT0 = power / (Math.Sqrt(2 * Math.PI) * kSub * w), film = 2 * power / (Math.PI * w * w) * d / 2;
+            Assert.Greater(film, 10 * dT0, "film-dominated");
+            var fs = Film(0, 0);
+            var data = CoatingThermalData.Resolve(fs, O("dnDTPerK", dndt, "filmConductivityWPerMK", 1.0, "substrateConductivityWPerMK", kSub), "test", null);
+            var seg = new CoatingThermalSegment { Stack = fs, Data = data, ThetaRad = 0, ExtraAbsorbedPowerW = power, Bulge = false };
+            var basis = new CartesianBasis(64, 1, 4 * w, 1);
+            var prof = TransverseOps.FromShape(basis, null, w, w, double.PositiveInfinity, _ => 1.0, new[] { Pulse().Grid.OmegaAbsolute[32] }, "src");
+            var values = new Dictionary<string, double>();
+            var p = Pulse(prof);
+            var q = seg.Run(p, Basis, w, new CoreSegmentHost("m", new object(), values, new List<string>(), new List<string>()), out _);
+
+            var hot = Film(0, dndt * (dT0 + film));
+            Complex R(double om, FilmStack s) => ThinFilm.Evaluate(om, 0, 1.0, ThinFilm.ComplexIndex(s.Substrate, om), s.Layers).Rs;
+            for (int i = 0; i < p.Grid.N; i += 4)
+            {
+                double om = p.Grid.OmegaAbsolute[i];
+                Complex expected = p.Ax[i] * R(om, hot), got = q.Ax[i] * R(om, fs);
+                Assert.Less((expected - got).Magnitude / expected.Magnitude, 1e-13, "bin " + i);
+            }
+
+            // the reflected phase is linear in dn: the effective path of the layer at the carrier, per unit index change
+            double path = CoatingNonlinearity.Weights(fs.Incident, fs.Substrate, fs.Layers, new double[1], 0, false, Wc, new[] { Wc }, null, 1).LayerPathM[0];
+            double om0 = prof.Omega[0], phiSub = om0 / Cl * path * dndt * dT0, phiFilm = om0 / Cl * path * dndt * film;
+            for (int m = 0; m < basis.M; m++)
+            {
+                double u = basis.X[m] * basis.X[m] / (w * w);
+                double expected = phiSub * (CoatingThermal.Shape(u) - 1) + phiFilm * (Math.Exp(-2 * u) - 1);
+                Assert.Close(expected, (q.Profile.Data[m] / prof.Data[m]).Phase, 1e-9, 1e-12, "screen at point " + m);
+            }
+            double k = Wc / Cl;
+            Assert.Close(k * w * w / (2 * Wc / Cl * path * dndt * (dT0 + 2 * film)), values["thermalLensFocalLengthM"], 1e-9, 0, "near-axis focal length");
+
+            var res = ThermalCommands.Thermal(O("stack", O("incident", 1.0, "substrate", "FusedSilica", "layers", A(O("name", "F", "n", 1.45, "thicknessM", d))),
+                "wavelengthM", Lam, "beamRadiusM", w, "averagePowerW", 0.0, "extraAbsorbedPowerW", power, "dnDTPerK", dndt, "filmConductivityWPerMK", 1.0, "substrateConductivityWPerMK", kSub));
+            Assert.Close(dT0 + film, res.GetArray("layers").First().AsObject().GetDouble("temperatureRiseK", 0), 1e-12, 0, "command: layer temperature");
+            Assert.Close(values["thermalLensFocalLengthM"], res.GetDouble("thermalLensFocalLengthM", 0), 1e-9, 0, "command: focal length");
+            Assert.Close((R(Wc, hot) / R(Wc, fs)).Phase, res.GetDouble("phaseChangeRad", 0), 1e-12, 0, "command: phase change");
+        }
+
+        [Test(Category = "coatings", Reference = "1-D steady conduction with a uniform source in the upper of two films and none in the lower: mean rise of the absorbing film d1 P / (3 kappa1) + d2 P / kappa2 and of the lower one d2 P / (2 kappa2) with all of P crossing it, times 2 / (pi w^2)", Tolerance = "1e-14")]
+        public void FilmRise_FollowsWhereTheHeatIsAbsorbed()
+        {
+            var st = Stack.FromJson(O("incident", 1.0, "substrate", "FusedSilica", "layers",
+                A(O("name", "A", "n", 2.1, "thicknessM", 2e-6), O("name", "B", "n", 1.45, "thicknessM", 3e-6))));
+            var fs = new FilmStack { Incident = st.Incident, Substrate = st.Substrate, Layers = st.Layers, LayerNames = st.LayerNames };
+            var data = CoatingThermalData.Resolve(fs, O("filmConductivityWPerMK", O("A", 0.5, "B", 1.5), "substrateConductivityWPerMK", 1.38), "test", null);
+            var rise = data.FilmRiseK(fs, new[] { 0.7, 0.0 }, 0, W);
+            double r1 = 2e-6 / 0.5, r2 = 3e-6 / 1.5, flux = 2 * 0.7 / (Math.PI * W * W);
+            Assert.Close(flux * (r1 / 3 + r2), rise[0], 1e-14, 0, "absorbing film");
+            Assert.Close(flux * r2 / 2, rise[1], 1e-14, 0, "film below");
+        }
+
         private static JsonObject MirrorSystem(JsonObject thermal)
         {
             var spec = O("n2M2PerW", 0.0, "beamRadiusM", W); spec.Set("thermal", thermal);

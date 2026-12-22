@@ -22,6 +22,8 @@ using System;
 using System.Linq;
 using System.Numerics;
 using UltrafastEngine.Gain;
+using UltrafastEngine.Instruments;
+using static UltrafastEngine.Tests.U;
 using UltrafastEngine.Materials;
 using UltrafastEngine.Numerics;
 using UltrafastEngine.Pulses;
@@ -68,6 +70,67 @@ namespace UltrafastEngine.Tests
 
         /// <summary>n2 that makes the pass's B estimate ask for the given number of SPM sub-steps (estimate k0 n2 P0 L max(1, G) / A).</summary>
         private static double N2For(int steps, double G, double p0, double area, double k0) => 0.05 * (steps - 0.5) / (k0 * p0 / area * L * Math.Max(1, G));
+
+        [Test(Category = "gain", Reference = "definition: moving the centre of the lattice (FrequencyGrid.WithSecondBand with the carrier given) does not change the physics: the small-signal gain at the carrier and the amplified spectrum at the same absolute frequencies are those of the unshifted grid", Tolerance = "1e-12 relative")]
+        public void Pass_OnAShiftedGrid_EqualsTheUnshiftedOne()
+        {
+            const int shift = 200;
+            var g0 = Grid();
+            var gs = FrequencyGrid.Create(N, g0.DTime, g0.OmegaCenter + shift * g0.DOmega).WithSecondBand(0, g0.OmegaCenter);
+            Assert.Close(g0.OmegaCenter, gs.CarrierOmega, 1e-14, 0, "carrier");
+            var host = MaterialLibrary.BuiltIn("FusedSilica");
+            var a = Pulse(g0, 1e3); var b = new Complex[N];
+            for (int i = 0; i + shift < N; i++) b[i] = a[i + shift];
+            GainCrystal Yb()
+            {
+                var c = new GainCrystal(GainMedium.Get("Yb:YAG"), L, 8, new PumpSpec(), ModeRadius, null, null);
+                c.SetInversionFraction(0.2);
+                return c;
+            }
+            var x = Yb(); var y = Yb();
+            Assert.Close(x.SmallSignalGain(new[] { g0.CarrierOmega })[0], y.SmallSignalGain(new[] { gs.CarrierOmega })[0], 1e-12, 0, "small-signal gain at the carrier");
+            var sx = x.Pass1D(a, null, x.Prepare(g0, host), 7e-20, 1, false);
+            var sy = y.Pass1D(b, null, y.Prepare(gs, host), 7e-20, 1, false);
+            Assert.Close(sx.BIntegralRad, sy.BIntegralRad, 1e-12, 0, "B");
+            Assert.Close(sx.EnergyGainedJ, sy.EnergyGainedJ, 1e-12, 0, "energy gained");
+            double peak = a.Max(v => v.Magnitude), worst = 0;
+            for (int i = 0; i + shift < N; i++) worst = Math.Max(worst, (b[i] - a[i + shift]).Magnitude / peak);
+            Console.WriteLine("  largest difference of the spectra " + worst.ToString("G3"));
+            Assert.Less(worst, 1e-12, "spectrum");
+        }
+
+        [Test(Category = "instruments", Reference = "definition: an autocorrelation and a FROG trace are properties of the field, so they are the same on a lattice whose centre was moved off the carrier", Tolerance = "1e-6 of the trace peak")]
+        public void Instruments_OnAShiftedGrid_EqualTheUnshiftedOnes()
+        {
+            const int n = 4096, shift = 240; const double dt = 0.5e-15;
+            double wc = 2 * Math.PI * GainMedium.C / Lam;
+            var g0 = FrequencyGrid.Create(n, dt, wc);
+            var gs = FrequencyGrid.Create(n, dt, wc + shift * g0.DOmega).WithSecondBand(0, wc);
+            var t = new Complex[n];
+            for (int i = 0; i < n; i++) { double u = g0.Time[i] / 100e-15; t[i] = Complex.FromPolarCoordinates(100 * Math.Exp(-0.5 * u * u), 2 * u * u); }
+            var a = SpectralTransform.TimeToFreq(t); var b = new Complex[n];
+            for (int i = 0; i + shift < n; i++) b[i] = a[i + shift];
+            foreach (var kind in new[] { "autocorrelator", "frog" })
+            {
+                InstrumentOutput Read(FrequencyGrid g, Complex[] ax)
+                {
+                    var o = new InstrumentOutput { Name = kind, Kind = kind };
+                    InstrumentFactory.Create(O("kind", kind)).Measure(new InstrumentContext { Pulse = new PulseField(g, ax, new Complex[n]), Spec = O("kind", kind) }, o);
+                    return o;
+                }
+                var p = Read(g0, a); var q = Read(gs, b);
+                Assert.True(p.Arrays.Count == q.Arrays.Count, kind + ": arrays");
+                for (int j = 0; j < p.Arrays.Count; j++)
+                {
+                    var u = p.Arrays[j].Data; var v = q.Arrays[j].Data;
+                    Assert.True(u.Length == v.Length, kind + " " + p.Arrays[j].Name + ": length " + u.Length + " against " + v.Length);
+                    double peak = u.Where(z => !double.IsNaN(z)).Max(z => Math.Abs(z)), worst = 0;
+                    for (int i = 0; i < u.Length; i++) if (!double.IsNaN(u[i])) worst = Math.Max(worst, Math.Abs(u[i] - v[i]) / Math.Max(peak, 1e-300));
+                    Console.WriteLine("  " + p.Arrays[j].Name + ": " + worst.ToString("G3"));
+                    Assert.Less(worst, 1e-6, kind + " " + p.Arrays[j].Name);
+                }
+            }
+        }
 
         [Test(Category = "gain", Reference = "B = k0 n2 P0 L / A * (G - 1) / ln G for a peak power growing as exp(g z) (G = exp(g L); exp(-alpha z) for absorption; G = 1: k0 n2 P0 L / A)", Tolerance = "1e-6 (the closed form is exact for a shape-preserving pulse; residual: rounding)")]
         public void SinglePass_BAndPeakPhase_AreTheExponentialMean_ForAnyStepCount()

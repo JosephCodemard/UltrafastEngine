@@ -833,16 +833,19 @@ For a Gaussian beam of 1/e^2 radius w that leaves the absorbed power P on a half
 | quantity | formula |
 |---|---|
 | surface temperature rise | dT(r) = dT0 e^-x I0(x), x = r^2 / w^2, dT0 = P / (sqrt(2 pi) kappa w) |
-| series rise of the films | (2 P / (pi w^2)) sum d_l / kappa_l on the axis (when film conductivities are known) |
+| series rise of the films | (2 P / (pi w^2)) sum d_l / kappa_l on the axis (when film conductivities are known), the top surface above the substrate if all heat entered there |
+| rise of film l above the substrate | (2 / (pi w^2)) [sum_{j below l} (d_j / kappa_j)(A_j + P_j / 2) + (d_l / kappa_l)(A_l / 2 + P_l / 3)], times exp(-2 r^2 / w^2); P_l absorbed in layer l (spread evenly over it), A_l the power entering it from the incident side |
 | one pulse, per layer | absorbed fluence / (heat capacity x thickness), no diffusion |
 | thermoelastic bulge | h(0) - h(r) = ((1 + nu) alpha P / (4 pi kappa)) Ein(2 r^2 / w^2), Ein(x) = int_0^x (1 - e^-u) / u du |
 | radius near the axis | pi kappa w^2 / ((1 + nu) alpha P), convex |
 
 The absorbed power of each layer is P_average times the difference of the Poynting flux across it, so it needs an extinction coefficient k.
-dn/dT changes the index of every layer by (dn/dT) dT0; the reply gives the change of R, phase and group delay and a near-axis focal length
-f = k w^2 / (2 phi0), phi0 the phase change with the Level 1 effective path of each layer. In a run the reflected spectrum is multiplied by the ratio
+dn/dT changes the index of each layer by (dn/dT) times its own temperature rise, dT0 plus the film rise (heat given by `extraAbsorbedPowerW`
+enters at the incident surface). The reply gives each layer's `temperature_rise_k`, the change of R, phase and group delay and a near-axis focal
+length f = k w^2 / (2 (phi_s + 2 phi_f)), phi_s and phi_f the phase changes from the substrate rise and from the film rises with the Level 1
+effective path of each layer (the film rise follows the beam's intensity, so it curves the wavefront twice as strongly). In a run the reflected spectrum is multiplied by the ratio
 of the transfer matrices with and without that change, the mirror's tracked beam leaves behind a convex mirror of the bulge radius, and on an exact
-carried profile the radial part of the lens and the bulge are phase screens. A focal length from the second moment of a Gaussian beam is about
+carried profile the radial part of the lens (e^-x I0(x) for the substrate rise, e^-2x for the film rise) and the bulge are phase screens. The films are taken to be much thinner than the beam (1-D conduction across them). A focal length from the second moment of a Gaussian beam is, for the substrate rise, about
 twice the near-axis one, because e^-x I0(x) is far from a parabola over the beam.
 
 **Values.** `substrateConductivityWPerMK` is needed; expansion and Poisson ratio are needed for the bulge; dn/dT, film conductivity and heat

@@ -216,8 +216,8 @@ def thermal(stack: StackSpec, wavelength_m: float, beam_radius_m: float, aoi_deg
             heat_capacity_j_per_m3k: Optional[Union[float, Mapping[str, float]]] = None,
             overrides: Optional[Sequence[Mapping[str, Any]]] = None) -> Dict[str, Any]:
     """Steady heating of a coated mirror by a Gaussian beam of 1/e^2 radius ``beam_radius_m``: ``absorbed_power_w`` and ``layers``,
-    ``surface_temperature_rise_k`` (on the axis, half-space substrate), ``film_series_temperature_rise_k``, the change of R, phase and group
-    delay from dn/dT, ``thermal_lens_focal_length_m`` and ``thermal_bulge_radius_m`` (a convex mirror). Give ``average_power_w``, or
+    ``surface_temperature_rise_k`` (on the axis, half-space substrate), ``film_series_temperature_rise_k``, per layer its own
+    ``temperature_rise_k``, the change of R, phase and group delay from dn/dT at those temperatures, ``thermal_lens_focal_length_m`` and ``thermal_bulge_radius_m`` (a convex mirror). Give ``average_power_w``, or
     ``pulse_energy_j`` and ``rep_rate_hz``. Values not given come from the material catalogue and are listed in ``material_values``; those are
     unverified."""
     req: Dict[str, Any] = {"command": "coatings.thermal", "stack": stack, "wavelengthM": wavelength_m, "beamRadiusM": beam_radius_m,

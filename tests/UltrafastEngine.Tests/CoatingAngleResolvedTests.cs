@@ -111,6 +111,71 @@ namespace UltrafastEngine.Tests
             Assert.Greater(checkedModes, 10, "modes checked");
         }
 
+        [Test(Category = "coatings", Reference = "Born and Wolf 1.5.2 and 1.5.4: each plane-wave component of a beam reflected inside glass (n = 1.5) has the Fresnel coefficient at its own angle, r_s = (n1 c - q) / (n1 c + q), r_p = (n2^2 c - n1 q) / (n2^2 c + n1 q), q = sqrt(n2^2 - n1^2 sin^2 theta) (positive imaginary beyond the critical angle); a beam of 1/e^2 radius 8 wavelengths at 43 deg straddles the critical angle 41.81 deg, where the coefficient has a square-root branch point", Tolerance = "1e-9 of the central coefficient per wavevector, s and p")]
+        public void AcrossTheCriticalAngle_EveryWavevectorHasItsOwnFresnelCoefficient()
+        {
+            const double n = 1.5, w = 8 * Lam; double th = 43 * Math.PI / 180, k = n * W0 / Cl, critical = Math.Asin(1 / n);
+            var t = Term(n, 1.0, th, "reflect");
+            foreach (bool s in new[] { false, true })
+            {
+                var (outp, inp, b, g) = Beam(t, w, 512, 10 * w, n, s, 32);
+                Complex Fresnel(double a)
+                {
+                    double c = Math.Cos(a), si = n * Math.Sin(a);
+                    var q = Complex.Sqrt(new Complex(1 - si * si, 0));
+                    return s ? (n * c - q) / (n * c + q) : (c - n * q) / (c + n * q);
+                }
+                var central = t.Coefficients(g.OmegaAbsolute[32]);
+                Complex c0 = s ? central.Rs : central.Rp;
+                var eo = Field(outp, g, 32, s); var ei = Field(inp, g, 32, s);
+                b.ToK(eo, 1); b.ToK(ei, 1);
+                double peak = ei.Max(v => v.Magnitude), worst = 0; int below = 0, above = 0;
+                for (int m = 0; m < b.M; m++)
+                {
+                    if (ei[m].Magnitude < 1e-3 * peak) continue;
+                    double a = th + Math.Asin(-b.Kx[m] / k);
+                    if (a < critical) below++; else above++;
+                    worst = Math.Max(worst, (eo[m] / ei[m] - c0 * Fresnel(a) / Fresnel(th)).Magnitude);
+                }
+                Console.WriteLine("  " + (s ? "s" : "p") + ": " + below + " wavevectors below the critical angle, " + above + " above, largest error " + worst.ToString("G3"));
+                Assert.Greater(below, 3, "wavevectors below the critical angle"); Assert.Greater(above, 10, "above");
+                Assert.Less(worst, 1e-9, "coefficient");
+            }
+        }
+
+        [Test(Category = "coatings", Reference = "conservation: a beam reflected inside glass across the critical angle loses the part that is transmitted, booked as \"coating\", so input - output = sum of the losses", Tolerance = "1e-9 of the input energy")]
+        public void AcrossTheCriticalAngle_TheEnergyBudgetCloses()
+        {
+            var sys = O("format", "ultrafast-system", "version", 2, "name", "total reflection");
+            sys.Set("elements", A(
+                O("id", "src", "type", "gap", "lengthM", 0.0, "material", "Vacuum",
+                  "transverse", O("model", "cartesian", "nx", 256, "ny", 32, "initialProfile", O("kind", "gaussian", "radiusM", 8 * 1030e-9))),
+                O("id", "m", "type", "mirror", "before", "FusedSilica", "after", "Vacuum", "aoiDeg", 45.0, "coating", O("kind", "none"))));
+            var r = Go(Systems.SystemDescription.FromJson(sys), Spec(Gauss(1030e-9, 30e-15, 1e-6), O("physics", O("angleResolvedCoatings", true))));
+            var rec = r.Records.First(x => x.Id == "m");
+            double loss = rec.LossJ.Values.Sum();
+            Console.WriteLine("  lost " + (loss / rec.EnergyInJ).ToString("G4") + " of the input");
+            Assert.Greater(loss, 1e-4 * rec.EnergyInJ, "part of the beam is below the critical angle");
+            Assert.Close(rec.EnergyInJ, rec.EnergyOutJ + loss, 1e-9, 0, "budget");
+            Assert.True(r.Output.Profile.Exact, "the profile stays exact");
+        }
+
+        [Test(Category = "coatings", Reference = "Maxwell, div D = 0: in a homogeneous medium a p wave of the transfer-matrix solution, travelling into the substrate with wave vector k0 (xi, 0, N cos theta), is transverse: xi E_x + N cos theta E_z = 0", Tolerance = "1e-14 relative")]
+        public void LongitudinalFieldOfAPWave_IsTransverseToItsWaveVector()
+        {
+            // a layer of the substrate's index on a matched substrate: the field in it is the forward wave alone
+            var glass = FilmStack.Constant(1.5);
+            var layers = new[] { new FilmLayer { Material = glass, ThicknessM = 0.3 * Lam } };
+            double xi = 1.5 * Math.Sin(0.6);
+            var sol = ThinFilmFields.Solve(glass, glass, layers, W0, xi, true);
+            foreach (double y in new[] { 0.0, 0.1 * Lam, 0.3 * Lam })
+            {
+                var (b, c) = sol.Layers[0].At(y);
+                var ez = ThinFilmFields.LongitudinalE(c, xi, sol.Layers[0].Nc);
+                Assert.Less((xi * b + 1.5 * Math.Cos(0.6) * ez).Magnitude, 1e-14 * b.Magnitude, "k . E at " + y);
+            }
+        }
+
         private static ICoating Stack(params (double n, double d)[] layers)
             => new StackCoating(layers.Select(x => new FilmLayer { Material = FilmStack.Constant(x.n), ThicknessM = x.d }).ToList(), "stack");
 

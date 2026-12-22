@@ -139,7 +139,9 @@ at θ₀ at every point of the beam.
   radial grid takes the s/p average per |k|.
 * The profile is held at its stored frequencies. A coating with features finer than their spacing is resolved only in the
   1-D spectrum, not in the change across the beam.
-* The coefficients come from a table of 64 angles over the beam's angular spread.
+* The coefficients are those of each plane-wave component's own angle. A grid of more than 128 transverse points uses a table over the beam's
+  angular spread: cubic pieces, halved until they agree with the exact coefficient to 1e-10 at their midpoint; next to a critical angle, where no
+  cubic does, the components are evaluated one by one.
 
 ## Loss mechanisms
 

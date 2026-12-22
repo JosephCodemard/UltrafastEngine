@@ -1,8 +1,8 @@
 // CoatingThermalSegment.cs -- the static heating of a mirror in a run (coating.nonlinear.thermal). From the pulse that arrives: the absorbed average
-// power (repRateHz x linear absorptance x pulse energy, plus extraAbsorbedPowerW), the surface temperature rise dT0 on the axis, the change of
-// r(omega) with the layers' index at dT0 (dn/dT, applied as the ratio of the two transfer matrices before the surface's own reflection) and the
+// power (repRateHz x linear absorptance x pulse energy, plus extraAbsorbedPowerW), the surface temperature rise dT0 on the axis, the series rise of each film
+// above the substrate, the change of r(omega) with each layer's index at dT0 + its film rise (dn/dT, applied as the ratio of the two transfer matrices before the surface's own reflection) and the
 // thermoelastic bulge of the substrate, a convex mirror of radius R near the axis. On an exact carried profile the radial part of both goes onto the
-// profile as thin phase screens. Formulae: Physics/CoatingThermal.cs.
+// profile as thin phase screens (substrate rise: e^-x I0(x), film rise: e^-2x, x = r^2 / w^2). Formulae: Physics/CoatingThermal.cs.
 //   CoatingThermalSegment.Run(PulseField p, double[] basis, double beamRadiusM, CoreSegmentHost host, out double bulgeRadiusM) : PulseField
 using System;
 using System.Globalization;
@@ -35,7 +35,8 @@ namespace UltrafastEngine.Engine
             var g = p.Grid; int n = g.N, nl = Stack.Layers.Count;
             double b11 = basis[0], b12 = basis[1], b21 = basis[2], b22 = basis[3];
             var es = new Complex[n]; var ep = new Complex[n];
-            double absorbed = 0, ws = 0, wp = 0;
+            double ws = 0, wp = 0;
+            var layerAbsorbed = new double[nl];
             for (int i = 0; i < n; i++)
             {
                 es[i] = b11 * p.Ax[i] + b12 * p.Ay[i]; ep[i] = b21 * p.Ax[i] + b22 * p.Ay[i];
@@ -44,10 +45,11 @@ namespace UltrafastEngine.Engine
                 ws += s2; wp += p2;
                 if (w <= 0 || s2 + p2 == 0) continue;
                 double xi = Stack.Incident.IndexAt(w) * Math.Sin(ThetaRad);
-                if (s2 > 0) absorbed += s2 * CoatingThermal.LayerAbsorption(Stack, w, xi, false).Sum();
-                if (p2 > 0) absorbed += p2 * CoatingThermal.LayerAbsorption(Stack, w, xi, true).Sum();
+                if (s2 > 0) { var a = CoatingThermal.LayerAbsorption(Stack, w, xi, false); for (int l = 0; l < nl; l++) layerAbsorbed[l] += s2 * a[l]; }
+                if (p2 > 0) { var a = CoatingThermal.LayerAbsorption(Stack, w, xi, true); for (int l = 0; l < nl; l++) layerAbsorbed[l] += p2 * a[l]; }
             }
-            double power = absorbed * g.DTime / n * p.RepRateHz + ExtraAbsorbedPowerW;
+            var layerPower = layerAbsorbed.Select(x => x * g.DTime / n * p.RepRateHz).ToArray();
+            double power = layerPower.Sum() + ExtraAbsorbedPowerW;
             if (!(power > 0))
             {
                 host.Notes.Add(host.Label("thermal") + ": no absorbed power (the layers do not absorb; give their k, or extraAbsorbedPowerW)");
@@ -55,8 +57,14 @@ namespace UltrafastEngine.Engine
             }
             double wb = beamRadiusM, kappa = Data.SubstrateConductivityWPerMK;
             double dT0 = CoatingThermal.SurfaceRiseK(power, kappa, wb);
-            var dn = new double[nl];
-            for (int l = 0; l < nl; l++) dn[l] = double.IsNaN(Data.DnDTPerK[l]) ? 0 : Data.DnDTPerK[l] * dT0;
+            // the index change of each layer: from the substrate surface (radial shape e^-x I0(x)) and from the films below and itself (e^-2x)
+            var filmRise = Data.FilmRiseK(Stack, layerPower, ExtraAbsorbedPowerW, wb);
+            var dnSub = new double[nl]; var dnFilm = new double[nl]; var dn = new double[nl];
+            for (int l = 0; l < nl; l++)
+            {
+                double dndt = double.IsNaN(Data.DnDTPerK[l]) ? 0 : Data.DnDTPerK[l];
+                dnSub[l] = dndt * dT0; dnFilm[l] = dndt * filmRise[l]; dn[l] = dnSub[l] + dnFilm[l];
+            }
             var shifted = CoatingThermal.Shifted(Stack, dn);
             bool anyDn = dn.Any(x => x != 0);
             host.AddValue("thermalAbsorbedPowerW", power);
@@ -77,7 +85,7 @@ namespace UltrafastEngine.Engine
                 }
 
             // the phase of the reflection per unit frequency change with the index change: sum dn_l L_l, L_l the Level 1 effective path at the carrier
-            double wc = g.CarrierOmega, path = 0;
+            double wc = g.CarrierOmega, pathSub = 0, pathFilm = 0;
             if (anyDn)
             {
                 var zero = new double[nl];
@@ -87,9 +95,10 @@ namespace UltrafastEngine.Engine
                     double share = total > 0 ? (pol == 0 ? ws : wp) / total : 0;
                     if (share < 1e-12) continue;
                     var weights = CoatingNonlinearity.Weights(Stack.Incident, Stack.Substrate, Stack.Layers, zero, ThetaRad, pol == 1, wc, new[] { wc }, null, 1);
-                    for (int l = 0; l < nl; l++) path += share * dn[l] * weights.LayerPathM[l];
+                    for (int l = 0; l < nl; l++) { pathSub += share * dnSub[l] * weights.LayerPathM[l]; pathFilm += share * dnFilm[l] * weights.LayerPathM[l]; }
                 }
-                double phi0 = wc / C * path;
+                // near the axis phi(r) - phi(0) = -(phi_sub + 2 phi_film) r^2 / w^2
+                double phi0 = wc / C * (pathSub + 2 * pathFilm);
                 double k = Stack.Incident.IndexAt(wc) * wc / C;
                 if (phi0 != 0) host.AddValue("thermalLensFocalLengthM", k * wb * wb / (2 * phi0));
             }
@@ -108,15 +117,16 @@ namespace UltrafastEngine.Engine
             {
                 var prof = p.Profile.Clone();
                 var basisT = prof.Basis; int M = basisT.M, nf = prof.Omega.Length;
-                if (anyDn && path != 0)
+                if (anyDn && (pathSub != 0 || pathFilm != 0))
                     foreach (var data in new[] { prof.Data, prof.DataY })
                     {
                         if (data == null) continue;
                         for (int m = 0; m < M; m++)
                         {
                             double r = basisT.Radius[m];
-                            double shape = CoatingThermal.Shape(r * r / (wb * wb)) - 1;
-                            for (int f = 0; f < nf; f++) data[m * nf + f] *= Complex.FromPolarCoordinates(1, prof.Omega[f] / C * path * shape);
+                            double x = r * r / (wb * wb);
+                            double screen = pathSub * (CoatingThermal.Shape(x) - 1) + pathFilm * (Math.Exp(-2 * x) - 1);
+                            for (int f = 0; f < nf; f++) data[m * nf + f] *= Complex.FromPolarCoordinates(1, prof.Omega[f] / C * screen);
                         }
                     }
                 if (bulge)

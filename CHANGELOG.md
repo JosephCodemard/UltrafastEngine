@@ -2,6 +2,12 @@
 
 ## 1.0.0 (2026-12-04)
 
+**Fixes from a physics review: film temperature, angle-resolved coatings, instruments on a moved lattice**
+- Changed result: the heating of a mirror (`coating.nonlinear.thermal`, `coatings.thermal`) now changes each film's index at its own temperature (substrate rise plus series rise of the films, radial shape exp(-2 r^2 / w^2)); before, only the substrate rise was used. `coatings.thermal` adds `temperatureRiseK` per layer.
+- Fixed: the angle-resolved coating factor used a fixed 64-angle table, inaccurate near a critical angle or a narrow resonance; it is now refined to 1e-10 or evaluated per wavevector.
+- Fixed: autocorrelator, FROG and d-scan on a grid with a moved centre (coating second harmonic) lost amplitude in resampling.
+- Changed: the longitudinal field of p light in the thin-film solver has the sign of the e^(-i omega t) convention everywhere (no result of the isotropic film models changes).
+
 **Single-shot correlator: measured detection data**
 - Added: `scatterTable` (a measured scatter shape, in place of `scatterKernel`) and `ghostTable` (measured ghosts, in place of the face reflections and `extraGhosts`), inline or from CSV / NPZ files; synthetic example files in `docs/assets/`.
 - Tests: `SingleShotDetectionTests` (7 new).

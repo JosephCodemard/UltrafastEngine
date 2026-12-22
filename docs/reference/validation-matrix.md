@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1702 tests** in 189 classes. **1357** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **46** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1709 tests** in 189 classes. **1364** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **46** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -30,7 +30,7 @@ Every C# test of the engine: **1702 tests** in 189 classes. **1357** of them che
 | [Ionisation in chi(2) crystals](#chi2ionizationtests) | `Chi2IonizationTests` | 7 | 7 |
 | [χ(2) crystals: SHG, OPA, QPM, cascading, phase matching, aux beams](#chi2tests) | `Chi2Tests` | 16 | 8 |
 | [Retrieval from the command line](#cliretrievetests) | `CliRetrieveTests` | 4 | 4 |
-| [Coatings: angle-resolved r(omega, k) on the transverse profile](#coatingangleresolvedtests) | `CoatingAngleResolvedTests` | 9 | 9 |
+| [Coatings: angle-resolved r(omega, k) on the transverse profile](#coatingangleresolvedtests) | `CoatingAngleResolvedTests` | 12 | 12 |
 | [Coatings plugin: substrate and calculators](#coatingcalculatortests) | `CoatingCalculatorTests` | 10 | 10 |
 | [Coatings: Level 1.5 free carriers against independent references](#coatingcarrierreferencetests) | `CoatingCarrierReferenceTests` | 11 | 11 |
 | [Coatings: the second harmonic of chi2 propagated in the main field](#coatingchi2propagationtests) | `CoatingChi2PropagationTests` | 9 | 9 |
@@ -56,7 +56,7 @@ Every C# test of the engine: **1702 tests** in 189 classes. **1357** of them che
 | [Overrides: populations in coating layers (Level 1.5)](#coatingpopulationtests) | `CoatingPopulationTests` | 9 | 9 |
 | [Nonlinear coating on a carried transverse profile: the pointwise thin screen (Kerr lens, radial B, radial carriers)](#coatingscreentests) | `CoatingScreenTests` | 14 | 14 |
 | [Coatings: Level 1 on slow stacks (stack group delay against the pulse)](#coatingstacktimetests) | `CoatingStackTimeTests` | 5 | 5 |
-| [Coatings: thermal effect of a mirror](#coatingthermaltests) | `CoatingThermalTests` | 8 | 8 |
+| [Coatings: thermal effect of a mirror](#coatingthermaltests) | `CoatingThermalTests` | 10 | 10 |
 | [Coatings: Level 1 nonlinear coating with two polarisations (B1)](#coatingtwopolarisationtests) | `CoatingTwoPolarisationTests` | 9 | 9 |
 | [Coatings: validation levels 2 and 3 of the nonlinear coating (K9)](#coatingvalidationtests) | `CoatingValidationTests` | 6 | 6 |
 | [Coatings plugin: linear analysis (K5)](#coatingstests) | `CoatingsTests` | 13 | 12 |
@@ -92,7 +92,7 @@ Every C# test of the engine: **1702 tests** in 189 classes. **1357** of them che
 | [Foundations: JSON, expressions, NPZ, FFT, dispersion maths, materials, Fresnel, thin films, Treacy](#foundationtests) | `FoundationTests` | 11 | 7 |
 | [Fitting plugin: free-carrier long-window warning](#freecarrierwindowwarningtests) | `FreeCarrierWindowWarningTests` | 4 | 4 |
 | [FROG geometries: PG, SD, XFROG, kind inference](#frogkindstests) | `FrogKindsTests` | 5 | 5 |
-| [Gain media and amplifiers](#gainbintegraltests) | `GainBIntegralTests` | 8 | 8 |
+| [Gain media and amplifiers](#gainbintegraltests) | `GainBIntegralTests` | 10 | 10 |
 | [Gain catalogue consistency (Fuchtbauer-Ladenburg)](#gaincatalogueconsistencytests) | `GainCatalogueConsistencyTests` | 2 | 2 |
 | [Gain media, pumping, thermal lens and position-dependent properties](#gaintests) | `GainTests` | 10 | 6 |
 | [Gases: rotational Raman, indices, the refractiveindex.info database](#gastests) | `GasTests` | 8 | 7 |
@@ -595,10 +595,13 @@ Coatings: angle-resolved r(omega, k) on the transverse profile.
 
 | test | reference | tolerance |
 |---|---|---|
+| `AcrossTheCriticalAngle_EveryWavevectorHasItsOwnFresnelCoefficient` | Born and Wolf 1.5.2 and 1.5.4: each plane-wave component of a beam reflected inside glass (n = 1.5) has the Fresnel coefficient at its own angle, r_s = (n1 c - q) / (n1 c + q), r_p = (n2^2 c - n1 q) / (n2^2 c + n1 q), q = sqrt(n2^2 - n1^2 sin^2 theta) (positive imaginary beyond the critical angle); a beam of 1/e^2 radius 8 wavelengths at 43 deg straddles the critical angle 41.81 deg, where the coefficient has a square-root branch point | 1e-9 of the central coefficient per wavevector, s and p |
+| `AcrossTheCriticalAngle_TheEnergyBudgetCloses` | conservation: a beam reflected inside glass across the critical angle loses the part that is transmitted, booked as "coating", so input - output = sum of the losses | 1e-9 of the input energy |
 | `BrewsterFace_TransmitsEachWavevectorWithItsOwnFresnelAmplitude` | Born and Wolf 1.5.2: a p-polarised beam through a Brewster face transmits each plane-wave component with the Fresnel amplitude at its own angle, \|t_p\|^2 = 1 - r_p^2 in power, r_p = tan(theta_i - theta_t) / tan(theta_i + theta_t) | 1e-10 relative per wavevector |
 | `CoatedFaceOfASpatialElement_AtNormalIncidence_IsUnchanged` | definition: at normal incidence the element leaves the entry face to the 1-D coefficients, so on and off give the same run | bit for bit |
 | `CoatedFaceOfASpatialElement_EqualsTheCarriedProfilePath` | consistency: a spatial bulk element of no length with a coated front face at 45 deg gives the field of the carried-profile path (an interface after a profile source), in the linear and in the nonlinear (k, omega) solver, depolarised light included | 1e-8 of the peak at the stored frequencies |
 | `GiresTournoisMirror_HasTheSpatialChirpOfTheArtmannShift` | Artmann's shift of a Gires-Tournois mirror at 10 deg, D(omega) = -(1/k) d(phi)/d(theta) with phi from the thin-film transfer matrix (finite difference in angle): its change with frequency is the spatial chirp of the reflected beam | 1e-3 relative |
+| `LongitudinalFieldOfAPWave_IsTransverseToItsWaveVector` | Maxwell, div D = 0: in a homogeneous medium a p wave of the transfer-matrix solution, travelling into the substrate with wave vector k0 (xi, 0, N cos theta), is transverse: xi E_x + N cos theta E_z = 0 | 1e-14 relative |
 | `OnACarriedProfile_TheEnergyBudgetCloses` | conservation: the energy the angle dependence adds or removes is booked as "coating", so input - output = sum of the losses | 1e-9 of the input energy |
 | `QuarterWaveMirror_AtNormalIncidence_LeavesAWideBeamUnchanged` | symmetry: at normal incidence the coefficients are even in the angle, so a 1 mm beam on a quarter-wave mirror is not changed to first order | profile change below 1e-5 of its peak |
 | `RadialGridAtObliqueIncidence_Warns` | a radial grid holds \|k\| only: at oblique incidence the factor is not applied and the run warns | same output as with the option off |
@@ -1002,6 +1005,8 @@ Coatings: thermal effect of a mirror.
 |---|---|---|
 | `Bulge_HasTheClosedForm_TheNearAxisRadius_AndScalesAsOnePlusPoisson` | half-space thermoelastic bulge h(0) - h(r) = ((1 + nu) alpha P / (4 pi kappa)) Ein(2 r^2 / w^2) against the quadrature of its Hankel integral; near the axis a convex mirror of radius pi kappa w^2 / ((1 + nu) alpha P) | 1e-8 (quadrature), 1e-6 (near axis) |
 | `Command_LayerPowersSumToTheAbsorptance_AndTheSeriesRiseIsExact` | the power absorbed per layer is the difference of the Poynting flux across it and sums to 1 - R - T; the series rise is q sum d / kappa | 1e-12 relative |
+| `FilmDominated_TheIndexChangeHasTheSeriesRiseAndItsRadialShape` | 1-D steady conduction of a flux q(r) = 2 P / (pi w^2) e^(-2 r^2 / w^2) through a film much thinner than w: with all the heat entering at the top the temperature is linear across the film, so its mean is q d / (2 kappa) above the substrate surface; dn = (dn/dT) (dT0 e^-x I0(x) + q(r) d / (2 kappa)) | 1e-13 (field), 1e-9 (screen and focal length) |
+| `FilmRise_FollowsWhereTheHeatIsAbsorbed` | 1-D steady conduction with a uniform source in the upper of two films and none in the lower: mean rise of the absorbing film d1 P / (3 kappa1) + d2 P / kappa2 and of the lower one d2 P / (2 kappa2) with all of P crossing it, times 2 / (pi w^2) | 1e-14 |
 | `HalfSpaceField_SatisfiesNavierAndAFreeSurface` | Navier's equations of thermoelasticity, mu lap u + (lambda + mu) grad div u = (3 lambda + 2 mu) alpha grad T, and no traction on the surface, for the half-space field (Goodier potential plus a Papkovich-Neuber field) behind the bulge formula, by finite differences | 1e-6 of the largest term |
 | `InARun_TheMirrorHeats_BulgesAndSpreadsTheTrackedBeam` | definition: in a run the mirror books the absorbed power, reports the temperature, the convex radius and the thermal lens, and the tracked beam leaves it diverging; the catalogue values used are listed as unverified | 1e-9 (budget) |
 | `OnACarriedProfile_TheBulgeAndTheLensArePhaseScreens` | the thermoelastic mirror is convex (the centre moves towards the beam): on a carried profile the reflected phase is that of the sag h(r) - h(0) in the engine's mirror sign, +k r^2 / R near the axis (a diverging wave), and the dn/dT screen follows e^-x I0(x) | 1e-14 (screen), 1e-4 (curvature) |
@@ -1598,8 +1603,10 @@ Gain media and amplifiers.
 | `FrantzNodvikScale_AtSmallFluence_MatchesItsSeries` | Frantz & Nodvik, J. Appl. Phys. 34, 2346 (1963): ln G = ln(ln(1 + G0 (e^x - 1)) / x); its expansion for small x = F / F_sat (derived here): s = ln G / ln G0 = 1 + (a x + (b - a^2 / 2) x^2) / ln G0 with a = (1 - G0) / 2, b = 1/6 - G0 / 2 + G0^2 / 3 | 1e-12 absolute on s for x from 1e-12 to 1e-6 (the series' third-order term is below 1e-15 there); the plain ln(1 + G0 (e^x - 1)) was off by up to 3e-6 in s between x = 1e-9 and 1e-6 (measured 5.7e-14 now) |
 | `GainWithDispersion_B_AtManySlices_HasNoRoundingFloor` (slow) | as GainWithDispersion_B_IsSecondOrderInTheSliceLength: B = k0 n2 / A * int_0^L P0 G^(z/L) / sqrt(1 + (beta2 z / T0^2)^2) dz (Agrawal, Nonlinear Fiber Optics, eq. 3.2.10) | 1e-7 relative at 1024 slices (measured 2.5e-8, the quadrature error expected from 6.4e-6 at 64 slices; before the stable Frantz-Nodvik scale a floor of a few 1e-6 from cancellation in ln(1 + G0 (e^x - 1))) |
 | `GainWithDispersion_B_IsSecondOrderInTheSliceLength` | B = k0 n2 / A * int_0^L P0 G^(z/L) / sqrt(1 + (beta2 z / T0^2)^2) dz: peak power of a transform-limited Gaussian (power exp(-t^2/T0^2)) under group-delay dispersion beta2 z and flat gain (Agrawal, Nonlinear Fiber Optics, eq. 3.2.10), integral by Simpson's rule | measured relative error (GDD 6e4 fs^2 over 10 mm, T0 300 fs, G = 10): 1.13e-4 at 16 slices, 2.8e-5 at 32 (4x per halving); asserted 1.5e-4, 4e-5 and a ratio of 3.5 to 4.5 |
+| `Instruments_OnAShiftedGrid_EqualTheUnshiftedOnes` | definition: an autocorrelation and a FROG trace are properties of the field, so they are the same on a lattice whose centre was moved off the carrier | 1e-6 of the trace peak |
 | `Multipass_BIsTheSumOfThePassExponentialMeans_WithDifferentGainPerPass` | B = sum over passes of k0 n2 P_k L / A * (G_k - 1) / ln G_k, P_k the peak power entering pass k (P_k+1 = P_k G_k T between passes) | 1e-6 |
 | `NegligiblePhase_ReportedOnlyBranch_IsTheExponentialMean` | B = k0 n2 P0 L / A * (G - 1) / ln G also when the phase is too small to need a sub-step (the 'reported only' branch of Pass1D) | 1e-6 (closed form exact for a shape-preserving pulse) |
+| `Pass_OnAShiftedGrid_EqualsTheUnshiftedOne` | definition: moving the centre of the lattice (FrequencyGrid.WithSecondBand with the carrier given) does not change the physics: the small-signal gain at the carrier and the amplified spectrum at the same absolute frequencies are those of the unshifted grid | 1e-12 relative |
 | `SaturatingGain_B_ConvergesQuadraticallyToTheFineStepReference` | fine-step reference: the same crystal in 1024 slices; B converges as h^2 for a saturating (Frantz-Nodvik, time-ordered) pulse | measured error (pulse energy 0.5 Esat, G = 10): 2.6e-4 at 16 slices, 1.6e-5 at 64, a factor 4 per doubling; asserted 5e-4 and 5e-5 |
 | `SinglePass_BAndPeakPhase_AreTheExponentialMean_ForAnyStepCount` | B = k0 n2 P0 L / A * (G - 1) / ln G for a peak power growing as exp(g z) (G = exp(g L); exp(-alpha z) for absorption; G = 1: k0 n2 P0 L / A) | 1e-6 (the closed form is exact for a shape-preserving pulse; residual: rounding) |
 | `SpatialPass_BAndPeakPhase_AreTheExponentialMean` | spatial pass: B = k0 n2 I0 L (G - 1) / ln G at the most intense point for a shape-preserving pulse (intensity growing as exp(g z)) | 1e-6 |

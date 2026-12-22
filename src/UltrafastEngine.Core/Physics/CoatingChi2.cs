@@ -151,10 +151,10 @@ namespace UltrafastEngine.Physics
                     nPump = side == n ? ThinFilm.ComplexIndex(stack.Substrate, pump.OmegaC) : side < 0 ? nPump : side == n + 1 ? ThinFilm.ComplexIndex(stack.Incident, pump.OmegaC) : pump.P.Layers[side].Nc;
                     nRev = ThinFilm.ComplexIndex(side == n ? stack.Substrate : side == n + 1 ? stack.Incident : stack.Layers[side].Material, omega);
                 }
-                var up = new Vec { X = pump.Cos0 * bp, Z = -pump.Cos0 * xiC * cp / (nPump * nPump) };
+                var up = new Vec { X = pump.Cos0 * bp, Z = pump.Cos0 * ThinFilmFields.LongitudinalE(cp, xiC, nPump) };
                 var rvs = es.At(yr).B;
                 // reciprocal p field: in the reversed stack's own frame the signs of E_x and E_z are those of the direct one
-                Complex rx = s0Rev * brp, rz = (intoSubstrate ? -1.0 : 1.0) * s0Rev * xi * crp / (nRev * nRev);
+                Complex rx = s0Rev * brp, rz = (intoSubstrate ? 1.0 : -1.0) * s0Rev * ThinFilmFields.LongitudinalE(crp, xi, nRev);
                 void Product(int i, Vec u, Vec v, double mult)
                 {
                     Complex pz = zxx * (u.X * v.X + u.Y * v.Y) + zzz * u.Z * v.Z, px = xzx * (u.X * v.Z + u.Z * v.X), py = xzx * (u.Y * v.Z + u.Z * v.Y);

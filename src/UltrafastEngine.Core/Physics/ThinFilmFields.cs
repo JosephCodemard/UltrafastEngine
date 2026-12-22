@@ -348,6 +348,11 @@ namespace UltrafastEngine.Physics
         private const double C = PhysicalConstants.SpeedOfLightMPerS;
         private static readonly Complex I = Complex.ImaginaryOne;
 
+        /// <summary>E_z of a p wave of the transfer-matrix solution: -xi C / N^2, with C the tangential H (times the vacuum impedance), xi = N_x
+        /// the conserved tangential index, N the layer's (complex) index, time dependence e^{-i omega t} and z pointing into the substrate
+        /// (Maxwell: curl H = -i omega eps E).</summary>
+        public static Complex LongitudinalE(Complex c, double xi, Complex n) => -xi * c / (n * n);
+
         /// <summary>Solves the stack at one frequency; <paramref name="xi"/> = n0 sin(theta0) (real for a lossless incident medium).</summary>
         public static PolSolution Solve(Material incident, Material substrate, IReadOnlyList<FilmLayer> layersIn, double omega, double xi, bool p)
         {
@@ -621,7 +626,7 @@ namespace UltrafastEngine.Physics
                 for (int j = 0; j < ns; j++)
                 {
                     var f = s.Layers[res.Layer[j]]; var (b, c) = f.At(res.DepthM[j]);
-                    put(j, s0 * b, p ? s0 * xi / (f.Nc * f.Nc) * c : Complex.Zero);
+                    put(j, s0 * b, p ? s0 * ThinFilmFields.LongitudinalE(c, xi, f.Nc) : Complex.Zero);
                 }
             }
             var sc = ThinFilmFields.Solve(incident, substrate, layers, omegaC, xiOf(omegaC), p);
@@ -1058,13 +1063,14 @@ namespace UltrafastEngine.Physics
             return fine.Integrate(y =>
             {
                 var (bc, cc) = drive.At(y);
-                Complex ux = s0 * bc, uz = s0 * xi / (drive.Nc * drive.Nc) * cc;
+                Complex ux = s0 * bc, uz = s0 * ThinFilmFields.LongitudinalE(cc, xi, drive.Nc);
                 var (b, c) = f.At(y);
-                Complex ex = se * b, ez = se * xi / (f.Nc * f.Nc) * c, rx = ex, rz = -ez;
+                Complex ex = se * b, ez = se * ThinFilmFields.LongitudinalE(c, xi, f.Nc), rx = ex, rz = -ez;
                 if (reverse != null)
                 {
                     var (br, cr) = reverse.At(d - y);
-                    rx = br; rz = xi / (reverse.Nc * reverse.Nc) * cr;
+                    // the reversed stack's frame is turned about y (x and z both the other way round: an overall sign, held by the factor)
+                    rx = br; rz = ThinFilmFields.LongitudinalE(cr, xi, reverse.Nc);
                 }
                 double u2 = ux.Real * ux.Real + ux.Imaginary * ux.Imaginary + uz.Real * uz.Real + uz.Imaginary * uz.Imaginary;
                 var v = 2.0 / 3.0 * u2 * (rx * ex + rz * ez) + 1.0 / 3.0 * (ux * ex + uz * ez) * (rx * Complex.Conjugate(ux) + rz * Complex.Conjugate(uz));

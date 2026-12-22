@@ -408,11 +408,11 @@ namespace UltrafastEngine.Physics
             };
         }
 
-        /// <summary>(E_x, E_y, E_z) of one layer solution at height y: s: (0, B, 0); p: s0 (B, 0, xi C / N^2).</summary>
+        /// <summary>(E_x, E_y, E_z) of one layer solution at height y: s: (0, B, 0); p: s0 (B, 0, E_z), E_z from <see cref="ThinFilmFields.LongitudinalE"/>.</summary>
         private static Complex[] Field(LayerField f, double y, double s0, double xi, bool p)
         {
             var (b, c) = f.At(y);
-            return p ? new[] { s0 * b, Complex.Zero, s0 * xi / (f.Nc * f.Nc) * c } : new[] { Complex.Zero, s0 * b, Complex.Zero };
+            return p ? new[] { s0 * b, Complex.Zero, s0 * ThinFilmFields.LongitudinalE(c, xi, f.Nc) } : new[] { Complex.Zero, s0 * b, Complex.Zero };
         }
     }
 

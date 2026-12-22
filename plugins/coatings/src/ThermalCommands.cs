@@ -4,7 +4,7 @@
 //   coatings.thermal  {stack, wavelengthM, aoiDeg = 0, pol = "s" | "p", beamRadiusM, averagePowerW | (pulseEnergyJ, repRateHz), extraAbsorbedPowerW = 0,
 //                      substrateConductivityWPerMK, substrateThermalExpansionPerK, substratePoissonRatio, substrateThicknessM, substrateRadiusM,
 //                      dnDTPerK, filmConductivityWPerMK, heatCapacityJPerM3K (numbers or objects by layer)} ->
-//                     absorbed power per layer, temperature rises, the change of R, phase and group delay at dT0, the thermal lens of dn/dT and the
+//                     absorbed power per layer, temperature rises, the change of R, phase and group delay with each layer at dT0 + its film rise, the thermal lens of dn/dT and the
 //                     radius of the thermoelastic bulge. Values not given come from the material catalogue and are listed in "materialValues".
 using System;
 using System.Collections.Generic;
@@ -56,12 +56,15 @@ namespace UltrafastEngine.Plugins.Coatings
             double pulseFluence = rep > 0 ? 2 * (average / rep) / (Math.PI * wb * wb) : double.NaN;
 
             var layers = new JsonArray();
-            var dn = new double[fs.Layers.Count];
+            var filmRise = data.FilmRiseK(fs, absorb.Select(x => average * x).ToArray(), extra, wb);
+            var dn = new double[fs.Layers.Count]; var dnCurvature = new double[dn.Length];
             for (int l = 0; l < dn.Length; l++)
             {
                 double dndt = data.DnDTPerK[l];
-                dn[l] = double.IsNaN(dndt) ? 0 : dndt * dT0;
-                var o = new JsonObject().Set("name", fs.LayerNames[l]).Set("thicknessM", fs.Layers[l].ThicknessM).Set("absorbedFraction", absorb[l]).Set("absorbedPowerW", average * absorb[l]);
+                dn[l] = double.IsNaN(dndt) ? 0 : dndt * (dT0 + filmRise[l]);
+                // near the axis the substrate rise falls as 1 - r^2 / w^2 and the film rise as 1 - 2 r^2 / w^2
+                dnCurvature[l] = double.IsNaN(dndt) ? 0 : dndt * (dT0 + 2 * filmRise[l]);
+                var o = new JsonObject().Set("name", fs.LayerNames[l]).Set("thicknessM", fs.Layers[l].ThicknessM).Set("absorbedFraction", absorb[l]).Set("absorbedPowerW", average * absorb[l]).Set("temperatureRiseK", dT0 + filmRise[l]);
                 if (!double.IsNaN(dndt)) o.Set("dnDTPerK", dndt);
                 // the rise of one pulse, on the beam axis, before any diffusion
                 if (rep > 0 && data.HeatCapacityJPerM3K[l] > 0 && fs.Layers[l].ThicknessM > 0)
@@ -89,7 +92,7 @@ namespace UltrafastEngine.Plugins.Coatings
             if (dn.Any(x => x != 0))
             {
                 var weights = CoatingNonlinearity.Weights(fs.Incident, fs.Substrate, fs.Layers, new double[dn.Length], theta, p, w0, new[] { w0 }, null, 1);
-                double phi0 = w0 / C * dn.Select((x, l) => x * weights.LayerPathM[l]).Sum();
+                double phi0 = w0 / C * dnCurvature.Select((x, l) => x * weights.LayerPathM[l]).Sum();
                 if (phi0 != 0) res.Set("thermalLensFocalLengthM", fs.Incident.IndexAt(w0) * w0 / C * wb * wb / (2 * phi0));
             }
             if (data.HasBulgeData && data.SubstrateExpansionPerK != 0 && absorbed > 0)

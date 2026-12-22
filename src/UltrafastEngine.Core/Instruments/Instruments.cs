@@ -149,7 +149,9 @@ namespace UltrafastEngine.Instruments
         public static readonly double C = PhysicalConstants.SpeedOfLightMPerS;
 
         /// <summary>A smaller grid holding the pulse: cropped to its temporal support (with padding) and with a time
-        /// step resolving its spectral support. The field is interpolated (complex, linear) onto the new grid.</summary>
+        /// step resolving its spectral support. The field is interpolated (complex, linear) onto the new grid. The new grid is centred on the
+        /// carrier: on a grid whose centre was moved off it, the envelope is referred back to the carrier first (interpolating an envelope that
+        /// turns with the distance between the two loses amplitude).</summary>
         public static PulseField Compact(PulseField p, int maxN, out string note, double padFactor = 1.6)
         {
             note = null;
@@ -161,6 +163,9 @@ namespace UltrafastEngine.Instruments
             double t0 = 0.5 * (g.Time[tl] + g.Time[th]);
             double span = Math.Max((g.Time[th] - g.Time[tl]) * padFactor, 32 * g.DTime);
             double dwSpan = (sh - sl + 1) * g.DOmega;
+            double wc = g.CarrierOmega, shift = wc - g.OmegaCenter;
+            // a moved centre: the step must also hold the light furthest from the carrier (a second band)
+            if (g.CarrierShifted) dwSpan = Math.Max(dwSpan, Math.Max(Math.Abs(g.OmegaAbsolute[sl] - wc), Math.Abs(g.OmegaAbsolute[sh] - wc)) / 0.8);
             double dt = Math.Min(g.DTime * Math.Max(1, Math.Floor(2 * Math.PI / (1.6 * dwSpan) / g.DTime)), 2 * Math.PI / (1.6 * dwSpan));
             dt = Math.Max(dt, g.DTime);
             double fw = PulseMetrics.Fwhm(g.Time, pt);
@@ -168,8 +173,10 @@ namespace UltrafastEngine.Instruments
             else if (!double.IsNaN(fw)) dt = g.DTime;
             int n = GridPow2(span / dt);
             if (n > maxN) { n = maxN; dt = span / n; note = "trace grid limited to " + maxN + " points: pulse too long/broad to resolve fully"; }
-            var ng = FrequencyGrid.Create(n, dt, g.OmegaCenter).WithShiftOf(g);
+            var ng = FrequencyGrid.Create(n, dt, wc);
             var ax = p.TemporalAx(); var ay = p.TemporalAy();
+            if (shift != 0)
+                for (int i = 0; i < g.N; i++) { var turn = Complex.FromPolarCoordinates(1, shift * g.Time[i]); ax[i] *= turn; ay[i] *= turn; }
             // spectral centroid offset -> keep carrier
             var nx = new Complex[n]; var ny = new Complex[n];
             for (int i = 0; i < n; i++)
