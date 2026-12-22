@@ -396,7 +396,7 @@ namespace UltrafastEngine.Plugins.Coatings
         /// wave, Level 1) on the envelope <paramref name="a"/> before r(omega), as a core mirror runs it (core CoatingNonlinearSegment.RunTimeVarying): the
         /// change present at the centre of the window (t = 0, t_lab = <see cref="ArrivalS"/>) exactly, through the transfer matrix of the stack of that
         /// moment (core <see cref="CoatingLayerModulation.StaticChange"/>); the change from there as d eps_j(t) = (N_j + Delta N_j)^2 - N_j^2 with the complex
-        /// index N_j of that stack in the first-order reflection formula (core <see cref="CoatingLayerModulation.Run"/>). <paramref name="a"/> itself when no
+        /// index N_j of that stack in the first-order reflection formula (core <see cref="CoatingLayerModulation.Run(CoatingDepthFields, Complex[], double[], double, Complex[][], Complex[])"/>). <paramref name="a"/> itself when no
         /// layer changes in time.
         /// </summary>
         public Complex[] LayerModulation(Complex[] a, bool instantaneous, NonlinearOutput o)

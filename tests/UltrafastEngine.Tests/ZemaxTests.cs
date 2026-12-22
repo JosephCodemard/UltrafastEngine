@@ -420,7 +420,7 @@ namespace UltrafastEngine.Tests
             var (s, cfg) = SlabCrystal("[ { 'matchMaterial': 'F_SILICA', 'crystal': 'BBO', 'interaction': { 'process': 'shg', 'type': 'I' }, 'orientation': { 'axis': [0, 0, 1] } } ]");
             Assert.True(s.Frames != null && s.Frames[2] != null && s.Frames[2].Length == 12, "the sampler keeps the local-to-global matrix of every surface");
             // the crystal frame of surface 2 is the global frame rotated by beta about y: z_c = (sin b, 0, cos b), x_c = (cos b, 0, -sin b)
-            double beta = 25 * Math.PI / 180, th = 10 * Math.PI / 180, j = 5;
+            double beta = 25 * Math.PI / 180, th = 10 * Math.PI / 180;
             s.Frames[2] = new[] { Math.Cos(beta), 0, Math.Sin(beta), 0, 1, 0, -Math.Sin(beta), 0, Math.Cos(beta), 0, 0, 0 };
             double lam = s.WavelengthsUm[s.NearestSample(s.CarrierUm)], n = FakeOpticStudio.SilicaIndex(lam), delta = th - Math.Asin(Math.Sin(th) / n);
             var notes = new System.Collections.Generic.List<string>();

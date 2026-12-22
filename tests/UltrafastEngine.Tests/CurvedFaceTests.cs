@@ -227,7 +227,6 @@ namespace UltrafastEngine.Tests
             var q = new Complex(0, Math.PI * w0b * w0b / Lam);
             // the beam inside: x magnified by a, y unchanged: an elliptical beam of area ~ a w^2; B uses the on-axis intensity 2P / (pi wx wy)
             var qx = a * a * q;   // diag(a, 1/a) on a waist: q' = a^2 q
-            double Beach(Complex qq) => AnalyticBInside(qq, n, L, peak);
             // the two axes: intensity ~ 1 / (wx wy); for the product of the two Gaussian factors the integral is not the sum of the two single-axis ones, so integrate numerically
             double zrx = (n * qx).Imaginary, zry = (n * q).Imaginary, zwx = -(n * qx).Real, zwy = -(n * q).Real;
             double sum = 0; int N = 20000;

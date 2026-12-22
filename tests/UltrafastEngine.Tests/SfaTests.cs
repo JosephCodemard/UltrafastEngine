@@ -210,7 +210,7 @@ namespace UltrafastEngine.Tests
         public void LunaGaussExample_PlateauAndCutoff()
         {
             double hw = SfaDipole.HarmonicEnergyEv(1, Lambda), w0 = 2 * Math.PI * 2.99792458e8 / Lambda;
-            double e0 = FieldOf(3e14), tau = 30e-15, t0 = Lambda / 2.99792458e8;
+            double e0 = FieldOf(3e14), tau = 30e-15;
             int n = (int)Math.Round(120e-15 / Dt);
             var e = new double[n];
             for (int i = 0; i < n; i++) { double t = (i - n / 2) * Dt; e[i] = e0 * Math.Exp(-2 * Math.Log(2) * t * t / (tau * tau)) * Math.Cos(w0 * t); }

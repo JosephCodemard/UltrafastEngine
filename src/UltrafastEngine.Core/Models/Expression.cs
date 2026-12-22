@@ -29,7 +29,7 @@ namespace UltrafastEngine.Models
     /// <see cref="UsedVariables"/> and <see cref="UsedSignals"/> say what the expression reads.
     ///
     /// <see cref="ToScalarProgram"/> compiles the tree into a <see cref="ScalarProgram"/>: a flat stack machine that evaluates one sample
-    /// without allocating (rate equations evaluated per sample inside a time loop), with the same arithmetic as <see cref="Evaluate"/>.
+    /// without allocating (rate equations evaluated per sample inside a time loop), with the same arithmetic as <see cref="Evaluate(IReadOnlyDictionary{string, double[]}, int)"/>.
     /// </summary>
     public sealed class CompiledExpression
     {
@@ -158,7 +158,7 @@ namespace UltrafastEngine.Models
         /// <summary>
         /// The expression as C source for a device kernel (double precision; the same in OpenCL C and CUDA), with every
         /// variable written as <paramref name="variableName"/>(name). Null when a part has no C form (a non-finite constant).
-        /// The arithmetic is the same as <see cref="Evaluate"/>; transcendental functions of the device library may differ
+        /// The arithmetic is the same as <see cref="Evaluate(IReadOnlyDictionary{string, double[]}, int)"/>; transcendental functions of the device library may differ
         /// from .NET's in the last bits. <paramref name="used"/> receives the variables the expression reads.
         /// </summary>
         public string ToC(Func<string, string> variableName, ISet<string> used = null)

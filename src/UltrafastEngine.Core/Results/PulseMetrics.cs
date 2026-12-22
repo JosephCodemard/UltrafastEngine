@@ -18,7 +18,7 @@ namespace UltrafastEngine.Results
         /// <summary>Fraction of the energy between the outermost half-maximum crossings (erf(sqrt(ln 2)) = 0.761 for a Gaussian, 1/sqrt 2 for sech^2).</summary>
         public double FwhmEnergyFraction = double.NaN;
         /// <summary>FWHM of the main lobe only: the contiguous region with power at least half the maximum that contains the global peak, between its
-        /// linearly interpolated half-maximum crossings (<see cref="PulseMetrics.MainLobe"/>). Equals <see cref="FwhmS"/> for a single pulse; smaller
+        /// linearly interpolated half-maximum crossings (<see cref="PulseMetrics.MainLobe(double[], double[])"/>). Equals <see cref="FwhmS"/> for a single pulse; smaller
         /// when a satellite or pedestal also crosses half maximum.</summary>
         public double MainLobeFwhmS = double.NaN;
         /// <summary>Fraction of the energy in the main lobe, bounded on each side by the first local minimum or the first 5 %-of-peak crossing

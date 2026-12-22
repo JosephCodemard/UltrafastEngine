@@ -463,6 +463,9 @@ namespace UltrafastEngine.Gain
             return groups.Where(x => x.Count > 0).Select(x => x.ToArray()).ToArray();
         }
 
+        /// <summary>Tests only: the number of SPM sub-steps of <see cref="Pass1D"/> (0: from the B-integral estimate, 0.05 rad per sub-step).</summary>
+        internal int SpmSubStepsOverride { get; set; }
+
         /// <summary>
         /// One pass of a 1-D pulse (spectra ax, ay on <paramref name="d"/>'s grid) through the crystal: per slice a
         /// half step of host dispersion, gain with time-ordered saturation (see <see cref="ArrivalGroups"/>),
@@ -470,9 +473,6 @@ namespace UltrafastEngine.Gain
         /// exponential mean of the power over the sub-step) and the other
         /// half step. N2 is depleted photon by photon (exact energy bookkeeping).
         /// </summary>
-        /// <summary>Tests only: the number of SPM sub-steps of <see cref="Pass1D"/> (0: from the B-integral estimate, 0.05 rad per sub-step).</summary>
-        internal int SpmSubStepsOverride { get; set; }
-
         public PassStats Pass1D(Complex[] ax, Complex[] ay, GridData d, double n2, int segments, bool reverse)
         {
             var g = d.Grid; int n = g.N; double dz = Dz, A = CellArea[0];

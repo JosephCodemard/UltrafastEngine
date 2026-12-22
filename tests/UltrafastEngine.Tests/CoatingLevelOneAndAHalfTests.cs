@@ -204,7 +204,7 @@ namespace UltrafastEngine.Tests
             double hbar = PlasmaResponse.RateConstants.HbarJS, U = 3 * hbar * wc, I0 = st.CarrierIntensityWM2, T = 300e-15;
             int M = 16 * pr.Grid.N; double t0 = pr.Grid.T[0], h = pr.Grid.Dt / 16;
             double Inc(double t) => I0 * Math.Exp(-4 * Math.Log(2) * t * t / (T * T));
-            double num = 0, len = 0, peakMean = 0;
+            double len = 0, peakMean = 0;
             var gx = new[] { -0.9061798459386640, -0.5384693101056831, 0.0, 0.5384693101056831, 0.9061798459386640 };
             var gw = new[] { 0.2369268850561891, 0.4786286704993665, 0.5688888888888889, 0.4786286704993665, 0.2369268850561891 };
             var meanCurve = new double[M + 1];

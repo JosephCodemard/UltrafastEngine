@@ -72,10 +72,10 @@ namespace UltrafastEngine.Tests
         private static JsonObject ExcitedStatePreset() =>
             O("preset", "excitedState", "label", "es", "params", O("order", 1, "betaK", 1e6, "tauRadS", 1e-12, "tauNonRadS", 2e-12, "sigmaEsaM2", 1e-22, "emissionWavelengthM", 900e-9));
 
-        [Test(Reference = "a state held at X0 (rate 0) with dn = a X0, and one decaying as X0 exp(-(t - ts)/tau) with dn = a X: the same dn(t) as a time-dependent layer rule (first-order reflection formula)", Tolerance = "1e-9 of the peak field")]
+        [Test(Reference = "a state held at X0 (rate 0) with dn = a X0, and one ramped as X0 + g (t - ts) with dn = a X: the same dn(t) as a layer rule (constant) and as an expression of the time (ramp)", Tolerance = "1e-9 of the peak field")]
         public void Population_EqualsTheSameDnWrittenAsALayerRule()
         {
-            double a = 1e-32, x0 = 1e26, tau = 2e-12, d = a * x0;
+            double a = 1e-32, x0 = 1e26, d = a * x0;
             var plain = Go(Mirror(), Run());
             double t0 = plain.Output.Grid.Time[0];
             var constPop = Go(Mirror(), Run(A(Rule("population", O("states", O("X", O("initialM3", x0)), "rates", O("X", "0*X"), "index", "a*X", "params", O("a", a))))));

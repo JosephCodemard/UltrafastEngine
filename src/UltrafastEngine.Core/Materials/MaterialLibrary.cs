@@ -218,8 +218,6 @@ namespace UltrafastEngine.Materials
             return m;
         }
 
-        /// <summary>Apply the properties present in <paramref name="o"/> onto <paramref name="m"/> (used both for
-        /// definitions and for material-targeted overrides).</summary>
         /// <summary>The plasma inputs of a solid that a material-level override can change (properties of target material:NAME).</summary>
         public static readonly string[] IonizationKeys = { "bandGapEv", "effectiveMass", "neutralDensityM3", "collisionTimeS", "recombinationTimeS" };
 
@@ -246,6 +244,8 @@ namespace UltrafastEngine.Materials
             }
         }
 
+        /// <summary>Apply the properties present in <paramref name="o"/> onto <paramref name="m"/> (used both for
+        /// definitions and for material-targeted overrides).</summary>
         public static void Apply(Material m, JsonObject o, ModelRegistry reg, ModelSource source, string origin)
         {
             if (o.Has("index"))

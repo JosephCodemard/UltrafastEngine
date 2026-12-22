@@ -156,7 +156,7 @@ namespace UltrafastEngine.Engine
             return tot > 0 ? outside / tot : 0;
         }
 
-        /// <summary>Energy fraction (of one beam) outside <paramref name="target"/>'s band that still counts as inside it: below any
+        /// <summary>Energy fraction (of one beam) outside <c>target</c>'s band that still counts as inside it: below any
         /// precision the engine reports (the energy ledger closes to 1e-12).</summary>
         internal const double SpanningLightTolerance = 1e-12;
 

@@ -74,7 +74,7 @@ namespace UltrafastEngine.Physics
         public PulseField Before;
     }
 
-    /// <summary>The result of <see cref="CoatingLayerModulation.Run"/>.</summary>
+    /// <summary>The result of <see cref="CoatingLayerModulation.Run(CoatingDepthFields, Complex[], double[], double, Complex[][], Complex[])"/>.</summary>
     public sealed class CoatingLayerModulationResult
     {
         /// <summary>The envelope after the term, before the stack's linear reflection (time domain); y: the second component (null for x only).</summary>

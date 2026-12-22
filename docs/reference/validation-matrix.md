@@ -959,7 +959,7 @@ Overrides: populations in coating layers (Level 1.5).
 | `Ledger_Closes_WithAnAbsorbingAndAGainPopulation` | energy conservation with one absorbing and one gain population in the same layer: the shares are signed (the gain one keeps its negative share), they add up to the net absorbed energy, and input - output = the booked losses | 1e-9 of the input energy (ledger); 1e-12 relative (shares) |
 | `Ledger_Closes_WithPopulationEntries` | energy conservation: input - output = the booked losses, with the population entries (absorbed = emitted + stored + heat) | 1e-9 of the input energy |
 | `OneThread_EqualsAllThreads` | identity: 1 thread = all threads | 0 |
-| `Population_EqualsTheSameDnWrittenAsALayerRule` | a state held at X0 (rate 0) with dn = a X0, and one decaying as X0 exp(-(t - ts)/tau) with dn = a X: the same dn(t) as a time-dependent layer rule (first-order reflection formula) | 1e-9 of the peak field |
+| `Population_EqualsTheSameDnWrittenAsALayerRule` | a state held at X0 (rate 0) with dn = a X0, and one ramped as X0 + g (t - ts) with dn = a X: the same dn(t) as a layer rule (constant) and as an expression of the time (ramp) | 1e-9 of the peak field |
 | `Preset_EqualsItsWrittenOutExpressions` | preset = written-out expressions (excitedState with emission, ESA and a non-radiative channel): the same reflected field and ledger | 1e-12 of the peak field |
 | `Refusals_NameTheFix` | refusals: Level 1 names Level 1.5; a plasma-coupled population without carriers names the carriers | exact |
 | `ZeroPopulation_IsTheStaticMirror_BitForBit` | identity: a population that never leaves zero (no source, X0 = 0) is the plain mirror bit for bit | 0 |
