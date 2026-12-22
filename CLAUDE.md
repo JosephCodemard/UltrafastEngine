@@ -38,7 +38,7 @@ folder-level `CLAUDE.md` files (loaded only when you work in that folder), in th
 dotnet build UltrafastEngine.sln -c Release                                  # everything (~1 min)
 dotnet build tests/UltrafastEngine.Tests -c Release -f net10.0               # just the tests + what they need
 dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll NerTests Measured   # filter: substring of Class.Method
-dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --slow              # all tests incl. slow (~5 min)
+dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --slow              # all tests incl. slow (long: run it in the background)
 python3 python/tools/build_engine.py        # after ANY C# or plugin-Python change, before Python tests (--plugins fitting: only those)
 ./setup.sh --cli --python --venv .venv --check   # first-time source build for a user (build/setup.py --help; docs/install.md)
 cd python && PYNLO_SRC=$PWD/third_party/pynlo/src ULTRAFAST_SLOW=1 python3 -m pytest -q tests   # (get pyNLO: python3 tools/get_pynlo.py)
