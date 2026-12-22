@@ -19,7 +19,8 @@
 // Main classes
 //   Monomial, FieldPolynomial      polynomials in (a_s, a_p, a_s*, a_p*) with complex coefficients.
 //   CoatingTensorExpansion         static Expand(law, U_s, U_p): d eps_ij of a polarisation law as monomials with 3x3 coefficients; Kerr.
-//   CoatingLaws                    what the layers do (n2 per layer).
+//   CoatingLaws                    what the layers do (n2, and optionally n4 and delayed Raman per layer: Physics/CoatingFilmLaws.cs).
+//   CoatingFilmTerm                a term of n4 or Raman; run as (D F[mu a] + mu F^-1[D' A]) / 2 with its adjoint term D', so the form stays Hermitian.
 //   JonesKerrTerm, JonesWeights        G_{a,m}(omega) per term; CoatingNonlinearity.JonesWeights(...) builds them (reflection or transmission).
 //   CoatingJonesKerrProblem        IPropagationProblem on the state [a_x | a_y] spectra (x = s unless xIsP); CPU only.
 // Docs: docs/plugins/coatings.md#two-polarisations-ner-with-a-coating.
@@ -131,6 +132,29 @@ namespace UltrafastEngine.Physics
     {
         /// <summary>n2 (m^2/W).</summary>
         public double[] N2;
+        /// <summary>n4 (m^4/W^2), or null.</summary>
+        public double[] N4;
+        /// <summary>The delayed share fR of n2 and its response h(t) per layer, or null.</summary>
+        public double[] RamanFraction;
+        public Models.IDelayedResponse[] Raman;
+    }
+
+    /// <summary>A term of the film laws beyond the instantaneous Kerr effect (n4, delayed Raman): the output component, the component of the envelope
+    /// the multiplier acts on and the multiplier's monomial (quadratic for Raman, quartic for n4).</summary>
+    public sealed class CoatingFilmTerm
+    {
+        public int Output, Input;
+        public Monomial M;
+        /// <summary>Index into <see cref="JonesWeights.Kernels"/> of the delayed kernel on the monomial, or -1 (instantaneous).</summary>
+        public int Kernel = -1;
+        public Complex[] Full;
+        public double[] G;
+        public Complex Carrier;
+        public double CarrierWeight;
+        /// <summary>exp(i psi) on the multiplier, psi the phase of the Hermitian part of G at the carrier.</summary>
+        public Complex Phase = Complex.One;
+        /// <summary>The adjoint term (output and input exchanged, the conjugate monomial).</summary>
+        public int Partner;
     }
 
     /// <summary>One term of the Jones weights: the output component (0 s, 1 p), the component of the envelope the multiplier acts on and the
@@ -163,6 +187,9 @@ namespace UltrafastEngine.Physics
         public double ReflectanceS, ReflectanceP;
         /// <summary>Frequencies without a finite weight (set to 0 there).</summary>
         public int Invalid;
+        /// <summary>Terms of n4 and delayed Raman (empty without them), and the delayed kernels they use (response, true for the anisotropic part h_b).</summary>
+        public List<CoatingFilmTerm> FilmTerms = new List<CoatingFilmTerm>();
+        public List<(Models.IDelayedResponse response, bool anisotropic)> Kernels = new List<(Models.IDelayedResponse, bool)>();
     }
 
     public static partial class CoatingNonlinearity
@@ -190,7 +217,9 @@ namespace UltrafastEngine.Physics
             double cos0 = Math.Cos(thetaRad), sin0 = Math.Sin(thetaRad), n0c = incident.IndexAt(omegaC);
             var scale = new[] { 1.0, cos0 };                          // tangential amplitude of a unit incident field, s and p
             var rev = new List<FilmLayer>(layers); rev.Reverse();
-            var sampled = n2.Select(v => v != 0).ToArray();
+            var n4 = laws.N4;
+            var fR = laws.RamanFraction;
+            var sampled = Enumerable.Range(0, nl).Select(l => n2[l] != 0 || (n4 != null && n4[l] != 0)).ToArray();
             double top = omegas.Length == 0 ? omegaC : Math.Max(omegaC, omegas.Max());
             var depths = CoatingDepthFields.Depths(incident, layers, thetaRad, omegaC, top, sampled, panelsPerHalfPeriod, out _);
             double xiOf(double w) => incident.IndexAt(w) * sin0;
@@ -199,6 +228,37 @@ namespace UltrafastEngine.Physics
             var sc = new[] { ThinFilmFields.Solve(incident, substrate, layers, omegaC, xiOf(omegaC), false),
                              ThinFilmFields.Solve(incident, substrate, layers, omegaC, xiOf(omegaC), true) };
             var drive = new Complex[depths.Count][][];
+            // n4 and delayed Raman: per depth the (term, tensor) contributions; terms are keyed by output, input, monomial and kernel
+            var kernels = new List<(Models.IDelayedResponse response, bool anisotropic)>();
+            var keys = new List<(int o, int b, Monomial m, int k)>();
+            var keyIndex = new Dictionary<(int, int, Monomial, int), int>();
+            var film = new List<(int term, Complex[] t)>[depths.Count];
+            int Kernel(Models.IDelayedResponse r, bool aniso)
+            {
+                int i = kernels.FindIndex(x => ReferenceEquals(x.response, r) && x.anisotropic == aniso);
+                if (i < 0) { i = kernels.Count; kernels.Add((r, aniso)); }
+                return i;
+            }
+            void AddFilm(int j, PolarisationLaw law, Complex[] us, Complex[] up, double coefficient, int kernel)
+            {
+                foreach (var (m, tensor) in CoatingTensorExpansion.Expand(law, us, up))
+                    for (int o = 0; o < 2; o++)
+                        for (int b = 0; b < 2; b++)
+                        {
+                            // E_rev of output o and U_b have components only in y (s) or x, z (p)
+                            var scaled = new Complex[9]; bool any = false;
+                            foreach (int r in o == 0 ? new[] { 1 } : new[] { 0, 2 })
+                                foreach (int c in b == 0 ? new[] { 1 } : new[] { 0, 2 })
+                                {
+                                    scaled[3 * r + c] = coefficient * tensor[3 * r + c];
+                                    any |= scaled[3 * r + c] != Complex.Zero;
+                                }
+                            if (!any) continue;
+                            var key = (o, b, m, kernel);
+                            if (!keyIndex.TryGetValue(key, out int t)) { keyIndex[key] = t = keys.Count; keys.Add(key); }
+                            (film[j] ?? (film[j] = new List<(int, Complex[])>())).Add((t, scaled));
+                        }
+            }
             for (int j = 0; j < depths.Count; j++)
             {
                 var (l, y, _, _) = depths[j];
@@ -217,12 +277,21 @@ namespace UltrafastEngine.Physics
                         }
                     }
                 drive[j] = t;
+                if (n4 != null && n4[l] != 0) AddFilm(j, CoatingFilmLaws.KerrSaturation, us, up, n4[l] * sc[0].Layers[l].N / n0c, -1);
+                if (fR != null && fR[l] != 0 && n2[l] != 0)
+                {
+                    var response = laws.Raman[l];
+                    AddFilm(j, CoatingFilmLaws.RamanIsotropic, us, up, n2[l] * fR[l], Kernel(response, false));
+                    if (response is Models.IVectorDelayedResponse v && v.AnisotropicFraction > 0)
+                        AddFilm(j, CoatingFilmLaws.RamanAnisotropic, us, up, n2[l] * fR[l], Kernel(response, true));
+                }
             }
+            int nTerms = 6 + keys.Count;
 
             int invalid = 0;
-            var full6 = new Complex[6][];
-            for (int i = 0; i < 6; i++) full6[i] = new Complex[omegas.Length];
-            var carrier = new Complex[6];
+            var full6 = new Complex[nTerms][];
+            for (int i = 0; i < nTerms; i++) full6[i] = new Complex[omegas.Length];
+            var carrier = new Complex[nTerms];
 
             void Evaluate(double w, Complex[] g)
             {
@@ -258,7 +327,9 @@ namespace UltrafastEngine.Physics
                         else urev[p] = Field(sr[p].Layers[nl - 1 - l], f.ThicknessM - y, 1.0, xi, p == 1);
                     }
                     var fl = sf[0].Layers[l];
-                    var pref = wq * n2[l] * sc[0].Layers[l].N * fl.Nc;
+                    var weight = wq * sc[0].Layers[l].N * fl.Nc;
+                    // the instantaneous share of n2
+                    var pref = weight * n2[l] * (fR == null ? 1.0 : 1.0 - fR[l]);
                     for (int i = 0; i < 6; i++)
                     {
                         var a = urev[JonesTable[i].output];
@@ -272,8 +343,18 @@ namespace UltrafastEngine.Physics
                         }
                         g[i] += pref * sum;
                     }
+                    if (film[j] == null) continue;
+                    foreach (var (term, tb) in film[j])
+                    {
+                        var key = keys[term];
+                        var a = urev[key.o]; var v = u[key.b];
+                        Complex sum = 0;
+                        for (int r = 0; r < 3; r++) sum += a[r] * (tb[3 * r] * v[0] + tb[3 * r + 1] * v[1] + tb[3 * r + 2] * v[2]);
+                        g[6 + term] += weight * sum;
+                    }
                 }
                 for (int i = 0; i < 6; i++) g[i] *= factor[JonesTable[i].output];
+                for (int i = 6; i < nTerms; i++) g[i] *= factor[keys[i - 6].o];
             }
 
             Evaluate(omegaC, carrier);
@@ -281,13 +362,13 @@ namespace UltrafastEngine.Physics
             {
                 double w = omegas[k];
                 if (!(w > 0)) return;
-                var g = new Complex[6];
+                var g = new Complex[nTerms];
                 bool ok = true;
                 try { Evaluate(w, g); }
                 catch (ArithmeticException) { ok = false; }
                 if (ok) foreach (var z in g) if (double.IsNaN(z.Real) || double.IsNaN(z.Imaginary) || double.IsInfinity(z.Real) || double.IsInfinity(z.Imaginary)) ok = false;
                 if (!ok) { System.Threading.Interlocked.Increment(ref invalid); return; }
-                for (int i = 0; i < 6; i++) full6[i][k] = g[i];
+                for (int i = 0; i < nTerms; i++) full6[i][k] = g[i];
             });
 
             // the coherent coupling carries the phase of the Hermitian part of G at the carrier (the retardance r_p / r_s for |r| = 1)
@@ -306,9 +387,24 @@ namespace UltrafastEngine.Physics
             double non = 0;
             foreach (int i in new[] { 2, 4 })
                 if (carrier[i] != Complex.Zero) non = Math.Max(non, Complex.Abs(carrier[i] - Complex.Conjugate(carrier[i + 1])) / Complex.Abs(carrier[i]));
+            var extra = new List<CoatingFilmTerm>(keys.Count);
+            for (int i = 0; i < keys.Count; i++)
+            {
+                var key = keys[i];
+                if (!keyIndex.TryGetValue((key.b, key.o, key.m.Conjugate(), key.k), out int partner))
+                    throw new InvalidOperationException("film law term " + key.m + " has no adjoint term");
+                var c = carrier[6 + i];
+                var avg = (c + Complex.Conjugate(carrier[6 + partner])) / 2;
+                var ph = partner == i || avg == Complex.Zero ? Complex.One : avg / Complex.Abs(avg);
+                extra.Add(new CoatingFilmTerm
+                {
+                    Output = key.o, Input = key.b, M = key.m, Kernel = key.k, Full = full6[6 + i], Phase = ph, Partner = partner, Carrier = c,
+                    G = full6[6 + i].Select(z => (z * Complex.Conjugate(ph)).Real).ToArray(), CarrierWeight = (c * Complex.Conjugate(ph)).Real
+                });
+            }
             return new JonesWeights
             {
-                Terms = terms, CoherentPhase = phase, NonHermitian = non, ReflectanceS = sc[0].Reflectance, ReflectanceP = sc[1].Reflectance, Invalid = invalid
+                FilmTerms = extra, Kernels = kernels, Terms = terms, CoherentPhase = phase, NonHermitian = non, ReflectanceS = sc[0].Reflectance, ReflectanceP = sc[1].Reflectance, Invalid = invalid
             };
         }
 
@@ -330,6 +426,10 @@ namespace UltrafastEngine.Physics
         private readonly double _area, _k0;
         private readonly double[] _factor;
         private readonly int _sOff, _pOff;
+        private readonly double _carrierSign;
+        private readonly List<CoatingFilmTerm> _film;
+        private readonly double[][] _filmW;
+        private readonly Complex[][] _kernel;
 
         public int Length => 2 * _g.N;
         public double LengthM { get; }
@@ -339,6 +439,7 @@ namespace UltrafastEngine.Physics
         /// <param name="sign">-1: the same segment with -n2 (backward propagation).</param>
         public CoatingJonesKerrProblem(FrequencyGrid grid, JonesWeights weights, double areaM2, double lengthM, bool selfSteepening, double sign, bool xIsP)
         {
+            _carrierSign = sign;
             _g = grid; _area = areaM2; LengthM = lengthM; _phase = weights.CoherentPhase;
             _k0 = grid.ReportOmega / PhysicalConstants.SpeedOfLightMPerS;
             _w = weights.Terms.Select(t => t.G.Select(v => sign * v).ToArray()).ToArray();
@@ -352,6 +453,41 @@ namespace UltrafastEngine.Physics
                 double w = grid.OmegaAbsolute[i];
                 _factor[i] = w <= 0 ? 0 : _k0 / (areaM2 * lengthM) * (selfSteepening ? w / grid.ReportOmega : 1.0);
             }
+            _film = weights.FilmTerms;
+            _filmW = _film.Select(t => t.G.Select(v => sign * v).ToArray()).ToArray();
+            _kernel = new Complex[weights.Kernels.Count][];
+            var split = new Dictionary<Models.IDelayedResponse, (Complex[] total, Complex[] aniso)>();
+            for (int k = 0; k < _kernel.Length; k++)
+            {
+                var (r, anisotropic) = weights.Kernels[k];
+                if (!split.TryGetValue(r, out var h)) split[r] = h = EnvelopeProblem.RamanKernels(r, grid, true);
+                _kernel[k] = anisotropic ? h.aniso : h.aniso == null ? h.total : h.total.Zip(h.aniso, (a, b) => a - b).ToArray();
+            }
+        }
+
+        /// <summary>a_s^S a_p^P (a_s*)^.. (a_p*)^.. / A^(degree / 2 - 1), convolved with the term's delayed kernel.</summary>
+        private Complex[] Multiplier(Complex[][] a, Monomial m, int kernel)
+        {
+            int n = _g.N;
+            double scale = Math.Pow(_area, -((m.S + m.P + m.SConj + m.PConj) / 2 - 1));
+            var r = new Complex[n];
+            for (int i = 0; i < n; i++)
+            {
+                Complex v = scale, s = a[0][i], p = a[1][i];
+                for (int j = 0; j < m.S; j++) v *= s;
+                for (int j = 0; j < m.P; j++) v *= p;
+                for (int j = 0; j < m.SConj; j++) v *= Complex.Conjugate(s);
+                for (int j = 0; j < m.PConj; j++) v *= Complex.Conjugate(p);
+                r[i] = v;
+            }
+            if (kernel < 0) return r;
+            var re = new double[n]; var im = new double[n];
+            bool complex = false;
+            for (int i = 0; i < n; i++) { re[i] = r[i].Real; im[i] = r[i].Imaginary; complex |= im[i] != 0; }
+            re = Convolution.CircularConvolveWithKernelFreq(re, _kernel[kernel], _g.DTime);
+            if (complex) im = Convolution.CircularConvolveWithKernelFreq(im, _kernel[kernel], _g.DTime);
+            for (int i = 0; i < n; i++) r[i] = new Complex(re[i], complex ? im[i] : 0);
+            return r;
         }
 
         public double Nonlinear(Complex[] state, double z, Complex[] rate)
@@ -402,6 +538,28 @@ namespace UltrafastEngine.Physics
                 }
                 SpectralTransform.TimeToFreqInPlace(x);
                 for (int i = 0; i < n; i++) sum[o][i] += _w[t][i] * x[i];
+            }
+            if (_film.Count > 0)
+            {
+                var made = new Dictionary<(Monomial, int), Complex[]>();
+                for (int t = 0; t < _film.Count; t++)
+                {
+                    var term = _film[t];
+                    if (!made.TryGetValue((term.M, term.Kernel), out var m)) made[(term.M, term.Kernel)] = m = Multiplier(a, term.M, term.Kernel);
+                    int o = term.Output, b = term.Input;
+                    var wb = _filmW[term.Partner];
+                    for (int i = 0; i < n; i++)
+                    {
+                        var factor = term.Phase * m[i];
+                        x[i] = factor * a[b][i];
+                        peakT[i] += _carrierSign * term.CarrierWeight * (Complex.Conjugate(a[o][i]) * x[i]).Real;
+                        y[i] = wb[i] * spec[b][i];
+                    }
+                    SpectralTransform.FreqToTimeInPlace(y);
+                    for (int i = 0; i < n; i++) acc[o][i] += term.Phase * m[i] * y[i];
+                    SpectralTransform.TimeToFreqInPlace(x);
+                    for (int i = 0; i < n; i++) sum[o][i] += _filmW[t][i] * x[i];
+                }
             }
             SpectralTransform.TimeToFreqInPlace(acc[0]); SpectralTransform.TimeToFreqInPlace(acc[1]);
             for (int i = 0; i < n; i++)

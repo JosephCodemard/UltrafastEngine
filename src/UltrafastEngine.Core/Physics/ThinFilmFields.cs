@@ -724,10 +724,12 @@ namespace UltrafastEngine.Physics
         /// stack fields; the carriers see the sum of the two intensities), or null. <paramref name="higherOrder"/> false: first order only (tests).
         /// <paramref name="fieldsY"/>: the fields of the second component when they differ from <paramref name="f"/>'s (oblique incidence with s and p light:
         /// <paramref name="f"/> and <paramref name="spectrum"/> one polarisation, these and <paramref name="spectrumY"/> the other, on the same sample depths).
-        /// U_s is perpendicular to U_p, so the two intensities add at every depth and each component is read out with its own fields only.</summary>
+        /// U_s is perpendicular to U_p, so the two intensities add at every depth and each component is read out with its own fields only.
+        /// <paramref name="multiphoton"/>: (beta_K, K) of a layer's standalone K-photon absorption (beta 0: none), a loss current alpha E with
+        /// alpha = beta I^(K-1) and the flat weight of the ionisation loss.</summary>
         public static CoatingCarrierResult Run(CoatingDepthFields f, Complex[] spectrum, double[] omegaAbs, double[] time, double areaM2,
             Func<int, PlasmaResponse> plasmaForLayer, bool frequencyResolved, int order, Complex[] spectrumY = null, bool higherOrder = true,
-            double[] tLab = null, double[] layerStartM = null, string elementId = null, CoatingDepthFields fieldsY = null)
+            double[] tLab = null, double[] layerStartM = null, string elementId = null, CoatingDepthFields fieldsY = null, Func<int, (double beta, int order)> multiphoton = null)
         {
             var sw = System.Diagnostics.Stopwatch.StartNew();
             int N = spectrum.Length, ns = f.Samples, k0 = f.BandFirst, nband = f.BandCount; double wc = f.OmegaC, c = PhysicalConstants.SpeedOfLightMPerS, k0c = wc / c;
@@ -788,6 +790,7 @@ namespace UltrafastEngine.Physics
                 {
                     double n = f.LayerIndex[j], ratio = n / f.N0, W = f.WeightM[j];
                     var plasma = plasmas[f.Layer[j]]; var spD = spDBy[plasma.CollisionTimeS];
+                    var (beta, photons) = multiphoton?.Invoke(f.Layer[j]) ?? (0.0, 2);
                     var ex = Field(f.Ex[j], k0, spectrum, bx);
                     var ez = f.IsP ? Field(f.Ez[j], k0, spectrum, bz) : null;
                     var yx = ay != null ? Field(fy.Ex[j], fy.BandFirst, spectrumY, byx) : null;
@@ -824,6 +827,7 @@ namespace UltrafastEngine.Physics
                         eD[t] = 2 * n * new Complex(d.Re, d.Im);
                         eI[t] = I[t] > 0 && plasma.Absorption ? 2 * n * Complex.ImaginaryOne * loss[t] / I[t] / (2 * k0c) : Complex.Zero;
                         if (ph != null) foreach (var h in ph) eI[t] += 2 * n * new Complex(h.Dn[t], h.Dk[t]);   // coupled populations act at the carrier, like the ionisation loss
+                        if (beta > 0 && I[t] > 0) eI[t] += 2 * n * Complex.ImaginaryOne * beta * Math.Pow(I[t], photons - 1) / (2 * k0c);   // standalone K-photon absorption: alpha = beta I^(K-1)
                         lz[t] += zc * (eD[t] + eI[t]);
                         if (lzy != null) lzy[t] += zcy * (eD[t] + eI[t]);
                         lrho[t] += W * rho[t]; if (rho[t] > lpk) lpk = rho[t];

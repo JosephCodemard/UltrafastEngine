@@ -79,7 +79,14 @@ namespace UltrafastEngine.Engine
             var n2 = CoatingNonlinearSegment.LayerN2(fs, n2Spec, out var unset);
             var carriers = o.GetObject("carriers");
             if (o.Has("carriers") && carriers == null) throw new JsonException(where + ".carriers must be an object {material, order, sigmaK, ...}.");
-            if (n2.All(v => v == 0) && carriers == null && !tvLayers && !hasPops)
+            var raman = o.GetObject("raman");
+            if (o.Has("raman") && raman == null) throw new JsonException(where + ".raman must be an object by layer or material name, each a delayed-response model {kind, fraction}.");
+            var mpaSpec = o.GetObject("multiphotonAbsorption");
+            if (o.Has("multiphotonAbsorption") && mpaSpec == null) throw new JsonException(where + ".multiphotonAbsorption must be an object {material, order, betaK}.");
+            var n4Spec = o.Has("n4M4PerW2") ? o["n4M4PerW2"] : null;
+            var n4 = n4Spec == null ? null : CoatingFilmLaws.LayerValues(fs, n4Spec, where + ".n4M4PerW2");
+            bool noN4 = n4 == null || n4.All(v => v == 0);
+            if (n2.All(v => v == 0) && noN4 && carriers == null && mpaSpec == null && !tvLayers && !hasPops)
             {
                 // a "nonlinear" that does nothing is most likely a missing n2: say so as a warning, naming the layers whose catalogue n2 is 0
                 string msg = "Element '" + e.Id + "' " + keyNl + ": n2 is 0 in every layer and there are no carriers, so the " + what + " is linear"
@@ -152,10 +159,12 @@ namespace UltrafastEngine.Engine
             {
                 Populations = pops, CoupledPopulations = coupledPops,
                 Stack = () => fs, N2 = n2Spec, Carriers = carriers, SelfSteepening = o.GetBool("selfSteepening", true), AoiDeg = aoiRad * 180 / Math.PI, IsP = p,
-                Key = key, Perturbation = perturbation + perturbationExtra, Area = Area, Transmission = transmission, TimeOnly = timeOnly || (hasPops && n2.All(v => v == 0) && carriers == null),
+                Key = key, Perturbation = perturbation + perturbationExtra, Area = Area, Transmission = transmission, TimeOnly = timeOnly || (hasPops && n2.All(v => v == 0) && noN4 && carriers == null && mpaSpec == null),
+                N4 = n4Spec, Raman = raman, MultiphotonAbsorption = mpaSpec,
+                DelayedModel = x => c.Reg.Create<IDelayedResponse>("delayedResponse", ModelSpec.FromJson(x, ModelSource.SystemData, where + ".raman")),
                 SinglePolarisationAdvice = transmission ? "a polariser before the element, or a pulse that is s or p polarised at this face" : "a polariser before the mirror, or a pulse that is s or p polarised at this surface",
             };
-            var seg = new CoatingFaceSegment { ElementId = e.Id, S = Make(false), P = Make(true), Basis = basis, CompileKey = (object)c.Run ?? c.Sys, HasCarriers = carriers != null, KeyPath = timeOnly ? keyPath : keyNl, Transmission = transmission };
+            var seg = new CoatingFaceSegment { ElementId = e.Id, S = Make(false), P = Make(true), Basis = basis, CompileKey = (object)c.Run ?? c.Sys, HasCarriers = carriers != null || mpaSpec != null, KeyPath = timeOnly ? keyPath : keyNl, Transmission = transmission };
             // compile-time checks of what the run would refuse
             if (carriers != null)
             {
@@ -165,8 +174,13 @@ namespace UltrafastEngine.Engine
                 string model = seg.S.CarrierModel(where);
                 if (model == "level1" && carriers.Has("collisionTimeS") && carriers["collisionTimeS"].Kind == JsonKind.Object)
                     throw new JsonException(where + ": carriers.collisionTimeS per layer or material (an object) needs carriers.model \"level1.5\"; Level 1 has one collision time: give a number");
-                if (!carriers.Has("sigmaK")) throw new JsonException(where + ".carriers: needs \"sigmaK\" (K-photon cross-section per neutral, (m^2/W)^K / s)");
+                seg.S.CheckRate(where);
+                if (!carriers.Has("sigmaK") && !string.Equals(carriers.GetString("rate", null), "keldysh", StringComparison.OrdinalIgnoreCase))
+                    throw new JsonException(where + ".carriers: needs \"sigmaK\" (K-photon cross-section per neutral, (m^2/W)^K / s)");
             }
+            // the film laws parse at compile time (layer names, orders, fractions)
+            if (raman != null || n4Spec != null) seg.S.Laws(where);
+            if (mpaSpec != null) { CoatingFilmLaws.Multiphoton(fs, mpaSpec, where + ".multiphotonAbsorption"); seg.S.CarrierModel(where); }
             double n2Leff = CoatingNonlinearSegment.N2LeffAtCarrier(fs, n2, aoiRad, false, c.Omega0, transmission);
             double n2LeffP = aoiRad != 0 ? CoatingNonlinearSegment.N2LeffAtCarrier(fs, n2, aoiRad, true, c.Omega0, transmission) : n2Leff;
             double aC = areaSource != null ? areaSpec : elementArea > 0 ? elementArea : fallbackArea;
@@ -272,13 +286,13 @@ namespace UltrafastEngine.Engine
             var r = new JsonObject();
             foreach (var kv in o)
             {
-                if (kv.Key == "n2M2PerW" && kv.Value.Kind == JsonKind.Object)
+                if ((kv.Key == "n2M2PerW" || kv.Key == "n4M4PerW2" || kv.Key == "raman") && kv.Value.Kind == JsonKind.Object)
                 {
                     var m = new JsonObject();
                     foreach (var k in kv.Value.AsObject()) m.Set(IsIndex(k.Key, out int i) ? (count - 1 - i).ToString(CultureInfo.InvariantCulture) : k.Key, k.Value);
                     r.Set(kv.Key, m);
                 }
-                else if (kv.Key == "carriers" && kv.Value.Kind == JsonKind.Object)
+                else if ((kv.Key == "carriers" || kv.Key == "multiphotonAbsorption") && kv.Value.Kind == JsonKind.Object)
                 {
                     var m = new JsonObject();
                     foreach (var k in kv.Value.AsObject()) m.Set(k.Key, k.Key == "material" ? Sel(k.Value) : k.Value);

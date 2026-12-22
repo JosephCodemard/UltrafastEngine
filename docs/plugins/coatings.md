@@ -719,6 +719,43 @@ isotropic-Kerr result B_lin sin(2 chi) / 3 is 0.3195 rad (agreement 1e-4). The r
 state to 1e-9, and at 1.5 times the power its spectrum equals that of linear light to 1e-6. The r of the stack is a common factor of both components at 0
 degrees and does not turn the ellipse. Tests: `CoatingTwoPolarisationTests`.
 
+### Film laws
+
+Four further laws of the nonlinear coating, for the mirror's `coating.nonlinear`, a face coating and the fitting plugin's `coating` operator. All are off
+unless you give them. They act in Level 1 and Level 1.5 only (Levels 2 and 3 do not read them), on the CPU. No film values are built in: give your own.
+
+```jsonc
+"nonlinear": {
+  "n2M2PerW": { "Ta2O5": 7e-19 },
+  "n4M4PerW2": { "Ta2O5": -1e-33 },                                        // dn = n2 I + n4 I^2
+  "raman": { "Ta2O5": { "kind": "silica", "fraction": 0.18 } },            // the delayed share of n2
+  "multiphotonAbsorption": { "material": "Ta2O5", "order": 2, "betaK": 1e-11 }
+}
+```
+
+`n4M4PerW2` is a number for every layer or an object by layer name, material name or layer index. `raman` is an object with the same names; each value is
+a `delayedResponse` model ([nonlinear reference](../reference/nonlinear.md)), and `fraction` defaults to the model kind's own.
+
+**Kerr saturation.** The film is taken as isotropic with Kleinman symmetry (assumed; no measurement of the tensor of a film is used). The envelope
+permittivity change is d eps_ij = (c5 / 10) [(4 |E|^4 + 2 |E.E|^2) d_ij + 4 |E|^2 E_i* E_j], with c5 set so that linear light has dn = n4 I^2 per unit
+of its own intensity. Circular light has 0.4 of that change.
+
+**Delayed Raman.** The share `fraction` of n2 follows the response function of the model, with the polarisation coefficients of the bulk vector Raman
+term; the rest stays instantaneous. A model with no anisotropic part keeps the isotropic coefficient only.
+
+With `n4M4PerW2` or `raman` the segment uses the [Jones weights](#two-polarisations-ner-with-a-coating) at every angle, also for one polarisation. Both need a
+`stack` (a `gammaTable` is an error). The reported n2 Leff and the estimate that sizes the grid from the B-integral do not include n4: with a large n4 check
+the time window and the band yourself.
+
+**Standalone K-photon absorption.** `multiphotonAbsorption` takes `material` (layer names, material names or indices), a whole `order` K >= 2 and `betaK`
+in m^(2K-3)/W^(K-1) (two-photon: m/W). The power absorbed per volume is betaK I^K at the local intensity; no carriers are made. `model` is `level1.5`
+(default, the time-resolved internal field) or `level1` (the carrier standing wave; the only one on a face) and must agree with `carriers.model`.
+
+**Keldysh rate.** `carriers.rate: "keldysh"` replaces the K-photon law sigmaK I^K by the Keldysh rate of a solid (Keldysh 1965), from the band gap
+(`bandGapEv`, default the plasma data or catalogue gap of the layer's material) and the reduced mass (`reducedMass`, default `effectiveMass`). The gap and
+where it came from are listed in the notes of the run. `sigmaK` is not needed; `order` is still required and sets only the reported Q. It needs
+`model: "level1.5"`, since Level 1 counts carriers with a power law.
+
 ### Validation levels 2 and 3
 
 Level 1 is first order in the index change and ignores the time the stack needs to respond. Two slower models check it. Both are JSON commands of this
@@ -993,6 +1030,7 @@ models; "Level 2" is the quasi-static transfer matrix and "Level 3" the 1-D FDTD
 | effect | modelled? | where and how |
 |---|---|---|
 | Instantaneous Kerr effect (n2) | yes | Levels 1, 2, 3; the weight of the standing wave, a spectral weight and self-steepening |
+| Kerr saturation (n4), delayed Raman, standalone K-photon absorption, Keldysh rate | yes, with your own values | Levels 1 and 1.5 ([Film laws](#film-laws)) |
 | Two polarisations at any angle of incidence (Kerr effect) | yes | Level 1 / 1.5: the vector Kerr term at 0 degrees, the Jones weights of the isotropic film tensor otherwise; Levels 2 and 3: one polarisation |
 | K-photon (multiphoton) ionisation, `order` K and `sigmaK` | yes | Levels 1, 1.5, 2, 3 (Level 2 and 3 without depletion) |
 | K-photon loss (the energy the ionisation takes from the field) | yes | all levels |
@@ -1011,10 +1049,8 @@ Not modelled (the table says what happens instead):
 |---|---|
 | Fluorescence and photoluminescence: absorption into an excited state, then emission over picoseconds to nanoseconds | not modelled; the carriers only decay with one recombination time, and the energy they take is booked as absorbed, not re-emitted |
 | Self-trapped excitons and defect-state trapping (relaxation of the carriers over 100 fs to ps into a state with its own absorption) | not modelled; one recombination rate stands in for it |
-| Keldysh photo-ionisation rate in films (the band gap sets the rate; tunnelling regime) | the K-photon law with a user `sigmaK` (the core's Keldysh rate exists for bulk elements) |
-| Two-photon absorption of a layer without carriers (a standalone absorption) | give it as a K = 2 carrier law |
-| Delayed (Raman / orientational) Kerr response of a film | not modelled; the film's Kerr effect is instantaneous |
-| Saturation of the Kerr effect (n4, n6) and higher-order Kerr terms | not modelled |
+| n6 and higher-order Kerr terms | not modelled |
+| Delayed Raman, n4, standalone K-photon absorption and the Keldysh rate in Levels 2 and 3 | Levels 1 and 1.5 only ([Film laws](#film-laws)) |
 | Chi2 of a film or of an interface (second-harmonic generation, a Pockels effect) | not modelled |
 | Heating and thermal effects (absorbed power, heat diffusion, dn/dT, thermal lens, damage) | not modelled; the calculators rank layers by a band-gap law for the damage threshold only |
 | Electrons and holes with separate densities, hot-electron temperature, carrier diffusion | not modelled; one density per layer, no transport |

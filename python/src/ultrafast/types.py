@@ -4447,12 +4447,36 @@ class CoatingLayer(TypedDict, total=False):
     """Free text."""
 
 
+class CoatingMultiphotonAbsorption(TypedDict, total=False):
+    """Standalone K-photon absorption of coating layers: the absorbed power per volume is betaK I^K at the local intensity, without carriers. (docs/plugins/coatings.md#film-laws)"""
+    material: Any
+    """The absorbing layers: a layer name, a material name or alias, a layer index, or a list of them"""
+    order: int
+    """Photons K (whole number >= 2)"""
+    betaK: float
+    """K-photon absorption coefficient (two-photon: m/W) [m^(2K-3)/W^(K-1)]"""
+    model: Literal["level1.5", "level1"]
+    """As carriers.model; level1 is the carrier standing wave (the only model on a face) Default: level1.5 (a face: level1)."""
+    comment: Any
+    """Free text."""
+    description: Any
+    """Free text."""
+    notes: Any
+    """Free text."""
+
+
 class CoatingNonlinear(TypedDict, total=False):
     """The nonlinear part of a stack or quarterWave coating on a mirror or an interface in reflection (Level 1 Kerr, free carriers Level 1.5 or Level 1), applied before the reflection r(omega), or on an element's face in transmission (Level 1 Kerr, Level 1 carriers), applied before t(omega). (docs/plugins/coatings.md#level-1-nonlinear-coating)"""
     n2M2PerW: Any
     """Kerr index n2: a number for every layer, or an object by layer name, material name or layer index [m^2/W] Default: the catalogue n2 of each layer's material."""
     carriers: Union["CoatingNonlinearCarriers", str]
     """Free carriers made by K-photon absorption in the layers of one material"""
+    n4M4PerW2: Any
+    """Kerr saturation, dn = n2 I + n4 I^2: a number for every layer, or an object by layer name, material name or layer index [m^4/W^2] Default: 0."""
+    raman: Any
+    """Delayed Raman of the films: an object by layer or material name, each a delayed-response model {kind, fraction, ...} (fraction: the delayed share of n2; default the model kind's own) Default: none."""
+    multiphotonAbsorption: Union["CoatingMultiphotonAbsorption", str]
+    """Standalone K-photon absorption beta I^K of some layers"""
     selfSteepening: bool
     """Self-steepening of the Kerr term Default: true."""
     areaM2: float
@@ -4474,7 +4498,13 @@ class CoatingNonlinearCarriers(TypedDict, total=False):
     order: int
     """Photons per carrier K (whole number >= 1)"""
     sigmaK: float
-    """K-photon cross-section per neutral [(m^2/W)^K/s]"""
+    """K-photon cross-section per neutral (required with rate "mpi") [(m^2/W)^K/s]"""
+    rate: Literal["mpi", "keldysh"]
+    """Photo-ionisation rate: mpi (sigmaK I^K) or keldysh (the band gap; Level 1.5 only; order then sets only the reported Q) Default: mpi."""
+    bandGapEv: float
+    """keldysh: band gap [eV] Default: the layer material's catalogue value."""
+    reducedMass: float
+    """keldysh: reduced electron-hole mass / electron mass Default: effectiveMass."""
     neutralDensityM3: float
     """Density of electrons that can be excited [1/m^3] Default: 2.1e28."""
     effectiveMass: float
@@ -5148,6 +5178,12 @@ class Fitting_operator(TypedDict, total=False):
     """coating: the multilayer, as the coatings plugin reads it: {incident, substrate, layers: [{material | n, k; thicknessM | qwot}], designWavelengthM} or {kind: quarterWave, design, H, L}"""
     n2M2PerW: Dict[str, Any]
     """coating: n2 (m^2/W) by material or layer name, overriding the catalogue n2 (values may be fit objects)"""
+    n4M4PerW2: Dict[str, Any]
+    """coating: n4 (m^4/W^2) by material or layer name"""
+    raman: Dict[str, Any]
+    """coating: delayed Raman by layer or material name, {kind, fraction, ...}"""
+    multiphotonAbsorption: Dict[str, Any]
+    """coating: standalone K-photon absorption {material, order, betaK, model}"""
     aoiDeg: Union[float, "Fitting_value"]
     """coating: angle of incidence on the stack [deg] Default: 0. May be a fit object {value, fit, min, max, prior}."""
     polarization: Literal["s", "p"]
@@ -6399,4 +6435,4 @@ class ScanOptions(TypedDict, total=False):
     """Free text."""
 
 
-__all__ = ['Aberration', 'Air', 'AmplifierElement', 'Analysis', 'AopdfElement', 'ApertureElement', 'AutocorrelatorInstrument', 'AuxBeam', 'AuxBeamShape', 'BeamProfileInstrument', 'BeamSplitterElement', 'BetweenPasses', 'BulkElement', 'CameraInstrument', 'Chirp', 'ChirpedMirrorElement', 'CoatingArModel', 'CoatingEfficiencyModel', 'CoatingGddModel', 'CoatingGddRippleModel', 'CoatingIdealModel', 'CoatingLayer', 'CoatingNoneModel', 'CoatingNonlinear', 'CoatingNonlinearCarriers', 'CoatingQuarterWaveModel', 'CoatingStackModel', 'CoatingTableModel', 'Coherence', 'CompressorInstrument', 'Compute', 'ContrastInstrument', 'ConversionInstrument', 'CrossCorrelatorInstrument', 'CrystalElement', 'CustomElement', 'DeformableMirrorElement', 'DelayElement', 'DelayScanInstrument', 'DichroicElement', 'DispersionElement', 'DscanInstrument', 'Element', 'EnergyMeterInstrument', 'Environment', 'EnvironmentRegion', 'Face', 'Faces', 'FaradayRotatorElement', 'FiberCapillary', 'FiberDispersion', 'FiberEffectiveArea', 'FiberElement', 'FiberGain', 'FiberLossTable', 'FiberPump', 'FiberRateEquations', 'FiberTaper', 'FieldProbeInstrument', 'FilterElement', 'Fitting_backward', 'Fitting_band', 'Fitting_condition', 'Fitting_dependence', 'Fitting_enhancementTable', 'Fitting_fit', 'Fitting_gammaTable', 'Fitting_knots', 'Fitting_operator', 'Fitting_parameter', 'Fitting_shapeConstraint', 'Fitting_shapeTerm', 'Fitting_surface', 'Fitting_value', 'FrogInstrument', 'GainElement', 'GapElement', 'GratingElement', 'GratingPairElement', 'Grid', 'Imaging', 'InitialProfile', 'Instrument', 'InstrumentAxis', 'Interaction', 'InterfaceElement', 'Inversion', 'LeakMirrorElement', 'LensElement', 'Lidt', 'MaskElement', 'MaterialPath', 'Measured', 'MeasuredFieldElement', 'MeasuredPhase', 'MirrorElement', 'ModulatorElement', 'NdFilterElement', 'OscillatorElement', 'Outputs', 'Override', 'PedestalDecomposition', 'PhaseMatchingCurveInstrument', 'Physics', 'PlateElement', 'PolarimeterInstrument', 'PolarizerElement', 'PolarizingSplitterElement', 'PrismElement', 'ProbeElement', 'Pulse', 'PulseNoise', 'PulseSpectrum', 'PulseSummaryInstrument', 'Pump', 'RelayStep', 'ResonatorElement', 'RotatorElement', 'RunSpec', 'Sampling', 'SamplingAperture', 'SamplingWavelengths', 'SaturableAbsorberElement', 'ScanOptions', 'ScopeInstrument', 'Sensor', 'SfaSpectrumInstrument', 'Signal', 'SingleShotCorrelatorInstrument', 'SlmElement', 'SpaceTimeInstrument', 'SpectralShaperElement', 'SpectrometerInstrument', 'Stepper', 'Study', 'StudyCoherence', 'StudyObjective', 'StudyOptions', 'StudyParameter', 'StudySensitivity', 'System', 'ThinFilmPolarizerElement', 'TransformElement', 'Transverse', 'UserElement', 'WavefrontElement', 'WavefrontSensorInstrument', 'WaveplateElement', 'WignerInstrument', 'XfrogInstrument']
+__all__ = ['Aberration', 'Air', 'AmplifierElement', 'Analysis', 'AopdfElement', 'ApertureElement', 'AutocorrelatorInstrument', 'AuxBeam', 'AuxBeamShape', 'BeamProfileInstrument', 'BeamSplitterElement', 'BetweenPasses', 'BulkElement', 'CameraInstrument', 'Chirp', 'ChirpedMirrorElement', 'CoatingArModel', 'CoatingEfficiencyModel', 'CoatingGddModel', 'CoatingGddRippleModel', 'CoatingIdealModel', 'CoatingLayer', 'CoatingMultiphotonAbsorption', 'CoatingNoneModel', 'CoatingNonlinear', 'CoatingNonlinearCarriers', 'CoatingQuarterWaveModel', 'CoatingStackModel', 'CoatingTableModel', 'Coherence', 'CompressorInstrument', 'Compute', 'ContrastInstrument', 'ConversionInstrument', 'CrossCorrelatorInstrument', 'CrystalElement', 'CustomElement', 'DeformableMirrorElement', 'DelayElement', 'DelayScanInstrument', 'DichroicElement', 'DispersionElement', 'DscanInstrument', 'Element', 'EnergyMeterInstrument', 'Environment', 'EnvironmentRegion', 'Face', 'Faces', 'FaradayRotatorElement', 'FiberCapillary', 'FiberDispersion', 'FiberEffectiveArea', 'FiberElement', 'FiberGain', 'FiberLossTable', 'FiberPump', 'FiberRateEquations', 'FiberTaper', 'FieldProbeInstrument', 'FilterElement', 'Fitting_backward', 'Fitting_band', 'Fitting_condition', 'Fitting_dependence', 'Fitting_enhancementTable', 'Fitting_fit', 'Fitting_gammaTable', 'Fitting_knots', 'Fitting_operator', 'Fitting_parameter', 'Fitting_shapeConstraint', 'Fitting_shapeTerm', 'Fitting_surface', 'Fitting_value', 'FrogInstrument', 'GainElement', 'GapElement', 'GratingElement', 'GratingPairElement', 'Grid', 'Imaging', 'InitialProfile', 'Instrument', 'InstrumentAxis', 'Interaction', 'InterfaceElement', 'Inversion', 'LeakMirrorElement', 'LensElement', 'Lidt', 'MaskElement', 'MaterialPath', 'Measured', 'MeasuredFieldElement', 'MeasuredPhase', 'MirrorElement', 'ModulatorElement', 'NdFilterElement', 'OscillatorElement', 'Outputs', 'Override', 'PedestalDecomposition', 'PhaseMatchingCurveInstrument', 'Physics', 'PlateElement', 'PolarimeterInstrument', 'PolarizerElement', 'PolarizingSplitterElement', 'PrismElement', 'ProbeElement', 'Pulse', 'PulseNoise', 'PulseSpectrum', 'PulseSummaryInstrument', 'Pump', 'RelayStep', 'ResonatorElement', 'RotatorElement', 'RunSpec', 'Sampling', 'SamplingAperture', 'SamplingWavelengths', 'SaturableAbsorberElement', 'ScanOptions', 'ScopeInstrument', 'Sensor', 'SfaSpectrumInstrument', 'Signal', 'SingleShotCorrelatorInstrument', 'SlmElement', 'SpaceTimeInstrument', 'SpectralShaperElement', 'SpectrometerInstrument', 'Stepper', 'Study', 'StudyCoherence', 'StudyObjective', 'StudyOptions', 'StudyParameter', 'StudySensitivity', 'System', 'ThinFilmPolarizerElement', 'TransformElement', 'Transverse', 'UserElement', 'WavefrontElement', 'WavefrontSensorInstrument', 'WaveplateElement', 'WignerInstrument', 'XfrogInstrument']

@@ -2,6 +2,11 @@
 
 ## 1.0.0 (2026-12-04)
 
+**Coatings: film laws (n4, delayed Raman, K-photon absorption, Keldysh)**
+- Added: the nonlinear coating takes `n4M4PerW2`, `raman` and `multiphotonAbsorption` per layer, and `carriers.rate: "keldysh"` with `bandGapEv` and `reducedMass` (Level 1.5); Levels 1 and 1.5, on mirrors, faces and the `coating` operator. All off unless given; no film values are built in.
+- Changed: `carriers.sigmaK` is not required with the Keldysh rate.
+- Tests: `CoatingFilmLawTests` (13).
+
 **Coatings: Level 1.5 with s and p light at oblique incidence**
 - Added: free carriers (Level 1.5), a time-varying layer index and populations take s and p light together at any angle: the depth fields of each polarisation, one density per depth from the sum of the intensities, each component read out with its own fields. They were an error above 5 degrees and an approximation below it.
 - Changed: with both polarisations only Level 1 carriers (and a `gammaTable`) are still limited to 5 degrees.

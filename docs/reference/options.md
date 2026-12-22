@@ -1650,6 +1650,17 @@ One layer of a stack coating: a catalogue material or a constant index, with a p
 | `qwot` | number |  | 1 | Optical thickness in quarter waves at designWavelengthM (alternative to thicknessM) |
 | `name` | string |  | the material name | Layer name: nonlinear.n2M2PerW and nonlinear.carriers.material can address the layer by it |
 
+### `coatingMultiphotonAbsorption`
+
+Standalone K-photon absorption of coating layers: the absorbed power per volume is betaK I^K at the local intensity, without carriers. More: [plugins/coatings.md#film-laws](../plugins/coatings.md#film-laws)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `material` | any |  |  | The absorbing layers: a layer name, a material name or alias, a layer index, or a list of them **Required.** |
+| `order` | integer |  |  | Photons K (whole number >= 2) **Required.** |
+| `betaK` | number | m^(2K-3)/W^(K-1) |  | K-photon absorption coefficient (two-photon: m/W) **Required.** |
+| `model` | `"level1.5"` \| `"level1"` |  | level1.5 (a face: level1) | As carriers.model; level1 is the carrier standing wave (the only model on a face) |
+
 ### `coatingNonlinear`
 
 The nonlinear part of a stack or quarterWave coating on a mirror or an interface in reflection (Level 1 Kerr, free carriers Level 1.5 or Level 1), applied before the reflection r(omega), or on an element's face in transmission (Level 1 Kerr, Level 1 carriers), applied before t(omega). More: [plugins/coatings.md#level-1-nonlinear-coating](../plugins/coatings.md#level-1-nonlinear-coating)
@@ -1658,6 +1669,9 @@ The nonlinear part of a stack or quarterWave coating on a mirror or an interface
 |---|---|---|---|---|
 | `n2M2PerW` | any | m^2/W | the catalogue n2 of each layer's material | Kerr index n2: a number for every layer, or an object by layer name, material name or layer index |
 | `carriers` | object (`coatingNonlinearCarriers`) |  |  | Free carriers made by K-photon absorption in the layers of one material |
+| `n4M4PerW2` | any | m^4/W^2 | 0 | Kerr saturation, dn = n2 I + n4 I^2: a number for every layer, or an object by layer name, material name or layer index |
+| `raman` | any |  | none | Delayed Raman of the films: an object by layer or material name, each a delayed-response model {kind, fraction, ...} (fraction: the delayed share of n2; default the model kind's own) |
+| `multiphotonAbsorption` | object (`coatingMultiphotonAbsorption`) |  |  | Standalone K-photon absorption beta I^K of some layers |
 | `selfSteepening` | boolean |  | true | Self-steepening of the Kerr term |
 | `areaM2` | number | m^2 | the element's beam, the carried profile, the tracked beam or inputBeam | Effective beam area at the mirror (intensity = power / area) |
 | `beamRadiusM` | number | m |  | 1/e^2 beam radius at the mirror (area pi w^2 / 2) |
@@ -1670,7 +1684,10 @@ Free carriers of a nonlinear coating: K-photon generation at the local intensity
 |---|---|---|---|---|
 | `material` | any |  |  | The layers that make carriers: a layer name, a material name or alias, a layer index, or a list of them **Required.** |
 | `order` | integer |  |  | Photons per carrier K (whole number >= 1) **Required.** |
-| `sigmaK` | number | (m^2/W)^K/s |  | K-photon cross-section per neutral **Required.** |
+| `sigmaK` | number | (m^2/W)^K/s |  | K-photon cross-section per neutral (required with rate "mpi") |
+| `rate` | `"mpi"` \| `"keldysh"` |  | mpi | Photo-ionisation rate: mpi (sigmaK I^K) or keldysh (the band gap; Level 1.5 only; order then sets only the reported Q) |
+| `bandGapEv` | number | eV | the layer material's catalogue value | keldysh: band gap |
+| `reducedMass` | number |  | effectiveMass | keldysh: reduced electron-hole mass / electron mass |
 | `neutralDensityM3` | number | 1/m^3 | 2.1e28 | Density of electrons that can be excited |
 | `effectiveMass` | number |  | 1 | Carrier mass / electron mass in the Drude term |
 | `recombinationS` | number | s | none | Recombination (trapping) time |
@@ -2073,6 +2090,9 @@ One transform operator (kind + parameters; numbers may be fit objects). More: [p
 | `frequencyResolved` | boolean |  | true | freeCarriers, and the Level 1 carriers of a coating: Drude index at every frequency (else at the carrier). With no collisionTimeS and a time window above 10 ps the explicit stepper needs steps in proportion to the window (4 times the time at 6 ps, 8.5 at 12 ps, 17 at 24 ps, 38 at 48 ps) and can end with a NaN density at 96 ps or more; the run warns. Set collisionTimeS (for example 1e-15 s), shorten the window, or set this to false |
 | `stack` | object |  |  | coating: the multilayer, as the coatings plugin reads it: {incident, substrate, layers: [{material \| n, k; thicknessM \| qwot}], designWavelengthM} or {kind: quarterWave, design, H, L} |
 | `n2M2PerW` | object |  |  | coating: n2 (m^2/W) by material or layer name, overriding the catalogue n2 (values may be fit objects) |
+| `n4M4PerW2` | object |  |  | coating: n4 (m^4/W^2) by material or layer name |
+| `raman` | object |  |  | coating: delayed Raman by layer or material name, {kind, fraction, ...} |
+| `multiphotonAbsorption` | object |  |  | coating: standalone K-photon absorption {material, order, betaK, model} |
 | `aoiDeg` | number or fit object | deg | 0 | coating: angle of incidence on the stack |
 | `polarization` | `"s"` \| `"p"` |  | s | coating: polarisation of the light on the stack |
 | `linear` | boolean |  | true (with a stack) | coating: apply the stack's linear reflection r(omega) after the nonlinear part |

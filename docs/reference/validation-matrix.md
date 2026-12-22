@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1598 tests** in 181 classes. **1254** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **45** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1611 tests** in 182 classes. **1267** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **45** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -36,6 +36,7 @@ Every C# test of the engine: **1598 tests** in 181 classes. **1254** of them che
 | [Coatings plugin: design generators and tolerances (K6)](#coatingdesigntests) | `CoatingDesignTests` | 8 | 8 |
 | [Coatings: nonlinear faces and mirrors, follow-ups (critical angle, lossy stacks, mixed polarisation, energy and phase bookkeeping)](#coatingfacefollowuptests) | `CoatingFaceFollowUpTests` | 14 | 14 |
 | [Coatings: nonlinear coating of a face in transmission (faces.front / faces.back coating.nonlinear)](#coatingfacenonlineartests) | `CoatingFaceNonlinearTests` | 13 | 13 |
+| [Coatings: film laws (n4, Raman, K-photon absorption, Keldysh)](#coatingfilmlawtests) | `CoatingFilmLawTests` | 13 | 13 |
 | [Coatings plugin: reverse engineering of a stack (K10)](#coatingfittests) | `CoatingFitTests` | 4 | 4 |
 | [Coatings: Jones form of the Level 1 Kerr weights](#coatingjonestests) | `CoatingJonesTests` | 9 | 9 |
 | [Coating kinds: ar, ideal (minimum phase) and stack export / import](#coatingkindstests) | `CoatingKindsTests` | 7 | 5 |
@@ -674,6 +675,26 @@ Coatings: nonlinear coating of a face in transmission (faces.front / faces.back 
 | `ThickBareLayer_IsTheBulkSpmOfTheSameLength` | a thick layer nearly matched to both media (n = n_in (1 + 1e-4), 1 mm) is a bulk piece: n2 Leff_T = n2 L, and k0 n2 Leff_T P / A = the SPM B-integral of a bulk element of the same length and n2 (dispersionless material, no self-steepening) | 1e-6 |
 | `UniformIndexChange_MovesArgT_ByTheWeightIntegral_FrontAndBack` | reciprocity: a uniform index change dn of one layer moves arg t by k0 dn int w_T dz; central finite difference of arg t from ThinFilm.Evaluate (h = 1e-6 relative), every layer of an anti-reflection stack, from the front (air -> glass) and the back (glass -> air, layers reversed), s and p at 0 and 45 deg | 1e-9 relative to the largest layer path |
 | `ZeroN2_OrNoNonlinear_IsTheLinearFaceBitForBit` | no nonlinearity, no change: n2M2PerW 0 (no carriers) gives the linear face bit for bit, with no segment and a warning naming the reason; no "nonlinear" likewise; catalogue layers without n2 are named in the warning | exact |
+
+## CoatingFilmLawTests
+
+Coatings: film laws (n4, Raman, K-photon absorption, Keldysh).
+
+| test | reference | tolerance |
+|---|---|---|
+| `CoreMirror_TakesTheFilmLaws` | contract: a core mirror takes n4M4PerW2, raman and multiphotonAbsorption by layer name and runs them (its output differs from the plain Kerr mirror's) | 1e-6 of the field |
+| `Keldysh_AtLevelOne_IsRefused` | contract: the Keldysh rate needs Level 1.5 (Level 1 counts carriers with int eta^K dz) | message text |
+| `Keldysh_InstantaneousFields_DensityIsTheDepthQuadratureOfTheCoreRate` | Level 1.5 in the instantaneous-field limit: the density of each depth is rho_n int W_Keldysh(eta_j I(t)) dt with the core rate, averaged over the depths of the H layers | 1e-6 relative |
+| `Keldysh_MultiphotonLimit_HasSlopeK` | Keldysh 1965, the multiphoton limit (gamma = 20): d ln W / d ln I = K = floor(Ug / hbar omega) + 1 | 1e-2 |
+| `N4_CircularLight_HasTwoFifthsOfTheLinearPhase` | isotropic chi5 with Kleinman symmetry (derived from P = eps0 chi5 (E.E)^2 E): circular light has 0.4 of the n4 index change of linear light at the same power | 1e-10 |
+| `N4_MatchedFace_PhaseIsN2IPlusN4I2OverTheSlantPath` | a travelling wave in an index-matched layer at 45 deg (a face in transmission): A(t) exp(i (omega / c) (n2 I + n4 I^2) L / cos theta) | 1e-8 of the peak field |
+| `N4_OfALayerOnAPerfectConductor_IsTwentyN4L` | a layer matched to the incident medium in front of a perfect conductor, s light, a whole number of half waves: eta = w = 4 cos^2, so n4 Leff = 64 <cos^6> n4 L = 20 n4 L (the n2 analogue is 6 n2 L) | 1e-6 relative |
+| `Raman_LongPulse_HasTheInstantaneousB` | the response integrates to 1: for a 1 ps pulse (silica, 30 fs decay) the B-integral equals the instantaneous one | 1e-3 relative |
+| `Raman_ObliqueWithSelfSteepening_ConservesThePhotonNumber` | the Hermitian form with a dispersive weight (a quarter-wave mirror at 30 deg, s and p, Raman and n4 in the H layers): photon number sum \|A\|^2 / omega conserved with self-steepening | 1e-12 relative |
+| `Raman_OnePolarisation_EqualsACoreBulk` | a core medium with n2 L and the same silica Raman response (one polarisation) | 1e-8 of the peak field |
+| `Raman_TwoPolarisations_EqualsTheCoreVectorRaman` | the core vector Raman term (Hellwarth; Lin and Agrawal) of a medium with n2 L, elliptical light at normal incidence | 1e-8 of the peak field |
+| `TwoPhoton_MatchedFace_TransmitsTheSeries` | two-photon absorption of a travelling wave, flat-top beam, Gaussian pulse (Sutherland, Handbook of Nonlinear Optics): T(t) = 1 / (1 + q(t)), energy transmission sum_{n>=1} (-q0)^(n-1) / sqrt(n), q0 = beta I0 L / cos theta = 1e-3, a face at 45 deg | 1e-6 |
+| `TwoPhoton_OnAPerfectConductor_AbsorbsSixBetaIL` | a layer matched to the incident medium on a perfect conductor, two photons: eta = 4 cos^2, so the absorbed fraction is 16 <cos^4> = 6 times beta I L, times 1 / sqrt 2 for a Gaussian pulse | Level 1 1e-6, Level 1.5 1e-3 |
 
 ## CoatingFitTests
 

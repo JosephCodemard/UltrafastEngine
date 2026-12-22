@@ -23,6 +23,8 @@
 //                            Both components at oblique incidence: the Kerr part runs the Jones weights (Physics/CoatingJonesKerr.cs); Level 1.5 carriers,
 //                            time-varying layers and populations solve the depth fields of s and of p (Level 1 carriers: 5 deg at most).
 //     static double N2LeffAtCarrier(stack, n2, thetaRad, p, omegaC)  (the grid planner's B estimate)
+//   Film laws (Physics/CoatingFilmLaws.cs): N4, Raman (CoatingLaws via Laws(where); they run the Jones weights at every angle), MultiphotonAbsorption
+//     (Level 1: after the Kerr step; Level 1.5: in the depth response), carriers.rate "keldysh" (KeldyshOf; Level 1.5 only; CheckRate).
 //
 // Physics: dA = F^-1[ i (omega / c) n2 Leff(omega) F[ |A|^2 A ] ] / A_eff over one reflection, n2 Leff(omega) = sum_l n2_l int eta(z, omega_c) w(z, omega) dz
 // (CoatingNonlinearity), as a dispersionless core segment whose rate is weighted per bin (CPU and GPU); the carriers follow: Level 1 (K-photon count and
@@ -52,6 +54,8 @@ namespace UltrafastEngine.Physics
         public double N2LeffCarrier;
         /// <summary>Carriers: effective enhancement, path (m) and Drude index that make the K-photon count and the Drude phase of the stack exact
         /// at first order; NaN without carriers.</summary>
+        /// <summary>Level 1 standalone K-photon absorption: the field's amplitude takes exp(-a(t) / 2), a = this x I^(K-1).</summary>
+        public double MultiphotonB;
         public double CarrierEnhancement = double.NaN, CarrierPathM = double.NaN, CarrierIndex = double.NaN, CarrierPeakEnhancement = double.NaN;
         public double PeakEnhancement, Reflectance;
         /// <summary>|t|^2 at the carrier of a face in transmission (NaN for a reflection).</summary>
@@ -81,6 +85,31 @@ namespace UltrafastEngine.Physics
         /// <summary>n2M2PerW: a number (all layers), an object by layer or material name, or null (the catalogue n2 of each layer's material).</summary>
         public JsonValue N2 { get; set; }
         public JsonObject Carriers { get; set; }
+        /// <summary>Film laws beyond n2 and the carriers (Physics/CoatingFilmLaws.cs), all off when null: n4M4PerW2 (a number or by layer), raman (a
+        /// delayed-response model by layer) and multiphotonAbsorption {material, order, betaK, model}.</summary>
+        public JsonValue N4 { get; set; }
+        public JsonObject Raman { get; set; }
+        public JsonObject MultiphotonAbsorption { get; set; }
+        /// <summary>Creates a delayed-response model of <see cref="Raman"/> (default: the built-in model registry).</summary>
+        public Func<JsonObject, Models.IDelayedResponse> DelayedModel { get; set; }
+        private static readonly Lazy<Models.ModelRegistry> DefaultModels = new Lazy<Models.ModelRegistry>(() => Models.ModelRegistry.CreateDefault());
+        /// <summary>True with an n4 or a Raman response: the Kerr part then runs the Jones segment at every angle.</summary>
+        public bool HasKerrLaws => (N4 != null && !N4.IsNull) || Raman != null;
+        private bool HasCarrierWork => Carriers != null || MultiphotonAbsorption != null;
+        private CoatingMultiphoton Multiphoton(string where) => MultiphotonAbsorption == null ? null
+            : CoatingFilmLaws.Multiphoton(Stack(), MultiphotonAbsorption, where + ".multiphotonAbsorption");
+        /// <summary>The film laws of the stack's layers for the Jones weights.</summary>
+        public CoatingLaws Laws(string where)
+        {
+            var s = Stack();
+            var laws = new CoatingLaws { N2 = LayerN2(s, N2, out _) };
+            if (N4 != null && !N4.IsNull) laws.N4 = CoatingFilmLaws.LayerValues(s, N4, where + ".n4M4PerW2");
+            if (Raman != null)
+                (laws.RamanFraction, laws.Raman) = CoatingFilmLaws.Raman(s, Raman,
+                    DelayedModel ?? (o => DefaultModels.Value.Create<Models.IDelayedResponse>("delayedResponse", Models.ModelSpec.FromJson(o, Models.ModelSource.SystemData, where + ".raman"))),
+                    where + ".raman");
+            return laws;
+        }
         public bool SelfSteepening { get; set; } = true;
         public double AoiDeg { get; set; }
         public double ThetaRad => AoiDeg * Math.PI / 180;
@@ -261,8 +290,17 @@ namespace UltrafastEngine.Physics
                 K = CarrierOrder(c, where);
             }
             var nw = WeightsOf(Transmission, s, n2, ThetaRad, IsP, wc, g.OmegaAbsolute, cl, K);
+            var mpa = Multiphoton(host.SpecWhere("coating"));
+            double mpaB = 0;
+            if (mpa != null)
+            {
+                // Level 1: a(t) = B I^(K-1), B = beta int eta^K dz / cos(theta0), eta of the carrier standing wave
+                var mw = WeightsOf(Transmission, s, n2, ThetaRad, IsP, wc, new[] { wc }, mpa.Layers, mpa.Order);
+                mpaB = mpa.Beta.Max() * mw.CarrierEtaKIntegralM / Math.Cos(ThetaRad);
+            }
             var sol = new CoatingSolution
             {
+                MultiphotonB = mpaB,
                 N2Leff = nw.N2LeffM3PerW, N2LeffCarrier = nw.N2LeffAtCarrier, Reflectance = Transmission ? double.NaN : nw.ReflectanceAtCarrier, Invalid = nw.Invalid,
                 Transmittance = Transmission ? nw.TransmittanceAtCarrier : double.NaN, BeyondCritical = nw.BeyondCritical,
                 PeakEnhancement = Enumerable.Range(0, n2.Length).Where(l => n2[l] != 0 || (cl != null && cl[l])).Select(l => nw.LayerPeakEnhancement[l]).DefaultIfEmpty(0).Max(),
@@ -545,7 +583,10 @@ namespace UltrafastEngine.Physics
             // an exact carried profile with the area taken from it: a pointwise thin screen (the Kerr lens, the radial B and carrier density; S3.2)
             bool screen = PointwiseScreen.AreaFromProfile(p, src);
             // both components at oblique incidence: the Jones form of the weights (x = "polarization"); at exactly 0 deg one n2 Leff serves both
-            var jones = two && AoiDeg != 0 && HasStack && sol.N2Leff.Any(x => x != 0) ? Jones(p, host) : null;
+            // n4 and delayed Raman run in the Jones segment at every angle (one component or two)
+            bool laws = HasKerrLaws;
+            if (laws && !HasStack) throw new Models.ModelException(host.Where("coating") + ": n4M4PerW2 and raman need a \"stack\" (the fields in the layers); a gammaTable has none");
+            var jones = UsesJones(sol, two) ? Jones(p, host) : null;
             if (jones != null)
             {
                 var prob = JonesProblem(p.Grid, jones, area, sign);
@@ -598,14 +639,53 @@ namespace UltrafastEngine.Physics
                 host.AddValue("coatingPeakEnhancement", sol.PeakEnhancement);
             }
             if (screen) return RunScreen(p, sol, host, ctx, sign, kerrOnly, b, index, out absorbedJ);
-            if (kerrOnly || Carriers == null) return ProfileNotExact(q, host, sign, src);
+            if (kerrOnly || !HasCarrierWork) return ProfileNotExact(q, host, sign, src);
             string where = host.SpecWhere("coating");
+            CheckRate(where);
             if (CarrierModel(where) == "level1.5") return ProfileNotExact(RunLevelOneAndAHalf(q, sol, area, host, ctx, out absorbedJ), host, sign, src);
-            q = ThinLayerSegment.RunFreeCarriers(q, ctx, CarrierSpec(sol, area, where), area, "the operator's areaM2", double.NaN, false, host, index);
-            // the density in the most loaded carrier layer (no depletion: rho scales as eta^K)
-            if (host.TryGetValue("peakCarrierDensityM3", out var rho) && sol.CarrierEnhancement > 0)
-                host.AddValue("peakLayerCarrierDensityM3", rho * Math.Pow(sol.CarrierPeakEnhancement / sol.CarrierEnhancement, CarrierOrder(Carriers, where)));
+            if (Carriers != null)
+            {
+                q = ThinLayerSegment.RunFreeCarriers(q, ctx, CarrierSpec(sol, area, where), area, "the operator's areaM2", double.NaN, false, host, index);
+                // the density in the most loaded carrier layer (no depletion: rho scales as eta^K)
+                if (host.TryGetValue("peakCarrierDensityM3", out var rho) && sol.CarrierEnhancement > 0)
+                    host.AddValue("peakLayerCarrierDensityM3", rho * Math.Pow(sol.CarrierPeakEnhancement / sol.CarrierEnhancement, CarrierOrder(Carriers, where)));
+            }
+            if (MultiphotonAbsorption != null) q = LevelOneMultiphoton(q, sol, area, host);
             return ProfileNotExact(q, host, sign, src);
+        }
+
+        /// <summary>True when the Kerr part runs the Jones segment: with n4 or Raman always, else for both components at an angle.</summary>
+        private bool UsesJones(CoatingSolution sol, bool two) =>
+            HasStack && (HasKerrLaws || (two && AoiDeg != 0 && sol.N2Leff.Any(x => x != 0)));
+
+        /// <summary>Level 1 standalone K-photon absorption: A exp(-a(t) / 2), a = B I^(K-1), I the total intensity.</summary>
+        private PulseField LevelOneMultiphoton(PulseField q, CoatingSolution sol, double area, ICoatingSegmentHost host)
+        {
+            int K = Multiphoton(host.SpecWhere("coating")).Order, n = q.Grid.N;
+            var ax = q.TemporalAx(); var ay = q.TemporalAy();
+            for (int i = 0; i < n; i++)
+            {
+                double I = (ax[i].Real * ax[i].Real + ax[i].Imaginary * ax[i].Imaginary + ay[i].Real * ay[i].Real + ay[i].Imaginary * ay[i].Imaginary) / area;
+                double f = Math.Exp(-0.5 * sol.MultiphotonB * Math.Pow(I, K - 1));
+                ax[i] *= f; ay[i] *= f;
+            }
+            var r = q.WithSpectrum(SpectralTransform.TimeToFreq(ax), q.Ay.Any(z => z != Complex.Zero) ? SpectralTransform.TimeToFreq(ay) : q.Ay);
+            double lost = q.TotalEnergyJ() - r.TotalEnergyJ();
+            host.AddValue("multiphotonAbsorbedJ", lost, sum: true);
+            host.Notes.Add(string.Format(CultureInfo.InvariantCulture, "{0}: {1}-photon absorption (Level 1, the carrier standing wave): absorbed {2:G3} J", host.Label("coating"), K, lost));
+            return r;
+        }
+
+        private bool UsesKeldysh => (Carriers?.GetString("rate", null) ?? "mpi").Equals("keldysh", StringComparison.OrdinalIgnoreCase);
+
+        /// <summary>carriers.rate is "mpi" or "keldysh"; Keldysh needs Level 1.5.</summary>
+        public void CheckRate(string where)
+        {
+            if (Carriers == null) return;
+            string rate = (Carriers.GetString("rate", null) ?? "mpi").ToLowerInvariant();
+            if (rate != "mpi" && rate != "keldysh") throw new JsonException(where + ": carriers.rate must be \"mpi\" (default) or \"keldysh\"");
+            if (rate == "keldysh" && CarrierModel(where) != "level1.5")
+                throw new JsonException(where + ": carriers.rate \"keldysh\" needs carriers.model \"level1.5\" (Level 1 counts carriers with int eta^K dz, a power law; the Keldysh rate is not one)");
         }
 
         // ------------------------------------------------------------------ the pointwise thin screen (S3.2)
@@ -625,7 +705,7 @@ namespace UltrafastEngine.Physics
             var s = PointwiseScreen.Expand(p, ctx);
             if (s == null) return null;
             var g = p.Grid;
-            if (AoiDeg != 0 && HasStack && sol.N2Leff.Any(x => x != 0) && p.Ay.Any(z => z != Complex.Zero))
+            if (UsesJones(sol, p.Ay.Any(z => z != Complex.Zero)))
             {
                 var jones = Jones(p, host);
                 s.Map(host, (int m, PulseField pt, PointHost h, ActiveContext c, out double a) =>
@@ -640,8 +720,9 @@ namespace UltrafastEngine.Physics
                     a = double.NaN;
                     return ThinLayerSegment.Run(pt, KerrMedium(sol, g, sign, SelfSteepening), 1.0, ThinLayerSegment.KerrOnlyLengthM, c, h.ElementId, h, "coating Kerr", Stopwatch.StartNew(), index, cpuOnly: true);
                 });
-            if (kerrOnly || Carriers == null) return s;
+            if (kerrOnly || !HasCarrierWork) return s;
             string where = host.SpecWhere("coating");
+            CheckRate(where);
             if (CarrierModel(where) == "level1.5")
             {
                 // the depth fields once, on the union of the points' bands (with spatial chirp an off-axis point's band need not lie inside the most loaded
@@ -655,9 +736,21 @@ namespace UltrafastEngine.Physics
                 }
                 bool separate = SeparateFields(p.Ay.Any(z => z != Complex.Zero));
                 var band = u1 >= 0 ? (u0, u1) : ((int, int)?)null;
-                var f = DepthFields(s.Points[s.MostLoaded], host, band, null, "carriers", IsP);
-                var fy = separate ? DepthFields(s.Points[s.MostLoaded], host, band, null, "carriers", !IsP, f.Bytes) : null;
+                var (sampled, tag) = SampledLayers(where);
+                var f = DepthFields(s.Points[s.MostLoaded], host, band, sampled, tag, IsP);
+                var fy = separate ? DepthFields(s.Points[s.MostLoaded], host, band, sampled, tag, !IsP, f.Bytes) : null;
                 s.Map(host, (int m, PulseField pt, PointHost h, ActiveContext c, out double a) => RunLevelOneAndAHalf(pt, sol, 1.0, h, c, out a, f, fy));
+                return s;
+            }
+            if (Carriers == null)
+            {
+                s.Map(host, (int m, PulseField pt, PointHost h, ActiveContext c, out double a) =>
+                {
+                    double e0 = pt.TotalEnergyJ();
+                    var q = LevelOneMultiphoton(pt, sol, 1.0, h);
+                    a = e0 - q.TotalEnergyJ();
+                    return q;
+                });
                 return s;
             }
             var spec = CarrierSpec(sol, 1.0, where);
@@ -666,6 +759,7 @@ namespace UltrafastEngine.Physics
                 a = double.NaN;
                 double e0 = pt.TotalEnergyJ();
                 var q = ThinLayerSegment.RunFreeCarriers(pt, c, spec, 1.0, "the grid point (1 m^2: the field is an intensity)", double.NaN, false, h, index, cpuOnly: true);
+                if (MultiphotonAbsorption != null) q = LevelOneMultiphoton(q, sol, 1.0, h);
                 a = e0 - q.TotalEnergyJ();
                 return q;
             });
@@ -681,12 +775,12 @@ namespace UltrafastEngine.Physics
             if (sign > 0)
             {
                 if (sol.N2LeffCarrier != 0) s.ReportKerr(host, sol.N2LeffCarrier, b0, KerrLensIndex(p.Grid.ReportOmega), "coating");
-                if (!kerrOnly && Carriers != null)
+                if (!kerrOnly && HasCarrierWork)
                 {
                     string where = host.SpecWhere("coating");
                     s.ReportCarriers(host);
                     if (CarrierModel(where) == "level1.5") absorbedJ = s.AbsorbedJ();
-                    else if (host.TryGetValue("peakCarrierDensityM3", out var rho) && sol.CarrierEnhancement > 0)
+                    else if (Carriers != null && host.TryGetValue("peakCarrierDensityM3", out var rho) && sol.CarrierEnhancement > 0)
                         host.AddValue("peakLayerCarrierDensityM3", rho * Math.Pow(sol.CarrierPeakEnhancement / sol.CarrierEnhancement, CarrierOrder(Carriers, where)));
                 }
             }
@@ -700,6 +794,10 @@ namespace UltrafastEngine.Physics
         {
             var c = Carriers;
             string m = c?.GetString("model", null);
+            string mm = MultiphotonAbsorption?.GetString("model", null);
+            if (m != null && mm != null && !m.Equals(mm, StringComparison.OrdinalIgnoreCase))
+                throw new JsonException(where + ": carriers.model \"" + m + "\" and multiphotonAbsorption.model \"" + mm + "\" differ: give one");
+            m = m ?? mm;
             if (Transmission)
             {
                 // a face: the Level 1.5 read-out is a reflection's; Level 1 (the carrier standing wave, with the transmission weight in the phase path)
@@ -712,7 +810,7 @@ namespace UltrafastEngine.Physics
             if (m != "level1" && m != "level1.5") throw new JsonException(where + ": carriers.model must be \"level1.5\" (time-resolved internal field, the default) or \"level1\" (carrier standing wave; got \"" + m + "\")");
             if (m == "level1.5" && !HasStack)
             {
-                if (c?.GetString("model", null) != null) throw new JsonException(where + ": carriers.model \"level1.5\" needs a \"stack\" (the internal field); with a gammaTable use \"level1\"");
+                if (c?.GetString("model", null) != null || mm != null) throw new JsonException(where + ": carriers.model \"level1.5\" needs a \"stack\" (the internal field); with a gammaTable use \"level1\"");
                 return "level1";
             }
             return m;
@@ -781,6 +879,36 @@ namespace UltrafastEngine.Physics
             return f;
         }
 
+        /// <summary>The layers Level 1.5 samples (the carrier layers and those with standalone K-photon absorption) and their cache tag.</summary>
+        private (bool[] sampled, string tag) SampledLayers(string where)
+        {
+            var s = Stack();
+            var mpa = Multiphoton(where);
+            if (mpa == null) return (null, "carriers");
+            var used = (bool[])mpa.Layers.Clone();
+            if (Carriers != null)
+            {
+                var cl = FilmLayerSelector.Select(s.LayerNames, MaterialNames(s), Carriers["material"], where, "carriers.material");
+                for (int l = 0; l < used.Length; l++) used[l] |= cl[l];
+            }
+            return (used, "carriers+mpa " + string.Join("", used.Select(b => b ? '1' : '0')));
+        }
+
+        /// <summary>The Keldysh rate of carrier layer <paramref name="l"/>: bandGapEv (default the layer material's) and reducedMass (default
+        /// effectiveMass).</summary>
+        private KeldyshRate KeldyshOf(FilmStack s, int l, double omega0, double neutralDensityM3, string where, HashSet<string> notes)
+        {
+            var c = Carriers; var m = s.Layers[l].Material;
+            double gap = c.Has("bandGapEv") ? ThinLayerSegment.Num(c, "bandGapEv", double.NaN) : double.NaN;
+            double mass = ThinLayerSegment.Num(c, c.Has("reducedMass") ? "reducedMass" : "effectiveMass", 1);
+            string from = "carriers.bandGapEv";
+            if (!c.Has("bandGapEv")) (gap, from) = CoatingFilmLaws.BandGapEv(m);
+            if (!(gap > 0)) throw new Models.ModelException(where + ": carriers.rate \"keldysh\" needs a band gap for layer " + l + " (" + m.Name + "): give carriers.bandGapEv");
+            if (!(mass > 0)) throw new JsonException(where + ": carriers.reducedMass must be > 0");
+            notes.Add(string.Format(CultureInfo.InvariantCulture, "Keldysh rate in {0}: band gap {1:G4} eV from {2}, reduced mass {3:G3}", m.Name, gap, from, mass));
+            return new KeldyshRate(gap, mass, omega0, neutralDensityM3, m.IndexAt(omega0));
+        }
+
         /// <summary>Collision time (s) of the carriers of stack layer <paramref name="l"/>: <c>carriers.collisionTimeS</c> as a number (all layers) or as an
         /// object keyed by layer or material name (Level 1.5 only); infinite when not given.</summary>
         private double CollisionTime(FilmStack s, int l, string where)
@@ -807,20 +935,34 @@ namespace UltrafastEngine.Physics
             bool two = q.Ay.Any(z => z != Complex.Zero);
             // s and p light at oblique incidence: the fields of each polarisation, one density per depth from the sum of the two intensities
             bool separate = SeparateFields(two);
-            var f = fields ?? DepthFields(q, host, null, null, "carriers", IsP);
-            var fy = !separate ? null : fieldsY ?? DepthFields(q, host, null, null, "carriers", !IsP, f.Bytes);
-            if (InstantaneousFields) { f = f.InstantaneousLimit(); fy = fy?.InstantaneousLimit(); }
             string where = host.SpecWhere("coating");
-            var c = Carriers; int K = CarrierOrder(c, where);
+            var c = Carriers;
+            var mpa = Multiphoton(where);
+            var (sampled, tag) = fields == null ? SampledLayers(where) : (null, null);
+            var f = fields ?? DepthFields(q, host, null, sampled, tag, IsP);
+            var fy = !separate ? null : fieldsY ?? DepthFields(q, host, null, sampled, tag, !IsP, f.Bytes);
+            if (InstantaneousFields) { f = f.InstantaneousLimit(); fy = fy?.InstantaneousLimit(); }
+            int K = c != null ? CarrierOrder(c, where) : mpa.Order;
             double w0 = q.Grid.ReportOmega;
-            bool fr = c.GetBool("frequencyResolved", true);
+            bool fr = c?.GetBool("frequencyResolved", true) ?? true;
             var stack = Stack();
+            var carrierLayers = c == null ? new bool[stack.Layers.Count] : FilmLayerSelector.Select(stack.LayerNames, MaterialNames(stack), c["material"], where, "carriers.material");
+            var keldyshNotes = new HashSet<string>();
             PlasmaResponse PlasmaFor(int l)
             {
+                if (!carrierLayers[l])
+                {
+                    // a layer with standalone K-photon absorption only: no carriers
+                    var none = new PlasmaResponse { N0 = stack.Layers[l].Material.IndexAt(w0), Avalanche = false, Absorption = false, CollisionTimeS = double.PositiveInfinity, SkipNegligible = false };
+                    none.Channels.Add(new PlasmaResponse.Channel { Name = "none", Rate = new MpiRate(0, K, 1.0), DensityM3 = 1 });
+                    return none;
+                }
                 var spec = CarrierSpec(sol, area, where, collisionsChecked: true); spec.Set("enhancement", 1.0); spec.Set("layerIndex", stack.Layers[l].Material.IndexAt(w0));
                 double tau = CollisionTime(stack, l, where);
                 if (double.IsInfinity(tau)) spec.Remove("collisionTimeS"); else spec.Set("collisionTimeS", tau);
+                if (UsesKeldysh && !spec.Has("sigmaK")) spec.Set("sigmaK", 0.0);
                 var pl = ThinLayerSegment.Plasma(spec, w0, host.SpecWhere("freeCarriers"));
+                if (UsesKeldysh) pl.Channels[0].Rate = KeldyshOf(stack, l, w0, pl.Channels[0].DensityM3, where, keldyshNotes);
                 if (HasCoupledPopulations)
                     foreach (var cp in CoupledPopulations)
                         if (cp.Layers[l]) { pl.Populations.Add(cp.Response); pl.Integrator = RateIntegrator.Rk4; }
@@ -835,7 +977,9 @@ namespace UltrafastEngine.Physics
                 starts = CoatingPopulationResponse.LayerStartsM(stack.Layers);
             }
             double e0 = q.TotalEnergyJ();
-            var res = CoatingCarrierResponse.Run(f, q.Ax, q.Grid.OmegaAbsolute, q.Grid.Time, area, PlasmaFor, fr, K, two ? q.Ay : null, HigherOrder, tLab, starts, host.ElementId, fy);
+            var res = CoatingCarrierResponse.Run(f, q.Ax, q.Grid.OmegaAbsolute, q.Grid.Time, area, PlasmaFor, fr, K, two ? q.Ay : null, HigherOrder, tLab, starts, host.ElementId, fy,
+                mpa == null ? (Func<int, (double, int)>)null : l => (mpa.Beta[l], mpa.Order));
+            foreach (var n in keldyshNotes.OrderBy(x => x, StringComparer.Ordinal)) { var note = host.Label("coating") + ": " + n; if (!host.Notes.Contains(note)) host.Notes.Add(note); }
             if (HasCoupledPopulations)
                 foreach (var cp in CoupledPopulations)
                 {
@@ -968,7 +1112,7 @@ namespace UltrafastEngine.Physics
         {
             double aoi = AoiDeg;
             if (aoi == 0) return;
-            bool level1 = HasStack && Carriers != null && CarrierModel(host.SpecWhere("coating")) == "level1";
+            bool level1 = HasStack && HasCarrierWork && CarrierModel(host.SpecWhere("coating")) == "level1";
             if (HasStack && !level1) return;
             string where = host.Where("coating");
             if (Math.Abs(aoi) > MaxTwoPolarisationAoiDeg)
@@ -1027,7 +1171,7 @@ namespace UltrafastEngine.Physics
             }
             System.Threading.Interlocked.Increment(ref _aoiSolveCount);
             var s = Stack();
-            var w = CoatingNonlinearity.JonesWeights(s.Incident, s.Substrate, s.Layers, new CoatingLaws { N2 = LayerN2(s, N2, out _) }, ThetaRad,
+            var w = CoatingNonlinearity.JonesWeights(s.Incident, s.Substrate, s.Layers, Laws(host.SpecWhere("coating")), ThetaRad,
                 g.ReportOmega, g.OmegaAbsolute, Transmission);
             if (d != null) lock (d) { if (d.Count >= 16) d.Clear(); d[key] = w; }
             return w;

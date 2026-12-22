@@ -1217,6 +1217,23 @@
           ],
           "description": "Free carriers made by K-photon absorption in the layers of one material"
         },
+        "n4M4PerW2": {
+          "description": "Kerr saturation, dn = n2 I + n4 I^2: a number for every layer, or an object by layer name, material name or layer index [m^4/W^2] Default: 0."
+        },
+        "raman": {
+          "description": "Delayed Raman of the films: an object by layer or material name, each a delayed-response model {kind, fraction, ...} (fraction: the delayed share of n2; default the model kind's own) Default: none."
+        },
+        "multiphotonAbsorption": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/obj.coatingMultiphotonAbsorption"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "description": "Standalone K-photon absorption beta I^K of some layers"
+        },
         "selfSteepening": {
           "type": "boolean",
           "description": "Self-steepening of the Kerr term Default: true."
@@ -1257,7 +1274,20 @@
         },
         "sigmaK": {
           "type": "number",
-          "description": "K-photon cross-section per neutral [(m^2/W)^K/s]"
+          "description": "K-photon cross-section per neutral (required with rate \"mpi\") [(m^2/W)^K/s]"
+        },
+        "rate": {
+          "type": "string",
+          "enum": ["mpi", "keldysh"],
+          "description": "Photo-ionisation rate: mpi (sigmaK I^K) or keldysh (the band gap; Level 1.5 only; order then sets only the reported Q) Default: mpi."
+        },
+        "bandGapEv": {
+          "type": "number",
+          "description": "keldysh: band gap [eV] Default: the layer material's catalogue value."
+        },
+        "reducedMass": {
+          "type": "number",
+          "description": "keldysh: reduced electron-hole mass / electron mass Default: effectiveMass."
         },
         "neutralDensityM3": {
           "type": "number",
@@ -1301,7 +1331,43 @@
           "description": "Free text."
         }
       },
-      "required": ["material", "order", "sigmaK"],
+      "required": ["material", "order"],
+      "patternProperties": {
+        "^_": {}
+      },
+      "additionalProperties": false
+    },
+    "obj.coatingMultiphotonAbsorption": {
+      "type": "object",
+      "description": "Standalone K-photon absorption of coating layers: the absorbed power per volume is betaK I^K at the local intensity, without carriers. (docs/plugins/coatings.md#film-laws)",
+      "properties": {
+        "material": {
+          "description": "The absorbing layers: a layer name, a material name or alias, a layer index, or a list of them"
+        },
+        "order": {
+          "type": "integer",
+          "description": "Photons K (whole number >= 2)"
+        },
+        "betaK": {
+          "type": "number",
+          "description": "K-photon absorption coefficient (two-photon: m/W) [m^(2K-3)/W^(K-1)]"
+        },
+        "model": {
+          "type": "string",
+          "enum": ["level1.5", "level1"],
+          "description": "As carriers.model; level1 is the carrier standing wave (the only model on a face) Default: level1.5 (a face: level1)."
+        },
+        "comment": {
+          "description": "Free text."
+        },
+        "description": {
+          "description": "Free text."
+        },
+        "notes": {
+          "description": "Free text."
+        }
+      },
+      "required": ["material", "order", "betaK"],
       "patternProperties": {
         "^_": {}
       },
@@ -14265,6 +14331,18 @@
         "n2M2PerW": {
           "type": "object",
           "description": "coating: n2 (m^2/W) by material or layer name, overriding the catalogue n2 (values may be fit objects)"
+        },
+        "n4M4PerW2": {
+          "type": "object",
+          "description": "coating: n4 (m^4/W^2) by material or layer name"
+        },
+        "raman": {
+          "type": "object",
+          "description": "coating: delayed Raman by layer or material name, {kind, fraction, ...}"
+        },
+        "multiphotonAbsorption": {
+          "type": "object",
+          "description": "coating: standalone K-photon absorption {material, order, betaK, model}"
         },
         "aoiDeg": {
           "anyOf": [

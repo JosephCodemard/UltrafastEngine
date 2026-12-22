@@ -110,6 +110,9 @@ namespace UltrafastEngine.Plugins.Fitting
                 TableSolver = HasStack ? null : (Func<FrequencyGrid, CoatingSolution>)FromTables,
                 N2 = Spec.Has("n2M2PerW") ? Spec["n2M2PerW"] : null,
                 Carriers = Carriers,
+                N4 = Spec.Has("n4M4PerW2") ? Spec["n4M4PerW2"] : null,
+                Raman = Spec.GetObject("raman"),
+                MultiphotonAbsorption = Spec.GetObject("multiphotonAbsorption"),
                 SelfSteepening = SelfSteepening,
                 AoiDeg = Num("aoiDeg", 0),
                 IsP = IsP,
@@ -166,7 +169,7 @@ namespace UltrafastEngine.Plugins.Fitting
         /// <summary>Undo the Kerr part (the same path with -n2 Leff(omega)); the carriers are passed through with a note (as <c>freeCarriers</c>).</summary>
         public override PulseField Invert(PulseField p, double regularization)
         {
-            if (Carriers != null) Context.Notes.Add("operator #" + Index + " (coating): the free carriers cannot be undone (absorption, carrier history): passed through unchanged in backward propagation");
+            if (Carriers != null || Spec.Has("multiphotonAbsorption")) Context.Notes.Add("operator #" + Index + " (coating): the free carriers cannot be undone (absorption, carrier history): passed through unchanged in backward propagation");
             return Run(p, null, -1, kerrOnly: true);
         }
         public override string LossMechanism => "absorption";
