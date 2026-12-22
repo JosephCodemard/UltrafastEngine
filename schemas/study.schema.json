@@ -430,6 +430,10 @@
           "type": "integer",
           "description": "Batches between checkpoint writes Default: 1."
         },
+        "warmStart": {
+          "type": "string",
+          "description": "Start from an earlier search: a study result (study.json, its optimum) or an optimiser checkpoint of a study with the same parameters (its best point); relative to the working directory Default: the nominal values."
+        },
         "constraintMode": {
           "type": "string",
           "enum": ["penalty", "augmentedLagrangian", "feasibility"],

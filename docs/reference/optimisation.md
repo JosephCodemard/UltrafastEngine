@@ -251,6 +251,86 @@ What the table shows: for a smooth objective with a few parameters the local sol
 thousands; a least-squares objective (`lm`) is cheapest of all. On a multimodal objective (Rastrigin) only the global solvers reach the
 global minimum. Differential evolution converges slowly on the narrow Rosenbrock valley in 10 dimensions (it used its whole budget).
 
+## Speed
+
+An optimize study hands every batch of solver points to the study runner at once. The points of a batch run in parallel (`parallel`,
+capped by `compute.threads` and `compute.memoryLimitBytes`) or as one device ensemble with a GPU back-end, and every point goes through the
+study caches ([Parameter studies](studies.md#speed)):
+
+* the **prefix cache**: when the variables act only on late elements, each point restarts at the first varied element from the nominal
+  run's pulse;
+* the **point cache** (`cache`: a folder): a rerun, or a study resumed after an interruption, reads finished points instead of running them;
+* **repeated points**: a point bit-identical to one already run in the study is not run again; it gets the earlier point's outputs
+  and its own row (below: 21 of 87 multistart points, 3 of 66 Nelder-Mead points).
+
+`analysis.cache` says what each of these saved (`points`, `simulated`, `repeated`, `pointCache`, `prefixCache.points`) and
+`analysis.batches` how many batches the solver asked for. None of this changes a result: the rows are those of a study without the caches
+or with one thread (`OptimisationSpeedTests`).
+
+**How many points a batch holds** decides what `parallel` and ensembles can gain:
+
+| method | points per batch |
+|---|---|
+| `cmaes`, `de` | the population (`population`; defaults `cmaes` 4 + 3 ln n, `de` 10 n between 20 and 200) |
+| `multistart` | one point per active start (the starts run in lock-step) |
+| `lbfgsb` | 2 n per gradient (central differences; one-sided second-order next to a bound), then one point per line-search step |
+| `lm` | n per Jacobian (forward differences), then one point per trial step |
+| `nelderMead` | one point: the simplex is sequential (its reflection, expansion and contraction each depend on the last value) |
+| `bayesian` | the initial design (max(5, 5 n) points) once, then one point per step (each step refits the surrogate) |
+
+Nelder-Mead and Bayesian optimisation therefore use one thread for most of their runs, whatever `parallel` is. That is the algorithm,
+not a limit of the runner, and their histories are pinned (`StudyOptimizePinTests`); with spare cores and a budget of more than a few
+dozen runs, `cmaes`, `de` or `multistart` finish sooner.
+
+Finite-difference gradients cost n (`lm`) or 2 n (`lbfgsb`) runs per gradient, all in one batch; the sensitivities that
+`ultrafast.optimize` reports at the optimum are 2 n + 1 more runs, also one batch. `lbfgsb` uses central differences (error second order in the step); forward differences would halve the runs per gradient
+with an error first order in the step, and are not offered.
+
+### Measured
+
+`python3 python/tools/bench_optimise.py` (run with nothing else running), 2026-12-22, Apple M3 (4 performance and 4 efficiency cores),
+16 GB, macOS, .NET 10, Accelerate FFT, Release build. The system is two Kerr plates (fused silica, 6 mm each, self-steepening and
+Raman, 250 fs at 1030 nm, 4 uJ; N = 8192, adaptive steps at 1e-8) followed by a grating compressor; the variables are the compressor's
+separation and angle (the last element), the merit is the output FWHM. One point without the prefix cache takes about 0.1 s on one
+thread. Study time is `elapsedS` (nominal run, grid planning and all points).
+
+| case | study time | simulated points | gain |
+|---|---|---|---|
+| `cmaes`, 64 evaluations, prefix cache off, `parallel` 1 | 6.97 s | 65 | 1 |
+| the same, `parallel` 8 | 2.22 s | 65 | 3.2 (same rows) |
+| the same, `parallel` 8, prefix cache on (every point starts at the compressor) | 0.64 s | 65 | 3.5 over `parallel` 8 alone |
+| `cmaes`, `parallel` 8, point cache: first run | 2.25 s | 65 | |
+| the same study again | 0.45 s | 0 (65 read from the cache) | 5.0 (same rows) |
+
+Every solver with 80 evaluations, `parallel` 8, prefix cache off:
+
+| method | points | batches | points per batch | repeated (not run) | simulated | study time | best FWHM (100 fs) |
+|---|---|---|---|---|---|---|---|
+| `nelderMead` (converged) | 66 | 63 | 1.0 | 3 | 63 | 6.89 s | 1.411 |
+| `cmaes` (population 8) | 81 | 11 | 7.4 | 0 | 81 | 2.80 s | 1.426 |
+| `de` (population 16) | 80 | 5 | 16.0 | 0 | 80 | 2.59 s | 1.412 |
+| `lbfgsb` | 84 | 36 | 2.3 | 0 | 84 | 4.48 s | 1.411 |
+| `multistart` (4 starts, `lbfgsb`) | 87 | 12 | 7.2 | 21 | 66 | 2.94 s | 1.411 |
+| `bayesian` | 80 | 71 | 1.1 | 0 | 80 | 8.28 s | 1.411 |
+
+With 2 variables every solver reaches about the same compressor setting, and the time follows the points per batch. 21 of multistart's
+87 points (24 %) repeated earlier points and were not run again.
+
+Device ensembles, a 16-point scan of the same study (prefix cache off): the CPU with 8 points at once took 0.88 s; the OpenCL back-end on
+the Portable Computing Language CPU device (this Mac's only double-precision OpenCL device) ran the points as one ensemble (32 element
+propagations in 2 launches) in 1.64 s, with outputs equal to the CPU's to 1.2e-15; Metal (`precision: "single"`, the Apple M3 GPU) took
+1.35 s, within 3.0e-8 of the CPU, and runs the points one by one because ensembles need double precision. No CUDA device was available,
+so the gain of an ensemble on a double-precision GPU is not measured here; see [Speed](speed.md#device-ensembles-for-studies) for
+measured ensemble gains. With a GPU back-end, a population at least as large as `ensemble` (default 64) fills the launches.
+
+### Warm start and surrogate reuse
+
+* `optimiser.warmStart` starts a study at the optimum of an earlier `study.json`, or at the best point of a checkpoint of a study with the
+  same parameters; `ultrafast.optimize(..., x0=earlier_result)` does the same from Python for every method (it sets the variables'
+  `nominal`). Only the start moves; a resumed checkpoint is the way to reuse the earlier evaluations themselves.
+* `bayesian` reuses its surrogate data on a checkpoint resume (the replayed points are its data, nothing is run again). A warm start
+  only moves the first point of its initial design: seeding the Gaussian process with another study's points is not built.
+
 ## Determinism and checkpoints
 
 Every random choice of a solver comes from one random-number generator seeded with `seed`, and the results of a batch are told back in
@@ -306,6 +386,10 @@ retrieval keep their own Levenberg-Marquardt loops.
 * `python/tests/test_optimise.py`: `optimize` with a named solver gives the rows of the study; a named solver, a callable and an ask /
   tell object reach the separation of a grating pair that Treacy's GDD gives; progress stop, budgets, Python callbacks (equal to the
   expression, exceptions reach the caller), the same seed gives the same history. `OptimisationMeritTests` covers `evaluate`.
+* `OptimisationSpeedTests`: a repeated point is run once and its reused outputs equal a fresh run bit for bit; a rerun with the point
+  cache runs no simulation and gives the same rows (`nelderMead`, `cmaes`, `lbfgsb`); with the variable on the last element every point
+  starts there; `parallel` 1 and 4 give the same study for `cmaes`, `de`, `lbfgsb`, `multistart` and `bayesian`; a warm start from a `study.json` or a checkpoint
+  starts at the earlier optimum.
 * `StudyOptimizePinTests`: the optimize study's default Nelder-Mead gives the rows and optimum it gave before the library existed, bit
   for bit.
 * `FittingEstimatorPinTests`: the fitting estimators give the results (values, cost histories, iterations, simulation counts) they gave
@@ -319,5 +403,7 @@ retrieval keep their own Levenberg-Marquardt loops.
   [fitting plugin](../plugins/fitting.md)).
 * `callback` terms need a registry, so a study file run from the command line cannot use them.
 * Gradients are finite differences (no adjoints): 2 n runs per gradient for `lbfgsb`.
+* `nelderMead` and `bayesian` (after its initial design) ask one point at a time, so `parallel` and device ensembles do not speed them up.
+* Device ensembles need a double-precision GPU (CUDA, or OpenCL with FP64); Metal runs study points one by one.
 * The `bayesian` surrogate fit grows as the cube of the evaluated points: keep its budget to a few hundred.
 * Multistart uses a Sobol sequence for its starts up to 16 parameters, uniform random points beyond.

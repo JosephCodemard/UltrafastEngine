@@ -6469,6 +6469,8 @@ class StudyOptimiser(TypedDict, total=False):
     """File for the optimiser state (relative to the working directory); an existing checkpoint of the same study is resumed without re-running its points"""
     checkpointEvery: int
     """Batches between checkpoint writes Default: 1."""
+    warmStart: str
+    """Start from an earlier search: a study result (study.json, its optimum) or an optimiser checkpoint of a study with the same parameters (its best point); relative to the working directory Default: the nominal values."""
     constraintMode: Literal["penalty", "augmentedLagrangian", "feasibility"]
     """How constraints are handled: a fixed quadratic penalty, rounds of an augmented Lagrangian, or feasibility first (de only) Default: feasibility for de, else augmentedLagrangian."""
     comment: Any

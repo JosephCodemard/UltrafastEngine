@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1743 tests** in 193 classes. **1397** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **46** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1748 tests** in 194 classes. **1402** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **46** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -144,6 +144,7 @@ Every C# test of the engine: **1743 tests** in 193 classes. **1397** of them che
 | [Grid, carrier and solver accuracy](#onecycletests) | `OneCycleTests` | 5 | 5 |
 | [Regressions from the open-bug sweep](#openbugregressiontests) | `OpenBugRegressionTests` | 11 | 8 |
 | [Studies: merit functions and constraints](#optimisationmerittests) | `OptimisationMeritTests` | 11 | 10 |
+| [Studies: optimisation speed (caches, threads, warm start)](#optimisationspeedtests) | `OptimisationSpeedTests` | 5 | 5 |
 | [Optimisation: core solvers, constraints, determinism, checkpoints](#optimisationtests) | `OptimisationTests` | 15 | 15 |
 | [Overrides: every numeric element key is overridable or on the reasoned allow-list](#overridablepropertiestests) | `OverridablePropertiesTests` | 9 | 9 |
 | [Overrides: complex index, n2, field profiles and Raman in add / transform mode](#overridemodeextendedtests) | `OverrideModeExtendedTests` | 7 | 6 |
@@ -2450,6 +2451,18 @@ Studies: merit functions and constraints.
 | `SummaryAndFluenceOutputs` | summary paths, and the fluence of a surface element F = 2 E / (pi wx wy) (the damage reading a constraint bounds) | 1e-9 |
 | `WeightedSum_OfScaledTerms` | the merit is the weighted sum of the scaled terms (min: w y / s, max: -w y / s); the optimum is the lowest sum over the rows | 1e-12 |
 | `WrongInput_IsRefused` | wrong input is refused at load with the reason | exact |
+
+## OptimisationSpeedTests
+
+Studies: optimisation speed (caches, threads, warm start).
+
+| test | reference | tolerance |
+|---|---|---|
+| `CachedRerun_RunsNoSimulationAndGivesTheSameRows` | a rerun of the same study with the point cache reads every point from it | bit for bit (rows), zero simulations |
+| `PrefixCache_VariableOnTheLastElement_EveryPointStartsThere` | prefix cache: elements before the first varied one are taken from the nominal run | counts exact |
+| `RepeatedPoints_InOneBatchAndLater_AreRunOnce` | a deterministic run: bit-identical values give bit-identical outputs | bit for bit |
+| `SameSeed_OneAndFourPointsAtOnce_GiveTheSameStudy` | points of a batch are told in ask order: the thread count changes nothing | bit for bit |
+| `WarmStart_FromAStudyResultOrACheckpoint_StartsAtTheEarlierOptimum` | warm start: the first evaluated point is the earlier optimum | 1e-12 relative (unit-box round trip) |
 
 ## OptimisationTests
 

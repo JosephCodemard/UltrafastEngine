@@ -166,6 +166,9 @@ namespace UltrafastEngine.Engine
         /// <summary>File of the optimiser state (written as the study runs; an existing one of the same study is resumed). Relative to the working directory, like "cache".</summary>
         public string Checkpoint;
         public int CheckpointEvery = 1;
+        /// <summary>Start point from an earlier search ("warmStart"): a study result (study.json: its analysis.optimum) or an optimiser
+        /// checkpoint (its best point). Relative to the working directory, like "checkpoint". Null: the nominal values.</summary>
+        public string WarmStart;
         /// <summary>How constraints are handled ("constraintMode": penalty, augmentedLagrangian, feasibility; Auto: the solver's default).</summary>
         public Optimisation.ConstraintMode ConstraintMode = Optimisation.ConstraintMode.Auto;
 
@@ -191,6 +194,7 @@ namespace UltrafastEngine.Engine
                 Population = o.Has("population") ? o.GetInt("population", 0) : (int?)null, Starts = o.Has("starts") ? o.GetInt("starts", 8) : (int?)null,
                 ConstraintMode = ParseConstraintMode(o.GetString("constraintMode", null)),
                 Local = o.GetString("local", null), Checkpoint = o.GetString("checkpoint", null), CheckpointEvery = Math.Max(1, o.GetInt("checkpointEvery", 1)),
+                WarmStart = o.GetString("warmStart", null),
             };
             if (s.MaxEvaluations.HasValue && s.MaxEvaluations.Value < 1) throw new JsonException("study optimiser: maxEvaluations must be at least 1");
             if (s.Local != null && Optimisation.Optimisers.Resolve(s.Local) == null) throw new JsonException("study optimiser: unknown local method \"" + s.Local + "\"");

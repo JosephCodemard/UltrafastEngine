@@ -81,7 +81,8 @@ An unknown `mode` is an error: `study mode must be scan, optimize, sensitivity o
   minimises (y - target)^2. From Python, [`ultrafast.optimize`](optimisation.md#from-python) builds and runs such a study. Instead of `objective`, a list [`merit`](optimisation.md#merit-functions) sums several terms, and
   [`constraints`](optimisation.md#constraints-in-a-study) bound outputs such as the energy, the B-integral, the bandwidth or a fluence.
   `analysis` holds `optimum` (parameter values), `objective`, `goal`, `value`, `evaluations`, `method`,
-  `stopReason`, `converged`, `iterations`, and `minima` for multistart. Every evaluated point is a row of the result.
+  `stopReason`, `converged`, `iterations`, `batches` (the asks of the solver: points per batch is what `parallel` and ensembles can
+  use), and `minima` for multistart. Every evaluated point is a row of the result.
 * **sensitivity**: `"sensitivity": {"method": "local", "stepFraction": 0.01}` (central differences: derivative and
   elasticity d ln y / d ln p at the nominal point) or `{"method": "sobol", "samples": 256}` (global first-order and
   total indices, Saltelli / Jansen estimators, N (d + 2) runs for d parameters; the sequence has 2 d dimensions, so at most 8 parameters). `analysis.sensitivities[output][parameter]` is `{first, total}` for `sobol`.
@@ -116,6 +117,7 @@ are in [Optimisation](optimisation.md).
 | `fdStep` | 1e-3 | finite-difference step of `lbfgsb` and `lm`, as a fraction of the parameter box |
 | `constraintMode` | per solver | `augmentedLagrangian`, `penalty` or `feasibility` (`de` only): how [`constraints`](optimisation.md#constraints-in-a-study) are handled |
 | `checkpoint`, `checkpointEvery` | none, 1 | file of the optimiser state, written every `checkpointEvery` batches (relative to the working directory, like `cache`) |
+| `warmStart` | none | start from an earlier search: a `study.json` result (its `optimum`, by parameter name; a parameter it lacks keeps its nominal value) or a `checkpoint` file of a study with the same parameters and ranges (its best point, feasible first). Only the start moves: nothing of the earlier search is reused (resume from a checkpoint for that) |
 
 **Checkpoints.** When the `checkpoint` file exists and belongs to the same study (same system, run, parameters, outputs, objective,
 solver settings and seed), its points are replayed without running them (their rows are restored) and the search continues exactly
@@ -148,6 +150,12 @@ time trace, which a study output does not give.
   What a callback gives is never cached: the restart and the node cache stop at an element that uses one, the point cache is off,
   and a note starting `callback: not cached` says so ([Callbacks and caches](models.md#callbacks-and-caches)).
 * `parallel` runs points at the same time (each run also uses multiple cores for its FFTs).
+* **Repeated points** are run once: a point whose parameter values are bit-identical to a point already run in the study (or earlier
+  in the same batch) gets that point's outputs and its own row, with a note `repeated points: ...`. The runs are deterministic, so
+  the rows are what a new run would give. Not with callbacks (user code may not be deterministic).
+* **What the points cost**: `analysis.cache` holds `points` (rows asked), `simulated` (runs made; the nominal run and the grid planning
+  are not counted), `repeated`, `pointCache` (points read from the point cache) and `prefixCache` (`element`, `index`, `elements`, and
+  `points`: the simulated points that started at that element). A rerun with the point cache has `simulated` 0.
 * **Device ensembles** (`"ensemble"`, default on with a GPU back-end): when the run's `compute.backend` is `cuda`, `opencl` or `auto` with a
   device, the points of a batch run together, and their 1-D envelope elements are integrated as one ensemble, up to `ensemble` points (default
   64) per set of kernel launches. Each point keeps its own adaptive steps, so the results equal a point-by-point run to rounding (checked to

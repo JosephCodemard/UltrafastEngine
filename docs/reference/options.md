@@ -2871,6 +2871,7 @@ Solver and budget of an optimize study (docs/reference/studies.md#optimiser, doc
 | `fdStep` | number |  | 1e-3 | Finite-difference step of lbfgsb and lm, as a fraction of the parameter box |
 | `checkpoint` | string |  |  | File for the optimiser state (relative to the working directory); an existing checkpoint of the same study is resumed without re-running its points |
 | `checkpointEvery` | integer |  | 1 | Batches between checkpoint writes |
+| `warmStart` | string |  | the nominal values | Start from an earlier search: a study result (study.json, its optimum) or an optimiser checkpoint of a study with the same parameters (its best point); relative to the working directory |
 | `constraintMode` | `"penalty"` \| `"augmentedLagrangian"` \| `"feasibility"` |  | feasibility for de, else augmentedLagrangian | How constraints are handled: a fixed quadratic penalty, rounds of an augmented Lagrangian, or feasibility first (de only) |
 
 ### `studyParameter`

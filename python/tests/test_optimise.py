@@ -212,3 +212,23 @@ def test_nevergrad_adapter_runs_its_budget():
     pytest.importorskip("nevergrad")
     r = uf.optimize(SYSTEM, RUN, VARS, MERIT, method=adapters.nevergrad("OnePlusOne", budget=20, seed=1), sensitivity=False)
     assert r.evaluations == 20
+
+
+def test_warm_start_from_an_earlier_result_starts_at_its_optimum(tmp_path):
+    first = uf.optimize(SYSTEM, RUN, VARS, MERIT, method="cmaes", max_evaluations=24, seed=2, sensitivity=False)
+    # x0 from the result: the first point of every method is the earlier optimum
+    def from_x0(f, x0, bounds):
+        f(np.asarray(x0, dtype=float))
+
+    for method in ("nelderMead", from_x0):
+        warm = uf.optimize(SYSTEM, RUN, VARS, MERIT, method=method, max_evaluations=8, x0=first, sensitivity=False)
+        assert warm.history[0].x[0] == pytest.approx(first.x[KEY], rel=1e-12)
+        assert warm.f <= first.f * (1 + 1e-12)
+    assert uf.optimize(SYSTEM, RUN, VARS, MERIT, max_evaluations=3, x0=[0.2], sensitivity=False).history[0].x[0] == pytest.approx(0.2, rel=1e-12)
+    with pytest.raises(ValueError):
+        uf.optimize(SYSTEM, RUN, VARS, MERIT, x0={"element:comp/nope": 1.0})
+    # the study key: warmStart from a study.json written by the engine
+    s = uf.study(SYSTEM, RUN, VARS, mode="optimize", merit=MERIT, optimiser={"method": "cmaes", "maxEvaluations": 24}, output=str(tmp_path / "a"))
+    warm = uf.optimize(SYSTEM, RUN, VARS, MERIT, max_evaluations=6, optimiser={"warmStart": str(tmp_path / "a" / "study.json")}, sensitivity=False)
+    assert warm.history[0].x[0] == pytest.approx(s["analysis"]["optimum"][KEY], rel=1e-12)
+    assert any(n.startswith("warm start:") for n in warm.notes)

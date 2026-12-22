@@ -4,7 +4,8 @@
 //   StudyOptimisation.Run(StudyContext)   builds the Problem (u in [0, 1]^d, start = the nominal values, mapped with
 //                         StudyParameter.FromUnit after clamping), the StudyObjective, the settings and budget from the "optimiser" block,
 //                         runs Optimisers.Minimise and writes Result.Analysis: optimum, objective, goal, value, evaluations (as before)
-//                         and method, stopReason, converged, iterations, minima (multistart).
+//                         and method, stopReason, converged, iterations, batches (asks evaluated; points per batch = what parallel
+//                         and ensembles can use), minima (multistart).
 //                         With "merit" or "constraints" also analysis.merit, analysis.constraints and analysis.feasible.
 //   StudyObjective : IObjective   F, R and G from the merit and constraints (Engine/StudyMerit.cs; "objective" is a one-term merit:
 //                         min -> y, max -> -y, target -> (y - target)^2 with residual R = [y - target]); a failed point or a NaN
@@ -14,6 +15,10 @@
 // re-run) and the search continues exactly as if it had not stopped. The key leaves out maxEvaluations and maxSeconds, so a stopped study
 // can be continued with a larger budget; when the solver then asks other points than the checkpoint holds (bayesian sizes its initial
 // design from the budget, multistart splits it between the starts), the study starts afresh with a note.
+// Warm start ("optimiser.warmStart"): the start point (X0) is the optimum of an earlier study result (study.json, analysis.optimum, by
+// parameter name; parameters it lacks keep their nominal value) or the best point of an optimiser checkpoint (feasible first; its unit-box
+// coordinates, so the study must have the same parameters and ranges). Only the start moves: no evaluation of the earlier search is reused
+// (a checkpoint resume does that). StudyOptimisation.WarmStart(ctx, path, notes) -> unit-box X0.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -110,6 +115,7 @@ namespace UltrafastEngine.Engine
                 Scale = Enumerable.Repeat(1.0, d).ToArray(), Step = Enumerable.Repeat(fd, d).ToArray(), Names = spec.Parameters.Select(p => p.Name).ToArray(),
                 Objective = objective, Cancel = ctx.Cancel, Constraints = objective.Merit.ConstraintCount,
             };
+            if (os.WarmStart != null) problem.X0 = WarmStart(ctx, os.WarmStart, problem.X0, res.Notes);
             var options = new MinimiseOptions { Checkpoint = os.Checkpoint, CheckpointEvery = os.CheckpointEvery };
             if (spec.OnBatch != null) options.Progress = r => spec.OnBatch(r.Evaluations, r.F, objective.Values(r.X));
             if (os.Checkpoint != null)
@@ -117,6 +123,7 @@ namespace UltrafastEngine.Engine
                 string key = string.Join("|", method, spec.Seed, spec.Objective, spec.Goal, spec.Target.ToString("R", CultureInfo.InvariantCulture),
                     settings.Tolerance?.ToString("R", CultureInfo.InvariantCulture), os.Population, os.Sigma0?.ToString("R", CultureInfo.InvariantCulture), os.Starts, fd.ToString("R", CultureInfo.InvariantCulture), os.Local);
                 if (merit) key += "|merit " + string.Join(" / ", spec.Merit.Select(t => t.Describe()));
+                if (os.WarmStart != null) key += "|x0 " + string.Join(",", problem.X0.Select(v => BitConverter.DoubleToInt64Bits(v).ToString("x16")));
                 if (spec.Constraints.Count > 0) key += "|constraints " + os.ConstraintMode + " " + string.Join(" / ", spec.Constraints.Select(c => c.Describe()));
                 options.Key = ctx.InputKey(key);
                 JsonObject saved = null;
@@ -157,7 +164,7 @@ namespace UltrafastEngine.Engine
                 return i >= 0 ? res.Outputs[i][io] : double.NaN;
             }
             res.Analysis.Set("optimum", o).Set("objective", merit ? "merit" : spec.Objective).Set("goal", merit ? "min" : spec.Goal).Set("value", ValueAt(bv, r0.F)).Set("evaluations", r0.Evaluations)
-                .Set("method", method).Set("stopReason", r0.StopReason).Set("converged", r0.Converged).Set("iterations", r0.Iterations);
+                .Set("method", method).Set("stopReason", r0.StopReason).Set("converged", r0.Converged).Set("iterations", r0.Iterations).Set("batches", r0.Batches);
             if (merit || spec.Constraints.Count > 0) Report(res, objective.Merit, bv, merit, r0, problem.ConstraintTolerance);
             if (r0.Replayed > 0) res.Analysis.Set("replayed", r0.Replayed);
             if (r0.Minima != null)
@@ -175,6 +182,51 @@ namespace UltrafastEngine.Engine
             foreach (var w in r0.Warnings) res.Notes.Add("optimiser warning: " + w);
             if (method != "nelderMead" || r0.StopReason != StopReasons.Converged)
                 res.Notes.Add(string.Format(CultureInfo.InvariantCulture, "optimiser {0}: {1} evaluations in {2} batches, stop reason {3}", method, r0.Evaluations, r0.Batches, r0.StopReason));
+        }
+
+        /// <summary>The unit-box start point read from <paramref name="path"/>: a study result's optimum, or a checkpoint's best point.</summary>
+        internal static double[] WarmStart(StudyContext ctx, string path, double[] nominal, List<string> notes)
+        {
+            var ps = ctx.Spec.Parameters; int d = ps.Count;
+            if (!File.Exists(path)) throw new JsonException("optimiser warmStart: file " + path + " not found (a study.json result or an optimiser checkpoint)");
+            JsonObject doc;
+            try { doc = JsonValue.ParseFile(path).AsObject(); }
+            catch (Exception ex) when (ex is IOException || ex is JsonException || ex is InvalidCastException || ex is InvalidOperationException) { throw new JsonException("optimiser warmStart: " + path + " is not a JSON object (" + ex.Message + ")"); }
+            var x0 = (double[])nominal.Clone();
+            string format = doc.GetString("format", "");
+            if (format == "ultrafast-optimiser-state")
+            {
+                if (doc.GetInt("n", -1) != d) throw new JsonException("optimiser warmStart: checkpoint " + path + " has " + doc.GetInt("n", -1) + " parameters, this study " + d);
+                double[] best = null; EvalResult be = null;
+                foreach (var (x, r) in OptimState.Batches(doc))
+                    for (int i = 0; i < x.Length; i++)
+                    {
+                        var e = r[i];
+                        if (double.IsNaN(e.F) || double.IsInfinity(e.F)) continue;
+                        bool ok = e.Violation(1e-6) == 0, bok = be != null && be.Violation(1e-6) == 0;
+                        if (be == null || (ok && !bok) || (ok == bok && (ok ? e.F < be.F : e.Violation() < be.Violation()))) { best = x[i]; be = e; }
+                    }
+                if (best == null) throw new JsonException("optimiser warmStart: checkpoint " + path + " holds no successful evaluation");
+                for (int k = 0; k < d; k++) x0[k] = Math.Max(0, Math.Min(1, best[k]));
+                notes.Add(string.Format(CultureInfo.InvariantCulture, "warm start: the best point of checkpoint {0} (merit {1:G6}), taken in this study's parameter box", path, be.F));
+                return x0;
+            }
+            var opt = doc.GetObject("analysis")?.GetObject("optimum");
+            if (opt == null) throw new JsonException("optimiser warmStart: " + path + " has no analysis.optimum (give the study.json of an optimize study, or an optimiser checkpoint)");
+            var missing = new List<string>(); var clamped = new List<string>();
+            for (int k = 0; k < d; k++)
+            {
+                double v = opt.GetDouble(ps[k].Name, double.NaN);
+                if (double.IsNaN(v)) { missing.Add(ps[k].Name); continue; }
+                double u = ps[k].Values != null ? (Array.IndexOf(ps[k].Values, v) is int j && j >= 0 ? (j + 0.5) / ps[k].Values.Length : double.NaN) : ps[k].ToUnit(v);
+                if (double.IsNaN(u)) { missing.Add(ps[k].Name); continue; }
+                if (u < 0 || u > 1) clamped.Add(ps[k].Name);
+                x0[k] = Math.Max(0, Math.Min(1, u));
+            }
+            if (missing.Count == d) throw new JsonException("optimiser warmStart: the optimum in " + path + " names none of this study's parameters (" + string.Join(", ", ps.Select(p => p.Name)) + ")");
+            notes.Add("warm start: the optimum of " + path + (missing.Count > 0 ? "; nominal values kept for " + string.Join(", ", missing) : "")
+                + (clamped.Count > 0 ? "; moved onto the parameter box: " + string.Join(", ", clamped) : ""));
+            return x0;
         }
 
         /// <summary>analysis.merit, analysis.constraints and analysis.feasible at the optimum.</summary>

@@ -265,12 +265,39 @@ def _terms(merit: Any) -> List[Dict[str, Any]]:
     return [{"output": t} if isinstance(t, str) else {"callback": t} if callable(t) else dict(t) for t in merit]
 
 
+def _warm(variables: "Sequence[T.StudyParameter]", x0: Any) -> List[Any]:
+    """The variables with ``nominal`` replaced by the warm-start values ``x0`` (see :func:`optimize`)."""
+    out = [dict(v) for v in variables]
+    if x0 is None:
+        return out
+    if isinstance(x0, OptimiseResult):
+        x0 = x0.x
+    names = [str(v.get("name") or v.get("path")) for v in out]
+    if isinstance(x0, Mapping):
+        unknown = [k for k in x0 if k not in names and k not in [v.get("path") for v in out]]
+        if unknown:
+            raise ValueError("x0 names no variable " + ", ".join(map(str, unknown)) + " (variables: " + ", ".join(names) + ")")
+        for v, n in zip(out, names):
+            for k in (n, v.get("path")):
+                if k in x0:
+                    v["nominal"] = float(x0[k])
+                    break
+        return out
+    values = [float(a) for a in x0]
+    if len(values) != len(out):
+        raise ValueError(f"x0 has {len(values)} values for {len(out)} variables")
+    for v, a in zip(out, values):
+        v["nominal"] = a
+    return out
+
+
 def optimize(system: Any, run: Any, variables: "Sequence[T.StudyParameter]",
              merit: "Union[str, Callable[..., Any], T.StudyMeritTerm, Sequence[T.StudyMeritTerm]]", *,
              constraints: "Optional[Sequence[T.StudyConstraint]]" = None,
              method: Union[Method, Minimiser, Optimiser] = "nelderMead",
              max_evaluations: int = 200, max_seconds: Optional[float] = None, tolerance: Optional[float] = None,
              stall: Optional[int] = None, seed: Optional[int] = None, parallel: Optional[int] = None,
+             x0: "Optional[Union[OptimiseResult, Mapping[str, float], Sequence[float]]]" = None,
              optimiser: "Optional[T.StudyOptimiser]" = None, outputs: Sequence[str] = (),
              functions: Optional[Mapping[str, Callable[..., Any]]] = None,
              progress: Optional[Callable[[Progress], Optional[bool]]] = None,
@@ -288,6 +315,9 @@ def optimize(system: Any, run: Any, variables: "Sequence[T.StudyParameter]",
     ``optimiser`` (the other keys of the study's "optimiser" block, e.g. ``population``, ``checkpoint``) apply to named methods only.
     ``seed`` seeds a named solver (same seed, same history); an external optimiser has its own seed. ``parallel``: points run at once.
     ``progress(p)`` is called after every batch; returning False stops the search (stop reason "stopped").
+    ``x0``: warm start, for every method: an earlier :class:`OptimiseResult` (its ``x``), a mapping name -> value or one value per variable;
+    it replaces the variables' ``nominal`` (variables a mapping does not name keep theirs). Only the start moves; for a named method the
+    study key ``optimiser={"warmStart": "study.json"}`` does the same from a file.
 
     ``sensitivity``: finite differences of the merit at the optimum, with steps of ``sensitivity_step`` of each range (2 n + 1 further
     runs, not counted in ``evaluations``). The other keyword options are study keys (``fidelity``, ``freezeGrid``, ``cache``, ...)."""
@@ -298,7 +328,7 @@ def optimize(system: Any, run: Any, variables: "Sequence[T.StudyParameter]",
         raise ValueError("tolerance, stall and optimiser apply to named methods; set them on your own optimiser")
     opts: Dict[str, Any] = dict(options)
     fidelity = opts.pop("fidelity", None)
-    keys: Dict[str, Any] = {**opts, "mode": "optimize", "parameters": list(variables), "outputs": list(outputs), "merit": _terms(merit)}
+    keys: Dict[str, Any] = {**opts, "mode": "optimize", "parameters": _warm(variables, x0), "outputs": list(outputs), "merit": _terms(merit)}
     if constraints is not None:
         keys["constraints"] = [dict(c) for c in constraints]
     if seed is not None:

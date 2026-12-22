@@ -5,11 +5,14 @@
 //                         ranges), fills the node cache of a branched system, works out the prefix-cache restart element, the point
 //                         cache and the device-ensemble size, and drops instruments no output reads.
 //   (double[][] Outs, string[] Errs) Evaluate(IList<double[]> values)   one batch of points (physical parameter values): run in parallel
-//                         (or as device ensembles), rows appended to Result in the order of the points (not of completion)
+//                         (or as device ensembles), rows appended to Result in the order of the points (not of completion). A point
+//                         whose values are bit-identical to one already run in this study (or earlier in the same batch) is not run
+//                         again: its outputs are reused (the runs are deterministic; off when user callbacks are in the system or run).
 //   double[][] Batch(IList<double[]> values)   Evaluate, outputs only (what scan and sensitivity use)
 //   AddRows(values, outs, errs)   rows that were not evaluated here (an optimisation resumed from a checkpoint)
 //   string InputKey(string extra)   hash of the engine version, the prepared system and run, the parameters and outputs (checkpoint key)
-//   Finish(stopwatch)     the closing notes (ensembles, point cache, node cache) and the elapsed time
+//   Finish(stopwatch)     the closing notes (ensembles, repeated points, point cache, prefix cache, node cache), analysis.cache
+//                         (points, simulated, repeated, pointCache, prefixCache, nodeCacheHits) and the elapsed time
 // The optimize mode (Engine/StudyOptimisation.cs) hands whole batches of an optimiser's asks to Evaluate.
 using System;
 using System.Collections.Concurrent;
@@ -47,11 +50,12 @@ namespace UltrafastEngine.Engine
         private readonly GraphCache _cache;
         private readonly RunResult _nominal;
         private readonly int _first, _parallel, _ensemble;
-        private readonly bool _pointCache;
-        private readonly ConcurrentDictionary<double[], double[][]> _kept = new ConcurrentDictionary<double[], double[][]>();
+        private readonly bool _pointCache, _repeatCache;
+        /// <summary>Points already evaluated in this study, by the bit pattern of their values: outputs, error, kept arrays.</summary>
+        private readonly ConcurrentDictionary<string, (double[] Out, string Err, double[][] Arrays)> _seen = new ConcurrentDictionary<string, (double[] Out, string Err, double[][] Arrays)>();
         private readonly List<EnsembleGate> _ensembleGates = new List<EnsembleGate>();
         private readonly object _lock = new object();
-        private int _done, _total, _cached;
+        private int _done, _total, _cached, _simulated, _prefixRuns, _repeated;
 
         public StudyContext(SystemDescription system, RunSpec run, StudySpec spec, ModelRegistry registry = null, Action<int, int> progress = null, CancellationToken cancel = default)
         {
@@ -114,6 +118,7 @@ namespace UltrafastEngine.Engine
                 if (what.Count > 0) res.Notes.Add(callbacks.Note(string.Join("; ", what)));
             }
             _pointCache = spec.CacheDir != null && !callbacks.Any;
+            _repeatCache = !callbacks.Any;
             if (first > 0) res.Notes.Add("prefix cache: every point restarts at element #" + first + " (" + system.Elements[first].Id + ")");
             _cache = cache; _nominal = nominal; _first = first;
             _ensemble = Studies.EnsembleSize(spec, r0);
@@ -122,7 +127,7 @@ namespace UltrafastEngine.Engine
         private static bool ReadsInstruments(string output) =>
             new[] { "instrument:", "comparison:", "summary:instruments", "summary:comparisons", "summary:measuredChi2" }.Any(k => output.StartsWith(k, StringComparison.OrdinalIgnoreCase));
 
-        private (double[] Out, string Err) EvalOne(double[] values)
+        private (double[] Out, string Err, double[][] Arrays) EvalOne(double[] values)
         {
             var spec = Spec;
             Cancel.ThrowIfCancellationRequested();
@@ -131,7 +136,7 @@ namespace UltrafastEngine.Engine
             {
                 Interlocked.Increment(ref _cached);
                 lock (_lock) _progress?.Invoke(++_done, _total);
-                return (hit, null);
+                return (hit, null, null);
             }
             var (s, r) = Studies.Build(SystemJson, RunJson, spec.Parameters, values, System.BaseDirectory, Run.BaseDirectory);
             // memory: a point's outputs read scalars and 1-D pulses, never a transverse profile that no instrument reads; an explicit outputs.keepProfiles is kept
@@ -140,6 +145,8 @@ namespace UltrafastEngine.Engine
             RunResult rr;
             string err = null;
             double[] outv;
+            double[][] arrays = null;
+            Interlocked.Increment(ref _simulated);
             try
             {
                 if (_cache != null)
@@ -151,16 +158,24 @@ namespace UltrafastEngine.Engine
                 else if (_first > 0 && !(r.Raw?.Has("fit") ?? false))
                 {
                     var c = Compiler.Compile(s, r, Registry);
+                    Interlocked.Increment(ref _prefixRuns);
                     rr = Executor.ExecuteFrom(c, _nominal, _first, Cancel);
                 }
                 else rr = Simulation.Run(s, r, Registry, null, Cancel);
                 outv = Studies.Extract(rr, spec.Outputs);
-                if (spec.ArrayOutputs.Count > 0) _kept[values] = spec.ArrayOutputs.Select(a => Studies.ExtractArray(rr, a)).ToArray();
+                if (spec.ArrayOutputs.Count > 0) arrays = spec.ArrayOutputs.Select(a => Studies.ExtractArray(rr, a)).ToArray();
             }
             catch (Exception ex) when (!(ex is OperationCanceledException || ex is UserCallbackException)) { err = ex.Message; outv = spec.Outputs.Select(_ => double.NaN).ToArray(); }
             if (cacheFile != null && err == null) Studies.WritePoint(cacheFile, outv);
             lock (_lock) _progress?.Invoke(++_done, _total);
-            return (outv, err);
+            return (outv, err, arrays);
+        }
+
+        private static string Key(double[] values)
+        {
+            var sb = new StringBuilder(17 * values.Length);
+            foreach (var v in values) sb.Append(BitConverter.DoubleToInt64Bits(v).ToString("x16")).Append(',');
+            return sb.ToString();
         }
 
         /// <summary>Evaluates a batch of points (physical values) and appends their rows, in the order of the points.</summary>
@@ -168,16 +183,42 @@ namespace UltrafastEngine.Engine
         {
             var spec = Spec; var res = Result;
             _total += points.Count;
-            var outs = new double[points.Count][]; var errs = new string[points.Count];
-            if (_ensemble > 1 && points.Count > 1) EnsembleGate.RunMembers(points.Count, Math.Min(points.Count, _ensemble), i => { var e = EvalOne(points[i]); outs[i] = e.Out; errs[i] = e.Err; }, _ensemble, _ensembleGates);
+            var outs = new double[points.Count][]; var errs = new string[points.Count]; var kept = new double[points.Count][][];
+            // repeated points (bit-identical values): reuse what an earlier point of the study gave, run each new point once
+            var keys = new string[points.Count]; var run = new List<int>(); var first = new Dictionary<string, int>();
+            int reused = 0;
+            for (int i = 0; i < points.Count; i++)
+            {
+                if (!_repeatCache) { run.Add(i); continue; }
+                keys[i] = Key(points[i]);
+                if (_seen.ContainsKey(keys[i]) || first.ContainsKey(keys[i])) { reused++; continue; }
+                first[keys[i]] = i; run.Add(i);
+            }
+            void One(int j) { int i = run[j]; var e = EvalOne(points[i]); outs[i] = e.Out; errs[i] = e.Err; kept[i] = e.Arrays; }
+            if (_ensemble > 1 && run.Count > 1) EnsembleGate.RunMembers(run.Count, Math.Min(run.Count, _ensemble), One, _ensemble, _ensembleGates);
             else
             {
                 var po = new ParallelOptions { MaxDegreeOfParallelism = _parallel, CancellationToken = Cancel };
-                Parallel.For(0, points.Count, po, i => { var e = EvalOne(points[i]); outs[i] = e.Out; errs[i] = e.Err; });
+                Parallel.For(0, run.Count, po, One);
+            }
+            if (_repeatCache)
+            {
+                foreach (int i in run) _seen.TryAdd(keys[i], (outs[i], errs[i], kept[i]));
+                for (int i = 0; i < points.Count; i++)
+                {
+                    if (outs[i] != null || errs[i] != null) continue;
+                    var e = _seen[keys[i]];
+                    outs[i] = (double[])e.Out.Clone(); errs[i] = e.Err; kept[i] = e.Arrays;
+                }
+                if (reused > 0)
+                {
+                    _repeated += reused;
+                    lock (_lock) { _done += reused; _progress?.Invoke(_done, _total); }
+                }
             }
             // rows in the order of the points (not of completion), so parallel studies are reproducible
             for (int i = 0; i < points.Count; i++)
-                if (_kept.TryGetValue(points[i], out var rows))
+                if (kept[i] is double[][] rows)
                     for (int k = 0; k < rows.Length; k++)
                     {
                         if (!res.Arrays.TryGetValue(spec.ArrayOutputs[k], out var list)) res.Arrays[spec.ArrayOutputs[k]] = list = new List<double[]>();
@@ -219,8 +260,17 @@ namespace UltrafastEngine.Engine
                 int launches = _ensembleGates.Sum(g => g.Launches), members = _ensembleGates.Sum(g => g.Members), largest = _ensembleGates.Max(g => g.Largest);
                 res.Notes.Add(string.Format(CultureInfo.InvariantCulture, "device ensembles: {0} element propagations in {1} launches (largest {2} points)", members, launches, largest));
             }
+            if (_repeated > 0) res.Notes.Add("repeated points: " + _repeated + " of " + _total + " points had the values of an earlier point of this study and reused its outputs (not run again)");
             if (_pointCache) res.Notes.Add("point cache " + Spec.CacheDir + ": " + _cached + " of " + res.Evaluations + " points read from it");
+            if (_first > 0) res.Notes.Add("prefix cache: " + _prefixRuns + " of " + _simulated + " simulated points started at element #" + _first + " (" + System.Elements[_first].Id + "), "
+                + _first + " of " + System.Elements.Count + " elements taken from the nominal run");
             if (_cache != null) res.Notes.Add("node cache: " + _cache.Hits + " element runs reused from the nominal run");
+            // what the points cost: 'simulated' counts the runs actually made (the nominal run and the grid planning not included)
+            var cache = new JsonObject().Set("points", _total).Set("simulated", _simulated).Set("repeated", _repeated);
+            if (_pointCache) cache.Set("pointCache", _cached);
+            if (_first > 0) cache.Set("prefixCache", new JsonObject().Set("element", System.Elements[_first].Id).Set("index", _first).Set("elements", System.Elements.Count).Set("points", _prefixRuns));
+            if (_cache != null) cache.Set("nodeCacheHits", _cache.Hits);
+            res.Analysis.Set("cache", cache);
             res.ElapsedS = sw.Elapsed.TotalSeconds;
         }
     }

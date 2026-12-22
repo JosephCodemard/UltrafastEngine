@@ -193,6 +193,7 @@ namespace UltrafastEngine.Schema
                 .Num("fdStep", "", "Finite-difference step of lbfgsb and lm, as a fraction of the parameter box", "1e-3")
                 .Str("checkpoint", "File for the optimiser state (relative to the working directory); an existing checkpoint of the same study is resumed without re-running its points")
                 .Int("checkpointEvery", "Batches between checkpoint writes", "1")
+                .Str("warmStart", "Start from an earlier search: a study result (study.json, its optimum) or an optimiser checkpoint of a study with the same parameters (its best point); relative to the working directory", "the nominal values")
                 .Enum("constraintMode", new[] { "penalty", "augmentedLagrangian", "feasibility" }, "How constraints are handled: a fixed quadratic penalty, rounds of an augmented Lagrangian, or feasibility first (de only)", "feasibility for de, else augmentedLagrangian"));
             add(new ComponentSpec("studySensitivity", "", "Settings of a sensitivity study (docs/reference/studies.md#modes).")
                 .Enum("method", new[] { "local", "sobol" }, "Central differences, or Sobol indices", "local")
