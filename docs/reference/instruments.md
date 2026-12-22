@@ -379,7 +379,7 @@ The engine assumes no device values: give the values of your device.
 <span id="measured-detection-data"></span>
 
 A measured scatter shape or a measured ghost table takes the place of the keyed model of the same effect. Both are off by default.
-Data files are CSV (a header row, `#` comments) or `.npz`, relative to the run file; units come from the column-name suffix
+Data files are CSV (a header row, `#` comments) or `.npz`, relative to the run spec; units come from the column-name suffix
 ([measured data](measured-data.md#units-from-column-names)). Example files with their answers are in the repository's `docs/assets/`.
 
 `scatterTable` (in place of `scatterKernel`; `airScatterFraction` still adds):
