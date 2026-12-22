@@ -4855,6 +4855,72 @@
       },
       "additionalProperties": false
     },
+    "obj.extraGhost": {
+      "type": "object",
+      "description": "A ghost of one of the two beams from a surface other than the crystal faces. (docs/reference/instruments.md#single-shot-detection)",
+      "properties": {
+        "beam": {
+          "type": "string",
+          "enum": ["pt", "sampling"],
+          "description": "The beam that has the ghost: pt (pulse under test) or sampling"
+        },
+        "delayS": {
+          "type": "number",
+          "description": "Delay of the ghost behind its main pulse [s]"
+        },
+        "intensity": {
+          "type": "number",
+          "description": "Intensity of the ghost relative to its main pulse, in [0, 1)"
+        },
+        "comment": {
+          "description": "Free text."
+        },
+        "description": {
+          "description": "Free text."
+        },
+        "notes": {
+          "description": "Free text."
+        }
+      },
+      "required": ["beam", "delayS", "intensity"],
+      "patternProperties": {
+        "^_": {}
+      },
+      "additionalProperties": false
+    },
+    "obj.scatterKernel": {
+      "type": "object",
+      "description": "Scattered light that follows the signal. (docs/reference/instruments.md#single-shot-detection)",
+      "properties": {
+        "fraction": {
+          "type": "number",
+          "description": "Share of the signal energy scattered, in [0, 1)"
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["gaussian", "lorentzian", "exponential"],
+          "description": "Shape of the kernel"
+        },
+        "widthM": {
+          "type": "number",
+          "description": "gaussian: 1/e^2 half-width; lorentzian: half width at half maximum; exponential: 1/e length [m]"
+        },
+        "comment": {
+          "description": "Free text."
+        },
+        "description": {
+          "description": "Free text."
+        },
+        "notes": {
+          "description": "Free text."
+        }
+      },
+      "required": ["fraction", "kind", "widthM"],
+      "patternProperties": {
+        "^_": {}
+      },
+      "additionalProperties": false
+    },
     "instrument.singleShotCorrelator": {
       "type": "object",
       "description": "Single-shot time-to-space cross-correlator: two beams cross in a nonlinear crystal and the signal across the overlap is a delay trace (window and resolution from the geometry). (docs/reference/instruments.md#singleshotcorrelator)",
@@ -4978,6 +5044,28 @@
           "type": "number",
           "description": "Ghost delay of the sampling pulse, instead of 2 n_g L / (c cos a) [s]"
         },
+        "ghostOrders": {
+          "type": "integer",
+          "description": "Ghost orders k = 1..K of faceReflections: delay k Td, intensity R^(2k) Default: 1."
+        },
+        "extraGhosts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/obj.extraGhost"
+          },
+          "description": "Ghosts of other surfaces (for example a window in one beam)"
+        },
+        "scatterKernel": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/obj.scatterKernel"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "description": "Scattered light that follows the signal: a fraction of it, spread over the detector by a kernel of unit area"
+        },
         "airScatterFraction": {
           "type": "number",
           "description": "Fraction of the signal energy scattered in the air before the detector: an even floor over all pixels of that fraction of the mean signal Default: 0."
@@ -5013,6 +5101,24 @@
         "fibreCentreM": {
           "type": "number",
           "description": "Centre of the array from the middle of the overlap [m] Default: 0."
+        },
+        "fibreCouplingEfficiency": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            }
+          ],
+          "description": "Coupling efficiency of each fibre: a number, or one value per fibre, each in [0, 1] (no default for a device: give the value of yours) Default: 1."
+        },
+        "fibreCrossTalk": {
+          "type": "number",
+          "description": "Share of the light a fibre passes to each neighbour, below 0.5 (no default for a device: give the value of yours) Default: 0."
         },
         "kind": {
           "type": "string"

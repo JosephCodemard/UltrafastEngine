@@ -1313,6 +1313,9 @@ Single-shot time-to-space cross-correlator: two beams cross in a nonlinear cryst
 | `faceReflectanceSampling` | number |  | Fresnel, normal incidence | The same at the sampling pulse |
 | `ghostDelayPtS` | number | s |  | Ghost delay of the pulse under test (e.g. a window in the beam), instead of 2 n_g L / (c cos a) |
 | `ghostDelaySamplingS` | number | s |  | Ghost delay of the sampling pulse, instead of 2 n_g L / (c cos a) |
+| `ghostOrders` | integer |  | 1 | Ghost orders k = 1..K of faceReflections: delay k Td, intensity R^(2k) |
+| `extraGhosts` | array of `extraGhost` |  |  | Ghosts of other surfaces (for example a window in one beam) |
+| `scatterKernel` | object (`scatterKernel`) |  |  | Scattered light that follows the signal: a fraction of it, spread over the detector by a kernel of unit area |
 | `airScatterFraction` | number |  | 0 | Fraction of the signal energy scattered in the air before the detector: an even floor over all pixels of that fraction of the mean signal |
 | `stripeWidthM` | number | m |  | Width of a neutral-density stripe on the detector (switches the stripe filter on) |
 | `stripeCentreM` | number | m | 0 | Centre of the stripe from the middle of the overlap |
@@ -1322,6 +1325,8 @@ Single-shot time-to-space cross-correlator: two beams cross in a nonlinear cryst
 | `fibrePitchM` | number | m |  | Fibre pitch (with fibreCount) |
 | `fibreCoreM` | number | m |  | Fibre core diameter: each fibre integrates the signal over it (with fibreCount) |
 | `fibreCentreM` | number | m | 0 | Centre of the array from the middle of the overlap |
+| `fibreCouplingEfficiency` | number or array |  | 1 | Coupling efficiency of each fibre: a number, or one value per fibre, each in [0, 1] (no default for a device: give the value of yours) |
+| `fibreCrossTalk` | number |  | 0 | Share of the light a fibre passes to each neighbour, below 0.5 (no default for a device: give the value of yours) |
 
 ### `spaceTime`
 
@@ -1839,6 +1844,16 @@ One region of the environment: the elements it covers and the gas state there.
 | `dewPointK` | number | K |  | Dew point of air |
 | `co2Ppm` | number | ppm |  | CO2 of air |
 | `densityModel` | `"ideal"` \| `"virial"` |  |  | Density model in the region (see environment.densityModel) |
+
+### `extraGhost`
+
+A ghost of one of the two beams from a surface other than the crystal faces. More: [instruments.md#single-shot-detection](instruments.md#single-shot-detection)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `beam` | `"pt"` \| `"sampling"` |  |  | The beam that has the ghost: pt (pulse under test) or sampling **Required.** |
+| `delayS` | number | s |  | Delay of the ghost behind its main pulse **Required.** |
+| `intensity` | number |  |  | Intensity of the ghost relative to its main pulse, in [0, 1) **Required.** |
 
 ### `face`
 
@@ -2688,6 +2703,16 @@ Sampling wavelengths of per-wavelength arrays.
 |---|---|---|---|---|
 | `wavelengthsM` | number or array | m |  | Wavelengths |
 | `wavelengthsNm` | number or array | nm |  | Wavelengths in nm (alternative) |
+
+### `scatterKernel`
+
+Scattered light that follows the signal. More: [instruments.md#single-shot-detection](instruments.md#single-shot-detection)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `fraction` | number |  |  | Share of the signal energy scattered, in [0, 1) **Required.** |
+| `kind` | `"gaussian"` \| `"lorentzian"` \| `"exponential"` |  |  | Shape of the kernel **Required.** |
+| `widthM` | number | m |  | gaussian: 1/e^2 half-width; lorentzian: half width at half maximum; exponential: 1/e length **Required.** |
 
 ### `sensor`
 

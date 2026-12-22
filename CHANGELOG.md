@@ -2,6 +2,10 @@
 
 ## 1.0.0 (2026-12-04)
 
+**Single-shot correlator: detection effects**
+- Added: `ghostOrders` and `extraGhosts` (higher ghost orders and ghosts of other surfaces), `scatterKernel` (scattered light that follows the signal), `fibreCouplingEfficiency`, `fibreCrossTalk` and the output `fibre_signal_raw`. All off by default.
+- Tests: `SingleShotDetectionTests` (7 new).
+
 **Multi-trace FROG: direction check**
 - Changed result: a `multiFrog` run that does not reach `tolerance` now reverses its pulses (conj E(-t)), iterates again and keeps a lower error. The two-trace case (reference SHG + XFROG) is right from the default start (24 of 24 seeds; before, wrong in 6 of 6). Converged runs are unchanged; unconverged ones take up to 4 times longer with two pulses.
 - Added: options `twinCheck`, `twinCheckIterations`, `starts`.

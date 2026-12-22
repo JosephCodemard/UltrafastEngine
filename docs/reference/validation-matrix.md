@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1681 tests** in 189 classes. **1337** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **45** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1688 tests** in 189 classes. **1343** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **46** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -170,7 +170,7 @@ Every C# test of the engine: **1681 tests** in 189 classes. **1337** of them che
 | [High harmonics (SFA)](#sfatests) | `SfaTests` | 13 | 13 |
 | [Overrides: signals (named functions of time in expressions and model functions)](#signaltests) | `SignalTests` | 10 | 10 |
 | [Single-shot time-to-space cross-correlator (window, resolution, position to delay)](#singleshotcorrelatortests) | `SingleShotCorrelatorTests` | 8 | 8 |
-| [Single-shot correlator: face reflections, stripe filter, air scatter, fibre array](#singleshotdetectiontests) | `SingleShotDetectionTests` | 6 | 6 |
+| [Single-shot correlator: face reflections, stripe filter, air scatter, fibre array](#singleshotdetectiontests) | `SingleShotDetectionTests` | 13 | 13 |
 | [Single-shot time-to-space cross-correlator: crossed beams propagated through the crystal](#singleshotpropagationtests) | `SingleShotPropagationTests` | 5 | 5 |
 | [Small fixes: carrier-resolved warnings and aperture decentre](#smallfixestests) | `SmallFixesTests` | 2 | 2 |
 | [Small-scale self-focusing](#smallscaletests) | `SmallScaleTests` | 4 | 3 |
@@ -2817,10 +2817,17 @@ Single-shot correlator: face reflections, stripe filter, air scatter, fibre arra
 | test | reference | tolerance |
 |---|---|---|
 | `AirScatter_FloorIsTheFractionOfTheMeanSignal` | scatter floor: a fraction f of the signal energy spread evenly over the pixels; for a Gaussian pulse (intensity FWHM tau) with the fundamental as sampling pulse S(0) = E^2 / (2 sigma sqrt(pi)) and the mean over the window T is E^2 / T, so the floor relative to the peak is f 2 sigma sqrt(pi) / T | 2e-3 relative |
+| `ExtraGhosts_AppearAtTheirDelaysAndHeights` | a ghost of another surface is a delayed copy of the field with amplitude sqrt(intensity): the sampling pulse's ghost is a pre-pulse, the pulse under test's a post-pulse, each of that relative height | 1e-6 relative |
 | `FaceReflections_AddGhostsAtTwoNLOverCWithIntensityRSquared` | two reflections between the faces: a ghost follows the pulse by 2 n L / (c cos a) with intensity R^2 (amplitude R); in the correlation S(tau) = integral I(t) G(t - tau) dt the PT ghost adds R_T^2 S(tau - Td), the sampling ghost R_S^2 S(tau + Td) (a PRE-pulse), both together R_T^2 R_S^2 S(tau); the ghost-free trace is the same run without faceReflections | 1e-6 of the peak |
 | `FaceReflections_DefaultToTheFresnelReflectance` | uncoated faces: Fresnel reflectance R = ((n - 1) / (n + 1))^2 at normal incidence (n = 1.5: 0.04, ghost intensity 1.6e-3); an energy-conserving check: the sampling energy of the propagated model is that of the main pulse | 1e-12 |
 | `FaceReflections_PropagatedThinCrystalEqualsTheAnalyticGhostTrace` | the propagated model with the same ghosts equals the analytic model in the thin-crystal limit (the ghost is a field in both; both traces are normalised to their peak) | 1e-5 of the peak |
 | `FibreArray_AveragesThePixelsOverEachCore` | a fibre of core diameter d centred at x integrates the signal over its core: the mean of the pixel values weighted by their overlap with the core (pixel boundaries and core edges written out in the test); the delay resolution is d x slope | 1e-12 |
+| `FibreKeys_ActOnTheFibreOutputs` | in the instrument fibre_signal_raw is the camera value integrated over the core, then coupling efficiency and cross-talk; the defaults (1 and 0) change nothing | 1e-12 |
+| `FibreResponse_CrossTalkAndEfficiency` | cross-talk chi: a fibre keeps 1 - 2 chi and sends chi to each neighbour; with coupling efficiency eta, one lit fibre j gives chi eta_j in its neighbours, and the sum of the outputs is the sum of eta x input less chi times the two end values | 1e-12 |
+| `GhostOrders_SitAtKTdWithIntensityRToThe2K` | ghost order k of two faces: k double reflections, delay k Td and amplitude R^k, so intensity R^(2k); PT ghosts are post-pulses at +k Td of the correlation, sampling ghosts pre-pulses at -k Td (thin crystal, ghosts well separated) | 1e-6 relative |
+| `ScatterKernel_GaussianOnAGaussian_AddsTheWidthsInQuadrature` | a Gaussian signal exp(-2 x^2 / ws^2) scattered by a Gaussian kernel of 1/e^2 half-width wk is a Gaussian of half-width sqrt(ws^2 + wk^2) and f times its area | 1e-4 |
+| `ScatterKernel_InTheInstrument_AddsToTheReportedTraceOnly` | in the instrument the scatter is added to the reported trace and not to the ideal one; a zero fraction changes nothing | 1e-12 |
+| `ScatterKernel_OfOneLitPixel_IsThePixelAveragedKernel` | one lit pixel: the scatter is the fraction times the average of the unit-area kernel over each pixel (Gaussian exp(-2 x^2 / w^2), Lorentzian with half width w, two-sided exponential with 1/e length w), integrated numerically in the test | 1e-9 |
 | `StripeFilter_MultipliesTheCoveredPixelFractionAndCorrectionRestoresTheTrace` | a neutral-density stripe of transmission T over [c - w/2, c + w/2] multiplies each pixel by 1 - (1 - T) x (covered fraction of the pixel); the correction divides it out again | 1e-12 |
 
 ## SingleShotPropagationTests

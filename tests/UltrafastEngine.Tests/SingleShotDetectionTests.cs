@@ -168,5 +168,148 @@ namespace UltrafastEngine.Tests
             Assert.Less(fib[2], 1.0 + 1e-12, "normalised");
             Assert.Close(1.0, fib.Max(), 0, 1e-12, "strongest fibre = 1");
         }
+
+        [Test(Category = "physics", Reference = "ghost order k of two faces: k double reflections, delay k Td and amplitude R^k, so intensity R^(2k); PT ghosts are post-pulses at +k Td of the correlation, sampling ghosts pre-pulses at -k Td (thin crystal, ghosts well separated)", Tolerance = "1e-6 relative")]
+        public void GhostOrders_SitAtKTdWithIntensityRToThe2K()
+        {
+            var pu = Gauss(Lam, 100e-15, 1e-6);
+            double n = 1.5, g = 40, aRad = g / 2 * Math.PI / 180, R = 0.3;
+            var grid = Grid(2048, 20e-12);
+            double dt = 20e-12 / 2048; int points = 801; double slope = 2 * n * Math.Sin(aRad) / C, W = points * dt / slope, td = 100 * dt;
+            object[] kv = { "samplingPulse", "fundamental", "indexPt", n, "indexSampling", n, "crossingAngleDeg", g, "beamWidthM", W, "crystalLengthM", 0.0, "points", points,
+                "faceReflections", true, "ghostDelayPtS", td, "ghostDelaySamplingS", td, "ghostOrders", 3 };
+            foreach (bool pt in new[] { true, false })
+            {
+                var o = Inst(Run(pu, grid, Ss(kv.Concat(new object[] { "faceReflectancePt", pt ? R : 0.0, "faceReflectanceSampling", pt ? 0.0 : R }).ToArray())));
+                var y = Arr(o, "signal_ideal"); int mid = points / 2, sign = pt ? 1 : -1;
+                for (int k = 1; k <= 3; k++)
+                    Assert.Close(Math.Pow(R, 2 * k), y[mid + sign * k * 100] / y[mid], 1e-6, 0, (pt ? "PT" : "sampling") + " ghost order " + k);
+                Assert.Less(y[mid - sign * 100] / y[mid], 1e-9, "nothing on the other side");
+            }
+            // ghostOrders 1 is the default: bit for bit
+            object[] two = kv.Take(kv.Length - 2).ToArray();
+            var a = Arr(Inst(Run(pu, grid, Ss(two))), "signal_ideal");
+            var b = Arr(Inst(Run(pu, grid, Ss(two.Concat(new object[] { "ghostOrders", 1 }).ToArray()))), "signal_ideal");
+            for (int k = 0; k < a.Length; k++) Assert.Close(a[k], b[k], 0, 0, "ghostOrders 1 = default, pixel " + k);
+        }
+
+        [Test(Category = "physics", Reference = "a ghost of another surface is a delayed copy of the field with amplitude sqrt(intensity): the sampling pulse's ghost is a pre-pulse, the pulse under test's a post-pulse, each of that relative height", Tolerance = "1e-6 relative")]
+        public void ExtraGhosts_AppearAtTheirDelaysAndHeights()
+        {
+            var pu = Gauss(Lam, 100e-15, 1e-6);
+            var grid = Grid(2048, 20e-12);
+            double dt = 20e-12 / 2048, n = 1.5, g = 40, slope = 2 * n * Math.Sin(g / 2 * Math.PI / 180) / C; int points = 801;
+            var s = Ss("samplingPulse", "fundamental", "indexPt", n, "indexSampling", n, "crossingAngleDeg", g, "beamWidthM", points * dt / slope, "points", points);
+            s.Set("extraGhosts", A(O("beam", "pt", "delayS", 150 * dt, "intensity", 1e-3), O("beam", "sampling", "delayS", 250 * dt, "intensity", 4e-4)));
+            var y = Arr(Inst(Run(pu, grid, s)), "signal_ideal"); int mid = points / 2;
+            Assert.Close(1e-3, y[mid + 150] / y[mid], 1e-6, 0, "PT ghost at +150 dt");
+            Assert.Close(4e-4, y[mid - 250] / y[mid], 1e-6, 0, "sampling ghost at -250 dt");
+        }
+
+        /// <summary>Simpson integral of a unit-area kernel over [a, b], written out here as the reference.</summary>
+        private static double Integral(Func<double, double> k, double a, double b)
+        {
+            int m = 400; double h = (b - a) / m, s = k(a) + k(b);
+            for (int i = 1; i < m; i++) s += (i % 2 == 1 ? 4 : 2) * k(a + i * h);
+            return s * h / 3;
+        }
+
+        [Test(Category = "physics", Reference = "one lit pixel: the scatter is the fraction times the average of the unit-area kernel over each pixel (Gaussian exp(-2 x^2 / w^2), Lorentzian with half width w, two-sided exponential with 1/e length w), integrated numerically in the test", Tolerance = "1e-9")]
+        public void ScatterKernel_OfOneLitPixel_IsThePixelAveragedKernel()
+        {
+            double p = 1e-5, w = 3.3e-5, f = 0.01; int n = 41, lit = 17;
+            var det = new double[n]; det[lit] = 2.5;
+            var kernels = new (string, Func<double, double>)[]
+            {
+                ("gaussian", x => Math.Sqrt(2 / Math.PI) / w * Math.Exp(-2 * x * x / (w * w))),
+                ("lorentzian", x => w / Math.PI / (x * x + w * w)),
+                ("exponential", x => Math.Exp(-Math.Abs(x) / w) / (2 * w))
+            };
+            foreach (var (kind, k) in kernels)
+            {
+                var sc = SingleShotDetection.KernelScatter(det, p, SingleShotDetection.KernelCdf(kind, w), f);
+                for (int j = 0; j < n; j++)
+                {
+                    double a = (j - lit - 0.5) * p, b = a + p;
+                    // the exponential has a kink at 0: integrate each side on its own
+                    double share = a < 0 && b > 0 ? Integral(k, a, 0) + Integral(k, 0, b) : Integral(k, a, b);
+                    Assert.Close(2.5 * f * share, sc[j], 0, 1e-9 * 2.5 * f, kind + " pixel " + j);
+                }
+            }
+        }
+
+        [Test(Category = "physics", Reference = "a Gaussian signal exp(-2 x^2 / ws^2) scattered by a Gaussian kernel of 1/e^2 half-width wk is a Gaussian of half-width sqrt(ws^2 + wk^2) and f times its area", Tolerance = "1e-4")]
+        public void ScatterKernel_GaussianOnAGaussian_AddsTheWidthsInQuadrature()
+        {
+            double p = 1e-6, ws = 2e-4, wk = 3e-4, f = 0.05; int n = 2001;
+            var det = new double[n];
+            for (int j = 0; j < n; j++) { double x = (j - n / 2) * p; det[j] = Math.Exp(-2 * x * x / (ws * ws)); }
+            var sc = SingleShotDetection.KernelScatter(det, p, SingleShotDetection.KernelCdf("gaussian", wk), f);
+            double wo = Math.Sqrt(ws * ws + wk * wk), amp = f * ws / wo;
+            for (int j = 0; j < n; j += 20)
+            {
+                double x = (j - n / 2) * p;
+                Assert.Close(amp * Math.Exp(-2 * x * x / (wo * wo)), sc[j], 0, 1e-4 * amp, "pixel " + j);
+            }
+            Assert.Close(f * det.Sum(), sc.Sum(), 1e-4, 0, "area f");
+        }
+
+        [Test(Category = "physics", Reference = "in the instrument the scatter is added to the reported trace and not to the ideal one; a zero fraction changes nothing", Tolerance = "1e-12")]
+        public void ScatterKernel_InTheInstrument_AddsToTheReportedTraceOnly()
+        {
+            var pu = Gauss(Lam, 100e-15, 1e-6); var grid = Grid(2048, 20e-12);
+            double W = 4e-3; int points = 128; double f = 0.02, w = 3e-4;
+            object[] kv = { "samplingPulse", "fundamental", "indexPt", 1.5, "indexSampling", 1.5, "crossingAngleDeg", 40.0, "beamWidthM", W, "crystalLengthM", 1e-3, "points", points };
+            JsonObject With(double fraction) { var s = Ss(kv); s.Set("scatterKernel", O("fraction", fraction, "kind", "exponential", "widthM", w)); return s; }
+            var b = Inst(Run(pu, grid, Ss(kv))); var z = Inst(Run(pu, grid, With(0))); var a = Inst(Run(pu, grid, With(f)));
+            var m0 = Arr(b, "signal"); var mz = Arr(z, "signal");
+            for (int k = 0; k < points; k++) Assert.Close(m0[k], mz[k], 0, 0, "fraction 0, pixel " + k);
+            var raw = Arr(b, "signal_raw");
+            var sc = SingleShotDetection.KernelScatter(raw, W / points, SingleShotDetection.KernelCdf("exponential", w), f);
+            var seen = raw.Zip(sc, (p, q) => p + q).ToArray(); double mx = seen.Max(); var m1 = Arr(a, "signal"); var i1 = Arr(a, "signal_ideal"); var i0 = Arr(b, "signal_ideal");
+            for (int k = 0; k < points; k++)
+            {
+                Assert.Close(seen[k] / mx, m1[k], 0, 1e-12, "reported pixel " + k);
+                Assert.Close(i0[k], i1[k], 0, 0, "ideal pixel " + k);
+            }
+            Assert.Close(sc.Sum() / (f * raw.Sum()), a.Values.GetDouble("scatterKernelOnCamera", 0), 1e-12, 0, "share kept on the camera");
+        }
+
+        [Test(Category = "physics", Reference = "cross-talk chi: a fibre keeps 1 - 2 chi and sends chi to each neighbour; with coupling efficiency eta, one lit fibre j gives chi eta_j in its neighbours, and the sum of the outputs is the sum of eta x input less chi times the two end values", Tolerance = "1e-12")]
+        public void FibreResponse_CrossTalkAndEfficiency()
+        {
+            var eta = new[] { 0.9, 0.8, 0.7, 0.6, 0.5 }; double chi = 0.03;
+            var one = SingleShotDetection.FibreResponse(new[] { 0.0, 0, 1, 0, 0 }, eta, chi);
+            Assert.Close(chi * eta[2], one[1], 0, 1e-12, "left neighbour");
+            Assert.Close(chi * eta[2], one[3], 0, 1e-12, "right neighbour");
+            Assert.Close((1 - 2 * chi) * eta[2], one[2], 0, 1e-12, "the lit fibre");
+            var v = new[] { 1.0, 2, 3, 4, 5 };
+            var outp = SingleShotDetection.FibreResponse(v, eta, chi);
+            double sum = v.Zip(eta, (a, b) => a * b).Sum() - chi * (v[0] * eta[0] + v[4] * eta[4]);
+            Assert.Close(sum, outp.Sum(), 1e-12, 0, "sum rule");
+        }
+
+        [Test(Category = "physics", Reference = "in the instrument fibre_signal_raw is the camera value integrated over the core, then coupling efficiency and cross-talk; the defaults (1 and 0) change nothing", Tolerance = "1e-12")]
+        public void FibreKeys_ActOnTheFibreOutputs()
+        {
+            var pu = Gauss(Lam, 100e-15, 1e-6); var grid = Grid(2048, 20e-12);
+            int points = 64; double W = 2e-3, pix = W / points, pitch = 8 * pix, core = 4.5 * pix;
+            object[] kv = { "samplingPulse", "fundamental", "indexPt", 1.5, "indexSampling", 1.5, "crossingAngleDeg", 40.0, "beamWidthM", W, "crystalLengthM", 1e-3, "points", points,
+                "fibreCount", 5, "fibrePitchM", pitch, "fibreCoreM", core };
+            var b = Inst(Run(pu, grid, Ss(kv)));
+            var same = Inst(Run(pu, grid, Ss(kv.Concat(new object[] { "fibreCouplingEfficiency", 1.0, "fibreCrossTalk", 0.0 }).ToArray())));
+            var s = Ss(kv.Concat(new object[] { "fibreCrossTalk", 0.1 }).ToArray());
+            var eta = new[] { 0.9, 0.8, 0.7, 0.6, 0.5 };
+            s.Set("fibreCouplingEfficiency", A(eta.Select(e => (JsonValue)e).ToArray()));
+            var c = Inst(Run(pu, grid, s));
+            var r0 = Arr(b, "fibre_signal_raw"); var r1 = Arr(c, "fibre_signal_raw");
+            var want = SingleShotDetection.FibreResponse(r0, eta, 0.1);
+            for (int j = 0; j < 5; j++)
+            {
+                Assert.Close(Arr(b, "fibre_signal")[j], Arr(same, "fibre_signal")[j], 0, 0, "defaults, fibre " + j);
+                Assert.Close(want[j], r1[j], 1e-12, 0, "raw fibre " + j);
+                Assert.Close(want[j] / want.Max(), Arr(c, "fibre_signal_ideal")[j], 0, 1e-12, "normalised fibre " + j);
+            }
+        }
     }
 }

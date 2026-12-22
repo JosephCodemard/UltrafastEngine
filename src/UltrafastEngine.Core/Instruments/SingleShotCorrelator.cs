@@ -20,13 +20,15 @@
 // signal_energy_j (per pixel) and signalEnergyJ, conversionEfficiency, steps (signal_raw is then left out).
 //
 // Detection effects of both models (WP S2, SingleShotDetection.cs): "faceReflections" (ghost pre- and post-pulses of delay 2 n_g L /
-// (c cos a) and intensity R^2), "stripeWidthM" (a neutral-density stripe on the camera), "airScatterFraction" (an even floor of that
-// fraction of the signal energy) and "fibreCount" (a fibre array in place of the camera: fibre_* outputs).
+// (c cos a) and intensity R^2; "ghostOrders" for higher orders, "extraGhosts" for other surfaces), "stripeWidthM" (a neutral-density
+// stripe on the camera), "airScatterFraction" (an even floor of that fraction of the signal energy), "scatterKernel" (scattered light that
+// follows the signal) and "fibreCount" (a fibre array in place of the camera: fibre_* outputs; "fibreCouplingEfficiency", "fibreCrossTalk").
 //
 // Main classes and signatures:
 //   SingleShotGeometry.Solve(nT, nS, ngT, ngS, omegaT, omegaS, crossingInsideRad)   (a, b, slope, resolution per length)
 //   SingleShotCorrelator : IInstrument                                                          (Measure)
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Numerics;
@@ -134,9 +136,12 @@ namespace UltrafastEngine.Instruments
             // ---- temporal intensities of the pulse under test and of the sampling pulse
             var ax = p.TemporalAx(); var ay = p.TemporalAy();
             var gx = ctx.GatePulse != null ? ctx.GatePulse.TemporalAx() : ax; var gy = ctx.GatePulse != null ? ctx.GatePulse.TemporalAy() : ay;
-            // face reflections (WP S2): ghosts of the pulse under test and of the sampling pulse (see SingleShotDetection)
+            // face reflections (WP S2) and further ghosts: delayed copies of the pulse under test and of the sampling pulse (SingleShotDetection)
             bool ghosts = s.GetBool("faceReflections", false);
+            var ghostsT = new List<(double DelayS, double Amplitude)>(); var ghostsS = new List<(double DelayS, double Amplitude)>();
             double ghostAmpT = 0, ghostAmpS = 0, ghostDelayT = 0, ghostDelayS = 0;
+            int ghostOrders = s.GetInt("ghostOrders", 1);
+            if (ghostOrders < 1) throw new InvalidOperationException("singleShotCorrelator: ghostOrders must be 1 or more.");
             if (ghosts)
             {
                 ghostAmpT = s.GetDouble("faceReflectancePt", SingleShotDetection.FresnelReflectance(nT));
@@ -145,9 +150,27 @@ namespace UltrafastEngine.Instruments
                 ghostDelayT = s.GetDouble("ghostDelayPtS", 2 * ngT0 * L / (PhysicalConstants.SpeedOfLightMPerS * Math.Cos(geo.AngleTRad)));
                 ghostDelayS = s.GetDouble("ghostDelaySamplingS", 2 * ngS0 * L / (PhysicalConstants.SpeedOfLightMPerS * Math.Cos(geo.AngleSRad)));
                 if (!(ghostDelayT > 0)) throw new InvalidOperationException("singleShotCorrelator: faceReflections needs crystalLengthM > 0 or ghostDelayPtS.");
-                if (ghostDelayT > 0.5 * n * dt) o.Notes.Add("the face-reflection ghost lies beyond half the time window: it is cut or wrapped; widen the grid window");
-                if (ghostAmpT > 0) { ax = SingleShotDetection.Ghost(ax, dt, ghostDelayT, ghostAmpT); ay = SingleShotDetection.Ghost(ay, dt, ghostDelayT, ghostAmpT); }
+                for (int k = 1; k <= ghostOrders; k++)
+                {
+                    if (ghostAmpT > 0) ghostsT.Add((k * ghostDelayT, Math.Pow(ghostAmpT, k)));
+                    if (ghostAmpS > 0) ghostsS.Add((k * ghostDelayS, Math.Pow(ghostAmpS, k)));
+                }
             }
+            else if (s.Has("ghostOrders")) o.Notes.Add("ghostOrders applies with faceReflections only");
+            var extra = s.GetArray("extraGhosts");
+            if (extra != null)
+                for (int k = 0; k < extra.Count; k++)
+                {
+                    var eg = extra[k].AsObject(); string where = "singleShotCorrelator: extraGhosts[" + k + "]";
+                    string beam = eg.GetString("beam", null);
+                    double delay = eg.GetDouble("delayS", double.NaN), intensity = eg.GetDouble("intensity", double.NaN);
+                    if (beam != "pt" && beam != "sampling") throw new InvalidOperationException(where + ".beam is \"pt\" or \"sampling\".");
+                    if (!(delay > 0) || double.IsInfinity(delay)) throw new InvalidOperationException(where + ".delayS must be positive (the ghost follows its main pulse).");
+                    if (!(intensity >= 0 && intensity < 1)) throw new InvalidOperationException(where + ".intensity (relative to the main pulse) must be in [0, 1).");
+                    (beam == "pt" ? ghostsT : ghostsS).Add((delay, Math.Sqrt(intensity)));
+                }
+            if (ghostsT.Concat(ghostsS).Any(x => x.DelayS > 0.5 * n * dt)) o.Notes.Add("a ghost lies beyond half the time window: it is cut or wrapped; widen the grid window");
+            if (ghostsT.Count > 0) { ax = SingleShotDetection.GhostSeries(ax, dt, ghostsT); ay = SingleShotDetection.GhostSeries(ay, dt, ghostsT); }
             double[] I = new double[n];
             for (int i = 0; i < n; i++) I[i] = ax[i].Real * ax[i].Real + ax[i].Imaginary * ax[i].Imaginary + ay[i].Real * ay[i].Real + ay[i].Imaginary * ay[i].Imaginary;
             double ex = gx.Sum(z => z.Magnitude * z.Magnitude), ey = gy.Sum(z => z.Magnitude * z.Magnitude);
@@ -155,7 +178,7 @@ namespace UltrafastEngine.Instruments
             if (Math.Min(ex, ey) > 1e-3 * Math.Max(ex, ey)) o.Notes.Add("pulse is not linearly polarised: the sampling pulse is made from the dominant component, the signal from the total intensity");
             var sampMain = new Complex[n];
             for (int i = 0; i < n; i++) sampMain[i] = sampKind == "secondHarmonic" ? e[i] * e[i] : e[i];
-            var sampField = ghosts && ghostAmpS > 0 ? SingleShotDetection.Ghost(sampMain, dt, ghostDelayS, ghostAmpS) : sampMain;
+            var sampField = ghostsS.Count > 0 ? SingleShotDetection.GhostSeries(sampMain, dt, ghostsS) : sampMain;
             var G = new double[n];
             for (int i = 0; i < n; i++) G[i] = sampField[i].Real * sampField[i].Real + sampField[i].Imaginary * sampField[i].Imaginary;
 
@@ -253,8 +276,23 @@ namespace UltrafastEngine.Instruments
             if (scatterF < 0 || scatterF >= 1) throw new InvalidOperationException("singleShotCorrelator: airScatterFraction must be in [0, 1).");
             double scatterLevel = scatterF * det.Sum() / points;
             var seen = new double[points];
+            // scattered light that follows the signal
+            double[] kernelScatter = null; var sk = s.GetObject("scatterKernel");
+            if (sk != null)
+            {
+                double fk = sk.GetDouble("fraction", double.NaN), width = sk.GetDouble("widthM", double.NaN);
+                if (!(fk >= 0 && fk < 1)) throw new InvalidOperationException("singleShotCorrelator: scatterKernel.fraction is required, in [0, 1).");
+                if (!(width > 0) || double.IsInfinity(width)) throw new InvalidOperationException("singleShotCorrelator: scatterKernel.widthM (m) is required and positive.");
+                var cdf = SingleShotDetection.KernelCdf(sk.GetString("kind", null), width);
+                if (fk > 0)
+                {
+                    kernelScatter = SingleShotDetection.KernelScatter(det, pixel, cdf, fk);
+                    Tools.Put(o, "scatterKernelOnCamera", kernelScatter.Sum() / (fk * det.Sum()));
+                }
+            }
             bool correct = stripeT != null && s.GetBool("stripeCorrection", false);
             for (int k = 0; k < points; k++) seen[k] = det[k] + scatterLevel;
+            if (kernelScatter != null) for (int k = 0; k < points; k++) seen[k] += kernelScatter[k];
             if (correct) for (int k = 0; k < points; k++) { det[k] /= stripeT[k]; seen[k] /= stripeT[k]; }   // the stripe divided out (the scatter floor is amplified there)
             double smax = det.Max();
             if (!(smax > 0)) throw new InvalidOperationException("singleShotCorrelator: no signal inside the delay window (the pulse does not overlap the sampling pulse at any position).");
@@ -269,6 +307,7 @@ namespace UltrafastEngine.Instruments
             }
             if (ghosts)
             {
+                if (ghostOrders > 1) Tools.Put(o, "ghostOrders", ghostOrders);
                 Tools.Put(o, "faceReflectancePt", ghostAmpT); Tools.Put(o, "faceReflectanceSampling", ghostAmpS);
                 Tools.Put(o, "ghostDelayPtS", ghostDelayT); Tools.Put(o, "ghostDelaySamplingS", ghostDelayS);
                 Tools.Put(o, "ghostIntensityPt", ghostAmpT * ghostAmpT); Tools.Put(o, "ghostIntensitySampling", ghostAmpS * ghostAmpS);
@@ -277,6 +316,7 @@ namespace UltrafastEngine.Instruments
             if (stripeT != null) Tools.Put(o, "stripeTransmissionMin", stripeT.Min());
             // ---- fibre array in place of the camera
             int nFib = s.GetInt("fibreCount", 0);
+            if (nFib <= 0 && (s.Has("fibreCouplingEfficiency") || s.Has("fibreCrossTalk"))) o.Notes.Add("fibreCouplingEfficiency and fibreCrossTalk apply with fibreCount only");
             if (nFib > 0)
             {
                 double pitch = s.GetDouble("fibrePitchM", double.NaN), core = s.GetDouble("fibreCoreM", double.NaN);
@@ -285,6 +325,16 @@ namespace UltrafastEngine.Instruments
                 double fc = s.GetDouble("fibreCentreM", 0);
                 var fIdeal = SingleShotDetection.FibreAverages(det, pixel, fc, nFib, pitch, core, out var fx);
                 var fSeen = SingleShotDetection.FibreAverages(seen, pixel, fc, nFib, pitch, core, out _);
+                var eta = s.GetDoubleArray("fibreCouplingEfficiency") ?? new[] { 1.0 };
+                if (eta.Length == 1) eta = Enumerable.Repeat(eta[0], nFib).ToArray();
+                if (eta.Length != nFib || eta.Any(v => !(v >= 0 && v <= 1))) throw new InvalidOperationException("singleShotCorrelator: fibreCouplingEfficiency is a number or one value per fibre (fibreCount), each in [0, 1].");
+                double chi = s.GetDouble("fibreCrossTalk", 0);
+                if (!(chi >= 0 && chi < 0.5)) throw new InvalidOperationException("singleShotCorrelator: fibreCrossTalk must be in [0, 0.5).");
+                if (chi > 0 || eta.Any(v => v != 1))
+                {
+                    fIdeal = SingleShotDetection.FibreResponse(fIdeal, eta, chi);
+                    fSeen = SingleShotDetection.FibreResponse(fSeen, eta, chi);
+                }
                 double fmax = fIdeal.Max();
                 if (!(fmax > 0)) throw new InvalidOperationException("singleShotCorrelator: no fibre lies on the signal (check fibreCentreM, fibrePitchM, beamWidthM).");
                 var fm = new double[nFib]; var fd = new double[nFib]; var fOut = new double[nFib];
@@ -295,6 +345,7 @@ namespace UltrafastEngine.Instruments
                     fd[j] = tau0 + fx[j] * geo.SlopeSPerM;
                 }
                 double fmm = fm.Max();
+                o.Add("fibre_signal_raw", fIdeal.Select(v => v * core).ToArray(), energyPerPixel == null ? "W^2 s m" : "J/m", "light of each fibre before normalisation (without noise, floor or scatter): the camera values integrated over the core, with coupling efficiency and cross-talk");
                 o.Add("fibre_x_m", fx, "m", "centre of each fibre across the overlap");
                 o.Add("fibre_delay_s", fd, "s", "delay at each fibre centre");
                 o.Add("fibre_signal", fm.Select(v => v / fmm).ToArray(), "", "normalised signal of each fibre (with the floor)");

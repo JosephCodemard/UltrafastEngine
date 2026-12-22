@@ -185,13 +185,26 @@ namespace UltrafastEngine.Schema
                 .Num("faceReflectancePt", "", "Intensity reflectance R of one face at the pulse under test (ghost intensity R^2)", "Fresnel, normal incidence, ((n-1)/(n+1))^2")
                 .Num("faceReflectanceSampling", "", "The same at the sampling pulse", "Fresnel, normal incidence")
                 .Num("ghostDelayPtS", "s", "Ghost delay of the pulse under test (e.g. a window in the beam), instead of 2 n_g L / (c cos a)").Num("ghostDelaySamplingS", "s", "Ghost delay of the sampling pulse, instead of 2 n_g L / (c cos a)")
+                .Int("ghostOrders", "Ghost orders k = 1..K of faceReflections: delay k Td, intensity R^(2k)", "1")
+                .ListOf("extraGhosts", "extraGhost", "Ghosts of other surfaces (for example a window in one beam)")
+                .Obj("scatterKernel", "Scattered light that follows the signal: a fraction of it, spread over the detector by a kernel of unit area", "scatterKernel")
                 .Num("airScatterFraction", "", "Fraction of the signal energy scattered in the air before the detector: an even floor over all pixels of that fraction of the mean signal", "0")
                 .Num("stripeWidthM", "m", "Width of a neutral-density stripe on the detector (switches the stripe filter on)").Num("stripeCentreM", "m", "Centre of the stripe from the middle of the overlap", "0")
                 .Num("stripeTransmission", "", "Intensity transmission of the stripe", "0.01")
                 .Bool("stripeCorrection", "Divide the stripe's transmission out of the reported trace (the scatter floor is amplified with it)", "false")
                 .Int("fibreCount", "Fibres of a linear array that replaces the camera (adds fibre_* outputs); 0: camera only", "0")
                 .Num("fibrePitchM", "m", "Fibre pitch (with fibreCount)").Num("fibreCoreM", "m", "Fibre core diameter: each fibre integrates the signal over it (with fibreCount)")
-                .Num("fibreCentreM", "m", "Centre of the array from the middle of the overlap", "0"));
+                .Num("fibreCentreM", "m", "Centre of the array from the middle of the overlap", "0")
+                .Arr("fibreCouplingEfficiency", "", "Coupling efficiency of each fibre: a number, or one value per fibre, each in [0, 1] (no default for a device: give the value of yours)", "1")
+                .Num("fibreCrossTalk", "", "Share of the light a fibre passes to each neighbour, below 0.5 (no default for a device: give the value of yours)", "0"));
+            add(new ComponentSpec("extraGhost", "", "A ghost of one of the two beams from a surface other than the crystal faces.").DocAt(D + "single-shot-detection")
+                .Enum("beam", new[] { "pt", "sampling" }, "The beam that has the ghost: pt (pulse under test) or sampling", required: true)
+                .Num("delayS", "s", "Delay of the ghost behind its main pulse", required: true)
+                .Num("intensity", "", "Intensity of the ghost relative to its main pulse, in [0, 1)", required: true));
+            add(new ComponentSpec("scatterKernel", "", "Scattered light that follows the signal.").DocAt(D + "single-shot-detection")
+                .Num("fraction", "", "Share of the signal energy scattered, in [0, 1)", required: true)
+                .Enum("kind", new[] { "gaussian", "lorentzian", "exponential" }, "Shape of the kernel", required: true)
+                .Num("widthM", "m", "gaussian: 1/e^2 half-width; lorentzian: half width at half maximum; exponential: 1/e length", required: true));
         }
 
         private static void Models(Action<ComponentSpec> add)
