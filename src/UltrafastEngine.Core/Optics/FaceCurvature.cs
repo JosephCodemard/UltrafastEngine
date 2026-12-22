@@ -5,6 +5,7 @@
 //     double Sag(cx, cy, kappa, x, y)   surface height z (m) of a conic face at the transverse point (x, y); NaN beyond the end of the surface
 //     double SurfaceEndsAtRadius(c, kappa)   the radius (m) where a conic surface of curvature c ends (+infinity: it does not end)
 //     ThickLensData ThickLens(n, nMedium, r1, r2, d)   effective, back and front focal lengths and principal planes of a thick lens
+//     double ShiftFactor(q1, q2, s, w, lambda)         factor on the field overlap of the same pair from a displacement s along one axis
 //     double GaussianOverlap(Complex q1, Complex q2)   power coupling 4 Im(p1) Im(p2) / |p1 - conj(p2)|^2 (p = 1 / q) of two round Gaussian beams
 //                                                      with these q in the same plane and medium; per axis, the power coupling of an elliptical
 //                                                      pair is sqrt(eta_x eta_y) (the ghost overlap of curved faces, Engine/CompilerComponents.cs)
@@ -76,6 +77,18 @@ namespace UltrafastEngine.Optics
             Complex p1 = 1 / q1, p2 = 1 / q2;
             var d = p1 - Complex.Conjugate(p2);
             return 4 * p1.Imaginary * p2.Imaginary / (d.Real * d.Real + d.Imaginary * d.Imaginary);
+        }
+
+        /// <summary>What a displacement s along one transverse axis multiplies the field overlap of two Gaussian beams with the reduced
+        /// parameters q1 and q2 (in one plane) by: exp(-pi s^2 (Im q1 + Im q2) / (lambda |q2 - conj(q1)|^2)). For q2 = q1 + B (free path) the
+        /// exponent is -s^2 / (2 w0^2 (1 + (B / 2 zR)^2)), w0 the waist radius of q1 (not its local radius). <paramref name="radiusM"/>
+        /// replaces w0 (NaN: the waist of q1). The overlap without displacement is <see cref="GaussianOverlap"/>^(1/4) per axis.</summary>
+        public static double ShiftFactor(Complex q1, Complex q2, double shiftM, double radiusM, double lambdaM)
+        {
+            if (shiftM == 0) return 1;
+            double y1 = Math.Abs(q1.Imaginary), y2 = Math.Abs(q2.Imaginary), re = q2.Real - q1.Real;
+            double w2 = double.IsNaN(radiusM) ? lambdaM * y1 / Math.PI : radiusM * radiusM;
+            return Math.Exp(-shiftM * shiftM * y1 * (y1 + y2) / (w2 * (re * re + (y1 + y2) * (y1 + y2))));
         }
 
         /// <summary>The cardinal points of a thick lens (lensmaker equation with the thickness term) in one plane.</summary>

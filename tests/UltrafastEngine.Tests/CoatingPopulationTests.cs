@@ -72,7 +72,7 @@ namespace UltrafastEngine.Tests
         private static JsonObject ExcitedStatePreset() =>
             O("preset", "excitedState", "label", "es", "params", O("order", 1, "betaK", 1e6, "tauRadS", 1e-12, "tauNonRadS", 2e-12, "sigmaEsaM2", 1e-22, "emissionWavelengthM", 900e-9));
 
-        [Test(Reference = "a state held at X0 (rate 0) with dn = a X0, and one ramped as X0 + g (t - ts) with dn = a X: the same dn(t) as a layer rule (constant) and as an expression of the time (ramp)", Tolerance = "1e-9 of the peak field")]
+        [Test(Reference = "a state held at X0 (rate 0) with dn = a X0, one ramped as X0 + g (t - ts) and one decaying as X0 exp(-(t - ts) / tau) with dn = a X: the same dn(t) as a layer rule (constant) and as the closed-form expression of the time (ramp, decay)", Tolerance = "1e-9 of the peak field")]
         public void Population_EqualsTheSameDnWrittenAsALayerRule()
         {
             double a = 1e-32, x0 = 1e26, d = a * x0;
@@ -89,8 +89,15 @@ namespace UltrafastEngine.Tests
             var tPop = Go(Mirror(), Run(A(Rule("population", O("states", O("X", O("initialM3", x0)), "rates", O("X", "0*X"), "index", "a*X0 + a*g*(t - ts)", "params", O("a", a, "g", gr, "X0", x0, "ts", t0))))));
             Assert.Greater(MaxDiff(plain, rampPop), 1e-7, "the ramp acts");
             Assert.Less(MaxDiff(rampPop, tPop), 1e-12, "state integration = the same dn(t) as an expression of the time");
-            // the pulse sits at t = 0, where the ramp is a (X0 + g (0 - t_start)): a static change of that size has the same effect to the ramp across the pulse
-            var c = Go(Mirror(Free()), Run(A(Rule("index", Expr("d*step(t_lab - 5e-10)", "d", a * (x0 + gr * (0 - t0)))))));
+            // a decaying state (X' = -X / tau) has the closed form X = X0 exp(-(t - t_start) / tau): dn = a X from the integrated state must
+            // equal that expression of the time
+            double tau = 1e-12;
+            var decayPop = Go(Mirror(), Run(A(Rule("population", O("states", O("X", O("initialM3", x0)), "rates", O("X", "-X/tau"), "index", "a*X", "params", O("a", a, "tau", tau))))));
+            var closed = Go(Mirror(), Run(A(Rule("population", O("states", O("X", O("initialM3", x0)), "rates", O("X", "0*X"), "index", "a*X0*exp(-(t - ts)/tau)",
+                "params", O("a", a, "tau", tau, "X0", x0, "ts", t0))))));
+            Console.WriteLine($"    decay: acts {MaxDiff(plain, decayPop):E3}, against the closed form {MaxDiff(decayPop, closed):E3}, window from {t0:E3} s");
+            Assert.Greater(MaxDiff(plain, decayPop), 1e-8, "the decaying change acts");
+            Assert.Less(MaxDiff(decayPop, closed), 1e-12, "state integration = X0 exp(-(t - ts)/tau)");
         }
 
         [Test(Reference = "K = 2 excited-state density of the preset = the K = 2 photo-ionisation density of the carrier model (sigma_2 = beta_2 / (2 hbar omega0), no depletion, RK4)", Tolerance = "1e-12 relative")]

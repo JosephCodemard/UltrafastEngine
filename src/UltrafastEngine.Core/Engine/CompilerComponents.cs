@@ -273,18 +273,20 @@ namespace UltrafastEngine.Engine
                 {
                     double nIn = mat.IndexAt(c.Omega0);
                     double wUser = go.GetDouble("beamRadiusM", Num(c, e, "beamRadiusM", double.NaN));
-                    var shiftTilt = new Func<int, double, double>((k, w) => GhostTerm.Overlap(2 * k * d * Math.Tan(tt0) * Math.Cos(aoi), 2 * k * nIn * wedge, w, lam0));
+                    // the shift is part of the flat-ghost overlap (with the defocus); the wedge tilt stays a separate factor
+                    var tiltOnly = new Func<int, double, double>((k, w) => GhostTerm.Overlap(0, 2 * k * nIn * wedge, w, lam0));
+                    Func<BeamState, int, double> flat = (at, k) => FlatGhostOverlap(at, nIn, d, aoi, tt0, k, tx, 2 * k * d * Math.Tan(tt0) * Math.Cos(aoi), wUser, lam0);
                     ce.AfterTracking.Add(() =>
                     {
                         // the defocus formula is that of the exit space (BeamOut)
-                        for (int k = 1; k <= orders; k++) ov[k - 1] *= FlatGhostDefocus(ce.BeamOut, nIn, d, aoi, tt0, k, tx);
+                        for (int k = 1; k <= orders; k++) ov[k - 1] = tiltOnly(k, wBeam) * flat(ce.BeamOut, k);
                         g.OverlapFor = carried =>
                         {
                             var at = CarriedBeam.To(ce, carried, ce.BeamOut);
                             if (at == null) return null;
                             var front = CarriedBeam.Inside(ce, carried);
                             double w = double.IsNaN(wUser) ? (tx ? front.RadiusX : front.RadiusY) : wUser;
-                            return Enumerable.Range(1, orders).Select(k => shiftTilt(k, w) * FlatGhostDefocus(at, nIn, d, aoi, tt0, k, tx)).ToArray();
+                            return Enumerable.Range(1, orders).Select(k => tiltOnly(k, w) * flat(at, k)).ToArray();
                         };
                         Finish();
                     });
@@ -304,18 +306,24 @@ namespace UltrafastEngine.Engine
         }
 
         /// <summary>Field overlap of the order-k ghost of two parallel flat faces with the main beam, evaluated on the exit beam
-        /// <paramref name="exit"/>: the factor (eta_x eta_y)^(1/4), eta the Gaussian coupling of q^ and q^ + B per axis. The ghost is the main
+        /// <paramref name="exit"/>: the exact overlap of the main Gaussian beam (q^) with the ghost (q^ + B per axis, displaced by
+        /// <paramref name="shiftM"/> in the plane of incidence): (eta_x eta_y)^(1/4), eta the Gaussian coupling of q^ and q^ + B, times
+        /// <see cref="Optics.FaceCurvature.ShiftFactor"/>. The ghost is the main
         /// beam times exp(2 i k d kz), kz = sqrt(n^2 k0^2 - kx^2 - ky^2) in the plate's frame; its second derivative in the beam's own transverse
         /// wavenumbers gives, for a plate of thickness d, incidence theta and refraction angle theta_t, the extra reduced lengths
         /// B_sagittal = 2 k d cos^2 theta / (n cos theta_t) and
         /// B_tangential = 2 k d cos^2 theta / (n cos^3 theta_t) - 2 k d sin^2 theta / (n cos theta_t) (both 2 k d / n at normal incidence).
-        /// <paramref name="tangentialIsX"/> says which axis lies in the plane of incidence.</summary>
-        private static double FlatGhostDefocus(BeamState exit, double n, double d, double theta, double thetaT, int k, bool tangentialIsX)
+        /// <paramref name="tangentialIsX"/> says which axis lies in the plane of incidence; <paramref name="userRadiusM"/> (NaN: the beam's own
+        /// waist) replaces the waist radius that the shift is compared with.</summary>
+        private static double FlatGhostOverlap(BeamState exit, double n, double d, double theta, double thetaT, int k, bool tangentialIsX,
+            double shiftM, double userRadiusM, double lambdaM)
         {
             double c1 = Math.Cos(theta), c2 = Math.Cos(thetaT), s1 = Math.Sin(theta), b = 2 * k * d / (n * c2);
             double tangential = b * (c1 * c1 / (c2 * c2) - s1 * s1), sagittal = b * c1 * c1;
             double bx = tangentialIsX ? tangential : sagittal, by = tangentialIsX ? sagittal : tangential;
-            return Math.Pow(Optics.FaceCurvature.GaussianOverlap(exit.Qx, exit.Qx + bx) * Optics.FaceCurvature.GaussianOverlap(exit.Qy, exit.Qy + by), 0.25);
+            double defocus = Math.Pow(Optics.FaceCurvature.GaussianOverlap(exit.Qx, exit.Qx + bx) * Optics.FaceCurvature.GaussianOverlap(exit.Qy, exit.Qy + by), 0.25);
+            Complex q = tangentialIsX ? exit.Qx : exit.Qy;
+            return defocus * Optics.FaceCurvature.ShiftFactor(q, q + tangential, shiftM, userRadiusM, lambdaM);
         }
 
         /// <summary>
@@ -431,17 +439,19 @@ namespace UltrafastEngine.Engine
                 double theta = tilted ? ce.Faces.FrontTiltRad : 0, thetaT = tilted ? ce.Faces.InternalAngle(c.Omega0) : 0;
                 if (type == "lens" || ce.Faces?.Curved == true || !FlatGhostDefocusApplies(c, ce, go, tilted && (ce.Faces.WedgeRad != 0 || wedge != 0))) { Finish(); return; }
                 double df = L * Math.Cos(thetaT);   // the plate thickness of an element of carrier path L
+                double wUser = go.GetDouble("beamRadiusM", double.NaN);
+                Func<BeamState, int, double> flat = (at, k) => FlatGhostOverlap(at, n0, df, theta, thetaT, k, true, k * shift, wUser, lam0);
                 ce.AfterTracking.Add(() =>
                 {
                     // the plane of incidence of an element's faces is x-z (TrackFace)
-                    for (int k = 1; k <= orders; k++) ov[k - 1] *= FlatGhostDefocus(ce.BeamOut, n0, df, theta, thetaT, k, true);
+                    for (int k = 1; k <= orders; k++) ov[k - 1] = GhostTerm.Overlap(0, 2 * k * n0 * wedge, wBeam, lam0) * flat(ce.BeamOut, k);
                     gt.OverlapFor = carried =>
                     {
                         var at = CarriedBeam.To(ce, carried, ce.BeamOut);
                         if (at == null) return null;
                         var front = CarriedBeam.Inside(ce, carried);
                         double w = go.GetDouble("beamRadiusM", Math.Max(front.RadiusX, front.RadiusY));
-                        return Enumerable.Range(1, orders).Select(k => GhostTerm.Overlap(k * shift, 2 * k * n0 * wedge, w, lam0) * FlatGhostDefocus(at, n0, df, theta, thetaT, k, true)).ToArray();
+                        return Enumerable.Range(1, orders).Select(k => GhostTerm.Overlap(0, 2 * k * n0 * wedge, w, lam0) * flat(at, k)).ToArray();
                     };
                     Finish();
                 });
@@ -454,11 +464,9 @@ namespace UltrafastEngine.Engine
                 if (b != null)
                 {
                     double wB = go.GetDouble("beamRadiusM", Math.Max(b.RadiusX, b.RadiusY));
+                    double wUser = go.GetDouble("beamRadiusM", double.NaN);
                     for (int k = 1; k <= orders; k++)
-                    {
-                        var (ex, ey) = CurvedGhostOverlap(fsC, b, n0, Lc, c.Omega0, k);
-                        ov[k - 1] = Math.Pow(ex * ey, 0.25) * GhostTerm.Overlap(k * shift, 2 * k * n0 * wedge, wB, lam0);
-                    }
+                        ov[k - 1] = CurvedGhostOverlap(fsC, b, n0, Lc, c.Omega0, k, k * shift, wUser) * GhostTerm.Overlap(0, 2 * k * n0 * wedge, wB, lam0);
                     ce.Notes.Add("ghosts: curved faces -- the overlap includes the q mismatch of the ghost, focused by the faces as mirrors from inside (Gaussian overlap at the back vertex)");
                     gt.OverlapFor = carried =>
                     {
@@ -466,10 +474,7 @@ namespace UltrafastEngine.Engine
                         if (at == null) return null;
                         double w = go.GetDouble("beamRadiusM", Math.Max(at.RadiusX, at.RadiusY));
                         return Enumerable.Range(1, orders).Select(k =>
-                        {
-                            var (ex, ey) = CurvedGhostOverlap(fsC, at, n0, Lc, c.Omega0, k);
-                            return Math.Pow(ex * ey, 0.25) * GhostTerm.Overlap(k * shift, 2 * k * n0 * wedge, w, lam0);
-                        }).ToArray();
+                            CurvedGhostOverlap(fsC, at, n0, Lc, c.Omega0, k, k * shift, wUser) * GhostTerm.Overlap(0, 2 * k * n0 * wedge, w, lam0)).ToArray();
                     };
                 }
                 Finish();
@@ -477,14 +482,17 @@ namespace UltrafastEngine.Engine
         }
 
         /// <summary>
-        /// Power coupling per axis (x tangential, y sagittal) of the ghost of order k with the main beam, both at the back vertex inside the element:
+        /// Field overlap of the ghost of order k with the main beam (x tangential, y sagittal), both at the back vertex inside the element:
         /// the ghost is the main beam (reduced q at the back vertex) after k round trips: reflection at the back face from inside (reduced C = +2 n / R2,
         /// Smith sign), the length L back (B = L / n), reflection at the front face from inside (C = -2 n / R1), the length L forward. A tilted face
         /// reflects with the tangential power 2 n / (R cos th) and the sagittal 2 n cos th / R at the angle th inside. Parallel tilted faces also
         /// take off the shorter air path of the displaced exit point, so that with no curvature this is <see cref="FlatGhostDefocus"/> (wedged
-        /// faces: the plain path, approximate). eta from <see cref="Optics.FaceCurvature.GaussianOverlap"/>.
+        /// faces: the plain path, approximate). The overlap is (eta_x eta_y)^(1/4), eta from
+        /// <see cref="Optics.FaceCurvature.GaussianOverlap"/>, times <see cref="Optics.FaceCurvature.ShiftFactor"/> in the tangential axis; <paramref name="shiftM"/> is
+        /// the displacement outside the element (its tangential size inside is that times cos theta_t / cos theta, as is a user radius).
         /// </summary>
-        private static (double Ex, double Ey) CurvedGhostOverlap(Optics.FaceSet fs, Optics.BeamState atBack, double n, double L, double omega0, int k)
+        private static double CurvedGhostOverlap(Optics.FaceSet fs, Optics.BeamState atBack, double n, double L, double omega0, int k,
+            double shiftM, double userRadiusM)
         {
             double thB = fs.Tilted ? fs.BackIncidence(omega0) : 0, thF = fs.Tilted ? fs.InternalAngle(omega0) : 0;
             double P(double r, double cosFactor) => double.IsInfinity(r) ? 0 : 2 * n * cosFactor / r;
@@ -505,7 +513,9 @@ namespace UltrafastEngine.Engine
                 double s = Math.Sin(fs.FrontTiltRad), a = Math.Cos(thF) / Math.Cos(fs.FrontTiltRad), air = 2 * k * L * s * s / n;
                 gx -= air * a * a; gy -= air;
             }
-            return (Optics.FaceCurvature.GaussianOverlap(atBack.Qx, gx), Optics.FaceCurvature.GaussianOverlap(atBack.Qy, gy));
+            double mag = fs.Tilted ? Math.Cos(thF) / Math.Cos(fs.FrontTiltRad) : 1, lambda = 2 * Math.PI * Cl / omega0;
+            return Math.Pow(Optics.FaceCurvature.GaussianOverlap(atBack.Qx, gx) * Optics.FaceCurvature.GaussianOverlap(atBack.Qy, gy), 0.25)
+                 * Optics.FaceCurvature.ShiftFactor(atBack.Qx, gx, mag * shiftM, mag * userRadiusM, lambda);
         }
 
         // ================================================================================== thin-film polariser

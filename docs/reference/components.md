@@ -505,7 +505,13 @@ the tilt of a wedge (2 k n α) reduce it, η = exp(-s²/2w²) exp(-(π w δ/λ)�
 `ghosts.beamRadiusM` or `beamRadiusM` (full overlap and a note when none is known). `ghosts.overlap` sets it
 directly; `frontReflectance` / `backReflectance` replace the coatings' values.
 
-With beam tracking on, parallel flat faces add the defocus of the extra path to η_k, as a factor on the shift factor (an approximation: when the ghost is both displaced by about the beam radius and defocused by about a Rayleigh range, a defocused Gaussian overlaps more than this product says). A flat face has no power, so the ghost of
+With beam tracking on, parallel flat faces add the defocus of the extra path to η_k, and the offset s is then
+compared with the waist radius w0 of the beam, broadened by that defocus: the factor of s on an axis is
+exp(−s² / (2 w0² (1 + β²))), β = B / (2 z_R), in place of exp(−s² / (2 w²)). This is the exact overlap of the two
+Gaussian beams; s lies in the plane of incidence, so only the tangential axis has it. Curved faces use the same overlap with
+the ghost's own q: exp(−π s² (Im q + Im q_g) / (λ |q_g − q*|²)). A `ghosts.beamRadiusM` takes the place of w0. The
+wedge tilt stays a separate factor with the local radius (an approximation when the beam is also far from its waist).
+A flat face has no power, so the ghost of
 order k is the main beam after an extra reduced length B on each axis. For thickness d, incidence θ and refraction angle θ_t
 (from the plane-wave phase 2 d √(n²k0² − k_x² − k_y²) of one round trip),
 

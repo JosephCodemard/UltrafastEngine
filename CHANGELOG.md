@@ -2,6 +2,10 @@
 
 ## 1.0.0 (2026-12-04)
 
+**Ghost overlap: shift and defocus together**
+- Changed result: with beam tracking, the overlap of a ghost that is both displaced and defocused (tilted plates, tilted or curved faces) is now the exact Gaussian overlap: the offset is compared with the waist radius broadened by the defocus, not with the local radius (0.4 mm plate at 1 deg, w0 10 um: 0.5889, was 0.4882). `ghosts.beamRadiusM` takes the place of the waist radius.
+- Tests: `GhostDefocusTests` (1 new); decaying population in coating layers against its closed form (`CoatingPopulationTests`).
+
 **Fixes from a physics review: film temperature, angle-resolved coatings, instruments on a moved lattice**
 - Changed result: the heating of a mirror (`coating.nonlinear.thermal`, `coatings.thermal`) now changes each film's index at its own temperature (substrate rise plus series rise of the films, radial shape exp(-2 r^2 / w^2)); before, only the substrate rise was used. `coatings.thermal` adds `temperatureRiseK` per layer.
 - Fixed: the angle-resolved coating factor used a fixed 64-angle table, inaccurate near a critical angle or a narrow resonance; it is now refined to 1e-10 or evaluated per wavevector.

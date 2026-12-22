@@ -77,11 +77,15 @@ Fraction of retrievals with both pulses in the right time direction (dotted: 50 
 
 ## What does not reproduce, and what changed
 
-1. **"SHG(ref) + XFROG only" gives no twin in the engine.** The paper finds the twin at random for this subset. The engine's
-   `retrieve_multi` iterates, then (for a run that has not reached `tolerance`) reverses the pulses and iterates again, keeping the lower
-   error, so it ends in the right direction: 16 of 16 noisy starts, and 6 of 6 noise-free ones (`repro_2.py`). Without that check
-   (`twinCheck: false`) the default start is biased to the wrong direction (6 of 6 noise-free starts; G stops at 1e-3 to 4e-3), so it is a
-   local minimum of the projection steps, not an exact ambiguity. The soft check for this row (fraction near 0.5) therefore fails.
+1. **"SHG(ref) + XFROG only" gives no twin in the engine.** The paper finds the twin at random for this subset. The engine
+   finds the right time direction in 16 of 16 noisy starts, and in 6 of 6 noise-free ones (`repro_2.py`), because of its
+   time-reversal restart ([multi-trace retrieval](../../reference/retrieval.md#multi-trace-retrieval), `twinCheck`, on by
+   default): after a run of `retrieve_multi` that has not reached `tolerance`, the pulses are reversed in time, iterated
+   again, and the result with the lower error is kept. The XFROG trace fits only one direction, so the right one wins. The
+   paper's algorithm has no such step. Without it (`twinCheck: false`) the default start is biased to the wrong direction
+   (6 of 6 noise-free starts; G stops at 1e-3 to 4e-3), so it is a local minimum of the projection steps, not an exact
+   ambiguity. The soft check of this row keeps the paper's value (fraction near 0.5) and therefore fails; this is a
+   difference of retrieval method, not of the physics of the traces.
 2. **GDD of the dichroic substrate: 25.6 fs^2 (paper) vs 18.2 fs^2 (engine).** Debugged first: the engine's value
    equals an independent second derivative of Malitson's fused-silica formula (18.14 fs^2, `repro_1.py`), so the
    engine is right for 3 mm of fused silica at 1200 nm. 25.6 fs^2 would need 4.2 mm, or other glass in the path;
