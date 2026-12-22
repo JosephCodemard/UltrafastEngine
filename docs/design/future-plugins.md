@@ -9,12 +9,12 @@ The work scheduled for 1.0.0 is in [history.md](history.md).
 | C. Fibres: A_eff(ω), tapers, saturated rate-equation gain, multimode tiers | core update | C1 A_eff(ω) (M) |
 | D. Fitting estimators and operators (low-rank, learned, ensemble Kalman, spatio-temporal operators, backward through gain, autodiff; Bayesian optimisation is done) | plugin `fitting` | D2 ensemble Kalman (M) |
 | E1. Crystal design | separate plugin `crystaldesign` | tiers 1 and 2 |
-| E2. Coating / dielectric design | built as `plugins/coatings` in 1.0.0; machine-learning inverse design is v1.1.0 `coatingsML` (public roadmap): a stand-alone project first, merged into the coatings plugin only if it beats the built-in design and `fit_stack` on the same targets | see E2 |
-| G. Graphical user interface (v1.2.0) | separate front end over the CLI / run-spec interface | hides system files and run specs; reads and writes the same files |
-| H. Full fibre support (v1.3.0) | core update | C multimode tiers T0 to T2, then z-dependent dispersion in one element and a fibre database |
+| E2. Coating / dielectric design | built as `plugins/coatings` in 1.0.0; machine-learning inverse design is v1.3.0 `coatingsML` (public roadmap): a stand-alone project first, merged into the coatings plugin only if it beats the built-in design and `fit_stack` on the same targets | see E2 |
+| G. Graphical user interface (v1.4.0) | separate front end over the CLI / run-spec interface | hides system files and run specs; reads and writes the same files |
+| H. Full fibre support (v1.2.0) | core update | C multimode tiers T0 to T2, then z-dependent dispersion in one element and a fibre database |
 | F. Repetition and Pockels cells | core update | a `pockelsCell` element and a pulse picker |
-| I. SRS across bands and SBS in fibres (v1.3.0) | core update (fibres) | a second field coupled to the first through a Raman or acoustic (Brillouin) response; backward wave for SBS |
-| J. CBET (cross-beam energy transfer; v1.2.0) | core update | a second field plus a plasma or acoustic state that couples it to the first; needs backward or crossing waves and a shared density state |
+| I. SRS across bands and SBS in fibres (v1.2.0) | core update (fibres) | a second field coupled to the first through a Raman or acoustic (Brillouin) response; backward wave for SBS |
+| J. CBET (cross-beam energy transfer; v1.1.0) | core update | a second field plus a plasma or acoustic state that couples it to the first; needs backward or crossing waves and a shared density state |
 | Hollow-capillary (Marcatili) gas waveguide | core update | needs C1 |
 | Ray-based ASE for bulk crystals and disks, parasitic lasing | separate plugin | builds on `Gain/AseModel.cs` |
 | Live-data plugin, ML / PINN surrogate plugins, NuGet package, OpticStudio User Extension | separate plugins / packaging | after 1.0 |
@@ -133,13 +133,13 @@ switch-in and switch-out in round trips and the cell's edge times, so that the p
 contrast and a regen with switching. Open for the owner: which switch first (picker, regen, cavity dump), and whether switch contrast is something to fit with the twin.
 
 
-## I. SRS across bands and SBS (v1.3.0, fibres; sketch)
+## I. SRS across bands and SBS (v1.2.0, fibres; sketch)
 
 *Gap.* The Raman response acts within one envelope band (gain at the Stokes shift of the same field). A pump and a Stokes band that do not share one frequency grid, stimulated Brillouin scattering (a backward Stokes wave seeded by thermal noise, an acoustic wave of about 10 GHz to 20 GHz in silica) and multimode coupling are not modelled. Luna.jl covers the first and the multimode part for fibres.
 
 *Design sketch.* (1) Two or more coupled fields with their own grids and carriers, exchanging power through the Raman gain g_R(Ω) or the Brillouin gain g_B(Ω_B). (2) For SBS a backward field with its own z direction and an acoustic-wave amplitude as a state. (3) Tests against the undepleted-pump gain exp(g P L / A_eff) and the SBS threshold (g_B P L / A_eff of about 21). Depends on C (fibre core update).
 
-## J. CBET (v1.2.0, core physics; sketch)
+## J. CBET (v1.1.0, core physics; sketch)
 
 *Gap.* Cross-beam energy transfer between two crossing beams is not modelled: it needs a second field coupled to the first through a shared plasma-density or ion-acoustic state (the transfer rate follows the grating the two beams write in that state).
 

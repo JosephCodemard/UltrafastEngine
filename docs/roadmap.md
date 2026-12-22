@@ -34,7 +34,24 @@ interfaces, and never required by the core. Dates are not promised; order is.
   and HAPI, Python and C# test suites, and worked examples re-run in CI. The [testing page](contributing/testing.md) has the current counts.
 * **Stable formats:** system files (format 3) and run specs (format 2), with migrations of older files on load.
 
-## Version 1.1.0: optimisation update
+**Still to be built before the 1.0.0 release**
+
+The items below are part of 1.0.0 and are not in the engine yet.
+
+* **Nonlinear optics:** bulk saturable and reverse-saturable absorbers, resolved along z; built-in higher-order Kerr kinds (n4, n6 and
+  saturating); an n2 that varies across the spectrum; χ(3) four-wave mixing between crystal fields; multi-stage and molecular ionisation
+  (MO-ADK, Yudin-Ivanov), including ions that ionise again; plasma attachment and diffusion; electron and hole densities as separate
+  states, and a hot-electron temperature, with their own Drude terms; population states that persist between passes of the same element.
+* **THz generation:** tilted pulse front, two-colour plasma THz and THz material dispersion.
+* **Backward waves:** a bidirectional solver for backward waves and reflections inside nonlinear media. It ships in 1.0.0 only if it
+  passes its analytic tests; otherwise it moves to 1.1.0.
+* **GPU and fast CPU coverage:** carrier-resolved propagation and the full-model pass of `gain` and `amplifier` elements on the device
+  where that is faster; single precision for the terms that have double-precision kernels only, also on Apple Metal; Apple Accelerate
+  beyond the FFT.
+
+## Version 1.1.0: optimisation, core physics and CUDA update
+
+**Optimisation**
 
 The optimisation library of 1.0.0 grows to include:
 
@@ -43,40 +60,23 @@ The optimisation library of 1.0.0 grows to include:
 * Adjoint and analytic gradients.
 * Multi-host evaluation.
 * The adaptive-optics optimisers, moved into the same library.
+* **Fitting estimators:** ensemble Kalman filtering and spatio-temporal transform operators.
 
 **Recommendation:** build the Pareto front first. Users ask for trade-offs between duration and energy.
 
-Also in this update:
+**CUDA support**
 
-* **GPU coverage:** carrier-resolved propagation on the device; the full-model pass of `gain` and `amplifier` elements on the device (the
-  rate-equation jobs already run there); benchmarks on a data-centre GPU at the full double-precision rate, and device timings of the
+* Every device path, including those added in 1.0.0, checked on NVIDIA hardware.
+* Performance work on CUDA, with benchmarks on a data-centre GPU at the full double-precision rate, and device timings of the
   rate-equation gain, added to the [speed](reference/speed.md#benchmarks) page.
-* **Fitting estimators:** ensemble Kalman filtering and spatio-temporal transform operators.
-
-## Version 1.2.0: core physics update
 
 **Switching and electro-optics**
 
 * A `pockelsCell` element and a pulse picker for repetition-rate studies.
 * A time-varying index driven by electro-optic tensors.
 
-**Nonlinear optics**
-
-* Bulk saturable and reverse-saturable absorbers, resolved along z.
-* Built-in higher-order Kerr kinds: n4, n6 and saturating.
-* An n2 that varies across the spectrum.
-* χ(3) four-wave mixing between crystal fields.
-* Multi-stage and molecular ionisation (MO-ADK, Yudin-Ivanov), including ions that ionise again.
-* Plasma attachment and diffusion.
-* Electron and hole densities as separate states, and a hot-electron temperature, with their own Drude terms (in version 1.0.0 a user
-  population and plasma index can model them).
-* Population states that persist between passes of the same element, for multipass cells and incubation (in version 1.0.0 every pass
-  starts from the initial densities).
-* THz generation extensions: tilted pulse front, two-colour plasma THz and THz material dispersion.
-
 **Propagation**
 
-* Backward waves and reflections inside nonlinear media, with a bidirectional solver.
 * Cross-beam energy transfer (two-beam coupling). Two crossing beams exchange energy through a grating or an ion-acoustic wave, and the
   energy that moves between the beams is booked to the medium. It needs a second field and a plasma or ion-acoustic state.
 * **Curved faces on the transverse field:** a ray-angle-dependent model, so the spherical aberration of a lens depends on its bending (the thin
@@ -107,7 +107,7 @@ Also in this update:
 * Zernike aberrations, paraxial ABCD matrices from operands, prism pairs and Martinez stretchers, and crystal surfaces.
 * A menu-integrated extension.
 
-## Version 1.3.0: full fibre support
+## Version 1.2.0: full fibre support
 
 Fibre modelling beyond the single-mode elements of 1.0.0:
 
@@ -127,14 +127,14 @@ Fibre modelling beyond the single-mode elements of 1.0.0:
   and the model warns.
 * A comparison of the fibre amplifier rate equations with published amplifiers.
 
-## Version 1.4.0: coatingsML
+## Version 1.3.0: coatingsML
 
 Machine-learning inverse design of dielectric stacks, for example the reverse design of a stack from a target reflectance and group
 delay. It is an alternative solver beside the built-in design generators and `fit_stack` of the coatings plugin, not a replacement. It is
 developed as a stand-alone project first and is included in the engine if it proves itself against the built-in design on the same
 targets.
 
-## Version 1.5.0: graphical user interface and tooling
+## Version 1.4.0: graphical user interface and tooling
 
 A graphical user interface that hides the complexity of system files and run specs: build a system from elements, run it, and read the results
 without writing JSON. It writes and reads the same files as the command line.

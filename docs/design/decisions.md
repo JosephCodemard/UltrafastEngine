@@ -83,3 +83,12 @@ to 135).
   reverse-engineering example were copied later into `docs/papers/vendor-mirror-curves` (see history stage 133).
 * **Gas and coating physics stay in the core.** The coatings plugin reuses the core transfer matrix and the core nonlinear weights. It does not
   reference the fitting plugin (decision E21), so each plugin loads alone.
+
+## Release plan change (2026-12-22)
+
+| # | date | decision | reason |
+|---|---|---|---|
+| PC1 | 12-22 | The nonlinear-optics items of the former 1.2.0 update, THz generation and the backward-wave solver move into 1.0.0. The solver moves to 1.1.0 if it fails its analytic tests, and so does any item without a reference value that can be read. | a complete engine at 1.0.0 |
+| PC2 | 12-22 | 1.0.0 gets a GPU and Accelerate coverage review, after the physics work so that the new terms are covered once. CUDA hardware support is 1.1.0. | one review, not two |
+| PC3 | 12-22 | 1.1.0 is the optimisation, core physics and CUDA update. Fibres become 1.2.0, coatingsML 1.3.0, the graphical interface 1.4.0. | one minor update fewer |
+| PC4 | 12-22 | Build order: core physics, then GPU coverage, then the finishing session with the engine freeze. | the freeze follows all physics and device work |

@@ -520,8 +520,8 @@ The fused-silica catalogue gives an unverified self-trapped exciton trapping tim
 (`selfTrappedExciton.trappingTimeS`).
 
 **Electron and hole densities, a hot-electron temperature.** Built-in separate electron and hole densities and a
-hot-electron temperature come with version 1.2.0 ([roadmap](../roadmap.md#version-120-core-physics-update)). In version
-1.0.0 they can be modelled with a coupled population and a plasma index, for example a hole density that follows the
+hot-electron temperature are planned before the 1.0.0 release ([roadmap](../roadmap.md#version-100-current)). Until
+then they can be modelled with a coupled population and a plasma index, for example a hole density that follows the
 electrons with its own trapping, and an electron temperature Te (in K) heated by the Drude absorption and cooled by the
 lattice, whose collision rate enters the index:
 
@@ -650,8 +650,8 @@ focused; for paraxial beams it agrees with the envelope model.
   (`electronDensityM3`) is counted once; the Drude response is applied at each field's carrier, not frequency by
   frequency; the plasma is made by the pulse as it is at each z (no memory between steps), as in bulk elements. A 1-D
   or spatial crystal with a plasma runs on a GPU in double precision, also under `mixed` (a note says so).
-* Populations start from `initialM3` at every pass (no incubation or memory between passes of a multipass cell: version
-  1.2.0); fluorescence is booked as energy only, not propagated as a beam; populations run on the CPU and act in bulk
+* Populations start from `initialM3` at every pass (no incubation or memory between passes of a multipass cell: planned
+  before the 1.0.0 release); fluorescence is booked as energy only, not propagated as a beam; populations run on the CPU and act in bulk
   elements only (coating layers and crystals keep their built-in carriers). Their RK4 interpolates the intensity
   linearly between samples, so a rate driven by a short pulse is second order in the sample spacing; a rate with a
   closed form in t (or a slowly varying drive) is integrated to the RK4 accuracy.
