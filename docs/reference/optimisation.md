@@ -58,8 +58,92 @@ A constraint is a value g that must stay at or below zero. The library handles t
 * **penalty**: one run on F + w sum max(0, g)^2 with a fixed weight (default 1e6).
 
 A point is feasible when every g is at most 1e-6. The reported optimum is the lowest value among the feasible points evaluated; when
-there is none, the point of least violation, with a warning. Constraints in study files (energy, B-integral, bandwidth, fluence) come
-with the merit terms of a later release; from C# set `Problem.Constraints` and return `EvalResult.G`.
+there is none, the point of least violation, with a warning. In a study, list the bounds in
+[`constraints`](#constraints-in-a-study); from C# set `Problem.Constraints` and return `EvalResult.G`.
+
+## Merit functions
+
+An optimize [study](studies.md#optimiser) minimises either one `objective` or a list `merit` of terms (not both). The merit is the sum
+over the terms of
+
+| goal | contribution of a value y |
+|---|---|
+| `min` (default) | weight * y / scale |
+| `max` | - weight * y / scale |
+| `target` | weight * ((y - target) / scale)^2 |
+
+`objective` is the one-term case with weight 1 and scale 1, and gives the same points. Give `scale` the size of a change that matters, in
+the unit of the output (1e-15 for a width in seconds): the solvers' tolerances then mean the same for every term.
+
+Each term takes its value from exactly one of:
+
+| key | value |
+|---|---|
+| `output` | any [study output](studies.md#outputs): `pulse:`, `record:`, `instrument:`, `energy:`, `comparison:` or `summary:` |
+| `compare` | `"instrument/chi2"` or `"instrument/rms"`: the distance to the instrument's [measured data](measured-data.md) (the output `comparison:instrument/chi2`) |
+| `expr` | an expression (the syntax of [model expressions](models.md#expressions)) over the names of `vars` and of earlier terms |
+| `callback` | a model function `f(base, **context)` registered with the engine's model registry |
+
+`vars` maps names to outputs, `params` gives constants, and `name` lets later terms read a value. A term of weight 0 only names a value.
+An expression can only read names, not output strings.
+
+```jsonc
+"merit": [
+  {"name": "width", "output": "pulse:end/fwhmS", "scale": 1e-15},
+  {"expr": "p / 1e9", "vars": {"p": "pulse:end/peakPowerW"}, "goal": "max", "weight": 0.5}
+]
+```
+
+A callback gets `base` = 0, the same names as an expression (each an array of one value) and `params`, and returns the value. It runs
+after the simulation, on the calling thread, one point at a time, so the caches and the determinism of the study are unaffected. It
+can be used where the study is run with a registry, which is C# today (`Studies.Run(system, run, spec, registry)` after
+`registry.RegisterFunction`); study files run from the command line or from Python use expressions.
+
+A point where a term is not a number counts as failed (value +infinity) and the row records why. `lm` needs every term to have goal
+`target`: the residual of a term is sqrt(weight) (y - target) / scale.
+
+`analysis.value` is the merit at the optimum and `analysis.merit` lists each term's `name`, `value` (in the unit of the output), `goal`,
+`weight`, `scale` and `contribution`.
+
+## Constraints in a study
+
+```jsonc
+"constraints": [
+  {"output": "summary:totals/bIntegralRad", "max": 3.0},
+  {"output": "energy:end", "min": 90e-6},
+  {"output": "pulse:end/spectralFwhmM", "min": 30e-9},
+  {"output": "record:mirror/PeakFluenceJPerM2", "max": 2e3}
+]
+```
+
+Each entry reads one quantity (`output`, `expr` or `callback`, with `vars` and `params` as above; an expression can also read the names
+of merit terms) and bounds it with exactly one of `max`, `min` or `equals`. Two bounds are two entries.
+
+| key | default | meaning |
+|---|---|---|
+| `tol` | 0; `equals`: 1e-3 of the value | allowed excess, in the unit of the quantity |
+| `scale` | magnitude of the bound (1 for a zero bound) | the excess is divided by this before the solver sees it, so the feasibility tolerance 1e-6 is relative |
+| `name` | the output | name in the report |
+
+| quantity | output |
+|---|---|
+| energy | `energy:end`, or `pulse:LOC/energyJ` |
+| B-integral | `summary:totals/bIntegralRad`, or `record:ID/BIntegralRad` |
+| bandwidth | `pulse:LOC/spectralFwhmM` or `spectralRmsWidthM` |
+| damage | `record:ID/PeakFluenceJPerM2`, or `record:ID/LidtMargin` (threshold over peak fluence; keep it at 1 or more) |
+
+The fluence and the damage margin are read on surface elements (mirrors, interfaces, gratings, coatings) whose beam radius is known; the
+margin also needs damage data (`lidt`). Elsewhere the reading is not a number and the point counts as infeasible.
+
+`optimiser.constraintMode` is `augmentedLagrangian`, `penalty` or `feasibility` (`de` only); the default is feasibility first for `de` and
+the augmented Lagrangian otherwise. `analysis.constraints` gives for each entry its `value`, bound, `tol`, `violation` (in the unit of the
+quantity) and `satisfied`; `analysis.feasible` says whether all of them hold at the optimum. An augmented-Lagrangian or penalty run
+approaches an active bound from both sides and reports the best point that satisfies it, so the reported value can lie slightly inside.
+
+**Several objectives.** To trade one quantity against another, optimise the first and bound the second (the epsilon-constraint method);
+repeating the study with other bounds traces the trade-off. To see the whole Pareto front at once, run a
+[scan](studies.md#modes) with `"sampling": "sobol"`, record both quantities as `outputs`, and keep the rows that no other row beats in
+both. There is no Pareto optimiser.
 
 ## Evaluation counts
 
@@ -145,6 +229,9 @@ retrieval keep their own Levenberg-Marquardt loops.
   sphere, Branin-Hoo, Rosen-Suzuki and the disc-constrained Rosenbrock against their published optima; the same history with 1 and 8
   threads; checkpoint, kill and resume equal to an uninterrupted run; the optimize study with every solver against B = gamma P L, and its
   checkpoint resume.
+* `OptimisationMeritTests`: a grating pair's separation that removes an input chirp agrees with Treacy's GDD to 0.1 %; an argon pressure
+  for a target B-integral agrees with k0 n2 I0 L to 1e-3; weighted sums, constraints, expression equal to callback, `objective` equal to
+  a one-term merit, a length recovered from measured data.
 * `StudyOptimizePinTests`: the optimize study's default Nelder-Mead gives the rows and optimum it gave before the library existed, bit
   for bit.
 * `FittingEstimatorPinTests`: the fitting estimators give the results (values, cost histories, iterations, simulation counts) they gave
@@ -152,7 +239,11 @@ retrieval keep their own Levenberg-Marquardt loops.
 
 ## Limits
 
-* No integer or categorical variables, no simulated annealing, no Pareto fronts (several objectives are combined into one value).
+* No integer or categorical variables, no simulated annealing, no Pareto optimiser (combine objectives into one value, bound all but
+  one, or scan).
+* `lm` uses one residual per merit term (a `compare` term is not expanded into the residuals of its curve; fit data with the
+  [fitting plugin](../plugins/fitting.md)).
+* `callback` terms need a registry passed from C#.
 * Gradients are finite differences (no adjoints): 2 n runs per gradient for `lbfgsb`.
 * The `bayesian` surrogate fit grows as the cube of the evaluated points: keep its budget to a few hundred.
 * Multistart uses a Sobol sequence for its starts up to 16 parameters, uniform random points beyond.

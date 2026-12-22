@@ -569,6 +569,18 @@ Where an instrument looks (docs/reference/instruments.md): ``plane`` "near" | "f
 
 ### `save(obj: Mapping[str, Any], path: str) -> str`
 
+### `variable(path: str, min: Optional[float] = None, max: Optional[float] = None, *, values: Optional[Sequence[float]] = None, scale: Optional[str] = None, points: Optional[int] = None, nominal: Optional[float] = None) -> 'T.StudyParameter'`
+
+One varied parameter of a study (``parameters``; docs/reference/studies.md#parameters): ``path`` as in "element:ID/key", with ``min`` and ``max`` (``scale`` "linear" | "log" | "logit") or a list of ``values``; ``nominal`` is the start of an optimisation.
+
+### `merit_term(output: Optional[str] = None, *, expr: Optional[str] = None, callback: Optional[str] = None, compare: Optional[str] = None, goal: Optional[str] = None, target: Optional[float] = None, weight: Optional[float] = None, scale: Optional[float] = None, name: Optional[str] = None, vars: Optional[Mapping[str, str]] = None, params: Optional[Mapping[str, float]] = None) -> 'T.StudyMeritTerm'`
+
+One term of the merit function of an optimize study (``merit``; docs/reference/optimisation.md#merit-functions). Give one of ``output`` (e.g. "pulse:end/fwhmS", "summary:totals/bIntegralRad"), ``expr`` (over ``vars`` names and earlier term names), ``callback`` or ``compare`` ("instrument/chi2" or "instrument/rms"). The value is divided by ``scale``; ``goal`` "min" (default), "max" or "target"; the terms are summed with their ``weight``.
+
+### `constraint(output: Optional[str] = None, *, max: Optional[float] = None, min: Optional[float] = None, equals: Optional[float] = None, tol: Optional[float] = None, scale: Optional[float] = None, expr: Optional[str] = None, callback: Optional[str] = None, name: Optional[str] = None, vars: Optional[Mapping[str, str]] = None, params: Optional[Mapping[str, float]] = None) -> 'T.StudyConstraint'`
+
+A bound of an optimize study (``constraints``; docs/reference/optimisation.md#constraints-in-a-study): one quantity (``output``, ``expr`` or ``callback``) and one of ``max``, ``min`` or ``equals``; ``tol`` is the allowed excess in the unit of the quantity.
+
 ## `ultrafast.measured`
 
 Measured data: typed comparisons of instruments with recordings (`res.comparisons`), compared arrays.

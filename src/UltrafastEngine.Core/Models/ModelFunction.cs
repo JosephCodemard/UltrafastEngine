@@ -74,6 +74,9 @@ namespace UltrafastEngine.Models
         /// (<see cref="Physics.PopulationFunction"/>, C uf_register_population_callback), not a model function: the code names the category.
         /// Code 11 is kept for the gain-saturation hook.</summary>
         Population = 12,
+        /// <summary>A merit or constraint quantity of an optimize study (Engine/StudyMerit.cs): variables are the study's "vars" names and the
+        /// names of earlier merit terms, each of length 1; base 0; OutRe[0] is the value. Runs after the simulation, on the calling thread.</summary>
+        Merit = 13,
     }
 
     /// <summary>

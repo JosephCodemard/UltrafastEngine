@@ -64,7 +64,7 @@ namespace UltrafastEngine.Engine
             SystemJson = sysJson; RunJson = runJson;
             // instruments cost time at every point: keep them only when an output reads one
             var instArr = runJson.GetArray("instruments");
-            if (instArr != null && instArr.Count > 0 && spec.ArrayOutputs.Count == 0 && !spec.Outputs.Any(o => o.StartsWith("instrument:", StringComparison.OrdinalIgnoreCase)) && !runJson.Has("fit"))
+            if (instArr != null && instArr.Count > 0 && spec.ArrayOutputs.Count == 0 && !spec.Outputs.Any(ReadsInstruments) && !runJson.Has("fit"))
             {
                 runJson.Set("instruments", new JsonArray());
                 res.Notes.Add("instruments of the run spec skipped (" + instArr.Count + "): no output of this study reads one");
@@ -119,6 +119,9 @@ namespace UltrafastEngine.Engine
             _ensemble = Studies.EnsembleSize(spec, r0);
         }
 
+        private static bool ReadsInstruments(string output) =>
+            new[] { "instrument:", "comparison:", "summary:instruments", "summary:comparisons", "summary:measuredChi2" }.Any(k => output.StartsWith(k, StringComparison.OrdinalIgnoreCase));
+
         private (double[] Out, string Err) EvalOne(double[] values)
         {
             var spec = Spec;
@@ -151,7 +154,7 @@ namespace UltrafastEngine.Engine
                     rr = Executor.ExecuteFrom(c, _nominal, _first, Cancel);
                 }
                 else rr = Simulation.Run(s, r, Registry, null, Cancel);
-                outv = spec.Outputs.Select(o => Studies.Extract(rr, o)).ToArray();
+                outv = Studies.Extract(rr, spec.Outputs);
                 if (spec.ArrayOutputs.Count > 0) _kept[values] = spec.ArrayOutputs.Select(a => Studies.ExtractArray(rr, a)).ToArray();
             }
             catch (Exception ex) when (!(ex is OperationCanceledException)) { err = ex.Message; outv = spec.Outputs.Select(_ => double.NaN).ToArray(); }

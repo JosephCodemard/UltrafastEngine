@@ -81,6 +81,13 @@ namespace UltrafastEngine.Engine
         public bool ToleranceGiven;
         /// <summary>Solver and budget of an optimize study ("optimiser" block; docs/reference/studies.md#optimiser).</summary>
         public StudyOptimiserSpec Optimiser = new StudyOptimiserSpec();
+        /// <summary>The "merit" terms of an optimize study (docs/reference/optimisation.md#merit-functions); empty with "objective".</summary>
+        public List<StudyMeritTerm> Merit = new List<StudyMeritTerm>();
+        /// <summary>The "constraints" of an optimize study.</summary>
+        public List<StudyConstraint> Constraints = new List<StudyConstraint>();
+        /// <summary>The merit terms: <see cref="Merit"/>, or the one term the "objective" stands for.</summary>
+        public IReadOnlyList<StudyMeritTerm> EffectiveMerit() => Merit.Count > 0 || Objective == null ? Merit
+            : new List<StudyMeritTerm> { new StudyMeritTerm { Output = Objective, Goal = Goal, Target = Target } };
         // sensitivity
         public string SensitivityMethod = "local"; public double StepFraction = 0.01;
         // coherence (repeated runs with independent quantum noise)
@@ -113,6 +120,15 @@ namespace UltrafastEngine.Engine
                 s.MaxEvaluations = ob.GetInt("maxEvaluations", 200); s.Tolerance = ob.GetDouble("tolerance", 1e-4); s.ToleranceGiven = ob.Has("tolerance");
                 if (!s.Outputs.Contains(s.Objective)) s.Outputs.Add(s.Objective);
             }
+            var ma = o.GetArray("merit");
+            if (ma != null) foreach (var t in ma) s.Merit.Add(StudyMeritTerm.FromJson(t.AsObject(), s.Merit.Count));
+            var ca = o.GetArray("constraints");
+            if (ca != null) foreach (var t in ca) s.Constraints.Add(StudyConstraint.FromJson(t.AsObject(), s.Constraints.Count));
+            if ((ma != null || ca != null) && s.Mode != "optimize") throw new JsonException("merit and constraints belong to mode \"optimize\" (this study's mode is " + s.Mode + ")");
+            if (ma != null && s.Merit.Count == 0) throw new JsonException("merit needs at least one term");
+            if (s.Merit.Count > 0 && s.Objective != null) throw new JsonException("give \"objective\" or \"merit\", not both (objective is a one-term merit)");
+            foreach (var output in s.Merit.SelectMany(t => t.Outputs()).Concat(s.Constraints.SelectMany(c => c.Outputs())))
+                if (!s.Outputs.Contains(output)) s.Outputs.Add(output);
             var oo = o.GetObject("optimiser");
             if (oo != null)
             {
@@ -123,9 +139,12 @@ namespace UltrafastEngine.Engine
             var se = o.GetObject("sensitivity");
             if (se != null) { s.SensitivityMethod = se.GetString("method", "local").ToLowerInvariant(); s.StepFraction = se.GetDouble("stepFraction", 0.01); if (se.Has("samples")) s.Samples = se.GetInt("samples", s.Samples); }
             if (s.Outputs.Count == 0 && s.Mode != "coherence") throw new JsonException("study needs \"outputs\" (e.g. \"pulse:end/fwhmS\").");
-            if (s.Mode == "optimize" && s.Objective == null) throw new JsonException("an optimize study needs \"objective\": {\"output\": ..., \"goal\": \"min\" | \"max\" | \"target\"}.");
-            if (s.Mode == "optimize" && s.Optimiser.Method == "levenbergMarquardt" && s.Goal != "target")
-                throw new JsonException("optimiser method lm (Levenberg-Marquardt) needs residuals: use objective goal \"target\", or another method for goal " + s.Goal + ".");
+            if (s.Mode == "optimize" && s.Objective == null && s.Merit.Count == 0) throw new JsonException("an optimize study needs \"objective\": {\"output\": ..., \"goal\": \"min\" | \"max\" | \"target\"} or a list \"merit\".");
+            var other = s.EffectiveMerit().FirstOrDefault(t => t.Goal != "target");
+            if (s.Mode == "optimize" && s.Optimiser.Method == "levenbergMarquardt" && other != null)
+                throw new JsonException("optimiser method lm (Levenberg-Marquardt) needs residuals: use goal \"target\" (for the objective or every merit term), or another method for goal " + other.Goal + ".");
+            if (s.Optimiser.ConstraintMode == Optimisation.ConstraintMode.FeasibilityFirst && s.Optimiser.Method != "de")
+                throw new JsonException("optimiser constraintMode feasibility needs method de (got " + s.Optimiser.Method + "); use augmentedLagrangian or penalty");
             return s;
         }
     }
@@ -144,6 +163,17 @@ namespace UltrafastEngine.Engine
         /// <summary>File of the optimiser state (written as the study runs; an existing one of the same study is resumed). Relative to the working directory, like "cache".</summary>
         public string Checkpoint;
         public int CheckpointEvery = 1;
+        /// <summary>How constraints are handled ("constraintMode": penalty, augmentedLagrangian, feasibility; Auto: the solver's default).</summary>
+        public Optimisation.ConstraintMode ConstraintMode = Optimisation.ConstraintMode.Auto;
+
+        private static Optimisation.ConstraintMode ParseConstraintMode(string m)
+        {
+            if (m == null) return Optimisation.ConstraintMode.Auto;
+            if (m.Equals("penalty", StringComparison.OrdinalIgnoreCase)) return Optimisation.ConstraintMode.Penalty;
+            if (m.Equals("augmentedLagrangian", StringComparison.OrdinalIgnoreCase)) return Optimisation.ConstraintMode.AugmentedLagrangian;
+            if (m.Equals("feasibility", StringComparison.OrdinalIgnoreCase)) return Optimisation.ConstraintMode.FeasibilityFirst;
+            throw new JsonException("study optimiser: constraintMode must be penalty, augmentedLagrangian or feasibility (got " + m + ")");
+        }
 
         public static StudyOptimiserSpec FromJson(JsonObject o)
         {
@@ -156,6 +186,7 @@ namespace UltrafastEngine.Engine
                 MaxSeconds = o.GetDoubleOrNull("maxSeconds"), Tolerance = o.GetDoubleOrNull("tolerance"), Sigma0 = o.GetDoubleOrNull("sigma0"), FdStep = o.GetDoubleOrNull("fdStep"),
                 Stall = Math.Max(0, o.GetInt("stall", 0)),
                 Population = o.Has("population") ? o.GetInt("population", 0) : (int?)null, Starts = o.Has("starts") ? o.GetInt("starts", 8) : (int?)null,
+                ConstraintMode = ParseConstraintMode(o.GetString("constraintMode", null)),
                 Local = o.GetString("local", null), Checkpoint = o.GetString("checkpoint", null), CheckpointEvery = Math.Max(1, o.GetInt("checkpointEvery", 1)),
             };
             if (s.MaxEvaluations.HasValue && s.MaxEvaluations.Value < 1) throw new JsonException("study optimiser: maxEvaluations must be at least 1");
@@ -420,7 +451,7 @@ namespace UltrafastEngine.Engine
                     var rr = Simulation.Run(s, r, registry, null, cancel);
                     if (!rr.At.TryGetValue(spec.CoherenceAt, out var p)) throw new JsonException("coherence: no pulse recorded at \"" + spec.CoherenceAt + "\"");
                     fields[t] = p;
-                    outs[t] = spec.Outputs.Select(o => Extract(rr, o)).ToArray();
+                    outs[t] = Extract(rr, spec.Outputs);
                 }
                 catch (Exception ex) when (!(ex is OperationCanceledException)) { errs[t] = ex.Message; outs[t] = spec.Outputs.Select(_ => double.NaN).ToArray(); }
                 lock (lk) progress?.Invoke(++done, spec.Trials);
@@ -553,10 +584,20 @@ namespace UltrafastEngine.Engine
             return a.Data;
         }
 
-        public static double Extract(RunResult r, string spec)
+        public static double Extract(RunResult r, string spec) => Extract(r, spec, null);
+
+        /// <summary>The outputs of one run, in order (the summary is built once, when a "summary:" output asks for it).</summary>
+        internal static double[] Extract(RunResult r, IList<string> specs)
+        {
+            var summary = new Lazy<JsonObject>(r.SummaryJson);
+            return specs.Select(o => Extract(r, o, summary)).ToArray();
+        }
+
+        private static double Extract(RunResult r, string spec, Lazy<JsonObject> summary)
         {
             int c = spec.IndexOf(':'); if (c < 0) throw new JsonException("output \"" + spec + "\": expected kind:location/key");
             string kind = spec.Substring(0, c), rest = spec.Substring(c + 1);
+            if (kind == "summary") return SummaryValue(summary?.Value ?? r.SummaryJson(), rest, spec);
             int s = rest.IndexOf('/');
             string loc = s < 0 ? rest : rest.Substring(0, s), key = s < 0 ? "" : rest.Substring(s + 1);
             switch (kind)
@@ -581,8 +622,47 @@ namespace UltrafastEngine.Engine
                     var v = o.Values[key];
                     return v == null || v.IsNull ? double.NaN : v.AsDouble();
                 }
-                default: throw new JsonException("output kind must be pulse, record, instrument or energy (got " + kind + ")");
+                case "comparison":
+                {
+                    var cm = r.Comparisons.FirstOrDefault(x => string.Equals(x.Instrument, loc, StringComparison.OrdinalIgnoreCase))
+                        ?? throw new JsonException("output " + spec + ": no comparison for instrument " + loc + (r.Comparisons.Count > 0 ? " (compared: " + string.Join(", ", r.Comparisons.Select(x => x.Instrument)) + ")" : " (give the instrument \"measured\" data)"));
+                    if (key.Equals("chi2", StringComparison.OrdinalIgnoreCase)) return cm.Chi2;
+                    if (key.Equals("rms", StringComparison.OrdinalIgnoreCase)) return cm.RmsError;
+                    throw new JsonException("output " + spec + ": a comparison gives chi2 or rms");
+                }
+                default: throw new JsonException("output kind must be pulse, record, instrument, energy, comparison or summary (got " + kind + ")");
             }
+        }
+
+        /// <summary>A number of summary.json by its path ("totals/bIntegralRad", "elements/cell/pulse/fwhmS"): an array entry is picked
+        /// by its index or by its id, name or instrument. A null entry is NaN.</summary>
+        private static double SummaryValue(JsonObject summary, string path, string spec)
+        {
+            JsonValue v = summary;
+            foreach (var part in path.Split(path.IndexOf('/') >= 0 ? '/' : '.'))
+            {
+                if (v.Kind == JsonKind.Object)
+                {
+                    var o = v.AsObject();
+                    if (!o.TryGet(part, out var next))
+                    {
+                        if (o.Keys.Contains(part)) return double.NaN;
+                        throw new JsonException("output " + spec + ": no \"" + part + "\" (there: " + string.Join(", ", o.Keys) + ")");
+                    }
+                    v = next;
+                }
+                else if (v.Kind == JsonKind.Array)
+                {
+                    var a = v.AsArray().ToList();
+                    bool index = int.TryParse(part, NumberStyles.None, CultureInfo.InvariantCulture, out int i) && i < a.Count;
+                    v = index ? a[i] : a.FirstOrDefault(x => x.Kind == JsonKind.Object && new[] { "id", "name", "instrument" }.Any(k => string.Equals(x.AsObject().GetString(k, null), part, StringComparison.OrdinalIgnoreCase)))
+                        ?? throw new JsonException("output " + spec + ": no entry \"" + part + "\" in the list");
+                }
+                else throw new JsonException("output " + spec + ": \"" + part + "\" goes below a value");
+            }
+            if (v.IsNull) return double.NaN;
+            if (v.Kind != JsonKind.Number) throw new JsonException("output " + spec + " is not a number");
+            return v.AsDouble();
         }
 
         private static double Member(object o, string name, string spec)

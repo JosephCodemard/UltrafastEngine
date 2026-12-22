@@ -6359,6 +6359,70 @@ class StudyCoherence(TypedDict, total=False):
     """Free text."""
 
 
+class StudyConstraint(TypedDict, total=False):
+    """A bound on a quantity of an optimize study: one of output, expr or callback, and one of max, min or equals (docs/reference/optimisation.md#constraints-in-a-study)."""
+    name: str
+    """Name in the report"""
+    output: str
+    """A study output: pulse:, record:, instrument:, energy:, comparison: or summary:"""
+    expr: str
+    """Expression over the names of vars and of the merit terms"""
+    callback: str
+    """Model function f(base, **context) registered with the engine's model registry (C#)"""
+    vars: Any
+    """Names an expression or callback reads, each with the output it stands for"""
+    params: Any
+    """Constants of the expression or callback (name: number)"""
+    max: float
+    """Largest allowed value"""
+    min: float
+    """Smallest allowed value"""
+    equals: float
+    """Required value, within tol"""
+    tol: float
+    """Allowed excess, in the unit of the quantity Default: 0 (equals: 1e-3 of the value)."""
+    scale: float
+    """The excess is divided by this before the solver sees it Default: the magnitude of the bound, 1 for a zero bound."""
+    comment: Any
+    """Free text."""
+    description: Any
+    """Free text."""
+    notes: Any
+    """Free text."""
+
+
+class StudyMeritTerm(TypedDict, total=False):
+    """One term of the merit function of an optimize study: exactly one of output, expr, callback or compare (docs/reference/optimisation.md#merit-functions)."""
+    name: str
+    """Name that later expressions and callbacks read the term's value by"""
+    output: str
+    """A study output: pulse:, record:, instrument:, energy:, comparison: or summary:"""
+    expr: str
+    """Expression over the names of vars and of earlier terms"""
+    callback: str
+    """Model function f(base, **context) registered with the engine's model registry (C#)"""
+    compare: str
+    """Distance to the measured data of an instrument, as instrument/chi2 or instrument/rms"""
+    vars: Any
+    """Names an expression or callback reads, each with the output it stands for"""
+    params: Any
+    """Constants of the expression or callback (name: number)"""
+    goal: Literal["min", "max", "target"]
+    """Minimise, maximise or reach target Default: min."""
+    target: float
+    """Value to reach (goal target)"""
+    weight: float
+    """Weight in the sum (0 = a named value only) Default: 1."""
+    scale: float
+    """The value is divided by this first (in the unit of the output) Default: 1."""
+    comment: Any
+    """Free text."""
+    description: Any
+    """Free text."""
+    notes: Any
+    """Free text."""
+
+
 class StudyObjective(TypedDict, total=False):
     """Objective of an optimize study (docs/reference/studies.md#modes)."""
     output: str
@@ -6405,6 +6469,8 @@ class StudyOptimiser(TypedDict, total=False):
     """File for the optimiser state (relative to the working directory); an existing checkpoint of the same study is resumed without re-running its points"""
     checkpointEvery: int
     """Batches between checkpoint writes Default: 1."""
+    constraintMode: Literal["penalty", "augmentedLagrangian", "feasibility"]
+    """How constraints are handled: a fixed quadratic penalty, rounds of an augmented Lagrangian, or feasibility first (de only) Default: feasibility for de, else augmentedLagrangian."""
     comment: Any
     """Free text."""
     description: Any
@@ -6573,6 +6639,8 @@ Study = TypedDict('Study', {
     'outputs': List[str],  # Outputs to record, e.g. "pulse:end/fwhmS" (not needed for mode coherence)
     'arrayOutputs': List[str],  # Whole arrays to keep per point, as "instrument/array" (written to study.npz)
     'objective': Union["StudyObjective", str],  # Optimize mode: what to minimise, maximise or hit
+    'merit': List["StudyMeritTerm"],  # Optimize mode: the terms of the merit function, summed (instead of objective; docs/reference/optimis
+    'constraints': List["StudyConstraint"],  # Optimize mode: bounds the optimum must keep (docs/reference/optimisation.md#constraints-in-a-study)
     'optimiser': Union["StudyOptimiser", str],  # Optimize mode: the solver, its budget and settings, checkpointing (docs/reference/studies.md#optimis
     'sensitivity': Union["StudySensitivity", str],  # Sensitivity mode settings
     'coherence': Union["StudyCoherence", str],  # Coherence mode settings
@@ -6608,6 +6676,10 @@ class StudyOptions(TypedDict, total=False):
     """Whole arrays to keep per point, as "instrument/array" (written to study.npz)"""
     objective: Union["StudyObjective", str]
     """Optimize mode: what to minimise, maximise or hit"""
+    merit: List["StudyMeritTerm"]
+    """Optimize mode: the terms of the merit function, summed (instead of objective; docs/reference/optimisation.md#merit-functions)"""
+    constraints: List["StudyConstraint"]
+    """Optimize mode: bounds the optimum must keep (docs/reference/optimisation.md#constraints-in-a-study)"""
     optimiser: Union["StudyOptimiser", str]
     """Optimize mode: the solver, its budget and settings, checkpointing (docs/reference/studies.md#optimiser)"""
     sensitivity: Union["StudySensitivity", str]
@@ -6640,6 +6712,10 @@ class ScanOptions(TypedDict, total=False):
     """Whole arrays to keep per point, as "instrument/array" (written to study.npz)"""
     objective: Union["StudyObjective", str]
     """Optimize mode: what to minimise, maximise or hit"""
+    merit: List["StudyMeritTerm"]
+    """Optimize mode: the terms of the merit function, summed (instead of objective; docs/reference/optimisation.md#merit-functions)"""
+    constraints: List["StudyConstraint"]
+    """Optimize mode: bounds the optimum must keep (docs/reference/optimisation.md#constraints-in-a-study)"""
     optimiser: Union["StudyOptimiser", str]
     """Optimize mode: the solver, its budget and settings, checkpointing (docs/reference/studies.md#optimiser)"""
     sensitivity: Union["StudySensitivity", str]
@@ -6654,4 +6730,4 @@ class ScanOptions(TypedDict, total=False):
     """Free text."""
 
 
-__all__ = ['Aberration', 'Air', 'AmplifierElement', 'Analysis', 'AopdfElement', 'ApertureElement', 'AutocorrelatorInstrument', 'AuxBeam', 'AuxBeamShape', 'BeamProfileInstrument', 'BeamSplitterElement', 'BetweenPasses', 'BulkElement', 'CameraInstrument', 'Chirp', 'ChirpedMirrorElement', 'CoatingArModel', 'CoatingChi2', 'CoatingEfficiencyModel', 'CoatingGddModel', 'CoatingGddRippleModel', 'CoatingIdealModel', 'CoatingLayer', 'CoatingMultiphotonAbsorption', 'CoatingNoneModel', 'CoatingNonlinear', 'CoatingNonlinearCarriers', 'CoatingQuarterWaveModel', 'CoatingStackModel', 'CoatingTableModel', 'CoatingThermal', 'Coherence', 'CompressorInstrument', 'Compute', 'ContrastInstrument', 'ConversionInstrument', 'CrossCorrelatorInstrument', 'CrystalElement', 'CustomElement', 'DeformableMirrorElement', 'DelayElement', 'DelayScanInstrument', 'DichroicElement', 'DispersionElement', 'DscanInstrument', 'Element', 'EnergyMeterInstrument', 'Environment', 'EnvironmentRegion', 'ExtraGhost', 'Face', 'Faces', 'FaradayRotatorElement', 'FiberCapillary', 'FiberDispersion', 'FiberEffectiveArea', 'FiberElement', 'FiberGain', 'FiberLossTable', 'FiberPump', 'FiberRateEquations', 'FiberTaper', 'FieldProbeInstrument', 'FilterElement', 'Fitting_backward', 'Fitting_band', 'Fitting_condition', 'Fitting_dependence', 'Fitting_enhancementTable', 'Fitting_fit', 'Fitting_gammaTable', 'Fitting_knots', 'Fitting_operator', 'Fitting_parameter', 'Fitting_shapeConstraint', 'Fitting_shapeTerm', 'Fitting_surface', 'Fitting_value', 'FrogInstrument', 'GainElement', 'GapElement', 'GhostTable', 'GhostTableBeam', 'GratingElement', 'GratingPairElement', 'Grid', 'Imaging', 'InitialProfile', 'Instrument', 'InstrumentAxis', 'Interaction', 'InterfaceElement', 'Inversion', 'LeakMirrorElement', 'LensElement', 'Lidt', 'MaskElement', 'MaterialPath', 'Measured', 'MeasuredFieldElement', 'MeasuredPhase', 'MirrorElement', 'ModulatorElement', 'NdFilterElement', 'OscillatorElement', 'Outputs', 'Override', 'PedestalDecomposition', 'PhaseMatchingCurveInstrument', 'Physics', 'PlateElement', 'PolarimeterInstrument', 'PolarizerElement', 'PolarizingSplitterElement', 'PrismElement', 'ProbeElement', 'Pulse', 'PulseNoise', 'PulseSpectrum', 'PulseSummaryInstrument', 'Pump', 'RelayStep', 'ResonatorElement', 'RotatorElement', 'RunSpec', 'Sampling', 'SamplingAperture', 'SamplingWavelengths', 'SaturableAbsorberElement', 'ScanOptions', 'ScatterKernel', 'ScatterTable', 'ScopeInstrument', 'Sensor', 'SfaSpectrumInstrument', 'Signal', 'SingleShotCorrelatorInstrument', 'SingleShotProfile', 'SlmElement', 'SpaceTimeInstrument', 'SpectralShaperElement', 'SpectrometerInstrument', 'Stepper', 'Study', 'StudyCoherence', 'StudyObjective', 'StudyOptimiser', 'StudyOptions', 'StudyParameter', 'StudySensitivity', 'System', 'ThinFilmPolarizerElement', 'TransformElement', 'Transverse', 'UserElement', 'WavefrontElement', 'WavefrontSensorInstrument', 'WaveplateElement', 'WignerInstrument', 'XfrogInstrument']
+__all__ = ['Aberration', 'Air', 'AmplifierElement', 'Analysis', 'AopdfElement', 'ApertureElement', 'AutocorrelatorInstrument', 'AuxBeam', 'AuxBeamShape', 'BeamProfileInstrument', 'BeamSplitterElement', 'BetweenPasses', 'BulkElement', 'CameraInstrument', 'Chirp', 'ChirpedMirrorElement', 'CoatingArModel', 'CoatingChi2', 'CoatingEfficiencyModel', 'CoatingGddModel', 'CoatingGddRippleModel', 'CoatingIdealModel', 'CoatingLayer', 'CoatingMultiphotonAbsorption', 'CoatingNoneModel', 'CoatingNonlinear', 'CoatingNonlinearCarriers', 'CoatingQuarterWaveModel', 'CoatingStackModel', 'CoatingTableModel', 'CoatingThermal', 'Coherence', 'CompressorInstrument', 'Compute', 'ContrastInstrument', 'ConversionInstrument', 'CrossCorrelatorInstrument', 'CrystalElement', 'CustomElement', 'DeformableMirrorElement', 'DelayElement', 'DelayScanInstrument', 'DichroicElement', 'DispersionElement', 'DscanInstrument', 'Element', 'EnergyMeterInstrument', 'Environment', 'EnvironmentRegion', 'ExtraGhost', 'Face', 'Faces', 'FaradayRotatorElement', 'FiberCapillary', 'FiberDispersion', 'FiberEffectiveArea', 'FiberElement', 'FiberGain', 'FiberLossTable', 'FiberPump', 'FiberRateEquations', 'FiberTaper', 'FieldProbeInstrument', 'FilterElement', 'Fitting_backward', 'Fitting_band', 'Fitting_condition', 'Fitting_dependence', 'Fitting_enhancementTable', 'Fitting_fit', 'Fitting_gammaTable', 'Fitting_knots', 'Fitting_operator', 'Fitting_parameter', 'Fitting_shapeConstraint', 'Fitting_shapeTerm', 'Fitting_surface', 'Fitting_value', 'FrogInstrument', 'GainElement', 'GapElement', 'GhostTable', 'GhostTableBeam', 'GratingElement', 'GratingPairElement', 'Grid', 'Imaging', 'InitialProfile', 'Instrument', 'InstrumentAxis', 'Interaction', 'InterfaceElement', 'Inversion', 'LeakMirrorElement', 'LensElement', 'Lidt', 'MaskElement', 'MaterialPath', 'Measured', 'MeasuredFieldElement', 'MeasuredPhase', 'MirrorElement', 'ModulatorElement', 'NdFilterElement', 'OscillatorElement', 'Outputs', 'Override', 'PedestalDecomposition', 'PhaseMatchingCurveInstrument', 'Physics', 'PlateElement', 'PolarimeterInstrument', 'PolarizerElement', 'PolarizingSplitterElement', 'PrismElement', 'ProbeElement', 'Pulse', 'PulseNoise', 'PulseSpectrum', 'PulseSummaryInstrument', 'Pump', 'RelayStep', 'ResonatorElement', 'RotatorElement', 'RunSpec', 'Sampling', 'SamplingAperture', 'SamplingWavelengths', 'SaturableAbsorberElement', 'ScanOptions', 'ScatterKernel', 'ScatterTable', 'ScopeInstrument', 'Sensor', 'SfaSpectrumInstrument', 'Signal', 'SingleShotCorrelatorInstrument', 'SingleShotProfile', 'SlmElement', 'SpaceTimeInstrument', 'SpectralShaperElement', 'SpectrometerInstrument', 'Stepper', 'Study', 'StudyCoherence', 'StudyConstraint', 'StudyMeritTerm', 'StudyObjective', 'StudyOptimiser', 'StudyOptions', 'StudyParameter', 'StudySensitivity', 'System', 'ThinFilmPolarizerElement', 'TransformElement', 'Transverse', 'UserElement', 'WavefrontElement', 'WavefrontSensorInstrument', 'WaveplateElement', 'WignerInstrument', 'XfrogInstrument']

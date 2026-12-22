@@ -5,8 +5,10 @@
 //                         StudyParameter.FromUnit after clamping), the StudyObjective, the settings and budget from the "optimiser" block,
 //                         runs Optimisers.Minimise and writes Result.Analysis: optimum, objective, goal, value, evaluations (as before)
 //                         and method, stopReason, converged, iterations, minima (multistart).
-//   StudyObjective : IObjective   F from the objective output: min -> y, max -> -y, target -> (y - target)^2 with residual
-//                         R = [y - target]; a failed point or NaN output -> F = +inf. Outputs (the study row) ride along for checkpoints.
+//                         With "merit" or "constraints" also analysis.merit, analysis.constraints and analysis.feasible.
+//   StudyObjective : IObjective   F, R and G from the merit and constraints (Engine/StudyMerit.cs; "objective" is a one-term merit:
+//                         min -> y, max -> -y, target -> (y - target)^2 with residual R = [y - target]); a failed point or a NaN
+//                         term -> F = +inf (and every constraint violated). Outputs (the study row) ride along for checkpoints.
 // Checkpoint ("optimiser.checkpoint"): the optimiser state is written every checkpointEvery batches; when the file exists and belongs
 // to the same study (StudyContext.InputKey plus the method, settings and objective), its batches are replayed (rows restored, nothing
 // re-run) and the search continues exactly as if it had not stopped. The key leaves out maxEvaluations and maxSeconds, so a stopped study
@@ -22,15 +24,16 @@ using UltrafastEngine.Serialization;
 
 namespace UltrafastEngine.Engine
 {
-    /// <summary>The objective of an optimize study.</summary>
+    /// <summary>The objective of an optimize study: the merit and constraints on the rows of the study outputs.</summary>
     public sealed class StudyObjective : IObjective
     {
+        /// <summary>Constraint value of a failed point or a quantity that is not a number (violated, but finite).</summary>
+        private const double FailedConstraint = 1e10;
         private readonly StudyContext _ctx;
-        private readonly int _io;
+        public StudyMerit Merit { get; }
         public StudyObjective(StudyContext ctx)
         {
-            _ctx = ctx; _io = ctx.Spec.Outputs.IndexOf(ctx.Spec.Objective);
-            if (_io < 0) throw new JsonException("optimize study: the objective output " + ctx.Spec.Objective + " is not among the outputs");
+            _ctx = ctx; Merit = new StudyMerit(ctx.Spec, ctx.Registry);
         }
 
         /// <summary>Physical parameter values of unit-box point u (clamped to the box).</summary>
@@ -38,7 +41,6 @@ namespace UltrafastEngine.Engine
 
         public void Evaluate(IReadOnlyList<double[]> points, EvalResult[] results)
         {
-            var spec = _ctx.Spec;
             var values = points.Select(Values).ToList();
             var (outs, errs) = _ctx.Evaluate(values);
             for (int i = 0; i < points.Count; i++) results[i] = Result(outs[i], errs[i]);
@@ -46,13 +48,28 @@ namespace UltrafastEngine.Engine
 
         internal EvalResult Result(double[] outs, string err)
         {
-            var spec = _ctx.Spec;
-            double y = outs[_io];
             var e = new EvalResult { Outputs = outs, Error = err };
-            if (double.IsNaN(y)) { e.F = double.PositiveInfinity; if (e.Error == null) e.Error = "the objective output is not a number"; return e; }
-            if (spec.Goal == "max") e.F = -y;
-            else if (spec.Goal == "target") { e.F = (y - spec.Target) * (y - spec.Target); e.R = new[] { y - spec.Target }; }
-            else e.F = y;
+            if (Merit.ConstraintCount > 0) e.G = Enumerable.Repeat(FailedConstraint, Merit.ConstraintCount).ToArray();
+            if (err != null) { e.F = double.PositiveInfinity; return e; }
+            double[] y, c;
+            try { (y, c) = Merit.Evaluate(outs); }
+            catch (Exception ex) when (!(ex is OperationCanceledException)) { e.F = double.PositiveInfinity; e.Error = "merit: " + ex.Message; return e; }
+            for (int k = 0, at = 0; k < c.Length; at += Merit.Constraints[k].Count, k++)
+                if (!double.IsNaN(c[k])) Merit.Constraints[k].Fill(c[k], e.G, at);
+            double f = 0;
+            var r = Merit.HasResiduals ? new double[y.Length] : null;
+            for (int k = 0; k < y.Length; k++)
+            {
+                if (double.IsNaN(y[k]))
+                {
+                    e.F = double.PositiveInfinity;
+                    e.Error = _ctx.Spec.Merit.Count == 0 ? "the objective output is not a number" : "merit term " + Merit.Terms[k].Label + " is not a number";
+                    return e;
+                }
+                f = k == 0 ? Merit.Contribution(k, y[k]) : f + Merit.Contribution(k, y[k]);
+                if (r != null) r[k] = Merit.Residual(k, y[k]);
+            }
+            e.F = f; e.R = r;
             return e;
         }
     }
@@ -65,14 +82,15 @@ namespace UltrafastEngine.Engine
             var spec = ctx.Spec; var res = ctx.Result; var os = spec.Optimiser;
             int d = spec.Parameters.Count;
             if (d == 0) throw new JsonException("an optimize study needs at least one parameter");
-            if (spec.Goal != "min" && spec.Goal != "max" && spec.Goal != "target") throw new JsonException("objective goal must be min, max or target (got " + spec.Goal + ")");
-            if (spec.Goal == "target" && double.IsNaN(spec.Target)) throw new JsonException("objective goal target needs \"target\"");
+            bool merit = spec.Merit.Count > 0;
+            if (!merit && spec.Goal != "min" && spec.Goal != "max" && spec.Goal != "target") throw new JsonException("objective goal must be min, max or target (got " + spec.Goal + ")");
+            if (!merit && spec.Goal == "target" && double.IsNaN(spec.Target)) throw new JsonException("objective goal target needs \"target\"");
             string method = os.Method;
             var settings = new OptimiserSettings
             {
                 Seed = spec.Seed,
                 Tolerance = method == "nelderMead" || spec.ToleranceGiven ? spec.Tolerance : (double?)null,
-                Population = os.Population, Sigma0 = os.Sigma0, Starts = os.Starts, FdStep = os.FdStep, Local = os.Local,
+                Population = os.Population, Sigma0 = os.Sigma0, Starts = os.Starts, FdStep = os.FdStep, Local = os.Local, ConstraintMode = os.ConstraintMode,
             };
             var budget = new Budget
             {
@@ -85,13 +103,16 @@ namespace UltrafastEngine.Engine
             {
                 N = d, Lower = new double[d], Upper = Enumerable.Repeat(1.0, d).ToArray(), X0 = spec.Parameters.Select(p => p.ToUnit(p.NominalValue)).ToArray(),
                 Scale = Enumerable.Repeat(1.0, d).ToArray(), Step = Enumerable.Repeat(fd, d).ToArray(), Names = spec.Parameters.Select(p => p.Name).ToArray(),
-                Objective = objective, Cancel = ctx.Cancel,
+                Objective = objective, Cancel = ctx.Cancel, Constraints = objective.Merit.ConstraintCount,
             };
             var options = new MinimiseOptions { Checkpoint = os.Checkpoint, CheckpointEvery = os.CheckpointEvery };
             if (os.Checkpoint != null)
             {
-                options.Key = ctx.InputKey(string.Join("|", method, spec.Seed, spec.Objective, spec.Goal, spec.Target.ToString("R", CultureInfo.InvariantCulture),
-                    settings.Tolerance?.ToString("R", CultureInfo.InvariantCulture), os.Population, os.Sigma0?.ToString("R", CultureInfo.InvariantCulture), os.Starts, fd.ToString("R", CultureInfo.InvariantCulture), os.Local));
+                string key = string.Join("|", method, spec.Seed, spec.Objective, spec.Goal, spec.Target.ToString("R", CultureInfo.InvariantCulture),
+                    settings.Tolerance?.ToString("R", CultureInfo.InvariantCulture), os.Population, os.Sigma0?.ToString("R", CultureInfo.InvariantCulture), os.Starts, fd.ToString("R", CultureInfo.InvariantCulture), os.Local);
+                if (merit) key += "|merit " + string.Join(" / ", spec.Merit.Select(t => t.Describe()));
+                if (spec.Constraints.Count > 0) key += "|constraints " + os.ConstraintMode + " " + string.Join(" / ", spec.Constraints.Select(c => c.Describe()));
+                options.Key = ctx.InputKey(key);
                 JsonObject saved = null;
                 try { saved = Optimisers.ReadState(os.Checkpoint); }
                 catch (Exception ex) when (ex is IOException || ex is JsonException) { res.Notes.Add("optimiser checkpoint " + os.Checkpoint + " could not be read (" + ex.Message + "): starting afresh"); }
@@ -119,10 +140,17 @@ namespace UltrafastEngine.Engine
             var bv = objective.Values(r0.X);
             var o = new JsonObject();
             for (int k = 0; k < d; k++) o.Set(spec.Parameters[k].Name, bv[k]);
-            int io = spec.Outputs.IndexOf(spec.Objective);
-            int ib = res.Parameters.FindIndex(p => p.SequenceEqual(bv));
-            res.Analysis.Set("optimum", o).Set("objective", spec.Objective).Set("goal", spec.Goal).Set("value", ib >= 0 ? res.Outputs[ib][io] : double.NaN).Set("evaluations", r0.Evaluations)
+            // the reported value of a point: the objective's output, or the merit
+            int io = merit ? -1 : spec.Outputs.IndexOf(spec.Objective);
+            double ValueAt(double[] values, double f)
+            {
+                if (merit) return f;
+                int i = res.Parameters.FindIndex(p => p.SequenceEqual(values));
+                return i >= 0 ? res.Outputs[i][io] : double.NaN;
+            }
+            res.Analysis.Set("optimum", o).Set("objective", merit ? "merit" : spec.Objective).Set("goal", merit ? "min" : spec.Goal).Set("value", ValueAt(bv, r0.F)).Set("evaluations", r0.Evaluations)
                 .Set("method", method).Set("stopReason", r0.StopReason).Set("converged", r0.Converged).Set("iterations", r0.Iterations);
+            if (merit || spec.Constraints.Count > 0) Report(res, objective.Merit, bv, merit, r0, problem.ConstraintTolerance);
             if (r0.Replayed > 0) res.Analysis.Set("replayed", r0.Replayed);
             if (r0.Minima != null)
             {
@@ -131,8 +159,7 @@ namespace UltrafastEngine.Engine
                 {
                     var mv = objective.Values(m.X); var mo = new JsonObject();
                     for (int k = 0; k < d; k++) mo.Set(spec.Parameters[k].Name, mv[k]);
-                    int im = res.Parameters.FindIndex(p => p.SequenceEqual(mv));
-                    ma.Add(new JsonObject().Set("values", mo).Set("value", im >= 0 ? res.Outputs[im][io] : double.NaN).Set("starts", m.Count));
+                    ma.Add(new JsonObject().Set("values", mo).Set("value", ValueAt(mv, m.F)).Set("starts", m.Count));
                 }
                 res.Analysis.Set("minima", ma);
             }
@@ -140,6 +167,38 @@ namespace UltrafastEngine.Engine
             foreach (var w in r0.Warnings) res.Notes.Add("optimiser warning: " + w);
             if (method != "nelderMead" || r0.StopReason != StopReasons.Converged)
                 res.Notes.Add(string.Format(CultureInfo.InvariantCulture, "optimiser {0}: {1} evaluations in {2} batches, stop reason {3}", method, r0.Evaluations, r0.Batches, r0.StopReason));
+        }
+
+        /// <summary>analysis.merit, analysis.constraints and analysis.feasible at the optimum.</summary>
+        private static void Report(StudyResult res, StudyMerit merit, double[] best, bool terms, OptimResult r0, double tolerance)
+        {
+            int i = res.Parameters.FindIndex(p => p.SequenceEqual(best));
+            if (i < 0 || res.Errors[i] != null) return;
+            var (y, c) = merit.Evaluate(res.Outputs[i]);
+            if (terms)
+            {
+                var list = new JsonArray();
+                for (int k = 0; k < y.Length; k++)
+                {
+                    var t = merit.Terms[k];
+                    var j = new JsonObject().Set("name", t.Label).Set("value", y[k]).Set("goal", t.Goal);
+                    if (t.Goal == "target") j.Set("target", t.Target);
+                    list.Add(j.Set("weight", t.Weight).Set("scale", t.Scale).Set("contribution", merit.Contribution(k, y[k])));
+                }
+                res.Analysis.Set("merit", list);
+            }
+            if (c.Length == 0) return;
+            var cl = new JsonArray();
+            for (int k = 0; k < c.Length; k++)
+            {
+                var q = merit.Constraints[k];
+                var j = new JsonObject().Set("name", q.Label).Set("value", c[k]);
+                if (!double.IsNaN(q.Max)) j.Set("max", q.Max); else if (!double.IsNaN(q.Min)) j.Set("min", q.Min); else j.Set("equals", q.EqualTo);
+                var g = new double[q.Count];
+                q.Fill(c[k], g, 0);
+                cl.Add(j.Set("tol", q.Tol).Set("violation", q.Violation(c[k])).Set("satisfied", g.All(v => v <= tolerance)));
+            }
+            res.Analysis.Set("constraints", cl).Set("feasible", r0.Best.Violation(tolerance) == 0);
         }
     }
 }

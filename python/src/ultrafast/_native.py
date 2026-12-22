@@ -115,7 +115,7 @@ class PopulationCtx(ctypes.Structure):
 
 # UF_MODEL_* in ultrafast.h
 MODEL_CARRIER_RESOLVED, MODEL_COMPLEX, MODEL_SP_PAIR = 1, 2, 4
-MODEL_CATEGORIES = {1: "index", 2: "attenuation", 3: "n2", 4: "field", 5: "delayedResponse", 6: "signal", 7: "ionizationRate", 8: "recombination", 9: "avalanche", 10: "plasmaIndex", 12: "population"}
+MODEL_CATEGORIES = {1: "index", 2: "attenuation", 3: "n2", 4: "field", 5: "delayedResponse", 6: "signal", 7: "ionizationRate", 8: "recombination", 9: "avalanche", 10: "plasmaIndex", 12: "population", 13: "merit"}
 MODEL_MODES = {0: "replace", 1: "add", 2: "transform"}
 
 ELEMENT_FN = ctypes.CFUNCTYPE(ctypes.c_int, vp, ctypes.POINTER(ElementCtx))

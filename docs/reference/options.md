@@ -83,6 +83,8 @@ A parameter study: what to vary, what to record and how (docs/reference/studies.
 | `outputs` | array |  |  | Outputs to record, e.g. "pulse:end/fwhmS" (not needed for mode coherence) |
 | `arrayOutputs` | array |  |  | Whole arrays to keep per point, as "instrument/array" (written to study.npz) |
 | `objective` | object (`studyObjective`) |  |  | Optimize mode: what to minimise, maximise or hit |
+| `merit` | array of `studyMeritTerm` |  |  | Optimize mode: the terms of the merit function, summed (instead of objective; docs/reference/optimisation.md#merit-functions) |
+| `constraints` | array of `studyConstraint` |  |  | Optimize mode: bounds the optimum must keep (docs/reference/optimisation.md#constraints-in-a-study) |
 | `optimiser` | object (`studyOptimiser`) |  |  | Optimize mode: the solver, its budget and settings, checkpointing (docs/reference/studies.md#optimiser) |
 | `sensitivity` | object (`studySensitivity`) |  |  | Sensitivity mode settings |
 | `coherence` | object (`studyCoherence`) |  |  | Coherence mode settings |
@@ -2803,6 +2805,42 @@ Settings of a coherence study (docs/reference/studies.md#modes).
 | `trials` | integer |  | 10 | Runs with independent quantum noise (at least 2) |
 | `at` | string |  | end | Where the coherence is taken (an element id, a probe id or end) |
 
+### `studyConstraint`
+
+A bound on a quantity of an optimize study: one of output, expr or callback, and one of max, min or equals (docs/reference/optimisation.md#constraints-in-a-study).
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `name` | string |  |  | Name in the report |
+| `output` | string |  |  | A study output: pulse:, record:, instrument:, energy:, comparison: or summary: |
+| `expr` | string |  |  | Expression over the names of vars and of the merit terms |
+| `callback` | string |  |  | Model function f(base, **context) registered with the engine's model registry (C#) |
+| `vars` | any |  |  | Names an expression or callback reads, each with the output it stands for |
+| `params` | any |  |  | Constants of the expression or callback (name: number) |
+| `max` | number |  |  | Largest allowed value |
+| `min` | number |  |  | Smallest allowed value |
+| `equals` | number |  |  | Required value, within tol |
+| `tol` | number |  | 0 (equals: 1e-3 of the value) | Allowed excess, in the unit of the quantity |
+| `scale` | number |  | the magnitude of the bound, 1 for a zero bound | The excess is divided by this before the solver sees it |
+
+### `studyMeritTerm`
+
+One term of the merit function of an optimize study: exactly one of output, expr, callback or compare (docs/reference/optimisation.md#merit-functions).
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `name` | string |  |  | Name that later expressions and callbacks read the term's value by |
+| `output` | string |  |  | A study output: pulse:, record:, instrument:, energy:, comparison: or summary: |
+| `expr` | string |  |  | Expression over the names of vars and of earlier terms |
+| `callback` | string |  |  | Model function f(base, **context) registered with the engine's model registry (C#) |
+| `compare` | string |  |  | Distance to the measured data of an instrument, as instrument/chi2 or instrument/rms |
+| `vars` | any |  |  | Names an expression or callback reads, each with the output it stands for |
+| `params` | any |  |  | Constants of the expression or callback (name: number) |
+| `goal` | `"min"` \| `"max"` \| `"target"` |  | min | Minimise, maximise or reach target |
+| `target` | number |  |  | Value to reach (goal target) |
+| `weight` | number |  | 1 | Weight in the sum (0 = a named value only) |
+| `scale` | number |  | 1 | The value is divided by this first (in the unit of the output) |
+
 ### `studyObjective`
 
 Objective of an optimize study (docs/reference/studies.md#modes).
@@ -2833,6 +2871,7 @@ Solver and budget of an optimize study (docs/reference/studies.md#optimiser, doc
 | `fdStep` | number |  | 1e-3 | Finite-difference step of lbfgsb and lm, as a fraction of the parameter box |
 | `checkpoint` | string |  |  | File for the optimiser state (relative to the working directory); an existing checkpoint of the same study is resumed without re-running its points |
 | `checkpointEvery` | integer |  | 1 | Batches between checkpoint writes |
+| `constraintMode` | `"penalty"` \| `"augmentedLagrangian"` \| `"feasibility"` |  | feasibility for de, else augmentedLagrangian | How constraints are handled: a fixed quadratic penalty, rounds of an augmented Lagrangian, or feasibility first (de only) |
 
 ### `studyParameter`
 

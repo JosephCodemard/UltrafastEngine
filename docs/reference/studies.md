@@ -65,6 +65,8 @@ Each has `min` and `max` (`scale`: `linear`, `log`, or `logit` for a fraction su
 | `record:ID/field` | element record: a value key (`trackedBeamRadiusXM`, `peakElectronDensityM3`, ...), a loss mechanism, or a field of the record by its C# name, case-insensitive (`BIntegralRad`, `EnergyOutJ`, `PeakFluenceJPerM2`; the arrival time is `ArrivalS`, not the summary's `arrivalTimeS`); `out.metric` for the summary after the element |
 | `instrument:NAME/key` | any scalar an instrument reports |
 | `energy:LOC` | energy at a location |
+| `comparison:NAME/chi2`, `comparison:NAME/rms` | distance of instrument `NAME` to its [measured data](measured-data.md) |
+| `summary:PATH` | any number of `summary.json`, by its path: `summary:totals/bIntegralRad`, `summary:elements/plate/pulse/fwhmS` (a list entry by its `id`, `name`, `instrument` or index; `.` also separates when the path has no `/`) |
 
 ## Modes
 
@@ -76,7 +78,9 @@ An unknown `mode` is an error: `study mode must be scan, optimize, sensitivity o
   and, optionally, `"optimiser": {...}` (next section): the solver works on the box of the parameters scaled to [0, 1] (log and logit
   parameters on their scale), starts at the nominal values and hands each batch of points to the study runner, so `parallel`,
   device ensembles and the caches apply. The default solver is Nelder-Mead. The objective output is added to `outputs`; `goal: "target"`
-  minimises (y - target)^2. `analysis` holds `optimum` (parameter values), `objective`, `goal`, `value`, `evaluations`, `method`,
+  minimises (y - target)^2. Instead of `objective`, a list [`merit`](optimisation.md#merit-functions) sums several terms, and
+  [`constraints`](optimisation.md#constraints-in-a-study) bound outputs such as the energy, the B-integral, the bandwidth or a fluence.
+  `analysis` holds `optimum` (parameter values), `objective`, `goal`, `value`, `evaluations`, `method`,
   `stopReason`, `converged`, `iterations`, and `minima` for multistart. Every evaluated point is a row of the result.
 * **sensitivity**: `"sensitivity": {"method": "local", "stepFraction": 0.01}` (central differences: derivative and
   elasticity d ln y / d ln p at the nominal point) or `{"method": "sobol", "samples": 256}` (global first-order and
@@ -110,6 +114,7 @@ are in [Optimisation](optimisation.md).
 | `sigma0` | 0.3 | initial step of `cmaes`, as a fraction of the parameter box |
 | `starts`, `local` | 8, `lbfgsb` | `multistart`: number of starts (the nominal point, then a Sobol sequence) and the local solver (`lbfgsb` or `nelderMead`) |
 | `fdStep` | 1e-3 | finite-difference step of `lbfgsb` and `lm`, as a fraction of the parameter box |
+| `constraintMode` | per solver | `augmentedLagrangian`, `penalty` or `feasibility` (`de` only): how [`constraints`](optimisation.md#constraints-in-a-study) are handled |
 | `checkpoint`, `checkpointEvery` | none, 1 | file of the optimiser state, written every `checkpointEvery` batches (relative to the working directory, like `cache`) |
 
 **Checkpoints.** When the `checkpoint` file exists and belongs to the same study (same system, run, parameters, outputs, objective,

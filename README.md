@@ -18,7 +18,7 @@
 <a href="https://github.com/JosephCodemard/UltrafastEngine/blob/main/LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-green"></a>
 </p>
 <p align="center">
-<img alt="C# tests" src="https://img.shields.io/badge/C%23%20tests-1730%20passing-brightgreen">
+<img alt="C# tests" src="https://img.shields.io/badge/C%23%20tests-1740%20passing-brightgreen">
 <img alt="Python tests" src="https://img.shields.io/badge/Python%20tests-880%20passing-brightgreen">
 <img alt="Component checks" src="https://img.shields.io/badge/component%20checks-1695%2F1695-brightgreen">
 <img alt="Paper replications" src="https://img.shields.io/badge/papers%20replicated-12-blueviolet">
@@ -120,7 +120,7 @@ See [Plugins](docs/plugins/index.md) and [Capabilities](docs/capabilities.md#plu
 ## Validation
 
 * **Component checks:** every component run alone against its analytic answer: [1695 checks](docs/contributing/component-tests.md), with plots.
-* **Unit and physics tests:** 1730 C# and 880 Python tests, pinned to analytic results, conservation laws and published values
+* **Unit and physics tests:** 1740 C# and 880 Python tests, pinned to analytic results, conservation laws and published values
   ([testing](docs/contributing/testing.md)).
 * **Cross-code agreement:** fibre propagation with Raman and gain within 0.5 % and difference-frequency generation in PPLN within 0.7 % of
   [pyNLO](https://github.com/pyNLO/PyNLO); diffraction against LightPipes; gas lines against HAPI.

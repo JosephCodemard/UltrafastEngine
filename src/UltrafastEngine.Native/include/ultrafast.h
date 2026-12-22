@@ -126,6 +126,8 @@ typedef int (UF_CALL *uf_element_fn)(void* user, uf_element_ctx* ctx);
 #define UF_MODEL_CATEGORY_POPULATION       12   /* a population (user rate equations): its callback form is a history
                                                    callback (uf_register_population_callback, uf_population_ctx), not a
                                                    model function; 11 is kept for the gain-saturation hook              */
+#define UF_MODEL_CATEGORY_MERIT            13   /* a merit or constraint quantity of an optimize study (study files,
+                                                   C# only for now): the study's names (length 1), base 0             */
 
 #define UF_MODEL_MODE_REPLACE    0
 #define UF_MODEL_MODE_ADD        1

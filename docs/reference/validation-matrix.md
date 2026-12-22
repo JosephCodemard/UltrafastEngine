@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1732 tests** in 192 classes. **1387** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **46** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1742 tests** in 193 classes. **1397** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **46** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -143,6 +143,7 @@ Every C# test of the engine: **1732 tests** in 192 classes. **1387** of them che
 | [Fitting plugin: nonlinear operators (kerr, freeCarriers)](#nonlinearoperatortests) | `NonlinearOperatorTests` | 6 | 5 |
 | [Grid, carrier and solver accuracy](#onecycletests) | `OneCycleTests` | 5 | 5 |
 | [Regressions from the open-bug sweep](#openbugregressiontests) | `OpenBugRegressionTests` | 11 | 8 |
+| [Studies: merit functions and constraints](#optimisationmerittests) | `OptimisationMeritTests` | 10 | 10 |
 | [Optimisation: core solvers, constraints, determinism, checkpoints](#optimisationtests) | `OptimisationTests` | 15 | 15 |
 | [Overrides: every numeric element key is overridable or on the reasoned allow-list](#overridablepropertiestests) | `OverridablePropertiesTests` | 9 | 9 |
 | [Overrides: complex index, n2, field profiles and Raman in add / transform mode](#overridemodeextendedtests) | `OverrideModeExtendedTests` | 7 | 6 |
@@ -2431,6 +2432,23 @@ Regressions from the open-bug sweep.
 | `SequentialSplitter_FedBeamOutsideTheGrid_IsReportedAndBooked_NotRenormalised` | -- | -- |
 | `SpectrumArrays_AreInGridUnits_AndTheLabelsSayHowToConvert` | Parseval for the engine's unnormalised DFT: E = sum \|A_k\|^2 dt / N = (1/2 pi) integral \|A dt\|^2 d omega; output_ax_* / output_spectrum are in grid units, not sqrt(W) and not per unit omega | 1e-9 |
 | `TiltedPlate_WithoutBeam_HasTheRefractedColoursGdd_AndMatchesTheTrackedBeam` | plane-wave phase of a tilted plate: k_z d with k_z = (w/c) sqrt(n^2 - sin^2 theta), plus the air path to the plane normal to the beam | 1e-4 |
+
+## OptimisationMeritTests
+
+Studies: merit functions and constraints.
+
+| test | reference | tolerance |
+|---|---|---|
+| `Compare_RecoversTheLengthBehindAMeasuredReading` | the reading of a run at 20 mm given as measured data is matched again at 20 mm | length 1e-3 |
+| `Constraint_MaximumIsHeldBySeveralSolversAndModes` | the largest B-integral allowed by the constraint B <= 1 rad is 1 rad (B grows with the length) | B in [0.999, 1.000001], satisfied |
+| `Constraint_MinAndEquals_AndAnObjective` | a lower bound and an equality on the B-integral pick the length that gives it (B = gamma P L) | equals: within tol; min: B >= bound |
+| `ExpressionAndCallback_GiveTheSameHistory` | a model function f(base, **context) computing what an expression computes gives the same study | bit for bit (history) |
+| `Gate_ArgonPressureReachesTheTargetBIntegral` | B = k0 n2 I0 L with the argon n2 per bar scaled by p 273.0 / T and I0 = 2 P / (pi w0^2), P = E ln(1 + sqrt 2) / tau (sech^2); argon dispersion changes B by about 7e-6 per bar | B-integral and pressure 1e-3 |
+| `Gate_GratingSeparationRecoversTheInputChirp` | Treacy, IEEE J. Quantum Electron. 5, 454 (1969): double-pass GDD = -lambda^3 g / (pi c^2 d^2 cos^3 theta_d), g the perpendicular separation; the separation that removes an input GDD G is g = G pi c^2 d^2 cos^3 theta_d / lambda^3 | 0.1 % of the separation |
+| `OldObjective_EqualsAOneTermMerit` | "objective" is a one-term merit (weight 1, scale 1) | bit for bit (rows) |
+| `SummaryAndFluenceOutputs` | summary paths, and the fluence of a surface element F = 2 E / (pi wx wy) (the damage reading a constraint bounds) | 1e-9 |
+| `WeightedSum_OfScaledTerms` | the merit is the weighted sum of the scaled terms (min: w y / s, max: -w y / s); the optimum is the lowest sum over the rows | 1e-12 |
+| `WrongInput_IsRefused` | wrong input is refused at load with the reason | exact |
 
 ## OptimisationTests
 

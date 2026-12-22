@@ -93,6 +93,20 @@
       ],
       "description": "Optimize mode: what to minimise, maximise or hit"
     },
+    "merit": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/obj.studyMeritTerm"
+      },
+      "description": "Optimize mode: the terms of the merit function, summed (instead of objective; docs/reference/optimisation.md#merit-functions)"
+    },
+    "constraints": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/obj.studyConstraint"
+      },
+      "description": "Optimize mode: bounds the optimum must keep (docs/reference/optimisation.md#constraints-in-a-study)"
+    },
     "optimiser": {
       "anyOf": [
         {
@@ -239,6 +253,129 @@
       },
       "additionalProperties": false
     },
+    "obj.studyMeritTerm": {
+      "type": "object",
+      "description": "One term of the merit function of an optimize study: exactly one of output, expr, callback or compare (docs/reference/optimisation.md#merit-functions).",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Name that later expressions and callbacks read the term's value by"
+        },
+        "output": {
+          "type": "string",
+          "description": "A study output: pulse:, record:, instrument:, energy:, comparison: or summary:"
+        },
+        "expr": {
+          "type": "string",
+          "description": "Expression over the names of vars and of earlier terms"
+        },
+        "callback": {
+          "type": "string",
+          "description": "Model function f(base, **context) registered with the engine's model registry (C#)"
+        },
+        "compare": {
+          "type": "string",
+          "description": "Distance to the measured data of an instrument, as instrument/chi2 or instrument/rms"
+        },
+        "vars": {
+          "description": "Names an expression or callback reads, each with the output it stands for"
+        },
+        "params": {
+          "description": "Constants of the expression or callback (name: number)"
+        },
+        "goal": {
+          "type": "string",
+          "enum": ["min", "max", "target"],
+          "description": "Minimise, maximise or reach target Default: min."
+        },
+        "target": {
+          "type": "number",
+          "description": "Value to reach (goal target)"
+        },
+        "weight": {
+          "type": "number",
+          "description": "Weight in the sum (0 = a named value only) Default: 1."
+        },
+        "scale": {
+          "type": "number",
+          "description": "The value is divided by this first (in the unit of the output) Default: 1."
+        },
+        "comment": {
+          "description": "Free text."
+        },
+        "description": {
+          "description": "Free text."
+        },
+        "notes": {
+          "description": "Free text."
+        }
+      },
+      "patternProperties": {
+        "^_": {}
+      },
+      "additionalProperties": false
+    },
+    "obj.studyConstraint": {
+      "type": "object",
+      "description": "A bound on a quantity of an optimize study: one of output, expr or callback, and one of max, min or equals (docs/reference/optimisation.md#constraints-in-a-study).",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Name in the report"
+        },
+        "output": {
+          "type": "string",
+          "description": "A study output: pulse:, record:, instrument:, energy:, comparison: or summary:"
+        },
+        "expr": {
+          "type": "string",
+          "description": "Expression over the names of vars and of the merit terms"
+        },
+        "callback": {
+          "type": "string",
+          "description": "Model function f(base, **context) registered with the engine's model registry (C#)"
+        },
+        "vars": {
+          "description": "Names an expression or callback reads, each with the output it stands for"
+        },
+        "params": {
+          "description": "Constants of the expression or callback (name: number)"
+        },
+        "max": {
+          "type": "number",
+          "description": "Largest allowed value"
+        },
+        "min": {
+          "type": "number",
+          "description": "Smallest allowed value"
+        },
+        "equals": {
+          "type": "number",
+          "description": "Required value, within tol"
+        },
+        "tol": {
+          "type": "number",
+          "description": "Allowed excess, in the unit of the quantity Default: 0 (equals: 1e-3 of the value)."
+        },
+        "scale": {
+          "type": "number",
+          "description": "The excess is divided by this before the solver sees it Default: the magnitude of the bound, 1 for a zero bound."
+        },
+        "comment": {
+          "description": "Free text."
+        },
+        "description": {
+          "description": "Free text."
+        },
+        "notes": {
+          "description": "Free text."
+        }
+      },
+      "patternProperties": {
+        "^_": {}
+      },
+      "additionalProperties": false
+    },
     "obj.studyOptimiser": {
       "type": "object",
       "description": "Solver and budget of an optimize study (docs/reference/studies.md#optimiser, docs/reference/optimisation.md).",
@@ -292,6 +429,11 @@
         "checkpointEvery": {
           "type": "integer",
           "description": "Batches between checkpoint writes Default: 1."
+        },
+        "constraintMode": {
+          "type": "string",
+          "enum": ["penalty", "augmentedLagrangian", "feasibility"],
+          "description": "How constraints are handled: a fixed quadratic penalty, rounds of an augmented Lagrangian, or feasibility first (de only) Default: feasibility for de, else augmentedLagrangian."
         },
         "comment": {
           "description": "Free text."
