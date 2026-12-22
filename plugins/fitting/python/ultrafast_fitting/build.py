@@ -10,9 +10,18 @@ fit objects and the "fit" and "backward" run-spec blocks (``measured`` is the co
 """
 from __future__ import annotations
 
-from typing import Any, Dict, Mapping, Optional, Sequence, Union
+from typing import TYPE_CHECKING, TypedDict, Any, Dict, Mapping, Optional, Sequence, Union
 
 Number = Optional[Union[float, int, Dict[str, Any]]]   # a number or a fit object (fit_value); None = not given
+
+if TYPE_CHECKING:
+    from ultrafast import types as T
+
+
+class FilmRaman(TypedDict, total=False):
+    """Delayed response of one film: a delayed-response model ``kind`` with its parameters; ``fraction`` is the delayed share of n2."""
+    kind: str
+    fraction: float
 
 
 def _clean(d):
@@ -201,17 +210,22 @@ def coating_operator(stack: Optional[Mapping[str, Any]] = None, *, n2_m2_per_w: 
                      polarization: Optional[str] = None, linear: Optional[bool] = None, carriers: Optional[Mapping[str, Any]] = None,
                      gamma_table: Optional[Mapping[str, Any]] = None, enhancement_table: Optional[Mapping[str, Any]] = None,
                      self_steepening: Optional[bool] = None, area_m2: Number = None, beam_radius_m: Number = None, enabled: Optional[bool] = None,
-                     hold: Optional[Mapping[str, Any]] = None, fit: Optional[Sequence[str]] = None, bounds=None, priors=None) -> Dict[str, Any]:
+                     hold: Optional[Mapping[str, Any]] = None, fit: Optional[Sequence[str]] = None, bounds=None, priors=None,
+                     n4_m4_per_w2: Any = None, raman: Optional[Mapping[str, "FilmRaman"]] = None,
+                     multiphoton_absorption: Optional["T.CoatingMultiphotonAbsorption"] = None) -> Dict[str, Any]:
     """The nonlinear coating (Level 1 and Level 1.5): one reflection from a multilayer ``stack`` (as the coatings plugin reads it:
     ``{incident, substrate, layers, designWavelengthM}`` or ``{kind: "quarterWave", design, H, L}``) with its Kerr phase from the catalogue
     ``n2`` (override by material or layer name in ``n2_m2_per_w``), at ``aoi_deg`` and ``polarization`` ("s" or "p"). ``linear=False`` leaves
     out the stack's own r(omega). ``carriers``: free carriers ``{material, order, sigmaK, neutralDensityM3, effectiveMass, recombinationS,
     collisionTimeS, avalanche, absorption, frequencyResolved, model}``, ``model`` ``"level1.5"`` (default with a stack: the time-resolved internal
     field) or ``"level1"`` (the carrier standing wave). Without a stack: ``gamma_table`` (n2 Leff against wavelength) and ``enhancement_table``
-    (layer intensity over incident, with ``carriers`` of Level 1). The beam: ``area_m2`` or ``beam_radius_m``, else the element's."""
+    (layer intensity over incident, with ``carriers`` of Level 1). The beam: ``area_m2`` or ``beam_radius_m``, else the element's.
+    Film laws, all off by default: ``n4_m4_per_w2`` (a number, or a dict by layer or material name), ``raman`` (delayed response by layer:
+    ``{name: {"kind": "silica", "fraction": 0.18}}``) and ``multiphoton_absorption`` (``{material, order, betaK, model}``)."""
     return _op("coating", {"stack": stack, "n2M2PerW": n2_m2_per_w, "aoiDeg": aoi_deg, "polarization": polarization, "linear": linear,
                            "carriers": carriers, "gammaTable": gamma_table, "enhancementTable": enhancement_table, "selfSteepening": self_steepening,
-                           "areaM2": area_m2, "beamRadiusM": beam_radius_m, "enabled": enabled, "hold": hold}, fit, bounds, priors)
+                           "areaM2": area_m2, "beamRadiusM": beam_radius_m, "enabled": enabled, "hold": hold,
+                           "n4M4PerW2": n4_m4_per_w2, "raman": raman, "multiphotonAbsorption": multiphoton_absorption}, fit, bounds, priors)
 
 
 # ------------------------------------------------------------------ run-spec blocks

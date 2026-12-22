@@ -806,28 +806,38 @@ def coating_layer(material: Optional[str] = None, *, n: Optional[float] = None, 
     return _clean({"material": material, "n": n, "k": k, "thicknessM": thickness_m, "qwot": qwot, "name": name})
 
 
-def coating_carriers(material: Any, order: int, sigma_k: float, *, neutral_density_m3: Optional[float] = None, effective_mass: Optional[float] = None,
+def coating_carriers(material: Any, order: int, sigma_k: Optional[float] = None, *, neutral_density_m3: Optional[float] = None, effective_mass: Optional[float] = None,
                      recombination_s: Optional[float] = None, collision_time_s: Any = None, avalanche: Optional[bool] = None,
-                     absorption: Optional[bool] = None, frequency_resolved: Optional[bool] = None, model: Optional[str] = None) -> "T.CoatingNonlinearCarriers":
+                     absorption: Optional[bool] = None, frequency_resolved: Optional[bool] = None, model: Optional[str] = None,
+                     rate: Optional[str] = None, band_gap_ev: Optional[float] = None, reduced_mass: Optional[float] = None) -> "T.CoatingNonlinearCarriers":
     """Free carriers of a nonlinear coating: made by ``order``-photon absorption (cross-section ``sigma_k``, (m^2/W)^K / s) in the layers
     ``material`` (a layer name, a material name, a layer index or a list), with the Drude index and absorption. ``model``: ``"level1.5"``
     (default: the carriers of every depth from the time-resolved internal field) or ``"level1"`` (the carrier standing wave; the only
     model on a face, and its default there).
-    ``collision_time_s``: a number, or with level1.5 a dict by layer or material name."""
+    ``collision_time_s``: a number, or with level1.5 a dict by layer or material name. ``rate``: ``"mpi"`` (default, needs ``sigma_k``) or
+    ``"keldysh"`` (level1.5 only) with ``band_gap_ev`` (default: the catalogue value) and ``reduced_mass`` (default: ``effective_mass``)."""
     return _clean({"material": material, "order": order, "sigmaK": sigma_k, "neutralDensityM3": neutral_density_m3, "effectiveMass": effective_mass,
                    "recombinationS": recombination_s, "collisionTimeS": collision_time_s, "avalanche": avalanche, "absorption": absorption,
-                   "frequencyResolved": frequency_resolved, "model": model})
+                   "frequencyResolved": frequency_resolved, "model": model, "rate": rate, "bandGapEv": band_gap_ev, "reducedMass": reduced_mass})
 
 
 def coating_nonlinear(n2_m2_per_w: Any = None, *, carriers: Optional[Mapping[str, Any]] = None, self_steepening: Optional[bool] = None,
-                      area_m2: Optional[float] = None, beam_radius_m: Optional[float] = None) -> "T.CoatingNonlinear":
+                      area_m2: Optional[float] = None, beam_radius_m: Optional[float] = None, n4_m4_per_w2: Any = None,
+                      raman: Optional[Mapping[str, Mapping[str, Any]]] = None,
+                      multiphoton_absorption: Optional["T.CoatingMultiphotonAbsorption"] = None,
+                      chi2: Optional["T.CoatingChi2"] = None, thermal: Optional["T.CoatingThermal"] = None) -> "T.CoatingNonlinear":
     """The ``nonlinear`` part of a :func:`coating_stack` or :func:`coating_quarter_wave` on a mirror or an interface in reflection, or on an
     element's face (:func:`face`, in transmission): the Kerr effect of the layers (Level 1: n2 Leff(omega) from the stack's internal field) and
     optional free carriers (:func:`coating_carriers`; Level 1 only on a face), applied before the reflection r(omega) or the transmission t(omega). ``n2_m2_per_w``: a number for every layer or a dict by layer or material name (default: the
     catalogue n2). The intensity is the power over ``area_m2`` (or pi w^2 / 2 from ``beam_radius_m``; default: the element's beam, a carried
-    profile, the tracked beam or inputBeam)."""
+    profile, the tracked beam or inputBeam).
+
+    ``n4_m4_per_w2`` (a number or by layer), ``raman`` (``{name: {"kind": "silica", "fraction": 0.18}}``) and ``multiphoton_absorption``
+    (``{material, order, betaK, model}``) are the film laws; ``chi2`` the second harmonic of films and interfaces and ``thermal`` the steady
+    heating of a mirror (keys as in the system file). All are off by default."""
     return _clean({"n2M2PerW": dict(n2_m2_per_w) if isinstance(n2_m2_per_w, Mapping) else n2_m2_per_w, "carriers": dict(carriers) if carriers is not None else None,
-                   "selfSteepening": self_steepening, "areaM2": area_m2, "beamRadiusM": beam_radius_m})
+                   "selfSteepening": self_steepening, "areaM2": area_m2, "beamRadiusM": beam_radius_m, "n4M4PerW2": n4_m4_per_w2,
+                   "raman": raman, "multiphotonAbsorption": multiphoton_absorption, "chi2": chi2, "thermal": thermal})
 
 
 def coating_stack(layers: Sequence[Mapping[str, Any]], design_wavelength_m: Optional[float] = None, *, name: Optional[str] = None,

@@ -27,13 +27,16 @@ Units: metres, degrees, femtoseconds in the key names (``group_delay_fs``, ``gdd
 """
 from __future__ import annotations
 
-from typing import Any, Dict, List, Mapping, Optional, Sequence, TypedDict, Union
+from typing import TYPE_CHECKING, Any, Dict, List, Mapping, Optional, Sequence, TypedDict, Union
 
 import numpy as np
 
+if TYPE_CHECKING:
+    from ultrafast import types as T
+
 __all__ = ["Layer", "StackSpec", "Design", "layer", "stack", "quarter_wave", "response", "field_map", "n2_leff", "mirror_report", "penetration",
            "emulate_measurement", "causal_complete", "to_coating", "from_coating", "material", "bragg", "chirped", "double_chirped", "gti", "monte_carlo", "register",
-           "Carriers", "nonlinear_tmm", "fdtd", "nonlinear_compare", "fit_stack", "thermal"]
+           "Carriers", "FilmRaman", "nonlinear_tmm", "fdtd", "nonlinear_compare", "fit_stack", "thermal"]
 
 Material = Union[str, Mapping[str, float]]
 
@@ -471,6 +474,12 @@ class Carriers(TypedDict, total=False):
     reducedMass: float
 
 
+class FilmRaman(TypedDict, total=False):
+    """Delayed response of one film: a delayed-response model ``kind`` with its parameters; ``fraction`` is the delayed share of n2."""
+    kind: str
+    fraction: float
+
+
 def _polarisation(polarisation: Mapping[str, complex]) -> Dict[str, Any]:
     return {k: [complex(v).real, complex(v).imag] for k, v in polarisation.items()}
 
@@ -505,7 +514,7 @@ def nonlinear_tmm(stack: StackSpec, wavelength_m: float, duration_fwhm_fs: float
                   slices_per_wavelength: int = 64, self_consistent: bool = True, nondispersive: bool = False,
                   overrides: Optional[Sequence[Mapping[str, Any]]] = None, arrival_s: Optional[float] = None,
                   polarisation: Optional[Mapping[str, complex]] = None, n4_m4_per_w2: Optional[Mapping[str, float]] = None,
-                  raman: Optional[Mapping[str, Any]] = None, multiphoton_absorption: Optional[Mapping[str, Any]] = None) -> Dict[str, Any]:
+                  raman: Optional[Mapping[str, FilmRaman]] = None, multiphoton_absorption: Optional["T.CoatingMultiphotonAbsorption"] = None) -> Dict[str, Any]:
     """Level 2: the quasi-static nonlinear transfer matrix. At every time sample the layers are sliced with the index n + n2 I eta(z) + the Drude
     index of the carriers, eta the local intensity (self-consistent by default), and r(omega; t) is recomputed at every frequency of the pulse.
     Returns ``time_fs``, ``incident_intensity_w_m2``, ``linear_intensity_w_m2``, ``reflected_intensity_w_m2``, ``nonlinear_phase_rad``, ``b_rad``
@@ -539,8 +548,8 @@ def fdtd(stack: StackSpec, wavelength_m: float, duration_fwhm_fs: float, peak_in
          overrides: Optional[Sequence[Mapping[str, Any]]] = None, arrival_s: Optional[float] = None,
          aoi_deg: float = 0.0, pol: str = "s", polarisation: Optional[Mapping[str, complex]] = None,
          dispersive: bool = False, lorentz_poles: int = 2, n4_m4_per_w2: Optional[Mapping[str, float]] = None,
-         raman: Optional[Mapping[str, Any]] = None, multiphoton_absorption: Optional[Mapping[str, Any]] = None,
-         chi2: Optional[Mapping[str, Any]] = None) -> Dict[str, Any]:
+         raman: Optional[Mapping[str, FilmRaman]] = None, multiphoton_absorption: Optional["T.CoatingMultiphotonAbsorption"] = None,
+         chi2: Optional["T.CoatingChi2"] = None) -> Dict[str, Any]:
     """Level 3: the 1-D nonlinear FDTD of the stack (materials at their carrier index, lossless layers unless ``dispersive``), at any angle (``aoi_deg``), for ``pol`` "s" or
     "p" or for s and p light together (``polarisation`` = ``{"s": complex, "p": complex}``; the reply then has ``s`` and ``p`` blocks). The same read-outs as
     :func:`nonlinear_tmm`, measured against the linear run of the same lattice, plus the energy balance (``incident_fluence_j_m2``,
@@ -578,7 +587,7 @@ def nonlinear_compare(stack: StackSpec, wavelength_m: float, duration_fwhm_fs: f
                       n2_m2_per_w: Optional[Mapping[str, float]] = None, carriers: Optional[Carriers] = None, shape: str = "gaussian", gdd_fs2: float = 0.0,
                       window_fs: Optional[float] = None, points: Optional[int] = None, points_per_wavelength: int = 96,
                       slices_per_wavelength: int = 64, overrides: Optional[Sequence[Mapping[str, Any]]] = None,
-                      arrival_s: Optional[float] = None) -> Dict[str, Any]:
+                      arrival_s: Optional[float] = None, self_consistent: bool = True) -> Dict[str, Any]:
     """Levels 1, 1.5, 2 and 3 on one pulse (materials at their carrier index, normal incidence): ``b_rad`` (``level1_reported``, ``level1``,
     ``level2``, ``level3``), ``level1_over_level3``, ``level2_over_level3``, ``quasi_static_ratio``, the per-level read-outs ``level1``,
     ``level15`` (the Kerr of Level 1 with the Level 1.5 carriers of the ``coating`` operator's default), ``level2``, ``level3`` (with ``seconds``);
@@ -588,7 +597,7 @@ def nonlinear_compare(stack: StackSpec, wavelength_m: float, duration_fwhm_fs: f
     ``overrides``: layer rules, static or time-dependent (``ultrafast.build.override(..., layer=...)``, docs/reference/overriding.md). ``arrival_s``: the lab time (s) at which the pulse centre reaches the stack, so a rule reads ``t_lab = t + arrival_s`` (default 0)."""
     return _nonlinear("coatings.nonlinear_compare", stack, wavelength_m, duration_fwhm_fs, peak_intensity_w_m2, n2_m2_per_w=n2_m2_per_w,
                       carriers=carriers, shape=shape, gdd_fs2=gdd_fs2, aoi_deg=0.0, pol="s", window_fs=window_fs, points=points,
-                      points_per_wavelength=points_per_wavelength, extra={"slicesPerWavelength": slices_per_wavelength}, overrides=overrides, arrival_s=arrival_s)
+                      points_per_wavelength=points_per_wavelength, extra={"slicesPerWavelength": slices_per_wavelength, "selfConsistent": self_consistent}, overrides=overrides, arrival_s=arrival_s)
 
 
 from .analysis import (admittance_locus, phase_thickness_table, ellipsometry, angle_wavelength_map, band_average,  # noqa: E402

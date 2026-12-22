@@ -341,7 +341,10 @@ NONLINEAR_REQUEST_ALLOW = {"pulse": "built from shape, duration_fwhm_fs, peak_in
                            "wavelengthsM": "n2_leff takes it as a list", "material": "key of the carriers object", "order": "key of the carriers object",
                            "sigmaK": "key of the carriers object", "neutralDensityM3": "key of the carriers object",
                            "effectiveMass": "key of the carriers object", "collisionTimeS": "key of the carriers object",
-                           "pol": "pol"}
+                           "recombinationS": "key of the carriers object", "avalanche": "key of the carriers object",
+                           "depletion": "key of the carriers object", "rate": "key of the carriers object",
+                           "bandGapEv": "key of the carriers object", "reducedMass": "key of the carriers object",
+                           "polarization": "the Jones vector argument polarisation (British spelling)", "pol": "pol"}
 
 
 def test_nonlinear_command_request_keys_are_python_arguments():
@@ -352,12 +355,21 @@ def test_nonlinear_command_request_keys_are_python_arguments():
     missing = []
     for k in sorted(keys):
         if k in NONLINEAR_REQUEST_ALLOW and k not in ("pol",):
-            if k in ("material", "order", "sigmaK", "neutralDensityM3", "effectiveMass", "collisionTimeS"):
+            if NONLINEAR_REQUEST_ALLOW[k] == "key of the carriers object":
                 assert k in carriers, f"Carriers has no {k}"
             continue
         if not any(_accepts(f, k) for f in fns):
             missing.append(k)
     assert not missing, f"nonlinear request keys without a Python argument: {missing}"
+    for f in (co.nonlinear_tmm, co.fdtd):
+        assert _accepts(f, "polarisation"), f.__name__
+
+
+@pytest.mark.parametrize("defname, builder", [("obj.coatingNonlinear", "coating_nonlinear"), ("obj.coatingNonlinearCarriers", "coating_carriers")])
+def test_coating_nonlinear_builders_take_every_key(defname, builder):
+    fn = getattr(b, builder)
+    missing = [k for k in DEFS[defname]["properties"] if k not in FREE_TEXT and not _accepts(fn, k)]
+    assert not missing, f"b.{builder} cannot take {missing}"
 
 
 def test_response_takes_the_substrate_slab_and_the_command_keys():
