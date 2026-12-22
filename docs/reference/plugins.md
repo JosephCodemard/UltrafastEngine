@@ -18,6 +18,7 @@ ultrafast plugins list              # installed plugins, versions, where they we
 ultrafast plugins paths             # the folders searched
 ultrafast plugins install my-plugin/        # or my-plugin.zip: copies it into the user plugin folder
 ultrafast plugins remove my-plugin
+ultrafast plugins new my-plugin     # the starting folder of your own C# plugin
 ```
 
 ```python

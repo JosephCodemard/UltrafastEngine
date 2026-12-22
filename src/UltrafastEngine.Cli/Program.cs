@@ -38,8 +38,9 @@ namespace UltrafastEngine.Cli
         Phase-matching calculator: angles (or QPM period), deff, walk-off, acceptance bandwidths, GVM, gain spectrum.
   ultrafast template <run.json>
         Write a commented starter run spec.
-  ultrafast plugins [list|install <folder|zip>|remove <id>|paths]
-        Installed plugins (fitting, zemax, ...), where they are searched, and installing / removing them.
+  ultrafast plugins [list|install <folder|zip>|remove <id>|paths|new <name> [-o dir] [--force]]
+        Installed plugins (fitting, zemax, ...), where they are searched, and installing / removing them; ""new"" writes
+        the starting folder of your own C# plugin (dir/<name>).
   ultrafast schema [system|run|study] [-o file.schema.json]
         JSON Schema of system files / run specs / studies (for editor autocompletion; see docs/reference/schema.md).
   ultrafast reference [-o options.md]
@@ -292,8 +293,18 @@ Docs: docs/index.md   Examples: docs/examples/";
                     if (a.Length < 2) { Console.Error.WriteLine("usage: ultrafast plugins remove <id>"); return 1; }
                     Console.WriteLine(Plugins.PluginManager.Remove(a[1]) ? "removed " + a[1] : "'" + a[1] + "' is not installed in " + Plugins.PluginManager.UserPluginFolder());
                     return 0;
+                case "new":
+                    var names = Positional(a.Skip(1).ToArray());
+                    if (names.Length != 1) { Console.Error.WriteLine("usage: ultrafast plugins new <name> [-o dir] [--force]"); return 1; }
+                    var dir = Opt(a, "-o") ?? Opt(a, "--out") ?? ".";
+                    var written = Plugins.PluginScaffold.Create(names[0], dir, null, a.Contains("--force"));
+                    var folder = Path.Combine(dir, names[0]);
+                    Console.WriteLine("wrote " + written.Count + " files to " + folder + " (element type \"" + Plugins.PluginScaffold.TypeName(names[0]) + "\")");
+                    Console.WriteLine("  dotnet build " + Path.Combine(folder, "src") + " -c Release");
+                    Console.WriteLine("  dotnet run --project " + Path.Combine(folder, "checks") + " -c Release");
+                    return 0;
                 default:
-                    Console.Error.WriteLine("usage: ultrafast plugins [list|paths|install <folder|zip>|remove <id>]"); return 1;
+                    Console.Error.WriteLine("usage: ultrafast plugins [list|paths|install <folder|zip>|remove <id>|new <name>]"); return 1;
             }
         }
 

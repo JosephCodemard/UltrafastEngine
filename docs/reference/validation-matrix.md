@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1748 tests** in 194 classes. **1402** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **46** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1755 tests** in 195 classes. **1404** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **46** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -156,6 +156,7 @@ Every C# test of the engine: **1748 tests** in 194 classes. **1402** of them che
 | [Photo-ionisation and plasma](#plasmaindexoverridetests) | `PlasmaIndexOverrideTests` | 9 | 9 |
 | [Plasma integrators](#plasmaintegratortests) | `PlasmaIntegratorTests` | 4 | 4 |
 | [Plugin authoring guide](#pluginauthoringtests) | `PluginAuthoringTests` | 6 | 2 |
+| [Plugin scaffold and guides](#pluginscaffoldtests) | `PluginScaffoldTests` | 7 | 2 |
 | [Plugins: registration, installation, versions, cameras](#plugintests) | `PluginTests` | 8 | 2 |
 | [Polarisation: waveplates, Brewster windows, basis transport](#polarizationtests) | `PolarizationTests` | 4 | 3 |
 | [Photo-ionisation and plasma](#populationtests) | `PopulationTests` | 13 | 13 |
@@ -2622,6 +2623,20 @@ Plugin authoring guide.
 | `Guide_PluginClass_IsTheCompiledSample` | -- | -- |
 | `Guide_PluginJson_NamesTheSamplePlugin` | -- | -- |
 | `SamplePlugin_StaysOutOfTheShippedSchemas_AndIsInTheFullOnes` | -- | -- |
+
+## PluginScaffoldTests
+
+Plugin scaffold and guides.
+
+| test | reference | tolerance |
+|---|---|---|
+| `Guides_ShownFiles_EqualTheFiles` | -- | -- |
+| `Harness_EnergyBalanceCloses` | energy in = energy out + booked losses | 1e-9 |
+| `Harness_ReportsLoadError` | -- | -- |
+| `Harness_ReportsMisspeltOption` | -- | -- |
+| `Scaffold_BuildsLoadsAndAttenuates` | a flat power transmission T leaves T times the input energy | 1e-9 |
+| `Scaffold_RefusesBadNameOrExistingFolder` | -- | -- |
+| `Scaffold_WritesTheListedFiles` | -- | -- |
 
 ## PluginTests
 

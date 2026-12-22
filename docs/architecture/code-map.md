@@ -177,6 +177,8 @@ The sections above describe the main flow. These tables name the remaining files
 | `Results/RunResult.cs` | everything a run produced: pulses, element records, instruments, provenance, warnings; `SummaryJson` |
 | `Results/PulseMetrics.cs` | scalar characteristics of a pulse (duration, bandwidth, energy, ...) |
 | `Plugins/Plugins.cs` | `IPlugin`, `PluginContext`, `PluginManager` (discovery in `ULTRAFAST_PLUGIN_PATH`, next to the core, then `~/.ultrafast/plugins`), and the plugin interfaces: run modes, instrument hooks, result extensions, reporters, CLI commands |
+| `Plugins/PluginScaffold.cs` | writes the starting folder of a new C# plugin (`ultrafast plugins new`) |
+| `Plugins/PluginHarness.cs` | checks for a plugin under development: load, run one element, unknown keys, energy balance |
 
 ### Engine
 
@@ -347,7 +349,7 @@ Each folder under `plugins/` holds a `plugin.json` (id, entry class, `requires`)
 |---|---|
 | `tests/UltrafastEngine.Tests/` | the C# suite, with its own runner; every physics test names its reference |
 | `python/tests/` | the Python package; `test_pynlo*.py` and `test_lightpipes.py` are cross-checks with independent codes, skipped when those are absent |
-| `build/example_check.py` | runs every example and compares the numbers quoted in its README |
+| `build/example_check.py` | runs every example, tutorial and plugin guide and compares the numbers quoted in its page |
 | `build/gallery.py` | writes `docs/gallery.md` from the `hero.png` / `animation.gif` files next to the examples |
 | `install.py` | the selective installer / uninstaller of a release: `fetch_manifest`, `expand` / `resolve` (dotted names, dependencies, platform assets), `install`, `uninstall`, `install_git`; the install record `.ultrafast-install.json` |
 | `build/release_components.py` | the component registry (`definitions`), source file selection from `git ls-files` (`collect`), the reproducible asset writer, manifest build and merge, the ZOS-API gate (`forbidden`, `check_archives`) |

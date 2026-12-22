@@ -1,0 +1,4 @@
+{
+  "format": "ultrafast-system", "version": 2, "name": "shared-attenuator-demo",
+  "elements": [ { "id": "loss", "type": "sharedAttenuator", "transmission": 0.25 } ]
+}

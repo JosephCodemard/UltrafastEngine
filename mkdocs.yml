@@ -13,6 +13,7 @@ exclude_docs: |
   examples/_template.md
   # generated run output (validation reports etc.), not pages
   examples/**/results*/
+  plugins/guides/**/results-plugin/
 hooks:
   - build/mkdocs_hooks.py          # commit and build time in the footer
 theme:
@@ -140,6 +141,11 @@ nav:
           - Zemax workflow: examples/Interop/zemax-workflow/README.md
   - Plugins:
       - Overview: plugins/index.md
+      - Writing your own:
+          - A Python user element: plugins/guides/python-user-element/README.md
+          - A material from a formula or a table: plugins/guides/model-from-data/README.md
+          - A C# plugin element: plugins/guides/csharp-element/README.md
+          - Sharing a plugin: plugins/guides/sharing/README.md
       - Fitting: plugins/fitting.md
       - Adaptive optics: plugins/ao.md
       - Digital twin: plugins/twin.md
@@ -153,7 +159,6 @@ nav:
           - Run spec: reference/run-spec.md
           - Model levels: reference/model-levels.md
           - Models and overrides: reference/models.md
-          - Overriding anything: reference/overriding.md
           - Overriding anything: reference/overriding.md
           - Nonlinear physics: reference/nonlinear.md
           - Ionisation and plasma: reference/ionization.md
@@ -197,6 +202,7 @@ nav:
           - Plugin system: reference/plugins.md
           - Extending: reference/extending.md
           - Writing a plugin or element: reference/writing-plugins.md
+          - Limits of custom elements: reference/custom-limits.md
       - Speed and hardware:
           - Speed and back-ends: reference/speed.md
           - Memory: reference/memory.md

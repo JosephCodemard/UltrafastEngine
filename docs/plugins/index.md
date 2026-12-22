@@ -13,6 +13,17 @@ ship as **plugins**: installed separately, loaded through public interfaces, nev
 | `gpu` | compute back-ends `cuda` (NVIDIA) and `opencl` (any double-precision OpenCL GPU): 1-D and spatial nonlinear propagation on the GPU, used by `"compute": {"backend": "auto"}`; `ultrafast devices` | [GPU](gpu.md) |
 | `hitran` | the air index model `"kind": "hitran"`: Voigt absorption lines and Kramers-Kronig-consistent dispersion of H2O, CO2 and O2 from HITRAN data you download (`python -m ultrafast_hitran download H2O`); with `grid.tail` the ring-down of the lines is carried on a long linear grid | [HITRAN](hitran.md) |
 
-All six ship with the engine and are installed in the CLI's and the Python package's `plugins/` folders by every build.
+All seven ship with the engine and are installed in the CLI's and the Python package's `plugins/` folders by every build.
 How to install plugins elsewhere, check them and fix loading problems: [Installing plugins](../install.md#plugin-folders-check-install-find). How
 plugins are written: [Plugin system](../reference/plugins.md).
+
+## Write your own
+
+| guide | what you make |
+|---|---|
+| [A Python user element](guides/python-user-element/README.md) | a function of the spectrum, in a script |
+| [A material from a formula or a table](guides/model-from-data/README.md) | your own refractive index, without code |
+| [A C# plugin element](guides/csharp-element/README.md) | a new element type with options, started with `ultrafast plugins new` |
+| [Share a plugin](guides/sharing/README.md) | the `.zip` a colleague installs |
+
+Their limits are listed in [What a custom element cannot do](../reference/custom-limits.md).

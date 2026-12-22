@@ -39,6 +39,7 @@ CLAUDE.local.md
 
 # outputs of the example commands (build/example_check.py)
 cpa_results/
+results-plugin/
 study-results/
 coherence-results/
 retrieved/

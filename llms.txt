@@ -38,7 +38,6 @@ Start with docs/contributing/agents.md (how to drive the engine) and AGENTS.md (
 - [Run spec: pulse, grid, physics, stepper, instruments, fidelity, outputs](docs/reference/run-spec.md)
 - [Models & overrides](docs/reference/models.md)
 - [Overriding anything: forms, modes, signals, callbacks, layer rules, plasma hooks, back-ends, limits](docs/reference/overriding.md)
-- [Overriding anything: forms, modes, signals, callbacks, layer rules, plasma hooks, back-ends, limits](docs/reference/overriding.md)
 - [Materials](docs/reference/materials.md)
 - [Material catalogue: every material number with its source and status](docs/reference/materials-catalogue.md)
 - [Gases (rotational Raman)](docs/reference/gases.md)
@@ -80,9 +79,14 @@ Start with docs/contributing/agents.md (how to drive the engine) and AGENTS.md (
 - [C API (C/C++)](docs/reference/c-api.md)
 - [Extending](docs/reference/extending.md)
 - [Writing and installing your own plugin or element](docs/reference/writing-plugins.md): three levels, a minimal C# plugin with a new element, a Python user element, testing and limits
+- [What a custom element cannot do: energy tags, delay and the time window, studies and the command line, GPU, NativeAOT](docs/reference/custom-limits.md)
 
 ## Plugins
 - [Overview](docs/plugins/index.md)
+- [Guide: your own element in Python](docs/plugins/guides/python-user-element/README.md)
+- [Guide: a material from a formula or a table](docs/plugins/guides/model-from-data/README.md)
+- [Guide: your own element in a C# plugin, `ultrafast plugins new`](docs/plugins/guides/csharp-element/README.md)
+- [Guide: share a plugin with colleagues](docs/plugins/guides/sharing/README.md)
 - [Installing plugins](docs/install.md#plugin-folders-check-install-find)
 - [Fitting (transforms, measured data, fitting, backward propagation)](docs/plugins/fitting.md)
 - [Adaptive optics: deformable mirror, SLM, tiled apertures, spectral shaper, AOPDF, holograms, sensorless optimisers](docs/plugins/ao.md)

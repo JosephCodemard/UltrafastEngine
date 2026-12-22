@@ -2,6 +2,11 @@
 
 ## 1.0.0 (2026-12-04)
 
+**Writing your own elements and plugins**
+- Added: `ultrafast plugins new <name>` writes a C# plugin folder that builds, loads and checks itself; `PluginHarness` (load, run, unknown keys, energy balance) for plugin checks without a test framework.
+- Added: four guides ([Python user element](docs/plugins/guides/python-user-element/README.md), [material from a formula or table](docs/plugins/guides/model-from-data/README.md), [C# plugin element](docs/plugins/guides/csharp-element/README.md), [sharing a plugin](docs/plugins/guides/sharing/README.md)), run by `build/example_check.py`, and [What a custom element cannot do](docs/reference/custom-limits.md).
+- Tests: `PluginScaffoldTests` (7 new).
+
 **Optimisation: one optimiser library for studies, fits and C#**
 - Added: the core optimiser library (`UltrafastEngine.Optimisation`, [Optimisation](docs/reference/optimisation.md)): an ask / tell interface with batched objectives, a registry of named solvers and a driver with evaluation, time and stall budgets, checkpoints and exact resume. Solvers: Nelder-Mead (moved from the studies), Levenberg-Marquardt, CMA-ES and Gaussian-process Bayesian optimisation (moved from the fitting plugin), and new differential evolution (jDE), L-BFGS-B with central-difference gradients and multistart (distinct minima listed); constraints g <= 0 by feasibility first or an augmented-Lagrangian wrapper.
 - Added: the `optimiser` block of optimize studies (`method`, `maxEvaluations`, `maxSeconds`, `tolerance`, `stall`, `population`, `sigma0`, `starts`, `local`, `fdStep`, `checkpoint`, `checkpointEvery`); every batch of points goes to the study runner at once, so `parallel` and device ensembles now apply to optimisation; `analysis` gains `method`, `stopReason`, `converged`, `iterations` and `minima`. Studies without the block run Nelder-Mead and give the same rows as before.

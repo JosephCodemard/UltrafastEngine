@@ -4,6 +4,9 @@ This guide takes you from "I need a new element" to a plugin folder that `ultraf
 collects what [Extending the engine](extending.md) and the [Plugin system](plugins.md) say in one path. Read those pages for the full lists of interfaces and
 `PluginContext` methods.
 
+Short walk-throughs that run as written: [a Python user element](../plugins/guides/python-user-element/README.md), [a material from a formula or a table](../plugins/guides/model-from-data/README.md),
+[a C# plugin element](../plugins/guides/csharp-element/README.md) and [sharing a plugin](../plugins/guides/sharing/README.md). Their limits: [What a custom element cannot do](custom-limits.md).
+
 ## Keys
 
 The engine adds no keys for a plugin. The plugin declares the options of its own elements with a `ComponentSpec`, and those options then
@@ -51,6 +54,11 @@ report its group delay or loss budget as it does for built-in elements: reported
 ## Level 3: a minimal C# plugin with a new element type
 
 The plugin below adds an element `attenuator` with one option, `transmission` (power transmission, 0 to 1). It is the same pattern as the test plugin in `PluginTests`.
+
+### Start from the scaffold
+
+`ultrafast plugins new <name> [-o dir] [--force]` writes a plugin folder that builds, loads and passes its own checks: `plugin.json`, a plugin class with one element, the project files and a console program
+in `checks/` ([guide](../plugins/guides/csharp-element/README.md)). The rest of this section builds the same thing by hand.
 
 ### Project layout
 
@@ -230,6 +238,8 @@ The interface, the contracts (whole arrays, NaN outside the range of validity, d
 
 Write the test before you trust the element: pick a case with a known answer.
 
+* Without a test framework, `PluginHarness` (namespace `UltrafastEngine.Plugins`) does the checks: `Load(folder)`, `Run(elementJson, energyJ, wavelengthM, durationS)`, `CheckKnownOptions(elementJson)` (misspelt
+  options) and `CheckEnergyBalance(result, rel)` (energy in = energy out + booked losses, element by element). A failed check throws `PluginCheckException`. The scaffold's `checks/Program.cs` uses it.
 * From C#, copy the pattern of `PluginTests.Plugin_RegistersElementAndInstrument_AndTheyRun` and `PluginAuthoringTests` (tests/UltrafastEngine.Tests): `PluginManager.Register(new Plugin())` (or `PluginManager.LoadFolder(folder)` to test `plugin.json` as well), run a short
   system with the element, and compare with the analytic answer (here the output energy equals the input energy times `transmission`). Also check that a misspelt option is reported
   (`Validator.CheckSystem`).
