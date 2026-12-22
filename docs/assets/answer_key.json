@@ -48,6 +48,32 @@
         "BIntegralRad": 0.9733238001738798
       },
       "expect": "a fit of pulse/energyJ (fitting plugin, docs/plugins/fitting.md) finds 6 uJ within ~5 %"
+    },
+    "single_shot_scatter.csv": {
+      "what": "scatter shape of a single-shot correlator, for scatterTable of singleShotCorrelator",
+      "truth": {
+        "shape": "two-sided exponential",
+        "oneOverELengthM": 0.0003,
+        "rangeM": [
+          -0.0015,
+          0.0015
+        ]
+      },
+      "expect": "the kernel of scatterKernel kind exponential, widthM 3e-4, cut at +- 1.5 mm"
+    },
+    "single_shot_ghosts.csv": {
+      "what": "ghosts of the pulse under test, for ghostTable.pt of singleShotCorrelator",
+      "truth": {
+        "delayS": [
+          2e-12,
+          4.5e-12
+        ],
+        "intensity": [
+          0.0001,
+          3e-06
+        ]
+      },
+      "expect": "post-pulses at +2 ps and +4.5 ps, -40 dB and -55 dB"
     }
   }
 }

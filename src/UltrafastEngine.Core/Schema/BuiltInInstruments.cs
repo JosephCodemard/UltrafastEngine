@@ -194,6 +194,8 @@ namespace UltrafastEngine.Schema
                 .Int("ghostOrders", "Ghost orders k = 1..K of faceReflections: delay k Td, intensity R^(2k)", "1")
                 .ListOf("extraGhosts", "extraGhost", "Ghosts of other surfaces (for example a window in one beam)")
                 .Obj("scatterKernel", "Scattered light that follows the signal: a fraction of it, spread over the detector by a kernel of unit area", "scatterKernel")
+                .Obj("scatterTable", "Measured scatter shape (in place of scatterKernel): inline offsets and levels, or a data file", "scatterTable")
+                .Obj("ghostTable", "Measured ghosts (in place of the face reflections and extraGhosts): a list of rows, or {pt, sampling} with arrays or data files", "ghostTable").OrList("extraGhost")
                 .Num("airScatterFraction", "", "Fraction of the signal energy scattered in the air before the detector: an even floor over all pixels of that fraction of the mean signal", "0")
                 .Num("stripeWidthM", "m", "Width of a neutral-density stripe on the detector (switches the stripe filter on)").Num("stripeCentreM", "m", "Centre of the stripe from the middle of the overlap", "0")
                 .Num("stripeTransmission", "", "Intensity transmission of the stripe", "0.01")
@@ -208,6 +210,20 @@ namespace UltrafastEngine.Schema
                 .Num("radiusXM", "m", "Radius across the overlap (flatTop: half-width, default W/2; gaussian, superGaussian: 1/e^2 radius, required)")
                 .Num("radiusYM", "m", "Radius in the height (flatTop: half-height, default H/2; gaussian, superGaussian: 1/e^2 radius, required)")
                 .Int("order", "superGaussian order", "4"));
+            add(new ComponentSpec("scatterTable", "", "A measured scatter shape: the kernel is linearly interpolated, zero outside its range and scaled to unit area.").DocAt(D + "single-shot-detection")
+                .Num("fraction", "", "Share of the signal energy scattered, in [0, 1)", required: true)
+                .Arr("offsetM", "m", "Position on the camera relative to the signal point that scatters, strictly increasing")
+                .Arr("level", "", "Shape of the kernel at each offset (not negative)")
+                .Str("file", "CSV or NPZ file in place of the arrays, relative to the run file")
+                .Free("columns", ParamType.Object, "Column names in the file: {x, y}"));
+            add(new ComponentSpec("ghostTable", "", "A measured ghost table by beam.").DocAt(D + "single-shot-detection")
+                .Obj("pt", "Ghosts of the pulse under test (post-pulses)", "ghostTableBeam")
+                .Obj("sampling", "Ghosts of the sampling pulse (pre-pulses in the trace)", "ghostTableBeam"));
+            add(new ComponentSpec("ghostTableBeam", "", "The ghosts of one beam: two arrays, or two columns of a data file.").DocAt(D + "single-shot-detection")
+                .Arr("delayS", "s", "Delay of each ghost behind its main pulse")
+                .Arr("intensity", "", "Intensity of each ghost relative to its main pulse, in [0, 1)")
+                .Str("file", "CSV or NPZ file in place of the arrays, relative to the run file")
+                .Free("columns", ParamType.Object, "Column names in the file: {delay, intensity}"));
             add(new ComponentSpec("extraGhost", "", "A ghost of one of the two beams from a surface other than the crystal faces.").DocAt(D + "single-shot-detection")
                 .Enum("beam", new[] { "pt", "sampling" }, "The beam that has the ghost: pt (pulse under test) or sampling", required: true)
                 .Num("delayS", "s", "Delay of the ghost behind its main pulse", required: true)

@@ -311,5 +311,154 @@ namespace UltrafastEngine.Tests
                 Assert.Close(want[j] / want.Max(), Arr(c, "fibre_signal_ideal")[j], 0, 1e-12, "normalised fibre " + j);
             }
         }
+
+        private static JsonObject Flat(double[] x, double[] y) => O("offsetM", x, "level", y);
+
+        private static RunResult RunIn(string folder, JsonObject pulse, JsonObject grid, JsonObject inst)
+        {
+            var o = O("format", "ultrafast-run", "pulse", pulse, "grid", grid, "instruments", A(inst));
+            return Go(Sys(), UltrafastEngine.Specs.RunSpec.FromJson(o, folder));
+        }
+
+        /// <summary>Equal indices and angles, the pixel step equal to the time step, 801 pixels.</summary>
+        private static object[] LagSetup(out JsonObject grid, out double dt)
+        {
+            grid = Grid(2048, 20e-12); dt = 20e-12 / 2048;
+            double n = 1.5, g = 40, slope = 2 * n * Math.Sin(g / 2 * Math.PI / 180) / C; int points = 801;
+            return new object[] { "samplingPulse", "fundamental", "indexPt", n, "indexSampling", n, "crossingAngleDeg", g, "beamWidthM", points * dt / slope, "points", points };
+        }
+
+        [Test(Category = "physics", Reference = "a table that samples the Gaussian kernel exp(-2 x^2 / w^2) finely gives the keyed Gaussian scatter; the signal is smooth (5 kernel widths), since the linear interpolation between the table's points is in error by about h^2 / (3 w^2) = 8e-6 for a one-pixel source", Tolerance = "1e-6 of the peak scatter")]
+        public void ScatterTable_OfAGaussian_EqualsTheGaussianKernel()
+        {
+            double p = 1e-5, w = 1e-4, f = 0.01; int n = 601;
+            var det = new double[n];
+            for (int j = 0; j < n; j++) { double x = (j - n / 2) * p; det[j] = Math.Exp(-2 * x * x / (25 * w * w)); }
+            var xs = Enumerable.Range(0, 2001).Select(i => -5 * w + i * w / 200).ToArray();
+            var ys = xs.Select(x => Math.Exp(-2 * x * x / (w * w))).ToArray();
+            var (cdf, range) = SingleShotDetection.KernelFromTable(Flat(xs, ys), null);
+            var a = SingleShotDetection.KernelScatter(det, p, cdf, f);
+            var b = SingleShotDetection.KernelScatter(det, p, SingleShotDetection.KernelCdf("gaussian", w), f);
+            double peak = b.Max();
+            for (int j = 0; j < n; j++) Assert.Close(b[j], a[j], 0, 1e-6 * peak, "pixel " + j);
+            Assert.Close(10 * w, range, 1e-12, 0, "range");
+        }
+
+        [Test(Category = "physics", Reference = "a three-point table is a triangle; on one lit pixel the scatter is the fraction times the exact average of the unit-area triangle over each pixel (integrated here segment by segment)", Tolerance = "1e-12")]
+        public void ScatterTable_TriangleOnOneLitPixel_IsThePixelAveragedTriangle()
+        {
+            double p = 1e-5, x0 = -2.3e-5, x1 = 0.7e-5, x2 = 4.1e-5, f = 0.02; int n = 31, lit = 12;
+            var det = new double[n]; det[lit] = 3;
+            var (cdf, _) = SingleShotDetection.KernelFromTable(Flat(new[] { x0, x1, x2 }, new[] { 0.0, 5, 0 }), null);
+            var sc = SingleShotDetection.KernelScatter(det, p, cdf, f);
+            double h = 2 / (x2 - x0);   // peak of the unit-area triangle
+            double Tri(double a) => a <= x0 ? 0 : a <= x1 ? 0.5 * h * (a - x0) * (a - x0) / (x1 - x0) : a < x2 ? 1 - 0.5 * h * (x2 - a) * (x2 - a) / (x2 - x1) : 1;
+            for (int j = 0; j < n; j++) Assert.Close(3 * f * (Tri((j - lit + 0.5) * p) - Tri((j - lit - 0.5) * p)), sc[j], 0, 1e-12, "pixel " + j);
+        }
+
+        [Test(Category = "physics", Reference = "a kernel that stays on the camera: the sum of the scatter is the fraction times the sum of the signal", Tolerance = "1e-12")]
+        public void ScatterTable_EnergyIsTheFraction()
+        {
+            double p = 1e-5, f = 0.03; int n = 101;
+            var det = new double[n]; for (int j = 40; j <= 60; j++) det[j] = 1 + 0.1 * (j - 40);
+            var (cdf, _) = SingleShotDetection.KernelFromTable(Flat(new[] { -2e-4, -5e-5, 1e-4, 3e-4 }, new[] { 0.0, 2, 1, 0 }), null);
+            var sc = SingleShotDetection.KernelScatter(det, p, cdf, f);
+            Assert.Close(f * det.Sum(), sc.Sum(), 1e-12, 0, "energy");
+        }
+
+        private static JsonObject Row(string beam, double delayS, double intensity) => O("beam", beam, "delayS", delayS, "intensity", intensity);
+
+        [Test(Category = "physics", Reference = "a table with the delays k Td and intensities R^(2k) of ghostOrders K is the keyed ghost series", Tolerance = "1e-12")]
+        public void GhostTable_EqualsTheKeyedGhosts()
+        {
+            var pu = Gauss(Lam, 100e-15, 1e-6);
+            var kv = LagSetup(out var grid, out double dt);
+            double td = 100 * dt, rT = 0.3, rS = 0.2;
+            var keyed = Ss(kv.Concat(new object[] { "faceReflections", true, "ghostDelayPtS", td, "ghostDelaySamplingS", td, "faceReflectancePt", rT, "faceReflectanceSampling", rS, "ghostOrders", 2 }).ToArray());
+            var table = Ss(kv);
+            table.Set("ghostTable", A(Row("pt", td, rT * rT), Row("pt", 2 * td, Math.Pow(rT, 4)), Row("sampling", td, rS * rS), Row("sampling", 2 * td, Math.Pow(rS, 4))));
+            var a = Arr(Inst(Run(pu, grid, keyed)), "signal_raw"); var o = Inst(Run(pu, grid, table)); var b = Arr(o, "signal_raw");
+            double peak = a.Max();
+            for (int k = 0; k < a.Length; k++) Assert.Close(a[k], b[k], 0, 1e-12 * peak, "pixel " + k);
+            Assert.Equal(4, o.Values["ghostTableDelayS"].AsDoubleArray().Length, "rows reported");
+        }
+
+        [Test(Category = "physics", Reference = "each row of a ghost table is a post-pulse (pt) at +delay or a pre-pulse (sampling) at -delay of its relative intensity", Tolerance = "1e-6 relative")]
+        public void GhostTable_ArbitraryRows_AppearAtTheirDelaysAndHeights()
+        {
+            var pu = Gauss(Lam, 100e-15, 1e-6);
+            var kv = LagSetup(out var grid, out double dt);
+            var s = Ss(kv); s.Set("ghostTable", A(Row("pt", 130 * dt, 2e-3), Row("pt", 310 * dt, 5e-5), Row("sampling", 220 * dt, 7e-4)));
+            var y = Arr(Inst(Run(pu, grid, s)), "signal_ideal"); int mid = y.Length / 2;
+            Assert.Close(2e-3, y[mid + 130] / y[mid], 1e-6, 0, "first PT ghost");
+            Assert.Close(5e-5, y[mid + 310] / y[mid], 1e-6, 0, "second PT ghost");
+            Assert.Close(7e-4, y[mid - 220] / y[mid], 1e-6, 0, "sampling ghost");
+        }
+
+        [Test(Category = "physics", Reference = "refusals of measured detection data: each names the key and the fix", Tolerance = "exact")]
+        public void MeasuredDetectionData_Refusals()
+        {
+            var pu = Gauss(Lam, 100e-15, 1e-6);
+            var kv = LagSetup(out var grid, out _);
+            void Refused(string expect, params object[] keys)
+            {
+                var s = Ss(kv);
+                for (int i = 0; i < keys.Length; i += 2) s.Set((string)keys[i], keys[i + 1] is bool b ? (JsonValue)b : keys[i + 1] is int n ? (JsonValue)n : (JsonValue)keys[i + 1]);
+                var r = Run(pu, grid, s);
+                Assert.True(!r.Instruments.Any(i => i.Name == "ss") && r.Warnings.Any(w => w.Contains("failed") && w.Contains(expect)), "refused with \"" + expect + "\": " + string.Join("; ", r.Warnings));
+            }
+            JsonObject T(double[] x, double[] y, double f = 0.01) => O("offsetM", x, "level", y, "fraction", f);
+            var ok = new[] { 0.0, 1e-4 }; var one = new[] { 1.0, 1 };
+            Refused("at least 2 points", "scatterTable", T(new[] { 0.0 }, new[] { 1.0 }));
+            Refused("strictly increasing", "scatterTable", T(new[] { 0.0, 0 }, one));
+            Refused("strictly increasing", "scatterTable", T(new[] { 0.0, double.NaN }, one));
+            Refused("not negative", "scatterTable", T(ok, new[] { 1.0, -1 }));
+            Refused("all levels are zero", "scatterTable", T(ok, new[] { 0.0, 0 }));
+            Refused("fraction is required", "scatterTable", Flat(ok, one));
+            Refused("fraction is required", "scatterTable", T(ok, one, 1.0));
+            Refused("give one of them", "scatterTable", T(ok, one), "scatterKernel", O("fraction", 0.01, "kind", "gaussian", "widthM", 1e-4));
+            Refused("ghostTable replaces faceReflections, ghostOrders", "ghostTable", A(Row("pt", 1e-12, 1e-4)), "faceReflections", true, "ghostOrders", 2);
+            Refused("delayS must be positive", "ghostTable", A(Row("pt", 0, 1e-4)));
+            Refused("intensity", "ghostTable", A(Row("pt", 1e-12, 1)));
+            Refused("beam is", "ghostTable", A(Row("window", 1e-12, 1e-4)));
+            Refused("grid.windowS", "ghostTable", A(Row("pt", 11e-12, 1e-4)));
+            Refused("is empty", "ghostTable", A());
+            Refused("its columns: delay_ps, intensity", "ghostTable", O("pt", O("file", Asset("single_shot_ghosts.csv"), "columns", O("delay", "delay_s"))));
+            // a kernel narrower than a pixel is accepted with a note
+            var narrow = Ss(kv); narrow.Set("scatterTable", T(new[] { -1e-9, 1e-9 }, one));
+            Assert.True(Inst(Run(pu, grid, narrow)).Notes.Any(n => n.Contains("narrower than one pixel")), "note for a narrow kernel");
+        }
+
+        private static string Asset(string name) => System.IO.Path.Combine(SchemaTests.RepoRoot(), "docs", "assets", name);
+
+        [Test(Category = "physics", Reference = "the same table from a file (units in the column names, path relative to the run file) and inline gives the same trace; the synthetic files in docs/assets are a two-sided exponential of 1/e length 0.3 mm and post-pulses at 2 and 4.5 ps of intensity 1e-4 and 3e-6", Tolerance = "exact (file vs inline); 1e-4 (answer)")]
+        public void MeasuredDetectionData_FileEqualsInline_AndMatchesItsAnswer()
+        {
+            var pu = Gauss(Lam, 100e-15, 1e-6);
+            var kv = LagSetup(out var grid, out _);
+            // twice the pixels over twice the width: the camera then reaches +-7.8 ps, past both ghosts
+            kv[System.Array.IndexOf(kv, "beamWidthM") + 1] = 2.0 * (double)kv[System.Array.IndexOf(kv, "beamWidthM") + 1] * 1601 / 1602;
+            kv[System.Array.IndexOf(kv, "points") + 1] = 1601;
+            var assets = System.IO.Path.GetDirectoryName(Asset("x"));
+            var file = Ss(kv);
+            file.Set("scatterTable", O("file", "single_shot_scatter.csv", "columns", O("x", "offset_mm", "y", "level"), "fraction", 0.01));
+            file.Set("ghostTable", O("pt", O("file", "single_shot_ghosts.csv")));
+            var lines = System.IO.File.ReadAllLines(Asset("single_shot_scatter.csv")).Where(l => !l.StartsWith("#")).Skip(1).Select(l => l.Split(',')).ToArray();
+            double Num(string t) => double.Parse(t, System.Globalization.CultureInfo.InvariantCulture);
+            var inline = Ss(kv);
+            inline.Set("scatterTable", O("offsetM", lines.Select(l => Num(l[0]) * 1e-3).ToArray(), "level", lines.Select(l => Num(l[1])).ToArray(), "fraction", 0.01));
+            inline.Set("ghostTable", O("pt", O("delayS", new[] { 2 * 1e-12, 4.5 * 1e-12 }, "intensity", new[] { 1e-4, 3e-6 })));
+            var a = Inst(RunIn(assets, pu, grid, file)); var b = Inst(Run(pu, grid, inline));
+            var ya = Arr(a, "signal"); var yb = Arr(b, "signal");
+            for (int k = 0; k < ya.Length; k++) Assert.Close(yb[k], ya[k], 0, 0, "pixel " + k);
+            var x = lines.Select(l => Num(l[0]) * 1e-3).ToArray();
+            for (int i = 0; i < x.Length; i += 6) Assert.Close(Math.Exp(-Math.Abs(x[i]) / 3e-4), Num(lines[i][1]), 1e-4, 0, "exponential at " + x[i]);
+            var ideal = Arr(a, "signal_ideal"); var tau = Arr(a, "delay_s"); int mid = ideal.Length / 2;
+            foreach (var (delay, intensity) in new[] { (2e-12, 1e-4), (4.5e-12, 3e-6) })
+            {
+                int j = Enumerable.Range(0, tau.Length).OrderBy(k => Math.Abs(tau[k] - delay)).First();
+                Assert.Close(intensity, ideal[j] / ideal[mid], 1e-2, 0, "post-pulse at " + delay + " (nearest pixel)");
+            }
+        }
     }
 }

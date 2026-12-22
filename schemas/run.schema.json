@@ -4958,6 +4958,162 @@
       },
       "additionalProperties": false
     },
+    "obj.scatterTable": {
+      "type": "object",
+      "description": "A measured scatter shape: the kernel is linearly interpolated, zero outside its range and scaled to unit area. (docs/reference/instruments.md#single-shot-detection)",
+      "properties": {
+        "fraction": {
+          "type": "number",
+          "description": "Share of the signal energy scattered, in [0, 1)"
+        },
+        "offsetM": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            }
+          ],
+          "description": "Position on the camera relative to the signal point that scatters, strictly increasing [m]"
+        },
+        "level": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            }
+          ],
+          "description": "Shape of the kernel at each offset (not negative)"
+        },
+        "file": {
+          "type": "string",
+          "description": "CSV or NPZ file in place of the arrays, relative to the run file"
+        },
+        "columns": {
+          "type": "object",
+          "description": "Column names in the file: {x, y}"
+        },
+        "comment": {
+          "description": "Free text."
+        },
+        "description": {
+          "description": "Free text."
+        },
+        "notes": {
+          "description": "Free text."
+        }
+      },
+      "required": ["fraction"],
+      "patternProperties": {
+        "^_": {}
+      },
+      "additionalProperties": false
+    },
+    "obj.ghostTable": {
+      "type": "object",
+      "description": "A measured ghost table by beam. (docs/reference/instruments.md#single-shot-detection)",
+      "properties": {
+        "pt": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/obj.ghostTableBeam"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "description": "Ghosts of the pulse under test (post-pulses)"
+        },
+        "sampling": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/obj.ghostTableBeam"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "description": "Ghosts of the sampling pulse (pre-pulses in the trace)"
+        },
+        "comment": {
+          "description": "Free text."
+        },
+        "description": {
+          "description": "Free text."
+        },
+        "notes": {
+          "description": "Free text."
+        }
+      },
+      "patternProperties": {
+        "^_": {}
+      },
+      "additionalProperties": false
+    },
+    "obj.ghostTableBeam": {
+      "type": "object",
+      "description": "The ghosts of one beam: two arrays, or two columns of a data file. (docs/reference/instruments.md#single-shot-detection)",
+      "properties": {
+        "delayS": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            }
+          ],
+          "description": "Delay of each ghost behind its main pulse [s]"
+        },
+        "intensity": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            }
+          ],
+          "description": "Intensity of each ghost relative to its main pulse, in [0, 1)"
+        },
+        "file": {
+          "type": "string",
+          "description": "CSV or NPZ file in place of the arrays, relative to the run file"
+        },
+        "columns": {
+          "type": "object",
+          "description": "Column names in the file: {delay, intensity}"
+        },
+        "comment": {
+          "description": "Free text."
+        },
+        "description": {
+          "description": "Free text."
+        },
+        "notes": {
+          "description": "Free text."
+        }
+      },
+      "patternProperties": {
+        "^_": {}
+      },
+      "additionalProperties": false
+    },
     "instrument.singleShotCorrelator": {
       "type": "object",
       "description": "Single-shot time-to-space cross-correlator: two beams cross in a nonlinear crystal and the signal across the overlap is a delay trace (window and resolution from the geometry). (docs/reference/instruments.md#singleshotcorrelator)",
@@ -5145,6 +5301,31 @@
             }
           ],
           "description": "Scattered light that follows the signal: a fraction of it, spread over the detector by a kernel of unit area"
+        },
+        "scatterTable": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/obj.scatterTable"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "description": "Measured scatter shape (in place of scatterKernel): inline offsets and levels, or a data file"
+        },
+        "ghostTable": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/obj.ghostTable"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/obj.extraGhost"
+              }
+            }
+          ],
+          "description": "Measured ghosts (in place of the face reflections and extraGhosts): a list of rows, or {pt, sampling} with arrays or data files"
         },
         "airScatterFraction": {
           "type": "number",

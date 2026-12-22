@@ -251,7 +251,15 @@ namespace UltrafastEngine.Schema
                         {
                             string dn = "obj." + p.ObjectRef;
                             if (!defs.Has(dn)) { defs.Set(dn, new JsonObject()); defs.Set(dn, Component(sub, defs, new string[0], "_", "")); ((JsonObject)defs[dn]).AsObject().GetObject("properties")?.Remove("_"); }
-                            o.Set("anyOf", new JsonArray(new JsonValue[] { new JsonObject().Set("$ref", "#/definitions/" + dn), new JsonObject().Set("type", "string") }));
+                            var alts = new List<JsonValue> { new JsonObject().Set("$ref", "#/definitions/" + dn), new JsonObject().Set("type", "string") };
+                            var row = p.ListRef != null ? Validator.Resolve(p.ListRef) : null;
+                            if (row != null)
+                            {
+                                string rn = "obj." + p.ListRef;
+                                if (!defs.Has(rn)) { defs.Set(rn, new JsonObject()); defs.Set(rn, Component(row, defs, new string[0], "_", "")); ((JsonObject)defs[rn]).AsObject().GetObject("properties")?.Remove("_"); }
+                                alts[1] = new JsonObject().Set("type", "array").Set("items", new JsonObject().Set("$ref", "#/definitions/" + rn));
+                            }
+                            o.Set("anyOf", new JsonArray(alts));
                             break;
                         }
                     }

@@ -24,12 +24,16 @@
 //   SingleShotDetection.GhostSeries(field, dt, ghosts)            field + sum of amplitude * field(t - delayS)
 //   SingleShotDetection.KernelScatter(values, pixelM, cdf, fraction)   fraction * (values conv K), cdf the integral of K
 //   SingleShotDetection.KernelCdf(kind, widthM)                   the integral of a unit-area kernel
+//   SingleShotDetection.KernelFromTable(spec, baseDirectory)      the integral of a measured kernel (piecewise linear, unit area)
+//   SingleShotDetection.GhostsFromTable(value, baseDirectory)     the rows (beam, delay, intensity) of a measured ghost table
 //   SingleShotDetection.FibreAverages(values, pixelM, centreM, count, pitchM, coreM)        mean over each fibre core
 //   SingleShotDetection.FibreResponse(values, efficiency, crossTalk)   coupling efficiency, then cross-talk
 //   SingleShotDetection.FresnelReflectance(n)
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Numerics;
+using UltrafastEngine.Serialization;
 
 namespace UltrafastEngine.Instruments
 {
@@ -94,6 +98,108 @@ namespace UltrafastEngine.Instruments
                 r[k] = fraction * sum;
             }
             return r;
+        }
+
+        /// <summary>A measured kernel (key "scatterTable"): offsets on the camera and levels, inline or two columns of a data file, linearly
+        /// interpolated, zero outside its range and scaled to unit area by the trapezoid rule over its own points. Returns the integral of the
+        /// kernel from minus infinity (exact for the piecewise-linear shape) and its width.</summary>
+        public static (Func<double, double> Cdf, double RangeM) KernelFromTable(JsonObject table, string baseDirectory)
+        {
+            const string where = "singleShotCorrelator: scatterTable";
+            var (x, y) = TablePair(table, baseDirectory, where, "offsetM", "offset", "x", "level", "level", "y");
+            if (x.Length < 2) throw new InvalidOperationException(where + " needs at least 2 points.");
+            for (int i = 0; i < x.Length; i++)
+            {
+                if (!Finite(x[i]) || (i > 0 && !(x[i] > x[i - 1]))) throw new InvalidOperationException(where + ": the offsets must be finite and strictly increasing (point " + (i + 1) + ").");
+                if (!Finite(y[i]) || y[i] < 0) throw new InvalidOperationException(where + ": the levels must be finite and not negative (point " + (i + 1) + ").");
+            }
+            int n = x.Length; var cum = new double[n];
+            for (int i = 1; i < n; i++) cum[i] = cum[i - 1] + 0.5 * (y[i] + y[i - 1]) * (x[i] - x[i - 1]);
+            double area = cum[n - 1];
+            if (!(area > 0)) throw new InvalidOperationException(where + ": all levels are zero.");
+            Func<double, double> cdf = v =>
+            {
+                if (v <= x[0]) return 0; if (v >= x[n - 1]) return 1;
+                int lo = 0, hi = n - 1;
+                while (hi - lo > 1) { int mid = (lo + hi) / 2; if (x[mid] <= v) lo = mid; else hi = mid; }
+                double h = v - x[lo], slope = (y[hi] - y[lo]) / (x[hi] - x[lo]);
+                return (cum[lo] + h * (y[lo] + 0.5 * slope * h)) / area;
+            };
+            return (cdf, x[n - 1] - x[0]);
+        }
+
+        /// <summary>A measured ghost table (key "ghostTable"): an array of {beam, delayS, intensity}, or {"pt": {...}, "sampling": {...}}
+        /// each with arrays delayS and intensity, or a data file and its columns.</summary>
+        public static List<(string Beam, double DelayS, double Intensity)> GhostsFromTable(JsonValue table, string baseDirectory)
+        {
+            const string where = "singleShotCorrelator: ghostTable";
+            var rows = new List<(string, double, double)>();
+            void Add(string beam, double delay, double intensity, string at)
+            {
+                if (beam != "pt" && beam != "sampling") throw new InvalidOperationException(at + ": beam is \"pt\" or \"sampling\".");
+                if (!(delay > 0) || !Finite(delay)) throw new InvalidOperationException(at + ": delayS must be positive and finite (the ghost follows its main pulse).");
+                if (!(intensity >= 0 && intensity < 1)) throw new InvalidOperationException(at + ": intensity (relative to the main pulse) must be in [0, 1).");
+                rows.Add((beam, delay, intensity));
+            }
+            if (table.Kind == JsonKind.Array)
+            {
+                var a = table.AsArray();
+                for (int k = 0; k < a.Count; k++)
+                {
+                    var r = a[k].AsObject();
+                    Add(r.GetString("beam", null), r.GetDouble("delayS", double.NaN), r.GetDouble("intensity", double.NaN), where + "[" + k + "]");
+                }
+            }
+            else
+            {
+                var o = table.AsObject();
+                foreach (var key in o.Keys)
+                    if (key != "pt" && key != "sampling") throw new InvalidOperationException(where + " is an array of rows, or {\"pt\": ..., \"sampling\": ...}; it has no key \"" + key + "\" (a data file holds one beam: give it under \"pt\" or \"sampling\", since text columns are not read).");
+                foreach (var beam in new[] { "pt", "sampling" })
+                {
+                    var t = o.GetObject(beam);
+                    if (t == null) continue;
+                    var (d, i) = TablePair(t, baseDirectory, where + "." + beam, "delayS", "delay", "delay", "intensity", "intensity", "intensity");
+                    for (int k = 0; k < d.Length; k++) Add(beam, d[k], i[k], where + "." + beam + " row " + (k + 1));
+                }
+            }
+            if (rows.Count == 0) throw new InvalidOperationException(where + " is empty.");
+            return rows;
+        }
+
+        private static bool Finite(double v) => !double.IsNaN(v) && !double.IsInfinity(v);
+
+        /// <summary>Two columns of equal length: inline arrays, or a CSV / NPZ file (relative to the run file) with "columns" naming them.
+        /// File units come from the column-name suffix, as in measured data.</summary>
+        private static (double[], double[]) TablePair(JsonObject t, string baseDirectory, string where,
+            string inlineA, string roleA, string stemA, string inlineB, string roleB, string stemB)
+        {
+            string file = t.GetString("file", null);
+            double[] a, b;
+            if (file == null)
+            {
+                a = t.GetDoubleArray(inlineA); b = t.GetDoubleArray(inlineB);
+                if (a == null || b == null) throw new InvalidOperationException(where + " needs " + inlineA + " and " + inlineB + " (arrays), or a \"file\".");
+            }
+            else
+            {
+                if (t.Has(inlineA) || t.Has(inlineB)) throw new InvalidOperationException(where + ": give \"file\" or the arrays " + inlineA + " / " + inlineB + ", not both.");
+                string path = baseDirectory != null && !System.IO.Path.IsPathRooted(file) ? System.IO.Path.Combine(baseDirectory, file) : file;
+                var data = Measured.MeasuredData.Load(path);
+                var cols = t.GetObject("columns");
+                (double[], string) Column(string role, string stem)
+                {
+                    string name = cols?.GetString(role, null);
+                    if (name == null) name = data.Find(role, stem);
+                    if (name == null || !data.Columns.ContainsKey(name))
+                        throw new InvalidOperationException(where + ": " + (name == null ? "no " + role + " column" : "no column \"" + name + "\"") + " in " + file + " (its columns: " + string.Join(", ", data.Order) + "); name it in \"columns\": {\"" + role + "\": ...}.");
+                    double unit = Measured.MeasuredData.Unit(name.Contains("_") ? name : "");
+                    return (data.Columns[name].Select(v => v * unit).ToArray(), name);
+                }
+                a = Column(roleA, stemA).Item1; b = Column(roleB, stemB).Item1;
+            }
+            if (a.Length != b.Length) throw new InvalidOperationException(where + ": " + inlineA + " and " + inlineB + " differ in length.");
+            return (a, b);
         }
 
         /// <summary>erf to about 1e-15: the power series below |x| = 2.5, the continued fraction of erfc above.</summary>

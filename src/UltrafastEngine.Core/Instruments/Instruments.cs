@@ -25,6 +25,8 @@ namespace UltrafastEngine.Instruments
         public RunResult Run { get; set; }
         public JsonObject Spec { get; set; }
         public ModelRegistry Registry { get; set; }
+        /// <summary>Folder of the run file: instrument data files are read relative to it (null: the working directory).</summary>
+        public string BaseDirectory { get; set; }
     }
 
     /// <summary>An instrument's readings: scalar values and arrays (exported to summary.json, result.npz and CSV).</summary>

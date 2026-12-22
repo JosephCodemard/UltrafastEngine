@@ -25,7 +25,7 @@
 // Detection effects of both models (WP S2, SingleShotDetection.cs): "faceReflections" (ghost pre- and post-pulses of delay 2 n_g L /
 // (c cos a) and intensity R^2; "ghostOrders" for higher orders, "extraGhosts" for other surfaces), "stripeWidthM" (a neutral-density
 // stripe on the camera), "airScatterFraction" (an even floor of that fraction of the signal energy), "scatterKernel" (scattered light that
-// follows the signal) and "fibreCount" (a fibre array in place of the camera: fibre_* outputs; "fibreCouplingEfficiency", "fibreCrossTalk").
+// follows the signal; a measured shape: "scatterTable"), a measured "ghostTable" in place of the computed ghosts, and "fibreCount" (a fibre array in place of the camera: fibre_* outputs; "fibreCouplingEfficiency", "fibreCrossTalk").
 //
 // Main classes and signatures:
 //   SingleShotGeometry.Solve(nT, nS, ngT, ngS, omegaT, omegaS, crossingInsideRad)   (a, b, slope, resolution per length)
@@ -202,6 +202,20 @@ namespace UltrafastEngine.Instruments
             double ghostAmpT = 0, ghostAmpS = 0, ghostDelayT = 0, ghostDelayS = 0;
             int ghostOrders = s.GetInt("ghostOrders", 1);
             if (ghostOrders < 1) throw new InvalidOperationException("singleShotCorrelator: ghostOrders must be 1 or more.");
+            // a measured ghost table replaces the computed face ghosts and the extra ghosts
+            List<(string Beam, double DelayS, double Intensity)> table = null;
+            if (s.Has("ghostTable"))
+            {
+                var clash = new[] { "faceReflections", "faceReflectancePt", "faceReflectanceSampling", "ghostDelayPtS", "ghostDelaySamplingS", "ghostOrders", "extraGhosts" }.Where(s.Has).ToArray();
+                if (clash.Length > 0) throw new InvalidOperationException("singleShotCorrelator: ghostTable replaces " + string.Join(", ", clash) + ": remove " + (clash.Length > 1 ? "them" : "it") + " or the table.");
+                table = SingleShotDetection.GhostsFromTable(s["ghostTable"], ctx.BaseDirectory);
+                foreach (var row in table)
+                {
+                    if (row.DelayS > 0.5 * n * dt) throw new InvalidOperationException("singleShotCorrelator: the ghostTable delay " + row.DelayS.ToString("G4", CultureInfo.InvariantCulture)
+                        + " s lies beyond half the time window: set grid.windowS to at least " + (2 * row.DelayS).ToString("G4", CultureInfo.InvariantCulture) + " s.");
+                    (row.Beam == "pt" ? ghostsT : ghostsS).Add((row.DelayS, Math.Sqrt(row.Intensity)));
+                }
+            }
             if (ghosts)
             {
                 ghostAmpT = s.GetDouble("faceReflectancePt", SingleShotDetection.FresnelReflectance(nT));
@@ -387,7 +401,20 @@ namespace UltrafastEngine.Instruments
             double scatterLevel = scatterF * det.Sum() / points;
             var seen = new double[points];
             // scattered light that follows the signal
-            double[] kernelScatter = null; var sk = s.GetObject("scatterKernel");
+            double[] kernelScatter = null; var sk = s.GetObject("scatterKernel"); var st0 = s.GetObject("scatterTable");
+            if (sk != null && st0 != null) throw new InvalidOperationException("singleShotCorrelator: scatterKernel and scatterTable describe the same effect: give one of them.");
+            if (st0 != null)
+            {
+                double fk = st0.GetDouble("fraction", double.NaN);
+                if (!(fk >= 0 && fk < 1)) throw new InvalidOperationException("singleShotCorrelator: scatterTable.fraction is required, in [0, 1).");
+                var (cdf, range) = SingleShotDetection.KernelFromTable(st0, ctx.BaseDirectory);
+                if (range < pixel) o.Notes.Add("the scatterTable kernel is narrower than one pixel: it acts as a delta");
+                if (fk > 0)
+                {
+                    kernelScatter = SingleShotDetection.KernelScatter(det, pixel, cdf, fk);
+                    Tools.Put(o, "scatterKernelOnCamera", kernelScatter.Sum() / (fk * det.Sum()));
+                }
+            }
             if (sk != null)
             {
                 double fk = sk.GetDouble("fraction", double.NaN), width = sk.GetDouble("widthM", double.NaN);
@@ -421,6 +448,12 @@ namespace UltrafastEngine.Instruments
                 Tools.Put(o, "faceReflectancePt", ghostAmpT); Tools.Put(o, "faceReflectanceSampling", ghostAmpS);
                 Tools.Put(o, "ghostDelayPtS", ghostDelayT); Tools.Put(o, "ghostDelaySamplingS", ghostDelayS);
                 Tools.Put(o, "ghostIntensityPt", ghostAmpT * ghostAmpT); Tools.Put(o, "ghostIntensitySampling", ghostAmpS * ghostAmpS);
+            }
+            if (table != null)
+            {
+                o.Values.Set("ghostTableDelayS", JsonValue.FromArray(table.Select(r => r.DelayS)));
+                o.Values.Set("ghostTableIntensity", JsonValue.FromArray(table.Select(r => r.Intensity)));
+                o.Values.Set("ghostTableBeam", JsonValue.FromArray(table.Select(r => r.Beam)));
             }
             if (scatterF > 0) Tools.Put(o, "scatterFloorRelative", scatterLevel / smax);
             if (stripeT != null) Tools.Put(o, "stripeTransmissionMin", stripeT.Min());

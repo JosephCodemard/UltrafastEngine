@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1695 tests** in 189 classes. **1350** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **46** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1702 tests** in 189 classes. **1357** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **46** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -170,7 +170,7 @@ Every C# test of the engine: **1695 tests** in 189 classes. **1350** of them che
 | [High harmonics (SFA)](#sfatests) | `SfaTests` | 13 | 13 |
 | [Overrides: signals (named functions of time in expressions and model functions)](#signaltests) | `SignalTests` | 10 | 10 |
 | [Single-shot time-to-space cross-correlator (window, resolution, position to delay)](#singleshotcorrelatortests) | `SingleShotCorrelatorTests` | 8 | 8 |
-| [Single-shot correlator: face reflections, stripe filter, air scatter, fibre array](#singleshotdetectiontests) | `SingleShotDetectionTests` | 13 | 13 |
+| [Single-shot correlator: face reflections, stripe filter, air scatter, fibre array](#singleshotdetectiontests) | `SingleShotDetectionTests` | 20 | 20 |
 | [Single-shot time-to-space cross-correlator: crossed beams propagated through the crystal](#singleshotpropagationtests) | `SingleShotPropagationTests` | 12 | 12 |
 | [Small fixes: carrier-resolved warnings and aperture decentre](#smallfixestests) | `SmallFixesTests` | 2 | 2 |
 | [Small-scale self-focusing](#smallscaletests) | `SmallScaleTests` | 4 | 3 |
@@ -2825,9 +2825,16 @@ Single-shot correlator: face reflections, stripe filter, air scatter, fibre arra
 | `FibreKeys_ActOnTheFibreOutputs` | in the instrument fibre_signal_raw is the camera value integrated over the core, then coupling efficiency and cross-talk; the defaults (1 and 0) change nothing | 1e-12 |
 | `FibreResponse_CrossTalkAndEfficiency` | cross-talk chi: a fibre keeps 1 - 2 chi and sends chi to each neighbour; with coupling efficiency eta, one lit fibre j gives chi eta_j in its neighbours, and the sum of the outputs is the sum of eta x input less chi times the two end values | 1e-12 |
 | `GhostOrders_SitAtKTdWithIntensityRToThe2K` | ghost order k of two faces: k double reflections, delay k Td and amplitude R^k, so intensity R^(2k); PT ghosts are post-pulses at +k Td of the correlation, sampling ghosts pre-pulses at -k Td (thin crystal, ghosts well separated) | 1e-6 relative |
+| `GhostTable_ArbitraryRows_AppearAtTheirDelaysAndHeights` | each row of a ghost table is a post-pulse (pt) at +delay or a pre-pulse (sampling) at -delay of its relative intensity | 1e-6 relative |
+| `GhostTable_EqualsTheKeyedGhosts` | a table with the delays k Td and intensities R^(2k) of ghostOrders K is the keyed ghost series | 1e-12 |
+| `MeasuredDetectionData_FileEqualsInline_AndMatchesItsAnswer` | the same table from a file (units in the column names, path relative to the run file) and inline gives the same trace; the synthetic files in docs/assets are a two-sided exponential of 1/e length 0.3 mm and post-pulses at 2 and 4.5 ps of intensity 1e-4 and 3e-6 | exact (file vs inline); 1e-4 (answer) |
+| `MeasuredDetectionData_Refusals` | refusals of measured detection data: each names the key and the fix | exact |
 | `ScatterKernel_GaussianOnAGaussian_AddsTheWidthsInQuadrature` | a Gaussian signal exp(-2 x^2 / ws^2) scattered by a Gaussian kernel of 1/e^2 half-width wk is a Gaussian of half-width sqrt(ws^2 + wk^2) and f times its area | 1e-4 |
 | `ScatterKernel_InTheInstrument_AddsToTheReportedTraceOnly` | in the instrument the scatter is added to the reported trace and not to the ideal one; a zero fraction changes nothing | 1e-12 |
 | `ScatterKernel_OfOneLitPixel_IsThePixelAveragedKernel` | one lit pixel: the scatter is the fraction times the average of the unit-area kernel over each pixel (Gaussian exp(-2 x^2 / w^2), Lorentzian with half width w, two-sided exponential with 1/e length w), integrated numerically in the test | 1e-9 |
+| `ScatterTable_EnergyIsTheFraction` | a kernel that stays on the camera: the sum of the scatter is the fraction times the sum of the signal | 1e-12 |
+| `ScatterTable_OfAGaussian_EqualsTheGaussianKernel` | a table that samples the Gaussian kernel exp(-2 x^2 / w^2) finely gives the keyed Gaussian scatter; the signal is smooth (5 kernel widths), since the linear interpolation between the table's points is in error by about h^2 / (3 w^2) = 8e-6 for a one-pixel source | 1e-6 of the peak scatter |
+| `ScatterTable_TriangleOnOneLitPixel_IsThePixelAveragedTriangle` | a three-point table is a triangle; on one lit pixel the scatter is the fraction times the exact average of the unit-area triangle over each pixel (integrated here segment by segment) | 1e-12 |
 | `StripeFilter_MultipliesTheCoveredPixelFractionAndCorrectionRestoresTheTrace` | a neutral-density stripe of transmission T over [c - w/2, c + w/2] multiplies each pixel by 1 - (1 - T) x (covered fraction of the pixel); the correction divides it out again | 1e-12 |
 
 ## SingleShotPropagationTests

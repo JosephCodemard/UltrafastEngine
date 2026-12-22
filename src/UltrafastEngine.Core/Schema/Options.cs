@@ -33,6 +33,8 @@ namespace UltrafastEngine.Schema
         public string[] Enum;
         /// <summary>For enum parameters: true / false are accepted too (legacy boolean form; documented in the description).</summary>
         public bool AllowBool;
+        /// <summary>An object parameter that may also be a list of objects of this spec.</summary>
+        public string ListRef;
         /// <summary>For Number / NumberOrArray parameters: an object is accepted too -- a fit parameter
         /// <c>{"value": ..., "fit": true, "min": ..., "max": ..., "prior": ...}</c> (fitting plugin); its spec is
         /// <see cref="ObjectRef"/> when registered.</summary>
@@ -138,6 +140,8 @@ namespace UltrafastEngine.Schema
         }
         /// <summary>The last parameter (an enum) also accepts true / false.</summary>
         public ComponentSpec OrBool() { Params[Params.Count - 1].AllowBool = true; return this; }
+        /// <summary>The last parameter (an object with a spec) also accepts a list of <paramref name="itemRef"/> objects.</summary>
+        public ComponentSpec OrList(string itemRef) { Params[Params.Count - 1].ListRef = itemRef; return this; }
         /// <summary>The last parameter may also be a fit-parameter object (<paramref name="objectRef"/>, default "fitting:value").</summary>
         public ComponentSpec Fittable(string objectRef = "fitting:value") { var p = Params[Params.Count - 1]; p.Fittable = true; p.ObjectRef = objectRef; return this; }
         /// <summary>Mark the last added parameter as deprecated in favour of <paramref name="replacement"/>.</summary>

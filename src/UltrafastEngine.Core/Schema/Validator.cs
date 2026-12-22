@@ -126,9 +126,9 @@ namespace UltrafastEngine.Schema
                     var sub = Resolve(p.ObjectRef);
                     if (sub != null) CheckObject(kv.Value.AsObject(), sub, where + "." + kv.Key, warnings);
                 }
-                else if (p.Type == ParamType.Array && p.ObjectRef != null && kv.Value.Kind == JsonKind.Array)
+                else if ((p.Type == ParamType.Array && p.ObjectRef != null || p.ListRef != null) && kv.Value.Kind == JsonKind.Array)
                 {
-                    var sub = Resolve(p.ObjectRef);
+                    var sub = Resolve(p.ListRef ?? p.ObjectRef);
                     int k = 0;
                     if (sub != null) foreach (var item in kv.Value.AsArray()) { if (item.Kind == JsonKind.Object) CheckObject(item.AsObject(), sub, where + "." + kv.Key + "[" + k + "]", warnings); k++; }
                 }
@@ -166,7 +166,7 @@ namespace UltrafastEngine.Schema
                     if (v.Kind != JsonKind.String) return p.Enum != null ? "one of " + string.Join(", ", p.Enum.Select(x => "\"" + x + "\"")) + (p.AllowBool ? " (or true / false)" : "") : "a string";
                     if (p.Enum != null && !p.Enum.Contains(v.AsString(), StringComparer.OrdinalIgnoreCase)) return "one of " + string.Join(", ", p.Enum.Select(x => "\"" + x + "\""));
                     return null;
-                case ParamType.Object: return v.Kind == JsonKind.Object || (p.ObjectRef != null && !p.IsMap && v.Kind == JsonKind.String) ? null : "an object";
+                case ParamType.Object: return v.Kind == JsonKind.Object || (p.ListRef != null && v.Kind == JsonKind.Array) || (p.ObjectRef != null && !p.IsMap && v.Kind == JsonKind.String) ? null : "an object";
                 case ParamType.Array: return v.Kind == JsonKind.Array ? null : "an array";
                 case ParamType.NumberOrArray: return v.Kind == JsonKind.Number || v.Kind == JsonKind.Array ? null : "a number or an array of numbers";
                 default: return null;

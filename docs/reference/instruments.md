@@ -375,6 +375,51 @@ The engine assumes no device values: give the values of your device.
 | `fibreCount`, `fibrePitchM`, `fibreCoreM`, `fibreCentreM` (0) | A linear array of fibres replaces the camera: fibre j is centred at `fibreCentreM` + (j − (count − 1) / 2) × pitch and takes the signal over its core diameter, the mean of the pixel values weighted by their overlap with the core. The delay resolution of a fibre is core × slope (`fibreCoreDelayS`), its sampling step pitch × slope (`fibrePitchDelayS`). Outputs: `fibre_x_m`, `fibre_delay_s`, `fibre_signal` (with the floor, normalised to the strongest fibre), `fibre_signal_ideal`. The camera outputs stay. Cores that overlap give a note. |
 | `fibreCouplingEfficiency` (1), `fibreCrossTalk` (0) | Efficiency of each fibre (a number, or one value per fibre), then nearest-neighbour cross-talk χ (below 0.5): a fibre keeps 1 − 2χ of its light and sends χ to each neighbour; the share of an end fibre towards the missing neighbour is lost. Both act on `fibre_signal`, `fibre_signal_ideal` and `fibre_signal_raw` (the light of each fibre before normalisation: the camera values integrated over the core, without noise, floor or scatter). No default: give the values of your device. |
 
+#### Measured detection data
+<span id="measured-detection-data"></span>
+
+A measured scatter shape or a measured ghost table takes the place of the keyed model of the same effect. Both are off by default.
+Data files are CSV (a header row, `#` comments) or `.npz`, relative to the run file; units come from the column-name suffix
+([measured data](measured-data.md#units-from-column-names)). Example files with their answers are in the repository's `docs/assets/`.
+
+`scatterTable` (in place of `scatterKernel`; `airScatterFraction` still adds):
+
+```json
+"scatterTable": {"file": "single_shot_scatter.csv", "columns": {"x": "offset_mm", "y": "level"}, "fraction": 0.002}
+"scatterTable": {"offsetM": [-1e-4, 0, 1e-4], "level": [0, 1, 0], "fraction": 0.002}
+```
+
+`offsetM` is the position on the camera relative to the signal point that scatters (strictly increasing), `level` (not negative) the
+shape and `fraction` (required, below 1) the share of the signal energy scattered. The shape is linearly interpolated, zero outside its
+range, scaled to unit area over its own points and averaged exactly over each pixel. A range narrower than one pixel gives a note. The
+file has two columns:
+
+```text
+offset_mm,level
+-1.50,0.00673795
+-1.45,0.00795994
+```
+
+`ghostTable` (in place of `faceReflections` and its keys and of `extraGhosts`; giving both is an error):
+
+```json
+"ghostTable": [{"beam": "pt", "delayS": 1.2e-11, "intensity": 1e-4}, {"beam": "sampling", "delayS": 2.4e-11, "intensity": 1e-8}]
+"ghostTable": {"pt": {"file": "single_shot_ghosts.csv", "columns": {"delay": "delay_ps", "intensity": "intensity"}},
+               "sampling": {"delayS": [2.4e-11], "intensity": [1e-8]}}
+```
+
+A data file holds the ghosts of one beam (text columns are not read):
+
+```text
+delay_ps,intensity
+2,0.0001
+4.5,3e-06
+```
+
+`delayS` is positive (the ghost follows its main pulse; a ghost of the sampling pulse is a pre-pulse in the trace), `intensity` is
+relative to the main pulse and below 1; the ghost is a field of amplitude sqrt(intensity). A delay beyond half the time window is an
+error that names the `grid.windowS` needed. Outputs: `ghostTableDelayS`, `ghostTableIntensity`, `ghostTableBeam`.
+
 Tests: `SingleShotDetectionTests` (the ghost trace against main + R_T² S(τ − Td) + R_S² S(τ + Td), the Fresnel default, the scatter floor against
 f 2 σ √π / T, the stripe's pixel fractions, the fibre average over the cores, the ghost orders and extra ghosts, the scatter kernels against their
 numerical integrals, the fibre efficiency and cross-talk).

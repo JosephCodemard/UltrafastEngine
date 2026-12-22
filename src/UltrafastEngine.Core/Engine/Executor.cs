@@ -770,7 +770,7 @@ namespace UltrafastEngine.Engine
                 try
                 {
                     var inst = Instruments.InstrumentFactory.Create(ispec);
-                    var ctx = new Instruments.InstrumentContext { Pulse = p, Location = at, Run = res, Spec = ispec, Registry = cr.Registry };
+                    var ctx = new Instruments.InstrumentContext { Pulse = p, Location = at, Run = res, Spec = ispec, Registry = cr.Registry, BaseDirectory = cr.Run?.BaseDirectory };
                     string baseName = ispec.GetString("name", inst.Kind + (at == "end" ? "" : "_" + RunResult.Sanitize(at)));
                     string name = baseName;
                     for (int k = 2; !usedNames.Add(RunResult.Sanitize(name)); k++) name = baseName + "_" + k;

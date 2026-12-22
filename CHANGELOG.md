@@ -2,6 +2,10 @@
 
 ## 1.0.0 (2026-12-04)
 
+**Single-shot correlator: measured detection data**
+- Added: `scatterTable` (a measured scatter shape, in place of `scatterKernel`) and `ghostTable` (measured ghosts, in place of the face reflections and `extraGhosts`), inline or from CSV / NPZ files; synthetic example files in `docs/assets/`.
+- Tests: `SingleShotDetectionTests` (7 new).
+
 **Single-shot correlator: beam profiles, extraordinary index, frequency factor**
 - Changed result: `model: "propagated"` now applies the (1 + Omega / w) factor of the coupling (`frequencyFactor`, default true): the signal changes by of order (bandwidth / w_3)^2 in energy. `false` gives the previous trace.
 - Added: `beamProfile`, `samplingBeamProfile`, `profileRowsY` (flat-top, Gaussian or super-Gaussian beams) and `phaseMatchingType`, `thetaDeg`, `phiDeg` (the crystal's mode indices and mismatch).

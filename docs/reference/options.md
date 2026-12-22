@@ -1323,6 +1323,8 @@ Single-shot time-to-space cross-correlator: two beams cross in a nonlinear cryst
 | `ghostOrders` | integer |  | 1 | Ghost orders k = 1..K of faceReflections: delay k Td, intensity R^(2k) |
 | `extraGhosts` | array of `extraGhost` |  |  | Ghosts of other surfaces (for example a window in one beam) |
 | `scatterKernel` | object (`scatterKernel`) |  |  | Scattered light that follows the signal: a fraction of it, spread over the detector by a kernel of unit area |
+| `scatterTable` | object (`scatterTable`) |  |  | Measured scatter shape (in place of scatterKernel): inline offsets and levels, or a data file |
+| `ghostTable` | object (`ghostTable`) |  |  | Measured ghosts (in place of the face reflections and extraGhosts): a list of rows, or {pt, sampling} with arrays or data files |
 | `airScatterFraction` | number |  | 0 | Fraction of the signal energy scattered in the air before the detector: an even floor over all pixels of that fraction of the mean signal |
 | `stripeWidthM` | number | m |  | Width of a neutral-density stripe on the detector (switches the stripe filter on) |
 | `stripeCentreM` | number | m | 0 | Centre of the stripe from the middle of the overlap |
@@ -2336,6 +2338,26 @@ Ghost replicas of a plate (docs/reference/components.md#ghost-reflections).
 | `material` | string |  |  | Material of the inside, when the element does not say (crystals defined inline) |
 | `wedgeDeg` | number | deg | 0 | Wedge between the end faces (bulk, crystal, gain, lens) |
 
+### `ghostTable`
+
+A measured ghost table by beam. More: [instruments.md#single-shot-detection](instruments.md#single-shot-detection)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `pt` | object (`ghostTableBeam`) |  |  | Ghosts of the pulse under test (post-pulses) |
+| `sampling` | object (`ghostTableBeam`) |  |  | Ghosts of the sampling pulse (pre-pulses in the trace) |
+
+### `ghostTableBeam`
+
+The ghosts of one beam: two arrays, or two columns of a data file. More: [instruments.md#single-shot-detection](instruments.md#single-shot-detection)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `delayS` | number or array | s |  | Delay of each ghost behind its main pulse |
+| `intensity` | number or array |  |  | Intensity of each ghost relative to its main pulse, in [0, 1) |
+| `file` | string |  |  | CSV or NPZ file in place of the arrays, relative to the run file |
+| `columns` | object |  |  | Column names in the file: {delay, intensity} |
+
 ### `imaging`
 
 Camera imaging.
@@ -2720,6 +2742,18 @@ Scattered light that follows the signal. More: [instruments.md#single-shot-detec
 | `fraction` | number |  |  | Share of the signal energy scattered, in [0, 1) **Required.** |
 | `kind` | `"gaussian"` \| `"lorentzian"` \| `"exponential"` |  |  | Shape of the kernel **Required.** |
 | `widthM` | number | m |  | gaussian: 1/e^2 half-width; lorentzian: half width at half maximum; exponential: 1/e length **Required.** |
+
+### `scatterTable`
+
+A measured scatter shape: the kernel is linearly interpolated, zero outside its range and scaled to unit area. More: [instruments.md#single-shot-detection](instruments.md#single-shot-detection)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `fraction` | number |  |  | Share of the signal energy scattered, in [0, 1) **Required.** |
+| `offsetM` | number or array | m |  | Position on the camera relative to the signal point that scatters, strictly increasing |
+| `level` | number or array |  |  | Shape of the kernel at each offset (not negative) |
+| `file` | string |  |  | CSV or NPZ file in place of the arrays, relative to the run file |
+| `columns` | object |  |  | Column names in the file: {x, y} |
 
 ### `sensor`
 
