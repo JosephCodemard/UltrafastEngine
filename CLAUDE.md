@@ -60,7 +60,7 @@ after a code change.
 * Never read `bin/`, `obj/`, `artifacts/`, `dist/`, `site/`, `results*/`, `*.npz`, `CHANGELOG.md` history.
 * Grep before reading; read line ranges of the big files (`Engine/Compiler.cs`, `Physics/Nonlinear.cs`,
   `Instruments/Instruments.cs`, `Crystals/CrystalElement.cs`).
-* Run the test filter for what you touched, then the full suite once at the end (or hand it to a general-purpose `sonnet` agent: `test-runner` stops while a background job is still running).
+* Run the test filter for what you touched, not the full suite: the full (slow) tests run only at the end of session 9 and in CI on a push or pull request to `main` (hand them to a general-purpose `sonnet` agent: `test-runner` stops while a background job is still running).
 * Test output is long: pipe through `grep -E "FAIL|passed"` and `grep -v "^   at"`.
 
 ## Where to look
@@ -86,7 +86,7 @@ after a code change.
 ## Definition of done
 
 1. Code builds for net10.0 and net48 (`dotnet build UltrafastEngine.sln -c Release`, 0 errors).
-2. New behaviour has a test (analytic or published reference for physics); the full C# suite passes; Python tests
+2. New behaviour has a test (analytic or published reference for physics); the filtered tests pass (the full C# suite only at the end of session 9 and before `main`); Python tests
    pass after `build_engine.py`; pyNLO cross-checks still pass if propagation changed.
 3. Generated files regenerated (`/regen`) if any option, element, instrument or Python builder changed.
 4. Docs: reference page section, `CHANGELOG.md` (top section, "1.0.0"), `docs/contributing/testing.md` row for new tests,

@@ -1,7 +1,7 @@
 # Continuous integration. Three tiers:
 #   * push to main or dev/**: the FAST tier (jobs `fast-*`, `docs-lint`, `compile-platforms`): everything compiles for net10.0 and net48, the not-slow
 #     C# tests (3 shards), the Python tests without the slow and cross-check ones, mypy, the docs lint and `mkdocs build --strict`. Minutes, not an hour.
-#   * pull request to main: the FULL tier on top: the slow C# tests (net10.0 and net48 on Mono, sharded), Windows and arm64, the Python suite with
+#   * pull request to main, and push to main: the FULL tier on top: the slow C# tests (net10.0 and net48 on Mono, sharded), Windows and arm64, the Python suite with
 #     pyNLO, coverage, component scripts, paper replications, every example and tutorial. The PR cannot merge until it is green.
 #   * a tag `v*` on main: release.yml builds the packages and publishes; docs.yml deploys the site (tags only).
 # Linux x64 runs everything; the C# and Python tests also run on Linux arm64 (the stand-in for Apple silicon: GitHub's macOS runner is not
@@ -99,7 +99,7 @@ jobs:
         run: python -m mkdocs build --strict
   build-and-test:
     name: Build (net10.0, net48) and C# tests, .NET 10 including slow (shard ${{ matrix.shard }}/2)
-    if: github.event_name != 'push'
+    if: github.event_name != 'push' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 50
     strategy:
@@ -128,7 +128,7 @@ jobs:
   tests-net48-mono:
     # Separate job (2026-12-01): net10.0 and net48 slow suites in one job exceeded the 90-minute limit. Sharded 2026-12-04 (WP fix-14): 72 min became about 3 x 25.
     name: C# tests, .NET Framework 4.8 build on Mono, including slow (shard ${{ matrix.shard }}/3)
-    if: github.event_name != 'push'
+    if: github.event_name != 'push' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     strategy:
@@ -151,7 +151,7 @@ jobs:
 
   tests-macos-windows:
     name: C# and Python tests on ${{ matrix.os }}
-    if: github.event_name != 'push'
+    if: github.event_name != 'push' || github.ref == 'refs/heads/main'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     strategy:
@@ -197,7 +197,7 @@ jobs:
 
   python:
     name: Python tests (hosted engine, pyNLO)
-    if: github.event_name != 'push'
+    if: github.event_name != 'push' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -223,7 +223,7 @@ jobs:
 
   wheel-install:
     name: Wheels in fresh environments and the installers (coatings-only install)
-    if: github.event_name != 'push'
+    if: github.event_name != 'push' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -247,7 +247,7 @@ jobs:
     # The not-slow C# tests took 102 minutes in one job under dotnet-coverage (instrumentation makes them about 3 times slower); five shards
     # take about 25 each. Each shard writes its own cobertura file; the job `coverage` merges them.
     name: Coverage, C# shard ${{ matrix.shard }}/5 (dotnet-coverage, not the slow tests)
-    if: github.event_name != 'push'
+    if: github.event_name != 'push' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     strategy:
@@ -277,7 +277,7 @@ jobs:
 
   coverage-python:
     name: Coverage, Python (pytest-cov, not the pyNLO and LightPipes cross-checks)
-    if: github.event_name != 'push'
+    if: github.event_name != 'push' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -304,7 +304,7 @@ jobs:
   coverage:
     name: Coverage summary (merge of the C# shards and the Python report; reports only, no threshold)
     needs: [coverage-csharp, coverage-python]
-    if: github.event_name != 'push' && always() && (needs.coverage-csharp.result != 'cancelled') && (needs.coverage-python.result != 'cancelled')
+    if: (github.event_name != 'push' || github.ref == 'refs/heads/main') && always() && (needs.coverage-csharp.result != 'cancelled') && (needs.coverage-python.result != 'cancelled')
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -339,7 +339,7 @@ jobs:
 
   components:
     name: Component test scripts (numbers only)
-    if: github.event_name != 'push'
+    if: github.event_name != 'push' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -364,7 +364,7 @@ jobs:
 
   papers:
     name: Paper replications (fast tier)
-    if: github.event_name != 'push'
+    if: github.event_name != 'push' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -392,7 +392,7 @@ jobs:
 
   docs-and-examples:
     name: Docs and example check
-    if: github.event_name != 'push'
+    if: github.event_name != 'push' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
