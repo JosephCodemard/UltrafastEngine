@@ -1,8 +1,7 @@
-# verification/ -- every component checked alone, with plots a person can read
+# tests/components/ -- every component checked alone, with plots a person can read
 
 * `<family>.py`: runs each component of the family alone (Python API), overlays the analytic answer,
-  prints the numbers, and exits non-zero if a check fails. Families: linear, splitters_masks, polarisation, crystals,
-  instruments (gain, gases, fibres still to write). Harness `_common.py` (`Family.check`, `figure`, `overlay`;
+  prints the numbers, and exits non-zero if a check fails. Families: `FAMILIES` in `run_all.py`. Harness `_common.py` (`Family.check`, `figure`, `overlay`;
   `known="..."` marks a reported, unfixed engine bug: shown as KNOWN, does not fail), references `_analytic.py`
   (no engine import). Read docs/contributing/component-tests.md for the conventions that trip analytic expectations.
 * The checks follow the component sheet: energy, dispersion, carrier (515 nm,

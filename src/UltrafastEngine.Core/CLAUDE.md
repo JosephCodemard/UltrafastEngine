@@ -26,7 +26,7 @@ plugin hooks) → `Results/RunResult` (summary JSON, npz, CSVs).
 ## Adding things
 
 * **Option / key**: declare it in `Schema/BuiltIn*.cs` (name, unit, description, default) → read it in the compiler
-  or spec parser → test → `/regen` (5 generated files; `SchemaTests` fails otherwise) → docs reference page.
+  or spec parser → test → `/regen` (`SchemaTests` fails otherwise) → docs reference page.
 * **Element**: `BuiltInElements.cs` spec + a `Compile<Type>` in the compiler producing linear terms / a nonlinear
   segment / an `IActiveElement`; energy losses must carry a mechanism tag (the loss budget must close).
 * **Model kind** (index, delayedResponse, filter, beam, ...): `Models/ModelRegistry.cs` + a `model:<category>:<kind>`

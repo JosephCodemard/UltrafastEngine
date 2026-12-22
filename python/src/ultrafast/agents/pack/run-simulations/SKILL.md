@@ -5,7 +5,7 @@ description: How to drive UltrafastEngine - write .ufs system files and run.json
 # Running UltrafastEngine
 
 Full guide: `docs/contributing/agents.md`; every key with unit and default: `docs/reference/options.md` (large -- grep it for a
-key instead of reading it); examples to copy: `docs/examples/*/` (README + .ufs + run.json).
+key instead of reading it); examples to copy: `docs/examples/*/*/` (README + .ufs + run.json).
 
 ## Workflow
 

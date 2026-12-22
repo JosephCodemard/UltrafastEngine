@@ -16,7 +16,7 @@ folder-level `CLAUDE.md` files (loaded only when you work in that folder), in th
 * Must run on Apple silicon (arm64 macOS), Windows and Linux; .NET 10 and .NET Framework 4.8 (OpticStudio).
 * Physical accuracy first: a physics change needs an analytic or published reference value in a test.
 * Plain, precise English in docs and messages. SI units with the unit in the key name.
-* PyPI: releases are published by `release.yml` through PyPI trusted publishing (no token anywhere), **only on the owner's explicit go-ahead** (the owner creates tags and approves the protected `pypi` environment). Pushing branches to GitHub is allowed; tags / releases only when the owner asks. Decisions: `docs/design/decisions.md`; procedure: `docs/contributing/releasing.md`.
+* PyPI: releases are published by `release.yml` through PyPI trusted publishing (no token anywhere), **only on the owner's explicit go-ahead** (the owner creates tags and approves the protected `pypi` environment). Pushing branches to GitHub is allowed; never create tags or releases (the owner does). Decisions: `docs/design/decisions.md`; procedure: `docs/contributing/releasing.md`.
 * The owner's `../Experiments/` folder is off-limits (never read code from it or modify it); only its `data/` files
   may be copied into `docs/papers/`. Licensed paper PDFs and their figures never go into the repository.
 
@@ -29,7 +29,7 @@ folder-level `CLAUDE.md` files (loaded only when you work in that folder), in th
 * A disagreement with an analytic or published value is a finding: stop, note it in `WORKPACKAGES.internal.md`, never tune a tolerance. Every finding is closed or scheduled there.
 * Never tag, release or publish.
 * Docs: plain British English, no work-package tags or decision ids (those live in `*.internal.md` and `docs/design/`). Example snippets that need polarisation or the spatial model set `fidelity="full"` (quick fidelity makes polarisation scalar and the spatial model 1-D).
-* Commits: path-staged, one per work package; run `/verify` only before commits that change code (full verify as the plan says); tick WORKPACKAGES in the same step; update `HANDOFF.internal.md` at every stop.
+* Commits: path-staged, one per work package; before a package commit that changes code, run the filtered tests of what you touched; run `/verify` (the full run) before merging to `main`, or when the plan says; tick WORKPACKAGES in the same step; update `HANDOFF.internal.md` at every stop.
 * **Close every item; show and reschedule what stays open.** Finish every planned work package in its session: a package is `[x]` only when it is fully done (code, tests, docs). If something must stay open (budget, an owner decision, a blocker), (1) say so plainly to the owner in the closing message with the reason, (2) move it to a named later session in the `WORKPACKAGES.internal.md` session map (the row's packages column) and keep its own entry unticked with "NOT DONE, moved to session N", (3) list it first among the open items in `HANDOFF.internal.md` and in the next session's prompt. Never mark a session or package DONE while it carries a leftover that is not rescheduled: check each item of the session row against the commits before writing "DONE".
 
 ## Commands (fast path first)
@@ -53,14 +53,14 @@ after a code change.
 
 ## Token economy
 
-* **Do not read generated files** -- they are large and derived: `schemas/*.json` (440 kB), `python/src/ultrafast/types.py`
-  (180 kB), `docs/reference/options.md` (95 kB), `docs/reference/materials-catalogue.md`, `docs/reference/python-api.md`, `docs/reference/validation-matrix.md`. Read the source instead
+* **Do not read generated files** -- they are large and derived: `schemas/*.json`, `python/src/ultrafast/types.py`,
+  `docs/reference/options.md`, `docs/reference/materials-catalogue.md`, `docs/reference/python-api.md`, `docs/reference/validation-matrix.md`. Read the source instead
   (`src/UltrafastEngine.Core/Schema/BuiltIn*.cs`, `python/src/ultrafast/build.py`, the test attributes) and regenerate with `/regen`.
   Edits to them are blocked by a hook.
 * Never read `bin/`, `obj/`, `artifacts/`, `dist/`, `site/`, `results*/`, `*.npz`, `CHANGELOG.md` history.
-* Grep before reading; read line ranges of the big files (`Engine/Compiler.cs` 1.3k lines, `Physics/Nonlinear.cs`,
+* Grep before reading; read line ranges of the big files (`Engine/Compiler.cs`, `Physics/Nonlinear.cs`,
   `Instruments/Instruments.cs`, `Crystals/CrystalElement.cs`).
-* Run the test filter for what you touched, then the full suite once at the end (or hand it to `test-runner`).
+* Run the test filter for what you touched, then the full suite once at the end (or hand it to a general-purpose `sonnet` agent: `test-runner` stops while a background job is still running).
 * Test output is long: pipe through `grep -E "FAIL|passed"` and `grep -v "^   at"`.
 
 ## Where to look
@@ -75,7 +75,7 @@ after a code change.
 | grid sizing, satellites | `Engine/GridPlanner.cs`, `Compiler.SatelliteRoom` |
 | driving the engine (writing .ufs / run.json) | `docs/contributing/agents.md`; skill `run-simulations` |
 | Python API | `python/CLAUDE.md` |
-| plugins (fitting, zemax, gpu) | `plugins/CLAUDE.md` |
+| plugins (fitting, zemax, gpu, hitran, ao, coatings) | `plugins/CLAUDE.md` |
 | speed: CPU FFT providers, compute back-ends, GPU | `docs/reference/speed.md`, `docs/plugins/gpu.md`; tests `ComputeTests`, `GpuTests` |
 | tests | `tests/UltrafastEngine.Tests/CLAUDE.md` |
 | status / what is verified | `docs/contributing/testing.md` (Verified status); history in `CHANGELOG.md` (top section only) |
