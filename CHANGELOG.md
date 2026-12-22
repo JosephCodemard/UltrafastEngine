@@ -2,6 +2,11 @@
 
 ## 1.0.0 (2026-12-04)
 
+**Multi-trace FROG: direction check**
+- Changed result: a `multiFrog` run that does not reach `tolerance` now reverses its pulses (conj E(-t)), iterates again and keeps a lower error. The two-trace case (reference SHG + XFROG) is right from the default start (24 of 24 seeds; before, wrong in 6 of 6). Converged runs are unchanged; unconverged ones take up to 4 times longer with two pulses.
+- Added: options `twinCheck`, `twinCheckIterations`, `starts`.
+- Tests: `MultiTraceRetrievalTests` (3 new, the sentinel of the old limitation replaced).
+
 **Multipass cell mode: angle of incidence and a beam model**
 - Added: `aoiDeg` / `aoiDegPerMirror` and `planeOfIncidenceDeg` for `cellMode`: a q parameter per axis, the Kerr lens coupling the axes; results per axis (`mode.x`, `mode.y`). Normal incidence gives the earlier numbers.
 - Added: beam model kind `cellMode` (element `beam`, `inputBeam`, the run's `inputBeam` override) with `pass`, `offsetM`; `peakPowerW` defaults to the input pulse's peak power. Python: `build.cell_mode_beam`, `cell_mode(aoi_deg=...)`.

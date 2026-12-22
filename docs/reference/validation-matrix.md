@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1672 tests** in 189 classes. **1328** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **45** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1681 tests** in 189 classes. **1337** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **45** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -26,7 +26,7 @@ Every C# test of the engine: **1672 tests** in 189 classes. **1328** of them che
 | [Material catalogue: values pinned, provenance, user catalogues](#cataloguesnapshottests) | `CatalogueSnapshotTests` | 1 | 1 |
 | [Material catalogue: values pinned, provenance, user catalogues](#cataloguetests) | `CatalogueTests` | 16 | 4 |
 | [Resonators, partial coherence, thermal stress birefringence, amplifier thermal lens](#cavityandcoherencetests) | `CavityAndCoherenceTests` | 10 | 9 |
-| [Multi-pass cell modes (Kerr-matched Herriott and quasi-concentric cells)](#cellmodetests) | `CellModeTests` | 7 | 7 |
+| [Multi-pass cell modes (Kerr-matched Herriott and quasi-concentric cells)](#cellmodetests) | `CellModeTests` | 14 | 14 |
 | [Ionisation in chi(2) crystals](#chi2ionizationtests) | `Chi2IonizationTests` | 7 | 7 |
 | [χ(2) crystals: SHG, OPA, QPM, cascading, phase matching, aux beams](#chi2tests) | `Chi2Tests` | 16 | 8 |
 | [Retrieval from the command line](#cliretrievetests) | `CliRetrieveTests` | 4 | 4 |
@@ -135,7 +135,7 @@ Every C# test of the engine: **1672 tests** in 189 classes. **1328** of them che
 | [Modelled instruments: IAC, FTS, FROG from elements; study node cache and array outputs](#modelledinstrumentstests) | `ModelledInstrumentsTests` | 4 | 3 |
 | [Fibres: modulation instability gain](#modulationinstabilitytests) | `ModulationInstabilityTests` | 1 | 1 |
 | [Modulator: pixelated phase and amplitude devices (SLM, DM surface), quantisation, fill factor, chromatic rules](#modulatortests) | `ModulatorTests` | 24 | 24 |
-| [Multi-trace FROG retrieval (double FROG)](#multitraceretrievaltests) | `MultiTraceRetrievalTests` | 2 | 2 |
+| [Multi-trace FROG retrieval (double FROG)](#multitraceretrievaltests) | `MultiTraceRetrievalTests` | 4 | 4 |
 | [Nonlinear ellipse rotation and the vector Kerr / Raman tensor](#nertests) | `NerTests` | 10 | 10 |
 | [Non-collinear OPA and DFG: angle from the arms, output tilts, parametric gain](#noncollinearopatests) | `NoncollinearOpaTests` | 8 | 8 |
 | [Nonlinear audit (analytic checks)](#nonlinearaudittests) | `NonlinearAuditTests` | 11 | 11 |
@@ -526,13 +526,20 @@ Multi-pass cell modes (Kerr-matched Herriott and quasi-concentric cells).
 
 | test | reference | tolerance |
 |---|---|---|
+| `AstigmaticEmptyCell_IsKogelnikLiPerAxis` | Kogelnik & Li per axis with the spherical-mirror focal lengths at incidence, f_t = R cos(theta) / 2 and f_s = R / (2 cos(theta)) (Kogelnik et al., IEEE JQE 8, 373 (1972)); tangential plane x, or y at planeOfIncidenceDeg 90 | 1e-9 |
+| `AstigmaticKerr_ReproducesItself` | self-consistency of the astigmatic round trip with the Kerr lenses of the elliptical beam (both axes) | 1e-9 |
+| `CellModeBeam_InjectionClosesTheRoundTrip` | two code paths: the q that CellModeSolver injects (kind cellMode, the run's inputBeam override) and the beam tracker's q after one round trip; a traversal-2 position read from the model equals the tracked beam there | 1e-9 |
+| `CellModeBeam_IsDeclaredAndRefusesAnUnstableCell` | schema: model:beam:cellMode is declared, a system file with it validates, and a cell without a matched mode is a compile error | exact |
+| `CellModeBeam_KerrLensedPassesStayMatched` | the carried (Ermakov) Kerr lens of the run and the thin slices of CellModeSolver (200 per plate) describe one matched mode: the carried q after a round trip is the injected q | 1e-4 |
 | `EmptyCell_MatchesKogelnikLiForSymmetricAndAsymmetricCells` | Kogelnik & Li, Appl. Opt. 5, 1550 (1966): w0^2 = (lambda d / pi) sqrt(g1 g2 (1 - g1 g2)) / \|g1 + g2 - 2 g1 g2\|, w1^2 = (lambda d / pi) sqrt(g2 / (g1 (1 - g1 g2))) | 1e-9 |
 | `EmptyCell_OfTheSchulteCell_HasThePublishedSpotSizes` | Schulte et al., Opt. Lett. 41, 4511 (2016): empty-cell mode of 540 mm / R = 350 mm: waist 220 um, 459 um on the mirrors (as read in docs/papers/schulte-2016-mpc-fused-silica) | 0.3 % |
 | `HerriottSpacing_ClosesThePatternAfterTheChosenRoundTrips` | Herriott, Kogelnik & Kompfner, Appl. Opt. 3, 523 (1964): the pattern closes after N round trips when N theta = 2 pi k, cos(theta / 2) = g | 1e-9 |
 | `KerrLensOfTheHelper_ReproducesTheRadialModelsRmsRadius` | Vlasov, Petrishchev & Talanov (1971) moment law: the thin-lens power 1/f = n2 I0 dz / w^2 (I0 = 2P / pi w^2) reproduces the rms-radius evolution of the engine's radial Kerr propagation (first order in P / P_cr); the on-axis parabolic lens (4x) does not | 2 % |
 | `MatchedMode_ReproducesItselfAndTendsToTheEmptyCellModeAtLowPower` | self-consistency of the round trip: the matched q reproduces itself with the Kerr lenses it creates (residual < 1e-9); a vanishing power gives the empty-cell mode | 1e-9 |
 | `WeakKerrPlateAtTheWaist_ShiftsTheRoundTripStabilityAsTheThinLensFormula` | first order in a thin Kerr lens: cos(theta') - cos(theta) = -(Phi_total / 2) z_R sin(theta), theta = 2 arccos(g) the round-trip Gouy phase of the symmetric cell, Phi = 2 n2 dz P / (pi w0^4) per pass | 0.3 % |
+| `WeakKerr_PerAxisThinLensShift` | first order per axis in a thin Kerr lens at the waist, passed twice per round trip: cos(th'_x) - cos(th_x) = -(2 Phi_x / 2) zR_x sin(th_x), Phi_x = 2 n2 dz P / (pi w0x^3 w0y) per pass | 0.3 % |
 | `WhenNoStableMatchedModeExists_TheHelperReportsIt` | the matched mode ceases to exist when the Kerr lens pushes the round trip out of its stability range; the helper says so instead of returning a mode | - |
+| `ZeroAngle_IsTheRoundSolver` | normal incidence: aoiDeg = 0 is the round solver, both axes equal | 1e-12 |
 
 ## Chi2IonizationTests
 
@@ -2305,7 +2312,9 @@ Multi-trace FROG retrieval (double FROG).
 | test | reference | tolerance |
 |---|---|---|
 | `DoubleFrog_SixStarts_AllGiveTheRightTimeDirectionForBothPulses` | Kida et al. 2014: double FROG removes the SHG-FROG time-direction ambiguity of both pulses | 6 % GDD, 5 % duration, sign exact |
-| `DoubleFrog_TwoTraces_NeedsWideStartsAndSeveralSeeds` | Kida et al. 2014: SHG(ref) + XFROG only leaves the time-direction ambiguity; multiFrog needs several starts | at least 4 of 24 wide starts right (observed 11); 0 of 6 default starts |
+| `DoubleFrog_TwoTraces_DefaultStartFindsTheTruth` (slow) | Kida et al. 2014, SHG(ref) + XFROG only: the truth (GDD +195 and +580 fs^2) from the default start, the wrong time direction removed by the reversal step | 24 of 24 seeds: G below 1e-3, both GDD within 5 % |
+| `Reversal_LeavesShgTraceAndMirrorsXfrog` | time reversal R[E](t) = conj(E(-t)): the SHG trace of E and R[E] is the same; the XFROG trace of (R[a], R[g]) is that of (a, g) with the delay reversed, I(-tau, dOmega) | 1e-12 |
+| `TwinCheck_Off_IsTheOldResult` | twinCheck false is the retrieval without the reversal step: from the default start the two-trace case stays in the wrong direction | exact |
 
 ## NerTests
 

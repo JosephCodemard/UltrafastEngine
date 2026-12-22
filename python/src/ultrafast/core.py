@@ -315,7 +315,9 @@ def retrieve_multi(traces: Sequence[dict], output: Optional[PathLike] = None, en
     ``traces``: a list of ``{"trace": <file or dict of arrays>, "kind": "shg-frog" | "pg-frog" | "sd-frog" | "xfrog",
     "pulse": <name of the pulse it measures>, "gate": <name of the unknown gate pulse, XFROG only>}``. Example (Kida et al. 2014):
     the SHG-FROG of ``ref``, the SHG-FROG of ``test`` and the XFROG of ``test`` gated by ``ref``. Returns ``{"pulses": {name: {...,
-    "pulse": run-spec pulse}}, "traceErrors": [...], ...}``. Options: ``maxIterations``, ``seed``, ``points``, ``dtS``, ``tolerance``."""
+    "pulse": run-spec pulse}}, "traceErrors": [...], ...}``. Options: ``maxIterations``, ``seed``, ``points``, ``dtS``, ``tolerance``, ``initialPhaseSpreadRad``,
+    ``twinCheck`` (default True: a run that has not converged is tried again from its time-reversed pulses), ``twinCheckIterations``,
+    ``starts``."""
     items = []
     for t in traces:
         e = dict(t)

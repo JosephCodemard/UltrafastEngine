@@ -1,13 +1,10 @@
 #!/usr/bin/env python3
 """Minimal engine case 2: `retrieve_multi` with only the reference SHG trace and the XFROG trace (no test SHG trace), noise-free.
 
-Finding (not an engine bug as far as we can tell, but not the paper's behaviour either). The truth (reference +195 fs^2, test +580 fs^2) has
-G = 0, yet all six seeds stop in a wrong-direction solution (both GDD negative; G 1.3e-3 .. 3.7e-3 on the XFROG trace, 3e-3 .. 4e-3 on the
-SHG trace). Raising the iterations from 600 to 3000 changes nothing (stagnation, not slow convergence). So the two-trace subset has a deep
-local minimum in the wrong-direction basin that multiFrog's random start falls into 6 of 6 times, whereas the paper says the twin appears at random.
-With the third trace (the SHG of the test pulse) the same six starts all find the truth (docs/papers/kida-2014-double-frog/run.py, tests
-MultiTraceRetrievalTests). Cause and remedy: the near-flat default start (random phase 0.1 rad) is trapped; the option initialPhaseSpreadRad=30
-reaches the truth for about 11 of 24 seeds (documented in docs/reference/retrieval.md, test DoubleFrog_TwoTraces_NeedsWideStartsAndSeveralSeeds). Run: python repro_2.py
+The truth (reference +195 fs^2, test +580 fs^2) has G = 0. The iteration from the default near-flat start stagnates in a wrong-direction
+minimum (both GDD negative, G 1e-3 to 4e-3); `multiFrog` then reverses the pulses, iterates again and keeps the lower error (option
+`twinCheck`), and all six seeds reach the truth at 600 and at 3000 iterations. `twinCheck=False` shows the stagnated solutions. The paper
+(p. 3009) finds the twin at random for this subset. Run: python repro_2.py
 """
 import numpy as np, ultrafast as uf
 from ultrafast import build as b

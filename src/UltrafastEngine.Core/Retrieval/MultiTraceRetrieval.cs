@@ -9,11 +9,14 @@
 //   MultiTraceResult    one RetrievalResult per named pulse, the FROG error of every trace, iterations, notes
 //   MultiTraceRetrieval.Run(terms, options)
 // Options: points (grid, default next power of two >= the longest delay axis, at most 512), dtS, maxIterations (600), tolerance (1e-5),
-//          seed (1), initialPhaseSpreadRad (0.1; width of the random start phase, see the two-trace limitation in docs/reference/retrieval.md), carriersRadS ({name: rad/s} for a pulse whose carrier no SHG / PG / SD trace fixes).
+//          seed (1), initialPhaseSpreadRad (0.1; width of the random start phase), twinCheck (true), twinCheckIterations (maxIterations),
+//          starts (1: seeds seed .. seed + starts - 1, the smallest largest error wins), carriersRadS ({name: rad/s} for a pulse whose carrier no SHG / PG / SD trace fixes).
 //
 // Algorithm: all pulses live on one N-point time grid (step dt), each with its own carrier. In every sweep each trace in turn projects the
 // current signal onto its measured magnitudes and updates the pulses it involves: SHG / PG / SD by the principal-component step of PCGPA
 // (Kane 1999), XFROG by two least-squares steps (test pulse with the gate fixed, then gate with the test pulse fixed). Time origin: a common
+// Direction check: a run that has not converged can sit in the wrong-time-direction local minimum, so each subset of the pulses is
+// reversed (Reverse: conj E(-t), which leaves SHG / PG / SD traces unchanged) and iterated again; a lower largest error is kept. A
 // shift of all pulses is free (the traces fix their relative delays), so the first pulse is centred.
 using System;
 using System.Collections.Generic;
@@ -110,40 +113,77 @@ namespace UltrafastEngine.Retrieval
                 double mx = t.Imeas.Max(); if (mx > 0) for (int i = 0; i < t.Imeas.Length; i++) t.Imeas[i] /= mx;
                 if (t.Gate == "x" && string.IsNullOrEmpty(t.Spec.Gate)) t.Ref = ResampleRef(d, time);
             }
-            // initial guesses: Gaussians of the width of a trace's delay marginal, with a small seeded random phase
-            var rnd = new Random(options.GetInt("seed", 1)); double phSpread = options.GetDouble("initialPhaseSpreadRad", 0.1);
-            var field = new Dictionary<string, Complex[]>();
+            var dmarg = new Dictionary<string, double>();   // duration of the Gaussian start of each pulse
             foreach (var nm in names)
             {
                 var t = terms.First(x => x.Spec.Test == nm || x.Spec.Gate == nm);
                 var dm = new double[N]; for (int r = 0; r < N; r++) for (int k = 0; k < N; k++) dm[r] += t.Imeas[r * N + k];
                 double fw = Results.PulseMetrics.Fwhm(time, dm); if (double.IsNaN(fw) || fw <= 0) fw = 10 * Dt;
-                double tau = fw / Math.Sqrt(2) / 1.665;
-                var e = time.Select(x => Complex.FromPolarCoordinates(Math.Exp(-x * x / (2 * tau * tau)), phSpread * (rnd.NextDouble() - 0.5))).ToArray();
-                field[nm] = Normalise(e);
+                dmarg[nm] = fw / Math.Sqrt(2) / 1.665;
             }
+            double phSpread = options.GetDouble("initialPhaseSpreadRad", 0.1);
             int maxIt = options.GetInt("maxIterations", 600); double tol = options.GetDouble("tolerance", 1e-5);
-            var hist = new List<double>(); double bestMax = double.PositiveInfinity;
-            var best = field.ToDictionary(kv => kv.Key, kv => (Complex[])kv.Value.Clone());
-            double[] bestErr = null; int it;
-            for (it = 0; it < maxIt; it++)
+            bool twinCheck = options.GetBool("twinCheck", true); int twinIt = options.GetInt("twinCheckIterations", maxIt);
+            int starts = options.GetInt("starts", 1), seed = options.GetInt("seed", 1);
+            if (starts < 1) throw new ArgumentException("multi-trace retrieval: starts must be at least 1");
+
+            Attempt Sweep(Dictionary<string, Complex[]> field, int iterations)
             {
-                foreach (var t in terms)
+                var a = new Attempt { Best = Copy(field, names), MaxError = double.PositiveInfinity };
+                for (a.Iterations = 0; a.Iterations < iterations; a.Iterations++)
                 {
-                    string a = t.Spec.Test, b = t.Spec.Gate;
-                    if (t.Gate == "x")
+                    foreach (var t in terms)
                     {
-                        var gate = t.Ref ?? field[b];
-                        field[a] = Normalise(LsTest(t, field[a], gate, N));
-                        if (t.Ref == null) field[b] = Normalise(LsGate(t, field[a], field[b], N));
+                        string test = t.Spec.Test, gateName = t.Spec.Gate;
+                        if (t.Gate == "x")
+                        {
+                            var gate = t.Ref ?? field[gateName];
+                            field[test] = Normalise(LsTest(t, field[test], gate, N));
+                            if (t.Ref == null) field[gateName] = Normalise(LsGate(t, field[test], field[gateName], N));
+                        }
+                        else field[test] = Normalise(Pcgpa(t, field[test], N));
                     }
-                    else field[a] = Normalise(Pcgpa(t, field[a], N));
+                    var errs = terms.Select(t => TraceError(t, field, N)).ToArray();
+                    double mxErr = errs.Max(); a.History.Add(mxErr);
+                    if (mxErr < a.MaxError) { a.MaxError = mxErr; a.Errors = errs; a.Best = Copy(field, names); }
+                    if (mxErr < tol) { a.Iterations++; break; }
                 }
-                var errs = terms.Select(t => TraceError(t, field, N)).ToArray();
-                double mxErr = errs.Max(); hist.Add(mxErr);
-                if (mxErr < bestMax) { bestMax = mxErr; bestErr = errs; foreach (var nm in names) best[nm] = (Complex[])field[nm].Clone(); }
-                if (mxErr < tol) { it++; break; }
+                return a;
             }
+
+            Attempt chosen = null; int chosenSeed = seed; var directionNotes = new List<string>();
+            for (int start = 0; start < starts; start++)
+            {
+                // initial guesses: Gaussians of the width of a trace's delay marginal, with a small seeded random phase
+                var rnd = new Random(seed + start);
+                var field = new Dictionary<string, Complex[]>();
+                foreach (var nm in names)
+                {
+                    double tau = dmarg[nm];
+                    field[nm] = Normalise(time.Select(x => Complex.FromPolarCoordinates(Math.Exp(-x * x / (2 * tau * tau)), phSpread * (rnd.NextDouble() - 0.5))).ToArray());
+                }
+                var run = Sweep(field, maxIt);
+                var notes = new List<string>();
+                if (twinCheck && !(run.MaxError < tol))
+                {
+                    var stagnated = run.Best;
+                    foreach (var subset in Subsets(names))
+                    {
+                        var from = Copy(stagnated, names);
+                        foreach (var nm in subset) from[nm] = Reverse(from[nm]);
+                        var again = Sweep(from, twinIt);
+                        if (again.MaxError < run.MaxError)
+                        {
+                            notes.Add(string.Format(CultureInfo.InvariantCulture, "direction check: reversing {0} lowered G from {1:G3} to {2:G3}", string.Join(" and ", subset), run.MaxError, again.MaxError));
+                            run.Best = again.Best; run.MaxError = again.MaxError; run.Errors = again.Errors;
+                            run.Iterations += again.Iterations; run.History.AddRange(again.History);
+                        }
+                    }
+                    if (notes.Count == 0) notes.Add("direction check: no reversal of the pulses lowered G; kept the first solution");
+                }
+                if (chosen == null || run.MaxError < chosen.MaxError) { chosen = run; chosenSeed = seed + start; directionNotes = notes; }
+            }
+            var best = chosen.Best; var bestErr = chosen.Errors; var hist = chosen.History; int it = chosen.Iterations;
             // a common shift (the first pulse centred) and per-pulse global phase
             var first = best[names[0]];
             var pw = first.Select(z => z.Magnitude * z.Magnitude).ToArray();
@@ -167,8 +207,34 @@ namespace UltrafastEngine.Retrieval
             }
             result.Notes.Add(string.Format(CultureInfo.InvariantCulture, "{0} traces, {1} pulse(s), {2} sweeps; trace errors G: {3}", terms.Count, names.Count, it,
                 string.Join(", ", bestErr.Select(x => x.ToString("G3", CultureInfo.InvariantCulture)))));
+            result.Notes.AddRange(directionNotes);
+            if (starts > 1) result.Notes.Add("best of " + starts.ToString(CultureInfo.InvariantCulture) + " starts: seed " + chosenSeed.ToString(CultureInfo.InvariantCulture));
             if (!terms.Any(t => t.Gate == "x")) result.Notes.Add("no XFROG trace links the pulses: each SHG-based pulse keeps its time-direction ambiguity");
             return result;
+        }
+
+        private sealed class Attempt
+        {
+            public Dictionary<string, Complex[]> Best; public double[] Errors; public double MaxError; public int Iterations;
+            public List<double> History = new List<double>();
+        }
+
+        private static Dictionary<string, Complex[]> Copy(Dictionary<string, Complex[]> field, List<string> names) => names.ToDictionary(n => n, n => (Complex[])field[n].Clone());
+
+        /// <summary>The time-reversed pulse conj E(-t) on the retrieval grid (t = (i - N/2) dt: index i -> (N - i) mod N).</summary>
+        public static Complex[] Reverse(Complex[] e)
+        {
+            int n = e.Length; var r = new Complex[n];
+            for (int i = 0; i < n; i++) r[i] = Complex.Conjugate(e[(n - i) % n]);
+            return r;
+        }
+
+        /// <summary>The pulse sets to reverse: every non-empty subset for up to three pulses, only all of them beyond.</summary>
+        private static IEnumerable<List<string>> Subsets(List<string> names)
+        {
+            if (names.Count > 3) { yield return names; yield break; }
+            for (int mask = 1; mask < 1 << names.Count; mask++)
+                yield return names.Where((_, i) => (mask & (1 << i)) != 0).ToList();
         }
 
         private static Complex[] Normalise(Complex[] e)

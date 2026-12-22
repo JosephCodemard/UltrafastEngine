@@ -452,6 +452,15 @@ A soft (Gaussian, or super-Gaussian of ``order``) aperture acting on a carried t
 
 ### `gaussian_beam(w0_m: float, z_waist_m: float = 0.0, m2: float = 1.0, wavelength_m: Optional[float] = None) -> dict`
 
+### class `CellModeBeam(TypedDict)`
+
+A beam of kind "cellMode": the Kerr-matched mode of a two-mirror multi-pass cell (keys of the ``cellMode`` command).
+
+
+### `cell_mode_beam(mirror_radius_m: Optional[float] = None, separation_m: Optional[float] = None, *, mirror_radii_m: Optional[Sequence[float]] = None, reentrant: Optional[Mapping[str, int]] = None, gas: Optional[Mapping[str, Any]] = None, plates: Optional[Sequence[Mapping[str, Any]]] = None, fill_index: Optional[float] = None, fill_n2_m2_per_w: Optional[float] = None, aoi_deg: Optional[float] = None, aoi_deg_per_mirror: Optional[Sequence[float]] = None, plane_of_incidence_deg: Optional[float] = None, peak_power_w: Optional[float] = None, wavelength_m: Optional[float] = None, pass_: Optional[int] = None, offset_m: Optional[float] = None, passes: Optional[int] = None, lens_model: Optional[str] = None, slices: Optional[int] = None, m2: Optional[float] = None) -> CellModeBeam`
+
+The matched mode of a multi-pass cell as a beam (element ``beam``, ``input_beam`` of a system or a run). ``pass_`` is the traversal the element is (odd: mirror 1 to mirror 2), ``offset_m`` where it starts from the mirror it leaves; ``peak_power_w`` defaults to the peak power of the input pulse.
+
 ### `constant_beam(radius_m: Optional[float] = None, area_m2: Optional[float] = None) -> dict`
 
 ### `sampled_beam(z_m: Sequence[float], radius_m: Sequence[float]) -> dict`
@@ -709,7 +718,22 @@ Kerr-matched mode of a multi-pass cell (also `ultrafast.cells`).
 
 Kerr-matched mode of a two-mirror multi-pass cell (Herriott or quasi-concentric): the engine's ``cellMode`` command.
 
-### `cell_mode(wavelength_m: float, *, mirror_radius_m: Union[None, float, Sequence[float]] = None, separation_m: Optional[float] = None, reentrant: Optional[Dict[str, int]] = None, passes: int = 2, peak_power_w: float = 0.0, gas: Optional[Dict[str, Any]] = None, plates: Optional[List[Dict[str, Any]]] = None, lens_model: str = 'secondMoment', slices: int = 12) -> dict`
+### class `CellModeAxis(TypedDict)`
+
+The mode of one axis: lengths in metres, q reduced (q / n).
+
+
+### class `CellModeDescription(CellModeAxis)`
+
+``emptyCell`` and ``mode``: the x axis' keys, with both axes under ``x`` and ``y``.
+
+
+### class `CellModeResult(TypedDict)`
+
+Result of :func:`cell_mode`. Keys ending in ``Y`` (before the unit) are the y axis.
+
+
+### `cell_mode(wavelength_m: float, *, mirror_radius_m: Union[None, float, Sequence[float]] = None, separation_m: Optional[float] = None, reentrant: Optional[Dict[str, int]] = None, passes: int = 2, peak_power_w: float = 0.0, gas: Optional[Dict[str, Any]] = None, plates: Optional[List[Dict[str, Any]]] = None, lens_model: str = 'secondMoment', slices: int = 12, aoi_deg: Optional[float] = None, aoi_deg_per_mirror: Optional[Sequence[float]] = None, plane_of_incidence_deg: Optional[float] = None) -> CellModeResult`
 
 Eigenmode of a cell of two concave mirrors, with the Kerr lens of the intracavity medium at ``peak_power_w`` (W).
 
