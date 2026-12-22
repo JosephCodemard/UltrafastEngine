@@ -5869,6 +5869,8 @@ class Physics(TypedDict, total=False):
     """Jones (two polarisations) or scalar Default: jones."""
     losses: bool
     """false removes flat loss terms Default: true."""
+    angleResolvedCoatings: bool
+    """Apply the angle dependence of mirror, interface and face coatings to a carried transverse profile, r(omega, k): lateral shift, spatial chirp and filtering at oblique incidence (cartesian grid). false: the coefficient at the central angle everywhere Default: true."""
     beamTracking: Any
     """Gaussian beam (q) tracking: "auto" (on with a Gaussian inputBeam), "on", "off" Default: "auto"."""
     spatioTemporal: Any

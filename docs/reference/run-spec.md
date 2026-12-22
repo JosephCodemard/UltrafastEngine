@@ -146,6 +146,7 @@ error, and `tail` carries the satellites on a second, long, linear grid instead 
 | `absoluteIndex` | true | add air dispersion to air paths quoted relative to air |
 | `polarization` | `jones` | or `scalar` (s/p averaged) |
 | `losses` | true | `false` removes flat loss terms (quick "what if lossless") |
+| `angleResolvedCoatings` | true | coatings and interfaces act on a carried transverse profile with r(ω, k) ([Coatings](coatings.md#angle-dependence-on-a-transverse-profile)) |
 | `beamTracking` | `auto` | Gaussian beam (q) tracking through the system: `auto` (on when there is a Gaussian `inputBeam`), `on`, `off` ([Components](components.md#gaussian-beam-tracking)) |
 | `spatioTemporal` | `auto` | angular / spatial dispersion and pulse-front tilt carried with the tracked beam: `auto` (their group-delay dispersion applied unless an element has traced `groupDelayS`), `on`, `track` (reported only), `profile` (carried by a cartesian profile), `off` ([Components](components.md#spatio-temporal-couplings)) |
 | `ionization` | false | photo-ionisation and plasma in every nonlinear bulk element: `true` or `{ "model": "ppt", ... }` ([Ionisation](ionization.md)) |

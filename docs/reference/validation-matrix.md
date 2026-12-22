@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1653 tests** in 187 classes. **1309** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **45** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1660 tests** in 188 classes. **1316** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **45** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -30,6 +30,7 @@ Every C# test of the engine: **1653 tests** in 187 classes. **1309** of them che
 | [Ionisation in chi(2) crystals](#chi2ionizationtests) | `Chi2IonizationTests` | 7 | 7 |
 | [χ(2) crystals: SHG, OPA, QPM, cascading, phase matching, aux beams](#chi2tests) | `Chi2Tests` | 16 | 8 |
 | [Retrieval from the command line](#cliretrievetests) | `CliRetrieveTests` | 4 | 4 |
+| [Coatings: angle-resolved r(omega, k) on the transverse profile](#coatingangleresolvedtests) | `CoatingAngleResolvedTests` | 7 | 7 |
 | [Coatings plugin: substrate and calculators](#coatingcalculatortests) | `CoatingCalculatorTests` | 10 | 10 |
 | [Coatings: Level 1.5 free carriers against independent references](#coatingcarrierreferencetests) | `CoatingCarrierReferenceTests` | 11 | 11 |
 | [Coatings: the second harmonic of chi2 propagated in the main field](#coatingchi2propagationtests) | `CoatingChi2PropagationTests` | 9 | 9 |
@@ -579,6 +580,20 @@ Retrieval from the command line.
 | `Cli_MultiFrog_RetrievesTwoPulsesFromASpecFile` | Kida et al. 2014 double FROG; known GDD +195 and +580 fs^2 | trace errors 1.5e-2, GDD 6 % with sign |
 | `Cli_Pcgpa_And_Epie_RetrieveAnShgFrogFile` | known chirped pulse (the FROG of the engine's own frog instrument) | FROG error 5e-3, duration 3 % |
 | `Cli_Xfrog_UsesAMeasuredReferenceFile` | known chirped pulse, reference given as a spectrum file | FROG error 1e-2, duration 3 %, GDD 8 % with its sign |
+
+## CoatingAngleResolvedTests
+
+Coatings: angle-resolved r(omega, k) on the transverse profile.
+
+| test | reference | tolerance |
+|---|---|---|
+| `BrewsterFace_TransmitsEachWavevectorWithItsOwnFresnelAmplitude` | Born and Wolf 1.5.2: a p-polarised beam through a Brewster face transmits each plane-wave component with the Fresnel amplitude at its own angle, \|t_p\|^2 = 1 - r_p^2 in power, r_p = tan(theta_i - theta_t) / tan(theta_i + theta_t) | 1e-10 relative per wavevector |
+| `GiresTournoisMirror_HasTheSpatialChirpOfTheArtmannShift` | Artmann's shift of a Gires-Tournois mirror at 10 deg, D(omega) = -(1/k) d(phi)/d(theta) with phi from the thin-film transfer matrix (finite difference in angle): its change with frequency is the spatial chirp of the reflected beam | 1e-3 relative |
+| `OnACarriedProfile_TheEnergyBudgetCloses` | conservation: the energy the angle dependence adds or removes is booked as "coating", so input - output = sum of the losses | 1e-9 of the input energy |
+| `QuarterWaveMirror_AtNormalIncidence_LeavesAWideBeamUnchanged` | symmetry: at normal incidence the coefficients are even in the angle, so a 1 mm beam on a quarter-wave mirror is not changed to first order | profile change below 1e-5 of its peak |
+| `RadialGridAtObliqueIncidence_Warns` | a radial grid holds \|k\| only: at oblique incidence the factor is not applied and the run warns | same output as with the option off |
+| `TotalReflection_ShiftsTheBeamByTheArtmannDistance` | Artmann, Ann. Phys. 437, 87 (1948): a beam totally reflected inside glass (n = 1.5, 45 deg) is shifted by D = -(1/k) d(phi)/d(theta), phi the Fresnel phase (Born and Wolf 1.5.4), s and p. D holds for a narrow angular spectrum: a beam of 1/e^2 radius w is shifted by the average of D over its angular spectrum | 1e-3 relative: the average of D at w = 20 wavelengths, D itself at w = 80 wavelengths |
+| `WithoutAProfile_TheRunIsUnchanged` | definition: without a carried profile the run is the same with physics.angleResolvedCoatings on and off | bit for bit |
 
 ## CoatingCalculatorTests
 

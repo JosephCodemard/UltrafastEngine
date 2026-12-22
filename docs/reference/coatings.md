@@ -17,6 +17,7 @@ file's `coatings` (or inline on the element). This page also lists the loss mech
 | `delayedScatter` | `mirror`, `interface`, `plate` | scattered light returned late ([Delayed scatter](#delayed-scatter)) |
 | `lidt` | a coating or a material | damage threshold ([Damage](#damage-lidt)); keys in [lidt](options.md#lidt) |
 | `planeOfIncidenceDeg` | surfaces | angle of the s direction from x (90, the default, folds in the x-z plane) |
+| `physics.angleResolvedCoatings` | run spec | `true` (default): a carried transverse profile feels the angle dependence of the coating ([below](#angle-dependence-on-a-transverse-profile)) |
 | `physics.polarization` | run spec | `"jones"` (default) or `"scalar"` ([Polarisation](#polarisation)) |
 
 The element keys are in the generated [option reference](options.md#elements) (`interface`, `mirror`, `plate`); the coating
@@ -113,6 +114,29 @@ the default `maxS` is 2 n_g d cos θ_t / c; a mirror or interface has no default
 derives the fraction from `roughnessRmsM` and `correlationLengthM` (total integrated scatter, and the share 1 − exp(−(l/w)²)
 that stays in the mode). See [Delayed light](delayed-light.md#delayed-scatter).
 
+## Angle dependence on a transverse profile
+
+The 1-D spectrum takes r(ω) (or t(ω)) at the central angle of incidence θ₀. When the pulse also carries an exact transverse
+profile ([spatial models](transverse.md)), each plane-wave component of the beam meets the surface at its own angle. The
+engine applies H(ω, k) = J(ω, θ(k)) J(ω, θ₀)⁻¹ to the profile, J the 2 × 2 Jones matrix of the surface. It acts on mirrors,
+refracting and reflecting interfaces, plates and element faces. This gives:
+
+* a lateral shift of the reflected or transmitted beam, D = −(1/k) dφ/dθ (Artmann 1948), positive towards the p axis of the
+  surface (a component tilted towards +p has the larger angle; with the default `planeOfIncidenceDeg` 90, p is −x);
+* a spatial chirp where D depends on the frequency (a Gires–Tournois mirror, a thin-film polariser near its edge);
+* filtering of the angular spectrum (a Brewster face, a mirror at its band edge);
+* a small depolarisation from the turn of the plane of incidence across the beam.
+
+The energy it adds or removes is booked as `coating`. Set `"physics": {"angleResolvedCoatings": false}` to use the value
+at θ₀ at every point of the beam.
+
+* It needs a carried profile. Without one (a 1-D run, or a surface before the first spatial element) nothing changes.
+* At oblique incidence it needs a cartesian grid. A radial grid warns and keeps the uniform value. At normal incidence a
+  radial grid takes the s/p average per |k|.
+* The profile is held at its stored frequencies. A coating with features finer than their spacing is resolved only in the
+  1-D spectrum, not in the change across the beam.
+* The coefficients come from a table of 64 angles over the beam's angular spread.
+
 ## Loss mechanisms
 
 Every energy change is booked under a mechanism name in `summary.json → lossBudget` (each mechanism's total in J and as a
@@ -121,7 +145,7 @@ fraction of the input) and per element in `lossJ`. The main names:
 | mechanism | where it comes from |
 |---|---|
 | `fresnel` | a bare interface (no coating) |
-| `coating` | a coated surface in reflection or refraction, chirped mirrors |
+| `coating` | a coated surface in reflection or refraction, chirped mirrors; the [angle dependence](#angle-dependence-on-a-transverse-profile) across a carried profile (any surface) |
 | `grating` | a coated surface in `diffract` mode: the diffraction efficiency |
 | `clip` | a hard aperture. Gaussian beam on a circular aperture of radius a: T = 1 − exp(−2a²/w²); an elliptical beam wx × wy gives the exact integral over the disk, (1/(π wx wy)) ∫ (1 − exp(−a² q)) / q dφ with q = 2 (cos²φ / wx² + sin²φ / wy²); an erf product for a rectangular aperture; per wavelength when the beam size is; chief-ray vignetting from OpticStudio. Also the cell-edge loss of a [modulator](modulator.md#how-a-cell-reaches-the-grid) |
 | `scatter` | total integrated scatter of rough surfaces: reflection (4π σ n cos θ / λ)², transmission (2π σ \|n cos θ − n′ cos θ′\| / λ)², with n, θ before and n′, θ′ after the surface |

@@ -2,6 +2,10 @@
 
 ## 1.0.0 (2026-12-04)
 
+**Coatings: angle dependence across the beam**
+- Changed result (default on): mirrors, interfaces, plates and faces apply r(omega, k) to a carried transverse profile (lateral shift, spatial chirp, angular filtering, depolarisation); `physics.angleResolvedCoatings: false` restores the value at the central angle. 1-D runs are unchanged. The energy change is booked as `coating`. A radial grid at oblique incidence warns and keeps the uniform value.
+- Tests: `CoatingAngleResolvedTests` (7).
+
 **Coatings: second harmonic of films and interfaces**
 - Added: `coating.nonlinear.chi2` (C-infinity-v layers and interface sheets) on mirrors and reflecting interfaces: the harmonic of the reflection. The reflected one propagates in the main beam at 2 omega0 by default (`secondHarmonic` "mainField": the grid is widened to hold it, later elements act on it, and on a carried profile it has the square of the fundamental's shape) or is the by-product `sh` ("byproduct"); the one into the substrate is the by-product `shBack`; values `coatingSecondHarmonicJ`, `coatingSecondHarmonicBackJ`, `coatingSecondHarmonicEfficiency`. No values are built in.
 - Tests: `CoatingChi2Tests` (7), `CoatingChi2PropagationTests` (9).

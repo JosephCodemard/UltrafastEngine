@@ -629,6 +629,10 @@
           "type": "boolean",
           "description": "false removes flat loss terms Default: true."
         },
+        "angleResolvedCoatings": {
+          "type": "boolean",
+          "description": "Apply the angle dependence of mirror, interface and face coatings to a carried transverse profile, r(omega, k): lateral shift, spatial chirp and filtering at oblique incidence (cartesian grid). false: the coefficient at the central angle everywhere Default: true."
+        },
         "beamTracking": {
           "description": "Gaussian beam (q) tracking: \"auto\" (on with a Gaussian inputBeam), \"on\", \"off\" Default: \"auto\"."
         },

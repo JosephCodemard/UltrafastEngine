@@ -156,6 +156,7 @@ Physics switches (docs/reference/run-spec.md#physics).
 | `strictMaterials` | boolean |  | false | Refuse a run that uses approximate or unverified material-catalogue values (the compile error lists them; override each, or give a verified value in your own catalogue file). The environment variable ULTRAFAST_STRICT_MATERIALS=1 does the same |
 | `polarization` | `"jones"` \| `"scalar"` |  | jones | Jones (two polarisations) or scalar |
 | `losses` | boolean |  | true | false removes flat loss terms |
+| `angleResolvedCoatings` | boolean |  | true | Apply the angle dependence of mirror, interface and face coatings to a carried transverse profile, r(omega, k): lateral shift, spatial chirp and filtering at oblique incidence (cartesian grid). false: the coefficient at the central angle everywhere |
 | `beamTracking` | any |  | "auto" | Gaussian beam (q) tracking: "auto" (on with a Gaussian inputBeam), "on", "off" |
 | `spatioTemporal` | any |  | "auto" | Spatio-temporal couplings (angular / spatial dispersion, pulse-front tilt) with the tracked beam: "auto" (tracked, and their group-delay dispersion applied unless an element has traced groupDelayS), "on", "track" (reported only), "profile" (gratings and tilted surfaces tilt each frequency of a carried cartesian profile; the field holds the coupling), "off" (docs/reference/components.md#spatio-temporal-couplings) |
 | `transverse` | object (`transverse`) |  |  | Default spatial model for every bulk/gap/crystal without one |

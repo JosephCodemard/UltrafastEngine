@@ -2188,7 +2188,7 @@ namespace UltrafastEngine.Engine
             else
             {
                 if (ResolveSubstrate(c, e) != null) ce.Notes.Add("substrate: only a reflecting mirror has substrate echoes; ignored");
-                ce.Pre.Add(new InterfaceTerm(ce.Label, before, after, coating, mode, aoi, basis));
+                ce.Pre.Add(new InterfaceTerm(ce.Label, before, after, coating, mode, aoi, basis) { AngleResolved = c.Run.Physics.AngleResolvedCoatings });
             }
             // a nonlinear coating (coating.nonlinear): its segment runs on the field before the surface's reflection r(omega)
             // a time-varying layer index (layer rules that read time) runs in the same segment; without "nonlinear" the segment holds only that part
@@ -2369,10 +2369,10 @@ namespace UltrafastEngine.Engine
             fs.Inside = glass; fs.Outside = med; fs.OutsideIndex = _ => n1; fs.InsideIndex = glass.IndexAt; fs.Omega0 = c.Omega0;
             fs.FrontTiltRad = aoi; fs.BackTiltRad = aoi - sg * apex;
             ce.Faces = fs; ce.InsideMaterial = glass;
-            if (fs.Front.Acts) ce.Pre.Add(new InterfaceTerm(ce.Label + " entrance", med, glass, fs.Front.Coating, "refract", _ => aoi, basis) );
+            if (fs.Front.Acts) ce.Pre.Add(new InterfaceTerm(ce.Label + " entrance", med, glass, fs.Front.Coating, "refract", _ => aoi, basis) { AngleResolved = c.Run.Physics.AngleResolvedCoatings } );
             if (fs.Front.Nonlinear) FaceNonlinear(c, e, ce, fs.Front, false, false, med, glass, aoi, basis, ce.Pre[ce.Pre.Count - 1], false);
             if (path > 0) ce.Pre.Add(new BulkTerm(glass, path));
-            if (fs.Back.Acts) ce.Pre.Add(new InterfaceTerm(ce.Label + " exit", glass, med, fs.Back.Coating == null ? null : fs.Back.FromInside, "refract", w => Math.Asin(n1 * Math.Sin(aoi) / glass.IndexAt(w)) - sg * apex, basis));
+            if (fs.Back.Acts) ce.Pre.Add(new InterfaceTerm(ce.Label + " exit", glass, med, fs.Back.Coating == null ? null : fs.Back.FromInside, "refract", w => Math.Asin(n1 * Math.Sin(aoi) / glass.IndexAt(w)) - sg * apex, basis) { AngleResolved = c.Run.Physics.AngleResolvedCoatings });
             if (fs.Back.Nonlinear) FaceNonlinear(c, e, ce, fs.Back, true, true, glass, med, inner, basis, ce.Pre[ce.Pre.Count - 1], false);
             if (fs.Front.Coating != null || fs.Back.Coating != null) ce.Notes.Add("prism faces: " + fs.Describe());
             ce.Notes.Add(string.Format(CultureInfo.InvariantCulture, "prism: internal angle {0:F3} deg, exit-face incidence {1:F3} deg, leaves at {2:F3} deg (signed)", t2 * 180 / Math.PI, inner * 180 / Math.PI, Math.Asin(n2 * Math.Sin(inner) / n1) * 180 / Math.PI));
@@ -2894,6 +2894,7 @@ namespace UltrafastEngine.Engine
     {
         private readonly LinearTerm _t;
         public ScalarizedTerm(LinearTerm t) { _t = t; Mechanism = t.Mechanism; }
+        public LinearTerm Inner => _t;
         public override string Description => _t.Description + " [s/p averaged]";
         public override double GroupDelayAt(double omega) => _t.GroupDelayAt(omega);
         public override JonesSpectrum Evaluate(OmegaAxis axis)

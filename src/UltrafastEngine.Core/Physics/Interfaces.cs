@@ -410,6 +410,9 @@ namespace UltrafastEngine.Physics
         public Material Before { get; } public Material After { get; } public ICoating Coating { get; }
         public string Mode { get; }  // "refract" | "reflect" | "diffract"
         public Func<double, double> Aoi { get; }
+        /// <summary>Apply the angle-resolved factor r(omega, k) / r(omega, theta0) to a carried transverse profile (<c>physics.angleResolvedCoatings</c>;
+        /// Transverse/AngularCoating.cs). Set by the compiler; false for a term built by hand.</summary>
+        public bool AngleResolved { get; set; }
         public double B11 { get; } public double B12 { get; } public double B21 { get; } public double B22 { get; }
         private readonly string _label;
 
@@ -441,12 +444,11 @@ namespace UltrafastEngine.Physics
             return new DispersionPoint { GroupDelayS = gd, GddS2 = gdd, TodS3 = tod, FrameDelayS = gd, FramePhaseRad = z.Phase, PhaseUnknown = false };
         }
 
-        public SurfaceCoefficients Coefficients(double omega)
-        {
-            var n0 = ThinFilm.ComplexIndex(Before, omega);
-            var ns = ThinFilm.ComplexIndex(After, omega);
-            return Coating.Evaluate(omega, Aoi(omega), n0, ns);
-        }
+        public SurfaceCoefficients Coefficients(double omega) => CoefficientsAt(omega, Aoi(omega));
+
+        /// <summary>The coefficients at another angle of incidence (in <see cref="Before"/>).</summary>
+        public SurfaceCoefficients CoefficientsAt(double omega, double theta)
+            => Coating.Evaluate(omega, theta, ThinFilm.ComplexIndex(Before, omega), ThinFilm.ComplexIndex(After, omega));
 
         protected override void Jones(double[] omega, Complex[] xx, Complex[] xy, Complex[] yx, Complex[] yy)
         {

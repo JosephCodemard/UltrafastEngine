@@ -113,6 +113,9 @@ namespace UltrafastEngine.Specs
         /// <summary>"jones" (full 2x2 polarisation) or "scalar" (s/p averaged).</summary>
         public string Polarization { get; set; } = "jones";
         public bool Losses { get; set; } = true;
+        /// <summary>Coating and interface coefficients resolved over the angles of a carried transverse profile, r(omega, k); false: the value at the
+        /// central angle at every point of the beam.</summary>
+        public bool AngleResolvedCoatings { get; set; } = true;
         /// <summary>Default transverse model for bulk elements and gaps without their own "transverse" (null = 1-D).</summary>
         public JsonValue Transverse { get; set; }
         /// <summary>Gaussian-beam (q-parameter) tracking through the system: "auto" (on when inputBeam is a Gaussian
@@ -140,6 +143,7 @@ namespace UltrafastEngine.Specs
             var allow = o.GetArray("strictMaterialsAllow"); if (allow != null) foreach (var a in allow) p.StrictMaterialsAllow.Add(a.AsString());
             p.Polarization = o.GetString("polarization", "jones");
             p.Losses = o.GetBool("losses", true);
+            p.AngleResolvedCoatings = o.GetBool("angleResolvedCoatings", true);
             p.Transverse = o.Has("transverse") ? o["transverse"] : null;
             p.Ionization = o.Has("ionization") ? o["ionization"] : null;
             if (o.TryGet("beamTracking", out var bt)) p.BeamTracking = bt.Kind == JsonKind.Bool ? (bt.AsBool() ? "on" : "off") : bt.AsString();

@@ -269,7 +269,7 @@ namespace UltrafastEngine.Engine
                 backAoiRev = _ => tOut0;                // an amplifier's reverse pass (parallel faces: tOut0 = tF) enters through the back face
                 frontAoiRev = fs.InternalAngle;
             }
-            InterfaceTerm Term(string side, Material a, Material b, ICoating coat, Func<double, double> aoi) => new InterfaceTerm(ce.Label + " " + side + " face", a, b, coat, "refract", aoi, basis);
+            InterfaceTerm Term(string side, Material a, Material b, ICoating coat, Func<double, double> aoi) => new InterfaceTerm(ce.Label + " " + side + " face", a, b, coat, "refract", aoi, basis) { AngleResolved = c.Run.Physics.AngleResolvedCoatings };
             if (ce.Active is Gain.AmplifierElement amp)
             {
                 var fp = new FacePasses(

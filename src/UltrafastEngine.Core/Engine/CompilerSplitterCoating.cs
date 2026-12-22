@@ -161,7 +161,7 @@ namespace UltrafastEngine.Engine
             if (!(Math.Abs(aoi) < Math.PI / 2)) throw new JsonException(where + ": aoiDeg must lie between -90 and 90 degrees.");
             var basis = BasisTracker.FromPsi(Angle(c, e, "planeOfIncidence", Math.PI / 2));
             var air = GetMaterial(c, "Air");
-            ce.Pre.Add(new InterfaceTerm(ce.Label + " (" + bounces + " bounces)", air, substrate, new BounceCoating(coat, bounces), "reflect", _ => aoi, basis));
+            ce.Pre.Add(new InterfaceTerm(ce.Label + " (" + bounces + " bounces)", air, substrate, new BounceCoating(coat, bounces), "reflect", _ => aoi, basis) { AngleResolved = c.Run.Physics.AngleResolvedCoatings });
             ce.Notes.Add(string.Format(CultureInfo.InvariantCulture, "coating: {0} on {1} at {2:G6} deg, {3} bounce(s): r(omega)^{3} (its phase, group delay and reflectance)", coat.Description, substrate.Name, aoi * 180 / Math.PI, bounces));
             return true;
         }

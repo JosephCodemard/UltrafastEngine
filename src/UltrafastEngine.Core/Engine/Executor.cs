@@ -44,6 +44,8 @@ namespace UltrafastEngine.Engine
         public double CriticalPowerRatio = double.NaN;
         public bool Probe;
         public List<string> Notes = new List<string>();
+        /// <summary>Warnings raised while the linear terms were applied; moved to the run's warnings after the element.</summary>
+        internal List<string> TermWarnings = new List<string>();
         public List<string> Terms = new List<string>();
         /// <summary>Fields produced by the element but not followed (e.g. idler, residual pump), with their summaries.</summary>
         public Dictionary<string, PulseSummary> Byproducts = new Dictionary<string, PulseSummary>(StringComparer.OrdinalIgnoreCase);
@@ -689,6 +691,7 @@ namespace UltrafastEngine.Engine
             }
             if (rec.OutsideDataFraction > 1e-3)
                 rec.Notes.Add(string.Format(CultureInfo.InvariantCulture, "{0:P2} of the spectral energy lies outside the sampled data range (extrapolated dispersion)", rec.OutsideDataFraction));
+            foreach (var w in rec.TermWarnings) { string msg = "Element '" + el.Id + "': " + w; if (!res.Warnings.Contains(msg)) res.Warnings.Add(msg); }
             res.Records.Add(rec);
             if (el.Probe) res.Snapshots.Add(Snapshot(el.Id, pulse, snapPoints));
             res.At[el.Id] = pulse;
@@ -886,6 +889,7 @@ namespace UltrafastEngine.Engine
             double e0 = p.TotalEnergyJ(), booked = 0;
             var q = tail.Apply(p, terms, (m, dE) => { AddLoss(rec, m, dE); booked += dE; });
             AddLoss(rec, "delayed light (tail)", (e0 - q.TotalEnergyJ()) - booked);
+            foreach (var t in terms) q = ApplyAngle(q, t, rec);
             foreach (var t in terms)
             {
                 var d = Reported(t, p.Grid);
@@ -967,9 +971,23 @@ namespace UltrafastEngine.Engine
                 q = p.WithSpectrum(bx, by);
             }
             AddLoss(rec, t.Mechanism, e0 - q.TotalEnergyJ());
+            q = ApplyAngle(q, t, rec);
             var d = Reported(t, grid);
             if (!double.IsNaN(d.GroupDelayS)) own += d;
             rec.Terms.Add(t.Description);
+            return q;
+        }
+
+        /// <summary>The angle-resolved part of a surface term on the carried profile (Transverse/AngularCoating.cs); its energy change is booked
+        /// as "coating".</summary>
+        private static PulseField ApplyAngle(PulseField p, LinearTerm t, ElementRecord rec)
+        {
+            var scalar = t as ScalarizedTerm;
+            if (!((scalar?.Inner ?? t) is InterfaceTerm s) || !s.AngleResolved || p.Profile == null) return p;
+            var q = Transverse.AngularCoating.Apply(p, s, scalar != null, out string warning, out string note);
+            if (warning != null && !rec.TermWarnings.Contains(warning)) { rec.TermWarnings.Add(warning); rec.Notes.Add(warning); }
+            if (note != null && !rec.Notes.Contains(note)) rec.Notes.Add(note);
+            if (!ReferenceEquals(q, p)) AddLoss(rec, "coating", p.TotalEnergyJ() - q.TotalEnergyJ());
             return q;
         }
 

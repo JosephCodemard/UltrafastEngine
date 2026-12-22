@@ -160,7 +160,7 @@ namespace UltrafastEngine.Engine
             ce.Surface = new SurfaceInfo { AoiRad = aoi, Coating = faces.Front.Coating?.Description ?? "bare" };
             AddClip(c, e, ce);
             InterfaceTerm frontTerm = null;
-            if (faces.Front.Acts) ce.Pre.Add(frontTerm = new InterfaceTerm(ce.Label + " front", medium, mat, faces.Front.FromOutside, "refract", _ => aoi, basis));
+            if (faces.Front.Acts) ce.Pre.Add(frontTerm = new InterfaceTerm(ce.Label + " front", medium, mat, faces.Front.FromOutside, "refract", _ => aoi, basis) { AngleResolved = c.Run.Physics.AngleResolvedCoatings });
             if (faces.Front.Nonlinear) FaceNonlinear(c, e, ce, faces.Front, false, false, medium, mat, aoi, basis, frontTerm, false);
 
             // OD: absorptive = distributed in the bulk; reflective = at the front coating (reflected light leaves the beam)
@@ -214,7 +214,7 @@ namespace UltrafastEngine.Engine
                 ce.Notes.Add(string.Format(CultureInfo.InvariantCulture, "absorptive ND: OD {0:G4} distributed over the {1:G4} mm path", odAt0, L * 1e3));
             if (faces.Back.Acts)
             {
-                var backTerm = new InterfaceTerm(ce.Label + " back", mat, medium, faces.Back.FromInside, "refract", thetaT, basis);
+                var backTerm = new InterfaceTerm(ce.Label + " back", mat, medium, faces.Back.FromInside, "refract", thetaT, basis) { AngleResolved = c.Run.Physics.AngleResolvedCoatings };
                 ce.Post.Add(backTerm);
                 if (faces.Back.Nonlinear) FaceNonlinear(c, e, ce, faces.Back, true, true, mat, medium, tt0, basis, backTerm, true);
             }
@@ -559,17 +559,17 @@ namespace UltrafastEngine.Engine
                 var stack = new StackCoating(layers, string.Format(CultureInfo.InvariantCulture, "TFP stack (HL)^{0}H at {1:G4} deg, {2:G4} nm", pairs, aoi * 180 / Math.PI, lamD * 1e9));
                 ce.Surface.Coating = stack.Description;
                 if (output == "reflected")
-                    ce.Pre.Add(new InterfaceTerm(ce.Label, medium, sub, stack, "reflect", _ => aoi, basis));
+                    ce.Pre.Add(new InterfaceTerm(ce.Label, medium, sub, stack, "reflect", _ => aoi, basis) { AngleResolved = c.Run.Physics.AngleResolvedCoatings });
                 else
                 {
-                    ce.Pre.Add(new InterfaceTerm(ce.Label + " coating", medium, sub, stack, "refract", _ => aoi, basis));
+                    ce.Pre.Add(new InterfaceTerm(ce.Label + " coating", medium, sub, stack, "refract", _ => aoi, basis) { AngleResolved = c.Run.Physics.AngleResolvedCoatings });
                     double d = Num(c, e, "thicknessM", 3e-3);
                     var thetaT = InternalAngle(medium, sub, aoi);
                     double L = d / Math.Cos(thetaT(c.Omega0));
                     CompileBulk(c, Inner(c, e, subName, L), ce, false);
                     AddTiltedPath(c, ce, medium, sub, d, aoi);
                     ce.LengthM = L;
-                    ce.Post.Add(new InterfaceTerm(ce.Label + " back", sub, medium, CoatingFrom(c, e, "coatingBack"), "refract", thetaT, basis));
+                    ce.Post.Add(new InterfaceTerm(ce.Label + " back", sub, medium, CoatingFrom(c, e, "coatingBack"), "refract", thetaT, basis) { AngleResolved = c.Run.Physics.AngleResolvedCoatings });
                     ce.TrackingIndex = sub.IndexAt(c.Omega0);
                 }
                 // design check at the carrier
