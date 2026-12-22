@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import json
 import math
-from typing import TYPE_CHECKING, Any, Dict, Iterable, List, Mapping, Optional, Sequence
+from typing import TYPE_CHECKING, Any, Dict, Iterable, List, Mapping, Optional, Sequence, TypedDict, cast
 
 if TYPE_CHECKING:  # TypedDicts for editors (python/tools/gen_types.py)
     from . import types as T
@@ -768,6 +768,49 @@ def soft_aperture(id: str, radius_m: float, order: int = 1, **extra) -> dict:
 # beams
 def gaussian_beam(w0_m: float, z_waist_m: float = 0.0, m2: float = 1.0, wavelength_m: Optional[float] = None) -> dict:
     return _clean({"kind": "gaussian", "w0M": w0_m, "zWaistM": z_waist_m, "m2": m2, "wavelengthM": wavelength_m})
+
+
+class CellModeBeam(TypedDict, total=False):
+    """A beam of kind "cellMode": the Kerr-matched mode of a two-mirror multi-pass cell (keys of the ``cellMode`` command)."""
+    kind: str
+    mirrorRadiusM: float
+    mirrorRadiiM: List[float]
+    separationM: float
+    reentrant: Dict[str, int]
+    gas: Dict[str, Any]
+    plates: List[Dict[str, Any]]
+    fillIndex: float
+    fillN2M2PerW: float
+    aoiDeg: float
+    aoiDegPerMirror: List[float]
+    planeOfIncidenceDeg: float
+    peakPowerW: float
+    wavelengthM: float
+    offsetM: float
+    passes: int
+    lensModel: str
+    slices: int
+    m2: float
+
+
+def cell_mode_beam(mirror_radius_m: Optional[float] = None, separation_m: Optional[float] = None, *, mirror_radii_m: Optional[Sequence[float]] = None,
+                   reentrant: Optional[Mapping[str, int]] = None, gas: Optional[Mapping[str, Any]] = None,
+                   plates: Optional[Sequence[Mapping[str, Any]]] = None, fill_index: Optional[float] = None,
+                   fill_n2_m2_per_w: Optional[float] = None, aoi_deg: Optional[float] = None, aoi_deg_per_mirror: Optional[Sequence[float]] = None,
+                   plane_of_incidence_deg: Optional[float] = None, peak_power_w: Optional[float] = None, wavelength_m: Optional[float] = None,
+                   pass_: Optional[int] = None, offset_m: Optional[float] = None, passes: Optional[int] = None,
+                   lens_model: Optional[str] = None, slices: Optional[int] = None, m2: Optional[float] = None) -> CellModeBeam:
+    """The matched mode of a multi-pass cell as a beam (element ``beam``, ``input_beam`` of a system or a run). ``pass_`` is the
+    traversal the element is (odd: mirror 1 to mirror 2), ``offset_m`` where it starts from the mirror it leaves; ``peak_power_w``
+    defaults to the peak power of the input pulse."""
+    out = _clean({"kind": "cellMode", "mirrorRadiusM": mirror_radius_m,
+                  "mirrorRadiiM": None if mirror_radii_m is None else list(map(float, mirror_radii_m)), "separationM": separation_m,
+                  "reentrant": None if reentrant is None else dict(reentrant), "gas": None if gas is None else dict(gas),
+                  "plates": None if plates is None else [dict(p) for p in plates], "fillIndex": fill_index, "fillN2M2PerW": fill_n2_m2_per_w,
+                  "aoiDeg": aoi_deg, "aoiDegPerMirror": None if aoi_deg_per_mirror is None else list(map(float, aoi_deg_per_mirror)),
+                  "planeOfIncidenceDeg": plane_of_incidence_deg, "peakPowerW": peak_power_w, "wavelengthM": wavelength_m, "pass": pass_,
+                  "offsetM": offset_m, "passes": passes, "lensModel": lens_model, "slices": slices, "m2": m2})
+    return cast(CellModeBeam, out)
 
 
 def constant_beam(radius_m: Optional[float] = None, area_m2: Optional[float] = None) -> dict:

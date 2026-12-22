@@ -140,12 +140,12 @@ namespace UltrafastEngine.Engine
             if (areaSource == null)
             {
                 var bspec = Model(c, e, "beam", out _);
-                if (bspec != null) elementArea = c.Reg.Create<IBeamModel>("beam", ModelSpec.WithGaussianBeamDefaults(bspec, c.Omega0)).EffectiveArea(0);
+                if (bspec != null) elementArea = c.Reg.Create<IBeamModel>("beam", ModelSpec.WithGaussianBeamDefaults(bspec, c.Omega0, null, () => c.Out.InputPeakPowerW)).EffectiveArea(0);
                 var tracked = TrackedBeam(c, 1.0);
                 if (tracked != null) { fallbackArea = tracked.EffectiveArea(0); fallbackSource = "the tracked Gaussian beam"; }
                 else
                 {
-                    var ib = c.Run?.InputBeam ?? c.Sys?.InputBeam;
+                    var ib = c.Out.InputBeam;
                     if (ib != null)
                     {
                         var spec = ModelSpec.WithGaussianBeamDefaults(ModelSpec.FromJson(ib, ModelSource.SystemData, "inputBeam"), c.Omega0);

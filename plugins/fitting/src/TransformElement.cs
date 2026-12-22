@@ -222,7 +222,7 @@ namespace UltrafastEngine.Plugins.Fitting
             var b = new BeamArea();
             Models.IBeamModel Make(JsonValue v, Models.ModelSource src, string origin)
             {
-                var spec = Models.ModelSpec.WithGaussianBeamDefaults(Models.ModelSpec.FromJson(v, src, origin), s.Omega0);   // on a copy: the system's JSON stays as written
+                var spec = Models.ModelSpec.WithGaussianBeamDefaults(Models.ModelSpec.FromJson(v, src, origin), s.Omega0, null, () => s.InputPeakPowerW);   // on a copy: the system's JSON stays as written
                 return s.Registry.Create<Models.IBeamModel>("beam", spec);
             }
             if (e.Json.Has("beam")) b.ElementAreaM2 = Make(e.Json["beam"], Models.ModelSource.SystemData, "element " + e.Id + " beam").EffectiveArea(0);
@@ -230,7 +230,7 @@ namespace UltrafastEngine.Plugins.Fitting
             if (tracked != null) { b.FallbackAreaM2 = tracked.EffectiveArea(0); b.FallbackSource = "the tracked Gaussian beam"; }
             else
             {
-                var ib = s.Run?.InputBeam ?? s.System?.InputBeam;
+                var ib = s.InputBeam;
                 if (ib != null) { b.FallbackAreaM2 = Make(ib, Models.ModelSource.SystemData, "inputBeam").EffectiveArea(0); b.FallbackSource = "inputBeam"; }
             }
             return b;

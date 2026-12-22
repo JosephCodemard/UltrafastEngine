@@ -1625,6 +1625,40 @@ Losses and dispersion between passes / per round trip.
 | `todS3` | number | s^3 |  | TOD |
 | `materials` | array of `materialPath` |  |  | Material paths {name, lengthM} |
 
+### `cellGas`
+
+The gas of a multi-pass cell. More: [models.md#beam](models.md#beam)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `species` | string |  |  | Gas name **Required.** |
+| `pressureBar` | number | bar |  | Pressure |
+| `pressurePa` | number | Pa |  | Pressure (instead of pressureBar) |
+| `temperatureK` | number | K | 293.15 | Temperature |
+| `densityModel` | string |  | "ideal" | Density model |
+| `n2M2PerW` | number | m^2/W |  | n2 (default: the library's at this pressure) |
+
+### `cellPlate`
+
+A plate between the mirrors of a cell, at normal incidence. More: [models.md#beam](models.md#beam)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `material` | string |  |  | Material (or give index) |
+| `thicknessM` | number | m |  | Thickness **Required.** |
+| `positionM` | number | m | separationM / 2 | Centre, from mirror 1 |
+| `index` | number |  |  | Refractive index |
+| `n2M2PerW` | number | m^2/W |  | n2 |
+
+### `cellReentrant`
+
+A Herriott pattern that closes after roundTrips round trips, winding order times. More: [models.md#beam](models.md#beam)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `roundTrips` | integer |  | passes / 2 | Round trips N |
+| `order` | integer |  | 1 | Order k |
+
 ### `chirp`
 
 Spectral phase coefficients about the carrier.
@@ -2782,6 +2816,32 @@ Avalanche generation rate (1/(m^3 s)) from an expression in rho (1/m^3), I (W/m^
 | key | type | unit | default | meaning |
 |---|---|---|---|---|
 | `expr` | string |  |  | The generation rate (1/(m^3 s)) **Required.** |
+
+### beam / `cellMode`
+
+The Kerr-matched mode of a two-mirror multi-pass cell (the cellMode command) at a point of the cell: a Gaussian per axis. More: [models.md#beam](models.md#beam)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `mirrorRadiusM` | number | m |  | Radius of curvature of both concave mirrors |
+| `mirrorRadiiM` | number or array | m |  | [R1, R2] instead of mirrorRadiusM |
+| `separationM` | number | m |  | Mirror spacing (or give reentrant) |
+| `reentrant` | object (`cellReentrant`) |  |  | Herriott spacing of equal mirrors |
+| `gas` | object (`cellGas`) |  |  | Gas that fills the cell |
+| `plates` | array of `cellPlate` |  |  | Plates between the mirrors |
+| `fillIndex` | number |  | 1 | Index of a uniform fill (instead of gas) |
+| `fillN2M2PerW` | number | m^2/W | 0 | n2 of a uniform fill |
+| `aoiDeg` | number | deg | 0 | Angle of incidence on both mirrors |
+| `aoiDegPerMirror` | number or array | deg |  | [mirror 1, mirror 2] instead of aoiDeg |
+| `planeOfIncidenceDeg` | number | deg | 0 | Tangential plane: 0 is x, 90 is y |
+| `peakPowerW` | number | W | the peak power of the input pulse | Peak power in the cell |
+| `wavelengthM` | number | m |  | Wavelength (filled in from the carrier) |
+| `pass` | integer |  | 1 | Which traversal the element is: odd from mirror 1 to mirror 2, even back |
+| `offsetM` | number | m | 0 | Where the element starts, from the mirror the traversal leaves |
+| `passes` | integer |  | 2 | Passes through the cell (for reentrant without roundTrips) |
+| `lensModel` | `"secondMoment"` \| `"paraxial"` |  | "secondMoment" | Kerr lens of a slice |
+| `slices` | integer |  | 12 | Kerr slices per medium |
+| `m2` | number |  | 1 | Beam quality: the radius is sqrt(M^2) times that of the cell mode |
 
 ### beam / `constant`
 

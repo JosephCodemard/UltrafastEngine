@@ -9,11 +9,14 @@
 //
 // Main classes and signatures:
 //   CellModeSolver.Solve(JsonObject request) -> JsonObject          (the "cellMode" command, ultrafast.cells.cell_mode)
+//   CellModeSolver.Run(JsonObject request) -> Solution              (the same solve with the round trip kept; BeamAt(pass, offsetM))
+//                                                                    used by the beam model kind "cellMode" (CellModeBeam.cs)
 //   CellModeSolver.HerriottSpacingM(radiusM, roundTrips, order)     (spacing that closes a Herriott pattern)
 //   CellModeSolver.EmptyCellWaistM(wavelengthM, radius1M, radius2M, separationM)   (Kogelnik-Li waist, closed form)
 //
-// Model and limits: round beams (the x and y planes are the same: a Herriott cell used at small off-axis angle; the astigmatism
-// of the mirrors at the injection angle is not included), thin-lens ABCD in reduced coordinates q^ = q / n (as BeamState), peak
+// Model and limits: a q parameter per axis. A spherical mirror at the angle of incidence theta has the reduced powers
+// 2 n / (R cos theta) (tangential) and 2 n cos theta / R (sagittal) (Kogelnik et al., IEEE JQE 8, 373 (1972)); the Kerr lens of a
+// slice couples the axes through the intensity 2P / (pi wx wy). Plates are at normal incidence, thin-lens ABCD in reduced coordinates q^ = q / n (as BeamState), peak
 // power (the match holds at the pulse peak; the wings see a weaker lens), instantaneous Kerr effect only (no dispersion, no
 // plasma, no time dependence). The Kerr lens of a slice of length dz is 1/f = c n2 I0 dz / w^2 with I0 = 2P / (pi w^2): c = 1 is
 // the second-moment lens (it reproduces the Vlasov-Petrishchev-Talanov law for the rms radius, the default), c = 4 the on-axis
@@ -37,7 +40,7 @@ namespace UltrafastEngine.Lasers
         /// lens of power phi (mirrors), or a Kerr slice of length dz and index n2 (its lens power follows the beam).</summary>
         private struct Op
         {
-            public OpKind Kind; public double L, Phi, N2Dz; public string Tag;
+            public OpKind Kind; public double L, Phi, PhiY, N2Dz, Dz, Index; public int Traversal; public string Tag;
         }
 
         private sealed class Segment { public double LengthM, Index, N2; public string Tag; }
@@ -115,7 +118,50 @@ namespace UltrafastEngine.Lasers
 
         // ------------------------------------------------------------------------------------------ solve
 
-        public static JsonObject Solve(JsonObject r)
+        /// <summary>A solved cell: the report of the command and, when matched, the launch-plane 1/q^ of both axes and the round trip
+        /// with its final lens powers.</summary>
+        public sealed class Solution
+        {
+            public JsonObject Report;
+            public bool Matched;
+            public double LaunchIndex, WavelengthM, SeparationM;
+            public Complex PX, PY;
+            internal object Ops; internal double[] PhiX, PhiY;
+
+            /// <summary>1/q^ of one axis, and the index there, at offsetM along traversal <paramref name="pass"/> (1: mirror 1 to mirror 2,
+            /// 2: back; later passes repeat these, the mode reproduces itself after a round trip).</summary>
+            public (Complex P, double Index) At(bool y, int pass, double offsetM)
+            {
+                var ops = (List<Op>)Ops; var phi = y ? PhiY : PhiX;
+                int target = (pass - 1) % 2 + 1;
+                var p = y ? PY : PX; double z = 0, index = LaunchIndex;
+                for (int i = 0; i < ops.Count; i++)
+                {
+                    var o = ops[i];
+                    if (o.Traversal < target)
+                    {
+                        if (o.Kind == OpKind.Prop) { p = p / (1 + o.L * p); index = o.Index; } else p -= phi[i];
+                        continue;
+                    }
+                    if (o.Kind == OpKind.Prop)
+                    {
+                        index = o.Index;
+                        if (z + o.Dz >= offsetM - 1e-12)
+                        {
+                            double l = o.L * Math.Max(0, Math.Min(1, (offsetM - z) / o.Dz));
+                            return (p / (1 + l * p), index);
+                        }
+                        p = p / (1 + o.L * p); z += o.Dz;
+                    }
+                    else p -= phi[i];
+                }
+                return (p, index);
+            }
+        }
+
+        public static JsonObject Solve(JsonObject r) => Run(r).Report;
+
+        public static Solution Run(JsonObject r)
         {
             double lam = r.GetRequiredDouble("wavelengthM", "cellMode");
             if (!(lam > 0)) throw new JsonException("cellMode: wavelengthM must be positive.");
@@ -141,6 +187,17 @@ namespace UltrafastEngine.Lasers
             string lensModel = r.GetString("lensModel", "secondMoment");
             if (lensModel == "secondMoment") coef = 1; else if (lensModel == "paraxial") coef = 4; else throw new JsonException("cellMode: lensModel is \"secondMoment\" or \"paraxial\".");
             int sliceDefault = Math.Max(1, r.GetInt("slices", 12));
+            double aoi1 = r.GetDouble("aoiDeg", 0), aoi2 = aoi1;
+            if (r.Has("aoiDegPerMirror"))
+            {
+                if (r.Has("aoiDeg")) throw new JsonException("cellMode: give aoiDeg or aoiDegPerMirror, not both.");
+                var a = r.GetDoubleArray("aoiDegPerMirror");
+                if (a.Length != 2) throw new JsonException("cellMode: aoiDegPerMirror is two angles [mirror 1, mirror 2].");
+                aoi1 = a[0]; aoi2 = a[1];
+            }
+            if (!(Math.Abs(aoi1) < 90) || !(Math.Abs(aoi2) < 90)) throw new JsonException("cellMode: the angle of incidence must be between -90 and 90 deg.");
+            // as BeamState.TangentialIsX: the tangential plane is x for planeOfIncidenceDeg within 45 deg of 0
+            bool tangentialX = Math.Abs(Math.Cos(r.GetDouble("planeOfIncidenceDeg", 0) * Math.PI / 180)) > Math.Sqrt(0.5);
 
             // the medium along one traversal, from mirror 1 to mirror 2
             double gasN = 1.0, gasN2 = 0; string gasName = "vacuum";
@@ -185,7 +242,7 @@ namespace UltrafastEngine.Lasers
 
             // the round trip as a list of ops, starting just after mirror 1
             var ops = new List<Op>();
-            void Traverse(IList<Segment> order, double mirrorRadius, double mirrorIndex, string mirrorName)
+            void Traverse(IList<Segment> order, double mirrorRadius, double mirrorIndex, string mirrorName, double angleDeg, int traversal)
             {
                 foreach (var s in order)
                 {
@@ -194,103 +251,125 @@ namespace UltrafastEngine.Lasers
                     double dz = s.LengthM / sl;
                     for (int k = 0; k < sl; k++)
                     {
-                        if (kerr) { ops.Add(new Op { Kind = OpKind.Prop, L = dz / 2 / s.Index }); ops.Add(new Op { Kind = OpKind.Kerr, N2Dz = s.N2 * dz, Tag = s.Tag }); ops.Add(new Op { Kind = OpKind.Prop, L = dz / 2 / s.Index }); }
-                        else ops.Add(new Op { Kind = OpKind.Prop, L = dz / s.Index });
+                        var half = new Op { Kind = OpKind.Prop, L = dz / 2 / s.Index, Dz = dz / 2, Index = s.Index, Traversal = traversal };
+                        if (kerr) { ops.Add(half); ops.Add(new Op { Kind = OpKind.Kerr, N2Dz = s.N2 * dz, Traversal = traversal, Tag = s.Tag }); ops.Add(half); }
+                        else ops.Add(new Op { Kind = OpKind.Prop, L = dz / s.Index, Dz = dz, Index = s.Index, Traversal = traversal });
                     }
                 }
-                ops.Add(new Op { Kind = OpKind.Lens, Phi = 2 * mirrorIndex / mirrorRadius, Tag = mirrorName });
+                double cos = Math.Cos(angleDeg * Math.PI / 180);
+                double tan = 2 * mirrorIndex / (mirrorRadius * cos), sag = 2 * mirrorIndex * cos / mirrorRadius;
+                ops.Add(new Op { Kind = OpKind.Lens, Phi = tangentialX ? tan : sag, PhiY = tangentialX ? sag : tan, Traversal = traversal, Tag = mirrorName });
             }
-            Traverse(segs, R2, segs[segs.Count - 1].Index, "mirror 2");
-            Traverse(segs.AsEnumerable().Reverse().ToList(), R1, segs[0].Index, "mirror 1");
+            Traverse(segs, R2, segs[segs.Count - 1].Index, "mirror 2", aoi2, 1);
+            Traverse(segs.AsEnumerable().Reverse().ToList(), R1, segs[0].Index, "mirror 1", aoi1, 2);
             int nOps = ops.Count;
-            var fixedPhi = new double[nOps];
-            for (int i = 0; i < nOps; i++) if (ops[i].Kind == OpKind.Lens) fixedPhi[i] = ops[i].Phi;
+            var fixedX = new double[nOps]; var fixedY = new double[nOps];
+            for (int i = 0; i < nOps; i++) if (ops[i].Kind == OpKind.Lens) { fixedX[i] = ops[i].Phi; fixedY[i] = ops[i].PhiY; }
 
-            // ---- empty (linear) cell: the Kogelnik-Li eigenmode of the round trip
-            var m0 = Matrix(ops, fixedPhi);
-            double h0 = (m0[0] + m0[3]) / 2;
+            // ---- empty (linear) cell: the Kogelnik-Li eigenmode of the round trip, per axis
+            var m0x = Matrix(ops, fixedX); var m0y = Matrix(ops, fixedY);
+            double h0 = (m0x[0] + m0x[3]) / 2, h0y = (m0y[0] + m0y[3]) / 2;
             var res = new JsonObject();
+            var sol = new Solution { Report = res, WavelengthM = lam, SeparationM = d };
             res.Set("wavelengthM", lam).Set("mirrorRadiiM", JsonValue.FromArray(new[] { R1, R2 })).Set("separationM", d).Set("passes", passes)
                .Set("peakPowerW", power).Set("lensModel", lensModel).Set("gasIndex", gasN);
-            res.Set("emptyCellStability", h0);
+            res.Set("emptyCellStability", h0).Set("emptyCellStabilityY", h0y);
             double g1 = 1 - d / R1, g2 = 1 - d / R2;
             res.Set("g1", g1).Set("g2", g2);
-            bool stable0 = Math.Abs(h0) < 1 && m0[1] != 0;
+            bool stable0 = Math.Abs(h0) < 1 && m0x[1] != 0 && Math.Abs(h0y) < 1 && m0y[1] != 0;
             res.Set("emptyCellStable", stable0);
             if (!stable0)
             {
-                res.Set("matched", false).Set("message", "the empty cell is unstable (|(A + D) / 2| = " + Math.Abs(h0).ToString("G4", CultureInfo.InvariantCulture) + " >= 1): g1 g2 must lie between 0 and 1.");
-                return res;
+                double bad = Math.Abs(h0) < 1 && m0x[1] != 0 ? h0y : h0;
+                res.Set("matched", false).Set("message", "the empty cell is unstable (|(A + D) / 2| = " + Math.Abs(bad).ToString("G4", CultureInfo.InvariantCulture) + " >= 1): g1 g2 must lie between 0 and 1 (at an angle of incidence, with R cos(theta) and R / cos(theta) as the radii).");
+                return sol;
             }
             double n0 = segs[0].Index;   // index at the launch plane (just after mirror 1)
-            var p0 = Eigen(m0);
-            res.Set("emptyCell", Describe(p0, lam, n0, ops, fixedPhi, d));
-            res.Set("roundTripGouyPhaseRad", GouyPhase(m0));
+            var p0x = Eigen(m0x); var p0y = Eigen(m0y);
+            res.Set("emptyCell", DescribeAxes(p0x, p0y, lam, n0, ops, fixedX, fixedY, d));
+            res.Set("roundTripGouyPhaseRad", GouyPhase(m0x)).Set("roundTripGouyPhaseYRad", GouyPhase(m0y));
 
             // ---- the Kerr-matched mode: damped fixed point, continuation in the power
             var kerrIdx = Enumerable.Range(0, nOps).Where(i => ops[i].Kind == OpKind.Kerr).ToArray();
-            var phi = (double[])fixedPhi.Clone();
-            var pCur = p0; int iterations = 0; bool converged = true; string failure = null;
-            double lensScale = coef * 2 / Math.PI;     // 1/f = c n2 dz (2P / pi w^2) / w^2
+            var phiX = (double[])fixedX.Clone(); var phiY = (double[])fixedY.Clone();
+            var pX = p0x; var pY = p0y; int iterations = 0; bool converged = true; string failure = null;
+            double lensScale = coef * 2 / Math.PI;     // 1/f_x = c n2 dz (2P / pi wx wy) / wx^2
             if (kerrIdx.Length > 0)
             {
                 int steps = 10;
                 for (int s = 1; s <= steps && converged; s++)
                 {
                     double P = power * s / steps; double alpha = 0.5; int inner = 0; bool ok = false;
-                    var wAt = new double[nOps];
+                    var wx = new double[nOps]; var wy = new double[nOps];
                     while (inner++ < 400)
                     {
                         iterations++;
-                        Trace(ops, phi, pCur, lam, wAt);
+                        Trace(ops, phiX, pX, lam, wx); Trace(ops, phiY, pY, lam, wy);
                         double change = 0;
-                        var next = (double[])phi.Clone();
+                        var nextX = (double[])phiX.Clone(); var nextY = (double[])phiY.Clone();
                         foreach (var i in kerrIdx)
                         {
-                            double w = wAt[i];
-                            double target = lensScale * ops[i].N2Dz * P / (w * w * w * w);
-                            next[i] = (1 - alpha) * phi[i] + alpha * target;
-                            change = Math.Max(change, Math.Abs(next[i] - phi[i]) / (Math.Abs(next[i]) + 1e-30));
+                            double a = wx[i], b = wy[i];
+                            double targetX = lensScale * ops[i].N2Dz * P / (a * a * a * b);
+                            double targetY = lensScale * ops[i].N2Dz * P / (b * b * b * a);
+                            nextX[i] = (1 - alpha) * phiX[i] + alpha * targetX;
+                            nextY[i] = (1 - alpha) * phiY[i] + alpha * targetY;
+                            change = Math.Max(change, Math.Abs(nextX[i] - phiX[i]) / (Math.Abs(nextX[i]) + 1e-30));
+                            change = Math.Max(change, Math.Abs(nextY[i] - phiY[i]) / (Math.Abs(nextY[i]) + 1e-30));
                         }
-                        var mm = Matrix(ops, next);
-                        double hh = (mm[0] + mm[3]) / 2;
-                        if (!(Math.Abs(hh) < 1) || mm[1] == 0 || double.IsNaN(hh)) { alpha *= 0.5; if (alpha < 1e-4) break; continue; }
-                        phi = next; pCur = Eigen(mm);
+                        var mx = Matrix(ops, nextX); var my = Matrix(ops, nextY);
+                        double hx = (mx[0] + mx[3]) / 2, hy = (my[0] + my[3]) / 2;
+                        if (!(Math.Abs(hx) < 1) || mx[1] == 0 || double.IsNaN(hx) || !(Math.Abs(hy) < 1) || my[1] == 0 || double.IsNaN(hy)) { alpha *= 0.5; if (alpha < 1e-4) break; continue; }
+                        phiX = nextX; phiY = nextY; pX = Eigen(mx); pY = Eigen(my);
                         if (change < 1e-13) { ok = true; break; }
                     }
                     if (!ok) { converged = false; failure = "no self-consistent stable mode at " + (P).ToString("G4", CultureInfo.InvariantCulture) + " W (the Kerr lens drives the cell out of its stability range, or the iteration did not converge)."; }
                 }
             }
-            var mf = Matrix(ops, phi);
-            double hf = (mf[0] + mf[3]) / 2;
+            var mfx = Matrix(ops, phiX); var mfy = Matrix(ops, phiY);
+            double hfx = (mfx[0] + mfx[3]) / 2, hfy = (mfy[0] + mfy[3]) / 2;
             res.Set("iterations", iterations);
-            if (!converged || !(Math.Abs(hf) < 1))
+            if (!converged || !(Math.Abs(hfx) < 1) || !(Math.Abs(hfy) < 1))
             {
                 res.Set("matched", false).Set("message", failure ?? "unstable");
-                return res;
+                return sol;
             }
             // residual of the self-consistency: trace the final mode with the lenses of its own radii
-            var wChk = new double[nOps];
-            var pEnd = Trace(ops, phi, pCur, lam, wChk);
-            double resid = Complex.Abs(pEnd - pCur) / Complex.Abs(pCur);
-            foreach (var i in kerrIdx) resid = Math.Max(resid, Math.Abs(phi[i] - lensScale * ops[i].N2Dz * power / Math.Pow(wChk[i], 4)) / phi[i]);
-            res.Set("matched", true).Set("residual", resid).Set("stability", hf);
-            res.Set("roundTripGouyPhaseKerrRad", GouyPhase(mf));
-            res.Set("mode", Describe(pCur, lam, n0, ops, phi, d));
+            var cx = new double[nOps]; var cy = new double[nOps];
+            var endX = Trace(ops, phiX, pX, lam, cx); var endY = Trace(ops, phiY, pY, lam, cy);
+            double resid = Math.Max(Complex.Abs(endX - pX) / Complex.Abs(pX), Complex.Abs(endY - pY) / Complex.Abs(pY));
+            foreach (var i in kerrIdx)
+            {
+                resid = Math.Max(resid, Math.Abs(phiX[i] - lensScale * ops[i].N2Dz * power / (cx[i] * cx[i] * cx[i] * cy[i])) / phiX[i]);
+                resid = Math.Max(resid, Math.Abs(phiY[i] - lensScale * ops[i].N2Dz * power / (cy[i] * cy[i] * cy[i] * cx[i])) / phiY[i]);
+            }
+            sol.Matched = true; sol.PX = pX; sol.PY = pY; sol.PhiX = phiX; sol.PhiY = phiY; sol.Ops = ops; sol.LaunchIndex = n0;
+            res.Set("matched", true).Set("residual", resid).Set("stability", hfx).Set("stabilityY", hfy);
+            res.Set("roundTripGouyPhaseKerrRad", GouyPhase(mfx)).Set("roundTripGouyPhaseKerrYRad", GouyPhase(mfy));
+            res.Set("mode", DescribeAxes(pX, pY, lam, n0, ops, phiX, phiY, d));
 
             // ---- Kerr numbers on the matched mode
-            double bRt = 0, lensSum = 0; int kerrCount = 0; double bRtAxis = 0;
-            foreach (var i in kerrIdx) { double w = wChk[i]; bRtAxis += 2 * Math.PI / lam * ops[i].N2Dz * 2 * power / (Math.PI * w * w); lensSum += phi[i]; kerrCount++; }
-            bRt = bRtAxis;
+            double bRt = 0, lensSum = 0, lensSumY = 0;
+            foreach (var i in kerrIdx) { bRt += 2 * Math.PI / lam * ops[i].N2Dz * 2 * power / (Math.PI * cx[i] * cy[i]); lensSum += phiX[i]; lensSumY += phiY[i]; }
             double nRef = gasN; double pcr = 3.77 * lam * lam / (8 * Math.PI * nRef * Math.Max(gasN2, 1e-300));
             res.Set("bIntegralPerRoundTripRad", bRt).Set("bIntegralTotalRad", bRt * passes / 2.0);
-            res.Set("kerrLensPowerPerRoundTripPerM", lensSum);
+            res.Set("kerrLensPowerPerRoundTripPerM", lensSum).Set("kerrLensPowerPerRoundTripYPerM", lensSumY);
             res.Set("kerrLensFocalLengthPerRoundTripM", lensSum > 0 ? 1 / lensSum : double.PositiveInfinity);
             if (gasN2 > 0) res.Set("criticalPowerGasW", pcr).Set("peakPowerOverCriticalGas", power / pcr);
             // the empty-cell mode launched into the Kerr cell: overlap of the two Gaussian modes at the launch plane
-            res.Set("overlapEmptyModeWithMatchedMode", Overlap(p0, pCur, lam));
-            res.Set("shiftOfWaistRadius", ((JsonObject)res["mode"]).GetDouble("waistRadiusM", 0) / ((JsonObject)res["emptyCell"]).GetDouble("waistRadiusM", 1) - 1);
-            return res;
+            res.Set("overlapEmptyModeWithMatchedMode", p0x == p0y && pX == pY ? Overlap(p0x, pX, lam) : Math.Sqrt(Overlap(p0x, pX, lam) * Overlap(p0y, pY, lam)));
+            var mode = (JsonObject)res["mode"]; var emptyMode = (JsonObject)res["emptyCell"];
+            res.Set("shiftOfWaistRadius", mode.GetDouble("waistRadiusM", 0) / emptyMode.GetDouble("waistRadiusM", 1) - 1);
+            res.Set("shiftOfWaistRadiusY", mode.GetObject("y").GetDouble("waistRadiusM", 0) / emptyMode.GetObject("y").GetDouble("waistRadiusM", 1) - 1);
+            return sol;
+        }
+
+        /// <summary>The x-axis description with the per-axis objects "x" and "y".</summary>
+        private static JsonObject DescribeAxes(Complex px, Complex py, double lam, double nLaunch, List<Op> ops, double[] phiX, double[] phiY, double d)
+        {
+            var o = Describe(px, lam, nLaunch, ops, phiX, d);
+            o.Set("x", Describe(px, lam, nLaunch, ops, phiX, d)).Set("y", Describe(py, lam, nLaunch, ops, phiY, d));
+            return o;
         }
 
         /// <summary>Overlap |&lt;u1|u2&gt;|^2 of two round Gaussian modes at the same plane (power coupling efficiency).</summary>

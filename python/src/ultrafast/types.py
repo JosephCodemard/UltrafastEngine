@@ -46,7 +46,7 @@ class AmplifierElement(TypedDict, total=False):
     inversion: Union["Inversion", str]
     """fraction or smallSignalGain (instead of / before a pump)"""
     beam: Union[float, str, Dict[str, Any], List[Any]]
-    """Signal beam A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, sampled)."""
+    """Signal beam A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, cellMode, constant, expression, gaussian, sampled)."""
     modeRadiusM: float
     """Signal 1/e^2 radius (mode area pi w^2 / 2) [m]"""
     transverse: Union["Transverse", str]
@@ -324,7 +324,7 @@ class BulkElement(TypedDict, total=False):
     wedgeDeg: float
     """Wedge between the end faces (back tilt - front tilt; needs faces): deviates the beam (components.md#tilted-faces-brewster-faces-and-wedges) [deg] Default: 0."""
     beam: Union[float, str, Dict[str, Any], List[Any]]
-    """Beam model along the element (z from the element start); needed for nonlinear propagation A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, sampled)."""
+    """Beam model along the element (z from the element start); needed for nonlinear propagation A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, cellMode, constant, expression, gaussian, sampled)."""
     nonlinear: bool
     """false forces linear propagation Default: true (gap: false)."""
     n2: float
@@ -484,7 +484,7 @@ class CrystalElement(TypedDict, total=False):
     detuneDeg: float
     """Tilt from the phase-matching angle [deg]"""
     beam: Union[float, str, Dict[str, Any], List[Any]]
-    """Main beam model A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, sampled)."""
+    """Main beam model A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, cellMode, constant, expression, gaussian, sampled)."""
     aux: List["AuxBeam"]
     """Auxiliary beams (pump, signal, b)"""
     mainRole: str
@@ -872,7 +872,7 @@ class FaradayRotatorElement(TypedDict, total=False):
     wedgeDeg: float
     """Wedge between the end faces (back tilt - front tilt; needs faces): deviates the beam (components.md#tilted-faces-brewster-faces-and-wedges) [deg] Default: 0."""
     beam: Union[float, str, Dict[str, Any], List[Any]]
-    """Beam model along the element (z from the element start); needed for nonlinear propagation A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, sampled)."""
+    """Beam model along the element (z from the element start); needed for nonlinear propagation A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, cellMode, constant, expression, gaussian, sampled)."""
     nonlinear: bool
     """false forces linear propagation Default: true (gap: false)."""
     n2: float
@@ -1089,7 +1089,7 @@ class GainElement(TypedDict, total=False):
     inversion: Union["Inversion", str]
     """fraction or smallSignalGain (instead of / before a pump)"""
     beam: Union[float, str, Dict[str, Any], List[Any]]
-    """Signal beam A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, sampled)."""
+    """Signal beam A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, cellMode, constant, expression, gaussian, sampled)."""
     modeRadiusM: float
     """Signal 1/e^2 radius (mode area pi w^2 / 2) [m]"""
     transverse: Union["Transverse", str]
@@ -1180,7 +1180,7 @@ class GapElement(TypedDict, total=False):
     ghosts: Any
     """Ghost replicas of the end faces: true / false or a ghosts object (components.md#ghost-reflections) Default: false."""
     beam: Union[float, str, Dict[str, Any], List[Any]]
-    """Beam model along the element (z from the element start); needed for nonlinear propagation A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, sampled)."""
+    """Beam model along the element (z from the element start); needed for nonlinear propagation A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, cellMode, constant, expression, gaussian, sampled)."""
     nonlinear: bool
     """false forces linear propagation Default: true (gap: false)."""
     n2: float
@@ -1293,7 +1293,7 @@ class GratingElement(TypedDict, total=False):
     aperture: Union[float, str, Dict[str, Any], List[Any]]
     """Aperture model A model: a number, a name / "@callback" / expression string, or an object with "kind" (circular, none, rectangular)."""
     beam: Union[float, str, Dict[str, Any], List[Any]]
-    """Beam at the surface (instead of beamRadiusM) A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, sampled)."""
+    """Beam at the surface (instead of beamRadiusM) A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, cellMode, constant, expression, gaussian, sampled)."""
     roughnessRmsM: float
     """Rms roughness -> total integrated scatter [m]"""
     lidt: Union["Lidt", str]
@@ -1453,7 +1453,7 @@ class InterfaceElement(TypedDict, total=False):
     aperture: Union[float, str, Dict[str, Any], List[Any]]
     """Aperture model A model: a number, a name / "@callback" / expression string, or an object with "kind" (circular, none, rectangular)."""
     beam: Union[float, str, Dict[str, Any], List[Any]]
-    """Beam at the surface (instead of beamRadiusM) A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, sampled)."""
+    """Beam at the surface (instead of beamRadiusM) A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, cellMode, constant, expression, gaussian, sampled)."""
     roughnessRmsM: float
     """Rms roughness -> total integrated scatter [m]"""
     lidt: Union["Lidt", str]
@@ -1792,7 +1792,7 @@ class MirrorElement(TypedDict, total=False):
     aperture: Union[float, str, Dict[str, Any], List[Any]]
     """Aperture model A model: a number, a name / "@callback" / expression string, or an object with "kind" (circular, none, rectangular)."""
     beam: Union[float, str, Dict[str, Any], List[Any]]
-    """Beam at the surface (instead of beamRadiusM) A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, sampled)."""
+    """Beam at the surface (instead of beamRadiusM) A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, cellMode, constant, expression, gaussian, sampled)."""
     roughnessRmsM: float
     """Rms roughness -> total integrated scatter [m]"""
     lidt: Union["Lidt", str]
@@ -1968,7 +1968,7 @@ class NdFilterElement(TypedDict, total=False):
     kind: Literal["absorptive", "reflective"]
     """ND type (ndFilter) Default: absorptive."""
     beam: Union[float, str, Dict[str, Any], List[Any]]
-    """Beam model along the element (z from the element start); needed for nonlinear propagation A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, sampled)."""
+    """Beam model along the element (z from the element start); needed for nonlinear propagation A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, cellMode, constant, expression, gaussian, sampled)."""
     nonlinear: bool
     """false forces linear propagation Default: true (gap: false)."""
     n2: float
@@ -2162,7 +2162,7 @@ class PlateElement(TypedDict, total=False):
     kind: Literal["absorptive", "reflective"]
     """ND type (ndFilter) Default: absorptive."""
     beam: Union[float, str, Dict[str, Any], List[Any]]
-    """Beam model along the element (z from the element start); needed for nonlinear propagation A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, sampled)."""
+    """Beam model along the element (z from the element start); needed for nonlinear propagation A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, cellMode, constant, expression, gaussian, sampled)."""
     nonlinear: bool
     """false forces linear propagation Default: true (gap: false)."""
     n2: float
@@ -2559,7 +2559,7 @@ class SaturableAbsorberElement(TypedDict, total=False):
     areaM2: float
     """Spot area [m^2]"""
     beam: Union[float, str, Dict[str, Any], List[Any]]
-    """Beam on the absorber A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, sampled)."""
+    """Beam on the absorber A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, cellMode, constant, expression, gaussian, sampled)."""
     sameAs: str
     """Id of an element this one is a copy of: the same type and physical numbers (e.g. a transform used on several passes); it may set only id, label, enabled, wiring (next, inputs, loop, output) and geometry (aoiDeg, aoiRad, tiltXRad, side). Its input pulse and beam are its own (docs/reference/system-file.md#identical-elements)"""
     label: str
@@ -2794,7 +2794,7 @@ class ThinFilmPolarizerElement(TypedDict, total=False):
     reflectanceP: float
     """ideal: Rp Default: 1 - Tp."""
     beam: Union[float, str, Dict[str, Any], List[Any]]
-    """Beam model along the element (z from the element start); needed for nonlinear propagation A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, sampled)."""
+    """Beam model along the element (z from the element start); needed for nonlinear propagation A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, cellMode, constant, expression, gaussian, sampled)."""
     nonlinear: bool
     """false forces linear propagation Default: true (gap: false)."""
     n2: float
@@ -2875,7 +2875,7 @@ class TransformElement(TypedDict, total=False):
     regularization: float
     """Backward propagation: relative Tikhonov level for inverting this element Default: the run's backward.regularization."""
     beam: Union[float, str, Dict[str, Any], List[Any]]
-    """Beam at the element for the kerr, freeCarriers and coating operators (intensity = power / effective area) Default: a carried transverse profile, else the tracked beam, else inputBeam. A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, sampled)."""
+    """Beam at the element for the kerr, freeCarriers and coating operators (intensity = power / effective area) Default: a carried transverse profile, else the tracked beam, else inputBeam. A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, cellMode, constant, expression, gaussian, sampled)."""
     hold: Dict[str, Any]
     """Hold the GDD of all the element's linear operators with a compensating GDD + TOD phase, solved exactly: {gddAtNm, gddFs2 (target, 0)} and / or {meanGddBandNm: [from, to], meanGddFs2 (0)}"""
     sameAs: str
@@ -3106,7 +3106,7 @@ class AutocorrelatorInstrument(TypedDict, total=False):
     sampling: Union["Sampling", str]
     """What part of the beam the instrument sees: near / far field, pinhole, fibre, slit (non-imaging instruments)"""
     beam: Union[float, str, Dict[str, Any], List[Any]]
-    """Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, sampled)."""
+    """Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, cellMode, constant, expression, gaussian, sampled)."""
     filter: Union[float, str, Dict[str, Any], List[Any]]
     """Spectral transmission in front of the instrument (optics, detector spectral response): applied to the field before it is measured A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     detector: Any
@@ -3133,7 +3133,7 @@ class BeamProfileInstrument(TypedDict, total=False):
     sampling: Union["Sampling", str]
     """What part of the beam the instrument sees: near / far field, pinhole, fibre, slit (non-imaging instruments)"""
     beam: Union[float, str, Dict[str, Any], List[Any]]
-    """Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, sampled)."""
+    """Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, cellMode, constant, expression, gaussian, sampled)."""
     filter: Union[float, str, Dict[str, Any], List[Any]]
     """Spectral transmission in front of the instrument (optics, detector spectral response): applied to the field before it is measured A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     detector: Any
@@ -3196,7 +3196,7 @@ class CameraInstrument(TypedDict, total=False):
     sampling: Union["Sampling", str]
     """What part of the beam the instrument sees: near / far field, pinhole, fibre, slit (non-imaging instruments)"""
     beam: Union[float, str, Dict[str, Any], List[Any]]
-    """Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, sampled)."""
+    """Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, cellMode, constant, expression, gaussian, sampled)."""
     filter: Union[float, str, Dict[str, Any], List[Any]]
     """Spectral transmission in front of the instrument (optics, detector spectral response): applied to the field before it is measured A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     detector: Any
@@ -3229,7 +3229,7 @@ class CompressorInstrument(TypedDict, total=False):
     sampling: Union["Sampling", str]
     """What part of the beam the instrument sees: near / far field, pinhole, fibre, slit (non-imaging instruments)"""
     beam: Union[float, str, Dict[str, Any], List[Any]]
-    """Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, sampled)."""
+    """Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, cellMode, constant, expression, gaussian, sampled)."""
     filter: Union[float, str, Dict[str, Any], List[Any]]
     """Spectral transmission in front of the instrument (optics, detector spectral response): applied to the field before it is measured A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     detector: Any
@@ -3264,7 +3264,7 @@ class ContrastInstrument(TypedDict, total=False):
     sampling: Union["Sampling", str]
     """What part of the beam the instrument sees: near / far field, pinhole, fibre, slit (non-imaging instruments)"""
     beam: Union[float, str, Dict[str, Any], List[Any]]
-    """Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, sampled)."""
+    """Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, cellMode, constant, expression, gaussian, sampled)."""
     filter: Union[float, str, Dict[str, Any], List[Any]]
     """Spectral transmission in front of the instrument (optics, detector spectral response): applied to the field before it is measured A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     detector: Any
@@ -3291,7 +3291,7 @@ class ConversionInstrument(TypedDict, total=False):
     sampling: Union["Sampling", str]
     """What part of the beam the instrument sees: near / far field, pinhole, fibre, slit (non-imaging instruments)"""
     beam: Union[float, str, Dict[str, Any], List[Any]]
-    """Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, sampled)."""
+    """Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, cellMode, constant, expression, gaussian, sampled)."""
     filter: Union[float, str, Dict[str, Any], List[Any]]
     """Spectral transmission in front of the instrument (optics, detector spectral response): applied to the field before it is measured A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     detector: Any
@@ -3358,7 +3358,7 @@ class CrossCorrelatorInstrument(TypedDict, total=False):
     sampling: Union["Sampling", str]
     """What part of the beam the instrument sees: near / far field, pinhole, fibre, slit (non-imaging instruments)"""
     beam: Union[float, str, Dict[str, Any], List[Any]]
-    """Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, sampled)."""
+    """Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, cellMode, constant, expression, gaussian, sampled)."""
     filter: Union[float, str, Dict[str, Any], List[Any]]
     """Spectral transmission in front of the instrument (optics, detector spectral response): applied to the field before it is measured A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     detector: Any
@@ -3391,7 +3391,7 @@ class DelayScanInstrument(TypedDict, total=False):
     sampling: Union["Sampling", str]
     """What part of the beam the instrument sees: near / far field, pinhole, fibre, slit (non-imaging instruments)"""
     beam: Union[float, str, Dict[str, Any], List[Any]]
-    """Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, sampled)."""
+    """Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, cellMode, constant, expression, gaussian, sampled)."""
     filter: Union[float, str, Dict[str, Any], List[Any]]
     """Spectral transmission in front of the instrument (optics, detector spectral response): applied to the field before it is measured A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     detector: Any
@@ -3430,7 +3430,7 @@ class DscanInstrument(TypedDict, total=False):
     sampling: Union["Sampling", str]
     """What part of the beam the instrument sees: near / far field, pinhole, fibre, slit (non-imaging instruments)"""
     beam: Union[float, str, Dict[str, Any], List[Any]]
-    """Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, sampled)."""
+    """Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, cellMode, constant, expression, gaussian, sampled)."""
     filter: Union[float, str, Dict[str, Any], List[Any]]
     """Spectral transmission in front of the instrument (optics, detector spectral response): applied to the field before it is measured A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     detector: Any
@@ -3463,7 +3463,7 @@ class EnergyMeterInstrument(TypedDict, total=False):
     sampling: Union["Sampling", str]
     """What part of the beam the instrument sees: near / far field, pinhole, fibre, slit (non-imaging instruments)"""
     beam: Union[float, str, Dict[str, Any], List[Any]]
-    """Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, sampled)."""
+    """Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, cellMode, constant, expression, gaussian, sampled)."""
     filter: Union[float, str, Dict[str, Any], List[Any]]
     """Spectral transmission in front of the instrument (optics, detector spectral response): applied to the field before it is measured A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     detector: Any
@@ -3496,7 +3496,7 @@ class FieldProbeInstrument(TypedDict, total=False):
     sampling: Union["Sampling", str]
     """What part of the beam the instrument sees: near / far field, pinhole, fibre, slit (non-imaging instruments)"""
     beam: Union[float, str, Dict[str, Any], List[Any]]
-    """Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, sampled)."""
+    """Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, cellMode, constant, expression, gaussian, sampled)."""
     filter: Union[float, str, Dict[str, Any], List[Any]]
     """Spectral transmission in front of the instrument (optics, detector spectral response): applied to the field before it is measured A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     detector: Any
@@ -3531,7 +3531,7 @@ class FrogInstrument(TypedDict, total=False):
     sampling: Union["Sampling", str]
     """What part of the beam the instrument sees: near / far field, pinhole, fibre, slit (non-imaging instruments)"""
     beam: Union[float, str, Dict[str, Any], List[Any]]
-    """Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, sampled)."""
+    """Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, cellMode, constant, expression, gaussian, sampled)."""
     filter: Union[float, str, Dict[str, Any], List[Any]]
     """Spectral transmission in front of the instrument (optics, detector spectral response): applied to the field before it is measured A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     detector: Any
@@ -3568,7 +3568,7 @@ class PhaseMatchingCurveInstrument(TypedDict, total=False):
     sampling: Union["Sampling", str]
     """What part of the beam the instrument sees: near / far field, pinhole, fibre, slit (non-imaging instruments)"""
     beam: Union[float, str, Dict[str, Any], List[Any]]
-    """Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, sampled)."""
+    """Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, cellMode, constant, expression, gaussian, sampled)."""
     filter: Union[float, str, Dict[str, Any], List[Any]]
     """Spectral transmission in front of the instrument (optics, detector spectral response): applied to the field before it is measured A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     detector: Any
@@ -3599,7 +3599,7 @@ class PolarimeterInstrument(TypedDict, total=False):
     sampling: Union["Sampling", str]
     """What part of the beam the instrument sees: near / far field, pinhole, fibre, slit (non-imaging instruments)"""
     beam: Union[float, str, Dict[str, Any], List[Any]]
-    """Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, sampled)."""
+    """Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, cellMode, constant, expression, gaussian, sampled)."""
     filter: Union[float, str, Dict[str, Any], List[Any]]
     """Spectral transmission in front of the instrument (optics, detector spectral response): applied to the field before it is measured A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     detector: Any
@@ -3626,7 +3626,7 @@ class PulseSummaryInstrument(TypedDict, total=False):
     sampling: Union["Sampling", str]
     """What part of the beam the instrument sees: near / far field, pinhole, fibre, slit (non-imaging instruments)"""
     beam: Union[float, str, Dict[str, Any], List[Any]]
-    """Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, sampled)."""
+    """Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, cellMode, constant, expression, gaussian, sampled)."""
     filter: Union[float, str, Dict[str, Any], List[Any]]
     """Spectral transmission in front of the instrument (optics, detector spectral response): applied to the field before it is measured A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     detector: Any
@@ -3659,7 +3659,7 @@ class ScopeInstrument(TypedDict, total=False):
     sampling: Union["Sampling", str]
     """What part of the beam the instrument sees: near / far field, pinhole, fibre, slit (non-imaging instruments)"""
     beam: Union[float, str, Dict[str, Any], List[Any]]
-    """Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, sampled)."""
+    """Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, cellMode, constant, expression, gaussian, sampled)."""
     filter: Union[float, str, Dict[str, Any], List[Any]]
     """Spectral transmission in front of the instrument (optics, detector spectral response): applied to the field before it is measured A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     detector: Any
@@ -3704,7 +3704,7 @@ class SfaSpectrumInstrument(TypedDict, total=False):
     sampling: Union["Sampling", str]
     """What part of the beam the instrument sees: near / far field, pinhole, fibre, slit (non-imaging instruments)"""
     beam: Union[float, str, Dict[str, Any], List[Any]]
-    """Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, sampled)."""
+    """Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, cellMode, constant, expression, gaussian, sampled)."""
     filter: Union[float, str, Dict[str, Any], List[Any]]
     """Spectral transmission in front of the instrument (optics, detector spectral response): applied to the field before it is measured A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     detector: Any
@@ -3807,7 +3807,7 @@ class SingleShotCorrelatorInstrument(TypedDict, total=False):
     sampling: Union["Sampling", str]
     """What part of the beam the instrument sees: near / far field, pinhole, fibre, slit (non-imaging instruments)"""
     beam: Union[float, str, Dict[str, Any], List[Any]]
-    """Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, sampled)."""
+    """Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, cellMode, constant, expression, gaussian, sampled)."""
     filter: Union[float, str, Dict[str, Any], List[Any]]
     """Spectral transmission in front of the instrument (optics, detector spectral response): applied to the field before it is measured A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     detector: Any
@@ -3840,7 +3840,7 @@ class SpaceTimeInstrument(TypedDict, total=False):
     sampling: Union["Sampling", str]
     """What part of the beam the instrument sees: near / far field, pinhole, fibre, slit (non-imaging instruments)"""
     beam: Union[float, str, Dict[str, Any], List[Any]]
-    """Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, sampled)."""
+    """Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, cellMode, constant, expression, gaussian, sampled)."""
     filter: Union[float, str, Dict[str, Any], List[Any]]
     """Spectral transmission in front of the instrument (optics, detector spectral response): applied to the field before it is measured A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     detector: Any
@@ -3879,7 +3879,7 @@ class SpectrometerInstrument(TypedDict, total=False):
     sampling: Union["Sampling", str]
     """What part of the beam the instrument sees: near / far field, pinhole, fibre, slit (non-imaging instruments)"""
     beam: Union[float, str, Dict[str, Any], List[Any]]
-    """Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, sampled)."""
+    """Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, cellMode, constant, expression, gaussian, sampled)."""
     filter: Union[float, str, Dict[str, Any], List[Any]]
     """Spectral transmission in front of the instrument (optics, detector spectral response): applied to the field before it is measured A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     detector: Any
@@ -3922,7 +3922,7 @@ class WavefrontSensorInstrument(TypedDict, total=False):
     sampling: Union["Sampling", str]
     """What part of the beam the instrument sees: near / far field, pinhole, fibre, slit (non-imaging instruments)"""
     beam: Union[float, str, Dict[str, Any], List[Any]]
-    """Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, sampled)."""
+    """Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, cellMode, constant, expression, gaussian, sampled)."""
     filter: Union[float, str, Dict[str, Any], List[Any]]
     """Spectral transmission in front of the instrument (optics, detector spectral response): applied to the field before it is measured A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     detector: Any
@@ -3955,7 +3955,7 @@ class WignerInstrument(TypedDict, total=False):
     sampling: Union["Sampling", str]
     """What part of the beam the instrument sees: near / far field, pinhole, fibre, slit (non-imaging instruments)"""
     beam: Union[float, str, Dict[str, Any], List[Any]]
-    """Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, sampled)."""
+    """Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, cellMode, constant, expression, gaussian, sampled)."""
     filter: Union[float, str, Dict[str, Any], List[Any]]
     """Spectral transmission in front of the instrument (optics, detector spectral response): applied to the field before it is measured A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     detector: Any
@@ -3988,7 +3988,7 @@ class XfrogInstrument(TypedDict, total=False):
     sampling: Union["Sampling", str]
     """What part of the beam the instrument sees: near / far field, pinhole, fibre, slit (non-imaging instruments)"""
     beam: Union[float, str, Dict[str, Any], List[Any]]
-    """Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, sampled)."""
+    """Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, cellMode, constant, expression, gaussian, sampled)."""
     filter: Union[float, str, Dict[str, Any], List[Any]]
     """Spectral transmission in front of the instrument (optics, detector spectral response): applied to the field before it is measured A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     detector: Any

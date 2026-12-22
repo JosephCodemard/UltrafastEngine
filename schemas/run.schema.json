@@ -120,7 +120,7 @@
           "properties": {
             "kind": {
               "type": "string",
-              "enum": ["callback", "constant", "expression", "gaussian", "sampled"]
+              "enum": ["callback", "cellMode", "constant", "expression", "gaussian", "sampled"]
             }
           }
         },
@@ -128,7 +128,7 @@
           "type": "array"
         }
       ],
-      "description": "Default beam for nonlinear elements without one A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, sampled)."
+      "description": "Default beam for nonlinear elements without one A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, cellMode, constant, expression, gaussian, sampled)."
     },
     "outputs": {
       "anyOf": [
@@ -2406,7 +2406,7 @@
               "properties": {
                 "kind": {
                   "type": "string",
-                  "enum": ["callback", "constant", "expression", "gaussian", "sampled"]
+                  "enum": ["callback", "cellMode", "constant", "expression", "gaussian", "sampled"]
                 }
               }
             },
@@ -2414,7 +2414,7 @@
               "type": "array"
             }
           ],
-          "description": "Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, sampled)."
+          "description": "Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, cellMode, constant, expression, gaussian, sampled)."
         },
         "filter": {
           "anyOf": [
@@ -2518,7 +2518,7 @@
               "properties": {
                 "kind": {
                   "type": "string",
-                  "enum": ["callback", "constant", "expression", "gaussian", "sampled"]
+                  "enum": ["callback", "cellMode", "constant", "expression", "gaussian", "sampled"]
                 }
               }
             },
@@ -2526,7 +2526,7 @@
               "type": "array"
             }
           ],
-          "description": "Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, sampled)."
+          "description": "Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, cellMode, constant, expression, gaussian, sampled)."
         },
         "filter": {
           "anyOf": [
@@ -2907,7 +2907,7 @@
               "properties": {
                 "kind": {
                   "type": "string",
-                  "enum": ["callback", "constant", "expression", "gaussian", "sampled"]
+                  "enum": ["callback", "cellMode", "constant", "expression", "gaussian", "sampled"]
                 }
               }
             },
@@ -2915,7 +2915,7 @@
               "type": "array"
             }
           ],
-          "description": "Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, sampled)."
+          "description": "Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, cellMode, constant, expression, gaussian, sampled)."
         },
         "filter": {
           "anyOf": [
@@ -3031,7 +3031,7 @@
               "properties": {
                 "kind": {
                   "type": "string",
-                  "enum": ["callback", "constant", "expression", "gaussian", "sampled"]
+                  "enum": ["callback", "cellMode", "constant", "expression", "gaussian", "sampled"]
                 }
               }
             },
@@ -3039,7 +3039,7 @@
               "type": "array"
             }
           ],
-          "description": "Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, sampled)."
+          "description": "Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, cellMode, constant, expression, gaussian, sampled)."
         },
         "filter": {
           "anyOf": [
@@ -3159,7 +3159,7 @@
               "properties": {
                 "kind": {
                   "type": "string",
-                  "enum": ["callback", "constant", "expression", "gaussian", "sampled"]
+                  "enum": ["callback", "cellMode", "constant", "expression", "gaussian", "sampled"]
                 }
               }
             },
@@ -3167,7 +3167,7 @@
               "type": "array"
             }
           ],
-          "description": "Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, sampled)."
+          "description": "Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, cellMode, constant, expression, gaussian, sampled)."
         },
         "filter": {
           "anyOf": [
@@ -3271,7 +3271,7 @@
               "properties": {
                 "kind": {
                   "type": "string",
-                  "enum": ["callback", "constant", "expression", "gaussian", "sampled"]
+                  "enum": ["callback", "cellMode", "constant", "expression", "gaussian", "sampled"]
                 }
               }
             },
@@ -3279,7 +3279,7 @@
               "type": "array"
             }
           ],
-          "description": "Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, sampled)."
+          "description": "Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, cellMode, constant, expression, gaussian, sampled)."
         },
         "filter": {
           "anyOf": [
@@ -3477,7 +3477,7 @@
               "properties": {
                 "kind": {
                   "type": "string",
-                  "enum": ["callback", "constant", "expression", "gaussian", "sampled"]
+                  "enum": ["callback", "cellMode", "constant", "expression", "gaussian", "sampled"]
                 }
               }
             },
@@ -3485,7 +3485,7 @@
               "type": "array"
             }
           ],
-          "description": "Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, sampled)."
+          "description": "Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, cellMode, constant, expression, gaussian, sampled)."
         },
         "filter": {
           "anyOf": [
@@ -3601,7 +3601,7 @@
               "properties": {
                 "kind": {
                   "type": "string",
-                  "enum": ["callback", "constant", "expression", "gaussian", "sampled"]
+                  "enum": ["callback", "cellMode", "constant", "expression", "gaussian", "sampled"]
                 }
               }
             },
@@ -3609,7 +3609,7 @@
               "type": "array"
             }
           ],
-          "description": "Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, sampled)."
+          "description": "Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, cellMode, constant, expression, gaussian, sampled)."
         },
         "filter": {
           "anyOf": [
@@ -3757,7 +3757,7 @@
               "properties": {
                 "kind": {
                   "type": "string",
-                  "enum": ["callback", "constant", "expression", "gaussian", "sampled"]
+                  "enum": ["callback", "cellMode", "constant", "expression", "gaussian", "sampled"]
                 }
               }
             },
@@ -3765,7 +3765,7 @@
               "type": "array"
             }
           ],
-          "description": "Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, sampled)."
+          "description": "Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, cellMode, constant, expression, gaussian, sampled)."
         },
         "filter": {
           "anyOf": [
@@ -3891,7 +3891,7 @@
               "properties": {
                 "kind": {
                   "type": "string",
-                  "enum": ["callback", "constant", "expression", "gaussian", "sampled"]
+                  "enum": ["callback", "cellMode", "constant", "expression", "gaussian", "sampled"]
                 }
               }
             },
@@ -3899,7 +3899,7 @@
               "type": "array"
             }
           ],
-          "description": "Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, sampled)."
+          "description": "Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, cellMode, constant, expression, gaussian, sampled)."
         },
         "filter": {
           "anyOf": [
@@ -4015,7 +4015,7 @@
               "properties": {
                 "kind": {
                   "type": "string",
-                  "enum": ["callback", "constant", "expression", "gaussian", "sampled"]
+                  "enum": ["callback", "cellMode", "constant", "expression", "gaussian", "sampled"]
                 }
               }
             },
@@ -4023,7 +4023,7 @@
               "type": "array"
             }
           ],
-          "description": "Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, sampled)."
+          "description": "Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, cellMode, constant, expression, gaussian, sampled)."
         },
         "filter": {
           "anyOf": [
@@ -4144,7 +4144,7 @@
               "properties": {
                 "kind": {
                   "type": "string",
-                  "enum": ["callback", "constant", "expression", "gaussian", "sampled"]
+                  "enum": ["callback", "cellMode", "constant", "expression", "gaussian", "sampled"]
                 }
               }
             },
@@ -4152,7 +4152,7 @@
               "type": "array"
             }
           ],
-          "description": "Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, sampled)."
+          "description": "Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, cellMode, constant, expression, gaussian, sampled)."
         },
         "filter": {
           "anyOf": [
@@ -4277,7 +4277,7 @@
               "properties": {
                 "kind": {
                   "type": "string",
-                  "enum": ["callback", "constant", "expression", "gaussian", "sampled"]
+                  "enum": ["callback", "cellMode", "constant", "expression", "gaussian", "sampled"]
                 }
               }
             },
@@ -4285,7 +4285,7 @@
               "type": "array"
             }
           ],
-          "description": "Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, sampled)."
+          "description": "Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, cellMode, constant, expression, gaussian, sampled)."
         },
         "filter": {
           "anyOf": [
@@ -4397,7 +4397,7 @@
               "properties": {
                 "kind": {
                   "type": "string",
-                  "enum": ["callback", "constant", "expression", "gaussian", "sampled"]
+                  "enum": ["callback", "cellMode", "constant", "expression", "gaussian", "sampled"]
                 }
               }
             },
@@ -4405,7 +4405,7 @@
               "type": "array"
             }
           ],
-          "description": "Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, sampled)."
+          "description": "Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, cellMode, constant, expression, gaussian, sampled)."
         },
         "filter": {
           "anyOf": [
@@ -4509,7 +4509,7 @@
               "properties": {
                 "kind": {
                   "type": "string",
-                  "enum": ["callback", "constant", "expression", "gaussian", "sampled"]
+                  "enum": ["callback", "cellMode", "constant", "expression", "gaussian", "sampled"]
                 }
               }
             },
@@ -4517,7 +4517,7 @@
               "type": "array"
             }
           ],
-          "description": "Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, sampled)."
+          "description": "Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, cellMode, constant, expression, gaussian, sampled)."
         },
         "filter": {
           "anyOf": [
@@ -4633,7 +4633,7 @@
               "properties": {
                 "kind": {
                   "type": "string",
-                  "enum": ["callback", "constant", "expression", "gaussian", "sampled"]
+                  "enum": ["callback", "cellMode", "constant", "expression", "gaussian", "sampled"]
                 }
               }
             },
@@ -4641,7 +4641,7 @@
               "type": "array"
             }
           ],
-          "description": "Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, sampled)."
+          "description": "Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, cellMode, constant, expression, gaussian, sampled)."
         },
         "filter": {
           "anyOf": [
@@ -4781,7 +4781,7 @@
               "properties": {
                 "kind": {
                   "type": "string",
-                  "enum": ["callback", "constant", "expression", "gaussian", "sampled"]
+                  "enum": ["callback", "cellMode", "constant", "expression", "gaussian", "sampled"]
                 }
               }
             },
@@ -4789,7 +4789,7 @@
               "type": "array"
             }
           ],
-          "description": "Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, sampled)."
+          "description": "Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, cellMode, constant, expression, gaussian, sampled)."
         },
         "filter": {
           "anyOf": [
@@ -5049,7 +5049,7 @@
               "properties": {
                 "kind": {
                   "type": "string",
-                  "enum": ["callback", "constant", "expression", "gaussian", "sampled"]
+                  "enum": ["callback", "cellMode", "constant", "expression", "gaussian", "sampled"]
                 }
               }
             },
@@ -5057,7 +5057,7 @@
               "type": "array"
             }
           ],
-          "description": "Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, sampled)."
+          "description": "Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, cellMode, constant, expression, gaussian, sampled)."
         },
         "filter": {
           "anyOf": [
@@ -5175,7 +5175,7 @@
               "properties": {
                 "kind": {
                   "type": "string",
-                  "enum": ["callback", "constant", "expression", "gaussian", "sampled"]
+                  "enum": ["callback", "cellMode", "constant", "expression", "gaussian", "sampled"]
                 }
               }
             },
@@ -5183,7 +5183,7 @@
               "type": "array"
             }
           ],
-          "description": "Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, sampled)."
+          "description": "Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, cellMode, constant, expression, gaussian, sampled)."
         },
         "filter": {
           "anyOf": [
@@ -5322,7 +5322,7 @@
               "properties": {
                 "kind": {
                   "type": "string",
-                  "enum": ["callback", "constant", "expression", "gaussian", "sampled"]
+                  "enum": ["callback", "cellMode", "constant", "expression", "gaussian", "sampled"]
                 }
               }
             },
@@ -5330,7 +5330,7 @@
               "type": "array"
             }
           ],
-          "description": "Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, sampled)."
+          "description": "Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, cellMode, constant, expression, gaussian, sampled)."
         },
         "filter": {
           "anyOf": [
@@ -5475,7 +5475,7 @@
               "properties": {
                 "kind": {
                   "type": "string",
-                  "enum": ["callback", "constant", "expression", "gaussian", "sampled"]
+                  "enum": ["callback", "cellMode", "constant", "expression", "gaussian", "sampled"]
                 }
               }
             },
@@ -5483,7 +5483,7 @@
               "type": "array"
             }
           ],
-          "description": "Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, sampled)."
+          "description": "Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, cellMode, constant, expression, gaussian, sampled)."
         },
         "filter": {
           "anyOf": [
@@ -5599,7 +5599,7 @@
               "properties": {
                 "kind": {
                   "type": "string",
-                  "enum": ["callback", "constant", "expression", "gaussian", "sampled"]
+                  "enum": ["callback", "cellMode", "constant", "expression", "gaussian", "sampled"]
                 }
               }
             },
@@ -5607,7 +5607,7 @@
               "type": "array"
             }
           ],
-          "description": "Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, sampled)."
+          "description": "Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, cellMode, constant, expression, gaussian, sampled)."
         },
         "filter": {
           "anyOf": [
@@ -5722,7 +5722,7 @@
               "properties": {
                 "kind": {
                   "type": "string",
-                  "enum": ["callback", "constant", "expression", "gaussian", "sampled"]
+                  "enum": ["callback", "cellMode", "constant", "expression", "gaussian", "sampled"]
                 }
               }
             },
@@ -5730,7 +5730,7 @@
               "type": "array"
             }
           ],
-          "description": "Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, sampled)."
+          "description": "Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, cellMode, constant, expression, gaussian, sampled)."
         },
         "filter": {
           "anyOf": [

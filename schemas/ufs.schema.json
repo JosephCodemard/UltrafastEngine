@@ -80,7 +80,7 @@
           "properties": {
             "kind": {
               "type": "string",
-              "enum": ["callback", "constant", "expression", "gaussian", "sampled"]
+              "enum": ["callback", "cellMode", "constant", "expression", "gaussian", "sampled"]
             }
           }
         },
@@ -88,7 +88,7 @@
           "type": "array"
         }
       ],
-      "description": "Default beam for nonlinear elements without one A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, sampled)."
+      "description": "Default beam for nonlinear elements without one A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, cellMode, constant, expression, gaussian, sampled)."
     },
     "elements": {
       "type": "array",
@@ -2403,7 +2403,7 @@
               "properties": {
                 "kind": {
                   "type": "string",
-                  "enum": ["callback", "constant", "expression", "gaussian", "sampled"]
+                  "enum": ["callback", "cellMode", "constant", "expression", "gaussian", "sampled"]
                 }
               }
             },
@@ -2411,7 +2411,7 @@
               "type": "array"
             }
           ],
-          "description": "Signal beam A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, sampled)."
+          "description": "Signal beam A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, cellMode, constant, expression, gaussian, sampled)."
         },
         "modeRadiusM": {
           "type": "number",
@@ -3428,7 +3428,7 @@
               "properties": {
                 "kind": {
                   "type": "string",
-                  "enum": ["callback", "constant", "expression", "gaussian", "sampled"]
+                  "enum": ["callback", "cellMode", "constant", "expression", "gaussian", "sampled"]
                 }
               }
             },
@@ -3436,7 +3436,7 @@
               "type": "array"
             }
           ],
-          "description": "Beam model along the element (z from the element start); needed for nonlinear propagation A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, sampled)."
+          "description": "Beam model along the element (z from the element start); needed for nonlinear propagation A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, cellMode, constant, expression, gaussian, sampled)."
         },
         "nonlinear": {
           "type": "boolean",
@@ -4461,7 +4461,7 @@
               "properties": {
                 "kind": {
                   "type": "string",
-                  "enum": ["callback", "constant", "expression", "gaussian", "sampled"]
+                  "enum": ["callback", "cellMode", "constant", "expression", "gaussian", "sampled"]
                 }
               }
             },
@@ -4469,7 +4469,7 @@
               "type": "array"
             }
           ],
-          "description": "Main beam model A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, sampled)."
+          "description": "Main beam model A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, cellMode, constant, expression, gaussian, sampled)."
         },
         "aux": {
           "type": "array",
@@ -5847,7 +5847,7 @@
               "properties": {
                 "kind": {
                   "type": "string",
-                  "enum": ["callback", "constant", "expression", "gaussian", "sampled"]
+                  "enum": ["callback", "cellMode", "constant", "expression", "gaussian", "sampled"]
                 }
               }
             },
@@ -5855,7 +5855,7 @@
               "type": "array"
             }
           ],
-          "description": "Beam model along the element (z from the element start); needed for nonlinear propagation A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, sampled)."
+          "description": "Beam model along the element (z from the element start); needed for nonlinear propagation A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, cellMode, constant, expression, gaussian, sampled)."
         },
         "nonlinear": {
           "type": "boolean",
@@ -7201,7 +7201,7 @@
               "properties": {
                 "kind": {
                   "type": "string",
-                  "enum": ["callback", "constant", "expression", "gaussian", "sampled"]
+                  "enum": ["callback", "cellMode", "constant", "expression", "gaussian", "sampled"]
                 }
               }
             },
@@ -7209,7 +7209,7 @@
               "type": "array"
             }
           ],
-          "description": "Signal beam A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, sampled)."
+          "description": "Signal beam A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, cellMode, constant, expression, gaussian, sampled)."
         },
         "modeRadiusM": {
           "type": "number",
@@ -7528,7 +7528,7 @@
               "properties": {
                 "kind": {
                   "type": "string",
-                  "enum": ["callback", "constant", "expression", "gaussian", "sampled"]
+                  "enum": ["callback", "cellMode", "constant", "expression", "gaussian", "sampled"]
                 }
               }
             },
@@ -7536,7 +7536,7 @@
               "type": "array"
             }
           ],
-          "description": "Beam model along the element (z from the element start); needed for nonlinear propagation A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, sampled)."
+          "description": "Beam model along the element (z from the element start); needed for nonlinear propagation A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, cellMode, constant, expression, gaussian, sampled)."
         },
         "nonlinear": {
           "type": "boolean",
@@ -8096,7 +8096,7 @@
               "properties": {
                 "kind": {
                   "type": "string",
-                  "enum": ["callback", "constant", "expression", "gaussian", "sampled"]
+                  "enum": ["callback", "cellMode", "constant", "expression", "gaussian", "sampled"]
                 }
               }
             },
@@ -8104,7 +8104,7 @@
               "type": "array"
             }
           ],
-          "description": "Beam at the surface (instead of beamRadiusM) A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, sampled)."
+          "description": "Beam at the surface (instead of beamRadiusM) A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, cellMode, constant, expression, gaussian, sampled)."
         },
         "roughnessRmsM": {
           "type": "number",
@@ -8742,7 +8742,7 @@
               "properties": {
                 "kind": {
                   "type": "string",
-                  "enum": ["callback", "constant", "expression", "gaussian", "sampled"]
+                  "enum": ["callback", "cellMode", "constant", "expression", "gaussian", "sampled"]
                 }
               }
             },
@@ -8750,7 +8750,7 @@
               "type": "array"
             }
           ],
-          "description": "Beam at the surface (instead of beamRadiusM) A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, sampled)."
+          "description": "Beam at the surface (instead of beamRadiusM) A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, cellMode, constant, expression, gaussian, sampled)."
         },
         "roughnessRmsM": {
           "type": "number",
@@ -10098,7 +10098,7 @@
               "properties": {
                 "kind": {
                   "type": "string",
-                  "enum": ["callback", "constant", "expression", "gaussian", "sampled"]
+                  "enum": ["callback", "cellMode", "constant", "expression", "gaussian", "sampled"]
                 }
               }
             },
@@ -10106,7 +10106,7 @@
               "type": "array"
             }
           ],
-          "description": "Beam at the surface (instead of beamRadiusM) A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, sampled)."
+          "description": "Beam at the surface (instead of beamRadiusM) A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, cellMode, constant, expression, gaussian, sampled)."
         },
         "roughnessRmsM": {
           "type": "number",
@@ -10771,7 +10771,7 @@
               "properties": {
                 "kind": {
                   "type": "string",
-                  "enum": ["callback", "constant", "expression", "gaussian", "sampled"]
+                  "enum": ["callback", "cellMode", "constant", "expression", "gaussian", "sampled"]
                 }
               }
             },
@@ -10779,7 +10779,7 @@
               "type": "array"
             }
           ],
-          "description": "Beam model along the element (z from the element start); needed for nonlinear propagation A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, sampled)."
+          "description": "Beam model along the element (z from the element start); needed for nonlinear propagation A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, cellMode, constant, expression, gaussian, sampled)."
         },
         "nonlinear": {
           "type": "boolean",
@@ -11472,7 +11472,7 @@
               "properties": {
                 "kind": {
                   "type": "string",
-                  "enum": ["callback", "constant", "expression", "gaussian", "sampled"]
+                  "enum": ["callback", "cellMode", "constant", "expression", "gaussian", "sampled"]
                 }
               }
             },
@@ -11480,7 +11480,7 @@
               "type": "array"
             }
           ],
-          "description": "Beam model along the element (z from the element start); needed for nonlinear propagation A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, sampled)."
+          "description": "Beam model along the element (z from the element start); needed for nonlinear propagation A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, cellMode, constant, expression, gaussian, sampled)."
         },
         "nonlinear": {
           "type": "boolean",
@@ -12923,7 +12923,7 @@
               "properties": {
                 "kind": {
                   "type": "string",
-                  "enum": ["callback", "constant", "expression", "gaussian", "sampled"]
+                  "enum": ["callback", "cellMode", "constant", "expression", "gaussian", "sampled"]
                 }
               }
             },
@@ -12931,7 +12931,7 @@
               "type": "array"
             }
           ],
-          "description": "Beam on the absorber A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, sampled)."
+          "description": "Beam on the absorber A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, cellMode, constant, expression, gaussian, sampled)."
         },
         "id": {
           "type": "string",
@@ -13682,7 +13682,7 @@
               "properties": {
                 "kind": {
                   "type": "string",
-                  "enum": ["callback", "constant", "expression", "gaussian", "sampled"]
+                  "enum": ["callback", "cellMode", "constant", "expression", "gaussian", "sampled"]
                 }
               }
             },
@@ -13690,7 +13690,7 @@
               "type": "array"
             }
           ],
-          "description": "Beam model along the element (z from the element start); needed for nonlinear propagation A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, sampled)."
+          "description": "Beam model along the element (z from the element start); needed for nonlinear propagation A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, cellMode, constant, expression, gaussian, sampled)."
         },
         "nonlinear": {
           "type": "boolean",
@@ -15081,7 +15081,7 @@
               "properties": {
                 "kind": {
                   "type": "string",
-                  "enum": ["callback", "constant", "expression", "gaussian", "sampled"]
+                  "enum": ["callback", "cellMode", "constant", "expression", "gaussian", "sampled"]
                 }
               }
             },
@@ -15089,7 +15089,7 @@
               "type": "array"
             }
           ],
-          "description": "Beam at the element for the kerr, freeCarriers and coating operators (intensity = power / effective area) Default: a carried transverse profile, else the tracked beam, else inputBeam. A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, sampled)."
+          "description": "Beam at the element for the kerr, freeCarriers and coating operators (intensity = power / effective area) Default: a carried transverse profile, else the tracked beam, else inputBeam. A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, cellMode, constant, expression, gaussian, sampled)."
         },
         "hold": {
           "type": "object",

@@ -2,6 +2,11 @@
 
 ## 1.0.0 (2026-12-04)
 
+**Multipass cell mode: angle of incidence and a beam model**
+- Added: `aoiDeg` / `aoiDegPerMirror` and `planeOfIncidenceDeg` for `cellMode`: a q parameter per axis, the Kerr lens coupling the axes; results per axis (`mode.x`, `mode.y`). Normal incidence gives the earlier numbers.
+- Added: beam model kind `cellMode` (element `beam`, `inputBeam`, the run's `inputBeam` override) with `pass`, `offsetM`; `peakPowerW` defaults to the input pulse's peak power. Python: `build.cell_mode_beam`, `cell_mode(aoi_deg=...)`.
+- Tests: `CellModeTests` (7 new).
+
 **Coatings: heating of a mirror at high average power**
 - Added: command `coatings.thermal` (`ultrafast_coatings.thermal`): absorbed power per layer, surface and series temperature rise, change of R and group delay with dn/dT, thermal lens and thermoelastic bulge radius (half-space substrate, Gaussian beam).
 - Added: `coating.nonlinear.thermal` on a mirror: the static dn/dT change in the reflection, the convex bulge on the tracked beam and phase screens on a carried profile. Needs `repRateHz`. Material values from the catalogue are unverified.

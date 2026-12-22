@@ -873,7 +873,8 @@ namespace UltrafastEngine.Crystals
             ce.InsideMaterial = new Material { Name = crystal.Name + " (x index)", Index = crystal.Nx, Attenuation = crystal.Absorption };
             var tracked = j.Has("beam") ? null : c.TrackedBeam(ce.TrackingIndex);
             if (tracked != null) { el.Beam = tracked; el.BeamFromTracking = true; el.TrackedIndex = ce.TrackingIndex; ce.Notes.Add("beam: the tracked Gaussian beam (" + tracked.Description + ")"); }
-            var bspec = j.Has("beam") ? ModelSpec.FromJson(j["beam"], ModelSource.SystemData, "element " + e.Id + ".beam") : tracked == null && (c.Run.InputBeam ?? c.System.InputBeam) != null ? ModelSpec.FromJson(c.Run.InputBeam ?? c.System.InputBeam, ModelSource.SystemData, "inputBeam") : null;
+            var bspec = j.Has("beam") ? ModelSpec.FromJson(j["beam"], ModelSource.SystemData, "element " + e.Id + ".beam") : tracked == null && c.InputBeam != null ? ModelSpec.FromJson(c.InputBeam, ModelSource.SystemData, "inputBeam") : null;
+            if (bspec != null && Lasers.CellModeBeam.Is(bspec.Json)) bspec = ModelSpec.WithGaussianBeamDefaults(bspec, c.Omega0, null, () => c.InputPeakPowerW);
             if (bspec != null)
             {
                 if (bspec.Kind == "gaussian")

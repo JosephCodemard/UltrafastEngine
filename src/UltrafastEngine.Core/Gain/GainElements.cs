@@ -842,7 +842,7 @@ namespace UltrafastEngine.Gain
             var bspec = j.Has("beam") ? ModelSpec.FromJson(j["beam"], ModelSource.SystemData, origin + ".beam") : null;
             if (bspec != null)
             {
-                bspec = ModelSpec.WithGaussianBeamDefaults(bspec, c.Omega0, () => s.Host.IndexAt(c.Omega0));   // on a copy: the system's JSON stays as written
+                bspec = ModelSpec.WithGaussianBeamDefaults(bspec, c.Omega0, () => s.Host.IndexAt(c.Omega0), () => c.InputPeakPowerW);   // on a copy: the system's JSON stays as written
                 s.Beam = c.Registry.Create<IBeamModel>("beam", bspec);
             }
             var tlv = j["thermalLens"];

@@ -146,6 +146,11 @@ namespace UltrafastEngine.Engine
     {
         public SystemDescription System { get; set; }
         public RunSpec Run { get; set; }
+        /// <summary>The input beam of the run (its override, else the system's), a "cellMode" one solved into its Gaussian; null without one.</summary>
+        public JsonObject InputBeam { get; internal set; }
+        internal Lazy<double> InputPeakPower;
+        /// <summary>Peak power of the input pulse (W), the default power of a "cellMode" beam.</summary>
+        public double InputPeakPowerW => InputPeakPower.Value;
         public ModelRegistry Registry { get; set; }
         public FrequencyGrid Grid { get; set; }
         public PulseField Input { get; set; }
@@ -383,6 +388,17 @@ namespace UltrafastEngine.Engine
             // ---- Gaussian beam tracking (q parameters through the system)
             string btMode = (run.Physics.BeamTracking ?? "auto").ToLowerInvariant();
             var ibj = run.InputBeam ?? sys.InputBeam;
+            double omegaRun = c.Omega0;
+            var compiled = c.Out;
+            c.Out.InputPeakPower = new Lazy<double>(() =>
+            {
+                // asked for only by a "cellMode" beam without "peakPowerW"
+                compiled.Notes.Add("cellMode beam: peak power of the input pulse; give peakPowerW for the power in the cell.");
+                return PeakOfInput(run.Pulse, run.Grid, omegaRun);
+            });
+            if (Lasers.CellModeBeam.Is(ibj))
+                ibj = BeamSpec(c, ModelSpec.FromJson(ibj, ModelSource.SystemData, "inputBeam")).Json;
+            c.Out.InputBeam = ibj;
             if (btMode != "off" && btMode != "false" && ibj != null)
             {
                 c.Track = Optics.BeamState.FromGaussianSpec(ibj, lambda0);
@@ -538,7 +554,7 @@ namespace UltrafastEngine.Engine
 
         private static CompilerServices Services(Ctx c) => new CompilerServices
         {
-            System = c.Sys, Run = c.Run, Registry = c.Reg, Provenance = c.Out.Provenance, Omega0 = c.Omega0, Warnings = c.Out.Warnings, Notes = c.Out.Notes,
+            System = c.Sys, Run = c.Run, CompiledFn = () => c.Out, Registry = c.Reg, Provenance = c.Out.Provenance, Omega0 = c.Omega0, Warnings = c.Out.Warnings, Notes = c.Out.Notes,
             TiltXRad = c.TiltX,
             FedTiltX = (id, port) =>
             {
@@ -1895,10 +1911,10 @@ namespace UltrafastEngine.Engine
                 sb.Background.AddRange(background);
                 var bs = Model(c, e, "beam", out var bsrc2);
                 if (bs == null && c.Track != null) { sb.Beam = TrackedBeam(c, m.IndexAt(c.Omega0)); sb.BeamFromTracking = true; sb.TrackedIndex = m.IndexAt(c.Omega0); ce.Notes.Add("beam: the tracked Gaussian beam (" + sb.Beam.Description + ")"); }
-                else if (bs == null) { var ib = c.Run.InputBeam ?? c.Sys.InputBeam; if (ib != null) bs = ModelSpec.FromJson(ib, ModelSource.SystemData, "inputBeam"); }
+                else if (bs == null) { var ib = c.Out.InputBeam; if (ib != null) bs = ModelSpec.FromJson(ib, ModelSource.SystemData, "inputBeam"); }
                 if (bs != null)
                 {
-                    bs = ModelSpec.WithGaussianBeamDefaults(bs, c.Omega0, () => m.IndexAt(c.Omega0));   // on a copy: the system's JSON stays as written
+                    bs = BeamSpec(c, bs, () => m.IndexAt(c.Omega0));
                     sb.Beam = c.Reg.Create<IBeamModel>("beam", bs);
                 }
                 ce.Active = sb;
@@ -1919,12 +1935,12 @@ namespace UltrafastEngine.Engine
                 }
                 else if (bspec == null)
                 {
-                    var ib = c.Run.InputBeam ?? c.Sys.InputBeam;
+                    var ib = c.Out.InputBeam;
                     if (ib != null) { bspec = ModelSpec.FromJson(ib, c.Run.InputBeam != null ? ModelSource.RunOverride : ModelSource.SystemData, "inputBeam"); bsrc = bspec.Source; ce.Notes.Add("no beam on this element: using inputBeam (z measured from the element start)"); }
                 }
                 if (bspec != null)
                 {
-                    bspec = ModelSpec.WithGaussianBeamDefaults(bspec, c.Omega0, () => m.IndexAt(c.Omega0));   // on a copy: the system's JSON stays as written
+                    bspec = BeamSpec(c, bspec, () => m.IndexAt(c.Omega0));
                     beam = c.Reg.Create<IBeamModel>("beam", bspec);
                     c.Out.Provenance.Record("element:" + e.Id, "beam", beam.Description, bsrc, bspec.Origin);
                 }
@@ -2083,7 +2099,7 @@ namespace UltrafastEngine.Engine
                 var bs = Model(c, e, "beam", out _);
                 if (bs != null)
                 {
-                    bs = ModelSpec.WithGaussianBeamDefaults(bs, c.Omega0);
+                    bs = BeamSpec(c, bs);
                     try { beam = c.Reg.Create<IBeamModel>("beam", bs); } catch { beam = null; }
                 }
             }
@@ -2272,7 +2288,7 @@ namespace UltrafastEngine.Engine
             var bspec = Model(c, e, "beam", out _);
             if (double.IsNaN(wx) && bspec != null)
             {
-                bspec = ModelSpec.WithGaussianBeamDefaults(bspec, c.Omega0);
+                bspec = BeamSpec(c, bspec);
                 var b = c.Reg.Create<IBeamModel>("beam", bspec); wx = b.RadiusX(0); wy = b.RadiusY(0);
             }
             if (double.IsNaN(wx) && c.Track != null) { wx = c.Track.RadiusX; wy = c.Track.RadiusY; }
@@ -2643,6 +2659,62 @@ namespace UltrafastEngine.Engine
             return res;
         }
 
+        /// <summary>A beam spec with the compiler's defaults (a copy; the system's JSON stays as written); a "cellMode" beam takes the
+        /// input pulse's peak power when it gives none, with a note.</summary>
+        private static ModelSpec BeamSpec(Ctx c, ModelSpec s, Func<double> index = null)
+        {
+            return ModelSpec.WithGaussianBeamDefaults(s, c.Omega0, index, () => c.Out.InputPeakPowerW);
+        }
+
+        /// <summary>Peak power of the input pulse on a provisional grid (before the run's grid is planned).</summary>
+        private static double PeakOfInput(Pulses.PulseSpec ps, GridSpec grid, double omega0)
+        {
+            if (ps.IsCw)
+            {
+                double win = double.IsNaN(grid.WindowS) ? Pulses.PulseSpec.CwWindowS : grid.WindowS;
+                return Results.PulseMetrics.TemporalPower(ps.Build(GridPlanner.Create(64, win, omega0, false, out _), false)).Max();
+            }
+            return Results.PulseMetrics.TemporalPower(ProvisionalPulse(ps, grid, omega0, out _, out _, out _)).Max();
+        }
+
+        /// <summary>The input pulse on a grid that resolves its transform limit and holds its whole extent.</summary>
+        private static PulseField ProvisionalPulse(Pulses.PulseSpec ps, GridSpec grid, double omega0, out double tl, out double window0, out int n0)
+        {
+            var prep = ps.Shape.Equals("spectrum", StringComparison.OrdinalIgnoreCase) ? ps.Prepared() : null;
+            tl = ps.ResolveDurationS();
+            if (double.IsNaN(tl))
+            {
+                // measured spectrum: transform-limit estimate from its width
+                if (prep == null) throw new ModelException("pulse: shape \"spectrum\" needs a measured spectrum (pulse.spectrum).");
+                var wl = prep.WavelengthsM; var I = prep.Intensity;
+                double cc = PhysicalConstants.SpeedOfLightMPerS;
+                var w = wl.Select(l => 2 * Math.PI * cc / l).ToArray();
+                var ord = Enumerable.Range(0, w.Length).OrderBy(i => w[i]).ToArray();
+                double fw = Results.PulseMetrics.Fwhm(ord.Select(i => w[i]).ToArray(), ord.Select(i => I[i] * wl[i] * wl[i]).ToArray());
+                if (double.IsNaN(fw) || fw <= 0) fw = (w.Max() - w.Min()) / 3;
+                tl = 0.441 * 2 * Math.PI / fw;
+            }
+            window0 = double.IsNaN(grid.WindowS) ? 30 * tl : grid.WindowS;
+            // provisional grid: resolve the transform limit well
+            double dt0 = Math.Min(window0 / grid.N, tl / 10);
+            n0 = GridPlanner.NextPow2((long)Math.Ceiling(window0 / dt0));
+            n0 = Math.Max(64, Math.Min(n0, grid.MaxN));
+            var g0 = GridPlanner.Create(n0, window0, omega0, false, out _);
+            var p0 = ps.Build(g0, false);
+            // a chirped (or long, structured) input may not fit 30 transform limits: widen the provisional window
+            // (same dt) until the pulse no longer reaches its edges, so the planner measures its true extent
+            if (double.IsNaN(grid.WindowS))
+            {
+                for (int it = 0; it < 16 && TouchesEdges(p0) && n0 * 2 <= grid.MaxN; it++)
+                {
+                    window0 *= 2; n0 *= 2;
+                    g0 = GridPlanner.Create(n0, window0, omega0, false, out _);
+                    p0 = ps.Build(g0, false);
+                }
+            }
+            return p0;
+        }
+
         private static void BuildGridAndPulse(Ctx c)
         {
             var run = c.Run;
@@ -2661,37 +2733,7 @@ namespace UltrafastEngine.Engine
             }
             var prep = ps.Shape.Equals("spectrum", StringComparison.OrdinalIgnoreCase) ? ps.Prepared() : null;
             if (prep != null) { c.Out.Notes.AddRange(prep.Notes); c.Out.Warnings.AddRange(prep.Warnings); }
-            double tl = ps.ResolveDurationS();
-            if (double.IsNaN(tl))
-            {
-                // measured spectrum: transform-limit estimate from its width
-                if (prep == null) throw new ModelException("pulse: shape \"spectrum\" needs a measured spectrum (pulse.spectrum).");
-                var wl = prep.WavelengthsM; var I = prep.Intensity;
-                double cc = PhysicalConstants.SpeedOfLightMPerS;
-                var w = wl.Select(l => 2 * Math.PI * cc / l).ToArray();
-                var ord = Enumerable.Range(0, w.Length).OrderBy(i => w[i]).ToArray();
-                double fw = Results.PulseMetrics.Fwhm(ord.Select(i => w[i]).ToArray(), ord.Select(i => I[i] * wl[i] * wl[i]).ToArray());
-                if (double.IsNaN(fw) || fw <= 0) fw = (w.Max() - w.Min()) / 3;
-                tl = 0.441 * 2 * Math.PI / fw;
-            }
-            double window0 = double.IsNaN(run.Grid.WindowS) ? 30 * tl : run.Grid.WindowS;
-            // provisional grid: resolve the transform limit well
-            double dt0 = Math.Min(window0 / run.Grid.N, tl / 10);
-            int n0 = GridPlanner.NextPow2((long)Math.Ceiling(window0 / dt0));
-            n0 = Math.Max(64, Math.Min(n0, run.Grid.MaxN));
-            var g0 = GridPlanner.Create(n0, window0, c.Omega0, false, out _);
-            var p0 = ps.Build(g0, false);
-            // a chirped (or long, structured) input may not fit 30 transform limits: widen the provisional window
-            // (same dt) until the pulse no longer reaches its edges, so the planner measures its true extent
-            if (double.IsNaN(run.Grid.WindowS))
-            {
-                for (int it = 0; it < 16 && TouchesEdges(p0) && n0 * 2 <= run.Grid.MaxN; it++)
-                {
-                    window0 *= 2; n0 *= 2;
-                    g0 = GridPlanner.Create(n0, window0, c.Omega0, false, out _);
-                    p0 = ps.Build(g0, false);
-                }
-            }
+            var p0 = ProvisionalPulse(ps, run.Grid, c.Omega0, out double tl, out double window0, out int n0);
 
             var tau = c.Out.Elements.Where(x => x.Enabled).Select(x => x.ActiveGroupDelay == null ? (Func<double, double>)x.GroupDelayAt : w => x.GroupDelayAt(w) + x.ActiveGroupDelay(w)).ToList();
             // a segment that holds only a time-varying layer index (no Kerr, no carriers) is linear in the field: it does not make the run nonlinear
@@ -2724,13 +2766,13 @@ namespace UltrafastEngine.Engine
             List<(double, double)> bands = null;
             if (mainChi2.Count > 0)
             {
-                var sp = p0.SpectralIntensity(); var om = g0.OmegaAbsolute;
+                var sp = p0.SpectralIntensity(); var om = p0.Grid.OmegaAbsolute;
                 double s0 = 0, s1 = 0, s2 = 0;
                 for (int i = 0; i < sp.Length; i++) { double d = om[i] - c.Omega0; s0 += sp[i]; s1 += sp[i] * d; s2 += sp[i] * d * d; }
                 double half = margin * Math.Sqrt(2) * Math.Sqrt(Math.Max(0, s2 / s0 - (s1 / s0) * (s1 / s0)));
                 bands = new List<(double, double)> { (2 * c.Omega0 - half, 2 * c.Omega0 + half) };
             }
-            var plan = GridPlanner.Plan(p0, tau, margin, minSpan, window0, run.Grid.ExplicitResolution ? run.Grid.N : n0, run.Grid.MaxN, run.Grid.Auto || run.Grid.ExtendForSatellites, run.Grid.ExplicitResolution, Results.PulseMetrics.Fwhm(g0.Time, Results.PulseMetrics.TransformLimitedPower(p0)) / run.Grid.MinPointsPerFwhm,
+            var plan = GridPlanner.Plan(p0, tau, margin, minSpan, window0, run.Grid.ExplicitResolution ? run.Grid.N : n0, run.Grid.MaxN, run.Grid.Auto || run.Grid.ExtendForSatellites, run.Grid.ExplicitResolution, Results.PulseMetrics.Fwhm(p0.Grid.Time, Results.PulseMetrics.TransformLimitedPower(p0)) / run.Grid.MinPointsPerFwhm,
                 (run.Grid.TailEnabled ? 0.0 : SatelliteRoom(c.Out.Elements.Where(x => x.Enabled), run.Grid.SatelliteLevel, c.Out.Notes)) + run.Pulse.SatelliteHalfWindowS() + memoryS,
                 c.Out.Elements.Where(x => x.Enabled).Sum(x => Math.Abs(x.ProgrammedGddS2)), bands);
             if (plan.BandRefusedN > 0)
@@ -2795,6 +2837,11 @@ namespace UltrafastEngine.Engine
         public ModelRegistry Registry { get; internal set; }
         public ProvenanceLog Provenance { get; internal set; }
         public double Omega0 { get; internal set; }
+        internal Func<CompiledRun> CompiledFn;
+        /// <summary>The input beam (see <see cref="CompiledRun.InputBeam"/>).</summary>
+        public JsonObject InputBeam => CompiledFn().InputBeam;
+        /// <summary>Peak power of the input pulse (W).</summary>
+        public double InputPeakPowerW => CompiledFn().InputPeakPowerW;
         public List<string> Warnings { get; internal set; }
         public List<string> Notes { get; internal set; }
         /// <summary>Carrier arriving on an element's input port, from what feeds it (rad/s); NaN if that is not compiled yet.</summary>

@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1669 tests** in 189 classes. **1325** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **45** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1672 tests** in 189 classes. **1328** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **45** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -30,7 +30,7 @@ Every C# test of the engine: **1669 tests** in 189 classes. **1325** of them che
 | [Ionisation in chi(2) crystals](#chi2ionizationtests) | `Chi2IonizationTests` | 7 | 7 |
 | [χ(2) crystals: SHG, OPA, QPM, cascading, phase matching, aux beams](#chi2tests) | `Chi2Tests` | 16 | 8 |
 | [Retrieval from the command line](#cliretrievetests) | `CliRetrieveTests` | 4 | 4 |
-| [Coatings: angle-resolved r(omega, k) on the transverse profile](#coatingangleresolvedtests) | `CoatingAngleResolvedTests` | 7 | 7 |
+| [Coatings: angle-resolved r(omega, k) on the transverse profile](#coatingangleresolvedtests) | `CoatingAngleResolvedTests` | 9 | 9 |
 | [Coatings plugin: substrate and calculators](#coatingcalculatortests) | `CoatingCalculatorTests` | 10 | 10 |
 | [Coatings: Level 1.5 free carriers against independent references](#coatingcarrierreferencetests) | `CoatingCarrierReferenceTests` | 11 | 11 |
 | [Coatings: the second harmonic of chi2 propagated in the main field](#coatingchi2propagationtests) | `CoatingChi2PropagationTests` | 9 | 9 |
@@ -59,7 +59,7 @@ Every C# test of the engine: **1669 tests** in 189 classes. **1325** of them che
 | [Coatings: thermal effect of a mirror](#coatingthermaltests) | `CoatingThermalTests` | 8 | 8 |
 | [Coatings: Level 1 nonlinear coating with two polarisations (B1)](#coatingtwopolarisationtests) | `CoatingTwoPolarisationTests` | 9 | 9 |
 | [Coatings: validation levels 2 and 3 of the nonlinear coating (K9)](#coatingvalidationtests) | `CoatingValidationTests` | 6 | 6 |
-| [Coatings plugin: linear analysis (K5)](#coatingstests) | `CoatingsTests` | 12 | 11 |
+| [Coatings plugin: linear analysis (K5)](#coatingstests) | `CoatingsTests` | 13 | 12 |
 | [Components: beam tracking, ND filters, plates and ghosts, polarisers, Faraday rotators, waveplates, chirped mirrors, aberrations, pedestals](#componenttests) | `ComponentTests` | 26 | 20 |
 | [CPU FFTs and compute back-ends](#computetests) | `ComputeTests` | 5 | 1 |
 | [Core sweep: element keys that override the material's must be read from the element itself](#coresweeptests) | `CoreSweepTests` | 5 | 5 |
@@ -589,6 +589,8 @@ Coatings: angle-resolved r(omega, k) on the transverse profile.
 | test | reference | tolerance |
 |---|---|---|
 | `BrewsterFace_TransmitsEachWavevectorWithItsOwnFresnelAmplitude` | Born and Wolf 1.5.2: a p-polarised beam through a Brewster face transmits each plane-wave component with the Fresnel amplitude at its own angle, \|t_p\|^2 = 1 - r_p^2 in power, r_p = tan(theta_i - theta_t) / tan(theta_i + theta_t) | 1e-10 relative per wavevector |
+| `CoatedFaceOfASpatialElement_AtNormalIncidence_IsUnchanged` | definition: at normal incidence the element leaves the entry face to the 1-D coefficients, so on and off give the same run | bit for bit |
+| `CoatedFaceOfASpatialElement_EqualsTheCarriedProfilePath` | consistency: a spatial bulk element of no length with a coated front face at 45 deg gives the field of the carried-profile path (an interface after a profile source), in the linear and in the nonlinear (k, omega) solver, depolarised light included | 1e-8 of the peak at the stored frequencies |
 | `GiresTournoisMirror_HasTheSpatialChirpOfTheArtmannShift` | Artmann's shift of a Gires-Tournois mirror at 10 deg, D(omega) = -(1/k) d(phi)/d(theta) with phi from the thin-film transfer matrix (finite difference in angle): its change with frequency is the spatial chirp of the reflected beam | 1e-3 relative |
 | `OnACarriedProfile_TheEnergyBudgetCloses` | conservation: the energy the angle dependence adds or removes is booked as "coating", so input - output = sum of the losses | 1e-9 of the input energy |
 | `QuarterWaveMirror_AtNormalIncidence_LeavesAWideBeamUnchanged` | symmetry: at normal incidence the coefficients are even in the angle, so a 1 mm beam on a quarter-wave mirror is not changed to first order | profile change below 1e-5 of its peak |
@@ -1041,6 +1043,7 @@ Coatings plugin: linear analysis (K5).
 | `EnergyConservation_ReflectedTransmittedAndAbsorbed_SumToTheIncidentPower` | Energy conservation: R + T + A = 1 with A from the Poynting-flux drop across each layer, and A_j = 2 k0 n k int \|E\|^2 dz / Re(eta0) from the field integral | 1e-12 flux balance, 1e-9 field integral |
 | `FieldMap_NodesAndAntinodes_SitAtTheStandingWavePositions` | Standing wave in front of a (near-)perfect mirror: nodes at m lambda/(2n) and antinodes at (2m+1) lambda/(4n) from the mirror surface | 1e-3 lambda (the mirror has k = 2000, phase 1.5e-3 rad from -pi) |
 | `GiresTournois_GroupDelayAndGdd_MatchTheAiryFormula` | Gires-Tournois interferometer, Kuhl & Heppner, IEEE JQE 22, 1986: r = (rho + z)/(1 + rho z), z = exp(i Phi); GD = T (1 - rho^2)/(1 + rho^2 + 2 rho cos Phi), GDD = T^2 (1 - rho^2) 2 rho sin Phi / (1 + rho^2 + 2 rho cos Phi)^2, T = 2 n d cos(theta)/c | 1e-6 GD, 1e-5 GDD |
+| `LayerWithMaterialAndIndex_IsRefused` | input rule: a layer is a catalogue material or a constant index; k or n next to "material" is refused, not ignored | error message |
 | `QuarterWaveMirror_BandEdges_AreTheBlochEdges` | Macleod 4th ed. eq. (5.x): the stop band of an infinite quarter-wave stack has half-width (2/pi) asin((nH - nL)/(nH + nL)) in g = lambda0/lambda; Bloch condition \|cos(K Lambda)\| = 1 at the edge | 1e-12 on the unit-cell half trace |
 | `QuarterWaveMirror_GroupDelayAtTheCentre_MatchesTheAdmittanceRecursion` | Admittance transformation of a quarter-wave layer, Y_in = (eta^2 / Y)(1 - i d (Y/eta - eta/Y)) for a phase detuning d, summed over the layers; GD = d phi / d omega | 1e-6 (finite-difference step 1e-4 omega) |
 | `QuarterWaveMirror_PeakReflectance_MatchesTheClosedForm` | Macleod, Thin-Film Optical Filters 4th ed., ch. 5: (HL)^N on a substrate has Y = (nH/nL)^(2N) ns, R = ((n0 - Y)/(n0 + Y))^2 at the design wavelength | 1e-12 |

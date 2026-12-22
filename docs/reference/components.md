@@ -668,8 +668,35 @@ Vlasov-Petrishchev-Talanov evolution of the rms radius, and agrees with the radi
 `KerrLensOfTheHelper_ReproducesTheRadialModelsRmsRadius` (the on-axis parabolic lens, `lensModel: "paraxial"`, is 4 times stronger and does not).
 The self-consistent mode is found by a damped fixed point over the lens powers with continuation in the power (10 steps).
 
-**Limits.** Round beams (astigmatism at the injection angle is not included); the peak power only (the wings of a pulse see a weaker lens, so the match
-holds at the peak); instantaneous Kerr effect, no dispersion, ionisation or loss; mirrors at normal incidence.
+**Angle of incidence.** `aoiDeg` (both mirrors) or `aoiDegPerMirror [a1, a2]`, with `planeOfIncidenceDeg` (0: the tangential plane is x, 90: y).
+A spherical mirror then has the powers 2n / (R cos θ) in the tangential plane and 2n cos θ / R in the sagittal plane (Kogelnik et al. 1972),
+and the Kerr lens of a slice couples the axes: 1/f_x = c n2 dz (2P / (π w_x w_y)) / w_x², and the same for y with w_y². Both axes must be
+stable. `emptyCell` and `mode` keep the x axis in their own keys and give both axes under `x` and `y`; the y values of the scalar results end
+in `Y` (`stabilityY`, `shiftOfWaistRadiusY`, ...). Plates stay at normal incidence.
+
+**Limits.** The peak power only (the wings of a pulse see a weaker lens, so the match holds at the peak); instantaneous Kerr effect, no
+dispersion, ionisation or loss; plates at normal incidence.
+
+### The matched mode as a beam
+
+A beam of kind `cellMode` is the matched mode at a point of the cell. It is a beam model, so it serves as an element's `beam`, the system's
+`inputBeam` and the run's `inputBeam` override. It takes the keys above and:
+
+| key | default | meaning |
+|---|---|---|
+| `pass` | 1 | which traversal the element is: odd from mirror 1 to mirror 2, even back |
+| `offsetM` | 0 | where the element starts, from the mirror the traversal leaves |
+| `peakPowerW` | the peak power of the input pulse | power of the Kerr lens; give it when the power in the cell differs (a note says which was used) |
+| `wavelengthM` | the carrier | |
+| `m2` | 1 | the radius is √M² times that of the mode, with the same q |
+
+```json
+"inputBeam": {"kind": "cellMode", "mirrorRadiusM": 0.35, "separationM": 0.68, "aoiDeg": 5,
+              "plates": [{"thicknessM": 0.003, "material": "FusedSilica"}]}
+```
+
+The solver runs once per element that uses the beam. A cell without a matched mode is an error with the solver's message. From Python:
+`ultrafast.build.cell_mode_beam(...)`.
 
 ## Validation
 
@@ -689,6 +716,8 @@ holds at the peak); instantaneous Kerr effect, no dispersion, ionisation or loss
 | GDD ripple | ripple law; complementary pairs cancel | `ComponentTests.ChirpedMirror_GddRippleAndComplementaryPairs` |
 | aberrations | Noll ordering and orthonormality; Maréchal Strehl on a 1-D beam | `ComponentTests.Zernike_NollOrderingAndOrthonormality`, `ComponentTests.Aberration_StrehlOnOneDBeamAndPhaseOnSpatialBeam` |
 | `cellMode` Kerr lens | rms radius of the radial model, 0.3 % | `CellModeTests.KerrLensOfTheHelper_ReproducesTheRadialModelsRmsRadius` |
+| `cellMode` at an angle of incidence | Kogelnik-Li per axis (1e-9); thin Kerr lens per axis (0.3 %) | `CellModeTests.AstigmaticEmptyCell_IsKogelnikLiPerAxis`, `CellModeTests.WeakKerr_PerAxisThinLensShift` |
+| `cellMode` beam | tracked q after a round trip is the injected q (1e-9; 1e-4 with Kerr-lensed plates) | `CellModeTests.CellModeBeam_*` |
 
 ## Limits
 
@@ -709,4 +738,4 @@ holds at the peak); instantaneous Kerr effect, no dispersion, ionisation or loss
   error with `ULTRAFAST_STRICT_OPTIONS=1`) and no ghost is added. The group delay of the faces is in the time window the grid planner sizes (an amplifier's over all its
   passes; a regenerative amplifier with `roundTrips: "auto"` leaves it out, with a note). The old plate keys `coating` / `coatingFront` / `coatingBack` evaluate a stack in the order given from either side,
   so a back-face multilayer is read as the mirror image of a stack listed from the outside inward: use `faces` for new files.
-* `cellMode`: round beams, the peak power only, instantaneous Kerr effect, mirrors at normal incidence ([above](#multipass-cell-mode-cellmode)).
+* `cellMode`: the peak power only, instantaneous Kerr effect, plates at normal incidence ([above](#multipass-cell-mode-cellmode)).

@@ -205,6 +205,28 @@ namespace UltrafastEngine.Schema
                 .Num("m2", "", "Beam quality", "1").Num("m2x", "", "M^2 in x").Num("m2y", "", "M^2 in y")
                 .Num("wavelengthM", "m", "Wavelength (filled in from the carrier)").Num("n", "", "Index of the medium (filled in from the material)")
                 .Num("zRayleighM", "m", "Rayleigh range (instead of wavelength)").Num("zRayleighXM", "m", "Rayleigh range x").Num("zRayleighYM", "m", "Rayleigh range y"));
+            add(new ComponentSpec("model:beam", "cellMode", "The Kerr-matched mode of a two-mirror multi-pass cell (the cellMode command) at a point of the cell: a Gaussian per axis.").DocAt(D + "beam")
+                .Num("mirrorRadiusM", "m", "Radius of curvature of both concave mirrors").Arr("mirrorRadiiM", "m", "[R1, R2] instead of mirrorRadiusM")
+                .Num("separationM", "m", "Mirror spacing (or give reentrant)").Obj("reentrant", "Herriott spacing of equal mirrors", "cellReentrant")
+                .Obj("gas", "Gas that fills the cell", "cellGas").ListOf("plates", "cellPlate", "Plates between the mirrors")
+                .Num("fillIndex", "", "Index of a uniform fill (instead of gas)", "1").Num("fillN2M2PerW", "m^2/W", "n2 of a uniform fill", "0")
+                .Num("aoiDeg", "deg", "Angle of incidence on both mirrors", "0").Arr("aoiDegPerMirror", "deg", "[mirror 1, mirror 2] instead of aoiDeg")
+                .Num("planeOfIncidenceDeg", "deg", "Tangential plane: 0 is x, 90 is y", "0")
+                .Num("peakPowerW", "W", "Peak power in the cell", "the peak power of the input pulse")
+                .Num("wavelengthM", "m", "Wavelength (filled in from the carrier)")
+                .Int("pass", "Which traversal the element is: odd from mirror 1 to mirror 2, even back", "1")
+                .Num("offsetM", "m", "Where the element starts, from the mirror the traversal leaves", "0")
+                .Int("passes", "Passes through the cell (for reentrant without roundTrips)", "2")
+                .Enum("lensModel", new[] { "secondMoment", "paraxial" }, "Kerr lens of a slice", "\"secondMoment\"").Int("slices", "Kerr slices per medium", "12")
+                .Num("m2", "", "Beam quality: the radius is sqrt(M^2) times that of the cell mode", "1"));
+            add(new ComponentSpec("cellReentrant", "", "A Herriott pattern that closes after roundTrips round trips, winding order times.").DocAt(D + "beam")
+                .Int("roundTrips", "Round trips N", "passes / 2").Int("order", "Order k", "1"));
+            add(new ComponentSpec("cellGas", "", "The gas of a multi-pass cell.").DocAt(D + "beam")
+                .Str("species", "Gas name", required: true).Num("pressureBar", "bar", "Pressure").Num("pressurePa", "Pa", "Pressure (instead of pressureBar)")
+                .Num("temperatureK", "K", "Temperature", "293.15").Str("densityModel", "Density model", "\"ideal\"").Num("n2M2PerW", "m^2/W", "n2 (default: the library's at this pressure)"));
+            add(new ComponentSpec("cellPlate", "", "A plate between the mirrors of a cell, at normal incidence.").DocAt(D + "beam")
+                .Str("material", "Material (or give index)").Num("thicknessM", "m", "Thickness", required: true).Num("positionM", "m", "Centre, from mirror 1", "separationM / 2")
+                .Num("index", "", "Refractive index").Num("n2M2PerW", "m^2/W", "n2"));
             add(new ComponentSpec("model:beam", "constant", "Constant beam size.").Num("radiusM", "m", "1/e^2 radius").Num("radiusXM", "m", "x radius").Num("radiusYM", "m", "y radius").Num("areaM2", "m^2", "Effective area"));
             add(new ComponentSpec("model:beam", "sampled", "Beam radii sampled along z (e.g. from OpticStudio).").Arr("zM", "m", "Positions").Arr("radiusM", "m", "Radii").Arr("radiusXM", "m", "x radii").Arr("radiusYM", "m", "y radii"));
             // coating kinds (CoatingFactory, Physics/Interfaces.cs): not registry models, declared so the schema and options.md document their keys

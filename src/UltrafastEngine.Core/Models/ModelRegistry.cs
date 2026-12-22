@@ -315,6 +315,7 @@ namespace UltrafastEngine.Models
 
             // ---- beams
             r.Register<IBeamModel>("beam", "gaussian", (s, _) => GaussianBeam.FromSpec(s));
+            r.Register<IBeamModel>("beam", "cellMode", (s, _) => Lasers.CellModeBeam.FromSpec(s));
             r.Register<IBeamModel>("beam", "sampled", (s, _) => SampledBeam.FromSpec(s));
             r.Register<IBeamModel>("beam", "constant", (s, _) => ConstantBeam.FromSpec(s));
             r.Register<IBeamModel>("beam", "expression", (s, _) => new ExpressionBeam(s));

@@ -158,7 +158,7 @@ Rows that were open in the old internal roadmap when its sections were removed, 
 |---|---|
 | Crystal band gaps from a published optical-gap measurement (BBO, LBO, KDP, KTP, LiNbO3 are estimated from the UV edge, `unverified`) | needs the owner's sources; catalogue status stays `unverified` and says so |
 | GPU plasma term in carrier-resolved propagation; exact (series) PPT / Keldysh rates on the device instead of the table (spatial elements: WP MB4) | the table is within 4e-6 in the ionised density; no user need |
-| `cellMode` as an element option or run mode, astigmatic injection, pulse (not only peak-power) Kerr lens | the calculators of WP MB3 cover the design use; an engine mode waits for a request |
+| pulse (not only peak-power) Kerr lens in `cellMode` | the calculators of WP MB3 cover the design use; an engine mode waits for a request |
 | XPW / cubic Kerr in the carrier-resolved model on the GPU (the 1-D, spatial and envelope GPU paths are done: X1-X3) | CPU path exists; no speed need |
 | Carrier-resolved propagation and spatial gain on the device | large, no user need yet |
 | Ensembles with user-response kernels and fixed steps | the stream-per-point path covers them |

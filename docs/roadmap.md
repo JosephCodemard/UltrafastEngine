@@ -21,8 +21,8 @@ interfaces, and never required by the core. Dates are not promised; order is.
   was missing; a true UPPE for free-space propagation with the exact non-paraxial nonlinear prefactor; a documented recipe for higher-order Kerr terms.
 * **Coatings:** oblique-incidence Jones matrices and further film effects.
 * **Nonlinear physics and retrieval:** with beam tracking on, the Kerr-lensed beam of a `kerrLens` element is carried to the later
-  elements, including couplings and spatial elements; `cellMode` gives the Kerr-matched mode of a two-mirror multipass cell as a command, a Python function and an
-  element; the two-trace `multiFrog` retrieval (reference SHG with XFROG) is documented with its limitation, since from the default start it can
+  elements, including couplings and spatial elements; `cellMode` gives the Kerr-matched mode of a two-mirror multipass cell, also at an angle of incidence, as a command, a Python function and a
+  beam model; the two-trace `multiFrog` retrieval (reference SHG with XFROG) is documented with its limitation, since from the default start it can
   settle in a wrong minimum, and `initialPhaseSpreadRad` widens the start.
 * **Single-shot cross-correlator:** `singleShotCorrelator` maps delay to position across one camera frame, with the analytic model or the crystal propagated, face reflections, a stripe filter, air scatter and a fibre-array readout.
 * **Calculators and interfaces:** the design and check calculators, the `ultrafast` command line, the Python package

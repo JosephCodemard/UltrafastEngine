@@ -103,7 +103,7 @@ namespace UltrafastEngine.Instruments
             var reg = ctx.Registry ?? ctx.Run.Compiled.Registry;
             if (ctx.Spec.Has("beam"))
             {
-                beam = reg.Create<IBeamModel>("beam", ModelSpec.WithGaussianBeamDefaults(ModelSpec.FromJson(ctx.Spec["beam"], ModelSource.RunOverride, "instrument beam"), ctx.Pulse.Grid.CarrierOmega));
+                beam = reg.Create<IBeamModel>("beam", ModelSpec.WithGaussianBeamDefaults(ModelSpec.FromJson(ctx.Spec["beam"], ModelSource.RunOverride, "instrument beam"), ctx.Pulse.Grid.CarrierOmega, null, () => ctx.Run.Compiled.InputPeakPowerW));
                 source = "the instrument's \"beam\"";
             }
             else
@@ -121,13 +121,13 @@ namespace UltrafastEngine.Instruments
                     else if (e.Active is Crystals.CrystalElement ce && ce.Beam != null) { beam = ce.Beam; z = ce.LengthM; source = "the beam model of '" + e.Id + "' at its end"; }
                     else if (e.Source?.Json != null && e.Source.Json.Has("beam") && e.Source.Json["beam"].Kind == JsonKind.Object)
                     {
-                        beam = reg.Create<IBeamModel>("beam", ModelSpec.WithGaussianBeamDefaults(ModelSpec.FromJson(e.Source.Json["beam"], ModelSource.SystemData, "element " + e.Id + ".beam"), ctx.Pulse.Grid.CarrierOmega));
+                        beam = reg.Create<IBeamModel>("beam", ModelSpec.WithGaussianBeamDefaults(ModelSpec.FromJson(e.Source.Json["beam"], ModelSource.SystemData, "element " + e.Id + ".beam"), ctx.Pulse.Grid.CarrierOmega, null, () => ctx.Run.Compiled.InputPeakPowerW));
                         z = e.LengthM; source = "the beam model of '" + e.Id + "' at its end";
                     }
                 }
                 if (beam == null)
                 {
-                    var ib = ctx.Run.Compiled.Run.InputBeam ?? ctx.Run.Compiled.System.InputBeam;
+                    var ib = ctx.Run.Compiled.InputBeam;
                     // the carrier wavelength is filled on a copy (ModelSpec.WithGaussianBeamDefaults): the compiler no longer writes it into the system's JSON
                     if (ib != null) { beam = reg.Create<IBeamModel>("beam", ModelSpec.WithGaussianBeamDefaults(ModelSpec.FromJson(ib, ModelSource.RunOverride, "inputBeam"), ctx.Pulse.Grid.CarrierOmega)); source = "the input beam"; }
                 }
