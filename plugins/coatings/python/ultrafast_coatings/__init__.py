@@ -510,17 +510,37 @@ def fdtd(stack: StackSpec, wavelength_m: float, duration_fwhm_fs: float, peak_in
          window_fs: Optional[float] = None, points: Optional[int] = None, points_per_wavelength: int = 96, kerr: bool = True,
          include_carriers: bool = True, linear_check: bool = False,
          overrides: Optional[Sequence[Mapping[str, Any]]] = None, arrival_s: Optional[float] = None,
-         aoi_deg: float = 0.0, pol: str = "s", polarisation: Optional[Mapping[str, complex]] = None) -> Dict[str, Any]:
-    """Level 3: the 1-D nonlinear FDTD of the stack (materials at their carrier index, lossless layers), at any angle (``aoi_deg``), for ``pol`` "s" or
+         aoi_deg: float = 0.0, pol: str = "s", polarisation: Optional[Mapping[str, complex]] = None,
+         dispersive: bool = False, lorentz_poles: int = 2, n4_m4_per_w2: Optional[Mapping[str, float]] = None,
+         raman: Optional[Mapping[str, Any]] = None, multiphoton_absorption: Optional[Mapping[str, Any]] = None,
+         chi2: Optional[Mapping[str, Any]] = None) -> Dict[str, Any]:
+    """Level 3: the 1-D nonlinear FDTD of the stack (materials at their carrier index, lossless layers unless ``dispersive``), at any angle (``aoi_deg``), for ``pol`` "s" or
     "p" or for s and p light together (``polarisation`` = ``{"s": complex, "p": complex}``; the reply then has ``s`` and ``p`` blocks). The same read-outs as
     :func:`nonlinear_tmm`, measured against the linear run of the same lattice, plus the energy balance (``incident_fluence_j_m2``,
     ``reflected_fluence_j_m2``, ``transmitted_fluence_j_m2``, ``absorbed_fluence_j_m2``, ``energy_balance``) and, with ``linear_check``, the complex r of
     the FDTD against the transfer matrix (``linear_check``: ``wavelengths_m``, ``r_fdtd_re`` / ``_im``, ``r_tmm_re`` / ``_im``, ``max_abs_error``).
 
+    ``dispersive``: a fit of ``lorentz_poles`` Lorentz poles to each layer's dispersion over the pulse band (``dispersion_fit_error``; absorbing
+    layers allowed). ``n4_m4_per_w2``, ``raman`` (damped-oscillator kinds only) and ``multiphoton_absorption`` are the film laws, as in
+    :func:`nonlinear_tmm`; ``carriers`` take depletion (default on), avalanche, recombination and the Keldysh rate. ``chi2`` =
+    ``{"layers": {name: {"symmetry": "cinfv", "zzzMPerV": .., "zxxMPerV": .., "xzxMPerV": ..}}, "interfaces": [{"index", "zzzM2PerV",
+    "zxxM2PerV", "xzxM2PerV", "side"}]}`` adds ``second_harmonic`` (``reflected`` / ``transmitted``, ``s_intensity_w_m2`` / ``p_intensity_w_m2``).
+
     ``overrides``: layer rules, static or time-dependent (``ultrafast.build.override(..., layer=...)``, docs/reference/overriding.md). ``arrival_s``: the lab time (s) at which the pulse centre reaches the stack, so a rule reads ``t_lab = t + arrival_s`` (default 0)."""
     extra: Dict[str, Any] = {"kerr": kerr, "includeCarriers": include_carriers, "linearCheck": linear_check}
     if polarisation is not None:
         extra["polarization"] = _polarisation(polarisation)
+    if dispersive:
+        extra["dispersive"] = True
+        extra["lorentzPoles"] = lorentz_poles
+    if n4_m4_per_w2 is not None:
+        extra["n4M4PerW2"] = {k: float(v) for k, v in n4_m4_per_w2.items()}
+    if raman is not None:
+        extra["raman"] = dict(raman)
+    if multiphoton_absorption is not None:
+        extra["multiphotonAbsorption"] = dict(multiphoton_absorption)
+    if chi2 is not None:
+        extra["chi2"] = dict(chi2)
     return _nonlinear("coatings.fdtd", stack, wavelength_m, duration_fwhm_fs, peak_intensity_w_m2, n2_m2_per_w=n2_m2_per_w, carriers=carriers,
                       shape=shape, gdd_fs2=gdd_fs2, aoi_deg=aoi_deg, pol=pol, window_fs=window_fs, points=points, points_per_wavelength=points_per_wavelength,
                       extra=extra,

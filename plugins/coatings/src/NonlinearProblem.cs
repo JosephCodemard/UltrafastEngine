@@ -66,8 +66,8 @@ namespace UltrafastEngine.Plugins.Coatings
     }
 
     /// <summary>Free carriers in the layers of one material: d rho / dt = W(I_loc) (rho_n - rho) + (sigma_av I_loc / U) rho - rho / tau_r, Drude index of
-    /// the core <see cref="PlasmaResponse"/> (effective mass, collision time), and the ionisation energy U taken from the field. Level 1 and the FDTD
-    /// use the undepleted multiphoton rate only (<see cref="Rate(double)"/>).</summary>
+    /// the core <see cref="PlasmaResponse"/> (effective mass, collision time), and the ionisation energy U taken from the field. Level 1
+    /// uses the undepleted multiphoton rate only (<see cref="Rate(double)"/>); Levels 2 and 3 take the whole equation.</summary>
     public sealed class CarrierSpec
     {
         public string Material;
@@ -95,6 +95,15 @@ namespace UltrafastEngine.Plugins.Coatings
             return (next, made);
         }
 
+        /// <summary>One step of an FDTD node of carrier layer <paramref name="layer"/> at the local intensity i: the new density, the density made by field
+        /// ionisation and the power density (W/m^3) the field loses to it, U W (rho_n - rho) (without depletion U W rho_n).</summary>
+        public (double rho, double generated, double lossWPerM3) NodeStep(int layer, double rho, double i, double dt)
+        {
+            double w = LayerRate[layer].Rate(i);
+            var (next, made) = Step(rho, w, AvalanchePerJ[layer] * i, dt);
+            return (next, made, LayerRate[layer].EnergyJ * w * (Depletion ? Math.Max(0, NeutralDensityM3 - next) : NeutralDensityM3));
+        }
+
         /// <summary>Generation rate (1/(m^3 s)) at local intensity i (W/m^2).</summary>
         public double Rate(double i) => SigmaK * NeutralDensityM3 * Math.Pow(Math.Max(0, i), K);
         /// <summary>Imaginary index of the ionisation loss at local intensity i: K hbar omega sigma_K rho_n i^(K-1) / (2 k0).</summary>
@@ -115,6 +124,9 @@ namespace UltrafastEngine.Plugins.Coatings
         public Complex[] ReflectedP, ReferenceP;
         /// <summary>The vector FDTD only: the envelopes at the substrate probe (s or the one component, and p with two) and those of its linear run.</summary>
         public Complex[] Transmitted, TransmittedP, TransmittedReference, TransmittedReferenceP;
+        /// <summary>Level 3 with chi2: the envelopes around twice the carrier, reflected (s, p) and into the substrate (s, p), on the same grid and with the same
+        /// normalisation as <see cref="Reflected"/>; null otherwise.</summary>
+        public Complex[] ShReflectedS, ShReflectedP, ShTransmittedS, ShTransmittedP;
         public Dictionary<string, double> Values = new Dictionary<string, double>();
     }
 
@@ -160,6 +172,10 @@ namespace UltrafastEngine.Plugins.Coatings
             }
         }
         public CarrierSpec Carriers;
+        /// <summary>The film chi2 (Level 3), or null.</summary>
+        public CoatingChi2Spec Chi2;
+        /// <summary>With the request key <c>dispersive</c> (Level 3): the Lorentz fit of each layer (the layers of <see cref="Stack"/> then carry it); null otherwise.</summary>
+        public LorentzModel[] LayerFits;
         public EnvelopeGrid Grid;
         /// <summary>Incident envelope at the top surface, |a|^2 in W/m^2.</summary>
         public Complex[] Incident;
@@ -203,7 +219,7 @@ namespace UltrafastEngine.Plugins.Coatings
             var jv = req.GetObject("polarization");
             if (jv != null) p.ReadPolarisation(jv);
             else { p.PolS = p.IsP ? 0 : 1; p.PolP = p.IsP ? 1 : 0; }
-            if (req.Has("chi2")) throw new JsonException("the coatings plugin's validation levels have no chi2: Level 2 is an envelope model at the fundamental and Level 3 has no second-order polarisation; remove \"chi2\"");
+            bool dispersive = freeze && req.GetBool("dispersive", false);
             if (freeze)
             {
                 Material F(Material m, string what)
@@ -218,19 +234,60 @@ namespace UltrafastEngine.Plugins.Coatings
                 p.Stack = new Stack
                 {
                     Incident = G(p.Stack.Incident, "the incident medium"), Substrate = G(p.Stack.Substrate, "the substrate"), LayerNames = p.Stack.LayerNames,
-                    Layers = p.Stack.Layers.Select((l, i) => new FilmLayer { Material = G(l.Material, "layer " + i), ThicknessM = l.ThicknessM }).ToList()
+                    Layers = p.Stack.Layers.Select((l, i) => dispersive ? l : new FilmLayer { Material = G(l.Material, "layer " + i), ThicknessM = l.ThicknessM }).ToList()
                 };
-                if (disp) p.Notes.Add("materials are taken at their carrier index (no dispersion inside the layers), the same stack for every level");
+                if (disp) p.Notes.Add(dispersive ? "the incident medium and the substrate are taken at their carrier index (no dispersion there)"
+                    : "materials are taken at their carrier index (no dispersion inside the layers), the same stack for every level");
             }
             p.N2 = LayerN2(p.Stack, req.GetObject("n2M2PerW"), p.Notes);
             if (perturbation != null && perturbation.PopulationRules.Count > 0) p.Populations = BuildPopulations(perturbation.PopulationRules, p.Stack, p.OmegaC);
             var c0 = req.GetObject("carriers");
             if (c0 != null) p.Carriers = ReadCarriers(c0, p.Stack, p.OmegaC, p.Notes);
             p.ReadFilmLaws(req);
+            var chi2 = req.GetObject("chi2");
+            if (chi2 != null) p.Chi2 = CoatingChi2Spec.FromJson(chi2, p.Stack.LayerNames, MaterialNames(p.Stack), "chi2");
             p.PointsPerWavelength = req.GetInt("pointsPerWavelength", 96);
             if (p.PointsPerWavelength < 16) throw new JsonException("pointsPerWavelength must be >= 16.");
             p.BuildPulse(req.GetObject("pulse") ?? throw new JsonException("the request needs \"pulse\": {durationFwhmFs, peakIntensityWM2, shape, gddFs2}."), req.GetObject("grid"));
+            if (dispersive) p.FitLayers(req.GetInt("lorentzPoles", 2));
             return p;
+        }
+
+        /// <summary>The largest |n_fit - n| a Lorentz fit may leave.</summary>
+        public const double MaxDispersionFitError = 1e-4;
+
+        /// <summary>The band the dispersive layers are fitted over: the incident spectrum above 1e-4 of its peak, widened by its own width on each side.</summary>
+        public (double lo, double hi) FitBand()
+        {
+            var s = IncidentSpectrum(); double mx = s.Max();
+            var on = Grid.Omega.Where((o, k) => s[k] > 1e-4 * mx).ToArray();
+            double lo = on.Min(), hi = on.Max(), width = hi - lo;
+            return (Math.Max(0.3 * OmegaC, OmegaC + lo - width), Math.Min(2 * OmegaC, OmegaC + hi + width));
+        }
+
+        private void FitLayers(int poles)
+        {
+            if (poles < 1 || poles > 4) throw new JsonException("lorentzPoles must be 1 to 4");
+            if (TimeLayers != null || Populations != null) throw new JsonException("dispersive Level 3 takes static layers and no populations; use Level 2 (coatings.nonlinear_tmm)");
+            var (lo, hi) = FitBand();
+            var done = new Dictionary<Material, (Material m, LorentzModel fit)>();
+            LayerFits = new LorentzModel[Stack.Layers.Count];
+            var layers = new List<FilmLayer>();
+            for (int l = 0; l < Stack.Layers.Count; l++)
+            {
+                var m = Stack.Layers[l].Material;
+                if (!done.TryGetValue(m, out var d))
+                {
+                    var fit = LorentzModel.Fit(m, lo, hi, poles, 10 * OmegaC);
+                    if (!(fit.MaxIndexError <= MaxDispersionFitError))
+                        throw new JsonException(string.Format(CultureInfo.InvariantCulture, "layer {0}: a {1}-pole Lorentz fit of {2} misses the catalogue index by {3:G2} over the pulse band; raise lorentzPoles or narrow the band (shorter window)", l, poles, m.Name, fit.MaxIndexError));
+                    d = (new Material { Name = m.Name, Index = fit, Attenuation = fit.Poles.Any(q => q.GammaRadPerS > 0) ? fit : null, N2 = m.N2 }, fit);
+                    done[m] = d;
+                }
+                LayerFits[l] = d.fit;
+                layers.Add(new FilmLayer { Material = d.m, ThicknessM = Stack.Layers[l].ThicknessM });
+            }
+            Stack = new Stack { Incident = Stack.Incident, Substrate = Stack.Substrate, LayerNames = Stack.LayerNames, Layers = layers };
         }
 
         /// <summary>{"s": [re, im], "p": [re, im]}, normalised; a single component is the same as pol "s" or "p".</summary>

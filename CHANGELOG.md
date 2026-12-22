@@ -2,6 +2,11 @@
 
 ## 1.0.0 (2026-12-04)
 
+**Coatings: Level 3 with dispersive layers, film laws and chi2**
+- Added: `coatings.fdtd` takes `dispersive` / `lorentzPoles` (a Lorentz fit of each layer, absorbing layers included), `n4M4PerW2`, damped-oscillator `raman`, `multiphotonAbsorption`, the Keldysh rate, avalanche, recombination and `chi2` (second harmonic of C-infinity-v films and interfaces, reply `secondHarmonic`); Python `fdtd` takes the same.
+- Changed result: Level 3's carriers now deplete the neutrals (`carriers.depletion`, default true); densities move by about rho / rho_n.
+- Tests: `CoatingFdtdFilmTests` (11).
+
 **Coatings: Level 3 at oblique incidence and with s and p light**
 - Added: `coatings.fdtd` takes `aoiDeg`, p light and `polarization` (a vector FDTD in (z, t - xi x / c), exact for a plane wave at a fixed angle).
 - Changed: `coatings.fdtd` refuses film laws, the Keldysh rate, avalanche and recombination (Level 2 has them) and notes that it does not deplete.

@@ -6,7 +6,8 @@
 // Equations (SI, E = E_x, H~ = eta0 H_y, D~ = D / eps0):
 //   dH~/dt = -c dE/dz,   dD~/dt = -c dH~/dz - (J + J_ion) / eps0,   D~ = n^2 E + chi3 E^3,   chi3 = (4/3) n^2 eps0 c n2  (so that dn = n2 I, I = (1/2) n eps0 c |E0|^2),
 //   dJ/dt = -J / tau_c + eps0 omega_p^2 E,  omega_p^2 = rho e^2 / (eps0 m*) = rho omega_c^2 / rho_c(omega_c)   (Drude; core PlasmaResponse.CriticalDensityM3),
-//   d rho/dt = sigma_K rho_n I_loc^K,  I_loc = n eps0 c <E^2>_period,   J_ion = K hbar omega_c sigma_K rho_n I_loc^(K-1) n eps0 c E   (<J_ion E> = K hbar omega_c d rho/dt).
+//   d rho/dt = W(I_loc) (rho_n - rho) + avalanche - rho / tau_r (CarrierSpec.NodeStep),  I_loc = n eps0 c <E^2>_period,
+//   J_ion = U W (rho_n - rho) / I_loc * n eps0 c E   (<J_ion E> is the ionisation power; U = K hbar omega_c for the multiphoton rate).
 // Time-dependent layers (override rules with "layer" that read time; NonlinearProblem.LayerIndexChange): the change Delta n_j(t) + i Delta k_j(t) at the
 // carrier from the reference the lattice holds enters as
 //   real part, a polarisation term:   D~ = (n^2 + 2 n Re Delta n(t)) E   (the node's permittivity at each step; D~ is continuous when it changes),
@@ -170,6 +171,7 @@ namespace UltrafastEngine.Plugins.Coatings
             var cH = dz.Select(x => h / x).ToArray();   // c dt / dz per cell
             int iX = M - 2;                              // transmitted probe (substrate)
             var carNodes = Enumerable.Range(1, M - 1).Where(i => fCar[i] > 0).ToArray();
+            var carLayer = carNodes.Select(i => isCar[i] ? owner[i] : owner[i - 1]).ToArray();
             double nCar = car != null ? st.Layers[Array.IndexOf(car.Layer, true)].Material.IndexAt(wc) : 1;
 
             // incident envelope on the fine lattice (band-limited interpolation of the envelope grid)
@@ -261,7 +263,6 @@ namespace UltrafastEngine.Plugins.Coatings
             var ring = new double[carNodes.Length, ppw]; var ringSum = new double[carNodes.Length];
             double nu = car != null && !double.IsInfinity(car.CollisionTimeS) ? 1 / car.CollisionTimeS : 0;
             double wp2PerRho = car != null ? wc * wc / car.Plasma.CriticalDensityM3(wc) : 0;
-            double hbar = PlasmaResponse.RateConstants.HbarJS;
             var recR = new double[Nf];
             double fluR = 0, fluT = 0, absorbed = 0, ionE = 0, rhoMax = 0;
             for (int n = 0; n < steps; n++)
@@ -340,10 +341,10 @@ namespace UltrafastEngine.Plugins.Coatings
                         // the carrier layer's index also at an interface node (E is continuous there; fCar weights the current); the trailing one-period
                         // average lags the intensity by half a period
                         double iloc = nCar * Eps0 * C * Math.Max(0, ringSum[q]) / ppw;
-                        double rate = car.Rate(iloc);
-                        rho[i] += rate * dt;
-                        ionE += fCar[i] * car.K * hbar * wc * rate * dt * (1 / invDz[i]);
-                        alpha[i] = car.K * hbar * wc * car.SigmaK * car.NeutralDensityM3 * Math.Pow(iloc, car.K - 1) * nCar * Eps0 * C;
+                        var (next, made, loss) = car.NodeStep(carLayer[q], rho[i], iloc, dt);
+                        rho[i] = next;
+                        ionE += fCar[i] * car.LayerRate[carLayer[q]].EnergyJ * made * (1 / invDz[i]);
+                        alpha[i] = iloc > 0 ? loss / iloc * nCar * Eps0 * C : 0;
                         rhoMax = Math.Max(rhoMax, rho[i]);
                     }
                 }

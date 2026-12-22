@@ -207,17 +207,14 @@ namespace UltrafastEngine.Tests
             Assert.Close(o.Values["ionisationFluenceJM2"] + drude, o.Values["absorbedFluenceJM2"], 0.05, 0, "ionisation + Drude");
         }
 
-        [Test(Category = "coatings", Reference = "an evanescent layer has no propagating wave in (z, t'): refused, as are film laws", Tolerance = "messages")]
-        public void EvanescentLayersAndFilmLaws_AreRefused()
+        [Test(Category = "coatings", Reference = "an evanescent layer has no propagating wave in (z, t'): refused", Tolerance = "message")]
+        public void EvanescentLayers_AreRefused()
         {
             var st = O("incident", O("n", 1.45), "substrate", O("n", 1.45), "layers", A(O("n", 1.0, "name", "H", "thicknessM", 300e-9)));
-            string Refusal(JsonObject req) { try { Commands.Execute(req); return ""; } catch (JsonException e) { return e.Message; } }
-            var req1 = With(CoatingValidationTests.Req(st, 100, 1e14), "aoiDeg", 60.0, "command", "coatings.fdtd");
-            string m = Refusal(req1);
+            string m = "";
+            try { Commands.Execute(With(CoatingValidationTests.Req(st, 100, 1e14), "aoiDeg", 60.0, "command", "coatings.fdtd")); }
+            catch (JsonException e) { m = e.Message; }
             Assert.True(m.Contains("evanescent"), m);
-            var req2 = With(CoatingValidationTests.Req(CoatingValidationTests.QwStack(2), 100, 1e14), "command", "coatings.fdtd", "n4M4PerW2", O("H", 1e-36));
-            m = Refusal(req2);
-            Assert.True(m.Contains("n4M4PerW2"), m);
         }
     }
 }

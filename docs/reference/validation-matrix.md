@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1626 tests** in 184 classes. **1282** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **45** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1637 tests** in 185 classes. **1293** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **45** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -36,6 +36,7 @@ Every C# test of the engine: **1626 tests** in 184 classes. **1282** of them che
 | [Coatings plugin: design generators and tolerances (K6)](#coatingdesigntests) | `CoatingDesignTests` | 8 | 8 |
 | [Coatings: nonlinear faces and mirrors, follow-ups (critical angle, lossy stacks, mixed polarisation, energy and phase bookkeeping)](#coatingfacefollowuptests) | `CoatingFaceFollowUpTests` | 14 | 14 |
 | [Coatings: nonlinear coating of a face in transmission (faces.front / faces.back coating.nonlinear)](#coatingfacenonlineartests) | `CoatingFaceNonlinearTests` | 13 | 13 |
+| [Coatings: film laws and dispersion in the FDTD (Level 3)](#coatingfdtdfilmtests) | `CoatingFdtdFilmTests` | 11 | 11 |
 | [Coatings: the vector FDTD (Level 3 at oblique incidence, two polarisations)](#coatingfdtdvectortests) | `CoatingFdtdVectorTests` | 8 | 8 |
 | [Coatings: film laws (n4, Raman, K-photon absorption, Keldysh)](#coatingfilmlawtests) | `CoatingFilmLawTests` | 13 | 13 |
 | [Coatings plugin: reverse engineering of a stack (K10)](#coatingfittests) | `CoatingFitTests` | 4 | 4 |
@@ -678,6 +679,24 @@ Coatings: nonlinear coating of a face in transmission (faces.front / faces.back 
 | `UniformIndexChange_MovesArgT_ByTheWeightIntegral_FrontAndBack` | reciprocity: a uniform index change dn of one layer moves arg t by k0 dn int w_T dz; central finite difference of arg t from ThinFilm.Evaluate (h = 1e-6 relative), every layer of an anti-reflection stack, from the front (air -> glass) and the back (glass -> air, layers reversed), s and p at 0 and 45 deg | 1e-9 relative to the largest layer path |
 | `ZeroN2_OrNoNonlinear_IsTheLinearFaceBitForBit` | no nonlinearity, no change: n2M2PerW 0 (no carriers) gives the linear face bit for bit, with no segment and a warning naming the reason; no "nonlinear" likewise; catalogue layers without n2 are named in the warning | exact |
 
+## CoatingFdtdFilmTests
+
+Coatings: film laws and dispersion in the FDTD (Level 3).
+
+| test | reference | tolerance |
+|---|---|---|
+| `CarrierNode_HasTheClosedForms` | closed forms of the rate equation at constant local intensity, stepped as an FDTD node steps it: depletion only rho = rho_n (1 - exp(-W t)); avalanche and recombination without depletion rho = (G / lambda)(exp(lambda t) - 1), G = W rho_n, lambda = sigma_av I / U - 1 / tau_r | 1e-4 relative |
+| `Chi2_AtNormalIncidence_MakesNoSecondHarmonic` | C-infinity-v about the normal: no second harmonic at normal incidence | below 1e-12 of the incident energy |
+| `Chi2_MatchedLayerAt45Degrees_HasTheUndepletedAmplitude` | undepleted, phase-matched second-harmonic generation in an index-matched layer at 45 deg (Boyd, Nonlinear Optics, sec. 2.2): \|A_2\| = omega chi_eff \|A\|^2 L / (2 n c cos theta) in real field amplitudes, chi_eff = sin theta (chi_zxx + 2 chi_xzx cos^2 theta + ... ) for p in, sin theta chi_zxx for s in; both give p light only | 2e-2 relative |
+| `Depletion_InAMatchedLayer_FollowsTheClosedForm` | one-photon-order ionisation with strong depletion in an index-matched layer (a density so small that the field is unchanged): rho = rho_n (1 - exp(-sigma_1 int I dt)), on both lattices | 1e-4 relative |
+| `DispersiveAbsorbingLayer_AbsorbsAndCloses` | an absorbing layer (k = 3e-4) as a damped Lorentz fit, at 45 deg: absorbed + reflected + transmitted = incident, and the transfer matrix of the fit | budget 1e-5; r 1e-3; absorbed within 2 % of 1 - R - T of the continuous-wave transfer matrix at the carrier |
+| `DispersiveLayers_ConvergeToTheFittedTransferMatrix_AtSecondOrder` | a 7-layer Ta2O5 / SiO2 stack with the catalogue dispersion, 0 and 45 deg: the FDTD of the 2-pole Lorentz fit against the transfer matrix of the fit at second order (unchanged Courant numbers), and the fit against the catalogue index | fit 1e-4 in n; error ratio 4 +- 0.4 from 96 to 192 cells per wavelength; FDTD at 192 against the catalogue transfer matrix 1e-3 |
+| `N4_MatchedLayer_HasTheSlantPathPhase` | a travelling wave in an index-matched layer: B = (omega / c)(n2 I + n4 I^2) L / cos theta, 0 and 45 deg; circular light has 0.4 of the linear n4 phase (isotropic chi5, Kleinman symmetry) | 2e-3 relative; 1e-2 on the ratio |
+| `Raman_LongPulse_HasTheInstantaneousB` | the delayed response has unit integral: a 1 ps pulse has the B of the instantaneous Kerr response | 1e-2 relative |
+| `Raman_ShortPulse_HasTheCentroidShiftOfACoreBulk` | a core bulk medium with the same n2 L and silica Raman response: the spectral centroid shift of a 30 fs pulse | 5 % of the shift |
+| `RefusedInputs_SayWhy` | the refusals: an amorphous film without a stated symmetry, a Raman kind without an auxiliary equation, chi2 at Level 2 | messages |
+| `TwoPhotonAbsorption_MatchedLayer_HasTheGaussianPulseTransmission` | two-photon absorption of a Gaussian pulse in a matched layer: (flat-top beam: a plane wave) T = sum (-q0)^(n-1) / sqrt(n), q0 = beta I0 L / cos theta (Sutherland, Handbook of Nonlinear Optics), 0 and 45 deg | 1e-2 of the absorbed fraction 1 - T |
+
 ## CoatingFdtdVectorTests
 
 Coatings: the vector FDTD (Level 3 at oblique incidence, two polarisations).
@@ -686,7 +705,7 @@ Coatings: the vector FDTD (Level 3 at oblique incidence, two polarisations).
 |---|---|---|
 | `BareSurface_HasTheFresnelCoefficients` | Fresnel coefficients of a bare surface (n 1 on n 1.45) at 30 and 45 deg, and Brewster's angle atan(1.45) where r_p = 0 | \|r_FDTD - r\| <= 1e-10 (s and p: measured at rounding level); \|r_p\| <= 1e-6 at Brewster |
 | `CircularLight_AtNormalIncidence_StaysCircular` | rotational symmetry at normal incidence: circular light reflected by a Kerr mirror stays circular (equal s and p, 90 degrees apart), with 2/3 of the linear B | 1e-6; 1e-2 on the ratio |
-| `EvanescentLayersAndFilmLaws_AreRefused` | an evanescent layer has no propagating wave in (z, t'): refused, as are film laws | messages |
+| `EvanescentLayers_AreRefused` | an evanescent layer has no propagating wave in (z, t'): refused | message |
 | `MatchedKerrLayer_HasTheSlantPathPhaseAndTheEllipseRotation` | an index-matched Kerr layer at 45 deg in transmission (one travelling wave): B_s = B_p = (omega / c) n2 I L / cos theta, and elliptical light turns by B sin(2 chi) / 3 (Boyd sec. 4.2), at B = 5e-3 rad (first order in n2 I) | 2e-3 relative |
 | `NormalIncidence_EqualsTheOneComponentLattice` | the one-component lattice Fdtd1D at normal incidence, Kerr and K-photon carriers on a 6-layer stack; p light at 0 deg (the Ex, Hy lattice) equals it too | 1e-12 of the peak field |
 | `ObliqueCarriers_CloseTheEnergyBudget` | the energy budget of K-photon carriers at 45 deg with s and p light (Poynting: reflected + transmitted + absorbed = incident) | 1e-5 of the incident energy at 192 cells per wavelength (second order, as the one-component lattice); absorbed = ionisation energy + Drude current work within 5 % |

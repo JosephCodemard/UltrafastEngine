@@ -835,8 +835,9 @@ B, reflected fraction); the top-level `bRad` is the phase of both together. Pure
 #### Level 3: 1-D nonlinear FDTD
 
 `coatings.fdtd` takes any angle of incidence and polarisation (`aoiDeg`, `pol` or `polarization`). s light at normal incidence runs the one-component
-scheme below; everything else the [vector scheme](#level-3-at-oblique-incidence). Level 3 has n2 and multiphoton carriers: n4, Raman, K-photon absorption,
-the Keldysh rate, avalanche and recombination are refused, and the neutrals are not depleted.
+scheme below; everything else the [vector scheme](#level-3-at-oblique-incidence). Level 3 has the carrier laws of Level 2 (depletion, avalanche,
+recombination, both rates) at every node, and with [dispersive layers, n4, Raman, K-photon absorption and chi2](#level-3-dispersive-layers-and-film-laws)
+(these run the vector scheme).
 
 A Yee scheme at normal incidence for E_x, H_y with
 
@@ -844,8 +845,8 @@ dD/dt = -dH/dz - J - J_ion,  D = eps0 (n^2 E + chi3 E^3),  chi3 = (4/3) n^2 eps0
 
 so that dn = n2 I with I = (1/2) n eps0 c |E0|^2 (the instantaneous chi3 also makes a third harmonic; it leaves the envelope band). Free carriers: a Drude
 current dJ/dt = -J / tau_c + eps0 omega_p^2 E with omega_p^2 = rho omega_c^2 / rho_c(omega_c) (the core critical density with the effective mass), generation
-d rho / dt = sigma_K rho_n I_loc^K with I_loc = n eps0 c <E^2> averaged over the last optical period, and the ionisation loss current J_ion =
-K hbar omega_c sigma_K rho_n I_loc^(K-1) n eps0 c E, whose mean power is K hbar omega_c d rho / dt.
+d rho / dt as in [Level 2](#level-2-quasi-static-nonlinear-transfer-matrix) with I_loc = n eps0 c <E^2> averaged over the last optical period, and the
+ionisation loss current J_ion = U W (rho_n - rho) n eps0 c E / I_loc, whose mean power is U times the ionisation rate (U = K hbar omega_c for `mpi`).
 
 The lattice is built for accuracy. c dt = lambda_c / `pointsPerWavelength`. Cells of the incident medium and the substrate are c dt / n long (Courant number
 1): there a wave moves exactly one cell per step, so the total-field / scattered-field source and the first-order Mur boundaries are exact. A layer of
@@ -855,7 +856,7 @@ cell is an error that names the `pointsPerWavelength` needed. The optical period
 so the reflected field is demodulated exactly onto the envelope grid of the other levels. B is measured against the linear run of the same lattice (two runs),
 so the discretisation error of the linear reflection does not enter it; `linearRunPhaseErrorRad` reports that error. `linearCheck` returns the complex r of
 the FDTD next to the transfer matrix. The energy balance (reflected + transmitted fluence + integral J . E, over the incident fluence, minus 1) is
-`energyBalance`. Limits: normal incidence, one polarisation, nondispersive lossless layers (the carrier index), no depletion of the neutrals.
+`energyBalance`. Limits of this scheme: normal incidence, one polarisation, nondispersive lossless layers (the carrier index).
 
 #### Anisotropic reference solver (Berreman 4x4)
 
@@ -951,6 +952,41 @@ The reply has the same keys as at normal incidence, with `s` and `p` blocks for 
 rounding. With the Kerr term it closes at second order in the cell size, not exactly: for elliptical light on a 20-layer mirror at 45 degrees (B of a few
 mrad) the imbalance is 1.1e-7 of the incident energy at 96 cells per wavelength, 2.6e-8 at 192 and 6.3e-9 at 384. The reply's
 `drudeAbsorbedFluenceJM2` is the part of the absorbed fluence that the Drude current of the carriers takes; the rest is the ionisation loss.
+
+#### Level 3: dispersive layers and film laws
+
+`dispersive: true` (default false) gives each layer its catalogue dispersion as `lorentzPoles` (default 2) Lorentz poles,
+
+eps(omega) = eps_inf + sum_j de_j w_j^2 / (w_j^2 - omega^2 - i g_j omega),
+
+fitted over the band where the incident spectrum exceeds 1e-4 of its peak, widened by its own width on each side; g_j = 0 for a layer without
+extinction, and a layer with k > 0 gets damped poles (it is refused without `dispersive`). The poles run as auxiliary differential equations (the
+method of Taflove and Hagness, Computational Electrodynamics), with the drive (E^(n+1) + 2 E^n + E^(n-1)) / 4, so the Courant limit is that of
+eps_inf; the cells follow sqrt(eps_inf - xi^2). `dispersionFitError` is the largest |n_fit - n| over the band; above 1e-4 the request is refused
+(raise `lorentzPoles` or narrow the band). The incident medium and the substrate stay at their carrier index.
+
+The film laws of [Film laws](#film-laws) act on the real fields: n4 as eps0 chi5 (E.E)^2 E with chi5 = (4/5) n^3 eps0^2 c^2 n4; delayed Raman as
+damped oscillators driven by E_i E_j (auxiliary-equation form, Goorjian and Taflove, Opt. Lett. 17, 180 (1992); `silica`, `blowWood` and
+`dampedOscillator` only, other kinds are refused); `multiphotonAbsorption` as the current n eps0 c beta I_loc^(K-1) E. `kerr: false` switches
+n2, n4 and Raman off.
+
+`chi2` gives films and interfaces of C-infinity-v symmetry about the normal (z from the incident medium into the substrate):
+P_z / eps0 = chi_zxx (E_x^2 + E_y^2) + chi_zzz E_z^2, P_x / eps0 = 2 chi_xzx E_x E_z, P_y / eps0 = 2 chi_xzx E_y E_z.
+
+```text
+"chi2": {"layers": {"H": {"symmetry": "cinfv", "zzzMPerV": 1e-12, "zxxMPerV": 4e-13, "xzxMPerV": 4e-13}},
+         "interfaces": [{"index": 0, "zzzM2PerV": 1e-21, "zxxM2PerV": 0, "xzxM2PerV": 0, "side": "incident"}]}
+```
+
+A layer must state its symmetry (an amorphous film has no bulk chi2). `interfaces[].index` counts the interface between layer `index - 1` and
+`index` (0 is the top surface); the sheet is one cell on the `side` whose E_z it takes. There are no catalogue values. The reply's `secondHarmonic`
+block holds the reflected and transmitted intensities around twice the carrier (s and p), with `shReflectedFraction` and `shTransmittedFraction`.
+There is no harmonic at normal incidence.
+
+Checks (`CoatingFdtdFilmTests`): the FDTD of the fitted Ta2O5 / SiO2 dispersion against the transfer matrix of the fit at second order, and against
+the catalogue to 2e-4; the rate equation against its closed forms; two-photon transmission of a matched layer; n4 phase over the slant path; a
+1 ps pulse gives the instantaneous Raman B and a 30 fs pulse the centroid shift of a core bulk to 1 %; undepleted second-harmonic generation of an
+index-matched layer at 45 degrees to 0.2 %.
 
 #### What the levels show
 
@@ -1076,13 +1112,14 @@ models; "Level 2" is the quasi-static transfer matrix and "Level 3" the 1-D FDTD
 | effect | modelled? | where and how |
 |---|---|---|
 | Instantaneous Kerr effect (n2) | yes | Levels 1, 2, 3; the weight of the standing wave, a spectral weight and self-steepening |
-| Kerr saturation (n4), delayed Raman, standalone K-photon absorption, Keldysh rate | yes, with your own values | Levels 1 and 1.5 ([Film laws](#film-laws)) |
+| Kerr saturation (n4), delayed Raman, standalone K-photon absorption, Keldysh rate | yes, with your own values | Levels 1 and 1.5 ([Film laws](#film-laws)), Level 2 and Level 3 (damped-oscillator Raman only) |
 | Two polarisations at any angle of incidence (Kerr effect) | yes | Level 1 / 1.5: the vector Kerr term at 0 degrees, the Jones weights of the isotropic film tensor otherwise; Level 2: the film tensor and a 4x4 matrix; Level 3: the vector FDTD |
-| K-photon (multiphoton) ionisation, `order` K and `sigmaK` | yes | Levels 1, 1.5, 2, 3 (Level 3 without depletion) |
+| K-photon (multiphoton) ionisation, `order` K and `sigmaK` | yes | Levels 1, 1.5, 2, 3 |
 | K-photon loss (the energy the ionisation takes from the field) | yes | all levels |
-| Depletion of the neutrals | yes | Levels 1, 1.5 and 2; not in Level 3 |
-| Avalanche (impact) ionisation | yes | Levels 1, 1.5 (per depth) and 2 (per sublayer); not in Level 3 |
-| Recombination / trapping with one rate | yes | Levels 1, 1.5 and 2; not in Level 3 |
+| Depletion of the neutrals | yes | all levels |
+| Avalanche (impact) ionisation | yes | Levels 1, 1.5 (per depth), 2 (per sublayer) and 3 (per node) |
+| Recombination / trapping with one rate | yes | all levels |
+| Dispersion inside the layers | yes | Levels 1, 1.5 and 2; Level 3 with `dispersive` |
 | Drude index of the free carriers (phase, blue shift) | yes | all levels; frequency-resolved (1 / omega^2) by default |
 | Inverse bremsstrahlung (free-carrier absorption with a collision time) | yes | Drude with `collisionTimeS`, also one time per layer in Level 1.5; Level 3 has the Drude current with its collision time |
 | Third-harmonic generation by the film's chi3 | Level 3 only | the instantaneous chi3 of the FDTD; the envelope levels do not carry harmonics |
@@ -1096,13 +1133,12 @@ Not modelled (the table says what happens instead):
 | Fluorescence and photoluminescence: absorption into an excited state, then emission over picoseconds to nanoseconds | not modelled; the carriers only decay with one recombination time, and the energy they take is booked as absorbed, not re-emitted |
 | Self-trapped excitons and defect-state trapping (relaxation of the carriers over 100 fs to ps into a state with its own absorption) | not modelled; one recombination rate stands in for it |
 | n6 and higher-order Kerr terms | not modelled |
-| Delayed Raman, n4, standalone K-photon absorption and the Keldysh rate in Level 3 | Levels 1, 1.5 and 2 only ([Film laws](#film-laws)) |
-| Chi2 of a film or of an interface (second-harmonic generation, a Pockels effect) | not modelled |
+| Chi2 of a film or of an interface (second-harmonic generation) | `coatings.fdtd` only ([chi2](#level-3-dispersive-layers-and-film-laws)); not in a propagation; no Pockels effect |
 | Heating and thermal effects (absorbed power, heat diffusion, dn/dT, thermal lens, damage) | not modelled; the calculators rank layers by a band-gap law for the damage threshold only |
 | Electrons and holes with separate densities, hot-electron temperature, carrier diffusion | not modelled; one density per layer, no transport |
 | Externally applied fields (a voltage over a layer: the Pockels, Kerr and carrier-injection effects) | as an index change you give per layer (see below): static in every level, time-dependent at Levels 1 to 3 |
 | Level 1 carriers with s and p light above 5 degrees; time-dependent layers in Level 3 at an angle, with p or with two polarisations | an error (use `carriers.model` "level1.5", or Level 2) |
-| Level 3 with dispersive layers, with depletion, avalanche or recombination | nondispersive layers at the carrier index, no depletion; avalanche and recombination are refused |
+| Level 3 Raman responses other than a damped oscillator | refused: use Level 1.5 or 2 |
 
 ### Adding your own index change (a voltage over a layer)
 

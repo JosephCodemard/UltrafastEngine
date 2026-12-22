@@ -88,8 +88,11 @@ namespace UltrafastEngine.Plugins.Coatings
             return o;
         }
 
+        private const string NoChi2 = "Level 2 is an envelope model at the fundamental; the coating's chi2 is in Level 1 (coating.nonlinear.chi2) and Level 3 (coatings.fdtd)";
+
         public static JsonObject Tmm(JsonObject req)
         {
+            if (req.Has("chi2")) throw new JsonException(NoChi2);
             var pr = NonlinearProblem.FromJson(req, req.GetBool("nondispersive", false));
             var l2 = QuasiStaticTmm.Run(pr, req.GetInt("slicesPerWavelength", 64), req.GetBool("selfConsistent", true));
             var l1 = pr.Populations == null && pr.LevelTwoOnly == null ? pr.Level1() : null;
@@ -105,14 +108,21 @@ namespace UltrafastEngine.Plugins.Coatings
         }
 
         /// <summary>The vector lattice (Fdtd1DVector) at an angle, for p light and for two polarisations; else the one-component lattice.</summary>
-        private static bool Vector(NonlinearProblem pr) => Math.Abs(pr.ThetaRad) > 1e-12 || pr.IsP || pr.TwoPolarisations;
+        private static bool Vector(NonlinearProblem pr) => Math.Abs(pr.ThetaRad) > 1e-12 || pr.IsP || pr.TwoPolarisations || pr.LayerFits != null || pr.Chi2 != null
+            || pr.Multiphoton != null || (pr.N4 != null && pr.N4.Any(x => x != 0)) || (pr.RamanFraction != null && pr.RamanFraction.Any(x => x != 0));
 
-        /// <summary>What Level 3 does not model in this request, or null.</summary>
-        private static string NotAtLevelThree(NonlinearProblem pr)
+        /// <summary>What the Level 1 and 1.5 of this plugin do not model in this request (so the levels cannot be compared), or null.</summary>
+        private static string NotAtEveryLevel(NonlinearProblem pr)
         {
             string only = pr.FilmLawsOnly;
             if (pr.Carriers != null && (pr.Carriers.Avalanche || !double.IsInfinity(pr.Carriers.RecombinationS))) only = (only == null ? "" : only + ", ") + "avalanche or recombination";
             return only;
+        }
+
+        private static JsonObject SecondHarmonic(NonlinearOutput o)
+        {
+            JsonObject Part(Complex[] s, Complex[] p) => new JsonObject().Set("sIntensityWM2", JsonValue.FromArray(Intensity(s))).Set("pIntensityWM2", JsonValue.FromArray(Intensity(p)));
+            return new JsonObject().Set("reflected", Part(o.ShReflectedS, o.ShReflectedP)).Set("transmitted", Part(o.ShTransmittedS, o.ShTransmittedP));
         }
 
         private static NonlinearOutput LevelThree(NonlinearProblem pr, bool kerr, bool carriers) => Vector(pr) ? Fdtd1DVector.Run(pr, kerr, carriers) : Fdtd1D.Run(pr, kerr, carriers);
@@ -120,9 +130,6 @@ namespace UltrafastEngine.Plugins.Coatings
         public static JsonObject Fdtd(JsonObject req)
         {
             var pr = NonlinearProblem.FromJson(req, true);
-            string not = NotAtLevelThree(pr);
-            if (not != null) throw new JsonException("Level 3 (coatings.fdtd) has n2 and multiphoton carriers only; the request has " + not + ": use coatings.nonlinear_tmm");
-            if (pr.Carriers != null) pr.Notes.Add("Level 3 does not deplete the neutrals");
             var o = Common(pr);
             if (req.GetBool("linearCheck", false))
             {
@@ -134,8 +141,10 @@ namespace UltrafastEngine.Plugins.Coatings
             }
             var l3 = LevelThree(pr, req.GetBool("kerr", true), req.GetBool("includeCarriers", true));
             foreach (var kv in Level(pr, l3, true)) o.Set(kv.Key, kv.Value);
+            if (l3.ShReflectedS != null) o.Set("secondHarmonic", SecondHarmonic(l3));
             if (pr.Populations != null) pr.Notes.Add("level1 is not reported: a population in a layer needs the time-resolved field (Level 1.5 and above)");
             else if (pr.TwoPolarisations) pr.Notes.Add("level1 is not reported: this command's Level 1 takes one polarisation");
+            else if (pr.FilmLawsOnly != null) pr.Notes.Add("level1 is not reported: this command's Level 1 has n2 and multiphoton carriers only, the request also has " + pr.FilmLawsOnly);
             else o.Set("level1", Level(pr, pr.Level1(), false));
             StackTime(pr, "coatings.fdtd");
             return Tail(o, pr);
@@ -143,8 +152,9 @@ namespace UltrafastEngine.Plugins.Coatings
 
         public static JsonObject Compare(JsonObject req)
         {
+            if (req.Has("chi2")) throw new JsonException(NoChi2);
             var pr = NonlinearProblem.FromJson(req, true);
-            string only = NotAtLevelThree(pr);
+            string only = NotAtEveryLevel(pr);
             if (pr.TwoPolarisations) only = (only == null ? "" : only + ", ") + "two polarisations";
             if (only != null) throw new JsonException("coatings.nonlinear_compare compares Levels 1 to 3 on what all of them model (n2 and multiphoton carriers, one polarisation); the request has " + only + ": use coatings.nonlinear_tmm");
             var l1 = pr.Populations == null ? pr.Level1() : null;
