@@ -1245,6 +1245,17 @@
           ],
           "description": "Second harmonic of films and interfaces (C-infinity-v, axis along the surface normal), mirrors and interfaces in reflection only"
         },
+        "thermal": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/obj.coatingThermal"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "description": "Static heating of the mirror at the average power (needs repRateHz): dn/dT of the layers and the thermoelastic bulge of the substrate"
+        },
         "selfSteepening": {
           "type": "boolean",
           "description": "Self-steepening of the Kerr term Default: true."
@@ -1398,6 +1409,59 @@
           "type": "string",
           "enum": ["mainField", "byproduct"],
           "description": "mainField: the reflected second harmonic joins the main beam at 2 omega0 (the grid is widened to hold it) and later elements act on it; byproduct: it is recorded on its own grid as the by-product sh Default: mainField."
+        },
+        "comment": {
+          "description": "Free text."
+        },
+        "description": {
+          "description": "Free text."
+        },
+        "notes": {
+          "description": "Free text."
+        }
+      },
+      "patternProperties": {
+        "^_": {}
+      },
+      "additionalProperties": false
+    },
+    "obj.coatingThermal": {
+      "type": "object",
+      "description": "Steady heating of a mirror at high average power: absorbed power from the layers' extinction and the pulse's repRateHz, temperature on a half-space substrate, index change of the layers and thermoelastic bulge of the substrate. Values not given here come from the material catalogue (unverified). (docs/plugins/coatings.md#thermal-effect-of-a-mirror)",
+      "properties": {
+        "substrateConductivityWPerMK": {
+          "type": "number",
+          "description": "Thermal conductivity of the substrate [W/(m K)] Default: catalogue; required if it has none."
+        },
+        "substrateThermalExpansionPerK": {
+          "type": "number",
+          "description": "Linear expansion of the substrate (bulge) [1/K] Default: catalogue."
+        },
+        "substratePoissonRatio": {
+          "type": "number",
+          "description": "Poisson ratio of the substrate (bulge) Default: catalogue."
+        },
+        "substrateThicknessM": {
+          "type": "number",
+          "description": "Substrate thickness, only to warn where the half-space bulge is approximate [m]"
+        },
+        "substrateRadiusM": {
+          "type": "number",
+          "description": "Substrate radius, only to warn where the half-space bulge is approximate [m]"
+        },
+        "dnDTPerK": {
+          "description": "dn/dT of the layers: a number, or by layer or material name [1/K] Default: catalogue, else 0."
+        },
+        "filmConductivityWPerMK": {
+          "description": "Thermal conductivity of the layers (series temperature rise): a number, or by layer or material name [W/(m K)] Default: catalogue, else no series rise."
+        },
+        "extraAbsorbedPowerW": {
+          "type": "number",
+          "description": "Absorbed power added to the linear absorption (for example a measured or nonlinear one) [W] Default: 0."
+        },
+        "bulge": {
+          "type": "boolean",
+          "description": "Thermoelastic bulge of the substrate Default: true when its expansion and Poisson ratio are known."
         },
         "comment": {
           "description": "Free text."

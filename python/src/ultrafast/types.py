@@ -4495,6 +4495,8 @@ class CoatingNonlinear(TypedDict, total=False):
     """Standalone K-photon absorption beta I^K of some layers"""
     chi2: Union["CoatingChi2", str]
     """Second harmonic of films and interfaces (C-infinity-v, axis along the surface normal), mirrors and interfaces in reflection only"""
+    thermal: Union["CoatingThermal", str]
+    """Static heating of the mirror at the average power (needs repRateHz): dn/dT of the layers and the thermoelastic bulge of the substrate"""
     selfSteepening: bool
     """Self-steepening of the Kerr term Default: true."""
     areaM2: float
@@ -4539,6 +4541,34 @@ class CoatingNonlinearCarriers(TypedDict, total=False):
     """Drude index at every frequency (else at the carrier) Default: true."""
     model: Literal["level1.5", "level1"]
     """level1.5: carriers from the time-resolved internal field of every depth; level1: the carrier standing wave (the only model on a face) Default: level1.5 (a face: level1)."""
+    comment: Any
+    """Free text."""
+    description: Any
+    """Free text."""
+    notes: Any
+    """Free text."""
+
+
+class CoatingThermal(TypedDict, total=False):
+    """Steady heating of a mirror at high average power: absorbed power from the layers' extinction and the pulse's repRateHz, temperature on a half-space substrate, index change of the layers and thermoelastic bulge of the substrate. Values not given here come from the material catalogue (unverified). (docs/plugins/coatings.md#thermal-effect-of-a-mirror)"""
+    substrateConductivityWPerMK: float
+    """Thermal conductivity of the substrate [W/(m K)] Default: catalogue; required if it has none."""
+    substrateThermalExpansionPerK: float
+    """Linear expansion of the substrate (bulge) [1/K] Default: catalogue."""
+    substratePoissonRatio: float
+    """Poisson ratio of the substrate (bulge) Default: catalogue."""
+    substrateThicknessM: float
+    """Substrate thickness, only to warn where the half-space bulge is approximate [m]"""
+    substrateRadiusM: float
+    """Substrate radius, only to warn where the half-space bulge is approximate [m]"""
+    dnDTPerK: Any
+    """dn/dT of the layers: a number, or by layer or material name [1/K] Default: catalogue, else 0."""
+    filmConductivityWPerMK: Any
+    """Thermal conductivity of the layers (series temperature rise): a number, or by layer or material name [W/(m K)] Default: catalogue, else no series rise."""
+    extraAbsorbedPowerW: float
+    """Absorbed power added to the linear absorption (for example a measured or nonlinear one) [W] Default: 0."""
+    bulge: bool
+    """Thermoelastic bulge of the substrate Default: true when its expansion and Poisson ratio are known."""
     comment: Any
     """Free text."""
     description: Any
@@ -6455,4 +6485,4 @@ class ScanOptions(TypedDict, total=False):
     """Free text."""
 
 
-__all__ = ['Aberration', 'Air', 'AmplifierElement', 'Analysis', 'AopdfElement', 'ApertureElement', 'AutocorrelatorInstrument', 'AuxBeam', 'AuxBeamShape', 'BeamProfileInstrument', 'BeamSplitterElement', 'BetweenPasses', 'BulkElement', 'CameraInstrument', 'Chirp', 'ChirpedMirrorElement', 'CoatingArModel', 'CoatingChi2', 'CoatingEfficiencyModel', 'CoatingGddModel', 'CoatingGddRippleModel', 'CoatingIdealModel', 'CoatingLayer', 'CoatingMultiphotonAbsorption', 'CoatingNoneModel', 'CoatingNonlinear', 'CoatingNonlinearCarriers', 'CoatingQuarterWaveModel', 'CoatingStackModel', 'CoatingTableModel', 'Coherence', 'CompressorInstrument', 'Compute', 'ContrastInstrument', 'ConversionInstrument', 'CrossCorrelatorInstrument', 'CrystalElement', 'CustomElement', 'DeformableMirrorElement', 'DelayElement', 'DelayScanInstrument', 'DichroicElement', 'DispersionElement', 'DscanInstrument', 'Element', 'EnergyMeterInstrument', 'Environment', 'EnvironmentRegion', 'Face', 'Faces', 'FaradayRotatorElement', 'FiberCapillary', 'FiberDispersion', 'FiberEffectiveArea', 'FiberElement', 'FiberGain', 'FiberLossTable', 'FiberPump', 'FiberRateEquations', 'FiberTaper', 'FieldProbeInstrument', 'FilterElement', 'Fitting_backward', 'Fitting_band', 'Fitting_condition', 'Fitting_dependence', 'Fitting_enhancementTable', 'Fitting_fit', 'Fitting_gammaTable', 'Fitting_knots', 'Fitting_operator', 'Fitting_parameter', 'Fitting_shapeConstraint', 'Fitting_shapeTerm', 'Fitting_surface', 'Fitting_value', 'FrogInstrument', 'GainElement', 'GapElement', 'GratingElement', 'GratingPairElement', 'Grid', 'Imaging', 'InitialProfile', 'Instrument', 'InstrumentAxis', 'Interaction', 'InterfaceElement', 'Inversion', 'LeakMirrorElement', 'LensElement', 'Lidt', 'MaskElement', 'MaterialPath', 'Measured', 'MeasuredFieldElement', 'MeasuredPhase', 'MirrorElement', 'ModulatorElement', 'NdFilterElement', 'OscillatorElement', 'Outputs', 'Override', 'PedestalDecomposition', 'PhaseMatchingCurveInstrument', 'Physics', 'PlateElement', 'PolarimeterInstrument', 'PolarizerElement', 'PolarizingSplitterElement', 'PrismElement', 'ProbeElement', 'Pulse', 'PulseNoise', 'PulseSpectrum', 'PulseSummaryInstrument', 'Pump', 'RelayStep', 'ResonatorElement', 'RotatorElement', 'RunSpec', 'Sampling', 'SamplingAperture', 'SamplingWavelengths', 'SaturableAbsorberElement', 'ScanOptions', 'ScopeInstrument', 'Sensor', 'SfaSpectrumInstrument', 'Signal', 'SingleShotCorrelatorInstrument', 'SlmElement', 'SpaceTimeInstrument', 'SpectralShaperElement', 'SpectrometerInstrument', 'Stepper', 'Study', 'StudyCoherence', 'StudyObjective', 'StudyOptions', 'StudyParameter', 'StudySensitivity', 'System', 'ThinFilmPolarizerElement', 'TransformElement', 'Transverse', 'UserElement', 'WavefrontElement', 'WavefrontSensorInstrument', 'WaveplateElement', 'WignerInstrument', 'XfrogInstrument']
+__all__ = ['Aberration', 'Air', 'AmplifierElement', 'Analysis', 'AopdfElement', 'ApertureElement', 'AutocorrelatorInstrument', 'AuxBeam', 'AuxBeamShape', 'BeamProfileInstrument', 'BeamSplitterElement', 'BetweenPasses', 'BulkElement', 'CameraInstrument', 'Chirp', 'ChirpedMirrorElement', 'CoatingArModel', 'CoatingChi2', 'CoatingEfficiencyModel', 'CoatingGddModel', 'CoatingGddRippleModel', 'CoatingIdealModel', 'CoatingLayer', 'CoatingMultiphotonAbsorption', 'CoatingNoneModel', 'CoatingNonlinear', 'CoatingNonlinearCarriers', 'CoatingQuarterWaveModel', 'CoatingStackModel', 'CoatingTableModel', 'CoatingThermal', 'Coherence', 'CompressorInstrument', 'Compute', 'ContrastInstrument', 'ConversionInstrument', 'CrossCorrelatorInstrument', 'CrystalElement', 'CustomElement', 'DeformableMirrorElement', 'DelayElement', 'DelayScanInstrument', 'DichroicElement', 'DispersionElement', 'DscanInstrument', 'Element', 'EnergyMeterInstrument', 'Environment', 'EnvironmentRegion', 'Face', 'Faces', 'FaradayRotatorElement', 'FiberCapillary', 'FiberDispersion', 'FiberEffectiveArea', 'FiberElement', 'FiberGain', 'FiberLossTable', 'FiberPump', 'FiberRateEquations', 'FiberTaper', 'FieldProbeInstrument', 'FilterElement', 'Fitting_backward', 'Fitting_band', 'Fitting_condition', 'Fitting_dependence', 'Fitting_enhancementTable', 'Fitting_fit', 'Fitting_gammaTable', 'Fitting_knots', 'Fitting_operator', 'Fitting_parameter', 'Fitting_shapeConstraint', 'Fitting_shapeTerm', 'Fitting_surface', 'Fitting_value', 'FrogInstrument', 'GainElement', 'GapElement', 'GratingElement', 'GratingPairElement', 'Grid', 'Imaging', 'InitialProfile', 'Instrument', 'InstrumentAxis', 'Interaction', 'InterfaceElement', 'Inversion', 'LeakMirrorElement', 'LensElement', 'Lidt', 'MaskElement', 'MaterialPath', 'Measured', 'MeasuredFieldElement', 'MeasuredPhase', 'MirrorElement', 'ModulatorElement', 'NdFilterElement', 'OscillatorElement', 'Outputs', 'Override', 'PedestalDecomposition', 'PhaseMatchingCurveInstrument', 'Physics', 'PlateElement', 'PolarimeterInstrument', 'PolarizerElement', 'PolarizingSplitterElement', 'PrismElement', 'ProbeElement', 'Pulse', 'PulseNoise', 'PulseSpectrum', 'PulseSummaryInstrument', 'Pump', 'RelayStep', 'ResonatorElement', 'RotatorElement', 'RunSpec', 'Sampling', 'SamplingAperture', 'SamplingWavelengths', 'SaturableAbsorberElement', 'ScanOptions', 'ScopeInstrument', 'Sensor', 'SfaSpectrumInstrument', 'Signal', 'SingleShotCorrelatorInstrument', 'SlmElement', 'SpaceTimeInstrument', 'SpectralShaperElement', 'SpectrometerInstrument', 'Stepper', 'Study', 'StudyCoherence', 'StudyObjective', 'StudyOptions', 'StudyParameter', 'StudySensitivity', 'System', 'ThinFilmPolarizerElement', 'TransformElement', 'Transverse', 'UserElement', 'WavefrontElement', 'WavefrontSensorInstrument', 'WaveplateElement', 'WignerInstrument', 'XfrogInstrument']

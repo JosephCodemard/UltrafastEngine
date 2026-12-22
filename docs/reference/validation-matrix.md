@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1661 tests** in 188 classes. **1317** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **45** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1669 tests** in 189 classes. **1325** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **45** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -56,6 +56,7 @@ Every C# test of the engine: **1661 tests** in 188 classes. **1317** of them che
 | [Overrides: populations in coating layers (Level 1.5)](#coatingpopulationtests) | `CoatingPopulationTests` | 9 | 9 |
 | [Nonlinear coating on a carried transverse profile: the pointwise thin screen (Kerr lens, radial B, radial carriers)](#coatingscreentests) | `CoatingScreenTests` | 14 | 14 |
 | [Coatings: Level 1 on slow stacks (stack group delay against the pulse)](#coatingstacktimetests) | `CoatingStackTimeTests` | 5 | 5 |
+| [Coatings: thermal effect of a mirror](#coatingthermaltests) | `CoatingThermalTests` | 8 | 8 |
 | [Coatings: Level 1 nonlinear coating with two polarisations (B1)](#coatingtwopolarisationtests) | `CoatingTwoPolarisationTests` | 9 | 9 |
 | [Coatings: validation levels 2 and 3 of the nonlinear coating (K9)](#coatingvalidationtests) | `CoatingValidationTests` | 6 | 6 |
 | [Coatings plugin: linear analysis (K5)](#coatingstests) | `CoatingsTests` | 12 | 11 |
@@ -983,6 +984,21 @@ Coatings: Level 1 on slow stacks (stack group delay against the pulse).
 | `Item3Experiment_WritesTheTables` (slow) | the Level 1 / Level 3 experiment on three stacks, 20-600 fs (tables written to the file named by ULTRAFAST_B3_NOTE; without it one point: the double-chirped mirror at 30 fs) | none: a harness that records numbers |
 | `TimeResolvedFirstOrder_IsLevelOneInItsLimit_AndGivesTheFdtdKerrOnAChirpedMirror` | (1) identity: the first-order reflection of a time-varying index with the carrier standing wave E(z, omega_c) a(t), the carrier read-out r(omega) E(z, omega_c) / r(omega_c) and k = k_c is the first-order expansion of Level 1 (NonlinearProblem.Level1); (2) the same with the linear time-resolved field F^-1[S E(z, omega)] and the read-out E(z, omega) gives the Kerr B of the 1-D FDTD (an independent solution of Maxwell's equations) on the 60-layer double-chirped mirror at 30 and 80 fs, where Level 1 is 1.85 and 1.20 times the FDTD | (1) 1e-2 (measured 4e-4: exponential against first order); (2) 1e-2 (measured 1.4e-3 and 1.8e-3) |
 | `Validity_WarnsOnTheChirpedMirrorAt30fs_NotOnTheQuarterWaveMirrorAt50fs` | the validity numbers (core CoatingTimeScale), fitted from the experiment: chi = max \|GD\| over the pulse's intensity FWHM band / tau_TL (double-chirped mirror at 30 fs: max GD 41.0 fs over the band, chi 1.37); the Kerr B (Level 1) is within 10 % of the FDTD below chi 0.5, the Level 1 carriers below chi 0.1 and bandwidth / omega_c 0.033, Level 1.5 over the measured range; the `coating` operator reports coatingChi and warns once per run for identical copies; coatings.nonlinear_compare reports levelOneChi and warns for its Level 1 numbers | chi against the band maximum of the group delay over tau: 1 % (the rms-equivalent duration of the sampled pulse); warnings present or absent |
+
+## CoatingThermalTests
+
+Coatings: thermal effect of a mirror.
+
+| test | reference | tolerance |
+|---|---|---|
+| `Bulge_HasTheClosedForm_TheNearAxisRadius_AndScalesAsOnePlusPoisson` | half-space thermoelastic bulge h(0) - h(r) = ((1 + nu) alpha P / (4 pi kappa)) Ein(2 r^2 / w^2) against the quadrature of its Hankel integral; near the axis a convex mirror of radius pi kappa w^2 / ((1 + nu) alpha P) | 1e-8 (quadrature), 1e-6 (near axis) |
+| `Command_LayerPowersSumToTheAbsorptance_AndTheSeriesRiseIsExact` | the power absorbed per layer is the difference of the Poynting flux across it and sums to 1 - R - T; the series rise is q sum d / kappa | 1e-12 relative |
+| `HalfSpaceField_SatisfiesNavierAndAFreeSurface` | Navier's equations of thermoelasticity, mu lap u + (lambda + mu) grad div u = (3 lambda + 2 mu) alpha grad T, and no traction on the surface, for the half-space field (Goodier potential plus a Papkovich-Neuber field) behind the bulge formula, by finite differences | 1e-6 of the largest term |
+| `InARun_TheMirrorHeats_BulgesAndSpreadsTheTrackedBeam` | definition: in a run the mirror books the absorbed power, reports the temperature, the convex radius and the thermal lens, and the tracked beam leaves it diverging; the catalogue values used are listed as unverified | 1e-9 (budget) |
+| `OnACarriedProfile_TheBulgeAndTheLensArePhaseScreens` | the thermoelastic mirror is convex (the centre moves towards the beam): on a carried profile the reflected phase is that of the sag h(r) - h(0) in the engine's mirror sign, +k r^2 / R near the axis (a diverging wave), and the dn/dT screen follows e^-x I0(x) | 1e-14 (screen), 1e-4 (curvature) |
+| `StaticChange_EqualsALayerIndexOverride` | definition: the change in a run is that of a layer index override dn = (dn/dT) dT0, dT0 the surface temperature rise; the first-order effective path of the thermal lens is the phase change of the reflection | 1e-13 relative (field), 2e-2 (first-order phase) |
+| `SurfaceTemperature_HasTheClosedFormOfTheHankelIntegral` | steady temperature of a half-space under a Gaussian flux: dT(r) = dT0 e^-x I0(x), x = r^2 / w^2, dT0 = P / (sqrt(2 pi) kappa w) (Gradshteyn 6.618.1; Lax 1977), against the quadrature of the Hankel integral | 1e-6 relative |
+| `WithoutARepetitionRate_OrOnAFace_ItIsRefused` | errors: no repetition rate; a face in transmission | message |
 
 ## CoatingTwoPolarisationTests
 

@@ -2,6 +2,11 @@
 
 ## 1.0.0 (2026-12-04)
 
+**Coatings: heating of a mirror at high average power**
+- Added: command `coatings.thermal` (`ultrafast_coatings.thermal`): absorbed power per layer, surface and series temperature rise, change of R and group delay with dn/dT, thermal lens and thermoelastic bulge radius (half-space substrate, Gaussian beam).
+- Added: `coating.nonlinear.thermal` on a mirror: the static dn/dT change in the reflection, the convex bulge on the tracked beam and phase screens on a carried profile. Needs `repRateHz`. Material values from the catalogue are unverified.
+- Tests: `CoatingThermalTests` (8).
+
 **Materials: thermal values**
 - Added: thermal conductivity, expansion, dn/dT, heat capacity and (silica) Poisson ratio of `FusedSilica`, `SiO2_film` and `Ta2O5`, all unverified. No effect unless a thermal model reads them.
 

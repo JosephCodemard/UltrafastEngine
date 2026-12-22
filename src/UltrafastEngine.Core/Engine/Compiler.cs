@@ -2695,7 +2695,7 @@ namespace UltrafastEngine.Engine
 
             var tau = c.Out.Elements.Where(x => x.Enabled).Select(x => x.ActiveGroupDelay == null ? (Func<double, double>)x.GroupDelayAt : w => x.GroupDelayAt(w) + x.ActiveGroupDelay(w)).ToList();
             // a segment that holds only a time-varying layer index (no Kerr, no carriers) is linear in the field: it does not make the run nonlinear
-            bool anyNl = c.Out.Elements.Any(x => x.Nonlinear != null || x.FaceSegments.Any(f => !f.Segment.TimeOnly) || x.PassSegments.Count > 0);
+            bool anyNl = c.Out.Elements.Any(x => x.Nonlinear != null || x.FaceSegments.Any(f => !f.Segment.TimeOnly && !f.Segment.ThermalOnly) || x.PassSegments.Count > 0);
             // spectral margin: nonlinear broadening scales with the B-integral (estimated from the input peak power)
             // the peak power at each nonlinear element follows the dispersion of the elements before it (a stretched pulse
             // in an amplifier has a much lower peak power than the input), so the B estimate applies their group delays

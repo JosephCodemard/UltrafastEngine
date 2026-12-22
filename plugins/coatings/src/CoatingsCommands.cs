@@ -43,13 +43,13 @@ namespace UltrafastEngine.Plugins.Coatings
             "coatings.bragg", "coatings.chirped", "coatings.double_chirped", "coatings.gti", "coatings.monte_carlo",
             "coatings.nonlinear_tmm", "coatings.fdtd", "coatings.nonlinear_compare", "coatings.fit_stack",
             "coatings.material", "coatings.admittance", "coatings.ellipsometry", "coatings.map", "coatings.band_average", "coatings.loss_budget", "coatings.lidt_ranking",
-            "coatings.to_coating", "coatings.from_coating" };
+            "coatings.to_coating", "coatings.from_coating", "coatings.thermal" };
         private const double C = PhysicalConstants.SpeedOfLightMPerS;
 
         /// <summary>Commands whose "stack" takes the request's "overrides" (layer rules, docs/reference/coatings.md#overriding-layers).</summary>
         public static readonly string[] TakeOverrides = { "coatings.response", "coatings.field_map", "coatings.penetration", "coatings.emulate_measurement", "coatings.n2leff",
             "coatings.monte_carlo", "coatings.nonlinear_tmm", "coatings.fdtd", "coatings.nonlinear_compare", "coatings.admittance", "coatings.ellipsometry", "coatings.map",
-            "coatings.band_average", "coatings.loss_budget", "coatings.lidt_ranking" };
+            "coatings.band_average", "coatings.loss_budget", "coatings.lidt_ranking", "coatings.thermal" };
 
         public static JsonObject Run(string name, JsonObject req)
         {
@@ -85,6 +85,7 @@ namespace UltrafastEngine.Plugins.Coatings
                 case "coatings.gti": return Design.Gti(req);
                 case "coatings.monte_carlo": return Tolerances.MonteCarlo(req);
                 case "coatings.fit_stack": return FitStack.Run(req);
+                case "coatings.thermal": return ThermalCommands.Thermal(req);
                 case "coatings.nonlinear_tmm":
                 case "coatings.fdtd":
                 case "coatings.nonlinear_compare": return NonlinearValidationCommands.Run(name, req);

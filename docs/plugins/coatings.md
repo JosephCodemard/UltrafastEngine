@@ -385,6 +385,7 @@ those of the Python functions (the commands read the extinction coefficient k of
 | `coatings.band_average` | `stack`, `wavelengthsM`, `aoiDeg`, `pol`, `quantity`, `weights`, `threshold`, `centreM` | `mean`, `minimum`, `maximum`, `values`; with `threshold` also `bandAboveThreshold` (`widthM`, `lowerM`, `upperM`) |
 | `coatings.loss_budget` | `stack`, `wavelengthM`, `aoiDeg`, `pol` | per layer `absorbedFraction` and `share`, `totalAbsorbed`, `absorptance`, `closure` |
 | `coatings.lidt_ranking` | `stack`, `wavelengthM`, `aoiDeg`, `pol`, `pulseS`, `bandgapEv`, `damageFluenceJPerCm2` | `ranking`, `limiting`, `unranked`, `modelSource`, `disclaimer` |
+| `coatings.thermal` | `stack`, `wavelengthM`, `aoiDeg`, `pol`, `beamRadiusM`, `averagePowerW` (or `pulseEnergyJ` and `repRateHz`), material values | absorbed power per layer, temperature rises, change of R, phase and group delay, thermal lens, bulge radius ([Thermal effect](#thermal-effect-of-a-mirror)) |
 
 The cone average and the phase-thickness matrices are Python only.
 
@@ -806,6 +807,54 @@ profile is marked not exact.
 or after a change of carrier the harmonic is a by-product, with a warning; backward propagation passes the pulse through chi2 unchanged. It runs on the
 CPU. Against the 1-D FDTD (`coatings.fdtd` with `chi2`) on a three-layer stack at 45 degrees with 100 fs pulses, the two energies agree within 1 %.
 
+### Thermal effect of a mirror
+
+At high average power a mirror absorbs a little of each pulse, warms up, changes its index and bends. `ultrafast_coatings.thermal` (command
+`coatings.thermal`) calculates the steady state; `coating.nonlinear.thermal` puts it into a run.
+
+```python
+import ultrafast_coatings as uc
+
+res = uc.thermal({"incident": "Air", "substrate": "FusedSilica",
+                  "layers": [{"n": 2.1, "k": 2e-5, "qwot": 1}], "designWavelengthM": 1.03e-6},
+                 1.03e-6, beam_radius_m=1e-3, average_power_w=200.0, dn_dt_per_k=1.7e-5)
+print(res["surface_temperature_rise_k"], res["thermal_bulge_radius_m"])
+```
+
+In a run (the pulse needs `repRateHz`):
+
+```json
+"nonlinear": {"n2M2PerW": 0, "thermal": {"dnDTPerK": {"H": 1.7e-5, "L": 9.6e-6}, "extraAbsorbedPowerW": 0.5}}
+```
+
+For a Gaussian beam of 1/e^2 radius w that leaves the absorbed power P on a half-space substrate of conductivity kappa:
+
+| quantity | formula |
+|---|---|
+| surface temperature rise | dT(r) = dT0 e^-x I0(x), x = r^2 / w^2, dT0 = P / (sqrt(2 pi) kappa w) |
+| series rise of the films | (2 P / (pi w^2)) sum d_l / kappa_l on the axis (when film conductivities are known) |
+| one pulse, per layer | absorbed fluence / (heat capacity x thickness), no diffusion |
+| thermoelastic bulge | h(0) - h(r) = ((1 + nu) alpha P / (4 pi kappa)) Ein(2 r^2 / w^2), Ein(x) = int_0^x (1 - e^-u) / u du |
+| radius near the axis | pi kappa w^2 / ((1 + nu) alpha P), convex |
+
+The absorbed power of each layer is P_average times the difference of the Poynting flux across it, so it needs an extinction coefficient k.
+dn/dT changes the index of every layer by (dn/dT) dT0; the reply gives the change of R, phase and group delay and a near-axis focal length
+f = k w^2 / (2 phi0), phi0 the phase change with the Level 1 effective path of each layer. In a run the reflected spectrum is multiplied by the ratio
+of the transfer matrices with and without that change, the mirror's tracked beam leaves behind a convex mirror of the bulge radius, and on an exact
+carried profile the radial part of the lens and the bulge are phase screens. A focal length from the second moment of a Gaussian beam is about
+twice the near-axis one, because e^-x I0(x) is far from a parabola over the beam.
+
+**Values.** `substrateConductivityWPerMK` is needed; expansion and Poisson ratio are needed for the bulge; dn/dT, film conductivity and heat
+capacity are optional. What the request does not give comes from the material catalogue, is listed in the reply (`material_values`) or the summary,
+and is **unverified** (thin films differ from bulk material by a large factor in conductivity): give your own values for anything that matters.
+
+**Not modelled:** a substrate of finite size (a warning when `substrateThicknessM` or `substrateRadiusM` is below about three beam radii),
+absorption in the substrate, the heating by the nonlinear absorption of the same pulse (add it with `extraAbsorbedPowerW`), thermal stress and
+damage, the time it takes to reach the steady state, and faces in transmission. Backward propagation does not undo the heating.
+
+References: M. Lax, J. Appl. Phys. 48, 3919 (1977) (temperature under a Gaussian beam); A. Farsi et al., J. Appl. Phys. 111, 043101 (2012)
+(thermoelastic response of a coated mirror).
+
 ### Validation levels 2 and 3
 
 Level 1 is first order in the index change and ignores the time the stack needs to respond. Two slower models check it. Both are JSON commands of this
@@ -1185,7 +1234,7 @@ Not modelled (the table says what happens instead):
 | Self-trapped excitons and defect-state trapping (relaxation of the carriers over 100 fs to ps into a state with its own absorption) | not modelled; one recombination rate stands in for it |
 | n6 and higher-order Kerr terms | not modelled |
 | Chi2 of a face in transmission, or the harmonic acting on the main beam | [chi2](#second-harmonic-of-films-and-interfaces) acts in reflection only and its harmonic is a by-product; `coatings.fdtd` also has it; no Pockels effect |
-| Heating and thermal effects (absorbed power, heat diffusion, dn/dT, thermal lens, damage) | not modelled; the calculators rank layers by a band-gap law for the damage threshold only |
+| Steady heating at high average power (absorbed power, dn/dT, thermal lens, thermoelastic bulge) | a mirror, on a half-space substrate ([Thermal effect](#thermal-effect-of-a-mirror)); no transient heat diffusion or damage (the calculators rank layers by a band-gap law for the damage threshold) |
 | Electrons and holes with separate densities, hot-electron temperature, carrier diffusion | not modelled; one density per layer, no transport |
 | Externally applied fields (a voltage over a layer: the Pockels, Kerr and carrier-injection effects) | as an index change you give per layer (see below): static in every level, time-dependent at Levels 1 to 3 |
 | Level 1 carriers with s and p light above 5 degrees; time-dependent layers in Level 3 at an angle, with p or with two polarisations | an error (use `carriers.model` "level1.5", or Level 2) |
@@ -1210,7 +1259,7 @@ drive signal (a rule that reads `t`, `t_lab` or a signal of time) acts on a mirr
 
 ## Validation
 
-Each analytic item has its own test in `CoatingsTests`:
+Each analytic item has its own test in `CoatingsTests` (the thermal model's are in `CoatingThermalTests`):
 
 | item | reference | tolerance |
 |---|---|---|

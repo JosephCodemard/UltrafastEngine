@@ -299,7 +299,7 @@ COMMAND_TO_PYTHON = {
     "coatings.fit_stack": "fit_stack", "coatings.material": "material", "coatings.admittance": "admittance_locus",
     "coatings.ellipsometry": "ellipsometry", "coatings.map": "angle_wavelength_map", "coatings.band_average": "band_average",
     "coatings.loss_budget": "layer_loss_budget", "coatings.lidt_ranking": "lidt_ranking", "coatings.to_coating": "to_coating",
-    "coatings.from_coating": "from_coating",
+    "coatings.from_coating": "from_coating", "coatings.thermal": "thermal",
 }
 
 

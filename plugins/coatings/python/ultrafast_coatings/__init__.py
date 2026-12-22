@@ -33,7 +33,7 @@ import numpy as np
 
 __all__ = ["Layer", "StackSpec", "Design", "layer", "stack", "quarter_wave", "response", "field_map", "n2_leff", "mirror_report", "penetration",
            "emulate_measurement", "causal_complete", "to_coating", "from_coating", "material", "bragg", "chirped", "double_chirped", "gti", "monte_carlo", "register",
-           "Carriers", "nonlinear_tmm", "fdtd", "nonlinear_compare", "fit_stack"]
+           "Carriers", "nonlinear_tmm", "fdtd", "nonlinear_compare", "fit_stack", "thermal"]
 
 Material = Union[str, Mapping[str, float]]
 
@@ -198,6 +198,33 @@ def n2_leff(stack: StackSpec, wavelength_m: float, aoi_deg: float = 0.0, pol: st
         req["wavelengthsM"] = [float(x) for x in wavelengths_m]
     if carriers is not None:
         req["carriers"] = dict(carriers)
+    return _arrays(_snake_keys(_cmd(_rules(req, overrides))))
+
+
+def thermal(stack: StackSpec, wavelength_m: float, beam_radius_m: float, aoi_deg: float = 0.0, pol: str = "s", *,
+            average_power_w: Optional[float] = None, pulse_energy_j: Optional[float] = None, rep_rate_hz: Optional[float] = None,
+            extra_absorbed_power_w: float = 0.0, substrate_conductivity_w_per_mk: Optional[float] = None,
+            substrate_thermal_expansion_per_k: Optional[float] = None, substrate_poisson_ratio: Optional[float] = None,
+            substrate_thickness_m: Optional[float] = None, substrate_radius_m: Optional[float] = None,
+            dn_dt_per_k: Optional[Union[float, Mapping[str, float]]] = None,
+            film_conductivity_w_per_mk: Optional[Union[float, Mapping[str, float]]] = None,
+            heat_capacity_j_per_m3k: Optional[Union[float, Mapping[str, float]]] = None,
+            overrides: Optional[Sequence[Mapping[str, Any]]] = None) -> Dict[str, Any]:
+    """Steady heating of a coated mirror by a Gaussian beam of 1/e^2 radius ``beam_radius_m``: ``absorbed_power_w`` and ``layers``,
+    ``surface_temperature_rise_k`` (on the axis, half-space substrate), ``film_series_temperature_rise_k``, the change of R, phase and group
+    delay from dn/dT, ``thermal_lens_focal_length_m`` and ``thermal_bulge_radius_m`` (a convex mirror). Give ``average_power_w``, or
+    ``pulse_energy_j`` and ``rep_rate_hz``. Values not given come from the material catalogue and are listed in ``material_values``; those are
+    unverified."""
+    req: Dict[str, Any] = {"command": "coatings.thermal", "stack": stack, "wavelengthM": wavelength_m, "beamRadiusM": beam_radius_m,
+                           "aoiDeg": aoi_deg, "pol": pol, "extraAbsorbedPowerW": extra_absorbed_power_w}
+    for key, value in (("averagePowerW", average_power_w), ("pulseEnergyJ", pulse_energy_j), ("repRateHz", rep_rate_hz),
+                       ("substrateConductivityWPerMK", substrate_conductivity_w_per_mk),
+                       ("substrateThermalExpansionPerK", substrate_thermal_expansion_per_k),
+                       ("substratePoissonRatio", substrate_poisson_ratio), ("substrateThicknessM", substrate_thickness_m),
+                       ("substrateRadiusM", substrate_radius_m), ("dnDTPerK", dn_dt_per_k),
+                       ("filmConductivityWPerMK", film_conductivity_w_per_mk), ("heatCapacityJPerM3K", heat_capacity_j_per_m3k)):
+        if value is not None:
+            req[key] = dict(value) if isinstance(value, Mapping) else value
     return _arrays(_snake_keys(_cmd(_rules(req, overrides))))
 
 

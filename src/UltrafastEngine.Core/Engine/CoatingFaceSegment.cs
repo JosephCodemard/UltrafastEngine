@@ -63,6 +63,10 @@ namespace UltrafastEngine.Engine
         public CoatingChi2Spec Chi2 { get; set; }
         /// <summary>True when the coating's nonlinearity is chi2 alone: the Kerr and carrier part does not run.</summary>
         public bool Chi2Only { get; set; }
+        /// <summary>The static heating of the mirror (coating.nonlinear.thermal; null: none).</summary>
+        public CoatingThermalSegment Thermal { get; set; }
+        /// <summary>True when the segment holds the heating alone: no Kerr or carrier part runs, and the grid planner does not count it as nonlinear.</summary>
+        public bool ThermalOnly { get; set; }
         /// <summary>True when a layer of the stack has a time-varying index (layer override rules that read time): the reflection runs it as a
         /// first-order term (Physics/CoatingLayerModulation.cs).</summary>
         public bool HasTimeVaryingLayers => S?.TimeVaryingLayers != null || S?.HasPopulations == true;
@@ -190,7 +194,8 @@ namespace UltrafastEngine.Engine
         public PulseField Invert(PulseField p, CoreSegmentHost host, ActiveContext ctx = null)
         {
             if (Chi2 != null) host.Notes.Add(KeyPath + ": the second harmonic is not undone in backward propagation (the pulse passes chi2 unchanged)");
-            if (Chi2Only) return p;
+            if (Thermal != null) host.Notes.Add(KeyPath + ": the heating of the mirror is not undone in backward propagation");
+            if (Chi2Only || ThermalOnly) return p;
             if (HasCarriers) host.Notes.Add(KeyPath + ": the free carriers cannot be undone (absorption, carrier history): passed through unchanged in backward propagation");
             if (HasTimeVaryingLayers) host.Notes.Add(KeyPath + ": the time-varying layer index is undone to first order (the same term with the opposite sign) in backward propagation");
             return Run(ctx, p, host, -1, true, out _, null);

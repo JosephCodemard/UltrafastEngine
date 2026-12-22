@@ -1684,6 +1684,7 @@ The nonlinear part of a stack or quarterWave coating on a mirror or an interface
 | `raman` | any |  | none | Delayed Raman of the films: an object by layer or material name, each a delayed-response model {kind, fraction, ...} (fraction: the delayed share of n2; default the model kind's own) |
 | `multiphotonAbsorption` | object (`coatingMultiphotonAbsorption`) |  |  | Standalone K-photon absorption beta I^K of some layers |
 | `chi2` | object (`coatingChi2`) |  |  | Second harmonic of films and interfaces (C-infinity-v, axis along the surface normal), mirrors and interfaces in reflection only |
+| `thermal` | object (`coatingThermal`) |  |  | Static heating of the mirror at the average power (needs repRateHz): dn/dT of the layers and the thermoelastic bulge of the substrate |
 | `selfSteepening` | boolean |  | true | Self-steepening of the Kerr term |
 | `areaM2` | number | m^2 | the element's beam, the carried profile, the tracked beam or inputBeam | Effective beam area at the mirror (intensity = power / area) |
 | `beamRadiusM` | number | m |  | 1/e^2 beam radius at the mirror (area pi w^2 / 2) |
@@ -1708,6 +1709,22 @@ Free carriers of a nonlinear coating: K-photon generation at the local intensity
 | `absorption` | boolean |  | true | K-photon and inverse-bremsstrahlung absorption |
 | `frequencyResolved` | boolean |  | true | Drude index at every frequency (else at the carrier) |
 | `model` | `"level1.5"` \| `"level1"` |  | level1.5 (a face: level1) | level1.5: carriers from the time-resolved internal field of every depth; level1: the carrier standing wave (the only model on a face) |
+
+### `coatingThermal`
+
+Steady heating of a mirror at high average power: absorbed power from the layers' extinction and the pulse's repRateHz, temperature on a half-space substrate, index change of the layers and thermoelastic bulge of the substrate. Values not given here come from the material catalogue (unverified). More: [plugins/coatings.md#thermal-effect-of-a-mirror](../plugins/coatings.md#thermal-effect-of-a-mirror)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `substrateConductivityWPerMK` | number | W/(m K) | catalogue; required if it has none | Thermal conductivity of the substrate |
+| `substrateThermalExpansionPerK` | number | 1/K | catalogue | Linear expansion of the substrate (bulge) |
+| `substratePoissonRatio` | number |  | catalogue | Poisson ratio of the substrate (bulge) |
+| `substrateThicknessM` | number | m |  | Substrate thickness, only to warn where the half-space bulge is approximate |
+| `substrateRadiusM` | number | m |  | Substrate radius, only to warn where the half-space bulge is approximate |
+| `dnDTPerK` | any | 1/K | catalogue, else 0 | dn/dT of the layers: a number, or by layer or material name |
+| `filmConductivityWPerMK` | any | W/(m K) | catalogue, else no series rise | Thermal conductivity of the layers (series temperature rise): a number, or by layer or material name |
+| `extraAbsorbedPowerW` | number | W | 0 | Absorbed power added to the linear absorption (for example a measured or nonlinear one) |
+| `bulge` | boolean |  | true when its expansion and Poisson ratio are known | Thermoelastic bulge of the substrate |
 
 ### `coherence`
 

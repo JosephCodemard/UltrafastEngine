@@ -44,7 +44,8 @@ is delayed) and a positive d²φ/dω² is positive GDD (red first, like glass).
 | `table` | `wavelengthsM`, `wavelengthsNm` or `wavelengthsUm`; `R` / `Rs` / `Rp`; `T` / `Ts` / `Tp` (default 1 − R); phases `phaseR`, `phaseRs`, `phaseRp`, `phaseT`, `phaseTs`, `phaseTp` (rad), or group delays `groupDelayRS`, `groupDelayRsS`, ... (s, integrated to a phase) | measured or vendor data; exported OpticStudio coatings. R and T are interpolated linearly in ω and held at the end values; phases use a natural cubic spline (four or more points) with linear extrapolation; `minimumPhase: true` (eight or more points) takes the reflection phases from the reflectance table ([Minimum phase](#minimum-phase)) unless the table gives them |
 | `efficiency` | `s`, `p`, or one `efficiency` for both (default 1) | grating diffraction efficiency: power only, phase 0 |
 
-All kinds take an optional `lidt`. A `stack` or `quarterWave` takes a `nonlinear` object on a mirror, an interface in reflection or an
+All kinds take an optional `lidt`. On a mirror, `nonlinear.thermal` adds the steady heating at the pulse's average power
+([Thermal effect of a mirror](../plugins/coatings.md#thermal-effect-of-a-mirror)). A `stack` or `quarterWave` takes a `nonlinear` object on a mirror, an interface in reflection or an
 element's face ([Nonlinear coating on a mirror](components.md#nonlinear-coating-on-a-mirror), [Nonlinear faces](components.md#nonlinear-faces)). Example:
 
 ```json

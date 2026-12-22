@@ -159,8 +159,8 @@ namespace UltrafastEngine.Engine
             int count = cr.Elements.Count;
             int first = 0;
             // the carried Kerr-lensed beam (CarriedBeam.cs) is not kept in the records: a run with a kerrLens element in the prefix runs in full
-            bool lensInPrefix = resumeBase != null && cr.Elements.Take(Math.Min(resumeIndex, count)).Any(x => x.Enabled && x.Nonlinear?.KerrLens != null && x.BeamOut != null);
-            if (lensInPrefix) res.Notes.Add("prefix cache: not used, a kerrLens element before the changed one carries its run-time beam on");
+            bool lensInPrefix = resumeBase != null && cr.Elements.Take(Math.Min(resumeIndex, count)).Any(x => x.Enabled && (x.Nonlinear?.KerrLens != null || x.FaceSegments.Any(f => f.Segment.Thermal != null)) && x.BeamOut != null);
+            if (lensInPrefix) res.Notes.Add("prefix cache: not used, a kerrLens element or a heated mirror before the changed one carries its run-time beam on");
             if (resumeBase != null && resumeIndex > 0 && !lensInPrefix && cr.Graph?.IsBranched != true && resumeBase.Output.Grid.N == cr.Grid.N && Math.Abs(resumeBase.Output.Grid.DTime - cr.Grid.DTime) < 1e-12 * cr.Grid.DTime)
             {
                 first = Math.Min(resumeIndex, count);
@@ -301,6 +301,8 @@ namespace UltrafastEngine.Engine
 
             el.Prepare?.Invoke(pulse, rec);
             double faceB = 0, faceBAvg = 0;
+            // the thermoelastic bulge of a heated mirror (NaN: none), applied to the beam that leaves
+            double thermalBulgeRadius = double.NaN, thermalTheta = 0; double[] thermalBasis = null;
             // a nonlinear coating (coating.nonlinear of a mirror, an interface or a face) runs before its surface's term in Pre or Post: the linear terms
             // before it, the segment, the rest
             // second harmonic of a coating: by-products of the element
@@ -317,7 +319,8 @@ namespace UltrafastEngine.Engine
                     from = Math.Max(from, at);
                     var sctx = new ActiveContext { Run = cr, Element = el, Record = rec, Result = res, Index = ei, Path = path, InputPort = st.InputPort, InGraph = cr.Graph?.IsBranched == true, ArrivalS = arrival, Cancel = cancel };
                     var host = slot.Segment.Host(rec.Values, rec.Notes, res.Warnings);
-                    if (!slot.Segment.Chi2Only)
+                    var entering = pin;
+                    if (!slot.Segment.Chi2Only && !slot.Segment.ThermalOnly)
                     {
                         double eSeg = pin.TotalEnergyJ(), shape = KerrShapeFactor(pin), nSeg = PhotonNumber(pin);
                         var tvBook = new Physics.LayerModulationBooking();
@@ -395,6 +398,15 @@ namespace UltrafastEngine.Engine
                             sctx.Energy("to " + el.Id + "#sh", emission.ForwardJ);
                             sctx.Energy("to " + el.Id + "#shBack", emission.BackJ);
                         }
+                    }
+                    if (slot.Segment.Thermal != null)
+                    {
+                        double before = pin.TotalEnergyJ();
+                        var area = slot.Segment.S.Area(entering);
+                        pin = slot.Segment.Thermal.Run(pin, slot.Segment.Basis, Math.Sqrt(2 * area.Item1 / Math.PI), host, out double bulgeRadius);
+                        sctx.Energy("thermal (dn/dT)", before - pin.TotalEnergyJ());
+                        if (!double.IsNaN(bulgeRadius)) { thermalBulgeRadius = bulgeRadius; thermalTheta = slot.Segment.Thermal.ThetaRad; thermalBasis = slot.Segment.Basis; }
+                        path.PhaseKnown = false;
                     }
                     rec.Terms.Add(slot.Segment.Description);
                     if (tail != null) rec.Notes.Add("delayed-light tail: the nonlinear coating acts on the main field only; the tail passes the surface's linear terms");
@@ -661,6 +673,16 @@ namespace UltrafastEngine.Engine
                     rec.Notes.Add("beam tracking: the Kerr-lensed beam carried from '" + path.CarriedBeamFrom + "' passes this element by its ray matrix; the element works with it unless it has a beam (or modeRadiusM) of its own");
                 else if (el.Active != null && !(el.Active is Transverse.SpatialBulkElement sbc && sbc.BeamFromTracking)) rec.Notes.Add("beam tracking: the Kerr-lensed beam carried from '" + path.CarriedBeamFrom + "' passes this element by its ray matrix; the element itself works with its compile-time beam");
             }
+            if (!double.IsNaN(thermalBulgeRadius) && el.BeamOut != null)
+            {
+                // a convex mirror: f = -R cos(theta) / 2 in the plane of incidence, -R / (2 cos(theta)) across it
+                if (carriedOut == null) carriedOut = (carriedIn == null ? el.BeamOut : CarriedBeam.Through(el, carriedIn, out _) ?? el.BeamOut).Clone();
+                double ft = -thermalBulgeRadius * Math.Cos(thermalTheta) / 2, fs = -thermalBulgeRadius / (2 * Math.Cos(thermalTheta));
+                bool tangentialX = Math.Abs(thermalBasis[2]) >= Math.Abs(thermalBasis[3]);
+                carriedOut.Lens(tangentialX ? ft : fs, tangentialX ? fs : ft);
+                lensedHere = true;
+                rec.Notes.Add("thermal bulge: the beam leaving is the tracked one behind a convex mirror of radius " + thermalBulgeRadius.ToString("G4", CultureInfo.InvariantCulture) + " m; it is carried to the later elements (as a lensed beam)");
+            }
             var beamOut = carriedOut ?? el.BeamOut;
             if (carriedOut != null) res.CarriedBeams[el.Id] = carriedOut;
             if (el.BeamOut != null)
@@ -812,7 +834,7 @@ namespace UltrafastEngine.Engine
             var run = cr.Run; var g = p.Grid;
             var rest = cr.Elements.Skip(fromIndex).Where(x => x.Enabled).ToList();
             var tau = rest.Select(x => (Func<double, double>)x.GroupDelayAt).ToList();
-            bool anyNl = rest.Any(x => x.Nonlinear != null || x.Active != null || x.FaceSegments.Any(f => !f.Segment.TimeOnly));
+            bool anyNl = rest.Any(x => x.Nonlinear != null || x.Active != null || x.FaceSegments.Any(f => !f.Segment.TimeOnly && !f.Segment.ThermalOnly));
             double pk = PulseMetrics.TemporalPower(p).Max(), k0 = g.CarrierOmega / PhysicalConstants.SpeedOfLightMPerS, bEst = 0;
             foreach (var x in rest)
             {

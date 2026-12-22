@@ -102,8 +102,25 @@ namespace UltrafastEngine.Engine
                         throw new JsonException(where + ".chi2: the port \"sh\" exists only with secondHarmonic \"byproduct\"; with \"mainField\" (the default) the reflected second harmonic stays in the main beam (port \"out\").");
                 }
             }
+            var thermalSpec = o.GetObject("thermal");
+            if (o.Has("thermal") && thermalSpec == null) throw new JsonException(where + ".thermal must be an object {substrateConductivityWPerMK, dnDTPerK, filmConductivityWPerMK, extraAbsorbedPowerW, bulge, ...}.");
+            CoatingThermalSegment thermal = null;
+            if (thermalSpec != null)
+            {
+                if (transmission || surfaceTerm == null) throw new JsonException(where + ".thermal: modelled on a mirror or an interface in reflection, not on a face in transmission.");
+                var used = new List<(string Material, CatalogueQuantity Q)>();
+                var data = CoatingThermalData.Resolve(fs, thermalSpec, where + ".thermal", (mat, q, v) => used.Add((mat, q)));
+                foreach (var u in used) c.Out.Provenance.UseCatalogue("element:" + e.Id, u.Q.Name, u.Q, u.Material, ce.Notes);
+                bool bulge = thermalSpec.GetBool("bulge", data.HasBulgeData);
+                if (bulge && !data.HasBulgeData)
+                    throw new JsonException(where + ".thermal.bulge needs substrateThermalExpansionPerK and substratePoissonRatio (the catalogue has none for \"" + substrate.Name + "\")");
+                thermal = new CoatingThermalSegment { Stack = fs, Data = data, ThetaRad = aoiRad, ExtraAbsorbedPowerW = thermalSpec.GetDouble("extraAbsorbedPowerW", 0), Bulge = bulge };
+                var noDn = fs.LayerNames.Where((_, l) => double.IsNaN(data.DnDTPerK[l])).Distinct().ToList();
+                ce.Notes.Add(keyNl + ".thermal: steady temperature on a half-space substrate, coating absorption only (the nonlinear absorption of the same pulse is not fed back)"
+                    + (noDn.Count > 0 ? "; no dn/dT for layer(s) " + string.Join(", ", noDn) + " (0 used)" : "") + (bulge ? "" : "; no thermoelastic bulge"));
+            }
             bool noKerr = n2.All(v => v == 0) && noN4 && carriers == null && mpaSpec == null && !tvLayers && !hasPops;
-            if (noKerr && chi2 == null)
+            if (noKerr && chi2 == null && thermal == null)
             {
                 // a "nonlinear" that does nothing is most likely a missing n2: say so as a warning, naming the layers whose catalogue n2 is 0
                 string msg = "Element '" + e.Id + "' " + keyNl + ": n2 is 0 in every layer and there are no carriers, so the " + what + " is linear"
@@ -181,7 +198,7 @@ namespace UltrafastEngine.Engine
                 DelayedModel = x => c.Reg.Create<IDelayedResponse>("delayedResponse", ModelSpec.FromJson(x, ModelSource.SystemData, where + ".raman")),
                 SinglePolarisationAdvice = transmission ? "a polariser before the element, or a pulse that is s or p polarised at this face" : "a polariser before the mirror, or a pulse that is s or p polarised at this surface",
             };
-            var seg = new CoatingFaceSegment { ElementId = e.Id, S = Make(false), P = Make(true), Basis = basis, CompileKey = (object)c.Run ?? c.Sys, HasCarriers = carriers != null || mpaSpec != null, Chi2 = chi2, Chi2Only = chi2 != null && noKerr, KeyPath = timeOnly ? keyPath : keyNl, Transmission = transmission };
+            var seg = new CoatingFaceSegment { ElementId = e.Id, S = Make(false), P = Make(true), Basis = basis, CompileKey = (object)c.Run ?? c.Sys, HasCarriers = carriers != null || mpaSpec != null, Chi2 = chi2, Chi2Only = chi2 != null && noKerr, Thermal = thermal, ThermalOnly = thermal != null && chi2 == null && noKerr, KeyPath = timeOnly ? keyPath : keyNl, Transmission = transmission };
             // compile-time checks of what the run would refuse
             if (carriers != null)
             {
@@ -216,6 +233,11 @@ namespace UltrafastEngine.Engine
                     : "second harmonic of the layers and interfaces (chi2, undepleted first order): the reflected one joins the main beam at 2 omega0, the one into the substrate is the by-product \"shBack\"";
                 seg.Description = seg.Chi2Only ? shText : seg.Description + "; " + shText;
                 if (chi2.ByProduct && c.Sys != null && c.Out.Graph?.IsBranched != true) ce.Notes.Add(keyNl + ".chi2: the second harmonic is recorded as " + e.Id + "#sh and " + e.Id + "#shBack; later elements of a Sequential system do not act on it (link the ports \"sh\" / \"shBack\" in a Branched system)");
+            }
+            if (thermal != null)
+            {
+                const string thermalText = "static heating of the mirror (dn/dT and thermoelastic bulge at the average power)";
+                seg.Description = seg.ThermalOnly ? thermalText : seg.Description + "; " + thermalText;
             }
             if (timeOnly) ce.Notes.Add(keyPath + ": " + seg.Description + "; the static part (t = 0, t_lab = 0) is in the reflection r(omega), a change already present when the pulse arrives is taken exactly through the transfer matrix of that moment, and the change acts whatever physics.nonlinear says (it is not an intensity effect)");
             else ce.Notes.Add(keyNl + ": " + seg.Description + (unset.Count > 0 ? "; no n2 for " + string.Join(", ", unset) + " (catalogue n2 is 0: give n2M2PerW)" : "")
