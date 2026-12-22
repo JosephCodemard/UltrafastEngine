@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1611 tests** in 182 classes. **1267** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **45** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1618 tests** in 183 classes. **1274** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **45** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -42,6 +42,7 @@ Every C# test of the engine: **1611 tests** in 182 classes. **1267** of them che
 | [Coating kinds: ar, ideal (minimum phase) and stack export / import](#coatingkindstests) | `CoatingKindsTests` | 7 | 5 |
 | [Coatings: addressing layers by name, material, alias or index; ultrafast command](#coatinglayerselectiontests) | `CoatingLayerSelectionTests` | 3 | 3 |
 | [Coatings: Level 1.5 free carriers (time-resolved internal field) and where the levels hold](#coatingleveloneandahalftests) | `CoatingLevelOneAndAHalfTests` | 13 | 13 |
+| [Coatings: Level 2 extensions (rate equation, film laws, two polarisations)](#coatingleveltwoextensiontests) | `CoatingLevelTwoExtensionTests` | 7 | 7 |
 | [Coatings: nonlinear coating on a core mirror or interface (coating.nonlinear)](#coatingmirrornonlineartests) | `CoatingMirrorNonlinearTests` | 10 | 10 |
 | [Coatings: Level 1 nonlinear coating (K8a)](#coatingnonlineartests) | `CoatingNonlinearTests` | 7 | 7 |
 | [Coatings: carriers and time-varying layers with s and p light at oblique incidence](#coatingobliquecarriertests) | `CoatingObliqueCarrierTests` | 3 | 3 |
@@ -766,6 +767,20 @@ Coatings: Level 1.5 free carriers (time-resolved internal field) and where the l
 | `OrderK_Level15FollowsTheFdtd_LevelOneIsOffByOneOverQ` | the 1-D FDTD on the double-chirped mirror at 30 fs for K = 1, 2, 4 (the multiphoton order sets how strongly the stretched internal pulse matters); Level 1's density over the FDTD's = 1 / Q, Q = int int I_loc^K dz dt / (int eta^K dz int I^K dt) of the linear time-resolved field, for each K | Level 1.5: density 2 %, blue shift 6 %; Level 1 against 1 / Q: 3 % (measured below 1 %) |
 | `TransformLimitedDuration_OfATwoPeakedSpectrum_IsTheRmsEquivalent` | definition: tau_TL = 4 ln 2 / (2 sqrt(2 ln 2) sigma), sigma the rms width of the spectral intensity: for a Gaussian the FWHM; for a two-peaked spectrum (two 60 fs Gaussians 1.5e14 rad/s apart) the transform limit beats into sub-peaks of about 20 fs and the half-maximum crossings of the beat pattern give a duration that hides the bandwidth; the rms-equivalent duration follows the full band (conservative) | Gaussian: 1e-3; two peaks: the rms value to 1e-3 and below the half-maximum span |
 | `Warning_IsDedupedWithoutACompileKey_PerPulseDuration_AndNotOnTheBackwardPass` | the warning is stated once per run for the identical copies of an operator and the same pulse duration (to 10 %): 46 copies applied directly (no compile key: the shared model registry is the key) warn once; a pulse of half the duration warns again; with neither key each copy warns (nothing is shared); the backward pass (Invert) does not warn | warning counts |
+
+## CoatingLevelTwoExtensionTests
+
+Coatings: Level 2 extensions (rate equation, film laws, two polarisations).
+
+| test | reference | tolerance |
+|---|---|---|
+| `CircularLight_AtNormalIncidence_HasTwoThirdsOfTheLinearPhase` | isotropic film tensor (Maker and Terhune 1965; Boyd sec. 4.2): circular light has 2/3 of the Kerr index change of linear light | 1e-4 relative |
+| `Commands_RefuseWhatALevelDoesNotModel` | the refusals of the levels: chi2; film laws and two polarisations in nonlinear_compare; level1 omitted with a note | messages |
+| `FilmLaws_OnAPerfectConductor_MatchTheLevelOneClosedForms` | Level 1 / 1.5 closed forms of a one-wave layer on a perfect conductor: B = 6 k0 n2 L I, 20 k0 n4 L I^2, the delayed share 6 k0 n2 L ((1 - fR) I(t) + fR (h * I)(t)), two-photon absorbed share 6 beta I0 L / sqrt 2 | 2 % (model agreement at first order) |
+| `Keldysh_MeanDensity_EqualsTheQuadratureOfTheCoreRate` | the core Keldysh rate (Keldysh 1965) integrated over the standing wave 4 cos^2 and the Gaussian pulse of a one-wave layer on a perfect conductor | 2 % on the mean density |
+| `RateEquation_AtConstantIntensity_MatchesTheClosedForms` | closed forms of the rate equation at constant local intensity: depletion only rho = rho_n (1 - exp(-W t)); avalanche and recombination without depletion rho = (G / lambda)(exp(lambda t) - 1), G = W rho_n, lambda = sigma_av I / U - 1 / tau_r | 1e-6 relative |
+| `TensorFilmLaws_AreRotationallyInvariant` | rotational invariance of the isotropic film at normal incidence: light polarised at 45 deg to s and p (tensor path, with n2, n4 and Raman) has the B of s light; circular light has 0.4 of the n4 phase of linear light | 1e-4 relative |
+| `TwoPolarisationsAndPureP_At45Degrees_AgreeWithTheLevelOneJonesWeights` | the first-order Jones weights of Level 1 (CoatingNonlinearity.JonesWeights) on a 20-layer mirror at 45 deg, elliptical light and pure p, B about 3e-3 rad: model agreement | 3 % of the phase |
 
 ## CoatingMirrorNonlinearTests
 

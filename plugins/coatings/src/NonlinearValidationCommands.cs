@@ -40,7 +40,19 @@ namespace UltrafastEngine.Plugins.Coatings
             var j = new JsonObject();
             foreach (var kv in o.Values) j.Set(kv.Key, kv.Value);
             j.Set("seconds", o.Seconds);
-            if (arrays)
+            if (o.ReflectedP != null)
+            {
+                JsonObject Component(Complex[] nl, Complex[] lin)
+                {
+                    double ein = pr.Incident.Sum(z => z.Magnitude * z.Magnitude);
+                    var c = new JsonObject().Set("bRad", NonlinearProblem.BAtPeak(nl, lin)).Set("reflectedFraction", nl.Sum(z => z.Magnitude * z.Magnitude) / ein);
+                    if (arrays) c.Set("reflectedIntensityWM2", JsonValue.FromArray(Intensity(nl))).Set("nonlinearPhaseRad", JsonValue.FromArray(NonlinearProblem.PhaseCurve(nl, lin)));
+                    return c;
+                }
+                j.Set("s", Component(o.Reflected, o.Reference)).Set("p", Component(o.ReflectedP, o.ReferenceP));
+                if (arrays) j.Set("reflectedIntensityWM2", JsonValue.FromArray(o.Reflected.Select((z, i) => z.Magnitude * z.Magnitude + o.ReflectedP[i].Magnitude * o.ReflectedP[i].Magnitude)));
+            }
+            else if (arrays)
             {
                 j.Set("reflectedIntensityWM2", JsonValue.FromArray(Intensity(o.Reflected)));
                 j.Set("nonlinearPhaseRad", JsonValue.FromArray(NonlinearProblem.PhaseCurve(o.Reflected, o.Reference ?? pr.LinearOutput)));
@@ -80,11 +92,14 @@ namespace UltrafastEngine.Plugins.Coatings
         {
             var pr = NonlinearProblem.FromJson(req, req.GetBool("nondispersive", false));
             var l2 = QuasiStaticTmm.Run(pr, req.GetInt("slicesPerWavelength", 64), req.GetBool("selfConsistent", true));
-            var l1 = pr.Populations == null ? pr.Level1() : null;
+            var l1 = pr.Populations == null && pr.LevelTwoOnly == null ? pr.Level1() : null;
             var o = Common(pr);
             foreach (var kv in Level(pr, l2, true)) o.Set(kv.Key, kv.Value);
             if (l1 != null) o.Set("level1", Level(pr, l1, false));
-            else pr.Notes.Add("level1 is not reported: a population in a layer needs the time-resolved field (Level 1.5 and above)");
+            else if (pr.Populations != null) pr.Notes.Add("level1 is not reported: a population in a layer needs the time-resolved field (Level 1.5 and above)");
+            else pr.Notes.Add("level1 is not reported: this command's Level 1 has n2 and multiphoton carriers for one polarisation, the request also has " + pr.LevelTwoOnly + " (the engine's coating models the film laws at Levels 1 and 1.5)");
+            if (l1 != null && pr.Carriers != null && (pr.Carriers.Avalanche || !double.IsInfinity(pr.Carriers.RecombinationS)))
+                pr.Notes.Add("the level1 numbers have no avalanche, recombination or depletion");
             StackTime(pr, "coatings.nonlinear_tmm");
             return Tail(o, pr);
         }
@@ -112,6 +127,9 @@ namespace UltrafastEngine.Plugins.Coatings
         public static JsonObject Compare(JsonObject req)
         {
             var pr = NonlinearProblem.FromJson(req, true);
+            string only = pr.LevelTwoOnly;
+            if (pr.Carriers != null && (pr.Carriers.Avalanche || !double.IsInfinity(pr.Carriers.RecombinationS))) only = (only == null ? "" : only + ", ") + "avalanche or recombination";
+            if (only != null) throw new JsonException("coatings.nonlinear_compare compares Levels 1 to 3 on what all of them model (n2 and multiphoton carriers, one polarisation); the request has " + only + ": use coatings.nonlinear_tmm");
             var l1 = pr.Populations == null ? pr.Level1() : null;
             var l2 = QuasiStaticTmm.Run(pr, req.GetInt("slicesPerWavelength", 64), req.GetBool("selfConsistent", true));
             var l3 = Fdtd1D.Run(pr);

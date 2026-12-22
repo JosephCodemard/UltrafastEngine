@@ -3,9 +3,10 @@
 // dn + i dk added to the sublayer index; at most MaxPopulationPasses passes, stops when dn changes by less than 1e-6.
 //
 // At every time sample t of the incident pulse each layer is cut into sublayers whose index is
-//   N(z, t, omega) = N_layer(omega) + n2 I(t) eta(z, t) + (rho(z, t) / n) D(omega) + i K hbar omega_c sigma_K rho_n (eta I)^(K-1) / (2 k_c),
+//   N(z, t, omega) = N_layer(omega) + n2 I(t) eta(z, t) + (rho(z, t) / n) D(omega) + i U W(eta I) (rho_n - rho) / (2 k_c eta I),
+// plus the film laws (LevelTwoFilm: n4, delayed Raman, K-photon absorption), U the ionisation energy and W the field-ionisation rate per neutral,
 // eta = (n / n0) |E(z, omega_c)|^2 the local intensity over the incident intensity (self-consistent: recomputed from the nonlinear stack until it settles),
-// rho(z, t) = int sigma_K rho_n (eta I)^K dt the carrier density per sublayer, D(omega) the core Drude index per unit density (frequency-resolved), plus
+// rho(z, t) the carrier density per sublayer (CarrierSpec.Step: ionisation with depletion, avalanche, recombination), D(omega) the core Drude index per unit density (frequency-resolved), plus
 // Delta n_j(t) + i Delta k_j(t) of a time-dependent layer j (override rules with "layer" that read time: the change at the carrier from the reference
 // t = 0, t_lab = 0 that N_layer holds; NonlinearProblem.LayerIndexChange; a depth profile comes as sublayers of the stack), and the
 // reflection r(omega; t) is recomputed at every frequency of the pulse band. The reflected envelope is
@@ -13,6 +14,8 @@
 // a time-varying transfer function: exact for a static stack, quasi-static otherwise. It holds while the stack responds much faster than the pulse changes:
 // the group delay of the stack (the storage time of a lossless mirror, Wigner) small against the pulse duration; `quasiStaticRatio` = |GD(omega_c)| / FWHM is
 // reported and a warning is given above 0.2.
+// Two polarisations, or p light at an angle with a Kerr term: the Kerr change of each sublayer is a tensor of the local vector field (LevelTwoFilm) and the
+// fields and r_ab(omega; t) come from the Berreman 4x4 matrix (Berreman4x4.cs).
 //
 // Main classes
 //   SlicedTmm        static Solve(n0, ns, xi, p, k0, N[], d[], fieldMid[]) -> r (and |E|^2 at the sublayer centres, unit tangential incident amplitude).
@@ -83,6 +86,8 @@ namespace UltrafastEngine.Plugins.Coatings
         /// <summary>Most passes of the population fixed point (histories from the drive of the last pass, then the field again).</summary>
         public const int MaxPopulationPasses = 8;
 
+        private static Complex[] Scaled(Complex[] a, Complex f) => a.Select(z => z * f).ToArray();
+
         /// <summary>dn + i dk of every sublayer from its populations, driven by eta I(t) (W/m^2): one evaluation of each population per sublayer of its layers,
         /// in the order of the populations and sublayers (user code: serial, on the calling thread). Null for a sublayer outside every population's layers.
         /// <paramref name="absorbed"/> receives the energy each population took per area of beam cross-section (J/m^2).</summary>
@@ -133,6 +138,7 @@ namespace UltrafastEngine.Plugins.Coatings
             }
             int ns = owner.Count; var dArr = dS.ToArray();
             double n0c = st.Incident.IndexAt(wc);
+            Complex n0cC = n0c; var nsC = ThinFilm.ComplexIndex(st.Substrate, wc); double xiC = n0c * sinT;
             var nLin = Enumerable.Range(0, ns).Select(s => st.Layers[owner[s]].Material.IndexAt(wc)).ToArray();
             var n2S = Enumerable.Range(0, ns).Select(s => pr.N2[owner[s]]).ToArray();
             var car = pr.Carriers;
@@ -142,6 +148,10 @@ namespace UltrafastEngine.Plugins.Coatings
             // linear eta from the exact field of the core
             var sc = ThinFilmFields.Solve(st.Incident, st.Substrate, st.Layers, wc, n0c * sinT, pr.IsP);
             var etaLin = Enumerable.Range(0, ns).Select(s => nLin[s] / n0c * s0sq * sc.Layers[owner[s]].IntensityAt(yS[s])).ToArray();
+            // two polarisations, or pure p light at oblique incidence with a Kerr term: the index change is a tensor (LevelTwoTensor) and the stack is
+            // solved by the Berreman 4x4 matrix
+            bool kerr = n2S.Any(x => x != 0) || (pr.N4 != null && pr.N4.Any(x => x != 0)) || (pr.RamanFraction != null && pr.RamanFraction.Any(x => x != 0));
+            bool vector = pr.TwoPolarisations || (pr.IsP && Math.Abs(sinT) > 1e-12 && kerr);
 
             // the band: frequencies where the incident spectrum exceeds 1e-8 of its peak
             var g = pr.Grid; var S = g.Spectrum(pr.Incident);
@@ -156,19 +166,57 @@ namespace UltrafastEngine.Plugins.Coatings
             for (int l = 0; l < nl; l++) for (int q = 0; q < na; q++) layerN[l, q] = ThinFilm.ComplexIndex(st.Layers[l].Material, wA[q]);
             var drude = new Complex[na];
             if (car != null) for (int q = 0; q < na; q++) { var dd = car.Plasma.Drude(1, wA[q], 1); drude[q] = new Complex(dd.Re, dd.Im); }
-            var rLin = new Complex[na];
+            var rLin = new Complex[na]; var rLinJ = vector ? new JonesRT[na] : null;
+            Complex[][,] Eps(Complex[] N, Complex[][,] tensor)
+            {
+                var e = new Complex[ns][,];
+                for (int s = 0; s < ns; s++)
+                {
+                    var m = new Complex[3, 3]; var iso = N[s] * N[s];
+                    for (int i = 0; i < 3; i++)
+                        for (int k = 0; k < 3; k++) m[i, k] = (i == k ? iso : Complex.Zero) + (tensor != null && tensor[s] != null ? tensor[s][i, k] : Complex.Zero);
+                    e[s] = m;
+                }
+                return e;
+            }
             Parallel.For(0, na, q =>
             {
                 var N = new Complex[ns]; for (int s = 0; s < ns; s++) N[s] = layerN[owner[s], q];
-                rLin[q] = SlicedTmm.Solve(n0A[q], nsA[q], xiA[q], pr.IsP, wA[q] / C, N, dArr);
+                if (vector) rLinJ[q] = Berreman4x4.Solve(n0A[q], nsA[q], xiA[q], wA[q] / C, Eps(N, null), dArr);
+                else rLin[q] = SlicedTmm.Solve(n0A[q], nsA[q], xiA[q], pr.IsP, wA[q] / C, N, dArr);
             });
 
-            var lin = pr.LinearOutput; var outA = (Complex[])lin.Clone();
+            // the linear output: the s and p components with two polarisations, else the one component
+            var lin = vector ? Scaled(pr.Linear(pr.Incident, false), pr.PolS) : pr.LinearOutput;
+            var linP = vector ? Scaled(pr.Linear(pr.Incident, true), pr.PolP) : null;
+            var outA = (Complex[])lin.Clone(); var outP = (Complex[])linP?.Clone();
+            // the local field V = sqrt(n / n0) sum_b pol_b E_b of every sublayer (unit-vector incident fields E_b), so that |V|^2 = eta
+            Complex[][] vField = vector ? new Complex[ns][] : null;
+            var tensor = vector ? new Complex[ns][,] : null;
+            void LocalFields(Complex[] N, Complex[][,] t, double[] e)
+            {
+                var f = new Complex[ns][];
+                Berreman4x4.Solve(n0cC, nsC, xiC, kc, Eps(N, t), dArr, f);
+                for (int s = 0; s < ns; s++)
+                {
+                    double amp = Math.Sqrt(nLin[s] / n0c); var v = vField[s] ?? (vField[s] = new Complex[3]);
+                    double sum = 0;
+                    for (int i = 0; i < 3; i++) { v[i] = amp * (pr.PolS * f[s][i] + pr.PolP * f[s][3 + i]); sum += v[i].Real * v[i].Real + v[i].Imaginary * v[i].Imaginary; }
+                    e[s] = sum;
+                }
+            }
             double ipk = pr.PeakIntensityWM2;
-            var rho = new double[ns]; var rhoNew = new double[ns]; var gPrev = new double[ns];
+            if (vector)
+            {
+                var N = new Complex[ns]; for (int s = 0; s < ns; s++) N[s] = nLin[s];
+                LocalFields(N, null, etaLin);
+            }
+            var vLin = vField?.Select(v => (Complex[])v.Clone()).ToArray();
+            var film = new LevelTwoFilm(pr, owner, nLin, g.Dt, g.N, vector);
+            var wPrev = new double[ns]; var aPrev = new double[ns]; var wNow = new double[ns]; var aNow = new double[ns]; var made = new double[ns];
+            var rho = new double[ns]; var rhoNew = new double[ns];
             var eta = (double[])etaLin.Clone(); var field = new double[ns];
             var dn = new Complex[ns];
-            Complex n0cC = n0c; var nsC = ThinFilm.ComplexIndex(st.Substrate, wc); double xiC = n0c * sinT;
             int iterMax = 0; double etaChangeMax = 0, rhoPeak = 0;
             double ionE = 0;   // K-photon energy per area (J/m^2)
             // populations of the layers: states per sublayer, driven by the sublayer's intensity eta I. The drive depends on the field, which depends on the
@@ -186,26 +234,34 @@ namespace UltrafastEngine.Plugins.Coatings
         {
             if (pops != null)
             {
-                Array.Copy(lin, outA, outA.Length); Array.Clear(rho, 0, ns); Array.Clear(rhoNew, 0, ns); Array.Clear(gPrev, 0, ns);
+                Array.Copy(lin, outA, outA.Length); if (vector) Array.Copy(linP, outP, outP.Length);
+                Array.Clear(rho, 0, ns); Array.Clear(rhoNew, 0, ns); Array.Clear(wPrev, 0, ns); Array.Clear(aPrev, 0, ns); film.Reset();
                 Array.Copy(etaLin, eta, ns); Array.Clear(dn, 0, ns); iterMax = 0; etaChangeMax = 0; rhoPeak = 0; ionE = 0;
             }
             for (int j = 0; j < g.N; j++)
             {
                 double I = pr.Incident[j].Magnitude * pr.Incident[j].Magnitude;
                 bool active = I > 1e-10 * ipk;
-                // index at the carrier for given eta and rho(t_j) (implicit trapezoid for rho)
+                film.Begin(j);
+                // index at the carrier for given eta, local field and rho(t_j)
                 void Index(double[] e)
                 {
                     for (int s = 0; s < ns; s++)
                     {
                         double ii = e[s] * I;
-                        Complex v = n2S[s] * ii;
+                        Complex v = Complex.Zero;
+                        if (vector) tensor[s] = film.Tensor(s, I, vField[s]);
+                        else v = film.Scalar(s, ii);
                         if (isCar[s])
                         {
-                            double gNow = car.Rate(ii);
-                            rhoNew[s] = rho[s] + (j > 0 ? 0.5 * (gPrev[s] + gNow) * g.Dt : 0);
-                            v += new Complex(0, car.IonisationIm(ii, wc));
+                            int l = owner[s];
+                            wNow[s] = car.LayerRate[l].Rate(ii); aNow[s] = car.AvalanchePerJ[l] * ii;
+                            if (j > 0) (rhoNew[s], made[s]) = car.Step(rho[s], 0.5 * (wPrev[s] + wNow[s]), 0.5 * (aPrev[s] + aNow[s]), g.Dt);
+                            else { rhoNew[s] = rho[s]; made[s] = 0; }
+                            double left = car.Depletion ? Math.Max(0, car.NeutralDensityM3 - rhoNew[s]) : car.NeutralDensityM3;
+                            if (ii > 0) v += new Complex(0, car.LayerRate[l].EnergyJ * wNow[s] * left / (2 * kc * ii));
                         }
+                        v += new Complex(0, film.MultiphotonIm(s, ii, kc));
                         if (dnT != null && dnT[owner[s]] != null) v += dnT[owner[s]][j];
                         if (popDn != null && popDn[s] != null) v += popDn[s][j];
                         dn[s] = v;
@@ -223,20 +279,31 @@ namespace UltrafastEngine.Plugins.Coatings
                             N[s] = nLin[s] + dn[s];
                             if (isCar[s]) { var dd = car.Plasma.Drude(rhoNew[s], wc, nLin[s]); N[s] += new Complex(dd.Re, dd.Im); }
                         }
-                        SlicedTmm.Solve(n0cC, nsC, xiC, pr.IsP, kc, N, dArr, field);
+                        var before = (double[])eta.Clone();
+                        if (vector) LocalFields(N, tensor, eta);
+                        else
+                        {
+                            SlicedTmm.Solve(n0cC, nsC, xiC, pr.IsP, kc, N, dArr, field);
+                            for (int s = 0; s < ns; s++) eta[s] = nLin[s] / n0c * s0sq * field[s];
+                        }
                         double ch = 0, mx = 0;
-                        for (int s = 0; s < ns; s++) { double e = nLin[s] / n0c * s0sq * field[s]; ch = Math.Max(ch, Math.Abs(e - eta[s])); mx = Math.Max(mx, e); eta[s] = e; }
+                        for (int s = 0; s < ns; s++) { ch = Math.Max(ch, Math.Abs(eta[s] - before[s])); mx = Math.Max(mx, eta[s]); }
                         Index(eta);
                         if (ch <= 1e-9 * mx) break;
                         if (it == 29) etaChangeMax = Math.Max(etaChangeMax, ch / mx);
                     }
                     iterMax = Math.Max(iterMax, it + 1);
                 }
-                else if (!active) Array.Copy(etaLin, eta, ns);
+                else if (!active)
+                {
+                    Array.Copy(etaLin, eta, ns);
+                    if (vector) for (int s = 0; s < ns; s++) Array.Copy(vLin[s], vField[s], 3);
+                    Index(eta);
+                }
                 if (active)
                 {
-                    var rhoNow = (double[])rhoNew.Clone(); var dnNow = (Complex[])dn.Clone();
-                    var delta = new Complex[na];
+                    var rhoNow = (double[])rhoNew.Clone(); var dnNow = (Complex[])dn.Clone(); var tNow = (Complex[][,])tensor?.Clone();
+                    var delta = new Complex[na]; var deltaP = vector ? new Complex[na] : null;
                     Parallel.For(0, na, q =>
                     {
                         var N = new Complex[ns];
@@ -245,21 +312,36 @@ namespace UltrafastEngine.Plugins.Coatings
                             N[s] = layerN[owner[s], q] + dnNow[s];
                             if (isCar[s]) N[s] += rhoNow[s] / nLin[s] * drude[q];
                         }
-                        delta[q] = SlicedTmm.Solve(n0A[q], nsA[q], xiA[q], pr.IsP, wA[q] / C, N, dArr) - rLin[q];
+                        if (!vector) { delta[q] = SlicedTmm.Solve(n0A[q], nsA[q], xiA[q], pr.IsP, wA[q] / C, N, dArr) - rLin[q]; return; }
+                        var rt = Berreman4x4.Solve(n0A[q], nsA[q], xiA[q], wA[q] / C, Eps(N, tNow), dArr);
+                        var r0 = rLinJ[q];
+                        delta[q] = (rt.Rss - r0.Rss) * pr.PolS + (rt.Rsp - r0.Rsp) * pr.PolP;
+                        deltaP[q] = (rt.Rps - r0.Rps) * pr.PolS + (rt.Rpp - r0.Rpp) * pr.PolP;
                     });
-                    Complex sum = 0;
-                    for (int q = 0; q < na; q++) sum += delta[q] * S[act[q]] * Complex.Exp(-Complex.ImaginaryOne * g.Omega[act[q]] * g.T[j]);
-                    outA[j] += sum / (g.N * g.Dt);
+                    Complex sum = 0, sumP = 0;
+                    for (int q = 0; q < na; q++)
+                    {
+                        var x = S[act[q]] * Complex.Exp(-Complex.ImaginaryOne * g.Omega[act[q]] * g.T[j]);
+                        sum += delta[q] * x; if (vector) sumP += deltaP[q] * x;
+                    }
+                    outA[j] += sum / (g.N * g.Dt); if (vector) outP[j] += sumP / (g.N * g.Dt);
                 }
+                film.Commit(j, I, eta, vField);
                 if (car != null)
                 {
                     for (int s = 0; s < ns; s++)
                         if (isCar[s])
                         {
-                            double gNow = car.Rate(eta[s] * I);
-                            double rNew = rho[s] + (j > 0 ? 0.5 * (gPrev[s] + gNow) * g.Dt : 0);
-                            ionE += car.K * PlasmaResponse.RateConstants.HbarJS * wc * (rNew - rho[s]) * dArr[s] / Math.Cos(pr.ThetaRad);
-                            rho[s] = rNew; gPrev[s] = gNow; rhoPeak = Math.Max(rhoPeak, rNew);
+                            // the density at the settled intensity of this sample
+                            int l = owner[s];
+                            double w = car.LayerRate[l].Rate(eta[s] * I), a = car.AvalanchePerJ[l] * eta[s] * I;
+                            if (j > 0)
+                            {
+                                var (after, gen) = car.Step(rho[s], 0.5 * (wPrev[s] + w), 0.5 * (aPrev[s] + a), g.Dt);
+                                ionE += car.LayerRate[l].EnergyJ * gen * dArr[s] / Math.Cos(pr.ThetaRad);
+                                rho[s] = after;
+                            }
+                            wPrev[s] = w; aPrev[s] = a; rhoPeak = Math.Max(rhoPeak, rho[s]);
                         }
                 }
                 if (etaRec != null) for (int s = 0; s < ns; s++) etaRec[s][j] = eta[s];
@@ -279,6 +361,9 @@ namespace UltrafastEngine.Plugins.Coatings
             if (passes >= MaxPopulationPasses) { popSettled = false; break; }
         }
             var o = new NonlinearOutput { Level = "level2", Reflected = outA };
+            if (vector) { o.Reference = lin; o.ReflectedP = outP; o.ReferenceP = linP; o.Values["berremanTensor"] = 1; }
+            // a single polarisation run through the tensor path (pure p at an angle) reports that component alone
+            if (vector && !pr.TwoPolarisations) { o.Reflected = outP; o.Reference = linP; o.ReflectedP = o.ReferenceP = null; }
             o.Values["sublayers"] = ns;
             o.Values["bandFrequencies"] = na;
             o.Values["selfConsistentIterationsMax"] = iterMax;
@@ -304,6 +389,7 @@ namespace UltrafastEngine.Plugins.Coatings
                 o.Values["meanCarrierDensityM3"] = sum / thick;
                 o.Values["peakCarrierDensityM3"] = rhoPeak;
                 o.Values["ionisationFluenceJM2"] = ionE;
+                if (rhoPeak > car.NeutralDensityM3 && !car.Depletion) pr.Warnings.Add("Level 2: the carrier density exceeds the neutral density (carriers.depletion is off)");
             }
             double gd = pr.GroupDelayS(wc);
             o.Values["groupDelayFs"] = gd * 1e15;

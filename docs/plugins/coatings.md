@@ -775,7 +775,8 @@ c["level1_over_level3"], c["quasi_static_ratio"]
 ```
 
 **Request.** `stack`, `wavelengthM` (carrier), `n2M2PerW` (by layer or material name; otherwise the catalogue n2), `carriers` (`material`, `order`,
-`sigmaK` in (m^2/W)^K / s per neutral, `neutralDensityM3`, `effectiveMass` = 1, `collisionTimeS` = none), `pulse` (`shape` `gaussian` or `sech2`,
+`sigmaK` in (m^2/W)^K / s per neutral, `neutralDensityM3`, `effectiveMass` = 1, `collisionTimeS` = none; Level 2 also `recombinationS`, `avalanche`,
+`depletion`, `rate` and its `bandGapEv`, `reducedMass`), `polarization`, `n4M4PerW2`, `raman`, `multiphotonAbsorption` (all Level 2, see below), `pulse` (`shape` `gaussian` or `sech2`,
 `durationFwhmFs`, `peakIntensityWM2` incident, `gddFs2`), `grid` (`windowFs`, `points`; by default 12 pulse widths plus 8 times the largest group delay of the
 stack over the pulse band, one sample per optical period or finer; `points` must be even), `pointsPerWavelength` (FDTD, default 96), `overrides` (layer rules, also time-dependent ones) and `arrivalS` (the lab time of the pulse centre,
 default 0; [Time-dependent layers in Levels 2 and 3](#time-dependent-layers-in-levels-2-and-3)). `coatings.fdtd` and `coatings.nonlinear_compare` take
@@ -797,18 +798,39 @@ pulse's band / transform-limited duration, `bandGroupDelayFs`, `bandwidthRatio` 
 
 At every time sample t each layer is cut into sublayers (`slicesPerWavelength`, default 64 per optical wavelength) with the complex index
 
-N(z, t, omega) = N_layer(omega) + n2 I(t) eta(z, t) + (rho(z, t) / n) D(omega) + i K hbar omega_c sigma_K rho_n (eta I)^(K-1) / (2 k_c),
+N(z, t, omega) = N_layer(omega) + n2 I(t) eta(z, t) + (rho(z, t) / n) D(omega) + i U W(eta I) (rho_n - rho) / (2 k_c eta I),
 
 eta = (n / n0) |E(z, omega_c)|^2 the local intensity over the incident intensity, recomputed from the nonlinear stack until it settles (`selfConsistent`,
-default true; false keeps the linear pattern), rho = integral sigma_K rho_n (eta I)^K dt the density of each sublayer (no depletion or recombination), D(omega) the
-Drude index per unit density of the core plasma model (frequency-resolved, with the collision time), and the last term the K-photon loss (its absorbed power
-2 k_c Im(n) eta I equals K hbar omega_c sigma_K rho_n (eta I)^K). The reflection r(omega; t) is recomputed at every frequency of the pulse band and
+default true; false keeps the linear pattern), rho the carrier density of each sublayer, D(omega) the
+Drude index per unit density of the core plasma model (frequency-resolved, with the collision time), and the last term the ionisation loss (U the energy of
+one ionisation, K hbar omega_c for `mpi`, the band gap for `keldysh`). The reflection r(omega; t) is recomputed at every frequency of the pulse band and
 
 a_out(t) = (1 / (N dt)) sum_k r(omega_k; t) S_k exp(-i Omega_k t),  S = spectrum of the incident envelope,
 
 a time-varying transfer function: exact for a static stack, quasi-static otherwise. It holds while the stack follows the pulse, so the reply gives
 `quasiStaticRatio` = |group delay at the carrier| / pulse FWHM and warns above 0.2. Level 2 keeps what Level 1 drops (the field pattern changes with the
 index, the Drude index at every frequency, absorption in the pattern) and adds nothing for a slow stack.
+
+**Rate equation.** Each sublayer follows
+
+d rho / dt = W(I_loc) (rho_n - rho) + (sigma_av I_loc / U) rho - rho / tau_r,
+
+with W = sigma_K I^K (`rate` `mpi`, the default) or the Keldysh rate (`keldysh`; `bandGapEv`, default the catalogue band gap of the layer's material,
+which a note flags when it is unverified; `reducedMass`, default `effectiveMass`), sigma_av the core avalanche cross-section (`avalanche`, default false; needs
+`collisionTimeS`), tau_r = `recombinationS` (default none). `depletion` (default true) is the factor (rho_n - rho) / rho_n of the source. Each time step is the
+exact solution for the mean rates of the step.
+
+**Film laws** ([Film laws](#film-laws) gives the coefficients). `n4M4PerW2` (number or by layer or material), `raman` (by layer:
+`{"kind": "silica", "fraction": 0.18}`; the delayed part is a causal convolution of each sublayer's own intensity) and `multiphotonAbsorption`
+(`material`, `order`, `betaK`: an imaginary index beta I_loc^(K-1) / (2 k_c)). All are off by default; there are no catalogue values. The `level1` block is
+left out when the request has any of them, the Keldysh rate or two polarisations.
+
+**Two polarisations at any angle.** `polarization` = `{"s": [re, im], "p": [re, im]}` is the Jones vector of the incident light (normalised; `peakIntensityWM2`
+is the total). Each sublayer then has the tensor of the isotropic film from its local vector field V (|V|^2 = eta):
+d eps_ij = 2 n n2 I [(2/3) |V|^2 d_ij + (1/3) V_i* V_j], with the n4 and Raman tensors alike, and the stack is solved by the
+[Berreman 4x4 matrix](#anisotropic-reference-solver-berreman-4x4), so s and p couple inside it. The reply has `s` and `p` blocks (reflected intensity, phase,
+B, reflected fraction); the top-level `bRad` is the phase of both together. Pure p light at an angle with a Kerr term takes the same tensor path
+(`berremanTensor` = 1). The tensor path costs several times the scalar one; `slicesPerWavelength` 32 is usually enough.
 
 #### Level 3: 1-D nonlinear FDTD
 
@@ -1031,12 +1053,12 @@ models; "Level 2" is the quasi-static transfer matrix and "Level 3" the 1-D FDTD
 |---|---|---|
 | Instantaneous Kerr effect (n2) | yes | Levels 1, 2, 3; the weight of the standing wave, a spectral weight and self-steepening |
 | Kerr saturation (n4), delayed Raman, standalone K-photon absorption, Keldysh rate | yes, with your own values | Levels 1 and 1.5 ([Film laws](#film-laws)) |
-| Two polarisations at any angle of incidence (Kerr effect) | yes | Level 1 / 1.5: the vector Kerr term at 0 degrees, the Jones weights of the isotropic film tensor otherwise; Levels 2 and 3: one polarisation |
-| K-photon (multiphoton) ionisation, `order` K and `sigmaK` | yes | Levels 1, 1.5, 2, 3 (Level 2 and 3 without depletion) |
+| Two polarisations at any angle of incidence (Kerr effect) | yes | Level 1 / 1.5: the vector Kerr term at 0 degrees, the Jones weights of the isotropic film tensor otherwise; Level 2: the film tensor and a 4x4 matrix; Level 3: one polarisation |
+| K-photon (multiphoton) ionisation, `order` K and `sigmaK` | yes | Levels 1, 1.5, 2, 3 (Level 3 without depletion) |
 | K-photon loss (the energy the ionisation takes from the field) | yes | all levels |
-| Depletion of the neutrals | yes | Levels 1 and 1.5; not in Levels 2 and 3 |
-| Avalanche (impact) ionisation | yes | Levels 1 and 1.5 (per depth in Level 1.5); not in Levels 2 and 3 |
-| Recombination / trapping with one rate | yes | Levels 1 and 1.5; not in Levels 2 and 3 |
+| Depletion of the neutrals | yes | Levels 1, 1.5 and 2; not in Level 3 |
+| Avalanche (impact) ionisation | yes | Levels 1, 1.5 (per depth) and 2 (per sublayer); not in Level 3 |
+| Recombination / trapping with one rate | yes | Levels 1, 1.5 and 2; not in Level 3 |
 | Drude index of the free carriers (phase, blue shift) | yes | all levels; frequency-resolved (1 / omega^2) by default |
 | Inverse bremsstrahlung (free-carrier absorption with a collision time) | yes | Drude with `collisionTimeS`, also one time per layer in Level 1.5; Level 3 has the Drude current with its collision time |
 | Third-harmonic generation by the film's chi3 | Level 3 only | the instantaneous chi3 of the FDTD; the envelope levels do not carry harmonics |
@@ -1050,12 +1072,12 @@ Not modelled (the table says what happens instead):
 | Fluorescence and photoluminescence: absorption into an excited state, then emission over picoseconds to nanoseconds | not modelled; the carriers only decay with one recombination time, and the energy they take is booked as absorbed, not re-emitted |
 | Self-trapped excitons and defect-state trapping (relaxation of the carriers over 100 fs to ps into a state with its own absorption) | not modelled; one recombination rate stands in for it |
 | n6 and higher-order Kerr terms | not modelled |
-| Delayed Raman, n4, standalone K-photon absorption and the Keldysh rate in Levels 2 and 3 | Levels 1 and 1.5 only ([Film laws](#film-laws)) |
+| Delayed Raman, n4, standalone K-photon absorption and the Keldysh rate in Level 3 | Levels 1, 1.5 and 2 only ([Film laws](#film-laws)) |
 | Chi2 of a film or of an interface (second-harmonic generation, a Pockels effect) | not modelled |
 | Heating and thermal effects (absorbed power, heat diffusion, dn/dT, thermal lens, damage) | not modelled; the calculators rank layers by a band-gap law for the damage threshold only |
 | Electrons and holes with separate densities, hot-electron temperature, carrier diffusion | not modelled; one density per layer, no transport |
 | Externally applied fields (a voltage over a layer: the Pockels, Kerr and carrier-injection effects) | as an index change you give per layer (see below): static in every level, time-dependent at Levels 1 to 3 |
-| Level 1 carriers with s and p light above 5 degrees; two polarisations in Levels 2 and 3 | an error (use `carriers.model` "level1.5"); Levels 2 and 3 take one polarisation |
+| Level 1 carriers with s and p light above 5 degrees; two polarisations in Level 3 | an error (use `carriers.model` "level1.5"); Level 3 takes one polarisation |
 | Level 3 with dispersive layers, with depletion, avalanche or recombination | nondispersive layers at the carrier index; no depletion |
 
 ### Adding your own index change (a voltage over a layer)

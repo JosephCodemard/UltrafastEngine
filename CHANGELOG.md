@@ -2,6 +2,13 @@
 
 ## 1.0.0 (2026-12-04)
 
+**Coatings: Level 2 with the rate equation, film laws and two polarisations**
+- Added: `coatings.nonlinear_tmm` takes avalanche, recombination, the Keldysh rate, `n4M4PerW2`, `raman`, `multiphotonAbsorption` and `polarization` (s and p at any angle, through the Berreman 4x4 matrix).
+- Changed result: Level 2's carriers now deplete the neutrals (`carriers.depletion`, default true); densities move by about rho / rho_n.
+- Fixed (correction): pure p light at oblique incidence in Level 2 used an index change n2 |E|^2; it now uses the isotropic film tensor, as Level 1 does.
+- Changed: `coatings.nonlinear_compare` refuses what Level 3 or Level 1 does not model (film laws, the Keldysh rate, avalanche, recombination, two polarisations).
+- Tests: `CoatingLevelTwoExtensionTests` (7).
+
 **Coatings: film laws (n4, delayed Raman, K-photon absorption, Keldysh)**
 - Added: the nonlinear coating takes `n4M4PerW2`, `raman` and `multiphotonAbsorption` per layer, and `carriers.rate: "keldysh"` with `bandGapEv` and `reducedMass` (Level 1.5); Levels 1 and 1.5, on mirrors, faces and the `coating` operator. All off unless given; no film values are built in.
 - Changed: `carriers.sigmaK` is not required with the Keldysh rate.

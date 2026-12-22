@@ -428,13 +428,24 @@ def register(host) -> None:
 
 class Carriers(TypedDict, total=False):
     """Free carriers of one material for the nonlinear levels: K-photon generation ``sigmaK`` ((m^2/W)^K / s) per neutral (``neutralDensityM3``),
-    Drude index with ``effectiveMass`` (electron masses) and ``collisionTimeS`` (default: none)."""
+    Drude index with ``effectiveMass`` (electron masses) and ``collisionTimeS`` (default: none). Level 2 also takes ``recombinationS``, ``avalanche``
+    (needs ``collisionTimeS``), ``depletion`` (default True) and ``rate`` = ``"mpi"`` or ``"keldysh"`` with ``bandGapEv`` and ``reducedMass``."""
     material: str
     order: int
     sigmaK: float
     neutralDensityM3: float
     effectiveMass: float
     collisionTimeS: float
+    recombinationS: float
+    avalanche: bool
+    depletion: bool
+    rate: str
+    bandGapEv: float
+    reducedMass: float
+
+
+def _polarisation(polarisation: Mapping[str, complex]) -> Dict[str, Any]:
+    return {k: [complex(v).real, complex(v).imag] for k, v in polarisation.items()}
 
 
 def _nonlinear(command: str, stack: StackSpec, wavelength_m: float, duration_fwhm_fs: float, peak_intensity_w_m2: float, *,
@@ -465,17 +476,32 @@ def nonlinear_tmm(stack: StackSpec, wavelength_m: float, duration_fwhm_fs: float
                   n2_m2_per_w: Optional[Mapping[str, float]] = None, carriers: Optional[Carriers] = None, shape: str = "gaussian", gdd_fs2: float = 0.0,
                   aoi_deg: float = 0.0, pol: str = "s", window_fs: Optional[float] = None, points: Optional[int] = None,
                   slices_per_wavelength: int = 64, self_consistent: bool = True, nondispersive: bool = False,
-                  overrides: Optional[Sequence[Mapping[str, Any]]] = None, arrival_s: Optional[float] = None) -> Dict[str, Any]:
+                  overrides: Optional[Sequence[Mapping[str, Any]]] = None, arrival_s: Optional[float] = None,
+                  polarisation: Optional[Mapping[str, complex]] = None, n4_m4_per_w2: Optional[Mapping[str, float]] = None,
+                  raman: Optional[Mapping[str, Any]] = None, multiphoton_absorption: Optional[Mapping[str, Any]] = None) -> Dict[str, Any]:
     """Level 2: the quasi-static nonlinear transfer matrix. At every time sample the layers are sliced with the index n + n2 I eta(z) + the Drude
     index of the carriers, eta the local intensity (self-consistent by default), and r(omega; t) is recomputed at every frequency of the pulse.
     Returns ``time_fs``, ``incident_intensity_w_m2``, ``linear_intensity_w_m2``, ``reflected_intensity_w_m2``, ``nonlinear_phase_rad``, ``b_rad``
     (phase at the peak of the reflected pulse), ``centroid_shift_rad_per_s``, ``quasi_static_ratio`` (stack group delay / pulse FWHM; warned above
     0.2), the carrier densities, and ``level1`` (the K8a numbers for the same pulse). ``n2_m2_per_w`` maps layer or material names to n2.
 
+    ``polarisation`` = ``{"s": complex, "p": complex}`` (the Jones vector, normalised; any angle) gives s and p light together: the reply then has
+    ``s`` and ``p`` blocks. ``n4_m4_per_w2`` (by layer or material), ``raman`` (``{layer: {"kind": "silica", "fraction": 0.18}}``) and
+    ``multiphoton_absorption`` (``{"material", "order", "betaK"}``) are the film laws, all off by default (no catalogue values).
+
     ``overrides``: layer rules, static or time-dependent (``ultrafast.build.override(..., layer=...)``, docs/reference/overriding.md). ``arrival_s``: the lab time (s) at which the pulse centre reaches the stack, so a rule reads ``t_lab = t + arrival_s`` (default 0)."""
+    extra: Dict[str, Any] = {"slicesPerWavelength": slices_per_wavelength, "selfConsistent": self_consistent, "nondispersive": nondispersive}
+    if polarisation is not None:
+        extra["polarization"] = _polarisation(polarisation)
+    if n4_m4_per_w2 is not None:
+        extra["n4M4PerW2"] = {k: float(v) for k, v in n4_m4_per_w2.items()}
+    if raman is not None:
+        extra["raman"] = dict(raman)
+    if multiphoton_absorption is not None:
+        extra["multiphotonAbsorption"] = dict(multiphoton_absorption)
     return _nonlinear("coatings.nonlinear_tmm", stack, wavelength_m, duration_fwhm_fs, peak_intensity_w_m2, n2_m2_per_w=n2_m2_per_w, carriers=carriers,
                       shape=shape, gdd_fs2=gdd_fs2, aoi_deg=aoi_deg, pol=pol, window_fs=window_fs, points=points, points_per_wavelength=96,
-                      extra={"slicesPerWavelength": slices_per_wavelength, "selfConsistent": self_consistent, "nondispersive": nondispersive},
+                      extra=extra,
                       overrides=overrides, arrival_s=arrival_s)
 
 

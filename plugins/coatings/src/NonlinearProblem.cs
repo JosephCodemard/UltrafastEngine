@@ -3,7 +3,8 @@
 //
 // Main classes
 //   EnvelopeGrid    uniform time grid t_j = T0 + j dt with offsets Omega_k (FFT order); Spectrum(a) = sum_j a_j e^{i Omega t_j} dt, Time(S) its inverse.
-//   CarrierSpec     free carriers of one material: K-photon generation sigma_K rho_n I_loc^K (no depletion), Drude index (core PlasmaResponse), ionisation loss.
+//   CarrierSpec     free carriers of one material: field ionisation W(I_loc) (rho_n - rho) with W = sigma_K I^K or the Keldysh rate, avalanche, recombination
+//                   (Step: the exact exponential step), Drude index (core PlasmaResponse), ionisation loss.
 //   NonlinearProblem  NonlinearProblem.FromJson(req, freeze, fdtdPointsPerWavelength): stack, carrier omega_c, n2 per layer, carriers, grid and incident envelope a(t)
 //                   (|a|^2 = incident intensity, W/m^2); Linear(a) applies r(omega); Level1() -> NonlinearOutput; Level15(instantaneous) -> NonlinearOutput
 //                   (the Kerr of Level 1, the carriers of the time-resolved internal field: core CoatingCarrierResponse, WP B3b);
@@ -64,8 +65,9 @@ namespace UltrafastEngine.Plugins.Coatings
         }
     }
 
-    /// <summary>Free carriers in the layers of one material: d rho / dt = sigma_K rho_n I_loc^K (no depletion, no recombination), Drude index of the
-    /// core <see cref="PlasmaResponse"/> (effective mass, collision time), and the K-photon energy taken from the field.</summary>
+    /// <summary>Free carriers in the layers of one material: d rho / dt = W(I_loc) (rho_n - rho) + (sigma_av I_loc / U) rho - rho / tau_r, Drude index of
+    /// the core <see cref="PlasmaResponse"/> (effective mass, collision time), and the ionisation energy U taken from the field. Level 1 and the FDTD
+    /// use the undepleted multiphoton rate only (<see cref="Rate(double)"/>).</summary>
     public sealed class CarrierSpec
     {
         public string Material;
@@ -73,6 +75,26 @@ namespace UltrafastEngine.Plugins.Coatings
         public int K;
         public double SigmaK, NeutralDensityM3, EffectiveMass = 1, CollisionTimeS = double.PositiveInfinity;
         public PlasmaResponse Plasma;
+        public double RecombinationS = double.PositiveInfinity;
+        public bool Avalanche, Depletion = true, Keldysh;
+        /// <summary>The field-ionisation rate per neutral of each carrier layer (null outside them); its EnergyJ is the energy U of one ionisation.</summary>
+        public IIonizationRate[] LayerRate;
+        /// <summary>sigma_av / U (m^2 / J) of each carrier layer, 0 without avalanche.</summary>
+        public double[] AvalanchePerJ;
+
+        /// <summary>One time step at the mean field-ionisation rate wm (1/s per neutral) and mean avalanche rate am (1/s): the exact solution of
+        /// d rho / dt = wm (rho_n - rho) + am rho - rho / tau_r for constant wm and am (without depletion the source is wm rho_n). <c>generated</c> is
+        /// the density made by field ionisation in the step (m^-3).</summary>
+        public (double rho, double generated) Step(double rho, double wm, double am, double dt)
+        {
+            double loss = double.IsInfinity(RecombinationS) ? 0 : 1 / RecombinationS;
+            double k = (Depletion ? wm : 0) - am + loss, x = k * dt;
+            double phi = Math.Abs(x) < 1e-7 ? dt * (1 - 0.5 * x) : (1 - Math.Exp(-x)) / k;
+            double next = rho * Math.Exp(-x) + wm * NeutralDensityM3 * phi;
+            double made = am == 0 && loss == 0 ? next - rho : wm * (Depletion ? NeutralDensityM3 - 0.5 * (rho + next) : NeutralDensityM3) * dt;
+            return (next, made);
+        }
+
         /// <summary>Generation rate (1/(m^3 s)) at local intensity i (W/m^2).</summary>
         public double Rate(double i) => SigmaK * NeutralDensityM3 * Math.Pow(Math.Max(0, i), K);
         /// <summary>Imaginary index of the ionisation loss at local intensity i: K hbar omega sigma_K rho_n i^(K-1) / (2 k0).</summary>
@@ -89,6 +111,8 @@ namespace UltrafastEngine.Plugins.Coatings
         public Complex[] Reference;
         public double Seconds;
         public double AbsorbedFraction = double.NaN;
+        /// <summary>With two polarisations: <see cref="Reflected"/> and <see cref="Reference"/> are the s component, these the p component; null otherwise.</summary>
+        public Complex[] ReflectedP, ReferenceP;
         public Dictionary<string, double> Values = new Dictionary<string, double>();
     }
 
@@ -98,7 +122,31 @@ namespace UltrafastEngine.Plugins.Coatings
         public Stack Stack;
         public double OmegaC, ThetaRad;
         public bool IsP;
+        /// <summary>The unit Jones vector of the incident light (request key polarization); (1, 0) or (0, 1) for pol "s" or "p".</summary>
+        public Complex PolS = 1, PolP = 0;
+        public bool TwoPolarisations => PolS != Complex.Zero && PolP != Complex.Zero;
         public double[] N2;
+        /// <summary>n4 per layer (m^4/W^2), or null.</summary>
+        public double[] N4;
+        /// <summary>The delayed share fR of n2 and its response per layer, or null.</summary>
+        public double[] RamanFraction;
+        public IDelayedResponse[] Raman;
+        /// <summary>Standalone K-photon absorption, or null.</summary>
+        public CoatingMultiphoton Multiphoton;
+        /// <summary>What only Level 2 models in this request (n4, Raman, K-photon absorption, the Keldysh rate, two polarisations), or null.</summary>
+        public string LevelTwoOnly
+        {
+            get
+            {
+                var l = new List<string>();
+                if (N4 != null && N4.Any(x => x != 0)) l.Add("n4M4PerW2");
+                if (RamanFraction != null && RamanFraction.Any(x => x != 0)) l.Add("raman");
+                if (Multiphoton != null) l.Add("multiphotonAbsorption");
+                if (Carriers != null && Carriers.Keldysh) l.Add("carriers.rate \"keldysh\"");
+                if (TwoPolarisations) l.Add("two polarisations");
+                return l.Count == 0 ? null : string.Join(", ", l);
+            }
+        }
         public CarrierSpec Carriers;
         public EnvelopeGrid Grid;
         /// <summary>Incident envelope at the top surface, |a|^2 in W/m^2.</summary>
@@ -140,6 +188,10 @@ namespace UltrafastEngine.Plugins.Coatings
             string pol = req.GetString("pol", "s").ToLowerInvariant();
             if (pol != "s" && pol != "p") throw new JsonException("pol must be \"s\" or \"p\" for the nonlinear levels.");
             p.IsP = pol == "p";
+            var jv = req.GetObject("polarization");
+            if (jv != null) p.ReadPolarisation(jv);
+            else { p.PolS = p.IsP ? 0 : 1; p.PolP = p.IsP ? 1 : 0; }
+            if (req.Has("chi2")) throw new JsonException("the coatings plugin's validation levels have no chi2: Level 2 is an envelope model at the fundamental and Level 3 has no second-order polarisation; remove \"chi2\"");
             if (freeze)
             {
                 Material F(Material m, string what)
@@ -161,11 +213,45 @@ namespace UltrafastEngine.Plugins.Coatings
             p.N2 = LayerN2(p.Stack, req.GetObject("n2M2PerW"), p.Notes);
             if (perturbation != null && perturbation.PopulationRules.Count > 0) p.Populations = BuildPopulations(perturbation.PopulationRules, p.Stack, p.OmegaC);
             var c0 = req.GetObject("carriers");
-            if (c0 != null) p.Carriers = ReadCarriers(c0, p.Stack);
+            if (c0 != null) p.Carriers = ReadCarriers(c0, p.Stack, p.OmegaC, p.Notes);
+            p.ReadFilmLaws(req);
             p.PointsPerWavelength = req.GetInt("pointsPerWavelength", 96);
             if (p.PointsPerWavelength < 16) throw new JsonException("pointsPerWavelength must be >= 16.");
             p.BuildPulse(req.GetObject("pulse") ?? throw new JsonException("the request needs \"pulse\": {durationFwhmFs, peakIntensityWM2, shape, gddFs2}."), req.GetObject("grid"));
             return p;
+        }
+
+        /// <summary>{"s": [re, im], "p": [re, im]}, normalised; a single component is the same as pol "s" or "p".</summary>
+        private void ReadPolarisation(JsonObject o)
+        {
+            Complex Read(string key)
+            {
+                if (!o.Has(key)) return 0;
+                var v = o.GetDoubleArray(key);
+                if (v == null || v.Length != 2) throw new JsonException("polarization." + key + " must be [re, im]");
+                return new Complex(v[0], v[1]);
+            }
+            var s = Read("s"); var q = Read("p");
+            double norm = Math.Sqrt(s.Magnitude * s.Magnitude + q.Magnitude * q.Magnitude);
+            if (!(norm > 0)) throw new JsonException("polarization needs a non-zero \"s\" or \"p\": {\"s\": [re, im], \"p\": [re, im]}");
+            if (q == Complex.Zero) { PolS = 1; PolP = 0; IsP = false; }
+            else if (s == Complex.Zero) { PolS = 0; PolP = 1; IsP = true; }
+            else { PolS = s / norm; PolP = q / norm; IsP = false; }
+        }
+
+        private void ReadFilmLaws(JsonObject req)
+        {
+            var f = new FilmStack { Incident = Stack.Incident, Substrate = Stack.Substrate, LayerNames = Stack.LayerNames, Layers = Stack.Layers };
+            if (req.Has("n4M4PerW2")) N4 = CoatingFilmLaws.LayerValues(f, req["n4M4PerW2"], "n4M4PerW2");
+            var raman = req.GetObject("raman");
+            if (raman != null)
+            {
+                var reg = ModelRegistry.CreateDefault();
+                (RamanFraction, Raman) = CoatingFilmLaws.Raman(f, raman,
+                    o => reg.Create<IDelayedResponse>("delayedResponse", ModelSpec.FromJson(o, ModelSource.SystemData, "raman")), "raman");
+            }
+            var mpa = req.GetObject("multiphotonAbsorption");
+            if (mpa != null) Multiphoton = CoatingFilmLaws.Multiphoton(f, mpa, "multiphotonAbsorption");
         }
 
         /// <summary>The populations of a request's layer rules, as the core engine builds them for a mirror: one response per rule, layers selected like a layer
@@ -335,30 +421,58 @@ namespace UltrafastEngine.Plugins.Coatings
 
         internal static List<string> MaterialNames(Stack s) => s.Layers.Select(x => x.Material.Name).ToList();
 
-        private static CarrierSpec ReadCarriers(JsonObject c, Stack s)
+        private static CarrierSpec ReadCarriers(JsonObject c, Stack s, double omegaC, List<string> notes)
         {
             if (!c.Has("material")) throw new JsonException("carriers needs \"material\" (the layers where the carriers are made: a layer name, a material name or catalogue alias, or a layer index). " + FilmLayerSelector.Describe(s.LayerNames, MaterialNames(s)) + ".");
             string m = c["material"].Kind == JsonKind.String ? c["material"].AsString() : c["material"].ToString();
+            string rate = c.GetString("rate", "mpi").ToLowerInvariant();
+            if (rate != "mpi" && rate != "keldysh") throw new JsonException("carriers.rate must be \"mpi\" or \"keldysh\".");
+            bool keldysh = rate == "keldysh";
             var cs = new CarrierSpec
             {
                 Material = m,
                 Layer = FilmLayerSelector.Select(s.LayerNames, MaterialNames(s), c["material"], "carriers", "\"material\""),
-                SigmaK = c.GetRequiredDouble("sigmaK", "carriers"), NeutralDensityM3 = c.GetRequiredDouble("neutralDensityM3", "carriers"),
-                EffectiveMass = c.GetDouble("effectiveMass", 1), CollisionTimeS = c.GetDouble("collisionTimeS", double.PositiveInfinity)
+                SigmaK = keldysh ? c.GetDouble("sigmaK", 0) : c.GetRequiredDouble("sigmaK", "carriers"), NeutralDensityM3 = c.GetRequiredDouble("neutralDensityM3", "carriers"),
+                EffectiveMass = c.GetDouble("effectiveMass", 1), CollisionTimeS = c.GetDouble("collisionTimeS", double.PositiveInfinity),
+                RecombinationS = c.GetDouble("recombinationS", double.PositiveInfinity), Avalanche = c.GetBool("avalanche", false), Depletion = c.GetBool("depletion", true),
+                Keldysh = keldysh
             };
             double k = c.GetRequiredDouble("order", "carriers"); cs.K = (int)Math.Round(k);
             if (cs.K < 1 || Math.Abs(k - cs.K) > 1e-9) throw new JsonException("carriers.order must be a whole number >= 1.");
-            if (cs.SigmaK < 0 || !(cs.NeutralDensityM3 > 0) || !(cs.EffectiveMass > 0) || !(cs.CollisionTimeS > 0)) throw new JsonException("carriers: sigmaK >= 0, neutralDensityM3 > 0, effectiveMass > 0 and collisionTimeS > 0 are required.");
+            if (cs.SigmaK < 0 || !(cs.NeutralDensityM3 > 0) || !(cs.EffectiveMass > 0) || !(cs.CollisionTimeS > 0) || !(cs.RecombinationS > 0)) throw new JsonException("carriers: sigmaK >= 0, neutralDensityM3 > 0, effectiveMass > 0, collisionTimeS > 0 and recombinationS > 0 are required.");
+            if (cs.Avalanche && double.IsInfinity(cs.CollisionTimeS)) throw new JsonException("carriers: \"avalanche\" needs \"collisionTimeS\" (the avalanche cross-section comes from the inverse bremsstrahlung)");
             cs.Plasma = new PlasmaResponse { DrudeMassRatio = cs.EffectiveMass, CollisionTimeS = cs.CollisionTimeS, Absorption = true };
+            cs.LayerRate = new IIonizationRate[s.Layers.Count]; cs.AvalanchePerJ = new double[s.Layers.Count];
+            for (int l = 0; l < s.Layers.Count; l++)
+            {
+                if (!cs.Layer[l]) continue;
+                var mat = s.Layers[l].Material; double n = mat.IndexAt(omegaC);
+                if (keldysh)
+                {
+                    double gap = c.GetDouble("bandGapEv", double.NaN), mass = c.GetDouble("reducedMass", cs.EffectiveMass);
+                    string from = "carriers.bandGapEv";
+                    if (!c.Has("bandGapEv")) (gap, from) = CoatingFilmLaws.BandGapEv(mat);
+                    if (!(gap > 0)) throw new JsonException("carriers.rate \"keldysh\" needs a band gap for layer " + l + " (" + mat.Name + "): give carriers.bandGapEv");
+                    if (!(mass > 0)) throw new JsonException("carriers.reducedMass must be > 0");
+                    string note = string.Format(CultureInfo.InvariantCulture, "Keldysh rate in {0}: band gap {1:G4} eV from {2}, reduced mass {3:G3}", mat.Name, gap, from, mass);
+                    if (!notes.Contains(note)) notes.Add(note);
+                    cs.LayerRate[l] = new KeldyshRate(gap, mass, omegaC, cs.NeutralDensityM3, n);
+                }
+                else cs.LayerRate[l] = new MpiRate(cs.SigmaK, cs.K, cs.K * PlasmaResponse.RateConstants.HbarJS * omegaC / PlasmaResponse.RateConstants.ChargeC);
+                if (cs.Avalanche) cs.AvalanchePerJ[l] = cs.Plasma.AvalancheCrossSection(omegaC, n) / cs.LayerRate[l].EnergyJ;
+            }
             return cs;
         }
 
         /// <summary>Linear complex reflection of the stack at absolute frequency w (angle and polarisation of the problem).</summary>
-        public Complex R(double w)
+        public Complex R(double w) => R(w, IsP);
+
+        /// <summary>Linear complex reflection of the stack for s or p light.</summary>
+        public Complex R(double w, bool isP)
         {
             if (!(w > 0)) return Complex.Zero;
             var r = ThinFilm.Evaluate(w, ThetaRad, ThinFilm.ComplexIndex(Stack.Incident, w), ThinFilm.ComplexIndex(Stack.Substrate, w), Stack.Layers);
-            return IsP ? r.Rp : r.Rs;
+            return isP ? r.Rp : r.Rs;
         }
 
         public double GroupDelayS(double w) { double h = 1e-5 * w; return (R(w + h) / R(w - h)).Phase / (2 * h); }
@@ -418,10 +532,13 @@ namespace UltrafastEngine.Plugins.Coatings
         }
 
         /// <summary>The linear reflection of an envelope: Time(r(omega_c + Omega) Spectrum(a)).</summary>
-        public Complex[] Linear(Complex[] a)
+        public Complex[] Linear(Complex[] a) => Linear(a, IsP);
+
+        /// <summary>The linear reflection of an envelope for s or p light.</summary>
+        public Complex[] Linear(Complex[] a, bool isP)
         {
             var s = Grid.Spectrum(a);
-            for (int k = 0; k < s.Length; k++) s[k] *= R(OmegaC + Grid.Omega[k]);
+            for (int k = 0; k < s.Length; k++) s[k] *= R(OmegaC + Grid.Omega[k], isP);
             return Grid.Time(s);
         }
 
@@ -529,15 +646,32 @@ namespace UltrafastEngine.Plugins.Coatings
         }
 
         /// <summary>B, centroid shift and reflected fraction of an output against its linear reference (<see cref="NonlinearOutput.Reference"/>, default
-        /// the transfer-matrix reflection).</summary>
+        /// the transfer-matrix reflection). With two polarisations B is arg(conj(lin) . nl) over the two components at the peak of |lin|^2.</summary>
         public void Finish(NonlinearOutput o)
         {
             var lin = o.Reference ?? (o.Reference = LinearOutput);
-            o.Values["bRad"] = BAtPeak(o.Reflected, lin);
-            o.Values["centroidShiftRadPerS"] = Centroid(o.Reflected) - Centroid(lin);
-            double ein = Incident.Sum(z => z.Magnitude * z.Magnitude), eo = o.Reflected.Sum(z => z.Magnitude * z.Magnitude), el = lin.Sum(z => z.Magnitude * z.Magnitude);
-            o.Values["reflectedFraction"] = eo / ein;
-            o.Values["linearReflectedFraction"] = el / ein;
+            double ein = Incident.Sum(z => z.Magnitude * z.Magnitude);
+            double Energy(Complex[] a) => a.Sum(z => z.Magnitude * z.Magnitude);
+            if (o.ReflectedP == null)
+            {
+                o.Values["bRad"] = BAtPeak(o.Reflected, lin);
+                o.Values["centroidShiftRadPerS"] = Centroid(o.Reflected) - Centroid(lin);
+                o.Values["reflectedFraction"] = Energy(o.Reflected) / ein;
+                o.Values["linearReflectedFraction"] = Energy(lin) / ein;
+                return;
+            }
+            var linP = o.ReferenceP;
+            int jp = 0; double best = -1;
+            for (int j = 0; j < lin.Length; j++)
+            {
+                double v = lin[j].Magnitude * lin[j].Magnitude + linP[j].Magnitude * linP[j].Magnitude;
+                if (v > best) { best = v; jp = j; }
+            }
+            o.Values["bRad"] = (Complex.Conjugate(lin[jp]) * o.Reflected[jp] + Complex.Conjugate(linP[jp]) * o.ReflectedP[jp]).Phase;
+            double eS = Energy(o.Reflected), eP = Energy(o.ReflectedP), lS = Energy(lin), lP = Energy(linP);
+            o.Values["centroidShiftRadPerS"] = (eS * Centroid(o.Reflected) + eP * Centroid(o.ReflectedP)) / (eS + eP) - (lS * Centroid(lin) + lP * Centroid(linP)) / (lS + lP);
+            o.Values["reflectedFraction"] = (eS + eP) / ein;
+            o.Values["linearReflectedFraction"] = (lS + lP) / ein;
         }
 
         /// <summary>arg(nl / lin) at the peak of |lin|^2: the nonlinear phase at the peak of the reflected pulse.</summary>
