@@ -436,12 +436,8 @@ The Kerr effect and the free carriers of a stack's layers enter a propagation at
   `nonlinear` takes `n2M2PerW` (a number for every layer, or an object by layer or material name), `carriers` (the keys below), `selfSteepening` and
   `areaM2` or `beamRadiusM`; without them the beam area comes from the element's `beam`, a carried transverse profile, the tracked beam or `inputBeam`.
   Layers of a `stack` coating take a `name` to be addressed by. The mirror picks s or p from the pulse at its surface (its `planeOfIncidenceDeg`): a pulse
-  that is all s or all p uses that polarisation's n2 Leff(omega); a pulse with both uses the s weights up to 5 degrees, as the operator does. Above 5 degrees
-  a Kerr-only coating runs one Kerr phase with n2 Leff mixed from the s and p weights by their power shares, with a warning (exact when the light is s or
-  p; the operator refuses this case). The warning states the size: each component's Kerr phase may be off by max(f_s, f_p) |G_s − G_p| / G_mix
-  (G: n2 Leff at the carrier, f: power shares), which is the measured difference between the mixed run's B and an s-only or p-only run at the same
-  power. It is large on a dielectric mirror: for the 25-layer quarter-wave test mirror and light at 30 degrees to s (f_s = 0.75), 0.45 at 30 degrees
-  incidence and 1.97 at 45 degrees (`CoatingFaceFollowUpTests.MixedPolarisation_StatedErrorIsTheMeasuredSpread`). And a coating with `carriers` is an error that says how to make the light s or p. n2 = 0 in every layer
+  that is all s or all p uses that polarisation's n2 Leff(omega); a pulse with both runs the Jones form of the weights at any angle other than 0 deg
+  ([Two polarisations](#two-polarisations-ner-with-a-coating)), and the one n2 Leff at 0 deg. A coating with `carriers` and both components above 5 degrees is an error that says how to make the light s or p. n2 = 0 in every layer
   and no carriers give the linear mirror (with a warning that names the layers without an n2). `nonlinear` on another coating kind, on a refracting
   interface, on a splitter or on the old plate keys (`coating`, `coatingFront`, `coatingBack`) is an error that names the kind, the mode or the key.
   Backward propagation undoes the Kerr part (the same segment with -n2) and passes the carriers through with a note. A nonlinear coating marks the
@@ -653,9 +649,9 @@ carriers: first order in the carrier change at each depth (the field pattern and
 inside the stack), the cycle-averaged intensity of the envelope drives the rate. Against the 1-D FDTD on the quarter-wave mirror at 120 fs, at a carrier change
 of 0.05 (0.1) of the field the density is 5 % (10 %) low, the blue shift 7 % (15 %) and the reflected-energy loss 7 % (13 %); without the higher orders the loss
 is 13 % (24 %) low. The FDTD's density grows faster than sigma_K (2.11 times for twice sigma_K), which a model that generates from the linear field does
-not have. Common to all: exact for s light, while for p light the isotropic Kerr index is taken as n2 |E|^2 although Ex and Ez of a standing wave are out of
-phase; one carrier spec per operator (Level 1.5: several carrier materials, each with its own index and, optionally, collision time); two polarisations only
-at near-normal incidence (|`aoiDeg`| <= 5, see below); the spectrum inside the high-reflection band (out of band the weight grows like 1 / |r| and the
+not have. Common to all: exact for s light; for p light Level 1 takes the isotropic film tensor
+(Ex and Ez of a standing wave are out of phase), while Levels 2 and 3 take the Kerr index as n2 |E|^2; one carrier spec per operator (Level 1.5: several carrier materials, each with its own index and, optionally, collision time); two polarisations with
+carriers only at near-normal incidence (|`aoiDeg`| <= 5, see below); the spectrum inside the high-reflection band (out of band the weight grows like 1 / |r| and the
 nonlinear change of |r| is not modelled: the operator warns when more than 1e-3 of the energy sits where n2 Leff exceeds 3 times its carrier value; Level 1.5
 drops its change where |r|^2 < 1e-3). Level 1 also needs a positive carrier phase path, the integral of eta^K Re(E^2 / r) over the carrier layers: on a weak
 reflector it can be negative, and then only Level 1.5 runs. How good these assumptions are is measured against Levels 2 and 3 in [Validation levels 2 and 3](#validation-levels-2-and-3): the carrier standing wave and the
@@ -664,9 +660,9 @@ instantaneous stack fail when the stack's group delay is not small against the p
 
 ### Two polarisations (NER with a coating)
 
-A pulse with both components (Ex, Ey) runs through the `coating` operator at near-normal incidence, so the coating's Kerr effect combines with nonlinear
-ellipse rotation (NER), cross-phase modulation and elliptical or circular light. At 0 degrees s and p are the same wave, so one n2 Leff(omega) acts on both
-components through the core's vector Kerr term for an isotropic medium (the films have no cubic anisotropy):
+A pulse with both components (Ex, Ey) runs through the `coating` operator (or a mirror, interface or face with `coating.nonlinear`), so the coating's
+Kerr effect combines with nonlinear ellipse rotation (NER), cross-phase modulation and elliptical or circular light. At 0 degrees s and p are the same
+wave, so one n2 Leff(omega) acts on both components through the core's vector Kerr term for an isotropic medium (the films have no cubic anisotropy):
 
 dA = (i omega / c) (G M + M G) / 2 A / A_eff,  M A_x = (|Ax|^2 + 2/3 |Ay|^2) Ax + 1/3 Ay^2 Ax*  (y: swap x and y),
 
@@ -679,16 +675,26 @@ component with the larger power gets the smaller phase, (2/3)(p+- + 2 p-+). With
 30 fs test; without it the energy is conserved to 1e-14. The reported B follows the core: circular light has 2/3 of the B of linear light at the same power.
 
 * `aoiDeg` = 0: exact within Level 1.
-* 0 < |`aoiDeg`| <= 5: the run goes on with the n2 Leff of `polarization` for both components and warns with the s-p difference of n2 Leff and of r at
-  the carrier, computed from the stack (for the 12-pair quarter-wave test stack at 1030 nm: |r_p - r_s| / |r_s| = 2.2e-7, 8.4e-6, 6.3e-5 at 1, 3, 5 degrees; n2 Leff
-  p / s - 1 = 5e-4, 4.3e-3, 1.2e-2; tested against `coatings.response` and `coatings.n2leff`). The stack is solved and the warning stated once per
-  run for all identical copies of the operator (a 46-bounce mirror warns once).
-* |`aoiDeg`| > 5 with a y component: an error. Use a single polarisation (a polariser before the mirror, or light polarised along x) or reduce the angle.
-  Oblique incidence with two polarisations (an s-p Jones coating with its own n2 Leff for each) is not available. A core mirror, interface or face
-  with a Kerr-only coating runs this case with n2 Leff mixed from the s and p weights by their power shares and a warning (with carriers it is an error there too).
+* Any other angle: the Jones form of the weights (below). Films are amorphous, so their chi(3) is isotropic: the permittivity change for the envelope
+  field E at a depth is d eps_ij ~ (2/3)(E.E*) delta_ij + (1/3) E_i* E_j (Maker and Terhune 1965; Boyd, sec. 4.2), with E = a_s U_s + a_p U_p and U the
+  carrier standing wave of each polarisation (U_p has components along the surface and along the normal, out of phase). Read out to first order by
+  reciprocity, each output component gets three terms: itself (|a_a|^2 a_a), cross-phase (|a_b|^2 a_a) and coherent coupling (a_b^2 a_a*), each with
+  its own n2 Leff(omega). At normal incidence these are in the ratio 1 : 2/3 : 1/3; at oblique incidence they are not, and the coherent coupling
+  carries the retardance phase r_p / r_s of the stack. The segment keeps the Hermitian form, so the energy is conserved without self-steepening and
+  the photon number with it. A stack that transmits or absorbs has a small non-Hermitian part of the coupling, which is dropped as the single-polarisation
+  weight drops its imaginary part: it is reported as `coatingJonesNonHermitian` (the relative size at the carrier), with a warning above 1e-3.
+* p light alone also takes the tensor: at oblique incidence its n2 Leff is lower than that of an index change n2 |E|^2, by
+  (4/3) n^2 |E_x|^2 |E_z|^2 integrated over the depth. On the 25-layer test mirror the index form is 2.1 % high at 30 degrees and 3.1 % at 45 degrees.
+  Earlier builds used the index form; results for oblique p light changed accordingly.
+* Carriers, a time-varying layer index and populations still use the fields of one polarisation: with both components they are accepted up to
+  5 degrees (a warning with the s-p difference of n2 Leff) and are an error above it. A `gammaTable` has no fields: two polarisations above 5 degrees
+  are an error.
+* A core mirror, interface or face takes the same Jones weights (in transmission for a face).
 * Against a core `bulk` plate 12 m or 24 m long (glass) the coating differs by 7e-7 or 1.4e-6 of the field, independent of the stepper tolerance: it is the arithmetic of the plate's
   linear phase of 1e8 to 2e8 rad (a delay of the output of about 1e-18 s), not the Kerr term; with a short plate the two agree to 1e-12.
-* GPU: two polarisations with the spectral weight run on the CPU with a note; one polarisation stays on the device.
+* GPU: two polarisations with the spectral weight, and the Jones segment, run on the CPU with a note; one polarisation stays on the device.
+* Checks: the weights against the [Berreman 4x4 transfer matrix](#anisotropic-reference-solver-berreman-4x4) with the sliced permittivity tensor, in
+  reflection and transmission, at 30 and 45 degrees (7e-6 relative, `CoatingJonesTests`).
 
 Four bounces off the 12-pair quarter-wave mirror of the tests (H: n = 2.1, n2 = 7e-19 m^2/W; L: n = 1.45, n2 = 2.5e-20 m^2/W; substrate 1.45; n2 Leff at the
 carrier 1.548e-25 m^3/W) with a 1 ps pulse at 1030 nm whose ellipse sits at 45 degrees with tan chi = tan 0.25 (ellipticity 0.255):
@@ -984,7 +990,7 @@ models; "Level 2" is the quasi-static transfer matrix and "Level 3" the 1-D FDTD
 | effect | modelled? | where and how |
 |---|---|---|
 | Instantaneous Kerr effect (n2) | yes | Levels 1, 2, 3; the weight of the standing wave, a spectral weight and self-steepening |
-| Two polarisations at normal incidence, s and p light at oblique incidence | yes | Level 1 / 1.5 (vector Kerr and the Raman / NER response of the core); oblique incidence with the Jones form of the weights is not available |
+| Two polarisations at any angle of incidence (Kerr effect) | yes | Level 1 / 1.5: the vector Kerr term at 0 degrees, the Jones weights of the isotropic film tensor otherwise; Levels 2 and 3: one polarisation |
 | K-photon (multiphoton) ionisation, `order` K and `sigmaK` | yes | Levels 1, 1.5, 2, 3 (Level 2 and 3 without depletion) |
 | K-photon loss (the energy the ionisation takes from the field) | yes | all levels |
 | Depletion of the neutrals | yes | Levels 1 and 1.5; not in Levels 2 and 3 |
@@ -1010,7 +1016,7 @@ Not modelled (the table says what happens instead):
 | Heating and thermal effects (absorbed power, heat diffusion, dn/dT, thermal lens, damage) | not modelled; the calculators rank layers by a band-gap law for the damage threshold only |
 | Electrons and holes with separate densities, hot-electron temperature, carrier diffusion | not modelled; one density per layer, no transport |
 | Externally applied fields (a voltage over a layer: the Pockels, Kerr and carrier-injection effects) | as an index change you give per layer (see below): static in every level, time-dependent at Levels 1 to 3 |
-| Oblique-incidence Jones form of the nonlinear weights, Levels 2 and 3 at oblique incidence | normal incidence only |
+| Carriers, time-varying layers and populations with s and p light above 5 degrees; two polarisations in Levels 2 and 3 | an error (carriers, layers, populations); Levels 2 and 3 take one polarisation |
 | Level 3 with dispersive layers, with depletion, avalanche or recombination | nondispersive layers at the carrier index; no depletion |
 
 ### Adding your own index change (a voltage over a layer)

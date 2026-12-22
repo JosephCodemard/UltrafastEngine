@@ -2,6 +2,11 @@
 
 ## 1.0.0 (2026-12-04)
 
+**Coatings: s and p light together at oblique incidence (Jones Kerr weights)**
+- Added: the Kerr effect of a coating with both polarisations at any angle (operator, mirror, interface, face): the Jones weights of the isotropic film tensor, with `coatingJonesNonHermitian`. The power-share mixture and the near-normal warning for Kerr-only coatings are gone.
+- Fixed (correction): p light at oblique incidence used the weight of an index change n2 |E|^2; the isotropic film tensor gives less, by (4/3) n^2 |E_x|^2 |E_z|^2 over the depth (25-layer test mirror: the old value was 2.1 % high at 30 deg, 3.1 % at 45 deg). Oblique p results with a nonlinear coating change.
+- Tests: `CoatingJonesTests` (9).
+
 **Coatings: Berreman 4x4 reference solver**
 - Added: `Berreman4x4.Solve` (coatings plugin), the transfer matrix of anisotropic sublayers, as the reference for two polarisations at oblique incidence.
 - Tests: `BerremanTests` (4).

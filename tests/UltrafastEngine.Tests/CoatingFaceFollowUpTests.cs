@@ -293,21 +293,22 @@ namespace UltrafastEngine.Tests
         private static RunSpec MirrorRun(double peakW, double angleDeg = 0) =>
             Spec(O("shape", "gaussian", "centerWavelengthM", Lam, "durationFwhmS", 100e-15, "peakPowerW", peakW, "polarization", O("angleDeg", angleDeg)), O("grid", O("auto", false, "n", 4096, "windowS", 8e-12), "physics", O("raman", false), "stepper", O("tolerance", 1e-11)));
 
-        [Test(Category = "coatings", Reference = "a pulse polarised at 30 deg to the s axis (s share cos^2 30 = 0.75) on a nonlinear quarter-wave mirror at 30 deg (Kerr only): B = k0 (0.75 n2Leff_s + 0.25 n2Leff_p) P / A with n2 Leff of s and p solved here (CoatingNonlinearity.Weights), and a warning that names the approximation and the fix; with carriers the same pulse is an error that says how to make the light s or p; a pure s pulse at 30 deg keeps the s weight", Tolerance = "1e-6 (the s share of the sampled pulse)")]
-        public void MixedPolarisation_AboveFiveDegrees_KerrOnlyMixesBySharePower_CarriersRefused()
+        [Test(Category = "coatings", Reference = "a pulse polarised at 30 deg to the s axis on a nonlinear quarter-wave mirror at 30 deg (Kerr only) takes the Jones weights: B = k0 P / A times c^4 G_ss + s^4 G_pp + c^2 s^2 (both cross-phase and coherent weights), c = cos 30, s = sin 30, the real parts of CoatingNonlinearity.JonesWeights at the carrier, and no warning; with carriers the same pulse is an error that says how to make the light s or p; a pure s pulse at 30 deg keeps the s weight", Tolerance = "1e-6 (the s share of the sampled pulse)")]
+        public void MixedPolarisation_AboveFiveDegrees_KerrOnlyTakesTheJonesWeights_CarriersRefused()
         {
             double th = 30 * Math.PI / 180;
             var n2 = Enumerable.Range(0, 25).Select(i => i % 2 == 0 ? 7e-19 : 2.5e-20).ToArray();
             double Gs = CoatingNonlinearity.Weights(K(1.0), K(1.45), QwFilm(), n2, th, false, W0, new[] { W0 }).N2LeffAtCarrier;
-            double Gp = CoatingNonlinearity.Weights(K(1.0), K(1.45), QwFilm(), n2, th, true, W0, new[] { W0 }).N2LeffAtCarrier;
             double p0 = 0.2 * Area / (W0 / C * Gs);
             var r = Go(MirrorSys(Hr(), 30), MirrorRun(p0, 30));
             double pk = PulseMetrics.TemporalPower(r.Input).Max();
-            double expected = r.Input.Grid.ReportOmega / C * (0.75 * Gs + 0.25 * Gp) * pk / Area;
-            Console.WriteLine("    n2 Leff s " + Gs.ToString("G6") + ", p " + Gp.ToString("G6") + "; B " + r.Records[0].BIntegralRad.ToString("G8") + ", expected " + expected.ToString("G8"));
-            Assert.Greater(Math.Abs(Gp / Gs - 1), 1e-2, "s and p differ at 30 deg");
-            Assert.Close(expected, r.Records[0].BIntegralRad, 1e-6, 0, "B with the power-share mixture");
-            Assert.True(r.Warnings.Any(w => w.Contains("both s and p components") && w.Contains("power shares") && w.Contains("make the light s or p")), "a warning: " + string.Join(" | ", r.Warnings));
+            var j = CoatingNonlinearity.JonesWeights(K(1.0), K(1.45), QwFilm(), new CoatingLaws { N2 = n2 }, th, r.Input.Grid.ReportOmega, new[] { r.Input.Grid.ReportOmega });
+            var g = j.Terms.Select(t => t.Carrier.Real).ToArray();
+            double cc = 0.75, ss = 0.25;
+            double expected = r.Input.Grid.ReportOmega / C * (cc * cc * g[0] + ss * ss * g[1] + cc * ss * (g[2] + g[3] + g[4] + g[5])) * pk / Area;
+            Console.WriteLine("    B " + r.Records[0].BIntegralRad.ToString("G8") + ", expected " + expected.ToString("G8"));
+            Assert.Close(expected, r.Records[0].BIntegralRad, 1e-6, 0, "B of the Jones weights");
+            Assert.True(!r.Warnings.Any(w => w.Contains("both s and p components")), "no warning: " + string.Join(" | ", r.Warnings));
             var pure = Go(MirrorSys(Hr(), 30), MirrorRun(p0, 0));
             Assert.Close(pure.Input.Grid.ReportOmega / C * Gs * PulseMetrics.TemporalPower(pure.Input).Max() / Area, pure.Records[0].BIntegralRad, 1e-6, 0, "a pure s pulse keeps the s weight");
             var car = O("material", "H", "order", 3, "sigmaK", 3e-40, "neutralDensityM3", 2e28, "effectiveMass", 0.5, "collisionTimeS", 1e-15, "model", "level1");
@@ -400,25 +401,6 @@ namespace UltrafastEngine.Tests
             Assert.True(m1 != null && m1.Contains("element 'w'") && m1.Contains("faces.back") && m1.Contains("layer index 7") && m1.Contains("0 to 1"), "index 7: " + m1);
             var m2 = Msg(O("n2M2PerW", 1e-19, "areaM2", Area, "carriers", O("material", -1.0, "order", 3, "sigmaK", 3e-40, "neutralDensityM3", 2e28, "effectiveMass", 0.5, "model", "level1")));
             Assert.True(m2 != null && m2.Contains("element 'w'") && m2.Contains("layer index -1") && m2.Contains("0 to 1"), "index -1: " + m2);
-        }
-
-        [Test(Category = "coatings", Reference = "the size of the power-share approximation: a pulse at 30 deg to s (s share 0.75) on the nonlinear quarter-wave mirror at 30 and at 45 deg (Kerr only): the mixed run's B against an s-only and a p-only run at the same peak power; the warning states the larger relative difference max(|B_mix - B_s|, |B_mix - B_p|) / B_mix as the possible error of each component, and that is the measured one (30 deg: 0.0286, 45 deg: 0.0598, docs/design/limitations.md)", Tolerance = "1e-3 relative (G3 in the message)")]
-        public void MixedPolarisation_StatedErrorIsTheMeasuredSpread()
-        {
-            foreach (var aoi in new[] { 30.0, 45.0 })
-            {
-                double p0 = 2e9;
-                var mixed = Go(MirrorSys(Hr(), aoi), MirrorRun(p0, 30));
-                var sOnly = Go(MirrorSys(Hr(), aoi), MirrorRun(p0, 0));
-                var pOnly = Go(MirrorSys(Hr(), aoi), MirrorRun(p0, 90));
-                double bm = mixed.Records[0].BIntegralRad, bs = sOnly.Records[0].BIntegralRad, bp = pOnly.Records[0].BIntegralRad;
-                double measured = Math.Max(Math.Abs(bm - bs), Math.Abs(bm - bp)) / bm;
-                var w = mixed.Warnings.First(x => x.Contains("both s and p components"));
-                int at = w.IndexOf("may be off by up to ", StringComparison.Ordinal) + "may be off by up to ".Length;
-                double stated = double.Parse(w.Substring(at).Split(' ')[0], CultureInfo.InvariantCulture);
-                Console.WriteLine("    " + aoi + " deg: B mixed " + bm.ToString("G6") + ", s-only " + bs.ToString("G6") + ", p-only " + bp.ToString("G6") + "; measured " + measured.ToString("G4") + ", stated " + stated);
-                Assert.Close(measured, stated, 1e-3, 0, aoi + " deg: the stated error is the measured spread");
-            }
         }
     }
 }

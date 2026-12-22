@@ -1004,11 +1004,36 @@ namespace UltrafastEngine.Physics
     /// amplitude), d phi = Im(d r / r). For |r| = 1 and s light w = n |E|^2 / (n0 cos theta0). The Kerr index of layer l is dn = n2_l I eta(z), with
     /// eta = (n / n0) |E(z, omega_c)|^2 the local intensity over the incident intensity at the carrier, so the coating acts as a thin path with
     /// n2 Leff(omega) = sum_l n2_l int eta(z, omega_c) w(z, omega) dz. A layer of thickness L matched to the incident medium in front of a perfect conductor
-    /// gives n2 Leff = 6 n2 L: two passes of SPM, each with twice the cross-phase of the counter-propagating wave. The isotropic Kerr index is taken as
-    /// n2 |E|^2 also for p light, whose Ex and Ez are out of phase in a standing wave (exact for s light).
+    /// gives n2 Leff = 6 n2 L: two passes of SPM, each with twice the cross-phase of the counter-propagating wave. For p light, whose Ex and Ez are out of
+    /// phase in a standing wave, the weight is that of the isotropic film tensor d eps_ij ~ (2/3)(E.E*) d_ij + (1/3) E_i* E_j
+    /// (<see cref="CoatingTensorExpansion.Kerr"/>), not of an index n2 |E|^2: the two differ by -(4/3) int n^2 |Ex|^2 |Ez|^2 (CoatingJonesTests).
     /// </summary>
-    public static class CoatingNonlinearity
+    public static partial class CoatingNonlinearity
     {
+        /// <summary>Re of factor x int over the layer of the p-light Kerr integrand (2/3)|U|^2 (E_rev . E) + (1/3)(U . E)(E_rev . U*), U = s0 (B, xi C / N^2)
+        /// the drive field of <paramref name="drive"/> (the carrier), E the field of <paramref name="f"/> and E_rev = (E_x, -E_z) in reflection
+        /// (<paramref name="reverse"/> null; E then carries s0 too) or the reversed stack's field (transmission; E without s0).</summary>
+        private static double PSelf(LayerField f, LayerField drive, LayerField reverse, double s0, double xi, Complex factor)
+        {
+            var fine = Math.Abs(drive.Beta.Real) > Math.Abs(f.Beta.Real) ? drive : f;
+            double d = f.ThicknessM, se = reverse == null ? s0 : 1.0;
+            return fine.Integrate(y =>
+            {
+                var (bc, cc) = drive.At(y);
+                Complex ux = s0 * bc, uz = s0 * xi / (drive.Nc * drive.Nc) * cc;
+                var (b, c) = f.At(y);
+                Complex ex = se * b, ez = se * xi / (f.Nc * f.Nc) * c, rx = ex, rz = -ez;
+                if (reverse != null)
+                {
+                    var (br, cr) = reverse.At(d - y);
+                    rx = br; rz = xi / (reverse.Nc * reverse.Nc) * cr;
+                }
+                double u2 = ux.Real * ux.Real + ux.Imaginary * ux.Imaginary + uz.Real * uz.Real + uz.Imaginary * uz.Imaginary;
+                var v = 2.0 / 3.0 * u2 * (rx * ex + rz * ez) + 1.0 / 3.0 * (ux * ex + uz * ez) * (rx * Complex.Conjugate(ux) + rz * Complex.Conjugate(uz));
+                return (factor * v).Real;
+            });
+        }
+
         private static (Complex cB, Complex cC) Square(LayerField f, PolSolution s, double s0) =>
             (s0 * s0, s.IsP ? -s0 * s0 * s.Xi * s.Xi / (f.Nc * f.Nc * f.Nc * f.Nc) : Complex.Zero);
 
@@ -1037,7 +1062,9 @@ namespace UltrafastEngine.Physics
                 var (cB, cC) = Square(f, sc, s0);
                 res.LayerPeakEnhancement[l] = etaScale * f.PeakIntensity();
                 res.LayerPathM[l] = (wScale * f.SquareProductIntegral(null, cB, cC) / sc.R).Real;
-                res.LayerN2Leff[l] = n2[l] == 0 ? 0 : n2[l] * etaScale * (wScale * f.SquareProductIntegral(f, cB, cC) / sc.R).Real;
+                res.LayerN2Leff[l] = n2[l] == 0 ? 0
+                    : p && sc.Xi != 0 ? n2[l] * (f.N / n0c) * PSelf(f, f, null, s0, sc.Xi, wScale / sc.R)
+                    : n2[l] * etaScale * (wScale * f.SquareProductIntegral(f, cB, cC) / sc.R).Real;
                 res.N2LeffAtCarrier += res.LayerN2Leff[l];
                 if (carrierLayer != null && carrierLayer[l])
                 {
@@ -1067,7 +1094,8 @@ namespace UltrafastEngine.Physics
                         var f = s.Layers[l]; var fc = sc.Layers[l];
                         var (cB, cC) = Square(f, s, s0);
                         // eta from the carrier field and n at the carrier; w from n, n0 and r at omega
-                        v += n2[l] * (fc.N / n0c * s0 * s0) * (f.Nc / (n0 * cos0) * f.SquareProductIntegral(fc, cB, cC) / s.R).Real;
+                        v += p && s.Xi != 0 ? n2[l] * (fc.N / n0c) * PSelf(f, fc, null, s0, s.Xi, f.Nc / (n0 * cos0) / s.R)
+                            : n2[l] * (fc.N / n0c * s0 * s0) * (f.Nc / (n0 * cos0) * f.SquareProductIntegral(fc, cB, cC) / s.R).Real;
                     }
                 }
                 catch (ArithmeticException) { v = double.NaN; }
@@ -1124,7 +1152,9 @@ namespace UltrafastEngine.Physics
                 var (cB, cC) = Dot(f, sc);
                 res.LayerPeakEnhancement[l] = etaScale * f.PeakIntensity();
                 res.LayerPathM[l] = (nc * f.CrossProductIntegral(fr, null, cB, cC) * kc).Real;
-                res.LayerN2Leff[l] = n2[l] == 0 ? 0 : n2[l] * etaScale * (nc * f.CrossProductIntegral(fr, f, cB, cC) * kc).Real;
+                res.LayerN2Leff[l] = n2[l] == 0 ? 0
+                    : p && sc.Xi != 0 ? n2[l] * (f.N / n0c) * PSelf(f, f, fr, s0, sc.Xi, nc * kc)
+                    : n2[l] * etaScale * (nc * f.CrossProductIntegral(fr, f, cB, cC) * kc).Real;
                 res.N2LeffAtCarrier += res.LayerN2Leff[l];
                 if (carrierLayer != null && carrierLayer[l])
                 {
@@ -1162,7 +1192,8 @@ namespace UltrafastEngine.Physics
                         var f = s.Layers[l]; var fr = r.Layers[nl - 1 - l]; var fc = sc.Layers[l];
                         var (cB, cC) = Dot(f, s);
                         // eta from the carrier field and n at the carrier; w_T from n, the substrate and t at omega
-                        v += n2[l] * (fc.N / n0c * s0 * s0) * (f.Nc * f.CrossProductIntegral(fr, fc, cB, cC) * k).Real;
+                        v += p && s.Xi != 0 ? n2[l] * (fc.N / n0c) * PSelf(f, fc, fr, s0, s.Xi, f.Nc * k)
+                            : n2[l] * (fc.N / n0c * s0 * s0) * (f.Nc * f.CrossProductIntegral(fr, fc, cB, cC) * k).Real;
                     }
                 }
                 catch (ArithmeticException) { v = double.NaN; }

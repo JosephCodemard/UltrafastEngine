@@ -7,7 +7,7 @@
 //                        once-per-run warning owner, notes, warnings, values (AddValue: max or sum), the B-integral (AddB), the material lookup.
 //   ThinLayerSegment     static: PeakB(p, n2L, area) = k0 n2L P_peak / A; Medium(n2, selfSteepening); Run(p, medium, area, lengthM, ctx, id, host, what, sw)
 //                        (a dispersionless EnvelopeProblem through Steppers.Propagate: the run's stepper and compute back-end, CPU or GPU; cpuOnly:
-//                        the managed CPU stepper, for the points of a PointwiseScreen);
+//                        the managed CPU stepper, for the points of a PointwiseScreen); RunProblem (a two-component problem, the Jones coating);
 //                        Plasma(spec, omega0, where) (the K-photon carrier model of a freeCarriers spec: core PlasmaResponse with one MPI channel);
 //                        RunFreeCarriers(p, ctx, spec, area, areaSource, kerrN2L, kerrSelfSteepening, host) (carriers, with an optional Kerr term in
 //                        the same segment); the long-window warning (SkipLongWindowWarning: thread-static test switch).
@@ -105,6 +105,21 @@ namespace UltrafastEngine.Physics
             if (!scalar) Array.Copy(outS, n, ay, 0, n);
             string where = stats.Notes.Count > 0 ? string.Join("; ", stats.Notes) : "CPU";
             host.Notes.Add(string.Format(CultureInfo.InvariantCulture, "{0}: thin core segment, {1} step(s), {2}, {3:G3} s", host.Label(what), stats.Accepted, where, sw.Elapsed.TotalSeconds));
+            host.AddValue(host.TimingKey, sw.Elapsed.TotalSeconds, sum: true);
+            return p.WithSpectrum(ax, ay);
+        }
+
+        /// <summary>Propagate a two-component problem (state [Ax | Ay]) through a thin segment on the managed CPU stepper.</summary>
+        public static PulseField RunProblem(PulseField p, IPropagationProblem prob, ActiveContext ctx, ICoatingSegmentHost host, string what, Stopwatch sw)
+        {
+            int n = p.Grid.N;
+            var state = new Complex[prob.Length];
+            Array.Copy(p.Ax, 0, state, 0, n); Array.Copy(p.Ay, 0, state, n, n);
+            var stats = new StepStatistics();
+            var outS = Steppers.PropagateCpu(prob, state, ctx?.Run?.Run?.Stepper ?? new StepperSettings(), stats);
+            var ax = new Complex[n]; var ay = new Complex[n];
+            Array.Copy(outS, 0, ax, 0, n); Array.Copy(outS, n, ay, 0, n);
+            host.Notes.Add(string.Format(CultureInfo.InvariantCulture, "{0}: thin core segment, {1} step(s), Jones coating: CPU, {2:G3} s", host.Label(what), stats.Accepted, sw.Elapsed.TotalSeconds));
             host.AddValue(host.TimingKey, sw.Elapsed.TotalSeconds, sum: true);
             return p.WithSpectrum(ax, ay);
         }

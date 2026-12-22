@@ -128,7 +128,7 @@ namespace UltrafastEngine.Plugins.Fitting
         public static long SolveCount { get => CoatingNonlinearSegment.SolveCount; set => CoatingNonlinearSegment.SolveCount = value; }
         /// <summary>Number of depth-field solutions (cache misses), for the tests.</summary>
         public static long DepthSolveCount { get => CoatingNonlinearSegment.DepthSolveCount; set => CoatingNonlinearSegment.DepthSolveCount = value; }
-        /// <summary>Number of s-p solves of the two-polarisation check (cache misses); tests: 20 identical copies solve once.</summary>
+        /// <summary>Number of Jones-weight solutions of two-polarisation operators (cache misses); tests: 20 identical copies solve once.</summary>
         public static long AoiSolveCount { get => CoatingNonlinearSegment.AoiSolveCount; set => CoatingNonlinearSegment.AoiSolveCount = value; }
 
         private CoatingSolution FromTables(FrequencyGrid g)

@@ -19,7 +19,8 @@
 //     PointwiseScreen RunPointwise(p, sol, host, ctx, sign, kerrOnly)  (S3.2: on an exact carried profile with the area from it, Run runs the same
 //                            1-D path at every transverse grid point, Physics/PointwiseScreen.cs; the profile stays exact. With an explicit area the
 //                            1-D path runs on the whole beam and the profile is marked not exact)
-//     static SolveCount, DepthSolveCount, AoiSolveCount (cache misses, for the tests); static Band(spectralIntensity)
+//     static SolveCount, DepthSolveCount, AoiSolveCount (Jones solutions; cache misses, for the tests); static Band(spectralIntensity)
+//                            Both components at oblique incidence: the Kerr part runs the Jones weights (Physics/CoatingJonesKerr.cs).
 //     static double N2LeffAtCarrier(stack, n2, thetaRad, p, omegaC)  (the grid planner's B estimate)
 //
 // Physics: dA = F^-1[ i (omega / c) n2 Leff(omega) F[ |A|^2 A ] ] / A_eff over one reflection, n2 Leff(omega) = sum_l n2_l int eta(z, omega_c) w(z, omega) dz
@@ -140,8 +141,11 @@ namespace UltrafastEngine.Physics
         public const double ChangeWarnSize = 0.05;
         /// <summary>Internal-field share in the window's end strips (<see cref="CoatingCarrierResponse.EdgeShare"/>) above which the window-wrap warning is given.</summary>
         public const double WrapWarnFraction = 1e-4;
-        /// <summary>Largest angle of incidence (deg) at which a pulse with both components is accepted: s and p are degenerate at 0 deg and close to it.</summary>
+        /// <summary>Largest angle of incidence (deg) at which a pulse with both components is accepted with carriers, a time-varying layer index,
+        /// populations or a gammaTable (they use the fields of one polarisation); the Kerr effect of a stack takes any angle (Jones weights).</summary>
         public const double MaxTwoPolarisationAoiDeg = 5;
+        /// <summary>Non-Hermitian part of the Jones weights above which the run warns.</summary>
+        public const double NonHermitianWarnSize = 1e-3;
         /// <summary>Share of the pulse energy beyond a face's critical angle above which the segment warns.</summary>
         public const double CriticalWarnFraction = 1e-9;
 
@@ -151,7 +155,7 @@ namespace UltrafastEngine.Physics
         public static long SolveCount { get => System.Threading.Interlocked.Read(ref _solveCount); set => System.Threading.Interlocked.Exchange(ref _solveCount, value); }
         /// <summary>Number of depth-field solutions (cache misses).</summary>
         public static long DepthSolveCount { get => System.Threading.Interlocked.Read(ref _depthSolveCount); set => System.Threading.Interlocked.Exchange(ref _depthSolveCount, value); }
-        /// <summary>Number of s-p solves of the two-polarisation check (cache misses).</summary>
+        /// <summary>Number of Jones-weight solutions (cache misses).</summary>
         public static long AoiSolveCount { get => System.Threading.Interlocked.Read(ref _aoiSolveCount); set => System.Threading.Interlocked.Exchange(ref _aoiSolveCount, value); }
 
         // ------------------------------------------------------------------ the stack
@@ -290,27 +294,6 @@ namespace UltrafastEngine.Physics
             return sol;
         }
 
-        /// <summary>The s and p solutions mixed by the power shares of the pulse's s and p components: n2 Leff(omega) = f_s n2 Leff_s + (1 - f_s) n2 Leff_p
-        /// (and likewise the reflectance or transmittance at the carrier), for a Kerr-only coating met by both components at oblique incidence. Exact for one
-        /// polarisation (f_s = 0 or 1); for a mixture it gives each component the power-weighted Kerr phase instead of its own.</summary>
-        public static CoatingSolution Mixed(CoatingSolution s, CoatingSolution p, double sShare)
-        {
-            double fs = sShare, fp = 1 - sShare;
-            bool[] beyond = null;
-            if (s.BeyondCritical != null || p.BeyondCritical != null)
-            {
-                int n = s.N2Leff.Length; beyond = new bool[n];
-                for (int i = 0; i < n; i++) beyond[i] = (s.BeyondCritical?[i] ?? false) || (p.BeyondCritical?[i] ?? false);
-            }
-            return new CoatingSolution
-            {
-                N2Leff = s.N2Leff.Select((v, i) => fs * v + fp * p.N2Leff[i]).ToArray(), N2LeffCarrier = fs * s.N2LeffCarrier + fp * p.N2LeffCarrier,
-                PeakEnhancement = Math.Max(s.PeakEnhancement, p.PeakEnhancement), Reflectance = fs * s.Reflectance + fp * p.Reflectance, Transmittance = fs * s.Transmittance + fp * p.Transmittance,
-                GroupDelayCarrierS = s.GroupDelayCarrierS, GroupDelay = s.GroupDelay, Invalid = Math.Max(s.Invalid, p.Invalid), BeyondCritical = beyond,
-                Source = s.Source + string.Format(CultureInfo.InvariantCulture, "; s and p weights mixed by power share (s {0:G4}, p {1:G4})", fs, fp)
-            };
-        }
-
         /// <summary>K of <c>carriers.order</c>: a whole number >= 1.</summary>
         public static int CarrierOrder(JsonObject c, string where)
         {
@@ -343,11 +326,9 @@ namespace UltrafastEngine.Physics
         /// <paramref name="kerrOnly"/>). <paramref name="absorbedJ"/>: the Level 1.5 absorbed energy (J . E), NaN otherwise (then the whole energy change
         /// is absorption).
         /// </summary>
-        /// <paramref name="solution"/>: the solution to run with instead of this configuration's own (the s and p weights mixed by power share, for a pulse
-        /// with both components at oblique incidence: <see cref="Mixed"/>); the two-polarisation check is then skipped (the caller made that choice).
         /// <paramref name="booking"/> (or null): filled with what the time-varying layer index did (<see cref="RunTimeVarying"/>), which runs after the
         /// Kerr and carrier parts (all three are first-order terms of the same reflection, so their order does not matter at first order).
-        public PulseField Run(PulseField p, ICoatingSegmentHost host, ActiveContext ctx, double sign, bool kerrOnly, out double absorbedJ, int index = 0, CoatingSolution solution = null,
+        public PulseField Run(PulseField p, ICoatingSegmentHost host, ActiveContext ctx, double sign, bool kerrOnly, out double absorbedJ, int index = 0,
             LayerModulationBooking booking = null)
         {
             absorbedJ = double.NaN;
@@ -357,7 +338,7 @@ namespace UltrafastEngine.Physics
                 string note = Engine.CallbackUse.NotePrefix + ": " + host.Label("coating") + ": a layer rule calls user code, so the coating's solution and depth fields are solved again at every reflection";
                 if (!host.Notes.Contains(note)) host.Notes.Add(note);
             }
-            var q = TimeOnly ? p : RunCore(p, host, ctx, sign, kerrOnly, out absorbedJ, index, solution);
+            var q = TimeOnly ? p : RunCore(p, host, ctx, sign, kerrOnly, out absorbedJ, index);
             q = RunTimeVarying(q, host, ctx, sign, booking);
             return RunPopulations(q, host, ctx, sign, booking);
         }
@@ -539,20 +520,31 @@ namespace UltrafastEngine.Physics
             return r;
         }
 
-        private PulseField RunCore(PulseField p, ICoatingSegmentHost host, ActiveContext ctx, double sign, bool kerrOnly, out double absorbedJ, int index, CoatingSolution solution)
+        private PulseField RunCore(PulseField p, ICoatingSegmentHost host, ActiveContext ctx, double sign, bool kerrOnly, out double absorbedJ, int index)
         {
             absorbedJ = double.NaN;
             bool two = p.Ay.Any(z => z != Complex.Zero);
-            if (two && solution == null) CheckTwoPolarisations(p, host, sign > 0);
+            if (two) CheckTwoPolarisations(p, host, sign > 0);
             var ar = Area(p);
             double area = ar.Item1; string src = ar.Item2;
-            var sol = solution ?? Solve(p, host);
+            var sol = Solve(p, host);
             var sw = Stopwatch.StartNew();
             var q = p;
             double b = 0;
             // an exact carried profile with the area taken from it: a pointwise thin screen (the Kerr lens, the radial B and carrier density; S3.2)
             bool screen = PointwiseScreen.AreaFromProfile(p, src);
-            if (sol.N2LeffCarrier != 0)
+            // both components at oblique incidence: the Jones form of the weights (x = "polarization"); at exactly 0 deg one n2 Leff serves both
+            var jones = two && AoiDeg != 0 && HasStack && sol.N2Leff.Any(x => x != 0) ? Jones(p, host) : null;
+            if (jones != null)
+            {
+                var prob = JonesProblem(p.Grid, jones, area, sign);
+                var state = new Complex[prob.Length];
+                Array.Copy(p.Ax, 0, state, 0, p.Grid.N); Array.Copy(p.Ay, 0, state, p.Grid.N, p.Grid.N);
+                b = sign > 0 ? prob.PeakB(state) : 0;
+                if (!screen) q = ThinLayerSegment.RunProblem(q, prob, ctx, host, "coating Kerr", sw);
+                if (sign > 0) ReportJones(jones, host);
+            }
+            else if (sol.N2LeffCarrier != 0)
             {
                 b = two ? PeakBVector(p, sol.N2LeffCarrier, area) : ThinLayerSegment.PeakB(p, sol.N2LeffCarrier, area);
                 if (!screen) q = ThinLayerSegment.Run(q, KerrMedium(sol, p.Grid, sign, SelfSteepening), area, ThinLayerSegment.KerrOnlyLengthM, ctx, host.ElementId, host, "coating Kerr", sw, index);
@@ -622,7 +614,16 @@ namespace UltrafastEngine.Physics
             var s = PointwiseScreen.Expand(p, ctx);
             if (s == null) return null;
             var g = p.Grid;
-            if (sol.N2LeffCarrier != 0)
+            if (AoiDeg != 0 && HasStack && sol.N2Leff.Any(x => x != 0) && p.Ay.Any(z => z != Complex.Zero))
+            {
+                var jones = Jones(p, host);
+                s.Map(host, (int m, PulseField pt, PointHost h, ActiveContext c, out double a) =>
+                {
+                    a = double.NaN;
+                    return ThinLayerSegment.RunProblem(pt, JonesProblem(g, jones, 1.0, sign), c, h, "coating Kerr", Stopwatch.StartNew());
+                });
+            }
+            else if (sol.N2LeffCarrier != 0)
                 s.Map(host, (int m, PulseField pt, PointHost h, ActiveContext c, out double a) =>
                 {
                     a = double.NaN;
@@ -928,18 +929,26 @@ namespace UltrafastEngine.Physics
             return p.Grid.ReportOmega / PhysicalConstants.SpeedOfLightMPerS * n2L * peak / areaM2;
         }
 
-        /// <summary>A pulse with x and y components: accepted at |aoiDeg| &lt;= 5, where one n2 Leff(omega) acts on both components through the core
-        /// vector Kerr term; above 5 deg an error. Between 0 and 5 deg a warning states the s-p difference of n2 Leff and of r at the carrier.</summary>
+        /// <summary>A pulse with x and y components at oblique incidence. The Kerr effect of a stack takes the Jones weights at any angle. What still has one
+        /// set of fields (carriers, a time-varying layer index, populations) and a gammaTable are accepted up to 5 deg (a warning with the s-p difference
+        /// at the carrier) and are an error above it.</summary>
         private void CheckTwoPolarisations(PulseField p, ICoatingSegmentHost host, bool forward)
         {
             double aoi = AoiDeg;
+            bool oneField = Carriers != null || HasPopulations || TimeVaryingLayers != null;
+            if (aoi == 0 || (HasStack && !oneField)) return;
             string where = host.Where("coating");
             if (Math.Abs(aoi) > MaxTwoPolarisationAoiDeg)
+            {
+                if (!HasStack)
+                    throw new Models.ModelException(string.Format(CultureInfo.InvariantCulture,
+                        "{0}: two polarisations at aoiDeg = {1:G4}: a gammaTable has no s and p fields for the Jones weights; give a stack, or make the light s or p", where, aoi));
                 throw new Models.ModelException(string.Format(CultureInfo.InvariantCulture,
-                    "{0}: the pulse has both polarisation components (x and y) and aoiDeg = {1:G4}; the Level 1 coating takes two polarisations only at near-normal incidence (|aoiDeg| <= {2:G2}), where s and p see the same n2 Leff and r. "
-                    + "Use a single polarisation ({3}) or reduce the angle to {2:G2} deg or less. Oblique incidence with two polarisations (an s-p Jones coating) is planned.",
+                    "{0}: the pulse has both polarisation components (x and y) and aoiDeg = {1:G4}; carriers, a time-varying layer index and populations take two polarisations only at near-normal incidence (|aoiDeg| <= {2:G2}), "
+                    + "because they use the fields of one polarisation. Use a single polarisation ({3}), reduce the angle to {2:G2} deg or less, or leave them out (the Kerr effect alone takes s and p at any angle).",
                     where, aoi, MaxTwoPolarisationAoiDeg, SinglePolarisationAdvice));
-            if (aoi == 0 || !forward || !HasStack) return;
+            }
+            if (!forward || !HasStack) return;
             // the s and p numbers are solved once per compile and grid (a 46-bounce mirror has 46 copies) and warned about once
             string key = CacheKey(p.Grid);
             Dictionary<string, AoiNumbers> d = host.CacheOwner != null ? PerCompileAoi.GetOrCreateValue(host.CacheOwner) : null;
@@ -950,25 +959,60 @@ namespace UltrafastEngine.Physics
                 a = SolveAoi(p.Grid.ReportOmega);
                 if (d != null) lock (d) { if (d.TryGetValue(key, out var raced)) { if (raced.Warned) return; a = raced; } a.Warned = true; d[key] = a; }
             }
-            string msg = string.Format(CultureInfo.InvariantCulture,
-                "{0}: two polarisations at aoiDeg = {1:G4}: both components use the n2 Leff of \"{2}\" (the s-p difference at the carrier is {3:G3} relative: n2 Leff s = {4:G4}, p = {5:G4} m^3/W) and r is diag(r_x, r_y) with x = {2}; |r_p - r_s| / |r_s| = {6:G3} at the carrier. "
-                + "The approximation is good when these numbers are small; use aoiDeg = 0 or a single polarisation for an exact model. (Stated once for all identical copies of this operator in the run.)",
-                where, aoi, IsP ? "p" : "s", a.Gp != 0 && a.Gs != 0 ? (a.Gp - a.Gs) / a.Gs : 0, a.Gs, a.Gp, a.Dr);
-            host.Warnings.Add(Transmission ? msg.Replace("r is diag(r_x, r_y)", "t is diag(t_x, t_y)").Replace("|r_p - r_s| / |r_s|", "|t_p - t_s| / |t_s|") : msg);
+            host.Warnings.Add(string.Format(CultureInfo.InvariantCulture,
+                "{0}: two polarisations at aoiDeg = {1:G4}: the Kerr effect takes s and p separately, but the carriers, time-varying layers and populations of both components use the fields of \"{2}\" (the s-p difference of n2 Leff at the carrier is {3:G3} relative: s = {4:G4}, p = {5:G4} m^3/W). "
+                + "The approximation is good when this number is small; use aoiDeg = 0 or a single polarisation for an exact model. (Stated once for all identical copies of this operator in the run.)",
+                where, aoi, IsP ? "p" : "s", a.Gp != 0 && a.Gs != 0 ? (a.Gp - a.Gs) / a.Gs : 0, a.Gs, a.Gp));
         }
 
-        private sealed class AoiNumbers { public double Gs, Gp, Dr; public bool Warned; }
+        private sealed class AoiNumbers { public double Gs, Gp; public bool Warned; }
         private static readonly ConditionalWeakTable<object, Dictionary<string, AoiNumbers>> PerCompileAoi = new ConditionalWeakTable<object, Dictionary<string, AoiNumbers>>();
 
         private AoiNumbers SolveAoi(double wc)
         {
-            System.Threading.Interlocked.Increment(ref _aoiSolveCount);
             var s = Stack(); var n2 = LayerN2(s, N2, out _);
-            double gs = N2LeffAtCarrier(s, n2, ThetaRad, false, wc, Transmission);
-            double gp = N2LeffAtCarrier(s, n2, ThetaRad, true, wc, Transmission);
-            var r = ThinFilm.Evaluate(wc, ThetaRad, ThinFilm.ComplexIndex(s.Incident, wc), ThinFilm.ComplexIndex(s.Substrate, wc), s.Layers);
-            Complex xs = Transmission ? r.Ts : r.Rs, xp = Transmission ? r.Tp : r.Rp;
-            return new AoiNumbers { Gs = gs, Gp = gp, Dr = xs.Magnitude > 0 ? (xp - xs).Magnitude / xs.Magnitude : 0 };
+            return new AoiNumbers
+            {
+                Gs = N2LeffAtCarrier(s, n2, ThetaRad, false, wc, Transmission), Gp = N2LeffAtCarrier(s, n2, ThetaRad, true, wc, Transmission)
+            };
+        }
+
+        // ------------------------------------------------------------------ the Jones weights (Physics/CoatingJonesKerr.cs)
+
+        private static readonly ConditionalWeakTable<object, Dictionary<string, JonesWeights>> PerCompileJones = new ConditionalWeakTable<object, Dictionary<string, JonesWeights>>();
+
+        /// <summary>The Jones weights on the pulse's grid (cached per compile and grid, like <see cref="Solve"/>).</summary>
+        private JonesWeights Jones(PulseField p, ICoatingSegmentHost host)
+        {
+            var g = p.Grid;
+            string key = CacheKey(g);
+            Dictionary<string, JonesWeights> d = null;
+            if (host.CacheOwner != null && !UserCode)
+            {
+                d = PerCompileJones.GetOrCreateValue(host.CacheOwner);
+                lock (d) if (d.TryGetValue(key, out var hit)) return hit;
+            }
+            System.Threading.Interlocked.Increment(ref _aoiSolveCount);
+            var s = Stack();
+            var w = CoatingNonlinearity.JonesWeights(s.Incident, s.Substrate, s.Layers, new CoatingLaws { N2 = LayerN2(s, N2, out _) }, ThetaRad,
+                g.ReportOmega, g.OmegaAbsolute, Transmission);
+            if (d != null) lock (d) { if (d.Count >= 16) d.Clear(); d[key] = w; }
+            return w;
+        }
+
+        /// <summary>The thin segment of the Jones weights for a pulse whose x is <c>polarization</c> (p when <see cref="IsP"/>).</summary>
+        private CoatingJonesKerrProblem JonesProblem(FrequencyGrid g, JonesWeights w, double area, double sign) =>
+            new CoatingJonesKerrProblem(g, w, area, ThinLayerSegment.KerrOnlyLengthM, SelfSteepening, sign, IsP);
+
+        private static void ReportJones(JonesWeights w, ICoatingSegmentHost host)
+        {
+            host.AddValue("coatingJonesNonHermitian", w.NonHermitian);
+            if (w.Invalid > 0) host.Warnings.Add(host.Where("coating") + ": the stack has no finite field at " + w.Invalid + " frequencies of the grid (material models outside their range); the Jones weight is 0 there");
+            if (w.NonHermitian > NonHermitianWarnSize)
+            {
+                string msg = string.Format(CultureInfo.InvariantCulture, "{0}: the s-p coupling of the two-polarisation Kerr weights is not Hermitian by {1:G2} at the carrier (the stack loses light to transmission or absorption there); its Hermitian part is used, so expect errors of about that size in the s-p coupling", host.Where("coating"), w.NonHermitian);
+                if (!host.Warnings.Contains(msg)) host.Warnings.Add(msg);
+            }
         }
 
         /// <summary>The freeCarriers spec of the carrier layers (Level 1): the user's carrier keys with enhancement, leffM and layerIndex from the stack.</summary>

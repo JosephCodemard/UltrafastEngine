@@ -76,7 +76,7 @@ namespace UltrafastEngine.Tests
             return s;
         }
 
-        [Test(Category = "coatings", Reference = "brute force: the change of arg r of a sliced transfer matrix (400 sublayers per layer, dn = n2 I eta(z) per sublayer) equals (omega / c) I n2Leff(omega) of the first-order Level 1 weight, at the carrier and 3 % off it, for a quarter-wave stack, a chirped stack and a layer on a near-perfect conductor; s at 0 and 30 degrees, p at 30 degrees", Tolerance = "2e-4 relative (measured 5e-5 for the 1.2 um layer, below 1e-6 for the stacks: midpoint slicing)")]
+        [Test(Category = "coatings", Reference = "brute force: the change of arg r of a sliced transfer matrix (400 sublayers per layer, dn = n2 I eta(z) per sublayer) equals (omega / c) I n2Leff(omega) of the first-order Level 1 weight, at the carrier and 3 % off it, for a quarter-wave stack, a chirped stack and a layer on a near-perfect conductor; s at 0 and 30 degrees (p light is a permittivity tensor: CoatingJonesTests.FirstOrder_EqualsTheBerremanTransferMatrix)", Tolerance = "2e-4 relative (measured 5e-5 for the 1.2 um layer, below 1e-6 for the stacks: midpoint slicing)")]
         public void LevelOneWeight_EqualsTheSlicedTransferMatrix()
         {
             var H = M(2.1, 0, "H"); var Lo = M(1.45, 0, "L"); var air = M(1.0, 0, "air"); var sub = M(1.45, 0, "sub");
@@ -91,7 +91,7 @@ namespace UltrafastEngine.Tests
             foreach (var (name, inc, s, layers) in cases)
             {
                 var n2 = layers.Select(x => ReferenceEquals(x.Material, H) ? 7e-19 : 2.5e-20).ToArray();
-                foreach (var (theta, p) in new[] { (0.0, false), (30.0, false), (30.0, true) })
+                foreach (var (theta, p) in new[] { (0.0, false), (30.0, false) })
                 {
                     double th = theta * Math.PI / 180;
                     foreach (double w in new[] { wc, wc * 1.03 })

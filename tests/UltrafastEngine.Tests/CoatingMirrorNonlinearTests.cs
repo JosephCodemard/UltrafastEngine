@@ -125,7 +125,7 @@ namespace UltrafastEngine.Tests
             var cases = new[]
             {
                 (name: "Kerr, s at 45 deg", aoi: 45.0, pol: "s", carriers: (string)null, b: 0.5288715154990139, rms: 12963777257715.824, e: 9.59677375670344E-05),
-                (name: "Level 1 carriers, p at 30 deg", aoi: 30.0, pol: "p", carriers: "level1", b: 0.44397331160138953, rms: 15603589905995.19, e: 1.9497906319347076E-05),   // 2026-12-14: the plasma at the pulse carrier, not the lattice centre (were rms 15603286292906.078, e 1.9497873047375797E-05)
+                (name: "Level 1 carriers, p at 30 deg", aoi: 30.0, pol: "p", carriers: "level1", b: 0.4335553589824517, rms: 15636246859317.18, e: 1.9497230355231265E-05),   // 2026-12-22: p-light Kerr weight of the isotropic film tensor (was b 0.44397331160138953, rms 15603589905995.19, e 1.9497906319347076E-05); 2026-12-14: the plasma at the pulse carrier, not the lattice centre
                 (name: "Level 1.5 carriers, s at 0 deg", aoi: 0.0, pol: "s", carriers: "level1.5", b: 0.3998634494535941, rms: 36914145691170.086, e: 1.3977111737826482E-05),
             };
             JsonObject Coat(bool nl, string carriers)
@@ -173,7 +173,8 @@ namespace UltrafastEngine.Tests
                 Assert.Less(d, 1e-12, k.name + ": core mirror = fitting operator + its reflection");
                 Assert.Close(fit.Records[0].BIntegralRad, core.Records[0].BIntegralRad, 1e-12, 0, k.name + ": B");
                 // the pre-move fitting operator (84f8051) on this stack; the Level 1 carrier row updated on 2026-12-14 when the response context moved to the
-                // pulse carrier (rms width +1.95e-5, energy +1.7e-6: the Drude index and the loss-to-index conversion no longer take the lattice centre)
+                // pulse carrier (rms width +1.95e-5, energy +1.7e-6: the Drude index and the loss-to-index conversion no longer take the lattice centre) and on
+                // 2026-12-22 when the p-light Kerr weight became that of the isotropic film tensor (B -2.35 %; CoatingJonesTests checks it against Berreman)
                 Assert.Close(k.b, fit.Records[0].BIntegralRad, 1e-10, 0, k.name + ": B = the pre-move value");
                 Assert.Close(k.rms, RmsSpectralWidth(fit.Output), 1e-10, 0, k.name + ": rms spectral width = the pre-move value");
                 Assert.Close(k.e, fit.Output.TotalEnergyJ(), 1e-10, 0, k.name + ": output energy = the pre-move value");
@@ -268,8 +269,8 @@ namespace UltrafastEngine.Tests
             Assert.True(crN.Elements[0].Pre[crN.Elements[0].FaceSegments[0].AtPre] is InterfaceTerm, "the segment runs just before the reflection");
         }
 
-        [Test(Category = "coatings", Reference = "consistency: 12 copies of one named nonlinear coating solve the stack once (core counter) and give the two-polarisation warning once (pulse at 30 deg between s and p, aoi 3 deg)", Tolerance = "exact counts")]
-        public void IdenticalCopies_SolveTheStackOnce_AndWarnOnce()
+        [Test(Category = "coatings", Reference = "consistency: 12 copies of one named nonlinear coating solve the stack once (core counter) and solve the Jones weights once, with no two-polarisation warning for a Kerr-only coating (pulse at 30 deg between s and p, aoi 3 deg)", Tolerance = "exact counts")]
+        public void IdenticalCopies_SolveTheStackAndTheJonesWeightsOnce()
         {
             var els = Enumerable.Range(0, 12).Select(i => Mirror("m" + i, (JsonValue)"hr", 3, 0)).ToArray();
             var pulse = O("shape", "gaussian", "centerWavelengthM", Lam, "durationFwhmS", 100e-15, "peakPowerW", PeakFor(0.05), "polarization", O("angleDeg", 30.0));
@@ -277,8 +278,8 @@ namespace UltrafastEngine.Tests
             long s0 = CoatingNonlinearSegment.SolveCount, a0 = CoatingNonlinearSegment.AoiSolveCount;
             var r = Go(Sys(O("hr", NlCoating(Nl())), els), spec);
             Assert.Equal(1L, CoatingNonlinearSegment.SolveCount - s0, "one stack solution for 12 copies");
-            Assert.Equal(1L, CoatingNonlinearSegment.AoiSolveCount - a0, "one s-p solution");
-            Assert.Equal(1, r.Warnings.Count(w => w.Contains("two polarisations at aoiDeg")), "one two-polarisation warning: " + string.Join(" | ", r.Warnings));
+            Assert.Equal(1L, CoatingNonlinearSegment.AoiSolveCount - a0, "one Jones solution");
+            Assert.Equal(0, r.Warnings.Count(w => w.Contains("two polarisations at aoiDeg")), "no two-polarisation warning: " + string.Join(" | ", r.Warnings));
             Assert.Greater(r.Records.Sum(x => x.BIntegralRad), 12 * 0.04, "every copy adds its B");
         }
 

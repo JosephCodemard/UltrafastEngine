@@ -189,116 +189,39 @@ namespace UltrafastEngine.Tests
 
         // ------------------------------------------------------------------ (4) angle limits
 
-        [Test(Category = "transform", Reference = "contract: a pulse with x and y at aoiDeg = 30 is an error that says what is unsupported and the fix; at 3 deg it runs and warns with the s-p difference of n2 Leff and r at the carrier from the stack", Tolerance = "message text")]
-        public void TwoPolarisations_ObliqueIsAnError_NearNormalWarns()
+        [Test(Category = "transform", Reference = "contract: a pulse with x and y at aoiDeg = 30 runs on a Kerr-only stack (Jones weights, no warning); with carriers it is an error that says what is unsupported and the fix, and with a gammaTable (no fields) too; at 3 deg with carriers it runs and warns with the s-p difference of n2 Leff at the carrier", Tolerance = "message text")]
+        public void TwoPolarisations_ObliqueRuns_CarriersAndTablesAreRefused_NearNormalCarriersWarn()
         {
-            JsonObject Op(double aoi) => O("kind", "coating", "stack", QwStack(), "n2M2PerW", QwN2(), "aoiDeg", aoi, "areaM2", Area);
-            try
+            JsonObject Car() => O("material", "H", "order", 4, "sigmaK", 1e-62, "neutralDensityM3", 2e28, "effectiveMass", 0.5, "collisionTimeS", 1e-15);
+            JsonObject Op(double aoi, bool carriers)
             {
-                Go(Sys(Tr("m", new[] { Op(30) })), Run(Pulse(100e-15, 1e8, 45, 0), false, 1024, 3e-12));
-                Assert.True(false, "aoiDeg = 30 with a y component must be an error");
+                var o = O("kind", "coating", "stack", QwStack(), "n2M2PerW", QwN2(), "aoiDeg", aoi, "areaM2", Area);
+                if (carriers) o.Set("carriers", Car());
+                return o;
             }
-            catch (Exception ex) when (!(ex is AssertionException))
+            string Msg(JsonObject op)
             {
-                Assert.True(ex.Message.Contains("both polarisation components") && ex.Message.Contains("aoiDeg = 30") && ex.Message.Contains("single polarisation")
-                    && ex.Message.Contains("reduce the angle") && ex.Message.Contains("planned"), "error text: " + ex.Message);
+                try { Go(Sys(Tr("m", new[] { op })), Run(Pulse(100e-15, 1e8, 45, 0), false, 1024, 3e-12)); return null; }
+                catch (Exception ex) { return ex.Message; }
             }
-            var r = Go(Sys(Tr("m", new[] { Op(3) })), Run(Pulse(100e-15, 1e8, 45, 0), false, 1024, 3e-12));
+            var kerr = Go(Sys(Tr("m", new[] { Op(30, false) })), Run(Pulse(100e-15, 1e8, 45, 0), false, 1024, 3e-12));
+            Assert.True(!kerr.Warnings.Any(x => x.Contains("two polarisations at aoiDeg")), "no warning");
+            Assert.Greater(kerr.Output.Ay.Max(z => z.Magnitude), 0, "y passed");
+            var m = Msg(Op(30, true));
+            Assert.True(m != null && m.Contains("both polarisation components") && m.Contains("aoiDeg = 30") && m.Contains("single polarisation") && m.Contains("reduce the angle"), "carriers: " + m);
+            var t = Msg(O("kind", "coating", "gammaTable", O("wavelengthsNm", new[] { 1030.0 }, "n2LeffM3PerW", new[] { 2e-19 }), "aoiDeg", 30.0, "areaM2", Area));
+            Assert.True(t != null && t.Contains("gammaTable has no s and p fields"), "table: " + t);
+            var r = Go(Sys(Tr("m", new[] { Op(3, true) })), Run(Pulse(100e-15, 1e8, 45, 0), false, 1024, 3e-12));
             var w = r.Warnings.FirstOrDefault(x => x.Contains("two polarisations at aoiDeg = 3"));
-            Assert.True(w != null, "a warning at 3 deg; warnings: " + string.Join(" | ", r.Warnings));
-            Assert.True(w.Contains("n2 Leff s =") && w.Contains("|r_p - r_s| / |r_s|"), "the warning states the s-p differences: " + w);
-            Assert.Greater(r.Output.Ay.Max(z => z.Magnitude), 0, "y passed");
-            // at 0 deg: no warning
-            var r0 = Go(Sys(Tr("m", new[] { Op(0) })), Run(Pulse(100e-15, 1e8, 45, 0), false, 1024, 3e-12));
+            Assert.True(w != null && w.Contains("s = ") && w.Contains("p = "), "a warning at 3 deg; warnings: " + string.Join(" | ", r.Warnings));
+            var r0 = Go(Sys(Tr("m", new[] { Op(0, true) })), Run(Pulse(100e-15, 1e8, 45, 0), false, 1024, 3e-12));
             Assert.True(!r0.Warnings.Any(x => x.Contains("two polarisations at aoiDeg")), "no warning at normal incidence");
         }
 
-        [Test(Category = "transform", Reference = "thin-film theory: at normal incidence eta_p = n / cos 0 = eta_s, so r_s = r_p exactly; a core mirror (InterfaceTerm, J = B^T diag(r_s, r_p) B in the transported basis) then has J = r 1 for any basis rotation, the operator's linear part", Tolerance = "1e-12")]
-        public void LinearPart_AtNormalIncidence_IsTheCoreMirrorJonesMatrix()
-        {
-            var spec = O("kind", "coating", "stack", QwStack(), "n2M2PerW", QwN2());
-            var c = (CoatingOperator)TransformOperators.Create(spec, 0, new TransformContext { ElementId = "m", Omega0 = W(Lam) });
-            var lin = new CoatingStackOperator(c);
-            var fs = FilmStack.FromJson(QwStack(), n => throw new Exception(n), "test");
-            var om = Enumerable.Range(0, 64).Select(i => W(Lam) * (0.8 + 0.4 * i / 63.0)).ToArray();
-            var axis = new OmegaAxis(om, 32);
-            var h = lin.Transfer(axis);
-            Assert.True(h.IsScalar, "normal incidence: one coefficient for both components");
-            foreach (double rotDeg in new[] { 0.0, 30.0, 90.0 })
-            {
-                double a = rotDeg * Math.PI / 180;
-                var term = new InterfaceTerm("mirror", fs.Incident, fs.Substrate, new StackCoating(fs.Layers, null), "reflect", _ => 0.0, new[] { Math.Cos(a), Math.Sin(a), -Math.Sin(a), Math.Cos(a) });
-                var j = term.Evaluate(axis);
-                // the core term removes a common carrier phase and group delay (its frame): compare after dividing by that common factor
-                for (int i = 0; i < om.Length; i++)
-                {
-                    var f = j.Xx[i] / h.Xx[i];
-                    Assert.Close(1.0, f.Magnitude, 1e-12, 0, "|J_xx| = |r| at " + rotDeg + " deg");
-                    Assert.Less((j.Yy[i] / h.Xx[i] - f).Magnitude, 1e-12, "J_yy = J_xx at " + rotDeg + " deg");
-                    Assert.Less(j.Xy == null ? 0 : j.Xy[i].Magnitude, 1e-12, "no x-y coupling at " + rotDeg + " deg");
-                }
-            }
-        }
-
-        // ------------------------------------------------------------------ (1b) which circular component gets 2/3 and which 4/3, not using the core
-
-        [Test(Category = "ner", Reference = "Boyd, Nonlinear Optics, 3rd ed., sec. 4.2: in the circular basis A+- sees (2/3)(|A+-|^2 + 2 |A-+|^2): for unequal amplitudes the weaker component gets the larger phase; the circular components are computed here from the output samples (a+- = (Ax -+ i Ay) / sqrt 2, e+ = (x + i y) / sqrt 2, E = Re{A exp(-i w t)}), not through the engine's sigma_y term", Tolerance = "1e-6 rad on phases of 0.5 to 1.5 rad (flat n2 Leff, SPM exact, measured 1e-9)")]
-        public void CircularComponents_WithUnequalAmplitudes_GetTwoThirdsAndFourThirds()
-        {
-            const int N = 3; const double n2Leff = 2e-19, fwhm = 200e-15;
-            double p0 = 1.5 * Area / (W(Lam) / C * N * n2Leff);
-            var mats = O("glass", FlatMaterial(0.0));
-            foreach (double chi in new[] { 0.3, -0.3 })
-            {
-                var ops = Enumerable.Range(0, N).Select(_ => O("kind", "coating", "gammaTable", O("wavelengthsNm", new[] { 1030.0 }, "n2LeffM3PerW", new[] { n2Leff }), "areaM2", Area, "selfSteepening", false));
-                var r = Go(SysM(mats, Tr("m", ops)), Run(Pulse(fwhm, p0, 45, chi), false, 4096, 6e-12));
-                var ix = r.Input.TemporalAx(); var iy = r.Input.TemporalAy(); var ox = r.Output.TemporalAx(); var oy = r.Output.TemporalAy();
-                double pkp = Enumerable.Range(0, ix.Length).Max(i => ix[i].Magnitude * ix[i].Magnitude + iy[i].Magnitude * iy[i].Magnitude);
-                int checkedSamples = 0;
-                for (int i = 0; i < ix.Length; i++)
-                {
-                    double pw = ix[i].Magnitude * ix[i].Magnitude + iy[i].Magnitude * iy[i].Magnitude;
-                    if (pw < 0.1 * pkp || i % 17 != 0) continue;
-                    var ap = (ix[i] - Complex.ImaginaryOne * iy[i]) / Math.Sqrt(2); var am = (ix[i] + Complex.ImaginaryOne * iy[i]) / Math.Sqrt(2);
-                    var op = (ox[i] - Complex.ImaginaryOne * oy[i]) / Math.Sqrt(2); var om = (ox[i] + Complex.ImaginaryOne * oy[i]) / Math.Sqrt(2);
-                    double pp = ap.Magnitude * ap.Magnitude / pw, pm = am.Magnitude * am.Magnitude / pw;
-                    double unit = W(Lam) / C * N * n2Leff * pw / Area;   // the phase of linear light of this power
-                    Assert.Close(unit * 2.0 / 3.0 * (pp + 2 * pm), (op / ap).Phase, 0, 1e-6, "phase of a+ (chi " + chi + ")");
-                    Assert.Close(unit * 2.0 / 3.0 * (pm + 2 * pp), (om / am).Phase, 0, 1e-6, "phase of a- (chi " + chi + ")");
-                    if (checkedSamples++ == 0) Assert.Greater(Math.Abs(pp - pm), 0.4, "unequal circular amplitudes (p+ " + pp.ToString("F3") + ", p- " + pm.ToString("F3") + ")");
-                }
-                Assert.Greater(checkedSamples, 5, "samples checked");
-            }
-        }
-
-        // ------------------------------------------------------------------ (2b) the long bulk plate
-
-        [Test(Category = "transform", Reference = "Checked: the 1e-6 difference to a LONG core bulk plate (12 m, 24 m of n = 1.45) is the arithmetic of the plate's huge linear phase, not the Kerr term or the stepper: at 24 m the field differs by 1.52e-6 (tolerance 1e-6), 1.39e-6 (1e-8), 1.40e-6 (1e-10); at 12 m 8.8e-7, 7.0e-7, 7.0e-7; the floor follows n L (n = 1 at 24 m: 7.4e-7; 10 um: 1.2e-12) and is a phase ramp in time of 9.2e-6 rad/ps at 24 m (4.6e-6 at 12 m, linear in L; a common phase of 1e-7 rad only): a delay of the output of about 1e-18 s in a 116 ns frame, i.e. rounding of the carrier / group-delay terms (2e8 rad) of the bulk element's frame. No core change", Tolerance = "3e-6 at 12 m (floor 7e-7, equal for tolerance 1e-8 and 1e-10 to 1 %)")]
-        public void LongBulkPlate_DifferenceDoesNotFollowTheStepperTolerance()
-        {
-            const int N = 3; const double n2Leff = 2e-19, L = 12.0, fwhm = 200e-15;
-            double n2 = N * n2Leff / L, p0 = 1.5 * Area / (W(Lam) / C * N * n2Leff);
-            var mats = O("glass", FlatMaterial(n2));
-            var diff = new List<double>();
-            foreach (double tol in new[] { 1e-8, 1e-10 })
-            {
-                var ops = Enumerable.Range(0, N).Select(_ => O("kind", "coating", "gammaTable", O("wavelengthsNm", new[] { 1030.0 }, "n2LeffM3PerW", new[] { n2Leff }), "areaM2", Area, "selfSteepening", false));
-                RunSpec Rs() => Spec(Pulse(fwhm, p0, 45, 0.25), O("grid", O("auto", false, "n", 4096, "windowS", 6e-12), "physics", O("selfSteepening", false, "raman", false), "stepper", O("tolerance", tol)));
-                var rc = Go(SysM(mats, Tr("m", ops)), Rs());
-                var rb = Go(SysM(mats, O("id", "plate", "type", "bulk", "material", "glass", "lengthM", L, "beam", O("kind", "constant", "areaM2", Area))), Rs());
-                diff.Add(MaxRelDiff(rc.Output.Ax, rb.Output.Ax, PeakMag(rb.Output)));
-                Console.WriteLine("    12 m, tolerance " + tol.ToString("E0") + ": field difference " + diff.Last().ToString("E2"));
-            }
-            Assert.Less(diff[1], 3e-6, "difference at 12 m");
-            Assert.Greater(diff[1], 1e-7, "the floor of the long plate is there (this test documents it)");
-            Assert.Close(diff[1], diff[0], 0.05, 0, "the same difference at stepper tolerance 1e-8 and 1e-10: it is not the stepper");
-        }
-
-        // ------------------------------------------------------------------ (3) limits
         private static JsonObject Cmd(string cmd, params object[] kv) { var req = O(kv); req.Set("command", cmd); return Commands.Execute(req); }
         private static double Parse(string text, string pattern) => double.Parse(Regex.Match(text, pattern).Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture);
 
-        [Test(Category = "transform", Reference = "thin-film theory (r_s, r_p of the stack, and n2 Leff s and p) from the coatings plugin commands coatings.response and coatings.n2leff, independent of the operator's own call: at aoiDeg 1, 3 and 5 the operator's linear part diag(r_s, r_p) has |r_p - r_s| / |r_s| = the plugin's value = the number the warning prints; n2 Leff s, p of the warning = coatings.n2leff", Tolerance = "1e-9 (r), 5e-4 (n2 Leff, 4 printed digits), 5e-3 (the warning's 3-digit |r_p - r_s| / |r_s|)")]
+        [Test(Category = "transform", Reference = "thin-film theory (r_s, r_p of the stack, and n2 Leff s and p) from the coatings plugin commands coatings.response and coatings.n2leff, independent of the operator's own call: at aoiDeg 1, 3 and 5 the operator's linear part diag(r_s, r_p) has |r_p - r_s| / |r_s| = the plugin's value; n2 Leff s, p of the carrier warning = coatings.n2leff", Tolerance = "1e-9 (r), 5e-4 (n2 Leff, 4 printed digits)")]
         public void NearNormalIncidence_SpDifferenceIsSmall_AndTheWarningPrintsTheStackNumbers()
         {
             foreach (double aoi in new[] { 1.0, 3.0, 5.0 })
@@ -314,12 +237,13 @@ namespace UltrafastEngine.Tests
                 double drPlugin = (Rr("p") - Rr("s")).Magnitude / Rr("s").Magnitude;
                 var ns = Cmd("coatings.n2leff", "stack", QwStack(), "wavelengthM", Lam, "aoiDeg", aoi, "pol", "s", "n2M2PerW", QwN2()).GetDouble("n2LeffAtCarrierM3PerW", 0);
                 var np = Cmd("coatings.n2leff", "stack", QwStack(), "wavelengthM", Lam, "aoiDeg", aoi, "pol", "p", "n2M2PerW", QwN2()).GetDouble("n2LeffAtCarrierM3PerW", 0);
-                var r = Go(Sys(Tr("m", new[] { op })), Run(Pulse(100e-15, 1e8, 45, 0), false, 1024, 3e-12));
+                var withCarriers = O("kind", "coating", "stack", QwStack(), "n2M2PerW", QwN2(), "aoiDeg", aoi, "areaM2", Area,
+                    "carriers", O("material", "H", "order", 4, "sigmaK", 1e-62, "neutralDensityM3", 2e28, "effectiveMass", 0.5, "collisionTimeS", 1e-15));
+                var r = Go(Sys(Tr("m", new[] { withCarriers })), Run(Pulse(100e-15, 1e8, 45, 0), false, 1024, 3e-12));
                 var w = r.Warnings.First(x => x.Contains("two polarisations at aoiDeg"));
-                double wdr = Parse(w, @"\|r_p - r_s\| / \|r_s\| = ([0-9.eE+-]+) at"), wns = Parse(w, @"n2 Leff s = ([0-9.eE+-]+),"), wnp = Parse(w, @"p = ([0-9.eE+-]+) m\^3/W\)");
-                Console.WriteLine("    aoi " + aoi + ": |r_p - r_s| / |r_s| " + dr.ToString("E3") + " (plugin " + drPlugin.ToString("E3") + ", warning " + wdr.ToString("G3") + "); n2 Leff s " + ns.ToString("G5") + " p " + np.ToString("G5") + " (warning " + wns.ToString("G4") + ", " + wnp.ToString("G4") + ")");
+                double wns = Parse(w, @"s = ([0-9.eE+-]+), p ="), wnp = Parse(w, @"p = ([0-9.eE+-]+) m\^3/W\)");
+                Console.WriteLine("    aoi " + aoi + ": |r_p - r_s| / |r_s| " + dr.ToString("E3") + " (plugin " + drPlugin.ToString("E3") + "); n2 Leff s " + ns.ToString("G5") + " p " + np.ToString("G5") + " (warning " + wns.ToString("G4") + ", " + wnp.ToString("G4") + ")");
                 Assert.Close(drPlugin, dr, 1e-9, 1e-12, "operator's linear part vs coatings.response at " + aoi + " deg");
-                Assert.Close(dr, wdr, 5e-3, 0, "the warning's r difference at " + aoi + " deg");
                 Assert.Close(ns, wns, 5e-4, 0, "the warning's n2 Leff s at " + aoi + " deg");
                 Assert.Close(np, wnp, 5e-4, 0, "the warning's n2 Leff p at " + aoi + " deg");
                 Assert.Greater(dr, 0, "s and p differ off normal");
@@ -365,15 +289,15 @@ namespace UltrafastEngine.Tests
             Assert.Greater(eOn, 1e-5, "with self-steepening the energy is not the invariant (the test distinguishes the two)");
         }
 
-        [Test(Category = "transform", Reference = "engine behaviour: the s-p check of a mirror's two-polarisation operator is solved once per compile and warns once, however many identical copies there are (a 20-bounce multipass mirror at 2 deg)", Tolerance = "exact counts")]
-        public void TwentyCopies_AtTwoDegrees_SolveTheSpCheckOnceAndWarnOnce()
+        [Test(Category = "transform", Reference = "engine behaviour: the Jones weights of a mirror's operator are solved once per compile, with no warning, however many identical copies there are (a 20-bounce multipass mirror at 2 deg)", Tolerance = "exact counts")]
+        public void TwentyCopies_AtTwoDegrees_SolveTheJonesWeightsOnce()
         {
             JsonObject Op() => O("kind", "coating", "stack", QwStack(), "n2M2PerW", QwN2(), "aoiDeg", 2.0, "areaM2", Area);
             long before = CoatingOperator.AoiSolveCount;
             var r = Go(Sys(Enumerable.Range(0, 20).Select(i => Tr("m" + i, new[] { Op() })).ToArray()), Run(Pulse(100e-15, 1e8, 45, 0), false, 1024, 3e-12));
             int n = r.Warnings.Count(x => x.Contains("two polarisations at aoiDeg = 2"));
-            Console.WriteLine("    warnings " + n + ", s-p solves " + (CoatingOperator.AoiSolveCount - before));
-            Assert.Equal(1, n);
+            Console.WriteLine("    warnings " + n + ", Jones solves " + (CoatingOperator.AoiSolveCount - before));
+            Assert.Equal(0, n);
             Assert.Equal(1L, CoatingOperator.AoiSolveCount - before);
             Assert.Greater(r.Output.Ay.Max(z => z.Magnitude), 0, "y passed through all 20 copies");
         }

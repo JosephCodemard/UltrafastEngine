@@ -110,7 +110,7 @@ namespace UltrafastEngine.Tests
         private static List<FilmLayer> Sliced(List<FilmLayer> l, int m) =>
             l.SelectMany(x => Enumerable.Range(0, m).Select(_ => new FilmLayer { Material = x.Material, ThicknessM = x.ThicknessM / m })).ToList();
 
-        [Test(Category = "coatings", Reference = "sliced transfer matrix: every layer of an anti-reflection stack cut into 40 slices; the index of each slice raised by 1e-6 (relative) in turn, d arg t from ThinFilm.Evaluate = k0 dn times that slice's weight integral; and with every slice raised by eta(z_k, omega_c) (the carrier's local intensity at its centre, 200 slices per layer) the change of arg t at omega = k0 h n2 Leff_T(omega) / n2; air -> glass at 0 and 45 deg, s and p; at the carrier and at 0.85 and 1.15 of it", Tolerance = "2e-4 of the largest value")]
+        [Test(Category = "coatings", Reference = "sliced transfer matrix: every layer of an anti-reflection stack cut into 40 slices; the index of each slice raised by 1e-6 (relative) in turn, d arg t from ThinFilm.Evaluate = k0 dn times that slice's weight integral; and with every slice raised by eta(z_k, omega_c) (the carrier's local intensity at its centre, 200 slices per layer) the change of arg t at omega = k0 h n2 Leff_T(omega) / n2; air -> glass at 0 and 45 deg, s and p (the slice weights; the n2 Leff comparison without p at 45 deg, where the Kerr index is a tensor); at the carrier and at 0.85 and 1.15 of it", Tolerance = "2e-4 of the largest value")]
         public void SlicedTransferMatrix_GivesTheWeightProfile_AtAndOffTheCarrier()
         {
             var air = K(1.0); var glass = K(1.5);
@@ -136,7 +136,9 @@ namespace UltrafastEngine.Tests
                         Console.WriteLine("    " + what + ", omega / omega_c = " + f + ": largest slice difference " + worst.ToString("E2") + " of the largest slice weight");
                         Assert.Less(worst, 2e-4, what + ", omega / omega_c = " + f + ": slice weights");
                     }
-                    // n2 Leff(omega) off the carrier: eta from the carrier's forward field at the slice centres, one finite difference
+                    // n2 Leff(omega) off the carrier: eta from the carrier's forward field at the slice centres, one finite difference. p light at oblique
+                    // incidence is a permittivity tensor, not a scalar index: CoatingJonesTests.FirstOrder_InTransmission_EqualsTheBerremanTransferMatrix
+                    if (p && deg != 0) continue;
                     var fine = Sliced(ar, 200);
                     var sc = ThinFilmFields.Solve(air, glass, fine, W0, Math.Sin(th), p);
                     double s0 = p ? Math.Cos(th) : 1;
