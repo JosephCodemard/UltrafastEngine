@@ -2,6 +2,14 @@
 
 ## 1.0.0 (2026-12-04)
 
+**Optimisation: one optimiser library for studies, fits and C#**
+- Added: the core optimiser library (`UltrafastEngine.Optimisation`, [Optimisation](docs/reference/optimisation.md)): an ask / tell interface with batched objectives, a registry of named solvers and a driver with evaluation, time and stall budgets, checkpoints and exact resume. Solvers: Nelder-Mead (moved from the studies), Levenberg-Marquardt, CMA-ES and Gaussian-process Bayesian optimisation (moved from the fitting plugin), and new differential evolution (jDE), L-BFGS-B with central-difference gradients and multistart (distinct minima listed); constraints g <= 0 by feasibility first or an augmented-Lagrangian wrapper.
+- Added: the `optimiser` block of optimize studies (`method`, `maxEvaluations`, `maxSeconds`, `tolerance`, `stall`, `population`, `sigma0`, `starts`, `local`, `fdStep`, `checkpoint`, `checkpointEvery`); every batch of points goes to the study runner at once, so `parallel` and device ensembles now apply to optimisation; `analysis` gains `method`, `stopReason`, `converged`, `iterations` and `minima`. Studies without the block run Nelder-Mead and give the same rows as before.
+- Added: `scale: "logit"` for study parameters that are fractions (0 < min < max < 1).
+- Changed: the fitting plugin's `levenbergMarquardt`, `cmaes` and `bayesian` estimators run the core solvers; their options and results are unchanged (bit for bit).
+- Fixed: the error for an unknown study mode now lists `coherence`.
+- Tests: `OptimisationTests` (15 new), `FittingEstimatorPinTests` (5 new), `StudyOptimizePinTests` (1 new).
+
 **Ghost overlap: shift and defocus together**
 - Changed result: with beam tracking, the overlap of a ghost that is both displaced and defocused (tilted plates, tilted or curved faces) is now the exact Gaussian overlap: the offset is compared with the waist radius broadened by the defocus, not with the local radius (0.4 mm plate at 1 deg, w0 10 um: 0.5889, was 0.4882). `ghosts.beamRadiusM` takes the place of the waist radius.
 - Tests: `GhostDefocusTests` (1 new); decaying population in coating layers against its closed form (`CoatingPopulationTests`).

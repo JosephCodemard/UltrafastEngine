@@ -83,6 +83,7 @@ A parameter study: what to vary, what to record and how (docs/reference/studies.
 | `outputs` | array |  |  | Outputs to record, e.g. "pulse:end/fwhmS" (not needed for mode coherence) |
 | `arrayOutputs` | array |  |  | Whole arrays to keep per point, as "instrument/array" (written to study.npz) |
 | `objective` | object (`studyObjective`) |  |  | Optimize mode: what to minimise, maximise or hit |
+| `optimiser` | object (`studyOptimiser`) |  |  | Optimize mode: the solver, its budget and settings, checkpointing (docs/reference/studies.md#optimiser) |
 | `sensitivity` | object (`studySensitivity`) |  |  | Sensitivity mode settings |
 | `coherence` | object (`studyCoherence`) |  |  | Coherence mode settings |
 
@@ -2811,8 +2812,27 @@ Objective of an optimize study (docs/reference/studies.md#modes).
 | `output` | string |  |  | The output to optimise (added to outputs) **Required.** |
 | `goal` | `"min"` \| `"max"` \| `"target"` |  | min | Minimise, maximise or reach target |
 | `target` | number |  |  | Value to reach (goal target) |
-| `maxEvaluations` | integer |  | 200 | Largest number of runs |
-| `tolerance` | number |  | 1e-4 | Convergence tolerance on the scaled box |
+| `maxEvaluations` | integer |  | 200 | Largest number of runs (optimiser.maxEvaluations wins when both are given) |
+| `tolerance` | number |  | 1e-4 | Convergence tolerance (optimiser.tolerance wins when both are given) |
+
+### `studyOptimiser`
+
+Solver and budget of an optimize study (docs/reference/studies.md#optimiser, docs/reference/optimisation.md).
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `method` | `"nelderMead"` \| `"cmaes"` \| `"de"` \| `"lbfgsb"` \| `"multistart"` \| `"bayesian"` \| `"lm"` |  | nelderMead | Solver: Nelder-Mead simplex, CMA-ES, differential evolution (jDE), L-BFGS-B with central differences, multistart (Sobol starts, a local solver from each), Gaussian-process Bayesian optimisation, Levenberg-Marquardt (goal target only) |
+| `maxEvaluations` | integer |  | 200 | Largest number of runs (a solver finishes the iteration in progress) |
+| `maxSeconds` | number | s | none | Wall-time limit, checked between batches |
+| `tolerance` | number |  | 1e-4 for nelderMead, else the solver's own | Convergence tolerance (relative; its meaning per solver in docs/reference/optimisation.md) |
+| `stall` | integer |  | 0 | Stop after this many batches without a relative improvement of tolerance in the best value (0 = off) |
+| `population` | integer |  |  | Population of cmaes (4 + 3 ln n) and de (10 n, between 20 and 200) |
+| `sigma0` | number |  | 0.3 | Initial step of cmaes, as a fraction of the parameter box |
+| `starts` | integer |  | 8 | Starts of multistart (the nominal point and a Sobol sequence) |
+| `local` | `"lbfgsb"` \| `"nelderMead"` |  | lbfgsb | Local solver of multistart |
+| `fdStep` | number |  | 1e-3 | Finite-difference step of lbfgsb and lm, as a fraction of the parameter box |
+| `checkpoint` | string |  |  | File for the optimiser state (relative to the working directory); an existing checkpoint of the same study is resumed without re-running its points |
+| `checkpointEvery` | integer |  | 1 | Batches between checkpoint writes |
 
 ### `studyParameter`
 
@@ -2824,7 +2844,7 @@ One varied parameter of a study (docs/reference/studies.md#parameters).
 | `min` | number |  |  | Lower bound (with max; not needed with values) |
 | `max` | number |  |  | Upper bound |
 | `values` | array |  |  | Explicit values (instead of min and max) |
-| `scale` | `"linear"` \| `"log"` |  | linear | Spacing between min and max |
+| `scale` | `"linear"` \| `"log"` \| `"logit"` |  | linear | Spacing between min and max; logit is for fractions (0 < min < max < 1): uniform in ln(x / (1 - x)) |
 | `points` | integer |  | 5 | Points per parameter on a grid |
 | `nominal` | number |  | the middle of the range | Value of the reference run and of local sensitivities |
 

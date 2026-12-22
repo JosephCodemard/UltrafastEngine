@@ -60,7 +60,22 @@ Paths are under `src/UltrafastEngine.Core/` unless stated. Line counts change; u
 | `Engine/MeasuredField.cs` | `MeasuredFieldElement` | the `measuredField` element: the beam replaced by a measured spectrum, a phase and an energy |
 | `Engine/AuxBeams.cs` | `AuxBeamSpec`, `VirtualInput` | beams on ports with no beamline |
 | `Engine/TailLedger.cs` | `TailLedger` | delayed light outside the main window |
-| `Engine/Studies.cs` | `Studies`, `StudySpec` | scans and optimisation: frozen grid (union over the range ends), prefix cache, point cache (`cache`), instruments skipped when unused; callbacks turn the point cache off and stop the prefix before them |
+| `Engine/Studies.cs` | `Studies`, `StudySpec`, `StudyOptimiserSpec`, `StudyParameter` | study modes and keys, samplers, sensitivities, coherence, outputs (`Extract`), building a point (`Build`), the point cache files |
+| `Engine/StudyContext.cs` | `StudyContext` | what a study sets up once: nominal run, frozen grid (union over the range ends), prefix and node caches, point cache (`cache`), instruments skipped when unused, device ensembles; `Evaluate(points)` runs a batch and appends rows in point order; callbacks turn the point cache off and stop the prefix before them |
+| `Engine/StudyOptimisation.cs` | `StudyOptimisation`, `StudyObjective` | the optimize mode: the optimiser library on the unit box of the parameters, whole batches through `StudyContext`, checkpoint resume, `analysis` |
+| `Optimisation/Objective.cs` | `EvalResult`, `IObjective`, `DelegateObjective`, `BatchDelegateObjective` | what an optimiser minimises: a batched objective returning F, residuals R and constraints G per point |
+| `Optimisation/Variables.cs` | `Variable`, `VariableScale` | bounded variables and their linear / log / logit mapping to [0, 1] |
+| `Optimisation/Problem.cs` | `Problem`, `Budget`, `OptimiserSettings`, `ConstraintMode` | the bounded problem, the stopping budget, solver settings |
+| `Optimisation/Optimiser.cs` | `IOptimiser`, `IteratedOptimiser`, `Optimisers`, `OptimResult`, `OptimState` | the ask / tell interface, the iterator base (state = told batches, replayed bit for bit), the registry, the driver loop with budget and checkpoints |
+| `Optimisation/OptimMath.cs` | `OptimMath` | dense linear algebra (solve, Jacobi eigen-decomposition, pseudo-inverse) and normal deviates |
+| `Optimisation/NelderMead.cs` | `NelderMeadOptimiser` | the Nelder-Mead simplex, default of optimize studies |
+| `Optimisation/LevenbergMarquardt.cs` | `LevenbergMarquardtOptimiser` | Levenberg-Marquardt for least squares (the fitting plugin's `levenbergMarquardt`) |
+| `Optimisation/CmaEs.cs` | `CmaEsOptimiser` | CMA-ES with an optional Levenberg-Marquardt polish |
+| `Optimisation/BayesianOptimisation.cs` | `BayesianGpOptimiser`, `GaussianProcess`, `BayesianMath` | Gaussian-process Bayesian optimisation with expected improvement |
+| `Optimisation/DifferentialEvolution.cs` | `DifferentialEvolutionOptimiser` | jDE differential evolution with feasibility-first constraints |
+| `Optimisation/Lbfgsb.cs` | `LbfgsbOptimiser` | bound-constrained L-BFGS with central-difference gradients |
+| `Optimisation/Multistart.cs` | `MultistartOptimiser` | Sobol starts, a local solver from each in lock-step, distinct minima |
+| `Optimisation/Constraints.cs` | `ConstrainedOptimiser` | augmented Lagrangian or penalty wrapper round any solver |
 | `Specs/Fidelity.cs` | `FidelityPlan`, `Fidelity` | the run-level `fidelity` bundles (applied in `RunSpec.FromJson`) and the unreliability warnings after a run |
 | `Numerics/Fp32Emulation.cs` | `Fp32EmulatedBackend` | `cpu-fp32`: nonlinear operator in single precision, for the FP32 study |
 | `Engine/PartialCoherence.cs` | `PartialCoherence` | a run over coherent modes |
@@ -231,8 +246,8 @@ Each folder under `plugins/` holds a `plugin.json` (id, entry class, `requires`)
 |---|---|
 | `FittingPlugin.cs` | registers the `transform` element, the `fit` and `backward` run modes, the result extension, the reporter and the fitting spec keys |
 | `Fitting.cs` | `FitParameter` (a path into the files), `FitCondition`, `FitReport`, `Fitter` (the fit run) |
-| `Estimators.cs` | the problem an estimator solves (sum of squared residuals over a box); Levenberg-Marquardt, CMA-ES, ensemble MCMC and the others |
-| `BayesianOptimisation.cs` | the `bayesian` estimator: a Gaussian-process surrogate with expected improvement |
+| `Estimators.cs` | the problem an estimator solves (sum of squared residuals over a box); the `levenbergMarquardt` and `cmaes` estimators (adapters over the core `Optimisation/` solvers), ensemble MCMC, `FitMath` |
+| `BayesianOptimisation.cs` | the `bayesian` estimator (adapter over the core Gaussian-process optimiser); `GaussianProcess` / `BayesianMath` kept as forwarders |
 | `WarmStartCache.cs` | content-keyed cache of fit evaluations |
 | `FitCollector.cs`, `FitValues.cs` | finds the parameters marked for fitting in a system file; numbers that may be plain or fit objects |
 | `Dependence.cs` | how a fitted number depends on the operating condition (constant, linear, polynomial, power, Chebyshev, network) |

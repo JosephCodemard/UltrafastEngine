@@ -14,13 +14,14 @@ plugin hooks) → `Results/RunResult` (summary JSON, npz, CSVs).
 | folder | what |
 |---|---|
 | `Schema/` | **declarations of every key** (`BuiltInElements/Instruments/Options.cs`), validator, JSON-schema + options.md generators, `Migrations.cs` (renamed keys) |
-| `Engine/` | `TailLedger.cs` (the delayed-light ledger, `grid.tail`), `CompilerSubstrate.cs` (mirror substrate echoes, ripple, delayed scatter), `Compiler.cs` (+ `CompilerComponents.cs` plates/ghosts/TFP..., `CompilerFiber.cs`), `Executor.cs`, `GridPlanner.cs`, `Studies.cs`, `Active.cs`, `AuxBeams.cs` |
+| `Engine/` | `TailLedger.cs` (the delayed-light ledger, `grid.tail`), `CompilerSubstrate.cs` (mirror substrate echoes, ripple, delayed scatter), `Compiler.cs` (+ `CompilerComponents.cs` plates/ghosts/TFP..., `CompilerFiber.cs`), `Executor.cs`, `GridPlanner.cs`, `Studies.cs` (+ `StudyContext.cs` set-up and batches, `StudyOptimisation.cs` optimize mode), `Active.cs`, `AuxBeams.cs` |
 | `Physics/` | `Nonlinear.cs` (EnvelopeProblem, FieldProblem, RK4IP / ERK4(3)-IP steppers, vector Kerr + Raman, B-integral), `LinearTerms.cs`, `JonesSpectrum.cs`, `Ionization.cs` |
 | `Transverse/` | radial / cartesian spatial propagation (`SpatialPropagation.cs` mirrors the 1-D nonlinear terms) |
 | `Pulses/` | `PulseSpec` (input pulse, measured spectrum), `MeasuredSpectrumPreparation`, `FrequencyGrid`, `PulseField`, `Pedestals` |
 | `Materials/` | index models, `MaterialLibrary` (built-ins), Raman models (`IVectorDelayedResponse`: h_a + h_b), gases |
 | `Instruments/`, `Measured/` | instrument kinds, detector/axis/sampling device model; recorded-data comparison |
 | `Crystals/`, `Gain/`, `Lasers/` | χ(2), amplifiers, oscillators |
+| `Optimisation/` | the optimiser library: ask / tell `IOptimiser`, batched `IObjective`, `Optimisers` registry and driver (budget, checkpoints); Nelder-Mead, L-BFGS-B, LM, CMA-ES, jDE, multistart, GP Bayesian, constraint wrapper (docs/reference/optimisation.md) |
 | `Numerics/` | FFTs (mixed radix, Bluestein), SIMD kernels, interpolation, constants |
 
 ## Adding things

@@ -162,6 +162,7 @@ nav:
           - Delayed light: reference/delayed-light.md
           - Branched systems: reference/branches.md
           - Parameter studies: reference/studies.md
+          - Optimisation: reference/optimisation.md
       - Elements and instruments:
           - Optical components: reference/components.md
           - Surfaces and losses: reference/coatings.md

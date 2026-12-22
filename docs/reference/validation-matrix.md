@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1711 tests** in 189 classes. **1366** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **46** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1732 tests** in 192 classes. **1387** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **46** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -87,6 +87,7 @@ Every C# test of the engine: **1711 tests** in 189 classes. **1366** of them che
 | [Fitting plugin: conditions, dependence, surfaces](#fittingconditionstests) | `FittingConditionsTests` | 15 | 9 |
 | [Fitting plugin: diagnostics](#fittingdiagnosticstests) | `FittingDiagnosticsTests` | 6 | 6 |
 | [Fitting plugin: pulse energy scale](#fittingenergyscaletests) | `FittingEnergyScaleTests` | 4 | 3 |
+| [Fitting plugin: estimator pins (bit for bit)](#fittingestimatorpintests) | `FittingEstimatorPinTests` | 5 | 5 |
 | [Memory safety: fitting](#fittingmemorytests) | `FittingMemoryTests` | 2 | 2 |
 | [Fitting plugin: shape metrics](#fittingshapetests) | `FittingShapeTests` | 11 | 11 |
 | [Foundations: JSON, expressions, NPZ, FFT, dispersion maths, materials, Fresnel, thin films, Treacy](#foundationtests) | `FoundationTests` | 11 | 7 |
@@ -142,6 +143,7 @@ Every C# test of the engine: **1711 tests** in 189 classes. **1366** of them che
 | [Fitting plugin: nonlinear operators (kerr, freeCarriers)](#nonlinearoperatortests) | `NonlinearOperatorTests` | 6 | 5 |
 | [Grid, carrier and solver accuracy](#onecycletests) | `OneCycleTests` | 5 | 5 |
 | [Regressions from the open-bug sweep](#openbugregressiontests) | `OpenBugRegressionTests` | 11 | 8 |
+| [Optimisation: core solvers, constraints, determinism, checkpoints](#optimisationtests) | `OptimisationTests` | 15 | 15 |
 | [Overrides: every numeric element key is overridable or on the reasoned allow-list](#overridablepropertiestests) | `OverridablePropertiesTests` | 9 | 9 |
 | [Overrides: complex index, n2, field profiles and Raman in add / transform mode](#overridemodeextendedtests) | `OverrideModeExtendedTests` | 7 | 6 |
 | [Overrides: modes add and transform on index and attenuation](#overridemodetests) | `OverrideModeTests` | 9 | 6 |
@@ -182,6 +184,7 @@ Every C# test of the engine: **1711 tests** in 189 classes. **1366** of them che
 | [Branched systems: glass in beam splitters and polarising splitters](#splitterglasstests) | `SplitterGlassTests` | 8 | 7 |
 | [Photo-ionisation and plasma](#staterateoverridetests) | `StateRateOverrideTests` | 11 | 11 |
 | [Study grid union and point cache](#studycachetests) | `StudyCacheTests` | 3 | 0 |
+| [Studies: optimize pin (bit for bit)](#studyoptimizepintests) | `StudyOptimizePinTests` | 1 | 1 |
 | [Coherent tile source: N sub-beams with piston, tilt and delay; combined far field, grating lobes, phase and delay errors](#tilesourcetests) | `TileSourceTests` | 11 | 11 |
 | [Overrides: time, pass and element in the index (time-varying index)](#timevaryingindextests) | `TimeVaryingIndexTests` | 14 | 13 |
 | [Cross-correlator (TOCC)](#toccinstrumenttests) | `ToccInstrumentTests` | 11 | 10 |
@@ -1526,6 +1529,18 @@ Fitting plugin: pulse energy scale.
 | `EnergyScale_ScalesEnergyOrPowerOfThePulse` | -- | -- |
 | `EnergyScale_UpperBoundPrior_ActsOnlyAboveTheBound` | one-sided prior: an upper bound below the data value pulls like a Gaussian; one above it does nothing | 1e-4 relative |
 
+## FittingEstimatorPinTests
+
+Fitting plugin: estimator pins (bit for bit).
+
+| test | reference | tolerance |
+|---|---|---|
+| `Pin_Bayesian_SyntheticProblems` | estimator output recorded before the solvers moved into the core | bit for bit |
+| `Pin_CmaEs_SyntheticProblems` | estimator output recorded before the solvers moved into the core | bit for bit |
+| `Pin_LevenbergMarquardt_SyntheticProblems` | estimator output recorded before the solvers moved into the core | bit for bit |
+| `Pin_Mcmc_SyntheticProblem` | estimator output recorded before the solvers moved into the core | bit for bit |
+| `Pin_RealFits_LevenbergMarquardtAndCmaEs` | real spectral-filter fits recorded before the solvers moved into the core | bit for bit |
+
 ## FittingMemoryTests
 
 Memory safety: fitting.
@@ -2417,6 +2432,28 @@ Regressions from the open-bug sweep.
 | `SpectrumArrays_AreInGridUnits_AndTheLabelsSayHowToConvert` | Parseval for the engine's unnormalised DFT: E = sum \|A_k\|^2 dt / N = (1/2 pi) integral \|A dt\|^2 d omega; output_ax_* / output_spectrum are in grid units, not sqrt(W) and not per unit omega | 1e-9 |
 | `TiltedPlate_WithoutBeam_HasTheRefractedColoursGdd_AndMatchesTheTrackedBeam` | plane-wave phase of a tilted plate: k_z d with k_z = (w/c) sqrt(n^2 - sin^2 theta), plus the air path to the plane normal to the beam | 1e-4 |
 
+## OptimisationTests
+
+Optimisation: core solvers, constraints, determinism, checkpoints.
+
+| test | reference | tolerance |
+|---|---|---|
+| `Branin_Bayesian_ReachesTheMinimumIn60Evaluations` | Branin-Hoo: global minimum 0.397887 (Dixon and Szego 1978) in at most 60 evaluations | 1e-2 absolute |
+| `Checkpoint_KillAndResume_EqualsTheUninterruptedRun` | a run killed after some batches and resumed from its checkpoint equals the uninterrupted run | bit for bit |
+| `ConstraintModeAndResidualRequirements_AreChecked` | feasibilityFirst is differential evolution's; lm needs residuals | -- |
+| `DiscConstrainedRosenbrock_DeAndAugmentedLagrangian_FindTheBoundaryMinimum` | Rosenbrock on the disc x^2 + y^2 <= 2: minimum 0 at (1, 1) on the boundary | x within 2e-3, f below 1e-5 |
+| `Himmelblau_Multistart_FindsAllFourMinima` | Himmelblau: four minima of value 0 (Himmelblau 1972) | each minimum within 1e-3 (L-BFGS-B) / 2e-2 (Nelder-Mead) |
+| `NoisySphere_CmaEsAndDe_ReachTheNoiseFloor` | noisy sphere 5-D (uniform noise of half-width 1e-3): minimum 0 at the origin | true f below 1e-2 |
+| `OptimizeStudy_Checkpoint_ResumeEqualsAnUninterruptedStudy` | an optimize study stopped at 15 evaluations and resumed with 40 equals a 40-evaluation study | bit for bit (rows) |
+| `OptimizeStudy_NewSolvers_FindTheLengthForATargetB` | B = gamma P L: the length giving B = 0.5 rad (KerrPair of SpeedStudyTests) | 2 % |
+| `Rastrigin5D_GlobalSolvers_FindTheGlobalMinimum` | Rastrigin 5-D on [-5.12, 5.12]^5: global minimum 0 at the origin (Muehlenbein et al. 1991) | f below 1e-6 |
+| `RosenSuzuki_DeAndAugmentedLagrangian_FindTheConstrainedMinimum` | Rosen-Suzuki (Hock-Schittkowski 43): minimum -44 at (0, 1, 2, -1) | f within 1e-4 relative, x within 2e-3, constraints <= 1e-6 |
+| `Rosenbrock10D_LbfgsbCmaEsDeAndLm_FindTheMinimum` | Rosenbrock 10-D: minimum 0 at (1, ..., 1) (Rosenbrock 1960) | x within 1e-3, f below 1e-6 |
+| `Rosenbrock2D_EverySolver_FindsTheMinimum` | Rosenbrock 2-D: minimum 0 at (1, 1) (Rosenbrock 1960) | x within 1e-3 (Nelder-Mead 2e-2), f below 1e-6 |
+| `SameSeed_OneAndEightThreads_GiveTheSameHistory` | same seed = same history whatever the threads | bit for bit |
+| `SaveAndLoadState_OnAFreshOptimiser_ContinuesIdentically` | SaveState / LoadState on a fresh optimiser continues with the same asks | bit for bit |
+| `VariableScales_RoundTrip` | log and logit scales map the unit interval and back | -- |
+
 ## OverridablePropertiesTests
 
 Overrides: every numeric element key is overridable or on the reasoned allow-list.
@@ -3002,6 +3039,14 @@ Study grid union and point cache.
 | `EnsembleGate_BatchesWaitingThreads_AndNeverWaitsForFinishedOnes` | -- | -- |
 | `Study_FrozenGridServesTheWholeRange` | -- | -- |
 | `Study_PointCacheResumesAndInvalidates` | -- | -- |
+
+## StudyOptimizePinTests
+
+Studies: optimize pin (bit for bit).
+
+| test | reference | tolerance |
+|---|---|---|
+| `Pin_OptimizeStudy_NelderMeadRowsAndOptimum` | rows and optimum recorded before Nelder-Mead moved into the core optimiser library | bit for bit |
 
 ## TileSourceTests
 

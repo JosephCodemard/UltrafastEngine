@@ -6368,9 +6368,43 @@ class StudyObjective(TypedDict, total=False):
     target: float
     """Value to reach (goal target)"""
     maxEvaluations: int
-    """Largest number of runs Default: 200."""
+    """Largest number of runs (optimiser.maxEvaluations wins when both are given) Default: 200."""
     tolerance: float
-    """Convergence tolerance on the scaled box Default: 1e-4."""
+    """Convergence tolerance (optimiser.tolerance wins when both are given) Default: 1e-4."""
+    comment: Any
+    """Free text."""
+    description: Any
+    """Free text."""
+    notes: Any
+    """Free text."""
+
+
+class StudyOptimiser(TypedDict, total=False):
+    """Solver and budget of an optimize study (docs/reference/studies.md#optimiser, docs/reference/optimisation.md)."""
+    method: Literal["nelderMead", "cmaes", "de", "lbfgsb", "multistart", "bayesian", "lm"]
+    """Solver: Nelder-Mead simplex, CMA-ES, differential evolution (jDE), L-BFGS-B with central differences, multistart (Sobol starts, a local solver from each), Gaussian-process Bayesian optimisation, Levenberg-Marquardt (goal target only) Default: nelderMead."""
+    maxEvaluations: int
+    """Largest number of runs (a solver finishes the iteration in progress) Default: 200."""
+    maxSeconds: float
+    """Wall-time limit, checked between batches [s] Default: none."""
+    tolerance: float
+    """Convergence tolerance (relative; its meaning per solver in docs/reference/optimisation.md) Default: 1e-4 for nelderMead, else the solver's own."""
+    stall: int
+    """Stop after this many batches without a relative improvement of tolerance in the best value (0 = off) Default: 0."""
+    population: int
+    """Population of cmaes (4 + 3 ln n) and de (10 n, between 20 and 200)"""
+    sigma0: float
+    """Initial step of cmaes, as a fraction of the parameter box Default: 0.3."""
+    starts: int
+    """Starts of multistart (the nominal point and a Sobol sequence) Default: 8."""
+    local: Literal["lbfgsb", "nelderMead"]
+    """Local solver of multistart Default: lbfgsb."""
+    fdStep: float
+    """Finite-difference step of lbfgsb and lm, as a fraction of the parameter box Default: 1e-3."""
+    checkpoint: str
+    """File for the optimiser state (relative to the working directory); an existing checkpoint of the same study is resumed without re-running its points"""
+    checkpointEvery: int
+    """Batches between checkpoint writes Default: 1."""
     comment: Any
     """Free text."""
     description: Any
@@ -6389,8 +6423,8 @@ class StudyParameter(TypedDict, total=False):
     """Upper bound"""
     values: List[float]
     """Explicit values (instead of min and max)"""
-    scale: Literal["linear", "log"]
-    """Spacing between min and max Default: linear."""
+    scale: Literal["linear", "log", "logit"]
+    """Spacing between min and max; logit is for fractions (0 < min < max < 1): uniform in ln(x / (1 - x)) Default: linear."""
     points: int
     """Points per parameter on a grid Default: 5."""
     nominal: float
@@ -6539,6 +6573,7 @@ Study = TypedDict('Study', {
     'outputs': List[str],  # Outputs to record, e.g. "pulse:end/fwhmS" (not needed for mode coherence)
     'arrayOutputs': List[str],  # Whole arrays to keep per point, as "instrument/array" (written to study.npz)
     'objective': Union["StudyObjective", str],  # Optimize mode: what to minimise, maximise or hit
+    'optimiser': Union["StudyOptimiser", str],  # Optimize mode: the solver, its budget and settings, checkpointing (docs/reference/studies.md#optimis
     'sensitivity': Union["StudySensitivity", str],  # Sensitivity mode settings
     'coherence': Union["StudyCoherence", str],  # Coherence mode settings
     '$schema': str,  # Path or URL of this schema (editor support).
@@ -6573,6 +6608,8 @@ class StudyOptions(TypedDict, total=False):
     """Whole arrays to keep per point, as "instrument/array" (written to study.npz)"""
     objective: Union["StudyObjective", str]
     """Optimize mode: what to minimise, maximise or hit"""
+    optimiser: Union["StudyOptimiser", str]
+    """Optimize mode: the solver, its budget and settings, checkpointing (docs/reference/studies.md#optimiser)"""
     sensitivity: Union["StudySensitivity", str]
     """Sensitivity mode settings"""
     coherence: Union["StudyCoherence", str]
@@ -6603,6 +6640,8 @@ class ScanOptions(TypedDict, total=False):
     """Whole arrays to keep per point, as "instrument/array" (written to study.npz)"""
     objective: Union["StudyObjective", str]
     """Optimize mode: what to minimise, maximise or hit"""
+    optimiser: Union["StudyOptimiser", str]
+    """Optimize mode: the solver, its budget and settings, checkpointing (docs/reference/studies.md#optimiser)"""
     sensitivity: Union["StudySensitivity", str]
     """Sensitivity mode settings"""
     coherence: Union["StudyCoherence", str]
@@ -6615,4 +6654,4 @@ class ScanOptions(TypedDict, total=False):
     """Free text."""
 
 
-__all__ = ['Aberration', 'Air', 'AmplifierElement', 'Analysis', 'AopdfElement', 'ApertureElement', 'AutocorrelatorInstrument', 'AuxBeam', 'AuxBeamShape', 'BeamProfileInstrument', 'BeamSplitterElement', 'BetweenPasses', 'BulkElement', 'CameraInstrument', 'Chirp', 'ChirpedMirrorElement', 'CoatingArModel', 'CoatingChi2', 'CoatingEfficiencyModel', 'CoatingGddModel', 'CoatingGddRippleModel', 'CoatingIdealModel', 'CoatingLayer', 'CoatingMultiphotonAbsorption', 'CoatingNoneModel', 'CoatingNonlinear', 'CoatingNonlinearCarriers', 'CoatingQuarterWaveModel', 'CoatingStackModel', 'CoatingTableModel', 'CoatingThermal', 'Coherence', 'CompressorInstrument', 'Compute', 'ContrastInstrument', 'ConversionInstrument', 'CrossCorrelatorInstrument', 'CrystalElement', 'CustomElement', 'DeformableMirrorElement', 'DelayElement', 'DelayScanInstrument', 'DichroicElement', 'DispersionElement', 'DscanInstrument', 'Element', 'EnergyMeterInstrument', 'Environment', 'EnvironmentRegion', 'ExtraGhost', 'Face', 'Faces', 'FaradayRotatorElement', 'FiberCapillary', 'FiberDispersion', 'FiberEffectiveArea', 'FiberElement', 'FiberGain', 'FiberLossTable', 'FiberPump', 'FiberRateEquations', 'FiberTaper', 'FieldProbeInstrument', 'FilterElement', 'Fitting_backward', 'Fitting_band', 'Fitting_condition', 'Fitting_dependence', 'Fitting_enhancementTable', 'Fitting_fit', 'Fitting_gammaTable', 'Fitting_knots', 'Fitting_operator', 'Fitting_parameter', 'Fitting_shapeConstraint', 'Fitting_shapeTerm', 'Fitting_surface', 'Fitting_value', 'FrogInstrument', 'GainElement', 'GapElement', 'GhostTable', 'GhostTableBeam', 'GratingElement', 'GratingPairElement', 'Grid', 'Imaging', 'InitialProfile', 'Instrument', 'InstrumentAxis', 'Interaction', 'InterfaceElement', 'Inversion', 'LeakMirrorElement', 'LensElement', 'Lidt', 'MaskElement', 'MaterialPath', 'Measured', 'MeasuredFieldElement', 'MeasuredPhase', 'MirrorElement', 'ModulatorElement', 'NdFilterElement', 'OscillatorElement', 'Outputs', 'Override', 'PedestalDecomposition', 'PhaseMatchingCurveInstrument', 'Physics', 'PlateElement', 'PolarimeterInstrument', 'PolarizerElement', 'PolarizingSplitterElement', 'PrismElement', 'ProbeElement', 'Pulse', 'PulseNoise', 'PulseSpectrum', 'PulseSummaryInstrument', 'Pump', 'RelayStep', 'ResonatorElement', 'RotatorElement', 'RunSpec', 'Sampling', 'SamplingAperture', 'SamplingWavelengths', 'SaturableAbsorberElement', 'ScanOptions', 'ScatterKernel', 'ScatterTable', 'ScopeInstrument', 'Sensor', 'SfaSpectrumInstrument', 'Signal', 'SingleShotCorrelatorInstrument', 'SingleShotProfile', 'SlmElement', 'SpaceTimeInstrument', 'SpectralShaperElement', 'SpectrometerInstrument', 'Stepper', 'Study', 'StudyCoherence', 'StudyObjective', 'StudyOptions', 'StudyParameter', 'StudySensitivity', 'System', 'ThinFilmPolarizerElement', 'TransformElement', 'Transverse', 'UserElement', 'WavefrontElement', 'WavefrontSensorInstrument', 'WaveplateElement', 'WignerInstrument', 'XfrogInstrument']
+__all__ = ['Aberration', 'Air', 'AmplifierElement', 'Analysis', 'AopdfElement', 'ApertureElement', 'AutocorrelatorInstrument', 'AuxBeam', 'AuxBeamShape', 'BeamProfileInstrument', 'BeamSplitterElement', 'BetweenPasses', 'BulkElement', 'CameraInstrument', 'Chirp', 'ChirpedMirrorElement', 'CoatingArModel', 'CoatingChi2', 'CoatingEfficiencyModel', 'CoatingGddModel', 'CoatingGddRippleModel', 'CoatingIdealModel', 'CoatingLayer', 'CoatingMultiphotonAbsorption', 'CoatingNoneModel', 'CoatingNonlinear', 'CoatingNonlinearCarriers', 'CoatingQuarterWaveModel', 'CoatingStackModel', 'CoatingTableModel', 'CoatingThermal', 'Coherence', 'CompressorInstrument', 'Compute', 'ContrastInstrument', 'ConversionInstrument', 'CrossCorrelatorInstrument', 'CrystalElement', 'CustomElement', 'DeformableMirrorElement', 'DelayElement', 'DelayScanInstrument', 'DichroicElement', 'DispersionElement', 'DscanInstrument', 'Element', 'EnergyMeterInstrument', 'Environment', 'EnvironmentRegion', 'ExtraGhost', 'Face', 'Faces', 'FaradayRotatorElement', 'FiberCapillary', 'FiberDispersion', 'FiberEffectiveArea', 'FiberElement', 'FiberGain', 'FiberLossTable', 'FiberPump', 'FiberRateEquations', 'FiberTaper', 'FieldProbeInstrument', 'FilterElement', 'Fitting_backward', 'Fitting_band', 'Fitting_condition', 'Fitting_dependence', 'Fitting_enhancementTable', 'Fitting_fit', 'Fitting_gammaTable', 'Fitting_knots', 'Fitting_operator', 'Fitting_parameter', 'Fitting_shapeConstraint', 'Fitting_shapeTerm', 'Fitting_surface', 'Fitting_value', 'FrogInstrument', 'GainElement', 'GapElement', 'GhostTable', 'GhostTableBeam', 'GratingElement', 'GratingPairElement', 'Grid', 'Imaging', 'InitialProfile', 'Instrument', 'InstrumentAxis', 'Interaction', 'InterfaceElement', 'Inversion', 'LeakMirrorElement', 'LensElement', 'Lidt', 'MaskElement', 'MaterialPath', 'Measured', 'MeasuredFieldElement', 'MeasuredPhase', 'MirrorElement', 'ModulatorElement', 'NdFilterElement', 'OscillatorElement', 'Outputs', 'Override', 'PedestalDecomposition', 'PhaseMatchingCurveInstrument', 'Physics', 'PlateElement', 'PolarimeterInstrument', 'PolarizerElement', 'PolarizingSplitterElement', 'PrismElement', 'ProbeElement', 'Pulse', 'PulseNoise', 'PulseSpectrum', 'PulseSummaryInstrument', 'Pump', 'RelayStep', 'ResonatorElement', 'RotatorElement', 'RunSpec', 'Sampling', 'SamplingAperture', 'SamplingWavelengths', 'SaturableAbsorberElement', 'ScanOptions', 'ScatterKernel', 'ScatterTable', 'ScopeInstrument', 'Sensor', 'SfaSpectrumInstrument', 'Signal', 'SingleShotCorrelatorInstrument', 'SingleShotProfile', 'SlmElement', 'SpaceTimeInstrument', 'SpectralShaperElement', 'SpectrometerInstrument', 'Stepper', 'Study', 'StudyCoherence', 'StudyObjective', 'StudyOptimiser', 'StudyOptions', 'StudyParameter', 'StudySensitivity', 'System', 'ThinFilmPolarizerElement', 'TransformElement', 'Transverse', 'UserElement', 'WavefrontElement', 'WavefrontSensorInstrument', 'WaveplateElement', 'WignerInstrument', 'XfrogInstrument']

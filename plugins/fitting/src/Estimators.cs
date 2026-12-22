@@ -100,61 +100,60 @@ namespace UltrafastEngine.Plugins.Fitting
         }
     }
 
+    // ==================================================================================== core solvers
+
+    /// <summary>Runs a core optimiser (src/UltrafastEngine.Core/Optimisation) on a fit problem: the points of each ask are evaluated
+    /// like <see cref="FitProblem.Costs"/> (one batch through ResidualsBatch, else up to Parallel threads), so results are bit for bit
+    /// those of the estimators before the solvers moved into the core.</summary>
+    internal static class CoreSolver
+    {
+        private sealed class FitObjective : Optimisation.IObjective
+        {
+            private readonly FitProblem p;
+            public FitObjective(FitProblem problem) { p = problem; }
+            public void Evaluate(IReadOnlyList<double[]> points, Optimisation.EvalResult[] results)
+            {
+                var rs = new double[points.Count][];
+                if (p.ResidualsBatch != null && points.Count > 1) rs = p.ResidualsBatch(points);
+                else if (p.Parallel <= 1) for (int i = 0; i < points.Count; i++) rs[i] = p.Residuals(points[i]);
+                else System.Threading.Tasks.Parallel.For(0, points.Count, new ParallelOptions { MaxDegreeOfParallelism = p.Parallel, CancellationToken = p.Cancel }, i => rs[i] = p.Residuals(points[i]));
+                for (int i = 0; i < points.Count; i++) { double s = 0; foreach (var v in rs[i]) s += v * v; results[i] = new Optimisation.EvalResult { F = s, R = rs[i] }; }
+            }
+        }
+
+        public static EstimatorResult Run(Optimisation.IOptimiser opt, FitProblem p, Optimisation.OptimiserSettings settings)
+        {
+            var prob = new Optimisation.Problem
+            {
+                N = p.N, Lower = p.Min, Upper = p.Max, X0 = (double[])p.X0.Clone(), Scale = p.Scale, Step = p.Step, Names = p.Names,
+                Objective = new FitObjective(p), Cancel = p.Cancel,
+            };
+            opt.Start(prob, settings, Optimisation.Budget.Unlimited);
+            while (true)
+            {
+                var pts = opt.Ask();
+                if (opt.Done) break;
+                var r = new Optimisation.EvalResult[pts.Count];
+                prob.Objective.Evaluate(pts, r);
+                opt.Tell(pts, r);
+            }
+            var rep = opt.Report;
+            return new EstimatorResult { X = rep.BestX, Converged = rep.Converged, Iterations = rep.Iterations, CostHistory = rep.Trace, Notes = rep.Notes, Warnings = rep.Warnings };
+        }
+    }
+
     // ==================================================================================== Levenberg-Marquardt
 
     /// <summary>Levenberg-Marquardt on scaled variables with bounds and forward-difference Jacobians (one run per
-    /// parameter per iteration). Local: start close. Options: maxIterations (20), tolerance (1e-4).</summary>
+    /// parameter per iteration). Local: start close. Options: maxIterations (20), tolerance (1e-4).
+    /// The solver is the core <see cref="Optimisation.LevenbergMarquardtOptimiser"/>.</summary>
     public sealed class LevenbergMarquardt : IEstimator
     {
         public string Name => "levenbergMarquardt";
         public string Description => "Levenberg-Marquardt (local, gradient-based; fast)";
 
-        public EstimatorResult Estimate(FitProblem p, JsonObject o)
-        {
-            int maxIt = o.GetInt("maxIterations", 20); double tol = o.GetDouble("tolerance", 1e-4);
-            int n = p.N; var res = new EstimatorResult();
-            var x = (double[])p.X0.Clone(); var r = p.Residuals(x); double cost = r.Sum(v => v * v);
-            res.CostHistory.Add(cost);
-            double lambda = 1e-2; int it;
-            for (it = 1; it <= maxIt; it++)
-            {
-                var J = FitMath.Jacobian(p, x, r);
-                int m = r.Length;
-                var JtJ = new double[n, n]; var g = new double[n];
-                for (int a = 0; a < n; a++)
-                {
-                    for (int k = 0; k < m; k++) g[a] += J[k, a] * r[k];
-                    for (int b = 0; b < n; b++) { double s = 0; for (int k = 0; k < m; k++) s += J[k, a] * J[k, b]; JtJ[a, b] = s; }
-                }
-                bool improved = false;
-                for (int tries = 0; tries < 8; tries++)
-                {
-                    var A = (double[,])JtJ.Clone();
-                    for (int a = 0; a < n; a++) A[a, a] += lambda * Math.Max(JtJ[a, a], 1e-12);
-                    var d = FitMath.Solve(A, g.Select(v => -v).ToArray());
-                    if (d == null) { lambda *= 10; continue; }
-                    var xt = new double[n];
-                    for (int a = 0; a < n; a++) xt[a] = Math.Max(p.Min[a], Math.Min(p.Max[a], x[a] + d[a] * p.Scale[a]));
-                    var rt = p.Residuals(xt); double ct = rt.Sum(v => v * v);
-                    if (ct < cost)
-                    {
-                        double rel = (cost - ct) / Math.Max(1e-300, cost);
-                        double stepRel = Enumerable.Range(0, n).Max(a => Math.Abs(xt[a] - x[a]) / p.Scale[a]);
-                        x = xt; r = rt; cost = ct; lambda = Math.Max(1e-7, lambda / 3); improved = true;
-                        res.CostHistory.Add(cost);
-                        if (rel < tol || stepRel < 1e-6) res.Converged = true;
-                        break;
-                    }
-                    lambda *= 4;
-                }
-                if (!improved) { res.Converged = true; res.Notes.Add("no further improvement (local minimum within the step tolerance)"); break; }
-                if (res.Converged) break;
-            }
-            res.Iterations = Math.Min(it, maxIt);
-            if (!res.Converged) res.Warnings.Add("the fit stopped at maxIterations = " + maxIt + " before converging");
-            res.X = x;
-            return res;
-        }
+        public EstimatorResult Estimate(FitProblem p, JsonObject o) =>
+            CoreSolver.Run(new Optimisation.LevenbergMarquardtOptimiser(), p, new Optimisation.OptimiserSettings { MaxIterations = o.GetInt("maxIterations", 20), Tolerance = o.GetDouble("tolerance", 1e-4) });
     }
 
     // ==================================================================================== CMA-ES
@@ -163,92 +162,20 @@ namespace UltrafastEngine.Plugins.Fitting
     /// Covariance-matrix adaptation evolution strategy (Hansen): a global, derivative-free search that copes with
     /// several minima and noisy costs, at the price of many more runs. Works in the scaled variables, inside the
     /// bounds (give min / max for every parameter). Options: population (4 + 3 ln n), sigma0 (0.3 of the scale),
-    /// maxIterations (60), tolerance (1e-6 relative cost spread), polish (true: finish with Levenberg-Marquardt).
+    /// maxIterations (60), tolerance (1e-6 relative cost spread), polish (true: finish with Levenberg-Marquardt), polishIterations (10), seed (1).
+    /// The solver is the core <see cref="Optimisation.CmaEsOptimiser"/>.
     /// </summary>
     public sealed class CmaEs : IEstimator
     {
         public string Name => "cmaes";
         public string Description => "CMA-ES (global, derivative-free; many runs)";
 
-        public EstimatorResult Estimate(FitProblem p, JsonObject o)
-        {
-            int n = p.N; var res = new EstimatorResult();
-            int lam = o.GetInt("population", 4 + (int)Math.Floor(3 * Math.Log(n)));
-            int mu = lam / 2;
-            var w = Enumerable.Range(0, mu).Select(i => Math.Log(mu + 0.5) - Math.Log(i + 1)).ToArray();
-            double ws = w.Sum(); for (int i = 0; i < mu; i++) w[i] /= ws;
-            double mueff = 1 / w.Sum(v => v * v);
-            double cc = (4 + mueff / n) / (n + 4 + 2 * mueff / n), cs = (mueff + 2) / (n + mueff + 5);
-            double c1 = 2 / ((n + 1.3) * (n + 1.3) + mueff), cmu = Math.Min(1 - c1, 2 * (mueff - 2 + 1 / mueff) / ((n + 2) * (n + 2) + mueff));
-            double damps = 1 + 2 * Math.Max(0, Math.Sqrt((mueff - 1) / (n + 1)) - 1) + cs, chiN = Math.Sqrt(n) * (1 - 1.0 / (4 * n) + 1.0 / (21 * n * n));
-            double sigma = o.GetDouble("sigma0", 0.3);
-            int maxIt = o.GetInt("maxIterations", 60); double tol = o.GetDouble("tolerance", 1e-6);
-            var rnd = new Random(o.GetInt("seed", 1));
-            var mean = new double[n];                      // scaled: x = X0 + u * Scale
-            var Cm = new double[n, n]; for (int i = 0; i < n; i++) Cm[i, i] = 1;
-            var pc = new double[n]; var ps = new double[n];
-            double[] X(double[] u) { var x = new double[n]; for (int i = 0; i < n; i++) x[i] = Math.Max(p.Min[i], Math.Min(p.Max[i], p.X0[i] + u[i] * p.Scale[i])); return x; }
-            double best = p.Cost(p.X0); var bestU = new double[n];
-            res.CostHistory.Add(best);
-            int it;
-            for (it = 1; it <= maxIt; it++)
+        public EstimatorResult Estimate(FitProblem p, JsonObject o) =>
+            CoreSolver.Run(new Optimisation.CmaEsOptimiser(), p, new Optimisation.OptimiserSettings
             {
-                p.Cancel.ThrowIfCancellationRequested();
-                var (B, D) = FitMath.Eigen(Cm);
-                var zs = new List<double[]>(); var ys = new List<double[]>(); var us = new List<double[]>();
-                for (int k = 0; k < lam; k++)
-                {
-                    var z = Enumerable.Range(0, n).Select(_ => FitMath.Gauss(rnd)).ToArray();
-                    var y = new double[n];
-                    for (int i = 0; i < n; i++) { double s = 0; for (int j = 0; j < n; j++) s += B[i, j] * Math.Sqrt(Math.Max(D[j], 1e-20)) * z[j]; y[i] = s; }
-                    var u = new double[n]; for (int i = 0; i < n; i++) u[i] = mean[i] + sigma * y[i];
-                    // stay inside the box (in scaled units)
-                    for (int i = 0; i < n; i++)
-                    {
-                        double lo = (p.Min[i] - p.X0[i]) / p.Scale[i], hi = (p.Max[i] - p.X0[i]) / p.Scale[i];
-                        if (u[i] < lo) u[i] = lo + Math.Min(hi - lo, lo - u[i]); if (u[i] > hi) u[i] = hi - Math.Min(hi - lo, u[i] - hi);
-                        y[i] = (u[i] - mean[i]) / sigma;
-                    }
-                    zs.Add(z); ys.Add(y); us.Add(u);
-                }
-                var cost = p.Costs(us.Select(X).ToList());
-                var order = Enumerable.Range(0, lam).OrderBy(k => cost[k]).ToArray();
-                if (cost[order[0]] < best) { best = cost[order[0]]; bestU = (double[])us[order[0]].Clone(); }
-                res.CostHistory.Add(best);
-                var yw = new double[n];
-                for (int i = 0; i < mu; i++) for (int j = 0; j < n; j++) yw[j] += w[i] * ys[order[i]][j];
-                for (int j = 0; j < n; j++) mean[j] += sigma * yw[j];
-                // C^-1/2 yw
-                var cy = new double[n];
-                for (int i = 0; i < n; i++) { double s = 0; for (int j = 0; j < n; j++) { double t = 0; for (int k = 0; k < n; k++) t += B[k, j] * yw[k]; s += B[i, j] * t / Math.Sqrt(Math.Max(D[j], 1e-20)); } cy[i] = s; }
-                for (int i = 0; i < n; i++) ps[i] = (1 - cs) * ps[i] + Math.Sqrt(cs * (2 - cs) * mueff) * cy[i];
-                double psn = Math.Sqrt(ps.Sum(v => v * v));
-                bool hsig = psn / Math.Sqrt(1 - Math.Pow(1 - cs, 2 * it)) / chiN < 1.4 + 2.0 / (n + 1);
-                for (int i = 0; i < n; i++) pc[i] = (1 - cc) * pc[i] + (hsig ? Math.Sqrt(cc * (2 - cc) * mueff) * yw[i] : 0);
-                for (int i = 0; i < n; i++)
-                    for (int j = 0; j < n; j++)
-                    {
-                        double rank = 0; for (int k = 0; k < mu; k++) rank += w[k] * ys[order[k]][i] * ys[order[k]][j];
-                        Cm[i, j] = (1 - c1 - cmu) * Cm[i, j] + c1 * (pc[i] * pc[j] + (hsig ? 0 : cc * (2 - cc) * Cm[i, j])) + cmu * rank;
-                    }
-                sigma *= Math.Exp((cs / damps) * (psn / chiN - 1));
-                double spread = (cost[order[lam - 1]] - cost[order[0]]) / Math.Max(1e-300, Math.Abs(cost[order[0]]));
-                if (spread < tol || sigma < 1e-8) { res.Converged = true; break; }
-            }
-            res.Iterations = Math.Min(it, maxIt);
-            res.X = X(bestU);
-            res.Notes.Add(string.Format(CultureInfo.InvariantCulture, "CMA-ES: population {0}, {1} generations, final step size {2:G3} (scaled)", lam, res.Iterations, sigma));
-            if (o.GetBool("polish", true))
-            {
-                var lm = new LevenbergMarquardt().Estimate(new FitProblem { N = n, X0 = res.X, Min = p.Min, Max = p.Max, Scale = p.Scale, Step = p.Step, Names = p.Names, Residuals = p.Residuals, ResidualsBatch = p.ResidualsBatch, Parallel = p.Parallel, Cancel = p.Cancel },
-                    new JsonObject().Set("maxIterations", o.GetInt("polishIterations", 10)));
-                res.X = lm.X; res.CostHistory.AddRange(lm.CostHistory.Skip(1));
-                res.Notes.Add("polished with Levenberg-Marquardt (" + lm.Iterations + " iterations)");
-                res.Converged = true;
-            }
-            else if (!res.Converged) res.Warnings.Add("CMA-ES stopped at maxIterations = " + maxIt);
-            return res;
-        }
+                Population = o.GetInt("population", 4 + (int)Math.Floor(3 * Math.Log(p.N))), Sigma0 = o.GetDouble("sigma0", 0.3), MaxIterations = o.GetInt("maxIterations", 60),
+                Tolerance = o.GetDouble("tolerance", 1e-6), Seed = o.GetInt("seed", 1), Polish = o.GetBool("polish", true), PolishIterations = o.GetInt("polishIterations", 10),
+            });
     }
 
     // ==================================================================================== ensemble MCMC
@@ -326,9 +253,10 @@ namespace UltrafastEngine.Plugins.Fitting
 
     // ==================================================================================== linear algebra
 
+    /// <summary>Linear algebra of the fits. Gauss, Solve, Eigen and PseudoInverse forward to the core <see cref="Optimisation.OptimMath"/>.</summary>
     public static class FitMath
     {
-        public static double Gauss(Random r) { double u1 = 1 - r.NextDouble(), u2 = r.NextDouble(); return Math.Sqrt(-2 * Math.Log(u1)) * Math.Cos(2 * Math.PI * u2); }
+        public static double Gauss(Random r) => Optimisation.OptimMath.Gauss(r);
 
         /// <summary>Forward-difference Jacobian with respect to the scaled variables (dr / d(x / Scale)).</summary>
         public static double[,] Jacobian(FitProblem p, double[] x, double[] r0)
@@ -353,61 +281,13 @@ namespace UltrafastEngine.Plugins.Fitting
             return J;
         }
 
-        public static double[] Solve(double[,] A, double[] b)
-        {
-            int n = b.Length; var M = (double[,])A.Clone(); var x = (double[])b.Clone();
-            for (int c = 0; c < n; c++)
-            {
-                int piv = c; for (int r = c + 1; r < n; r++) if (Math.Abs(M[r, c]) > Math.Abs(M[piv, c])) piv = r;
-                if (Math.Abs(M[piv, c]) < 1e-300) return null;
-                if (piv != c) { for (int k = 0; k < n; k++) { var t = M[c, k]; M[c, k] = M[piv, k]; M[piv, k] = t; } var tb = x[c]; x[c] = x[piv]; x[piv] = tb; }
-                for (int r = c + 1; r < n; r++) { double f = M[r, c] / M[c, c]; for (int k = c; k < n; k++) M[r, k] -= f * M[c, k]; x[r] -= f * x[c]; }
-            }
-            for (int r = n - 1; r >= 0; r--) { double s = x[r]; for (int k = r + 1; k < n; k++) s -= M[r, k] * x[k]; x[r] = s / M[r, r]; }
-            return x;
-        }
+        public static double[] Solve(double[,] A, double[] b) => Optimisation.OptimMath.Solve(A, b);
 
         /// <summary>Symmetric eigen-decomposition (Jacobi): columns of V are eigenvectors, D the eigenvalues.</summary>
-        public static (double[,] V, double[] D) Eigen(double[,] H)
-        {
-            int n = H.GetLength(0);
-            var A = (double[,])H.Clone(); var V = new double[n, n];
-            for (int i = 0; i < n; i++) V[i, i] = 1;
-            for (int sweep = 0; sweep < 100; sweep++)
-            {
-                double off = 0, diag = 0; for (int i = 0; i < n; i++) { diag += A[i, i] * A[i, i]; for (int j = i + 1; j < n; j++) off += A[i, j] * A[i, j]; }
-                if (off <= 1e-30 * Math.Max(diag, 1e-300)) break;
-                for (int p = 0; p < n; p++)
-                    for (int q = p + 1; q < n; q++)
-                    {
-                        if (Math.Abs(A[p, q]) < 1e-300) continue;
-                        double th = (A[q, q] - A[p, p]) / (2 * A[p, q]);
-                        double t = th == 0 ? 1 : Math.Sign(th) / (Math.Abs(th) + Math.Sqrt(th * th + 1));
-                        double c = 1 / Math.Sqrt(t * t + 1), s = t * c;
-                        for (int k = 0; k < n; k++) { double akp = A[k, p], akq = A[k, q]; A[k, p] = c * akp - s * akq; A[k, q] = s * akp + c * akq; }
-                        for (int k = 0; k < n; k++) { double apk = A[p, k], aqk = A[q, k]; A[p, k] = c * apk - s * aqk; A[q, k] = s * apk + c * aqk; }
-                        for (int k = 0; k < n; k++) { double vkp = V[k, p], vkq = V[k, q]; V[k, p] = c * vkp - s * vkq; V[k, q] = s * vkp + c * vkq; }
-                    }
-            }
-            return (V, Enumerable.Range(0, n).Select(i => A[i, i]).ToArray());
-        }
+        public static (double[,] V, double[] D) Eigen(double[,] H) => Optimisation.OptimMath.Eigen(H);
 
         /// <summary>Pseudo-inverse of a symmetric PSD matrix; also the eigenvectors of negligible eigenvalues
         /// (unidentifiable parameter combinations), whose parameters get infinite variance.</summary>
-        public static (double[,] Inverse, List<double[]> Null) PseudoInverse(double[,] H)
-        {
-            int n = H.GetLength(0);
-            var (V, D) = Eigen(H);
-            double emax = D.Select(Math.Abs).DefaultIfEmpty(0).Max();
-            var inv = new double[n, n]; var nul = new List<double[]>();
-            for (int k = 0; k < n; k++)
-            {
-                double ev = D[k];
-                if (ev > 1e-10 * emax && ev > 0) { for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) inv[i, j] += V[i, k] * V[j, k] / ev; }
-                else nul.Add(Enumerable.Range(0, n).Select(i => V[i, k]).ToArray());
-            }
-            foreach (var d in nul) for (int i = 0; i < n; i++) if (Math.Abs(d[i]) > 0.1) inv[i, i] = double.PositiveInfinity;
-            return (inv, nul);
-        }
+        public static (double[,] Inverse, List<double[]> Null) PseudoInverse(double[,] H) => Optimisation.OptimMath.PseudoInverse(H);
     }
 }
