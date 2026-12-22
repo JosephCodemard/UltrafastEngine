@@ -117,6 +117,13 @@ namespace UltrafastEngine.Optics
             var b = Clone(); b.Qx = qx; b.Qy = qy; b.GouyRad = gouyRad; return b;
         }
 
+        /// <summary>A copy with other spatial (E, m s) and angular (F, s) dispersion per axis; the ray bundle stays. Used for the run-time beam
+        /// after a Kerr lens (Engine/CarriedBeam.cs).</summary>
+        public BeamState WithCouplings(double ex, double fx, double ey, double fy)
+        {
+            var b = Clone(); b.Ex = ex; b.Fx = fx; b.Ey = ey; b.Fy = fy; return b;
+        }
+
         /// <summary>Beam from an inputBeam / beam spec of kind "gaussian": w0M (or w0xM/w0yM), zWaistM (waist position
         /// measured from the system input, positive = waist downstream), n, m2, wavelengthM (default: the carrier).</summary>
         public static BeamState FromGaussianSpec(JsonObject j, double defaultLambda0)

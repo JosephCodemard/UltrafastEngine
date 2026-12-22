@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1578 tests** in 176 classes. **1234** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **45** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1585 tests** in 178 classes. **1241** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **45** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -17,6 +17,7 @@ Every C# test of the engine: **1578 tests** in 176 classes. **1234** of them che
 | [Branched systems: splitter family, Gouy and crystal phases, mode overlap, profiles meeting, crystal ports](#branchedelementstests) | `BranchedElementsTests` | 13 | 9 |
 | [Branched systems: ports, graph compiler, interference, loops](#branchingtests) | `BranchingTests` | 19 | 8 |
 | [Caches and callbacks: user code is never cached](#callbackcachetests) | `CallbackCacheTests` | 8 | 6 |
+| [Kerr lens of the 1-D beam](#carriedbeamcouplingstests) | `CarriedBeamCouplingsTests` | 3 | 3 |
 | [Kerr lens of the 1-D beam](#carriedbeamelementstests) | `CarriedBeamElementsTests` | 5 | 5 |
 | [Carried transverse profile through thin elements (area convention, curved interface, coating)](#carriedprofiletests) | `CarriedProfileTests` | 3 | 3 |
 | [Grids: the co-moving frame and the carrier](#carrierframetests) | `CarrierFrameTests` | 5 | 5 |
@@ -86,6 +87,7 @@ Every C# test of the engine: **1578 tests** in 176 classes. **1234** of them che
 | [Gases: rotational Raman, indices, the refractiveindex.info database](#gastests) | `GasTests` | 8 | 7 |
 | [Gases: vibrational Raman (H2, N2), density-dependent dephasing](#gasvibrationalramantests) | `GasVibrationalRamanTests` | 8 | 8 |
 | [Real-gas density from the second virial coefficient](#gasvirialtests) | `GasVirialTests` | 7 | 5 |
+| [Components: beam tracking, ND filters, plates and ghosts, polarisers, Faraday rotators, waveplates, chirped mirrors, aberrations, pedestals](#ghostdefocustests) | `GhostDefocusTests` | 4 | 4 |
 | [Memory safety: GPU](#gpumemorytests) | `GpuMemoryTests` | 5 | 5 |
 | [GPU back-ends: rate-equation gain against the CPU](#gpurateequationtests) | `GpuRateEquationTests` | 6 | 6 |
 | [GPU back-ends (CUDA / OpenCL) against the CPU](#gputests) | `GpuTests` | 58 | 53 |
@@ -389,6 +391,16 @@ Caches and callbacks: user code is never cached.
 | `ParallelStudyWithACallback_EqualsTheSerialStudy_AndTurnsThePrefixCacheOff` | identity: parallel study = serial study bit for bit; callback = expression with the prefix cache | 0 (parallel), 1e-12 (expression) |
 | `PassCountingRule_SiblingBranchChange_NeverReturnsAStaleNode` | identity: a node-cached run after a sibling branch changes the pass count = a fresh run; group delay (n + 1e-4 pass) L / c | 1e-12 |
 | `StudyOverASignal_WithTheNodeCache_EqualsTheFullStudy` | identity: a study over a signal value with the node cache = without it | 1e-12 relative |
+
+## CarriedBeamCouplingsTests
+
+Kerr lens of the 1-D beam.
+
+| test | reference | tolerance |
+|---|---|---|
+| `CouplingReport_UsesTheCarriedBeam` | Couplings.PulseFrontTilt of the carried beam, called directly | 1e-12 |
+| `SpatialChirpThroughAKerrLens_GainsAngularDispersionMinusEOverF` | thin-lens ray optics: a lens of focal length f on a spatially chirped beam gives F' = F - E / f, 1 / f = n2 L I0 / w^2 (outside the medium), I0 = 2 P / (pi wx wy) | 1e-3 (O(L / zR)) |
+| `SpatialElementAfterKerrLens_StartsFromTheCarriedBeam` | the carried beam's radius at the start of the element, and, after 0.02 m of propagation in n = 1, its radius from q + 0.02 m (which checks the curvature; a short path, since the spatial propagator is non-paraxial and the Gaussian q is not) | 1e-6 |
 
 ## CarriedBeamElementsTests
 
@@ -975,7 +987,7 @@ Curved end faces in the tracked beam: surface power, Coddington astigmatism, cyl
 | `GhostOfABrewsterElementWithACurvedBackFace_MatchesAHandAbcd` | Brewster-cut element with a curved back face, by hand ABCD in reduced units (Kogelnik et al., IEEE JQE 8, 373 (1972)): the flat front face at Brewster's angle scales the tangential q^ by (cos th2 / cos th1)^2 (sagittal unchanged), the beam crosses its path L (lengthM, the carrier's path; the plate thickness is L cos th2) as L / n in both axes; the ghost reflects from the back face at th2 inside with C = 2 n / (R cos th2) tangential and 2 n cos th2 / R sagittal, crosses L / n, reflects from the flat front face, crosses L / n; overlap (eta_x eta_y)^(1/4) times the sideways shift 2 L cos th2 tan th2 cos th1 (GhostTerm.Overlap) | 1e-10 |
 | `GhostOfAMeniscus_HasTheQMismatchOverlap_AndTheBudgetCloses` | ghost of a meniscus by hand ABCD in reduced units: main beam at the back vertex (front face 1 / q^' = 1 / q^ - (n - n_air) / R1, L / n); ghost = back face as a mirror from inside C = +2 n / R2, L / n, front face as a mirror C = -2 n / R1, L / n (per order); field overlap sqrt(eta) of a round beam; the loss budget closes | 1e-12 (overlap), 1e-12 (budget) |
 | `GhostOfAPlanoCurvedElement_WithTheWaistAtTheBackVertex_HasTheClosedFormOverlap` | closed form: plano-convex / plano-concave element, the main beam's waist (reduced Rayleigh range b = pi w0^2 / lambda) at the back vertex; the ghost reflects from the back face (reduced power C = 2 n / R2) and crosses 2 L / n back to the back vertex, so with s = C b and delta = 2 L / (n b): q^_ghost / b = (s + i) / (1 + s^2) + delta and eta = 4 Im q1 Im q2 / \|q1 - conj q2\|^2 = 4 (1 + s^2) / [(s + delta (1 + s^2))^2 + (2 + s^2)^2] (s = 0: the displaced-waist 1 / (1 + (L / (n b))^2)) | 1e-10 (rounding of the index) |
-| `GhostOverlap_FlatFacesMSquaredAndGivenOverlap_KeepTheOldFormula` | flat faces keep the shift / tilt overlap (exactly 1 at normal incidence); M^2 > 1 or ghosts.overlap: the q-mismatch overlap is not used | exact |
+| `GhostOverlap_FlatFacesMSquaredAndGivenOverlap_KeepTheOldFormula` | flat faces at normal incidence: shift / tilt overlap (1) times the defocus of the extra 2 L / n (Gaussian coupling of q and q + 2 L / n); M^2 > 1 or ghosts.overlap: the q-mismatch overlap is not used | exact |
 | `ThickLens_AtZeroThickness_EqualsTheThinLens` | Zero-thickness limit: the thick lens equals the thin lens of the lensmaker focal length f = n_air / P, reduced C = -n_air / f; compared after a gap of air (B = d / n_air) | 1e-12 |
 | `ThickLens_CardinalPoints_FollowTheLensmakerEquation` | Lensmaker equation with the thickness term (Hecht, Optics 6.1): P = (n - 1)(1 / R1 - 1 / R2) + (n - 1)^2 d / (n R1 R2); cardinal points f, BFL = f (1 - P1 d / n), principal plane f P1 d / n inside the back vertex | 1e-12 |
 | `ThickLens_FocalLengthThatDisagreesWithTheRadii_IsAnErrorNamingBoth` | input validation | message |
@@ -1480,6 +1492,17 @@ Real-gas density from the second virial coefficient.
 | `Errors_NameTheGasesWithData_TheRangeAndTheFix` | -- | -- |
 | `VirialGas_ScalesRefractivityAndN2WithTheDensity_AndIdealIsTheDefault` | refractivity and electronic n2 follow the density | 5e-4 (refractivity), 1e-9 (n2) |
 | `Warning_AppearsWhenB2nExceedsFivePercent_AndSaysWhatToDo` | the first-order virial equation is trusted for \|B2 n\| below 0.05 | exact threshold |
+
+## GhostDefocusTests
+
+Components: beam tracking, ND filters, plates and ghosts, polarisers, Faraday rotators, waveplates, chirped mirrors, aberrations, pedestals.
+
+| test | reference | tolerance |
+|---|---|---|
+| `FlatFaceGhost_OverlapIsTheDefocusFormula` | Gaussian coupling of q and q + 2 k L / n: field overlap [1 + (k L / (n zR))^2]^(-1/2), zR = pi w0^2 / lambda | 1e-12 |
+| `FlatGhost_FollowsTheCarriedBeam` | the run with a kerrLens element before the slab: the ghost's field, measured in the output, has the defocus formula with the carried beam's zR (amplitude \|r\|^2 x overlap, \|r\| = (n - 1) / (n + 1)) | 1e-9 |
+| `FlatGhost_LargeBeam_Unchanged` | a 1 mm beam: the ghost's defocus over 3 mm of glass is negligible (overlap 1 - 2e-7) | 1e-6 |
+| `ObliqueGhost_HasShiftOnly_WithANote` | oblique incidence keeps the shift factor exp(-s^2 / 2 w^2), s = 2 d tan(theta_t) cos(theta), with no defocus, and says so | 1e-12 |
 
 ## GpuMemoryTests
 

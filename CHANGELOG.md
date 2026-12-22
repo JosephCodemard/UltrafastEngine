@@ -2,6 +2,11 @@
 
 ## 1.0.0 (2026-12-04)
 
+**Carried Kerr-lensed beam with couplings; defocus of flat-face ghosts**
+- Changed: the carried Kerr-lensed beam now carries the spatial and angular dispersion; the coupling report and `spaceTime` use them, and a spatial element that starts from the tracked beam starts from the carried one.
+- Changed: with beam tracking on, ghosts of flat faces at normal incidence (bulk, crystal, gain, amplifier, plate, window, ND filter) lose overlap from the defocus of their extra path, and after a `kerrLens` element use the carried beam. Numbers change only for tightly focused beams. Oblique incidence is unchanged.
+- Tests: `CarriedBeamCouplingsTests` (3), `GhostDefocusTests` (4).
+
 **Kerr-lensed beam from an element with its own `beam`**
 - Changed: a `kerrLens` element with a `beam` of its own now applies its lens (from that beam's intensity) to the beam that arrives and carries the result to the later elements; before, nothing was carried. The lensed medium has a ray matrix, integrated with the radius equation.
 - Changed: the Gouy phase of a lensed element is integrated on the Runge-Kutta stages (changes below 1e-6 rad).

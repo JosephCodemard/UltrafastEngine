@@ -460,14 +460,18 @@ namespace UltrafastEngine.Tests
             Assert.Close(expected, ce.Post.OfType<GhostTerm>().Single().OverlapOfOrder(1), 1e-10, 0, "field overlap of the Brewster element's ghost");
         }
 
-        [Test(Reference = "flat faces keep the shift / tilt overlap (exactly 1 at normal incidence); M^2 > 1 or ghosts.overlap: the q-mismatch overlap is not used", Tolerance = "exact")]
+        [Test(Reference = "flat faces at normal incidence: shift / tilt overlap (1) times the defocus of the extra 2 L / n (Gaussian coupling of q and q + 2 L / n); M^2 > 1 or ghosts.overlap: the q-mismatch overlap is not used", Tolerance = "exact")]
         public void GhostOverlap_FlatFacesMSquaredAndGivenOverlap_KeepTheOldFormula()
         {
             var spec = Spec(Gauss(Lam, 200e-15, 1e-9), O("inputBeam", O("kind", "gaussian", "w0M", 0.4e-3)));
             double Ov(JsonObject faces, JsonValue ghosts, Specs.RunSpec sp = null) =>
                 Compiler.Compile(Sys(O("id", "b", "type", "bulk", "material", "FusedSilica", "lengthM", 5e-3, "faces", faces, "ghosts", ghosts)), sp ?? spec).Elements[0].Post.OfType<GhostTerm>().Single().OverlapOfOrder(1);
             var curved = O("front", O("radiusOfCurvatureM", 0.05), "back", O("radiusOfCurvatureM", 0.08));
-            Assert.True(Ov(O("front", "fresnel", "back", "fresnel"), true) == 1.0, "flat faces, normal incidence: 1");
+            var flat = Compiler.Compile(Sys(O("id", "b", "type", "bulk", "material", "FusedSilica", "lengthM", 5e-3, "faces", O("front", "fresnel", "back", "fresnel"), "ghosts", true)), spec).Elements[0];
+            double extra = 2 * 5e-3 / Materials.MaterialLibrary.BuiltIn("FusedSilica").IndexAt(2 * Math.PI * 299792458.0 / Lam);
+            var q = flat.BeamOut;
+            double defocus = Math.Pow(Optics.FaceCurvature.GaussianOverlap(q.Qx, q.Qx + extra) * Optics.FaceCurvature.GaussianOverlap(q.Qy, q.Qy + extra), 0.25);
+            Assert.True(flat.Post.OfType<GhostTerm>().Single().OverlapOfOrder(1) == defocus && defocus < 1, "flat faces, normal incidence: the defocus alone");
             Assert.True(Ov(curved, O("overlap", 0.7)) == 0.7, "given overlap");
             var m2 = Spec(Gauss(Lam, 200e-15, 1e-9), O("inputBeam", O("kind", "gaussian", "w0M", 0.4e-3, "m2", 1.3)));
             Assert.True(Ov(curved, true, m2) == 1.0, "M^2 > 1: no q mismatch");

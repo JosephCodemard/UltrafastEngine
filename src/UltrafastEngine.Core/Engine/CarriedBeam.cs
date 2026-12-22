@@ -16,10 +16,15 @@
 //                beam that arrives
 //   Inside(CompiledElement el, BeamState carried) -> BeamState    the carried beam behind a tilted or curved front face (BeamIn -> BeamInside)
 //   Through(CompiledElement el, BeamState carried, out string problem) -> BeamState                 advanced by the element's matrix, or null
-// Limits: the couplings (spatial / angular dispersion) and the ray bundle are the compile-time ones; elements that replace the tracked beam
+// The spatial and angular dispersion E, F of the carried beam follow the run matrix M_run of the element (the lensed medium between its
+// face matrices; the tracker's matrix M_seg elsewhere), the element's own dispersion staying the tracker's:
+//     [E; F]_out = [E; F]_tracked,out + M_run [E; F]_in - M_seg [E; F]_tracked,in      (per axis)
+//
+// Limits: the ray bundle (and with it the dispersion of the couplings) is the compile-time one; elements that replace the tracked beam
 // (a fibre's mode, a resonator's eigenmode) end the carried beam. Crystals and gain / amplifier elements whose beam is the tracked one use the
-// carried beam (Inside) for their beam area (CrystalElement.CarriedBeamInside, GainRun.TrackedOrCarried); an element's own "beam" is kept, and
-// spatial elements keep their compile-time beam. A kerrLens element with its own beam self-focuses the arriving beam (AfterKerrLensMatrix).
+// carried beam (Inside) for their beam area (CrystalElement.CarriedBeamInside, GainRun.TrackedOrCarried), spatial elements that start their
+// own profile from the tracked beam start from the carried one (SpatialBulkElement), flat-face ghosts take their overlap from it
+// (GhostTerm.OverlapFor, To); an element's own "beam" is kept. A kerrLens element with its own beam self-focuses the arriving beam (AfterKerrLensMatrix).
 using System;
 using System.Globalization;
 using System.Numerics;
@@ -47,7 +52,30 @@ namespace UltrafastEngine.Engine
                 gouy += 0.5 * (mx[0] + mx[1] / qx).Phase + 0.5 * (my[0] + my[1] / qy).Phase;
                 qx = Abcd(qx, mx); qy = Abcd(qy, my);
             }
-            return el.BeamOut.WithMode(qx, qy, gouy);
+            return Couple(el, baseIn, el.BeamOut.WithMode(qx, qy, gouy), RunMatrix(el, exit.MatrixX, true), RunMatrix(el, exit.MatrixY, false));
+        }
+
+        /// <summary>M_back M_K M_front of one axis.</summary>
+        private static double[] RunMatrix(CompiledElement el, double[] kerr, bool x)
+        {
+            double[] M(BeamState b) => x ? b.MatrixX : b.MatrixY;
+            var run = kerr;
+            if (el.BeamInside != null) run = BeamState.Multiply(run, BeamState.Segment(M(el.BeamIn), M(el.BeamInside)));
+            if (el.BeamAtBackVertex != null) run = BeamState.Multiply(BeamState.Segment(M(el.BeamAtBackVertex), M(el.BeamOut)), run);
+            return run;
+        }
+
+        /// <summary><paramref name="result"/> (a copy of the tracker's beam at that place) with the couplings of the arriving beam
+        /// <paramref name="input"/> carried through the run matrices (rows [A, B], [C, D]).</summary>
+        private static BeamState Couple(CompiledElement el, BeamState input, BeamState result, double[] runX, double[] runY, BeamState tracked = null)
+        {
+            var t = tracked ?? el.BeamOut; var t0 = el.BeamIn;
+            var sx = BeamState.Segment(t0.MatrixX, t.MatrixX); var sy = BeamState.Segment(t0.MatrixY, t.MatrixY);
+            double ex = t.Ex + runX[0] * input.Ex + runX[1] * input.Fx - (sx[0] * t0.Ex + sx[1] * t0.Fx);
+            double fx = t.Fx + runX[2] * input.Ex + runX[3] * input.Fx - (sx[2] * t0.Ex + sx[3] * t0.Fx);
+            double ey = t.Ey + runY[0] * input.Ey + runY[1] * input.Fy - (sy[0] * t0.Ey + sy[1] * t0.Fy);
+            double fy = t.Fy + runY[2] * input.Ey + runY[3] * input.Fy - (sy[2] * t0.Ey + sy[3] * t0.Fy);
+            return result.WithCouplings(ex, fx, ey, fy);
         }
 
         /// <summary>The beam at the exit of a kerrLens element whose lens is that of its own beam: the run matrix M_back M_K M_front (front and
@@ -65,7 +93,7 @@ namespace UltrafastEngine.Engine
             gouy += exit.GouyStep(qx, qy);
             qx = Abcd(qx, exit.MatrixX); qy = Abcd(qy, exit.MatrixY);
             if (el.BeamAtBackVertex != null) Face(BeamState.Segment(el.BeamAtBackVertex.MatrixX, el.BeamOut.MatrixX), BeamState.Segment(el.BeamAtBackVertex.MatrixY, el.BeamOut.MatrixY));
-            return el.BeamOut.WithMode(qx, qy, gouy);
+            return Couple(el, arriving, el.BeamOut.WithMode(qx, qy, gouy), RunMatrix(el, exit.MatrixX, true), RunMatrix(el, exit.MatrixY, false));
         }
 
         /// <summary>The carried beam advanced through <paramref name="el"/> by the matrix the tracker applied there. Null (with the reason in
@@ -80,6 +108,10 @@ namespace UltrafastEngine.Engine
             if (el.BeamInside == null || el.BeamIn == null) return carried;
             return Map(el, carried, el.BeamInside, out _) ?? carried;
         }
+
+        /// <summary>The carried beam (at the entrance of <paramref name="el"/>) at the place of the tracker's beam <paramref name="target"/> of
+        /// that element (BeamInside, BeamAtBackVertex, BeamOut); null when the element is not a ray matrix on the tracked beam.</summary>
+        public static BeamState To(CompiledElement el, BeamState carried, BeamState target) => Map(el, carried, target, out _);
 
         private static BeamState Map(CompiledElement el, BeamState carried, BeamState target, out string problem)
         {
@@ -99,7 +131,7 @@ namespace UltrafastEngine.Engine
             double gouy = carried.GouyRad + (target.GouyRad - el.BeamIn.GouyRad)
                         + 0.5 * Wrap((mx[0] + mx[1] / carried.Qx).Phase - (mx[0] + mx[1] / el.BeamIn.Qx).Phase)
                         + 0.5 * Wrap((my[0] + my[1] / carried.Qy).Phase - (my[0] + my[1] / el.BeamIn.Qy).Phase);
-            return target.WithMode(qx, qy, gouy);
+            return Couple(el, carried, target.WithMode(qx, qy, gouy), mx, my, target);
         }
 
         private static Complex Abcd(Complex q, double[] m) => (m[0] * q + m[1]) / (m[2] * q + m[3]);

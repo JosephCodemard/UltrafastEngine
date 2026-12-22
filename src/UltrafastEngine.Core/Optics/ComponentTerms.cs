@@ -152,6 +152,13 @@ namespace UltrafastEngine.Optics
         /// <summary>The field overlap factor of the ghost of order k (1-based) with the main beam.</summary>
         public double OverlapOfOrder(int k) => _overlap[k - 1];
 
+        /// <summary>The overlap factors for another beam at the element's entrance (the run-time Kerr-lensed beam, Engine/CarriedBeam.cs);
+        /// null when the overlaps are fixed (a user "overlap", no beam tracking) or cannot be found.</summary>
+        internal Func<BeamState, double[]> OverlapFor { get; set; }
+
+        /// <summary>A copy of the term with other overlap factors (one per order).</summary>
+        internal GhostTerm WithOverlap(double[] overlapPerOrder) => new GhostTerm(_g, overlapPerOrder, new[] { _b11, _b12, _b21, _b22 }, DelayS) { OverlapFor = OverlapFor };
+
         public GhostTerm(Func<double, (Complex Gs, Complex Gp)> roundTrip, double[] overlapPerOrder, double[] basis, double delayS)
         {
             _g = roundTrip; _overlap = overlapPerOrder; _b11 = basis[0]; _b12 = basis[1]; _b21 = basis[2]; _b22 = basis[3]; DelayS = delayS;

@@ -195,7 +195,8 @@ spectrum A(ω) is exactly the integrated spectrum. The next element decides what
   and starts from the next element's `beam`.
 
 **Apertures** act on a carried profile ([below](#diffraction-and-apertures)). Without a profile, the aperture clips the
-tracked beam model, as in 1-D.
+tracked beam model, as in 1-D. After a `kerrLens` element, a spatial element that starts its field from the tracked beam starts it
+from the Kerr-lensed beam instead ([Components](components.md#kerr-lensed-beam-after-a-kerrlens-element)).
 
 The per-element record then reports `beam.radiusXM`, `radiusYM` (second-moment, 1/e² equivalent) and `beam.m2`
 (M² from the second moments in space and spatial frequency, along x on a cartesian grid). Moments are central: a tilted or decentred

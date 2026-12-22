@@ -93,12 +93,24 @@ A `kerrLens` element with a `beam` of its own takes the intensity from that beam
 arrives (the carried beam, or the tracked one), through the ray matrix of the lensed medium ([Nonlinear: Kerr
 lens](nonlinear.md#kerr-lens-in-a-1-d-element)) between the matrices of the front and back faces, and the result is carried on.
 
-Limits: the spatio-temporal couplings stay the compile-time ones. Spatial elements (`transverse`) keep their compile-time beam; the
-carried beam passes them by their ray matrix, with a note. An amplifier uses the carried beam where its medium starts for every pass;
+The spatio-temporal couplings ([below](#spatio-temporal-couplings)) of the carried beam follow the same matrices. With M_run the
+ray matrix of the carried beam through the element (the lensed medium between its faces, else the matrix the tracker used, M_seg),
+
+[E; F]_carried,out = [E; F]_tracked,out + M_run [E; F]_carried,in − M_seg [E; F]_tracked,in
+
+so a thin lens of focal length f on a spatially chirped beam adds −E/f to the angular dispersion. `trackedPulseFrontTilt*`,
+`trackedSpatialChirp*`, `trackedAngularDispersion*` and the `spaceTime` instrument use these values.
+
+A spatial element (`transverse`) whose beam is the tracked one, and that has no carried transverse profile, starts its field from the
+carried beam. A carried profile wins: it holds the lens already.
+
+Limits: the ray bundle, and with it the dispersion that the couplings add to the spectral phase, is the compile-time one. A spatial
+element with its own `beam` keeps it. An amplifier uses the carried beam where its medium starts for every pass;
 its compile-time thermal lens and pump overlap stay those of the tracked beam. An element that replaces the tracked beam (a fibre's
 mode, a resonator's eigenmode) ends the carried beam, and so does a Kerr lens that collapses the beam (warning `kerrLensCollapse`). A study run with a `kerrLens` element before the changed one does not use the
 prefix cache. At zero power nothing is carried and the run is the one without `kerrLens`, bit for bit.
-Tests: `CarriedBeamElementsTests` (a crystal's SHG efficiency and a gain medium's B and output energy equal, to 1e-9, those of the
+Tests: `CarriedBeamCouplingsTests` (the −E/f of a thin lens to 1e-3; the coupling report equals that of the carried beam; a spatial
+element starts with the carried radius and curvature to 1e-6), `CarriedBeamElementsTests` (a crystal's SHG efficiency and a gain medium's B and output energy equal, to 1e-9, those of the
 same run with the carried beam given as the element's own beam; the compile-time beam gives 21 % and 24 % less; an element with its own
 beam ignores the carried one), `KerrLensTests.CarriedBeam_*` (a Herriott cell with a Kerr plate per pass stays on the `cellMode` matched mode within 2e-4 on
 every mirror for five round trips; the compile-time beam misses it by up to 16 %).
@@ -426,7 +438,7 @@ at the front, by symmetry). In air the engine gives f within 1e-3 of this (n_air
   calculation follows it), the coating area of the back face is taken from the beam at the back vertex, and a Kerr-lens carry
   applies the back face.
 * The ghosts of curved faces use the overlap of two Gaussian beams (the q of the ghost path against the main beam); it is skipped
-  for M² > 1. An amplifier keeps one ghost per amplifier.
+  for M² > 1. Flat faces at normal incidence do the same ([Ghost reflections](#ghost-reflections)). An amplifier keeps one ghost per amplifier.
 * **Sag screens on the transverse field.** On a spatial grid (`transverse`) a curved face at normal incidence acts as a thin phase screen
   -(w/c)(n2 - n1) sag(x, y), with the conic sag above, on the carried profile:
   * A spatial `bulk` piece applies its front face to the carried profile and its back face to the field leaving. A field built from the
@@ -491,7 +503,15 @@ per s and p, with the extra internal absorption of each round trip. The replica 
 fused silica). η_k is the mode overlap of the replica with the main beam: its lateral offset 2 k d tan θ_t cos θ and
 the tilt of a wedge (2 k n α) reduce it, η = exp(-s²/2w²) exp(-(π w δ/λ)²/2), with w from the tracked beam,
 `ghosts.beamRadiusM` or `beamRadiusM` (full overlap and a note when none is known). `ghosts.overlap` sets it
-directly; `frontReflectance` / `backReflectance` replace the coatings' values. The grid planner widens the time
+directly; `frontReflectance` / `backReflectance` replace the coatings' values.
+
+With beam tracking on, flat faces at normal incidence add the defocus of the extra path to η_k. A flat face has no power, so the
+ghost of order k is the main beam after an extra reduced length 2 k L / n. With q̂ the reduced beam parameter, η_k also has the
+factor (η_x η_y)^¼, where η is the Gaussian coupling of q̂ and q̂ + 2 k L / n on each axis. For a round beam this is
+[1 + (k L / (n z_R))²]^−½, with z_R = π w0² / λ. It matters only for a tight focus: a 1 mm beam and 3 mm of glass lose 2·10⁻⁷.
+It is left out, with a note, at oblique incidence and for tilted or wedged `faces` (the tangential and sagittal defocus there are
+not modelled), for M² > 1, with a user `overlap`, and for a `lens` without curved faces. With a `kerrLens` element before, the
+overlap is that of the carried beam; the time window is still sized from the compile-time level. The grid planner widens the time
 window for the replicas down to `grid.satelliteLevel` (default 1e-8, combinations of several elements' ghosts
 included; see [Run spec](run-spec.md#grid)). The reflectances come from the coatings **at each wavelength**
 (a `table` or `stack` coating gives a spectrally varying ghost); weak ghosts far outside a manual window are reported by name,

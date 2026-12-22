@@ -785,15 +785,28 @@ namespace UltrafastEngine.Transverse
             return q;
         }
 
+        /// <summary>The beam the element's field starts from: the Kerr-lensed beam carried from an earlier kerrLens element (Engine/CarriedBeam.cs)
+        /// when <see cref="Beam"/> is the compile-time tracked one and no carried profile exists (a profile holds the lens already), else <see cref="Beam"/>.</summary>
+        private IBeamModel StartBeam(ActiveContext ctx, PulseField p)
+        {
+            var carried = ctx?.Path?.CarriedBeam;
+            if (carried == null || !BeamFromTracking || p.Profile != null || ctx.Element == null) return Beam;
+            var inside = Engine.CarriedBeam.Inside(ctx.Element, carried);
+            string note = "beam: the Kerr-lensed beam carried from '" + ctx.Path.CarriedBeamFrom + "' (" + inside.Describe() + " at the start), not the compile-time tracked beam";
+            if (ctx.Record != null && !ctx.Record.Notes.Contains(note)) ctx.Record.Notes.Add(note);
+            return inside.ToModel(TrackedIndex);
+        }
+
         private PulseField ExecuteOnce(ActiveContext ctx, PulseField p)
         {
             var g = p.Grid; int n = g.N;
             Func<double, double> idx = w => Material.IndexAt(w);
-            double wexp = TransverseStart.ExpectedRadius(Beam, LengthM, p, Spec.InitialProfile);
+            var beam = StartBeam(ctx, p);
+            double wexp = TransverseStart.ExpectedRadius(beam, LengthM, p, Spec.InitialProfile);
             if (!(wexp > 0)) wexp = !double.IsNaN(Spec.RadiusM) ? Spec.RadiusM : Spec.HalfWidthXM;      // a measured map: the explicit grid
             if (!(wexp > 0)) throw new InvalidOperationException("element '" + ctx.Element.Id + "': cannot size the transverse grid (no beam model and no carried profile).");
             var basis = Spec.CreateBasis(wexp);
-            var prof = TransverseStart.Initial(Spec, basis, p, Beam, idx, ctx.Element.Id, ctx.Record.Notes, out bool carried);
+            var prof = TransverseStart.Initial(Spec, basis, p, beam, idx, ctx.Element.Id, ctx.Record.Notes, out bool carried);
             basis = prof.Basis;
             ctx.Record.Values["gridExtentM"] = basis.Extent;
             var (sagFront, sagBack, thickness) = PrepareFaces(ctx, prof, carried, g);

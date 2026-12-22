@@ -546,7 +546,19 @@ namespace UltrafastEngine.Engine
                 foreach (var w in stats.Warnings) { string msg = "Element '" + el.Id + "': " + w + "."; if (!res.Warnings.Contains(msg)) res.Warnings.Add(msg); }
             }
             if (splitNarrow) pulse = ApplyLinear(tail, pulse, narrowHalf, AxisOf(pulse.Grid), rec, ref own, AxisOf, cr.Run.Grid.TailExactSteps);
-            pulse = ApplyWithSegments(pulse, el.Post, true);
+            var post = el.Post;
+            if (carriedIn != null && post.Any(t => t is Optics.GhostTerm))
+            {
+                // the ghosts' overlap with the Kerr-lensed beam that arrives (the window's satellite table stays the compile-time one)
+                bool followed = false;
+                post = post.Select(t =>
+                {
+                    if (t is Optics.GhostTerm gh && gh.OverlapFor?.Invoke(carriedIn) is double[] o) { followed = true; return (LinearTerm)gh.WithOverlap(o); }
+                    return t;
+                }).ToList();
+                if (followed) rec.Notes.Add("ghosts: the overlap is that of the Kerr-lensed beam carried from '" + path.CarriedBeamFrom + "'");
+            }
+            pulse = ApplyWithSegments(pulse, post, true);
             rec.BIntegralRad += faceB;
             if (faceB != 0)   // a negative n2 gives a negative B: the pulse-averaged values are summed with their sign
             {
@@ -595,7 +607,7 @@ namespace UltrafastEngine.Engine
                 if (carriedOut == null) rec.Notes.Add("beam tracking: " + why + " (from '" + path.CarriedBeamFrom + "')");
                 else if (el.Active is Crystals.CrystalElement || el.Active is Gain.GainElement || el.Active is Gain.AmplifierElement)
                     rec.Notes.Add("beam tracking: the Kerr-lensed beam carried from '" + path.CarriedBeamFrom + "' passes this element by its ray matrix; the element works with it unless it has a beam (or modeRadiusM) of its own");
-                else if (el.Active != null) rec.Notes.Add("beam tracking: the Kerr-lensed beam carried from '" + path.CarriedBeamFrom + "' passes this element by its ray matrix; the element itself works with its compile-time beam");
+                else if (el.Active != null && !(el.Active is Transverse.SpatialBulkElement sbc && sbc.BeamFromTracking)) rec.Notes.Add("beam tracking: the Kerr-lensed beam carried from '" + path.CarriedBeamFrom + "' passes this element by its ray matrix; the element itself works with its compile-time beam");
             }
             var beamOut = carriedOut ?? el.BeamOut;
             if (carriedOut != null) res.CarriedBeams[el.Id] = carriedOut;
@@ -605,7 +617,7 @@ namespace UltrafastEngine.Engine
                 rec.Values["trackedBeamRadiusXM"] = beamOut.RadiusX; rec.Values["trackedBeamRadiusYM"] = beamOut.RadiusY;
                 rec.Values["trackedCurvatureXM"] = beamOut.CurvatureX; rec.Values["trackedCurvatureYM"] = beamOut.CurvatureY;
                 if (double.IsNaN(rec.BeamRadiusXM)) { rec.BeamRadiusXM = beamOut.RadiusX; rec.BeamRadiusYM = beamOut.RadiusY; }
-                Optics.Couplings.Report(el.BeamOut, pulse, rec.Values);
+                Optics.Couplings.Report(beamOut, pulse, rec.Values);
             }
             if (el.Surface != null && !double.IsNaN(el.Surface.BeamRadiusXM))
             {

@@ -259,12 +259,57 @@ namespace UltrafastEngine.Engine
                 ce.Post.Add(g);
                 ce.SatelliteDelayS = Math.Max(ce.SatelliteDelayS, orders * delay);
                 var (g0s, g0p) = rt(c.Omega0);
-                double lv = Math.Max(g0s.Magnitude * g0s.Magnitude, g0p.Magnitude * g0p.Magnitude);
-                for (int k = 1; k <= orders; k++) ce.Satellites.Add((k * delay, Math.Pow(lv, k) * ov[k - 1] * ov[k - 1]));
-                ce.Notes.Add(string.Format(CultureInfo.InvariantCulture, "ghost: +{0:G4} ps per round trip, relative intensity {1:G3} (s) / {2:G3} (p) x overlap {3:G3}",
-                    delay * 1e12, g0s.Magnitude * g0s.Magnitude, g0p.Magnitude * g0p.Magnitude, ov[0] * ov[0]));
-                c.Out.Provenance.Record("element:" + e.Id, "ghosts", g.Description, gr?.Source ?? ModelSource.SystemData, gr?.Origin ?? "system file");
+                void Finish()
+                {
+                    double lv = Math.Max(g0s.Magnitude * g0s.Magnitude, g0p.Magnitude * g0p.Magnitude);
+                    for (int k = 1; k <= orders; k++) ce.Satellites.Add((k * delay, Math.Pow(lv, k) * ov[k - 1] * ov[k - 1]));
+                    ce.Notes.Add(string.Format(CultureInfo.InvariantCulture, "ghost: +{0:G4} ps per round trip, relative intensity {1:G3} (s) / {2:G3} (p) x overlap {3:G3}",
+                        delay * 1e12, g0s.Magnitude * g0s.Magnitude, g0p.Magnitude * g0p.Magnitude, ov[0] * ov[0]));
+                    c.Out.Provenance.Record("element:" + e.Id, "ghosts", g.Description, gr?.Source ?? ModelSource.SystemData, gr?.Origin ?? "system file");
+                }
+                // flat faces reflect without power: the ghost is the beam after an extra path inside, so its overlap also has the defocus
+                if (!FlatGhostDefocusApplies(c, ce, go, Math.Abs(aoi) < 1e-12)) Finish();
+                else
+                {
+                    double nIn = mat.IndexAt(c.Omega0), Lp = L;
+                    double wUser = go.GetDouble("beamRadiusM", Num(c, e, "beamRadiusM", double.NaN));
+                    var shiftTilt = new Func<int, double, double>((k, w) => GhostTerm.Overlap(2 * k * d * Math.Tan(tt0) * Math.Cos(aoi), 2 * k * nIn * wedge, w, lam0));
+                    ce.AfterTracking.Add(() =>
+                    {
+                        var back = ce.BeamAtBackVertex ?? ce.BeamOut;
+                        for (int k = 1; k <= orders; k++) ov[k - 1] *= FlatGhostDefocus(back, nIn, Lp, k);
+                        g.OverlapFor = carried =>
+                        {
+                            var at = CarriedBeam.To(ce, carried, ce.BeamAtBackVertex ?? ce.BeamOut);
+                            if (at == null) return null;
+                            var front = CarriedBeam.Inside(ce, carried);
+                            double w = double.IsNaN(wUser) ? (tx ? front.RadiusX : front.RadiusY) : wUser;
+                            return Enumerable.Range(1, orders).Select(k => shiftTilt(k, w) * FlatGhostDefocus(at, nIn, Lp, k)).ToArray();
+                        };
+                        Finish();
+                    });
+                }
             }
+        }
+
+        /// <summary>Whether a flat-face ghost's overlap takes the defocus of its extra path: beam tracking on, no user "overlap", normal incidence
+        /// (at oblique incidence the tangential and sagittal defocus are not modelled: shift and tilt only) and M^2 = 1 (the overlap of
+        /// embedded Gaussians with M^2 > 1 is not this formula). Notes why when it does not.</summary>
+        private static bool FlatGhostDefocusApplies(Ctx c, CompiledElement ce, JsonObject go, bool normal)
+        {
+            if (c.Track == null || go.Has("overlap")) return false;
+            if (!normal) { ce.Notes.Add("ghosts: at oblique incidence the overlap has the ghost's shift and tilt only, not its defocus; give ghosts.overlap if it matters"); return false; }
+            if (c.Track.M2x > 1 || c.Track.M2y > 1) { ce.Notes.Add("ghosts: the beam has M^2 > 1, so the overlap of the flat faces' ghost leaves out its defocus (shift and tilt only); give ghosts.overlap if it matters"); return false; }
+            return true;
+        }
+
+        /// <summary>Field overlap of the order-k ghost of two flat faces (length <paramref name="l"/>, index <paramref name="n"/>, normal incidence)
+        /// with the main beam: the ghost is the beam after the extra reduced length 2 k l / n, and the factor is (eta_x eta_y)^(1/4) with eta the
+        /// Gaussian coupling of q^ and q^ + 2 k l / n (a common propagation leaves it unchanged, so any plane of the element will do).</summary>
+        private static double FlatGhostDefocus(BeamState at, double n, double l, int k)
+        {
+            double extra = 2 * k * l / n;
+            return Math.Pow(Optics.FaceCurvature.GaussianOverlap(at.Qx, at.Qx + extra) * Optics.FaceCurvature.GaussianOverlap(at.Qy, at.Qy + extra), 0.25);
         }
 
         /// <summary>
@@ -373,7 +418,28 @@ namespace UltrafastEngine.Engine
                 ce.Notes.Add("ghosts: the beam has M^2 > 1, so the overlap of the curved faces' ghost leaves out its focusing (shift and tilt only); give ghosts.overlap if it matters");
                 curved = false;
             }
-            if (!curved) { Finish(); return; }
+            if (!curved)
+            {
+                // flat faces reflect without power: the overlap also has the defocus of the extra path (a lens's surfaces are curved: not this)
+                bool wedgedOrTilted = ce.Faces?.Inside != null && ce.Faces.Tilted;
+                if (type == "lens" || ce.Faces?.Curved == true || !FlatGhostDefocusApplies(c, ce, go, !wedgedOrTilted)) { Finish(); return; }
+                double Lf = L;
+                ce.AfterTracking.Add(() =>
+                {
+                    var back = ce.BeamAtBackVertex ?? ce.BeamOut;
+                    for (int k = 1; k <= orders; k++) ov[k - 1] *= FlatGhostDefocus(back, n0, Lf, k);
+                    gt.OverlapFor = carried =>
+                    {
+                        var at = CarriedBeam.To(ce, carried, ce.BeamAtBackVertex ?? ce.BeamOut);
+                        if (at == null) return null;
+                        var front = CarriedBeam.Inside(ce, carried);
+                        double w = go.GetDouble("beamRadiusM", Math.Max(front.RadiusX, front.RadiusY));
+                        return Enumerable.Range(1, orders).Select(k => GhostTerm.Overlap(k * shift, 2 * k * n0 * wedge, w, lam0) * FlatGhostDefocus(at, n0, Lf, k)).ToArray();
+                    };
+                    Finish();
+                });
+                return;
+            }
             var fsC = ce.Faces; double Lc = L;
             ce.AfterTracking.Add(() =>
             {
@@ -387,6 +453,17 @@ namespace UltrafastEngine.Engine
                         ov[k - 1] = Math.Pow(ex * ey, 0.25) * GhostTerm.Overlap(k * shift, 2 * k * n0 * wedge, wB, lam0);
                     }
                     ce.Notes.Add("ghosts: curved faces -- the overlap includes the q mismatch of the ghost, focused by the faces as mirrors from inside (Gaussian overlap at the back vertex)");
+                    gt.OverlapFor = carried =>
+                    {
+                        var at = CarriedBeam.To(ce, carried, ce.BeamAtBackVertex);
+                        if (at == null) return null;
+                        double w = go.GetDouble("beamRadiusM", Math.Max(at.RadiusX, at.RadiusY));
+                        return Enumerable.Range(1, orders).Select(k =>
+                        {
+                            var (ex, ey) = CurvedGhostOverlap(fsC, at, n0, Lc, c.Omega0, k);
+                            return Math.Pow(ex * ey, 0.25) * GhostTerm.Overlap(k * shift, 2 * k * n0 * wedge, w, lam0);
+                        }).ToArray();
+                    };
                 }
                 Finish();
             });
