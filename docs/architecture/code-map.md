@@ -256,6 +256,7 @@ Each folder under `plugins/` holds a `plugin.json` (id, entry class, `requires`)
 | `CalculatorCommands.cs` | `coatings.material` and the calculator commands (admittance, ellipsometry, map, band average, loss budget, LIDT ranking) |
 | `NonlinearProblem.cs` | shared set-up of the nonlinear validation levels, the Level 1 and Level 1.5 read-outs, the validity numbers; time-dependent layers (`LayerIndexChange`, `LayerModulation`) |
 | `QuasiStaticTmm.cs` | Level 2: the quasi-static sliced transfer matrix (`SlicedTmm`), with the sublayer index n + dn(t) of time-dependent layers |
+| `Berreman4x4.cs` | 4x4 transfer matrix of anisotropic sublayers between isotropic media (`Berreman4x4.Solve` -> `JonesRT`, optional fields at the sublayer centres); reference for the two-polarisation weights |
 | `Fdtd1D.cs` | Level 3: one-dimensional FDTD; time-dependent layers as a time-dependent permittivity (real part) and a conduction current (imaginary part) |
 | `NonlinearCommands.cs`, `NonlinearValidationCommands.cs` | the `coatings.nonlinear_*` commands of the validation levels |
 

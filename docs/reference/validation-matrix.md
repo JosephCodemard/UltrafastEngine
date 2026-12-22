@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1586 tests** in 178 classes. **1242** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **45** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1590 tests** in 179 classes. **1246** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **45** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -13,6 +13,7 @@ Every C# test of the engine: **1586 tests** in 178 classes. **1242** of them che
 | [Fitting plugin: Bayesian optimisation](#bayesianoptimisationtests) | `BayesianOptimisationTests` | 4 | 4 |
 | [Beam sources and masks: Hermite-Gauss, Laguerre-Gauss, Bessel, Airy, measured near fields, axicon, zone plate, vortex, slits](#beamsourcetests) | `BeamSourceTests` | 17 | 16 |
 | [Gaussian beam tracking: thermal lenses and spatio-temporal couplings](#beamtrackingtests) | `BeamTrackingTests` | 17 | 16 |
+| [Coatings](#berremantests) | `BerremanTests` | 4 | 4 |
 | [Photo-ionisation and plasma](#birthphasetests) | `BirthPhaseTests` | 7 | 7 |
 | [Branched systems: splitter family, Gouy and crystal phases, mode overlap, profiles meeting, crystal ports](#branchedelementstests) | `BranchedElementsTests` | 13 | 9 |
 | [Branched systems: ports, graph compiler, interference, loops](#branchingtests) | `BranchingTests` | 19 | 8 |
@@ -316,6 +317,17 @@ Gaussian beam tracking: thermal lenses and spatio-temporal couplings.
 | `TwoGratings_GiveTreacysGdd_AndTheGratingPairsSpatialChirp` | Treacy grating pair (IEEE JQE 5, 454 (1969)), Kostenbauder ray-pulse matrices | 0.1 %, 0.2 % |
 | `TwoGratings_ReproduceTreacysThirdOrderDispersion` | Treacy, IEEE JQE 5, 454 (1969): TOD of the exact grating-pair phase | 0.5 % |
 | `ZeroDispersionStretcher_4f_LeavesNoGddAndNoCouplings` | Martinez zero-dispersion stretcher: GDD = 0 | < 10⁻⁶ of k0 f F² |
+
+## BerremanTests
+
+Coatings.
+
+| test | reference | tolerance |
+|---|---|---|
+| `InPlaneBirefringence_AtThirtyDegrees_EqualsTheRotatedIsotropicSolutions` | Jones matrix of an in-plane birefringent film at normal incidence: rotation of two isotropic transfer matrices | 1e-12 |
+| `IsotropicLayers_EqualTheTwoByTwoTransferMatrix` | Characteristic-matrix method (core ThinFilm.Evaluate) | 1e-12 |
+| `LosslessHermitianTensor_AtFortyFiveDegrees_ConservesEnergy` | Energy conservation of a lossless (Hermitian permittivity) film stack | 1e-12 |
+| `UniaxialHalfSpace_AxisAlongTheNormal_GivesTheAnalyticRp` | Boundary conditions of a uniaxial half-space, optic axis along the normal: Y_p = n_o n_e / sqrt(n_e^2 - xi^2) | 1e-12 |
 
 ## BirthPhaseTests
 

@@ -785,6 +785,15 @@ so the discretisation error of the linear reflection does not enter it; `linearR
 the FDTD next to the transfer matrix. The energy balance (reflected + transmitted fluence + integral J . E, over the incident fluence, minus 1) is
 `energyBalance`. Limits: normal incidence, one polarisation, nondispersive lossless layers (the carrier index), no depletion of the neutrals.
 
+#### Anisotropic reference solver (Berreman 4x4)
+
+With s and p light together, a nonlinear change of a film's permittivity has off-diagonal elements and couples s and p inside the stack. The plugin
+has the 4x4 transfer matrix of Berreman (J. Opt. Soc. Am. 62, 502 (1972)) for this: `Berreman4x4.Solve` takes a 3x3 relative permittivity per
+sublayer between isotropic media and returns the Jones reflection and transmission (`Rsp` = s output for a p input; unit-vector field amplitudes,
+r_p = r_s at normal incidence, transmission power-normalised) and, on request, the field vector at each sublayer centre. It is a C# class used by the
+tests as the reference for the two-polarisation weights; it has no command of its own. Tests: `BerremanTests` (isotropic layers against the
+characteristic matrix, a uniaxial half-space, in-plane birefringence, energy conservation).
+
 #### Time-dependent layers in Levels 2 and 3
 
 The three commands take layer override rules in `"overrides"` ([Surfaces: overriding layers](../reference/coatings.md#overriding-layers)),

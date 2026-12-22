@@ -2,6 +2,10 @@
 
 ## 1.0.0 (2026-12-04)
 
+**Coatings: Berreman 4x4 reference solver**
+- Added: `Berreman4x4.Solve` (coatings plugin), the transfer matrix of anisotropic sublayers, as the reference for two polarisations at oblique incidence.
+- Tests: `BerremanTests` (4).
+
 **Carried Kerr-lensed beam with couplings; defocus of flat-face ghosts**
 - Changed: the carried Kerr-lensed beam now carries the spatial and angular dispersion; the coupling report and `spaceTime` use them, and a spatial element that starts from the tracked beam starts from the carried one.
 - Changed: with beam tracking on, ghosts of parallel flat faces, at normal and oblique incidence (bulk, crystal, gain, amplifier, plate, window, ND filter), lose overlap from the defocus of their extra path, and after a `kerrLens` element use the carried beam. Numbers change only for tightly focused beams. Curved parallel faces at tilted incidence now take the shorter air path of the displaced ghost.
