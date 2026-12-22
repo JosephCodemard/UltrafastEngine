@@ -47,6 +47,8 @@ MODULES = [
     ("ultrafast.components", "components/__init__.py", "Optical components by kind (CapWords aliases of the builders)."),
     ("ultrafast.sources", "sources.py", "Pulses, beams, measured spectra (CapWords aliases)."),
     ("ultrafast.instruments", "instruments/__init__.py", "One factory per instrument kind."),
+    ("ultrafast.optim", "optim/__init__.py", "Optimisation from Python: named engine solvers, your own minimiser or ask / tell object."),
+    ("ultrafast.optim.adapters", "optim/adapters.py", "SciPy and nevergrad optimisers for ultrafast.optimize (not dependencies)."),
     ("ultrafast.algorithms.zernike", "algorithms/zernike.py", "Zernike polynomials (Noll), fit and evaluate, in NumPy."),
     ("ultrafast.results", "results/__init__.py", "Results and curve metrics."),
 ]

@@ -19,6 +19,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using UltrafastEngine.Models;
 using UltrafastEngine.Optimisation;
 using UltrafastEngine.Serialization;
 
@@ -46,14 +47,18 @@ namespace UltrafastEngine.Engine
             for (int i = 0; i < points.Count; i++) results[i] = Result(outs[i], errs[i]);
         }
 
-        internal EvalResult Result(double[] outs, string err)
+        internal EvalResult Result(double[] outs, string err) => Result(outs, err, out _, out _);
+
+        /// <summary>As above, also giving the term values y and the constrained quantities c (null for a failed point), so that they are
+        /// computed (and callbacks called) once.</summary>
+        internal EvalResult Result(double[] outs, string err, out double[] y, out double[] c)
         {
+            y = null; c = null;
             var e = new EvalResult { Outputs = outs, Error = err };
             if (Merit.ConstraintCount > 0) e.G = Enumerable.Repeat(FailedConstraint, Merit.ConstraintCount).ToArray();
             if (err != null) { e.F = double.PositiveInfinity; return e; }
-            double[] y, c;
             try { (y, c) = Merit.Evaluate(outs); }
-            catch (Exception ex) when (!(ex is OperationCanceledException)) { e.F = double.PositiveInfinity; e.Error = "merit: " + ex.Message; return e; }
+            catch (Exception ex) when (!(ex is OperationCanceledException || ex is UserCallbackException)) { e.F = double.PositiveInfinity; e.Error = "merit: " + ex.Message; return e; }
             for (int k = 0, at = 0; k < c.Length; at += Merit.Constraints[k].Count, k++)
                 if (!double.IsNaN(c[k])) Merit.Constraints[k].Fill(c[k], e.G, at);
             double f = 0;
@@ -106,6 +111,7 @@ namespace UltrafastEngine.Engine
                 Objective = objective, Cancel = ctx.Cancel, Constraints = objective.Merit.ConstraintCount,
             };
             var options = new MinimiseOptions { Checkpoint = os.Checkpoint, CheckpointEvery = os.CheckpointEvery };
+            if (spec.OnBatch != null) options.Progress = r => spec.OnBatch(r.Evaluations, r.F, objective.Values(r.X));
             if (os.Checkpoint != null)
             {
                 string key = string.Join("|", method, spec.Seed, spec.Objective, spec.Goal, spec.Target.ToString("R", CultureInfo.InvariantCulture),
@@ -137,6 +143,8 @@ namespace UltrafastEngine.Engine
                 options.Resume = null;
                 r0 = Optimisers.Minimise(problem, method, settings, budget, options);
             }
+            foreach (var e in r0.History)
+                res.History.Add(new Evaluation { Index = e.Index, Batch = e.Batch, X = objective.Values(e.X), Result = e.Result, Replayed = e.Replayed });
             var bv = objective.Values(r0.X);
             var o = new JsonObject();
             for (int k = 0; k < d; k++) o.Set(spec.Parameters[k].Name, bv[k]);

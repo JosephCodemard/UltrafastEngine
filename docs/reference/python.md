@@ -55,6 +55,7 @@ The API, by task. Every function takes SI units, with the unit in the name (`dur
 | `uf.plot(result, "overview" | "temporal" | "spectrum" | "phase" | "losses" | "elements" | "measurements" | "numbers")` | quick matplotlib plots |
 | `ultrafast.plotting.report(result_or_folder, out_dir)` | all figures as PNG/SVG + `report.pdf` (see [Plotting](#plotting-results)) |
 | `uf.study(system, spec, parameters=[...], outputs=[...], mode="scan" \| "optimize" \| "sensitivity" \| "coherence", **options)` | parameter studies ([Parameter studies](studies.md)); related: `uf.coherence(...)`, `uf.scan(...)` ([below](#scans)), `uf.estimate_memory(...)` and the `MemoryWarning` it raises, `uf.retrieve_multi(...)` |
+| `uf.optimize(system, run, variables, merit, constraints=, method=, progress=, ...)` | minimise a merit function with an engine solver, your own `minimize(f, x0, bounds)` or an ask / tell object; `uf.optim.adapters` for SciPy and nevergrad ([Optimisation](optimisation.md#from-python)) |
 | `uf.retrieve("pcgpa" \| "epie" \| "dscan" \| "gerchbergSaxton", trace, instrument=, fundamental=, material=, output=)` | pulse retrieval; returns a ready-to-use `"pulse"` ([Pulse retrieval](retrieval.md)) |
 | `uf.materials.available()`, `.show(name)`, `.import_page(path, name=)`, `.refractiveindex(page, pressure_bar=, temperature_k=)` | material library and refractiveindex.info pages ([Materials](materials.md#refractiveindexinfo-pages)) |
 | `uf.devices(selftest=False, benchmark=False, backend=None, device=None)` | compute back-ends and devices (CPU, CUDA, OpenCL), optional self-test against the CPU ([GPU](../plugins/gpu.md)) |
@@ -93,7 +94,8 @@ still imports (a test checks a list of the old names); only `ultrafast.diagram` 
 | `ultrafast.components` | the same builders by kind with CapWords names: `optics` (`Mirror`, `Lens`, `Grating`, `Mask`, `Wavefront` ...), `splitters` (`BeamSplitter`, `Dichroic`, `Delay` ...), `polarisation`, `crystals`, `fibres`, `amplifiers` (`Gain`, `Pump`, ...), `media` (`Bulk`, `Gap`) |
 | `ultrafast.sources` | `Pulse`, `Cw`, `GaussianBeam`, `MeasuredSpectrum`, `Pedestal`, `InitialProfile` ... |
 | `ultrafast.instruments` | one factory per kind: `Spectrometer`, `Frog`, `DScan`, `Camera`, `WavefrontSensor` ..., plus `Axis`, `Detector` |
-| `ultrafast.algorithms` | NumPy-only algorithms: `zernike` (Noll polynomials, fit, evaluate), `retrieval`, `optimisation` |
+| `ultrafast.algorithms` | NumPy-only algorithms: `zernike` (Noll polynomials, fit, evaluate), `retrieval`, `optimisation` (`study`, `optimize`) |
+| `ultrafast.optim` | `optimize`, the `Optimiser` protocol, `OptimiseResult`; `ultrafast.optim.adapters` (SciPy, nevergrad) |
 | `ultrafast.results` | `Result`, `SavedResult`, `load`, curve metrics (`fwhm`, `rms_width`, `strehl_marechal`) |
 | `ultrafast.plotting` | figures and reports (below) |
 

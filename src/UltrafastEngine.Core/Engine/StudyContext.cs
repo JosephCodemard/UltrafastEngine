@@ -157,7 +157,7 @@ namespace UltrafastEngine.Engine
                 outv = Studies.Extract(rr, spec.Outputs);
                 if (spec.ArrayOutputs.Count > 0) _kept[values] = spec.ArrayOutputs.Select(a => Studies.ExtractArray(rr, a)).ToArray();
             }
-            catch (Exception ex) when (!(ex is OperationCanceledException)) { err = ex.Message; outv = spec.Outputs.Select(_ => double.NaN).ToArray(); }
+            catch (Exception ex) when (!(ex is OperationCanceledException || ex is UserCallbackException)) { err = ex.Message; outv = spec.Outputs.Select(_ => double.NaN).ToArray(); }
             if (cacheFile != null && err == null) Studies.WritePoint(cacheFile, outv);
             lock (_lock) _progress?.Invoke(++_done, _total);
             return (outv, err);

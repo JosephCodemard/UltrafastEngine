@@ -40,9 +40,9 @@ def test_old_diagram_path_warns_and_is_the_new_module():
 
 def test_new_packages_import_without_warnings_and_without_matplotlib():
     code = ("import sys, ultrafast, ultrafast.plotting, ultrafast.system, ultrafast.components, ultrafast.instruments, ultrafast.sources,"
-            " ultrafast.algorithms, ultrafast.results\n"
+            " ultrafast.algorithms, ultrafast.results, ultrafast.optim, ultrafast.optim.adapters\n"
             "from ultrafast.system import Sequential, Branched\nfrom ultrafast.components import BeamSplitter\n"
-            "assert 'matplotlib' not in sys.modules and 'PIL' not in sys.modules, 'matplotlib / Pillow must stay lazy'\nprint('ok')")
+            "assert 'scipy' not in sys.modules and 'nevergrad' not in sys.modules\nassert 'matplotlib' not in sys.modules and 'PIL' not in sys.modules, 'matplotlib / Pillow must stay lazy'\nprint('ok')")
     r = subprocess.run([sys.executable, "-W", "error::DeprecationWarning", "-c", code], capture_output=True, text=True,
                        env={**__import__("os").environ, "PYTHONPATH": str(SRC)})
     assert r.returncode == 0 and "ok" in r.stdout, r.stderr[-800:]
@@ -57,6 +57,13 @@ def test_aliases_are_the_builders_so_typed_returns_are_kept():
     assert ins.Spectrometer(name="o") == b.instrument("spectrometer", "end", "o")
     assert ins.Frog("end", "f", type="pg") == b.instrument("frog", "end", "f", type="pg")
     assert ins.SfaSpectrum(name="h", gas="Ar", intensityScaleWPerM2=1e18) == b.instrument("sfaSpectrum", "end", "h", gas="Ar", intensityScaleWPerM2=1e18)
+
+
+def test_optimisation_names_are_the_same_functions():
+    import ultrafast as uf
+    from ultrafast.algorithms import optimisation
+    assert uf.optimize is uf.optim.optimize is optimisation.optimize and uf.study is optimisation.study
+    assert uf.Optimiser is uf.optim.Optimiser and uf.OptimiseResult is optimisation.OptimiseResult
 
 
 def test_every_builder_is_grouped_or_listed_as_build_only():

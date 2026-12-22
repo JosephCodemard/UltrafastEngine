@@ -13,7 +13,7 @@ Top level: `import ultrafast as uf`.
 
 UltrafastEngine -- nonlinear ultrafast pulse propagation through complete optical systems.
 
-Exported names: `ElementContext`, `MemoryWarning`, `ResponseContext`, `Result`, `Run`, `Scan`, `System`, `UltrafastError`, `UnverifiedInput`, `algorithms`, `benchmark`, `build`, `calc`, `capabilities`, `cells`, `coherence`, `command`, `components`, `crystal`, `devices`, `estimate_memory`, `instruments`, `laser`, `load`, `materials`, `measured`, `plot`, `plugins`, `results`, `retrieve`, `retrieve_multi`, `run`, `scan`, `set_default_backend`, `sources`, `studies`, `study`, `system`, `types`, `version`
+Exported names: `ElementContext`, `MemoryWarning`, `OptimiseResult`, `Optimiser`, `ResponseContext`, `Result`, `Run`, `Scan`, `System`, `UltrafastError`, `UnverifiedInput`, `algorithms`, `benchmark`, `build`, `calc`, `capabilities`, `cells`, `coherence`, `command`, `components`, `crystal`, `devices`, `estimate_memory`, `instruments`, `laser`, `load`, `materials`, `measured`, `optim`, `optimize`, `plot`, `plugins`, `results`, `retrieve`, `retrieve_multi`, `run`, `scan`, `set_default_backend`, `sources`, `studies`, `study`, `system`, `types`, `version`
 
 ### `plot(result, what: str = 'overview', ax = None)`
 
@@ -68,7 +68,7 @@ A run, scan or fit is estimated to need more than 80 % of the free memory (docs/
 
 Memory one run of ``system`` with ``run_spec`` is estimated to hold, without running it (docs/reference/memory.md).
 
-### `study(system: Any, run_spec: Any, parameters: 'Sequence[T.StudyParameter]' = (), outputs: Sequence[str] = (), mode: Literal['scan', 'optimize', 'sensitivity', 'coherence'] = 'scan', output: Optional[PathLike] = None, **options) -> dict`
+### `study(system: Any, run_spec: Any, parameters: 'Sequence[T.StudyParameter]' = (), outputs: Sequence[str] = (), mode: Literal['scan', 'optimize', 'sensitivity', 'coherence'] = 'scan', output: Optional[PathLike] = None, functions: Optional[Mapping[str, Callable[..., Any]]] = None, **options) -> dict`
 
 Parameter study (docs/reference/studies.md): ``mode`` "scan" (``sampling`` grid | random | lhs | sobol, ``samples``), "optimize" (``objective={"output": ..., "goal": "min" | "max" | "target", "target": ...}``) or "sensitivity" (``sensitivity={"method": "local" | "sobol"}``) or "coherence" (``coherence={"trials": 10, "at": "end"}``: repeated runs with independent quantum noise, result in ``analysis["coherence"]``). Parameters are ``{"path": "element:ID/key", "min", "max"}``; outputs are names like ``"pulse:end/fwhmS"``, ``"record:plate/BIntegralRad"``, ``"instrument:ac/fwhmS"``. Returns the study result (rows, analysis); ``output`` also writes study.json / study.csv. The keyword options are the other keys of a study (``T.StudyOptions``, from schemas/study.schema.json); a key the engine does not know is an error under ``ULTRAFAST_STRICT_OPTIONS=1`` and a note in the result otherwise.
 
@@ -573,11 +573,11 @@ Where an instrument looks (docs/reference/instruments.md): ``plane`` "near" | "f
 
 One varied parameter of a study (``parameters``; docs/reference/studies.md#parameters): ``path`` as in "element:ID/key", with ``min`` and ``max`` (``scale`` "linear" | "log" | "logit") or a list of ``values``; ``nominal`` is the start of an optimisation.
 
-### `merit_term(output: Optional[str] = None, *, expr: Optional[str] = None, callback: Optional[str] = None, compare: Optional[str] = None, goal: Optional[str] = None, target: Optional[float] = None, weight: Optional[float] = None, scale: Optional[float] = None, name: Optional[str] = None, vars: Optional[Mapping[str, str]] = None, params: Optional[Mapping[str, float]] = None) -> 'T.StudyMeritTerm'`
+### `merit_term(output: Optional[str] = None, *, expr: Optional[str] = None, callback: Optional[Union[str, Callable[..., Any]]] = None, compare: Optional[str] = None, goal: Optional[str] = None, target: Optional[float] = None, weight: Optional[float] = None, scale: Optional[float] = None, name: Optional[str] = None, vars: Optional[Mapping[str, str]] = None, params: Optional[Mapping[str, float]] = None) -> 'T.StudyMeritTerm'`
 
-One term of the merit function of an optimize study (``merit``; docs/reference/optimisation.md#merit-functions). Give one of ``output`` (e.g. "pulse:end/fwhmS", "summary:totals/bIntegralRad"), ``expr`` (over ``vars`` names and earlier term names), ``callback`` or ``compare`` ("instrument/chi2" or "instrument/rms"). The value is divided by ``scale``; ``goal`` "min" (default), "max" or "target"; the terms are summed with their ``weight``.
+One term of the merit function of an optimize study (``merit``; docs/reference/optimisation.md#merit-functions). Give one of ``output`` (e.g. "pulse:end/fwhmS", "summary:totals/bIntegralRad"), ``expr`` (over ``vars`` names and earlier term names), ``callback`` (the name of a registered model function, or the Python function f(base, **context) itself) or ``compare`` ("instrument/chi2" or "instrument/rms"). The value is divided by ``scale``; ``goal`` "min" (default), "max" or "target"; the terms are summed with their ``weight``.
 
-### `constraint(output: Optional[str] = None, *, max: Optional[float] = None, min: Optional[float] = None, equals: Optional[float] = None, tol: Optional[float] = None, scale: Optional[float] = None, expr: Optional[str] = None, callback: Optional[str] = None, name: Optional[str] = None, vars: Optional[Mapping[str, str]] = None, params: Optional[Mapping[str, float]] = None) -> 'T.StudyConstraint'`
+### `constraint(output: Optional[str] = None, *, max: Optional[float] = None, min: Optional[float] = None, equals: Optional[float] = None, tol: Optional[float] = None, scale: Optional[float] = None, expr: Optional[str] = None, callback: Optional[Union[str, Callable[..., Any]]] = None, name: Optional[str] = None, vars: Optional[Mapping[str, str]] = None, params: Optional[Mapping[str, float]] = None) -> 'T.StudyConstraint'`
 
 A bound of an optimize study (``constraints``; docs/reference/optimisation.md#constraints-in-a-study): one quantity (``output``, ``expr`` or ``callback``) and one of ``max``, ``min`` or ``equals``; ``tol`` is the allowed excess in the unit of the quantity.
 
@@ -1344,6 +1344,67 @@ Shack-Hartmann-like wavefront map and Zernike coefficients (Noll, rms waves). Ki
 ### `SfaSpectrum(at: str = 'end', name: Optional[str] = None, **params) -> dict`
 
 Single-atom high-harmonic spectrum of the pulse (strong-field approximation). Kind ``sfaSpectrum``; give ``gas`` or ``ionisationPotentialEv`` and ``intensityScaleWPerM2``; parameters: docs/reference/instruments.md.
+
+## `ultrafast.optim`
+
+Optimisation from Python: named engine solvers, your own minimiser or ask / tell object.
+
+Optimise a simulated setup from Python (docs/reference/optimisation.md#from-python).
+
+### class `Optimiser(Protocol)`
+
+An ask / tell optimiser run by :func:`optimize`. Points are in parameter units, inside the parameter ranges.
+
+* `ask() -> Optional[Sequence[Sequence[float]]]`
+* `tell(points: Sequence[Sequence[float]], values: np.ndarray) -> None`
+
+### class `Evaluation`
+
+One point of the search: ``x`` in the order of the variables, the merit ``f`` (+inf: failed), constraint values ``g`` (holds when at most zero) and the error of a failed point.
+
+
+### class `Sensitivity`
+
+Finite differences of the merit at the optimum for one variable: ``derivative`` (merit per unit of the variable), ``curvature`` (second derivative; NaN at a range end), ``step`` (in the unit of the variable) and ``change`` (the largest change of the merit for one step).
+
+
+### class `Progress`
+
+What the ``progress`` callback of :func:`optimize` receives.
+
+
+### class `OptimiseResult`
+
+The result of :func:`optimize`. ``x`` maps each variable (its name, by default the path) to its best value; ``f`` is the merit there; ``history`` every evaluation in order; ``stop_reason`` as in docs/reference/optimisation.md ("converged", "maxEvaluations", "stopped", ...); ``merit`` and ``constraints`` list each term and bound at the optimum.
+
+* `plot(ax: Any = None) -> Any` -- Merit of every evaluation and the best so far (matplotlib); returns the axes.
+
+### `optimize(system: Any, run: Any, variables: 'Sequence[T.StudyParameter]', merit: 'Union[str, Callable[..., Any], T.StudyMeritTerm, Sequence[T.StudyMeritTerm]]', *, constraints: 'Optional[Sequence[T.StudyConstraint]]' = None, method: Union[Method, Minimiser, Optimiser] = 'nelderMead', max_evaluations: int = 200, max_seconds: Optional[float] = None, tolerance: Optional[float] = None, stall: Optional[int] = None, seed: Optional[int] = None, parallel: Optional[int] = None, optimiser: 'Optional[T.StudyOptimiser]' = None, outputs: Sequence[str] = (), functions: Optional[Mapping[str, Callable[..., Any]]] = None, progress: Optional[Callable[[Progress], Optional[bool]]] = None, sensitivity: bool = True, sensitivity_step: float = 0.001, **options) -> OptimiseResult`
+
+Find the parameter values that minimise a merit function (docs/reference/optimisation.md#from-python).
+
+## `ultrafast.optim.adapters`
+
+SciPy and nevergrad optimisers for ultrafast.optimize (not dependencies).
+
+External optimisers for :func:`ultrafast.optimize`: SciPy and nevergrad. Neither is a dependency of UltrafastEngine; each is imported when its adapter is made. Both search the box of the variables scaled to [0, 1], so variables of different sizes (metres, fs^2) are treated alike.
+
+### `scipy(method: str = 'Nelder-Mead', **options) -> Callable[..., Any]`
+
+``scipy.optimize.minimize`` with ``method`` (e.g. "Nelder-Mead", "Powell", "L-BFGS-B", "COBYLA") and its ``options``.
+
+### class `NevergradOptimiser`
+
+A nevergrad optimiser as an ask / tell object (:class:`ultrafast.optim.Optimiser`).
+
+* `__init__(module: Any, name: str, budget: int, seed: Optional[int], batch: int)`
+* `start(x0: np.ndarray, bounds: Sequence[Tuple[float, float]]) -> None`
+* `ask() -> List[np.ndarray]`
+* `tell(points: Sequence[Sequence[float]], values: np.ndarray) -> None`
+
+### `nevergrad(name: str = 'NGOpt', budget: int = 200, seed: Optional[int] = None, batch: int = 1) -> NevergradOptimiser`
+
+The nevergrad optimiser ``name`` with ``budget`` evaluations, ``batch`` points per ask.
 
 ## `ultrafast.algorithms.zernike`
 

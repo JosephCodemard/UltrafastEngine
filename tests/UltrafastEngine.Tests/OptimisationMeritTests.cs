@@ -214,5 +214,43 @@ namespace UltrafastEngine.Tests
             Refused(O("merit", A(fwhm), "optimiser", O("constraintMode", "feasibility")), "feasibility without de");
             Assert.Throws<JsonException>(() => StudySpec.FromJson(O("mode", "scan", "parameters", A(P("element:b/lengthM", 0.001, 0.05)), "outputs", A("energy:end"), "merit", A(fwhm))), "merit outside optimize");
         }
+
+        [Test(Category = "study")]
+        public void EvaluateCommand_GivesTheRowsAndMeritOfTheStudy()
+        {
+            var (s, r) = StudyOptimizePinTests.KerrPair();
+            var study = O("parameters", A(P("element:b/lengthM", 0.001, 0.05)),
+                "merit", A(O("name", "b", "output", "summary:totals/bIntegralRad", "goal", "target", "target", 1.0)),
+                "constraints", A(O("callback", "twice", "vars", O("x", "summary:totals/bIntegralRad"), "max", 2.0)));
+            var registry = ModelRegistry.CreateDefault();
+            registry.RegisterFunction("twice", c => c.OutRe[0] = 2 * c.Vars["x"][0]);
+            var system = s.ToJson(); var run = r.Raw;
+            var open = Commands.Execute(O("command", "evaluate", "system", system, "run", run, "study", study, "open", true), null, registry);
+            string id = open.GetString("session", null);
+            Assert.True(id != null && open.GetArray("results").Count == 0, "open session");
+            var reply = Commands.Execute(O("command", "evaluate", "session", id, "points", A(A(0.01), A(0.03))));
+            var res = reply.GetArray("results");
+            var scanOut = new double[2];
+            for (int i = 0; i < 2; i++)
+            {
+                var o = res[i].AsObject();
+                double bi = o.GetObject("outputs").GetDouble("summary:totals/bIntegralRad", double.NaN);
+                Assert.Close((bi - 1) * (bi - 1), o.GetDouble("f", double.NaN), 1e-12, 0, "merit");
+                Assert.Close((2 * bi - 2) / 2, o.GetDoubleArray("g")[0], 1e-12, 0, "constraint g");
+                Assert.True(o.GetBool("feasible", false) == (2 * bi <= 2), "feasible");
+                scanOut[i] = bi;
+            }
+            var scan = Studies.Run(s, r, StudySpec.FromJson(O("mode", "scan", "parameters", A(O("path", "element:b/lengthM", "values", A(0.01, 0.03))),
+                "outputs", A("summary:totals/bIntegralRad"))), registry);
+            for (int i = 0; i < 2; i++) Assert.Close(scan.Outputs[i][0], scanOut[i], 1e-12, 0, "the point of a scan");
+            Assert.Throws<JsonException>(() => Commands.Execute(O("command", "evaluate", "session", id, "points", A(A(0.06)))));
+            Assert.True(Commands.Execute(O("command", "evaluate", "session", id, "close", true)).GetBool("closed", false), "closed");
+            Assert.Throws<JsonException>(() => Commands.Execute(O("command", "evaluate", "session", id, "points", A(A(0.01)))));
+            // a failing user callback ends the call instead of becoming a failed point
+            var bad = ModelRegistry.CreateDefault();
+            bad.RegisterFunction("twice", c => throw new UserCallbackException("user code failed"));
+            var again = O("parameters", A(P("element:b/lengthM", 0.001, 0.05)), "merit", A(O("callback", "twice", "vars", O("x", "summary:totals/bIntegralRad"))));
+            Assert.Throws<UserCallbackException>(() => Commands.Execute(O("command", "evaluate", "system", system, "run", run, "study", again, "points", A(A(0.01))), null, bad));
+        }
     }
 }

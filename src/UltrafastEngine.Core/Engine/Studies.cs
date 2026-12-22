@@ -85,6 +85,9 @@ namespace UltrafastEngine.Engine
         public List<StudyMeritTerm> Merit = new List<StudyMeritTerm>();
         /// <summary>The "constraints" of an optimize study.</summary>
         public List<StudyConstraint> Constraints = new List<StudyConstraint>();
+        /// <summary>Optimize studies, set by the host (not a study key): called after every batch with the number of evaluations, the best value
+        /// and the best parameters; returning false stops the study (stop reason "stopped").</summary>
+        public Func<int, double, double[], bool> OnBatch;
         /// <summary>The merit terms: <see cref="Merit"/>, or the one term the "objective" stands for.</summary>
         public IReadOnlyList<StudyMeritTerm> EffectiveMerit() => Merit.Count > 0 || Objective == null ? Merit
             : new List<StudyMeritTerm> { new StudyMeritTerm { Output = Objective, Goal = Goal, Target = Target } };
@@ -207,6 +210,8 @@ namespace UltrafastEngine.Engine
         public List<string> Notes = new List<string>();
         public double ElapsedS;
         public int Evaluations => Parameters.Count;
+        /// <summary>Optimize studies: every evaluation in the solver's order, X in parameter units (not part of <see cref="ToJson"/>).</summary>
+        public List<Optimisation.Evaluation> History = new List<Optimisation.Evaluation>();
 
         public JsonObject ToJson()
         {

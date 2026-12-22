@@ -78,7 +78,7 @@ An unknown `mode` is an error: `study mode must be scan, optimize, sensitivity o
   and, optionally, `"optimiser": {...}` (next section): the solver works on the box of the parameters scaled to [0, 1] (log and logit
   parameters on their scale), starts at the nominal values and hands each batch of points to the study runner, so `parallel`,
   device ensembles and the caches apply. The default solver is Nelder-Mead. The objective output is added to `outputs`; `goal: "target"`
-  minimises (y - target)^2. Instead of `objective`, a list [`merit`](optimisation.md#merit-functions) sums several terms, and
+  minimises (y - target)^2. From Python, [`ultrafast.optimize`](optimisation.md#from-python) builds and runs such a study. Instead of `objective`, a list [`merit`](optimisation.md#merit-functions) sums several terms, and
   [`constraints`](optimisation.md#constraints-in-a-study) bound outputs such as the energy, the B-integral, the bandwidth or a fluence.
   `analysis` holds `optimum` (parameter values), `objective`, `goal`, `value`, `evaluations`, `method`,
   `stopReason`, `converged`, `iterations`, and `minima` for multistart. Every evaluated point is a row of the result.

@@ -37,7 +37,7 @@ EXPORTS: Dict[str, str] = {
     "uf_run_set_array_callback": "SetArray", "uf_run_set_progress_callback": "SetProgress",
     "uf_run_set_element_callback": "SetElement", "uf_run_set_field_callback": "SetField",
     "uf_register_model_callback": "RegisterModelCallback", "uf_register_population_callback": "RegisterPopulationCallback",
-    "uf_run_execute": "RunExecute",
+    "uf_run_execute": "RunExecute", "uf_run_command": "RunCommand",
     "uf_result_summary_json": "ResultSummary", "uf_result_provenance_json": "ResultProvenance",
     "uf_result_array_names": "ResultArrayNames", "uf_result_array_info": "ResultArrayInfo",
     "uf_result_array_copy": "ResultArrayCopy", "uf_result_write": "ResultWrite",
@@ -158,6 +158,7 @@ SIGNATURES = {
     "uf_register_model_callback": (ctypes.c_int, [vp, ctypes.c_char_p, MODEL_FN, vp, ctypes.c_int32]),
     "uf_register_population_callback": (ctypes.c_int, [vp, ctypes.c_char_p, POPULATION_FN, vp]),
     "uf_run_execute": (ctypes.c_int, [vp, vpp]),
+    "uf_run_command": (ctypes.c_int, [vp, ctypes.c_char_p, vpp]),
     "uf_result_summary_json": (ctypes.c_int, [vp, vpp]),
     "uf_result_provenance_json": (ctypes.c_int, [vp, vpp]),
     "uf_result_array_names": (ctypes.c_int, [vp, vpp]),
@@ -169,7 +170,7 @@ SIGNATURES = {
 
 # Functions added after the first release. An older engine library may lack them: the library still loads, and calling one
 # raises an error that says how to update (Library.fn). Every other function is required.
-OPTIONAL = {"uf_pulse_calc", "uf_register_model_callback", "uf_register_population_callback"}
+OPTIONAL = {"uf_pulse_calc", "uf_register_model_callback", "uf_register_population_callback", "uf_run_command"}
 
 
 def _native_name() -> str:

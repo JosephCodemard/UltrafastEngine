@@ -69,6 +69,9 @@ namespace UltrafastEngine.Schema
             return w.Distinct().ToList();
         }
 
+        /// <summary>Keys of a study or evaluate command that are not study keys (a request with the study keys inline).</summary>
+        private static readonly string[] CommandKeys = { "command", "study", "history", "progressCallback", "points", "open" };
+
         /// <summary>Unknown or mistyped keys of a study (top level, parameters, objective, sensitivity, coherence).
         /// <paramref name="inline"/>: the study keys sit in an API request, which also carries "command" and "study".</summary>
         public static List<string> CheckStudy(JsonObject study, bool inline = false)
@@ -77,7 +80,7 @@ namespace UltrafastEngine.Schema
             var spec = OptionRegistry.Get("study", "");
             if (study == null || spec == null) return w;
             var o = study;
-            if (inline) { o = new JsonObject(); foreach (var kv in study) if (kv.Key != "command" && kv.Key != "study") o.Set(kv.Key, kv.Value); }
+            if (inline) { o = new JsonObject(); foreach (var kv in study) if (!CommandKeys.Contains(kv.Key)) o.Set(kv.Key, kv.Value); }
             CheckObject(o, spec, "Study", w);
             return w.Distinct().ToList();
         }

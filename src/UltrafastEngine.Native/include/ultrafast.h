@@ -234,6 +234,9 @@ UF_API int UF_CALL uf_register_model_callback(uf_run* r, const char* name, uf_mo
 /* population history callback, referenced as {"kind": "callback", "name": name} in a population rule */
 UF_API int UF_CALL uf_register_population_callback(uf_run* r, const char* name, uf_population_fn fn, void* user);
 UF_API int UF_CALL uf_run_execute(uf_run* r, uf_result** out);
+/* uf_command with the model functions registered on r: merit / constraint callbacks of optimize studies and of "evaluate"
+   (docs/reference/c-api.md). The request names its own "system" and "run". A failing callback ends the command (UF_E_CALLBACK). */
+UF_API int UF_CALL uf_run_command(uf_run* r, const char* request_json, char** result_json_out);
 
 /* ---------------------------------------------------------------- results */
 UF_API int UF_CALL uf_result_summary_json(uf_result* res, char** json_out);

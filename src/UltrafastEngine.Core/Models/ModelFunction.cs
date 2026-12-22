@@ -32,6 +32,13 @@ namespace UltrafastEngine.Models
     /// (and <see cref="ModelCall.OutIm"/> for a complex index). Throw to stop the run.</summary>
     public delegate void ModelFunction(ModelCall call);
 
+    /// <summary>A failure of user code called by the engine through the C API (or thrown on purpose by a C# callback): a study does not
+    /// record it as one failed point, it ends the study and reaches the caller.</summary>
+    public class UserCallbackException : Exception
+    {
+        public UserCallbackException(string message) : base(message) { }
+    }
+
     /// <summary>What a model function declares when it is registered (the bits of UF_MODEL_* in ultrafast.h).</summary>
     [Flags]
     public enum ModelFunctionFlags

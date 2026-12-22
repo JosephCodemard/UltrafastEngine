@@ -40,7 +40,7 @@ uf_release(res); uf_release(run); uf_release(sys);
 |---|---|
 | library | `uf_version()`, `uf_last_error()`, `uf_free(p)`, `uf_release(h)`, `uf_capabilities(&json)`, `uf_command(request, &json)`, `uf_devices_json(options, &json)`, `uf_set_default_backend(name)`, `uf_crystal_phase_match(request, &json)`, `uf_pulse_calc(request, &json)` |
 | system | `uf_system_load_file(path, &sys)`, `uf_system_load_json(json, &sys)`, `uf_system_to_json(sys, &json)`, `uf_system_validate(sys, &report)` |
-| run | `uf_run_create(sys, json, &run)`, `uf_run_create_file(sys, path, &run)`, the `uf_run_set_*_callback` functions below, `uf_register_model_callback(run, name, fn, user, flags)`, `uf_register_population_callback(run, name, fn, user)`, `uf_run_execute(run, &res)` |
+| run | `uf_run_create(sys, json, &run)`, `uf_run_create_file(sys, path, &run)`, the `uf_run_set_*_callback` functions below, `uf_register_model_callback(run, name, fn, user, flags)`, `uf_register_population_callback(run, name, fn, user)`, `uf_run_execute(run, &res)`, `uf_run_command(run, request, &json)` |
 | result | `uf_result_summary_json(res, &json)`, `uf_result_provenance_json(res, &json)`, `uf_result_array_names(res, &json)`, `uf_result_array_info(res, name, &ndim, shape4, &length)`, `uf_result_array_copy(res, name, dest, capacity)`, `uf_result_write(res, directory)` |
 
 `uf_version` and `uf_last_error` return strings owned by the library: do not free them. A Branched system is the same file with `"topology": "branched"`, so the C API has no calls of its own for it: `uf_system_load_*` takes either form, and `uf_result_summary_json` gains `graph` ([Branched systems](branches.md)).
@@ -130,6 +130,10 @@ uf_register_population_callback(run, "decay", decay, NULL);
 
 The phase-matching calculator is a plain function: `uf_crystal_phase_match(const char* request_json, char** result_json)`
 (free the result with `uf_free`); request and result as in [Crystals](crystals.md#phase-matching-calculator). `uf_pulse_calc(request_json, &result_json)` is the same for the [pulse calculator](pulse-calculator.md) (`op`: `shapes`, `limit`, `analyze`, `measure`).
+
+`uf_run_command(uf_run* r, const char* request_json, char** result_json)` is `uf_command` (below) with the model functions
+registered on `r`: the `callback` terms of an optimize study and of [`evaluate`](optimisation.md#evaluate). The request names its own
+system and run. A callback that returns non-zero ends the command with `UF_E_CALLBACK`.
 
 Studies, retrieval and the material library go through one JSON entry point,
 `uf_command(const char* request_json, char** result_json)` (free the result with `uf_free`; relative paths are

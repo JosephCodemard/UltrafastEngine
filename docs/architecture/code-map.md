@@ -9,7 +9,7 @@ Paths are under `src/UltrafastEngine.Core/` unless stated. Line counts change; u
 | `Api/Simulation.cs` | `Run(system, run)`, `Validate(system, run)`; the entry point for every front end |
 | `src/UltrafastEngine.Cli/Program.cs` | the `ultrafast` command: `run`, `validate`, `study`, `retrieve`, `schema`, ... |
 | `src/UltrafastEngine.Native/` | the C API (`include/ultrafast.h`) |
-| `python/src/ultrafast/` | the Python package: `build.py` builders, `types.py` generated TypedDicts; `system/`, `components/`, `sources.py`, `instruments/` (the builders by kind, CapWords aliases), `algorithms/` (`zernike`, NumPy only), `results/`, `plotting/` (package: figures, `style` (`use_style`, the four styles), `zernike`, `animate`, `diagrams` (system schematic), `graph_layout` (deterministic layers, lanes, grouped runs, loop arcs, orthogonal routes of a branched graph; no drawing), `spectrogram` (`spectrogram` with kinds gate / wigner / frog, `chirp_from_spectrogram`, `spectrogram_map`, `spectrogram_3d`, `animate_evolution`, `evolution_stills`)), `core.py` (running) |
+| `python/src/ultrafast/` | the Python package: `build.py` builders, `types.py` generated TypedDicts; `system/`, `components/`, `sources.py`, `instruments/` (the builders by kind, CapWords aliases), `algorithms/` (`zernike`, NumPy only), `results/`, `optim/` (`optimize`, the `Optimiser` protocol, `adapters` for SciPy and nevergrad), `plotting/` (package: figures, `style` (`use_style`, the four styles), `zernike`, `animate`, `diagrams` (system schematic), `graph_layout` (deterministic layers, lanes, grouped runs, loop arcs, orthogonal routes of a branched graph; no drawing), `spectrogram` (`spectrogram` with kinds gate / wigner / frog, `chirp_from_spectrogram`, `spectrogram_map`, `spectrogram_3d`, `animate_evolution`, `evolution_stills`)), `core.py` (running) |
 
 ## Describing a run
 
@@ -63,6 +63,7 @@ Paths are under `src/UltrafastEngine.Core/` unless stated. Line counts change; u
 | `Engine/Studies.cs` | `Studies`, `StudySpec`, `StudyOptimiserSpec`, `StudyParameter` | study modes and keys, samplers, sensitivities, coherence, outputs (`Extract`), building a point (`Build`), the point cache files |
 | `Engine/StudyContext.cs` | `StudyContext` | what a study sets up once: nominal run, frozen grid (union over the range ends), prefix and node caches, point cache (`cache`), instruments skipped when unused, device ensembles; `Evaluate(points)` runs a batch and appends rows in point order; callbacks turn the point cache off and stop the prefix before them |
 | `Engine/StudyMerit.cs` | `StudyMeritTerm`, `StudyConstraint`, `StudyMerit` | the `merit` and `constraints` of an optimize study: quantities from outputs, expressions or model functions, evaluated on each row of study outputs; residuals for `lm` |
+| `Engine/StudyEvaluation.cs` | `StudyEvaluator` | the `evaluate` command: merit, constraints and outputs at points the caller chooses, on one prepared study |
 | `Engine/StudyOptimisation.cs` | `StudyOptimisation`, `StudyObjective` | the optimize mode: the optimiser library on the unit box of the parameters, whole batches through `StudyContext`, checkpoint resume, `analysis` |
 | `Optimisation/Objective.cs` | `EvalResult`, `IObjective`, `DelegateObjective`, `BatchDelegateObjective` | what an optimiser minimises: a batched objective returning F, residuals R and constraints G per point |
 | `Optimisation/Variables.cs` | `Variable`, `VariableScale` | bounded variables and their linear / log / logit mapping to [0, 1] |
@@ -115,7 +116,7 @@ The sections above describe the main flow. These tables name the remaining files
 
 | file | what it does |
 |---|---|
-| `Api/Commands.cs` | `Commands.Execute`: the JSON-in, JSON-out commands shared by the CLI, the C API (`uf_command`) and Python: `study`, `retrieve`, `memory`, `cellMode`, `materials.*`, `devices`, `compute.default`, and every command a plugin registers |
+| `Api/Commands.cs` | `Commands.Execute`: the JSON-in, JSON-out commands shared by the CLI, the C API (`uf_command`) and Python: `study`, `evaluate`, `retrieve`, `memory`, `cellMode`, `materials.*`, `devices`, `compute.default`, and every command a plugin registers |
 | `Api/CommandCli.cs` | `CommandCli.Run`: the `ultrafast command <name> [request.json \| -] [-o out.json]` verb and `ultrafast command --list`; calls `Commands.Execute` |
 | `Api/RetrieveCli.cs` | `RetrieveCli.Run`: the `ultrafast retrieve <method> <trace>` verb |
 | `src/UltrafastEngine.Cli/AgentCommand.cs` | `ultrafast agent list`, `install`, `mcp-config`: installs the agent skills embedded from `python/src/ultrafast/agents/pack` |

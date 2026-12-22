@@ -26,13 +26,15 @@ from . import plugins
 from . import materials
 from . import measured
 from . import types
+from .optim import OptimiseResult, Optimiser, optimize
+from . import optim
 from . import algorithms, components, instruments, results, sources, studies, system
 study.ner_map = studies.ner_map                    # type: ignore[attr-defined]  # uf.study.ner_map: the function carries its ready-made studies
 study.ner_vs_ellipticity = studies.ner_vs_ellipticity   # type: ignore[attr-defined]
 
 __version__ = "1.0.0"
 __all__ = ["System", "Run", "Result", "ResponseContext", "ElementContext", "UltrafastError", "UnverifiedInput", "run", "version", "capabilities",
-           "command", "study", "scan", "Scan", "estimate_memory", "MemoryWarning", "coherence", "retrieve", "retrieve_multi", "devices", "benchmark", "set_default_backend", "build", "crystal", "calc", "cells", "laser", "plugins", "materials", "measured", "types", "plot", "load",
+           "command", "study", "optimize", "optim", "OptimiseResult", "Optimiser", "scan", "Scan", "estimate_memory", "MemoryWarning", "coherence", "retrieve", "retrieve_multi", "devices", "benchmark", "set_default_backend", "build", "crystal", "calc", "cells", "laser", "plugins", "materials", "measured", "types", "plot", "load",
            "algorithms", "components", "instruments", "results", "sources", "studies", "system"]
 
 

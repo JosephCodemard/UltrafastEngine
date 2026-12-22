@@ -96,8 +96,10 @@ An expression can only read names, not output strings.
 
 A callback gets `base` = 0, the same names as an expression (each an array of one value) and `params`, and returns the value. It runs
 after the simulation, on the calling thread, one point at a time, so the caches and the determinism of the study are unaffected. It
-can be used where the study is run with a registry, which is C# today (`Studies.Run(system, run, spec, registry)` after
-`registry.RegisterFunction`); study files run from the command line or from Python use expressions.
+can be used where the study is run with a registry: from [Python](#from-python), from the C API (`uf_run_command` after
+`uf_register_model_callback`) and from C# (`Studies.Run(system, run, spec, registry)` after `registry.RegisterFunction`). A study file
+run from the command line uses expressions. An exception raised by a Python or C callback ends the study and reaches the caller; in C#,
+throw a `UserCallbackException` for the same effect (any other exception marks the point as failed).
 
 A point where a term is not a number counts as failed (value +infinity) and the row records why. `lm` needs every term to have goal
 `target`: the residual of a term is sqrt(weight) (y - target) / scale.
@@ -144,6 +146,75 @@ approaches an active bound from both sides and reports the best point that satis
 repeating the study with other bounds traces the trade-off. To see the whole Pareto front at once, run a
 [scan](studies.md#modes) with `"sampling": "sobol"`, record both quantities as `outputs`, and keep the rows that no other row beats in
 both. There is no Pareto optimiser.
+
+## From Python
+
+`ultrafast.optimize(system, run, variables, merit, ...)` minimises a merit function and returns an `OptimiseResult`: `x` (by parameter
+name), `f`, `history` (every evaluation), `stop_reason`, `evaluations`, `notes`, `merit` and `constraints` at the optimum, `feasible`,
+`sensitivity` and `plot()`.
+
+```python
+import ultrafast as uf
+from ultrafast import build as b
+
+system = b.system("compressor", [b.grating_pair("comp", 1000.0, 31.0, 0.1)])
+run = b.run_spec(b.pulse(1.03e-6, 500e-15, energy=1e-9, chirp={"gddS2": 1e-24}))
+r = uf.optimize(system, run,
+                [b.variable("element:comp/separationM", 0.05, 0.3)],
+                [b.merit_term("pulse:end/pulseGddS2", goal="target", target=0.0, scale=1e-24)])
+print(r.x, r.stop_reason, r.evaluations)
+```
+
+`method` chooses who searches:
+
+| `method` | who drives | notes |
+|---|---|---|
+| a solver name (default `"nelderMead"`) | the engine | the same rows as an optimize study; `tolerance`, `stall` and `optimiser={...}` (the other keys of the [optimiser block](studies.md#optimiser)) apply |
+| a callable `minimize(f, x0, bounds)` | Python | `f(x)` takes one point (or a 2-D array of points, evaluated as one batch); the return value of `minimize` is not used |
+| an object with `ask()` and `tell(points, values)` (`ultrafast.optim.Optimiser`) | Python | optional `start(x0, bounds)`; an empty `ask()` or `done` ends the search |
+
+An external optimiser works in the units of the variables, inside their ranges (points outside are moved onto the range ends, with a
+note). With constraints it is told the merit plus 1e6 times the sum of the squared excesses (the penalty mode above); a failed point is
++inf. `max_evaluations` (default 200) and `max_seconds` bound every method; the last batch or iteration finishes. `seed` seeds the
+engine's solvers: the same seed gives the same history; an external optimiser has its own seed.
+
+`progress(p)` is called after every batch with `p.evaluations`, `p.f` and `p.x` (the best so far); returning `False` stops the search
+(`stop_reason` `"stopped"`). This differs from `Run.execute`, where returning `True` cancels.
+
+A `callback` of a merit term or constraint may be the Python function itself, or a name given in `functions={...}`;
+`uf.study(..., functions={...})` accepts the same.
+
+```python
+def width_fs(base, width):
+    return width * 1e15
+
+merit = [b.merit_term(callback=width_fs, vars={"width": "pulse:end/fwhmS"})]
+```
+
+`sensitivity` (on by default) gives for each variable the central difference of the merit at the optimum: `derivative` (merit per unit
+of the variable), `curvature`, `step` (`sensitivity_step`, 1e-3 of the range) and `change`. It costs 2 n + 1 further runs (not counted
+in `evaluations`); at a range end the difference is one-sided and the curvature is not a number.
+
+**SciPy and nevergrad.** `ultrafast.optim.adapters.scipy("Powell")` and `adapters.nevergrad("NGOpt", budget=200, seed=1)` wrap them;
+both search the ranges scaled to [0, 1]. Neither is installed with UltrafastEngine; the adapter says which package to install.
+
+## Evaluate
+
+The `evaluate` command gives the merit at points the caller chooses, for an optimiser in another process or language. It takes the
+`system`, the `run`, a `study` object with the keys of an optimize study (without `optimiser`) and `points`, a list of points with one
+value per parameter in the parameter's own unit:
+
+```jsonc
+{"command": "evaluate", "system": "system.ufs", "run": "run.json", "open": true, "points": [],
+ "study": {"parameters": [{"path": "element:comp/separationM", "min": 0.05, "max": 0.3}],
+           "merit": [{"output": "pulse:end/fwhmS", "scale": 1e-15}]}}
+```
+
+The reply holds `results` (per point `x`, `f`, `g`, `terms`, `constrained`, `feasible`, `outputs`, `error`), `parameters`, `x0`,
+`lower`, `upper`, `terms`, `constraints`, `notes` and, with `"open": true`, a `session`. Later requests are
+`{"command": "evaluate", "session": ..., "points": [...]}` and reuse the prepared study (one frozen grid, the same caches);
+`{"command": "evaluate", "session": ..., "close": true}` releases it. A point outside a parameter's range is refused, because the grid
+is frozen for the ranges. A session lives in the process that opened it.
 
 ## Evaluation counts
 
@@ -232,6 +303,9 @@ retrieval keep their own Levenberg-Marquardt loops.
 * `OptimisationMeritTests`: a grating pair's separation that removes an input chirp agrees with Treacy's GDD to 0.1 %; an argon pressure
   for a target B-integral agrees with k0 n2 I0 L to 1e-3; weighted sums, constraints, expression equal to callback, `objective` equal to
   a one-term merit, a length recovered from measured data.
+* `python/tests/test_optimise.py`: `optimize` with a named solver gives the rows of the study; a named solver, a callable and an ask /
+  tell object reach the separation of a grating pair that Treacy's GDD gives; progress stop, budgets, Python callbacks (equal to the
+  expression, exceptions reach the caller), the same seed gives the same history. `OptimisationMeritTests` covers `evaluate`.
 * `StudyOptimizePinTests`: the optimize study's default Nelder-Mead gives the rows and optimum it gave before the library existed, bit
   for bit.
 * `FittingEstimatorPinTests`: the fitting estimators give the results (values, cost histories, iterations, simulation counts) they gave
@@ -243,7 +317,7 @@ retrieval keep their own Levenberg-Marquardt loops.
   one, or scan).
 * `lm` uses one residual per merit term (a `compare` term is not expanded into the residuals of its curve; fit data with the
   [fitting plugin](../plugins/fitting.md)).
-* `callback` terms need a registry passed from C#.
+* `callback` terms need a registry, so a study file run from the command line cannot use them.
 * Gradients are finite differences (no adjoints): 2 n runs per gradient for `lbfgsb`.
 * The `bayesian` surrogate fit grows as the cube of the evaluated points: keep its budget to a few hundred.
 * Multistart uses a Sobol sequence for its starts up to 16 parameters, uniform random points beyond.

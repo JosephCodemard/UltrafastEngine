@@ -175,7 +175,8 @@ def _preflight(system: Any, run_spec: Any, memory: str, copies: int = 1) -> None
 
 def study(system: Any, run_spec: Any, parameters: "Sequence[T.StudyParameter]" = (), outputs: Sequence[str] = (),
           mode: Literal["scan", "optimize", "sensitivity", "coherence"] = "scan",
-          output: Optional[PathLike] = None, **options: "Unpack[T.StudyOptions]") -> dict:
+          output: Optional[PathLike] = None, functions: Optional[Mapping[str, Callable[..., Any]]] = None,
+          **options: "Unpack[T.StudyOptions]") -> dict:
     """Parameter study (docs/reference/studies.md): ``mode`` "scan" (``sampling`` grid | random | lhs | sobol,
     ``samples``), "optimize" (``objective={"output": ..., "goal": "min" | "max" | "target", "target": ...}``) or
     "sensitivity" (``sensitivity={"method": "local" | "sobol"}``) or "coherence" (``coherence={"trials": 10, "at": "end"}``:
@@ -183,13 +184,52 @@ def study(system: Any, run_spec: Any, parameters: "Sequence[T.StudyParameter]" =
     "max"}``; outputs are names like ``"pulse:end/fwhmS"``, ``"record:plate/BIntegralRad"``, ``"instrument:ac/fwhmS"``.
     Returns the study result (rows, analysis); ``output`` also writes study.json / study.csv. The keyword options are the other keys
     of a study (``T.StudyOptions``, from schemas/study.schema.json); a key the engine does not know is an error under
-    ``ULTRAFAST_STRICT_OPTIONS=1`` and a note in the result otherwise."""
+    ``ULTRAFAST_STRICT_OPTIONS=1`` and a note in the result otherwise.
+
+    ``functions``: {"name": f(base, **context)} model functions (as :meth:`Run.function`), for ``callback`` terms of ``merit`` and
+    ``constraints`` and for "@name" models of the system or run; a term's ``callback`` may also be the function itself. An exception
+    raised by one ends the study and is raised here. To optimise from Python see :func:`ultrafast.optimize`."""
     req: Dict[str, Any] = {"command": "study", "system": _as_source(system), "run": _as_source(run_spec),
                            "parameters": list(parameters), "outputs": list(outputs), "mode": mode}
     req.update(options)
     if output is not None:
         req["output"] = os.path.abspath(os.fspath(output))
-    return command(req)
+    registered = _lift_callbacks(req, functions)
+    if not registered:
+        return command(req)
+    with _command_run(req["system"], req["run"], registered) as carrier:
+        return carrier._command(req)
+
+
+def _lift_callbacks(keys: Dict[str, Any], functions: Optional[Mapping[str, Callable[..., Any]]]) -> Dict[str, Callable[..., Any]]:
+    """The model functions of a study: ``functions`` and every ``callback`` of ``merit`` / ``constraints`` given as a Python function,
+    which is replaced (in a copy of the term) by a name it is registered under."""
+    registered = dict(functions or {})
+    for key in ("merit", "constraints"):
+        terms = []
+        for term in keys.get(key) or ():
+            fn = term.get("callback")
+            if callable(fn):
+                base = getattr(fn, "__name__", "")
+                base = base if base.isidentifier() else "callback"
+                name, i = base, 1
+                while registered.get(name, fn) is not fn:
+                    i += 1
+                    name = "%s_%d" % (base, i)
+                registered[name] = fn
+                term = {**term, "callback": name}
+            terms.append(term)
+        if keys.get(key) is not None:
+            keys[key] = terms
+    return registered
+
+
+def _command_run(system: Any, run_spec: Any, functions: Mapping[str, Callable[..., Any]]) -> "Run":
+    """A run whose only purpose is to carry model functions into a JSON command (``uf_run_command``)."""
+    carrier = Run(System.load(system), run_spec)
+    for name, fn in functions.items():
+        carrier.function(name, fn)
+    return carrier
 
 
 class Scan:
@@ -572,12 +612,27 @@ class Run(_Handle):
 
     def _guard(self, f):
         def wrapped(*a):
+            if self._error is not None:   # a callback already failed: call no more user code, fail until the engine returns
+                return 1
             try:
                 return f(*a)
             except BaseException as e:  # report to the engine, re-raise after the run
                 self._error = e
                 return 1
         return wrapped
+
+    def _command(self, request: Mapping[str, Any]) -> dict:
+        """A JSON command with this run's registered functions (``uf_run_command``); a callback's exception is raised here."""
+        pp = ctypes.c_void_p()
+        self._error = None
+        rc = _lib().fn("uf_run_command")(self._h, json.dumps(request, default=_json_default).encode(), ctypes.byref(pp))
+        if self._error is not None:
+            err, self._error = self._error, None
+            if rc == 0:
+                _lib().fn("uf_free")(pp)
+            raise err
+        _check(rc)
+        return json.loads(_take_string(pp))
 
     # -------------------------------------------------------------- callbacks
     def time_response(self, name: str, fn: Callable[[ResponseContext], Any], carrier_resolved: bool = False) -> "Run":

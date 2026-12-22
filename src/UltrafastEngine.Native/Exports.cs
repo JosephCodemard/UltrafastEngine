@@ -79,7 +79,7 @@ namespace UltrafastEngine.Native
         public int Pass;
     }
 
-    internal sealed class CallbackException : Exception
+    internal sealed class CallbackException : UserCallbackException
     {
         public CallbackException(string m) : base(m) { }
     }
@@ -143,7 +143,8 @@ namespace UltrafastEngine.Native
             SetError(ex.Message);
             switch (ex)
             {
-                case CallbackException _: return E_CALLBACK;
+                case UserCallbackException _: return E_CALLBACK;
+                case AggregateException ae when ae.InnerExceptions.Count > 0: return Fail(ae.Flatten().InnerExceptions[0]);
                 case OperationCanceledException _: return E_CANCELLED;
                 case JsonException _: case FormatException _: return E_PARSE;
                 case ModelException _: return E_MODEL;
@@ -212,6 +213,22 @@ namespace UltrafastEngine.Native
                 if (json == null) throw new ArgumentException("result_json_out is null");
                 var req = JsonValue.Parse(Str(request) ?? throw new ArgumentException("request_json is null")).AsObject();
                 *json = OutStr(UltrafastEngine.Commands.Execute(req, req.GetString("baseDirectory")).ToJson(false));
+                return Ok();
+            }
+            catch (Exception ex) { return Fail(ex); }
+        }
+
+        /// <summary>uf_command with the model functions registered on a run (uf_register_model_callback): merit and constraint callbacks of
+        /// an optimize study or of "evaluate", and "@name" models of the study's runs. The request names its own system and run.</summary>
+        [UnmanagedCallersOnly(EntryPoint = "uf_run_command", CallConvs = new[] { typeof(CallConvCdecl) })]
+        public static int RunCommand(IntPtr run, byte* request, byte** json)
+        {
+            try
+            {
+                if (json == null) throw new ArgumentException("result_json_out is null");
+                var r = Get<NativeRun>(run);
+                var req = JsonValue.Parse(Str(request) ?? throw new ArgumentException("request_json is null")).AsObject();
+                *json = OutStr(UltrafastEngine.Commands.Execute(req, req.GetString("baseDirectory"), r.Registry).ToJson(false));
                 return Ok();
             }
             catch (Exception ex) { return Fail(ex); }

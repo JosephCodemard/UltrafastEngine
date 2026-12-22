@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1742 tests** in 193 classes. **1397** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **46** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1743 tests** in 193 classes. **1397** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **46** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -143,7 +143,7 @@ Every C# test of the engine: **1742 tests** in 193 classes. **1397** of them che
 | [Fitting plugin: nonlinear operators (kerr, freeCarriers)](#nonlinearoperatortests) | `NonlinearOperatorTests` | 6 | 5 |
 | [Grid, carrier and solver accuracy](#onecycletests) | `OneCycleTests` | 5 | 5 |
 | [Regressions from the open-bug sweep](#openbugregressiontests) | `OpenBugRegressionTests` | 11 | 8 |
-| [Studies: merit functions and constraints](#optimisationmerittests) | `OptimisationMeritTests` | 10 | 10 |
+| [Studies: merit functions and constraints](#optimisationmerittests) | `OptimisationMeritTests` | 11 | 10 |
 | [Optimisation: core solvers, constraints, determinism, checkpoints](#optimisationtests) | `OptimisationTests` | 15 | 15 |
 | [Overrides: every numeric element key is overridable or on the reasoned allow-list](#overridablepropertiestests) | `OverridablePropertiesTests` | 9 | 9 |
 | [Overrides: complex index, n2, field profiles and Raman in add / transform mode](#overridemodeextendedtests) | `OverrideModeExtendedTests` | 7 | 6 |
@@ -2442,6 +2442,7 @@ Studies: merit functions and constraints.
 | `Compare_RecoversTheLengthBehindAMeasuredReading` | the reading of a run at 20 mm given as measured data is matched again at 20 mm | length 1e-3 |
 | `Constraint_MaximumIsHeldBySeveralSolversAndModes` | the largest B-integral allowed by the constraint B <= 1 rad is 1 rad (B grows with the length) | B in [0.999, 1.000001], satisfied |
 | `Constraint_MinAndEquals_AndAnObjective` | a lower bound and an equality on the B-integral pick the length that gives it (B = gamma P L) | equals: within tol; min: B >= bound |
+| `EvaluateCommand_GivesTheRowsAndMeritOfTheStudy` | -- | -- |
 | `ExpressionAndCallback_GiveTheSameHistory` | a model function f(base, **context) computing what an expression computes gives the same study | bit for bit (history) |
 | `Gate_ArgonPressureReachesTheTargetBIntegral` | B = k0 n2 I0 L with the argon n2 per bar scaled by p 273.0 / T and I0 = 2 P / (pi w0^2), P = E ln(1 + sqrt 2) / tau (sech^2); argon dispersion changes B by about 7e-6 per bar | B-integral and pressure 1e-3 |
 | `Gate_GratingSeparationRecoversTheInputChirp` | Treacy, IEEE J. Quantum Electron. 5, 454 (1969): double-pass GDD = -lambda^3 g / (pi c^2 d^2 cos^3 theta_d), g the perpendicular separation; the separation that removes an input GDD G is g = G pi c^2 d^2 cos^3 theta_d / lambda^3 | 0.1 % of the separation |

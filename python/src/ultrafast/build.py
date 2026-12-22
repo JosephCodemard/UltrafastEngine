@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import json
 import math
-from typing import TYPE_CHECKING, Any, Dict, Iterable, List, Mapping, Optional, Sequence, TypedDict, cast
+from typing import TYPE_CHECKING, Any, Callable, Dict, Iterable, List, Mapping, Optional, Sequence, TypedDict, Union, cast
 
 if TYPE_CHECKING:  # TypedDicts for editors (python/tools/gen_types.py)
     from . import types as T
@@ -1201,12 +1201,13 @@ def variable(path: str, min: Optional[float] = None, max: Optional[float] = None
                                             "scale": scale, "points": points, "nominal": nominal}))
 
 
-def merit_term(output: Optional[str] = None, *, expr: Optional[str] = None, callback: Optional[str] = None, compare: Optional[str] = None,
+def merit_term(output: Optional[str] = None, *, expr: Optional[str] = None, callback: Optional[Union[str, Callable[..., Any]]] = None, compare: Optional[str] = None,
                goal: Optional[str] = None, target: Optional[float] = None, weight: Optional[float] = None, scale: Optional[float] = None,
                name: Optional[str] = None, vars: Optional[Mapping[str, str]] = None, params: Optional[Mapping[str, float]] = None) -> "T.StudyMeritTerm":
     """One term of the merit function of an optimize study (``merit``; docs/reference/optimisation.md#merit-functions). Give one of
     ``output`` (e.g. "pulse:end/fwhmS", "summary:totals/bIntegralRad"), ``expr`` (over ``vars`` names and earlier term names),
-    ``callback`` or ``compare`` ("instrument/chi2" or "instrument/rms"). The value is divided by ``scale``; ``goal`` "min" (default),
+    ``callback`` (the name of a registered model function, or the Python function f(base, **context) itself) or ``compare``
+    ("instrument/chi2" or "instrument/rms"). The value is divided by ``scale``; ``goal`` "min" (default),
     "max" or "target"; the terms are summed with their ``weight``."""
     return cast("T.StudyMeritTerm", _clean({"name": name, "output": output, "expr": expr, "callback": callback, "compare": compare,
                                             "vars": dict(vars) if vars is not None else None, "params": dict(params) if params is not None else None,
@@ -1214,7 +1215,7 @@ def merit_term(output: Optional[str] = None, *, expr: Optional[str] = None, call
 
 
 def constraint(output: Optional[str] = None, *, max: Optional[float] = None, min: Optional[float] = None, equals: Optional[float] = None,
-               tol: Optional[float] = None, scale: Optional[float] = None, expr: Optional[str] = None, callback: Optional[str] = None,
+               tol: Optional[float] = None, scale: Optional[float] = None, expr: Optional[str] = None, callback: Optional[Union[str, Callable[..., Any]]] = None,
                name: Optional[str] = None, vars: Optional[Mapping[str, str]] = None, params: Optional[Mapping[str, float]] = None) -> "T.StudyConstraint":
     """A bound of an optimize study (``constraints``; docs/reference/optimisation.md#constraints-in-a-study): one quantity (``output``,
     ``expr`` or ``callback``) and one of ``max``, ``min`` or ``equals``; ``tol`` is the allowed excess in the unit of the quantity."""
