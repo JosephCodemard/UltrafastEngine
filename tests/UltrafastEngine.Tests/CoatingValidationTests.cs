@@ -171,7 +171,7 @@ namespace UltrafastEngine.Tests
             Assert.Less(f.GetObject("linearCheck").GetDouble("maxAbsError", 1), 1e-2, "fdtd linear check at 48 cells per wavelength");
             var c = Commands.Execute(R("coatings.nonlinear_compare"));
             foreach (var k in new[] { "bRad", "level1OverLevel3", "level2OverLevel3", "level3" }) Assert.True(c.Has(k), "nonlinear_compare: " + k);
-            Assert.Throws<JsonException>(() => Commands.Execute(R("coatings.fdtd").Set("aoiDeg", 10.0)));
+            Assert.True(Commands.Execute(R("coatings.fdtd").Set("aoiDeg", 10.0)).Has("bRad"), "fdtd at oblique incidence (the vector lattice)");
             var thin = Req(O("incident", O("n", 1.0), "substrate", O("n", 1.45), "layers", A(O("n", 2.1, "thicknessM", 2e-9))), 100, 1e15, 48);
             thin.Set("command", "coatings.fdtd");
             Assert.Throws<JsonException>(() => Commands.Execute(thin));

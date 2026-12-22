@@ -834,6 +834,10 @@ B, reflected fraction); the top-level `bRad` is the phase of both together. Pure
 
 #### Level 3: 1-D nonlinear FDTD
 
+`coatings.fdtd` takes any angle of incidence and polarisation (`aoiDeg`, `pol` or `polarization`). s light at normal incidence runs the one-component
+scheme below; everything else the [vector scheme](#level-3-at-oblique-incidence). Level 3 has n2 and multiphoton carriers: n4, Raman, K-photon absorption,
+the Keldysh rate, avalanche and recombination are refused, and the neutrals are not depleted.
+
 A Yee scheme at normal incidence for E_x, H_y with
 
 dD/dt = -dH/dz - J - J_ion,  D = eps0 (n^2 E + chi3 E^3),  chi3 = (4/3) n^2 eps0 c n2,
@@ -927,6 +931,26 @@ index of that sublayer or node.
   `populationEstimateFluenceJM2.LABEL`.
 * **Not available.** The `level1` block is left out when a population is present (it has no time-resolved field). A population coupled
   to the plasma (`couplesTo`, preset `trap`) is refused with the fix, as are populations in the linear commands.
+
+#### Level 3 at oblique incidence
+
+A plane wave at a fixed angle has fields that depend on x only through t' = t - xi x / c (xi = n0 sin theta0). Substituting d/dx = -(xi / c) d/dt' into
+Maxwell's equations gives an exact one-dimensional problem in (z, t'), with real, carrier-resolved fields:
+
+* **s (Ey, Hx):** the same scheme as at normal incidence with eps - xi^2 in place of eps in the linear part.
+* **p (Ex, Hy, Ez):** d Dx/dt = -dHy/dz - Jx; with B~ = mu0 Hy + (xi / c) Ez, dB~/dt = -dEx/dz; with C_z = Dz + (xi / c) Hy, dC_z/dt = -Jz. Each cell solves
+  (eps - xi^2) eps0 Ez + P_z = C_z - (xi / (c mu0)) B~.
+
+The Kerr polarisation eps0 chi3 (E.E) E takes all three components, so s and p couple; each time step iterates Ez and (Ex, Ey) until they settle. Cells of the
+end media are c dt / sqrt(eps - xi^2) long, so a bare interface gives the Fresnel coefficients to rounding, and the error of a stack falls as the square of
+the cell size. A layer takes floor(0.95 sqrt(n^2 - xi^2) d / (c dt)) cells: with arbitrary thicknesses the Courant numbers, and so the error constant,
+change with `pointsPerWavelength`.
+
+The reply has the same keys as at normal incidence, with `s` and `p` blocks for two polarisations. A layer or substrate with n <= n0 sin theta0
+(evanescent) is refused: use Level 2. Time-dependent layers and populations are refused in this scheme. The energy budget of a linear run closes to
+rounding. With the Kerr term it closes at second order in the cell size, not exactly: for elliptical light on a 20-layer mirror at 45 degrees (B of a few
+mrad) the imbalance is 1.1e-7 of the incident energy at 96 cells per wavelength, 2.6e-8 at 192 and 6.3e-9 at 384. The reply's
+`drudeAbsorbedFluenceJM2` is the part of the absorbed fluence that the Drude current of the carriers takes; the rest is the ionisation loss.
 
 #### What the levels show
 
@@ -1053,7 +1077,7 @@ models; "Level 2" is the quasi-static transfer matrix and "Level 3" the 1-D FDTD
 |---|---|---|
 | Instantaneous Kerr effect (n2) | yes | Levels 1, 2, 3; the weight of the standing wave, a spectral weight and self-steepening |
 | Kerr saturation (n4), delayed Raman, standalone K-photon absorption, Keldysh rate | yes, with your own values | Levels 1 and 1.5 ([Film laws](#film-laws)) |
-| Two polarisations at any angle of incidence (Kerr effect) | yes | Level 1 / 1.5: the vector Kerr term at 0 degrees, the Jones weights of the isotropic film tensor otherwise; Level 2: the film tensor and a 4x4 matrix; Level 3: one polarisation |
+| Two polarisations at any angle of incidence (Kerr effect) | yes | Level 1 / 1.5: the vector Kerr term at 0 degrees, the Jones weights of the isotropic film tensor otherwise; Level 2: the film tensor and a 4x4 matrix; Level 3: the vector FDTD |
 | K-photon (multiphoton) ionisation, `order` K and `sigmaK` | yes | Levels 1, 1.5, 2, 3 (Level 3 without depletion) |
 | K-photon loss (the energy the ionisation takes from the field) | yes | all levels |
 | Depletion of the neutrals | yes | Levels 1, 1.5 and 2; not in Level 3 |
@@ -1077,8 +1101,8 @@ Not modelled (the table says what happens instead):
 | Heating and thermal effects (absorbed power, heat diffusion, dn/dT, thermal lens, damage) | not modelled; the calculators rank layers by a band-gap law for the damage threshold only |
 | Electrons and holes with separate densities, hot-electron temperature, carrier diffusion | not modelled; one density per layer, no transport |
 | Externally applied fields (a voltage over a layer: the Pockels, Kerr and carrier-injection effects) | as an index change you give per layer (see below): static in every level, time-dependent at Levels 1 to 3 |
-| Level 1 carriers with s and p light above 5 degrees; two polarisations in Level 3 | an error (use `carriers.model` "level1.5"); Level 3 takes one polarisation |
-| Level 3 with dispersive layers, with depletion, avalanche or recombination | nondispersive layers at the carrier index; no depletion |
+| Level 1 carriers with s and p light above 5 degrees; time-dependent layers in Level 3 at an angle, with p or with two polarisations | an error (use `carriers.model` "level1.5", or Level 2) |
+| Level 3 with dispersive layers, with depletion, avalanche or recombination | nondispersive layers at the carrier index, no depletion; avalanche and recombination are refused |
 
 ### Adding your own index change (a voltage over a layer)
 

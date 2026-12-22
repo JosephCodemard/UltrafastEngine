@@ -113,6 +113,8 @@ namespace UltrafastEngine.Plugins.Coatings
         public double AbsorbedFraction = double.NaN;
         /// <summary>With two polarisations: <see cref="Reflected"/> and <see cref="Reference"/> are the s component, these the p component; null otherwise.</summary>
         public Complex[] ReflectedP, ReferenceP;
+        /// <summary>The vector FDTD only: the envelopes at the substrate probe (s or the one component, and p with two) and those of its linear run.</summary>
+        public Complex[] Transmitted, TransmittedP, TransmittedReference, TransmittedReferenceP;
         public Dictionary<string, double> Values = new Dictionary<string, double>();
     }
 
@@ -138,12 +140,22 @@ namespace UltrafastEngine.Plugins.Coatings
         {
             get
             {
+                string l = FilmLawsOnly;
+                if (TwoPolarisations) l = (l == null ? "" : l + ", ") + "two polarisations";
+                return l;
+            }
+        }
+
+        /// <summary>The film laws and rates that neither Level 1 nor Level 3 of this plugin has, or null.</summary>
+        public string FilmLawsOnly
+        {
+            get
+            {
                 var l = new List<string>();
                 if (N4 != null && N4.Any(x => x != 0)) l.Add("n4M4PerW2");
                 if (RamanFraction != null && RamanFraction.Any(x => x != 0)) l.Add("raman");
                 if (Multiphoton != null) l.Add("multiphotonAbsorption");
                 if (Carriers != null && Carriers.Keldysh) l.Add("carriers.rate \"keldysh\"");
-                if (TwoPolarisations) l.Add("two polarisations");
                 return l.Count == 0 ? null : string.Join(", ", l);
             }
         }
@@ -495,7 +507,13 @@ namespace UltrafastEngine.Plugins.Coatings
             // the stack's largest group delay over the band of the transform-limited pulse (TL spectrum above 1e-3 of its peak): the window holds the ring-down
             double bw = shape == "gaussian" ? 4 * Math.Log(2) / DurationFwhmS / 2 * Math.Sqrt(Math.Log(1e3) / Math.Log(2)) : 2 * Math.PI * 0.315 / DurationFwhmS / 2 * 4;
             double gd = 0;
-            for (int i = -20; i <= 20; i++) { double w = OmegaC + bw * i / 20.0; if (w > 0) gd = Math.Max(gd, Math.Abs(GroupDelayS(w))); }
+            for (int i = -20; i <= 20; i++)
+            {
+                double w = OmegaC + bw * i / 20.0;
+                if (!(w > 0)) continue;
+                // a matched stack (r = 0 up to rounding) has no delay: its phase is noise and would size the window
+                if (R(w).Magnitude > 1e-6) gd = Math.Max(gd, Math.Abs(GroupDelayS(w)));
+            }
             double window = grid != null && grid.Has("windowFs") ? grid.GetDouble("windowFs", 0) * 1e-15 : 12 * DurationFwhmS * stretch + 8 * gd;
             int n = grid != null && grid.Has("points") ? grid.GetInt("points", 0) : 0;
             if (n <= 0) { n = 64; while (n * dt < window) n *= 2; }

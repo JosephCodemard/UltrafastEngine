@@ -2,6 +2,12 @@
 
 ## 1.0.0 (2026-12-04)
 
+**Coatings: Level 3 at oblique incidence and with s and p light**
+- Added: `coatings.fdtd` takes `aoiDeg`, p light and `polarization` (a vector FDTD in (z, t - xi x / c), exact for a plane wave at a fixed angle).
+- Changed: `coatings.fdtd` refuses film laws, the Keldysh rate, avalanche and recombination (Level 2 has them) and notes that it does not deplete.
+- Fixed (correction): the nonlinear validation commands sized their time window from the phase noise of an exactly matched stack (too short or very long); a reflection below 1e-6 is now left out of the group delay.
+- Tests: `CoatingFdtdVectorTests` (8).
+
 **Coatings: Level 2 with the rate equation, film laws and two polarisations**
 - Added: `coatings.nonlinear_tmm` takes avalanche, recombination, the Keldysh rate, `n4M4PerW2`, `raman`, `multiphotonAbsorption` and `polarization` (s and p at any angle, through the Berreman 4x4 matrix).
 - Changed result: Level 2's carriers now deplete the neutrals (`carriers.depletion`, default true); densities move by about rho / rho_n.

@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1618 tests** in 183 classes. **1274** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **45** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1626 tests** in 184 classes. **1282** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **45** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -36,6 +36,7 @@ Every C# test of the engine: **1618 tests** in 183 classes. **1274** of them che
 | [Coatings plugin: design generators and tolerances (K6)](#coatingdesigntests) | `CoatingDesignTests` | 8 | 8 |
 | [Coatings: nonlinear faces and mirrors, follow-ups (critical angle, lossy stacks, mixed polarisation, energy and phase bookkeeping)](#coatingfacefollowuptests) | `CoatingFaceFollowUpTests` | 14 | 14 |
 | [Coatings: nonlinear coating of a face in transmission (faces.front / faces.back coating.nonlinear)](#coatingfacenonlineartests) | `CoatingFaceNonlinearTests` | 13 | 13 |
+| [Coatings: the vector FDTD (Level 3 at oblique incidence, two polarisations)](#coatingfdtdvectortests) | `CoatingFdtdVectorTests` | 8 | 8 |
 | [Coatings: film laws (n4, Raman, K-photon absorption, Keldysh)](#coatingfilmlawtests) | `CoatingFilmLawTests` | 13 | 13 |
 | [Coatings plugin: reverse engineering of a stack (K10)](#coatingfittests) | `CoatingFitTests` | 4 | 4 |
 | [Coatings: Jones form of the Level 1 Kerr weights](#coatingjonestests) | `CoatingJonesTests` | 9 | 9 |
@@ -676,6 +677,21 @@ Coatings: nonlinear coating of a face in transmission (faces.front / faces.back 
 | `ThickBareLayer_IsTheBulkSpmOfTheSameLength` | a thick layer nearly matched to both media (n = n_in (1 + 1e-4), 1 mm) is a bulk piece: n2 Leff_T = n2 L, and k0 n2 Leff_T P / A = the SPM B-integral of a bulk element of the same length and n2 (dispersionless material, no self-steepening) | 1e-6 |
 | `UniformIndexChange_MovesArgT_ByTheWeightIntegral_FrontAndBack` | reciprocity: a uniform index change dn of one layer moves arg t by k0 dn int w_T dz; central finite difference of arg t from ThinFilm.Evaluate (h = 1e-6 relative), every layer of an anti-reflection stack, from the front (air -> glass) and the back (glass -> air, layers reversed), s and p at 0 and 45 deg | 1e-9 relative to the largest layer path |
 | `ZeroN2_OrNoNonlinear_IsTheLinearFaceBitForBit` | no nonlinearity, no change: n2M2PerW 0 (no carriers) gives the linear face bit for bit, with no segment and a warning naming the reason; no "nonlinear" likewise; catalogue layers without n2 are named in the warning | exact |
+
+## CoatingFdtdVectorTests
+
+Coatings: the vector FDTD (Level 3 at oblique incidence, two polarisations).
+
+| test | reference | tolerance |
+|---|---|---|
+| `BareSurface_HasTheFresnelCoefficients` | Fresnel coefficients of a bare surface (n 1 on n 1.45) at 30 and 45 deg, and Brewster's angle atan(1.45) where r_p = 0 | \|r_FDTD - r\| <= 1e-10 (s and p: measured at rounding level); \|r_p\| <= 1e-6 at Brewster |
+| `CircularLight_AtNormalIncidence_StaysCircular` | rotational symmetry at normal incidence: circular light reflected by a Kerr mirror stays circular (equal s and p, 90 degrees apart), with 2/3 of the linear B | 1e-6; 1e-2 on the ratio |
+| `EvanescentLayersAndFilmLaws_AreRefused` | an evanescent layer has no propagating wave in (z, t'): refused, as are film laws | messages |
+| `MatchedKerrLayer_HasTheSlantPathPhaseAndTheEllipseRotation` | an index-matched Kerr layer at 45 deg in transmission (one travelling wave): B_s = B_p = (omega / c) n2 I L / cos theta, and elliptical light turns by B sin(2 chi) / 3 (Boyd sec. 4.2), at B = 5e-3 rad (first order in n2 I) | 2e-3 relative |
+| `NormalIncidence_EqualsTheOneComponentLattice` | the one-component lattice Fdtd1D at normal incidence, Kerr and K-photon carriers on a 6-layer stack; p light at 0 deg (the Ex, Hy lattice) equals it too | 1e-12 of the peak field |
+| `ObliqueCarriers_CloseTheEnergyBudget` | the energy budget of K-photon carriers at 45 deg with s and p light (Poynting: reflected + transmitted + absorbed = incident) | 1e-5 of the incident energy at 192 cells per wavelength (second order, as the one-component lattice); absorbed = ionisation energy + Drude current work within 5 % |
+| `ObliqueMirror_AgreesWithLevelsOneAndTwo` | a 20-layer mirror at 45 deg, B about 3e-3 rad, s, p and elliptical light: the FDTD against the Level 1 Jones weights and the Level 2 Berreman solution; the Kerr run's energy budget, which closes at second order in the cell size, not exactly: at 192 cells per wavelength for s and p, at 384 for elliptical light (1.1e-7 at 96 and 2.6e-8 at 192) | 3 % of the phase; energy 1e-8 |
+| `ObliqueStacks_ConvergeToTheTransferMatrix_AtSecondOrder` | the transfer matrix (core ThinFilm) of a 20-layer mirror and a Gires-Tournois mirror at 45 deg, s and p: second-order convergence in the cell size at unchanged Courant numbers (3000 fs window for the ring-down); R + T = 1 | error ratio 4 +- 0.4 from 96 to 192 cells per wavelength; energy 1e-8 |
 
 ## CoatingFilmLawTests
 

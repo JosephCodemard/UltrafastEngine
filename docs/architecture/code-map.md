@@ -258,6 +258,7 @@ Each folder under `plugins/` holds a `plugin.json` (id, entry class, `requires`)
 | `QuasiStaticTmm.cs` | Level 2: the quasi-static sliced transfer matrix (`SlicedTmm`), with the sublayer index n + dn(t) of time-dependent layers |
 | `Berreman4x4.cs` | 4x4 transfer matrix of anisotropic sublayers between isotropic media (`Berreman4x4.Solve` -> `JonesRT`, optional fields at the sublayer centres); reference for the two-polarisation weights |
 | `Fdtd1D.cs` | Level 3: one-dimensional FDTD; time-dependent layers as a time-dependent permittivity (real part) and a conduction current (imaginary part) |
+| `Fdtd1DVector.cs` | Level 3 at oblique incidence and with two polarisations: the vector FDTD in (z, t - xi x / c) |
 | `LevelTwoFilm.cs` | the film laws of Level 2: Kerr, n4, delayed Raman (scalar and tensor) and K-photon absorption of each sublayer |
 | `NonlinearCommands.cs`, `NonlinearValidationCommands.cs` | the `coatings.nonlinear_*` commands of the validation levels |
 

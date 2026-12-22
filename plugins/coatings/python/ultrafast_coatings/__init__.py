@@ -509,16 +509,21 @@ def fdtd(stack: StackSpec, wavelength_m: float, duration_fwhm_fs: float, peak_in
          n2_m2_per_w: Optional[Mapping[str, float]] = None, carriers: Optional[Carriers] = None, shape: str = "gaussian", gdd_fs2: float = 0.0,
          window_fs: Optional[float] = None, points: Optional[int] = None, points_per_wavelength: int = 96, kerr: bool = True,
          include_carriers: bool = True, linear_check: bool = False,
-         overrides: Optional[Sequence[Mapping[str, Any]]] = None, arrival_s: Optional[float] = None) -> Dict[str, Any]:
-    """Level 3: the 1-D nonlinear FDTD of the stack at normal incidence (materials at their carrier index, lossless layers). The same read-outs as
+         overrides: Optional[Sequence[Mapping[str, Any]]] = None, arrival_s: Optional[float] = None,
+         aoi_deg: float = 0.0, pol: str = "s", polarisation: Optional[Mapping[str, complex]] = None) -> Dict[str, Any]:
+    """Level 3: the 1-D nonlinear FDTD of the stack (materials at their carrier index, lossless layers), at any angle (``aoi_deg``), for ``pol`` "s" or
+    "p" or for s and p light together (``polarisation`` = ``{"s": complex, "p": complex}``; the reply then has ``s`` and ``p`` blocks). The same read-outs as
     :func:`nonlinear_tmm`, measured against the linear run of the same lattice, plus the energy balance (``incident_fluence_j_m2``,
     ``reflected_fluence_j_m2``, ``transmitted_fluence_j_m2``, ``absorbed_fluence_j_m2``, ``energy_balance``) and, with ``linear_check``, the complex r of
     the FDTD against the transfer matrix (``linear_check``: ``wavelengths_m``, ``r_fdtd_re`` / ``_im``, ``r_tmm_re`` / ``_im``, ``max_abs_error``).
 
     ``overrides``: layer rules, static or time-dependent (``ultrafast.build.override(..., layer=...)``, docs/reference/overriding.md). ``arrival_s``: the lab time (s) at which the pulse centre reaches the stack, so a rule reads ``t_lab = t + arrival_s`` (default 0)."""
+    extra: Dict[str, Any] = {"kerr": kerr, "includeCarriers": include_carriers, "linearCheck": linear_check}
+    if polarisation is not None:
+        extra["polarization"] = _polarisation(polarisation)
     return _nonlinear("coatings.fdtd", stack, wavelength_m, duration_fwhm_fs, peak_intensity_w_m2, n2_m2_per_w=n2_m2_per_w, carriers=carriers,
-                      shape=shape, gdd_fs2=gdd_fs2, aoi_deg=0.0, pol="s", window_fs=window_fs, points=points, points_per_wavelength=points_per_wavelength,
-                      extra={"kerr": kerr, "includeCarriers": include_carriers, "linearCheck": linear_check},
+                      shape=shape, gdd_fs2=gdd_fs2, aoi_deg=aoi_deg, pol=pol, window_fs=window_fs, points=points, points_per_wavelength=points_per_wavelength,
+                      extra=extra,
                       overrides=overrides, arrival_s=arrival_s)
 
 
