@@ -761,7 +761,7 @@ where it came from are listed in the notes of the run. `sigmaK` is not needed; `
 ### Second harmonic of films and interfaces
 
 `chi2` on the nonlinear coating of a **mirror** (or an interface in reflection) gives the second harmonic of one reflection. An amorphous film is
-centrosymmetric and has no bulk chi2; what can be given is C-infinity-v symmetry with the axis along the surface normal: an interface, or a poled or
+centrosymmetric and has no bulk χ(2); what can be given is C-infinity-v symmetry with the axis along the surface normal: an interface, or a poled or
 textured film. There are no catalogue values, so the effect is off unless you give your own.
 
 ```json
@@ -792,7 +792,7 @@ substrate. `secondHarmonic` says where the reflected one goes:
 width. When the band does not fit the grid, the centre of the frequency grid moves off the carrier and the time step shortens; the notes give the number
 of samples with and without the band. Dispersion is still reported at the fundamental. A grid that would need more than `grid.maxN` samples is an error,
 as is a fixed grid (`grid.auto` false) that is too coarse. Light below 1.5 times the carrier counts as fundamental: it alone drives the second harmonic,
-so a second chi2 mirror adds its harmonic to the first one's as fields, with the phase the path between them gives.
+so a second χ(2) mirror adds its harmonic to the first one's as fields, with the phase the path between them gives.
 
 **Energy.** The fundamental is scaled so that the energy closes: by sqrt(1 - share), where `share` is the harmonic's energy over the fundamental's. The
 harmonic into the substrate is booked as `to coating second harmonic (back)` (`"byproduct"`: `to <id>#sh` and `to <id>#shBack`). The record holds
@@ -805,7 +805,7 @@ area, with its energy counted so. In the main beam of a one-dimensional run, lat
 profile is marked not exact.
 
 **Needs and limits.** `physics.polarization` "jones" (fidelity "full"); reflection only, not a face in transmission; inside a cavity (nested elements)
-or after a change of carrier the harmonic is a by-product, with a warning; backward propagation passes the pulse through chi2 unchanged. It runs on the
+or after a change of carrier the harmonic is a by-product, with a warning; backward propagation passes the pulse through χ(2) unchanged. It runs on the
 CPU. Against the 1-D FDTD (`coatings.fdtd` with `chi2`) on a three-layer stack at 45 degrees with 100 fs pulses, the two energies agree within 1 %.
 
 ### Thermal effect of a mirror
@@ -936,7 +936,7 @@ B, reflected fraction); the top-level `bRad` is the phase of both together. Pure
 
 `coatings.fdtd` takes any angle of incidence and polarisation (`aoiDeg`, `pol` or `polarization`). s light at normal incidence runs the one-component
 scheme below; everything else the [vector scheme](#level-3-at-oblique-incidence). Level 3 has the carrier laws of Level 2 (depletion, avalanche,
-recombination, both rates) at every node, and with [dispersive layers, n4, Raman, K-photon absorption and chi2](#level-3-dispersive-layers-and-film-laws)
+recombination, both rates) at every node, and with [dispersive layers, n4, Raman, K-photon absorption and χ(2)](#level-3-dispersive-layers-and-film-laws)
 (these run the vector scheme).
 
 A Yee scheme at normal incidence for E_x, H_y with
@@ -1078,7 +1078,7 @@ P_z / eps0 = chi_zxx (E_x^2 + E_y^2) + chi_zzz E_z^2, P_x / eps0 = 2 chi_xzx E_x
          "interfaces": [{"index": 0, "zzzM2PerV": 1e-21, "zxxM2PerV": 0, "xzxM2PerV": 0, "side": "incident"}]}
 ```
 
-A layer must state its symmetry (an amorphous film has no bulk chi2). `interfaces[].index` counts the interface between layer `index - 1` and
+A layer must state its symmetry (an amorphous film has no bulk χ(2)). `interfaces[].index` counts the interface between layer `index - 1` and
 `index` (0 is the top surface); the sheet is one cell on the `side` whose E_z it takes. There are no catalogue values. The reply's `secondHarmonic`
 block holds the reflected and transmitted intensities around twice the carrier (s and p), with `shReflectedFraction` and `shTransmittedFraction`.
 There is no harmonic at normal incidence.
@@ -1222,7 +1222,7 @@ models; "Level 2" is the quasi-static transfer matrix and "Level 3" the 1-D FDTD
 | Dispersion inside the layers | yes | Levels 1, 1.5 and 2; Level 3 with `dispersive` |
 | Drude index of the free carriers (phase, blue shift) | yes | all levels; frequency-resolved (1 / omega^2) by default |
 | Inverse bremsstrahlung (free-carrier absorption with a collision time) | yes | Drude with `collisionTimeS`, also one time per layer in Level 1.5; Level 3 has the Drude current with its collision time |
-| Second harmonic of films and interfaces (chi2, C-infinity-v) | yes, with your own values | a mirror's coating in a propagation ([chi2](#second-harmonic-of-films-and-interfaces)) and Level 3 |
+| Second harmonic of films and interfaces (χ(2), C-infinity-v) | yes, with your own values | a mirror's coating in a propagation ([χ(2)](#second-harmonic-of-films-and-interfaces)) and Level 3 |
 | Third-harmonic generation by the film's chi3 | Level 3 only | the instantaneous chi3 of the FDTD; the envelope levels do not carry harmonics |
 | Standing-wave enhancement and the time the stack needs to respond (group delay) | yes | Level 1.5 (time-resolved internal field), Levels 2 and 3 |
 | Energy budget (absorption, change of the transmitted light, loss to carriers) | yes | `freeCarrierAbsorbedJ`, `coatingReflectedLossJ`, `coatingTransmittedChangeJ` |
@@ -1234,7 +1234,7 @@ Not modelled (the table says what happens instead):
 | Fluorescence and photoluminescence: absorption into an excited state, then emission over picoseconds to nanoseconds | not modelled; the carriers only decay with one recombination time, and the energy they take is booked as absorbed, not re-emitted |
 | Self-trapped excitons and defect-state trapping (relaxation of the carriers over 100 fs to ps into a state with its own absorption) | not modelled; one recombination rate stands in for it |
 | n6 and higher-order Kerr terms | not modelled |
-| Chi2 of a face in transmission, or the harmonic acting on the main beam | [chi2](#second-harmonic-of-films-and-interfaces) acts in reflection only and its harmonic is a by-product; `coatings.fdtd` also has it; no Pockels effect |
+| Chi2 of a face in transmission, or the harmonic acting on the main beam | [χ(2)](#second-harmonic-of-films-and-interfaces) acts in reflection only and its harmonic is a by-product; `coatings.fdtd` also has it; no Pockels effect |
 | Steady heating at high average power (absorbed power, dn/dT, thermal lens, thermoelastic bulge) | a mirror, on a half-space substrate ([Thermal effect](#thermal-effect-of-a-mirror)); no transient heat diffusion or damage (the calculators rank layers by a band-gap law for the damage threshold) |
 | Electrons and holes with separate densities, hot-electron temperature, carrier diffusion | not modelled; one density per layer, no transport |
 | Externally applied fields (a voltage over a layer: the Pockels, Kerr and carrier-injection effects) | as an index change you give per layer (see below): static in every level, time-dependent at Levels 1 to 3 |
