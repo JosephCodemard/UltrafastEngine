@@ -480,8 +480,9 @@ see the coherence study in [fibres](fibers.md). The engine does not detect a noi
   of a multipass cell to launch.
 * **Cubic anisotropy** is implemented for the 1-D envelope model and the spatial (`transverse`) model, both vector, on the CPU and on the
   GPU in double precision (under `compute.precision` `mixed` it runs in double with a note; an FP32-only device leaves it on the CPU with the reason),
-  and for the carrier-resolved model (vector, on the CPU, Kerr and Raman only). `transverse.polarization: "scalar"` with σ ≠ 0 is an
+  and for the carrier-resolved model (vector, on the CPU, with Kerr, Raman and the built-in plasma only). `transverse.polarization: "scalar"` with σ ≠ 0 is an
   error, never silently ignored.
-* **Carrier-resolved model.** Outside a cubic crystal it is scalar (x): a y component is propagated linearly with a warning. It runs on the CPU.
+* **Carrier-resolved model.** It is scalar (x), except in a cubic crystal and in a medium with a plasma, where a y component
+  runs the vector form. Otherwise a y component is propagated linearly with a warning. It runs on the CPU.
 * **Phase-mismatched χ(2) crystals.** The integrator keeps the mismatch phase Δk·dz below 0.5 rad per step, so the
   generated field of a thick, strongly mismatched crystal (Δk L = 370 rad) follows sin²(Δk L / 2).
