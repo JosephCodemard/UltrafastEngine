@@ -441,7 +441,7 @@ namespace UltrafastEngine.Tests
             }
         }
 
-        [Test(Reference = "Brewster-cut element with a curved back face, by hand ABCD in reduced units (Kogelnik et al., IEEE JQE 8, 373 (1972)): the flat front face at Brewster's angle scales the tangential q^ by (cos th2 / cos th1)^2 (sagittal unchanged), the beam crosses its path L (lengthM, the carrier's path; the plate thickness is L cos th2) as L / n in both axes; the ghost reflects from the back face at th2 inside with C = 2 n / (R cos th2) tangential and 2 n cos th2 / R sagittal, crosses L / n, reflects from the flat front face, crosses L / n; overlap (eta_x eta_y)^(1/4) times the sideways shift 2 L cos th2 tan th2 cos th1 (GhostTerm.Overlap)", Tolerance = "1e-10")]
+        [Test(Reference = "Brewster-cut element with a curved back face, by hand ABCD in reduced units (Kogelnik et al., IEEE JQE 8, 373 (1972)): the flat front face at Brewster's angle scales the tangential q^ by (cos th2 / cos th1)^2 (sagittal unchanged), the beam crosses its path L (lengthM, the carrier's path; the plate thickness is L cos th2) as L / n in both axes; the ghost reflects from the back face at th2 inside with C = 2 n / (R cos th2) tangential and 2 n cos th2 / R sagittal, crosses L / n, reflects from the flat front face, crosses L / n; per round trip the displaced exit point shortens the air path by 2 L sin^2(th1) / n outside (times a^2 inside for the tangential axis, a = cos th2 / cos th1; etalon phase of GhostDefocusTests); overlap (eta_x eta_y)^(1/4) times the sideways shift 2 L cos th2 tan th2 cos th1 (GhostTerm.Overlap)", Tolerance = "1e-10")]
         public void GhostOfABrewsterElementWithACurvedBackFace_MatchesAHandAbcd()
         {
             double w0b = 0.4e-3, L = 8e-3, R2 = 0.06, wB = 0.5e-3, w0 = W(Lam), na = Air.IndexAt(w0), n = Fs.IndexAt(w0);
@@ -453,6 +453,8 @@ namespace UltrafastEngine.Tests
             Complex qx = q0 * a * a + L / n, qy = q0 + L / n;
             Complex Ghost(Complex q, double cBack) { q = Abcd(q, 1, 0, cBack, 1) + L / n; return q + L / n; }
             Complex gx = Ghost(qx, 2 * n / (R2 * Math.Cos(th2))), gy = Ghost(qy, 2 * n * Math.Cos(th2) / R2);
+            double air = 2 * L * Math.Sin(th1) * Math.Sin(th1) / n;
+            gx -= air * a * a; gy -= air;
             double ex = FaceCurvature.GaussianOverlap(qx, gx), ey = FaceCurvature.GaussianOverlap(qy, gy);
             double shift = 2 * L * Math.Cos(th2) * Math.Tan(th2) * Math.Cos(th1);
             double expected = Math.Pow(ex * ey, 0.25) * GhostTerm.Overlap(shift, 0, wB, Lam);

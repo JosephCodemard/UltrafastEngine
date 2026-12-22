@@ -505,12 +505,17 @@ the tilt of a wedge (2 k n α) reduce it, η = exp(-s²/2w²) exp(-(π w δ/λ)�
 `ghosts.beamRadiusM` or `beamRadiusM` (full overlap and a note when none is known). `ghosts.overlap` sets it
 directly; `frontReflectance` / `backReflectance` replace the coatings' values.
 
-With beam tracking on, flat faces at normal incidence add the defocus of the extra path to η_k. A flat face has no power, so the
-ghost of order k is the main beam after an extra reduced length 2 k L / n. With q̂ the reduced beam parameter, η_k also has the
-factor (η_x η_y)^¼, where η is the Gaussian coupling of q̂ and q̂ + 2 k L / n on each axis. For a round beam this is
-[1 + (k L / (n z_R))²]^−½, with z_R = π w0² / λ. It matters only for a tight focus: a 1 mm beam and 3 mm of glass lose 2·10⁻⁷.
-It is left out, with a note, at oblique incidence and for tilted or wedged `faces` (the tangential and sagittal defocus there are
-not modelled), for M² > 1, with a user `overlap`, and for a `lens` without curved faces. With a `kerrLens` element before, the
+With beam tracking on, parallel flat faces add the defocus of the extra path to η_k. A flat face has no power, so the ghost of
+order k is the main beam after an extra reduced length B on each axis. For thickness d, incidence θ and refraction angle θ_t
+(from the plane-wave phase 2 d √(n²k0² − k_x² − k_y²) of one round trip),
+
+B_sagittal = 2 k d cos²θ / (n cos θ_t),  B_tangential = 2 k d cos²θ / (n cos³θ_t) − 2 k d sin²θ / (n cos θ_t),
+
+both 2 k d / n at normal incidence. With q̂ the reduced parameter of the exit beam, η_k also has the factor (η_x η_y)^¼, where η is
+the Gaussian coupling of q̂ and q̂ + B. For a round beam at normal incidence this is [1 + (k d / (n z_R))²]^−½, with
+z_R = π w0² / λ. It matters only for a tight focus: a 1 mm beam and 3 mm of glass lose 2·10⁻⁷. An element with parallel tilted
+`faces` is the plate of thickness L cos θ_t; curved tilted faces take the same air-path term. It is left out, with a note, for
+wedged faces at oblique incidence, for M² > 1, with a user `overlap`, and for a `lens` without curved faces. With a `kerrLens` element before, the
 overlap is that of the carried beam; the time window is still sized from the compile-time level. The grid planner widens the time
 window for the replicas down to `grid.satelliteLevel` (default 1e-8, combinations of several elements' ghosts
 included; see [Run spec](run-spec.md#grid)). The reflectances come from the coatings **at each wavelength**

@@ -50,17 +50,67 @@ namespace UltrafastEngine.Tests
             Assert.Close(1, Ghost(1e-3, Slab(3e-3)).OverlapOfOrder(1), 1e-6, 0, "bulk");
         }
 
-        [Test(Reference = "oblique incidence keeps the shift factor exp(-s^2 / 2 w^2), s = 2 d tan(theta_t) cos(theta), with no defocus, and says so", Tolerance = "1e-12")]
-        public void ObliqueGhost_HasShiftOnly_WithANote()
+        // Derivation of the oblique reference. A parallel plate multiplies each plane wave of the main beam by exp(i phi) per ghost round trip,
+        // phi = 2 d kz_plate = 2 d sqrt(n^2 k0^2 - kx_p^2 - ky^2), with the wave of transverse wavenumbers (kx, ky) about the beam axis in the
+        // outside medium (k = n_out k0) and kx_p = kx cos(theta) + kz sin(theta), kz = sqrt(k^2 - kx^2 - ky^2), its component along the plate.
+        // A free path of reduced length B has the phase -B (kx^2 + ky^2) / (2 k0), so B = -k0 d^2 phi / dk^2 per axis. Below, the second
+        // derivatives are taken numerically (five-point stencil, k0 = 1, d = 1), independently of the engine's closed form.
+        private static (double T, double S) EtalonDefocus(double theta, double n, double nOut)
         {
-            double w0 = 3e-3, d = 2e-3, th = Math.PI / 4, nAir = Materials.MaterialLibrary.BuiltIn("Air").IndexAt(2 * Math.PI * 299792458.0 / Lam), tt = Math.Asin(nAir * Math.Sin(th) / 1.5);
-            var c = Compiler.Compile(Sys(O("id", "p", "type", "plate", "material", "flat", "thicknessM", d, "aoiDeg", 45.0, "ghosts", true)), Run(w0));
-            var ce = c.Elements[0];
-            double s = 2 * d * Math.Tan(tt) * Math.Cos(th);
-            double w = ce.BeamIn.RadiusX;
-            // the plane of incidence defaults to y-z or x-z with the same radius for a round beam
-            Assert.Close(Math.Exp(-s * s / (2 * w * w)), ce.Post.OfType<GhostTerm>().Single().OverlapOfOrder(1), 1e-9, 0, "shift factor");
-            Assert.True(ce.Notes.Any(nt => nt.Contains("oblique incidence")), "a note says the defocus is left out");
+            double Phi(double kx, double ky)
+            {
+                double kz = Math.Sqrt(nOut * nOut - kx * kx - ky * ky), along = kx * Math.Cos(theta) + kz * Math.Sin(theta);
+                return 2 * Math.Sqrt(n * n - along * along - ky * ky);
+            }
+            double h = 2e-3;
+            double Second(Func<double, double> f) => (-f(2 * h) + 16 * f(h) - 30 * f(0) + 16 * f(-h) - f(-2 * h)) / (12 * h * h);
+            return (-Second(x => Phi(x, 0)), -Second(y => Phi(0, y)));
+        }
+
+        /// <summary>Field overlap of the order-k ghost from the exit beam and the numerical etalon phase (x in the plane of incidence).</summary>
+        private static double EtalonOverlap(BeamState exit, double theta, double d, int k)
+        {
+            double om = 2 * Math.PI * 299792458.0 / Lam;
+            var (t, s) = EtalonDefocus(theta, 1.5, Materials.MaterialLibrary.BuiltIn("Air").IndexAt(om));
+            double bt = k * d * t, bs = k * d * s;
+            return Math.Pow(FaceCurvature.GaussianOverlap(exit.Qx, exit.Qx + bt) * FaceCurvature.GaussianOverlap(exit.Qy, exit.Qy + bs), 0.25);
+        }
+
+        private static double Shift(double theta, double d)
+        {
+            double nAir = Materials.MaterialLibrary.BuiltIn("Air").IndexAt(2 * Math.PI * 299792458.0 / Lam);
+            return 2 * d * Math.Tan(Math.Asin(nAir * Math.Sin(theta) / 1.5)) * Math.Cos(theta);
+        }
+
+        private static double ThetaT(double theta) => Math.Asin(Materials.MaterialLibrary.BuiltIn("Air").IndexAt(2 * Math.PI * 299792458.0 / Lam) * Math.Sin(theta) / 1.5);
+
+        [Test(Reference = "second derivatives of the exact plane-wave etalon phase 2 d sqrt(n^2 k0^2 - kx_p^2 - ky^2) in beam coordinates (numerical), times the shift factor exp(-s^2 / 2 w^2)", Tolerance = "1e-8 (finite differences)")]
+        public void TiltedPlateGhost_TangentialAndSagittalDefocus()
+        {
+            double d = 5e-3, wShift = 5e-3;
+            foreach (double deg in new[] { 30.0, 45.0, 70.0 })
+            {
+                double th = deg * Math.PI / 180, s = Shift(th, d);
+                var ce = Compiler.Compile(Sys(O("id", "p", "type", "plate", "material", "flat", "thicknessM", d, "aoiDeg", deg, "ghosts", O("orders", 2, "beamRadiusM", wShift))), Run(30e-6)).Elements[0];
+                for (int k = 1; k <= 2; k++)
+                {
+                    double expected = EtalonOverlap(ce.BeamOut, th, d, k) * Math.Exp(-k * k * s * s / (2 * wShift * wShift));
+                    Assert.Close(expected, ce.Post.OfType<GhostTerm>().Single().OverlapOfOrder(k), 1e-8, 0, deg + " deg, order " + k);
+                }
+            }
+        }
+
+        [Test(Reference = "an element with parallel tilted faces is the plate of thickness L cos(theta_t) (etalon phase, numerical); a back face of 1e7 m radius (the curved-face path) gives the same", Tolerance = "1e-8; 1e-6")]
+        public void TiltedFaceElementGhost_FlatAndNearlyFlatBack()
+        {
+            double L = 5e-3, wShift = 5e-3, th = Math.PI / 6, d = L * Math.Cos(ThetaT(th));
+            CompiledElement El(JsonObject back) => Compiler.Compile(Sys(O("id", "b", "type", "bulk", "material", "flat", "lengthM", L,
+                "faces", O("front", O("tiltDeg", 30.0), "back", back), "ghosts", O("beamRadiusM", wShift))), Run(30e-6)).Elements[0];
+            var flat = El(O("tiltDeg", 30.0));
+            double expected = EtalonOverlap(flat.BeamOut, th, d, 1) * Math.Exp(-Math.Pow(Shift(th, d) / wShift, 2) / 2);
+            double got = flat.Post.OfType<GhostTerm>().Single().OverlapOfOrder(1);
+            Assert.Close(expected, got, 1e-8, 0, "flat tilted faces");
+            Assert.Close(got, El(O("tiltDeg", 30.0, "radiusOfCurvatureM", 1e7)).Post.OfType<GhostTerm>().Single().OverlapOfOrder(1), 1e-6, 0, "nearly flat curved back face");
         }
 
         [Test(Reference = "the run with a kerrLens element before the slab: the ghost's field, measured in the output, has the defocus formula with the carried beam's zR (amplitude |r|^2 x overlap, |r| = (n - 1) / (n + 1))", Tolerance = "1e-9")]
