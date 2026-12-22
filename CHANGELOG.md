@@ -2,6 +2,12 @@
 
 ## 1.0.0 (2026-12-04)
 
+**Single-shot correlator: beam profiles, extraordinary index, frequency factor**
+- Changed result: `model: "propagated"` now applies the (1 + Omega / w) factor of the coupling (`frequencyFactor`, default true): the signal changes by of order (bandwidth / w_3)^2 in energy. `false` gives the previous trace.
+- Added: `beamProfile`, `samplingBeamProfile`, `profileRowsY` (flat-top, Gaussian or super-Gaussian beams) and `phaseMatchingType`, `thetaDeg`, `phiDeg` (the crystal's mode indices and mismatch).
+- Changed: `photonBalanceResidual` counts photons per frequency when the factor is on.
+- Tests: `SingleShotPropagationTests` (7 new).
+
 **Single-shot correlator: detection effects**
 - Added: `ghostOrders` and `extraGhosts` (higher ghost orders and ghosts of other surfaces), `scatterKernel` (scattered light that follows the signal), `fibreCouplingEfficiency`, `fibreCrossTalk` and the output `fibre_signal_raw`. All off by default.
 - Tests: `SingleShotDetectionTests` (7 new).

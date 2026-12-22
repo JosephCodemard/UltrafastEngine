@@ -203,6 +203,7 @@ The sections above describe the main flow. These tables name the remaining files
 | `Instruments/CrossCorrelator.cs` | the third-order cross-correlator, the high-dynamic-range contrast diagnostic |
 | `Instruments/ToccAnalysis.cs` | analysis of a cross-correlator trace: gate response, noise floor, satellite finder with ghost flags |
 | `Instruments/SingleShotDetection.cs` | the non-ideal parts of the single-shot correlator: face reflections and further ghosts, stripe filter, scatter (floor and kernel), fibre-array detection with efficiency and cross-talk |
+| `Instruments/SingleShotProfile.cs` | transverse beam profiles of the single-shot correlator: energy normalisation, the y integral and the y rows (Gauss-Hermite / Gauss-Legendre) |
 | `Instruments/SingleShotPropagation.cs` | the crystal of the single-shot correlator propagated with the chi(2) stepper |
 | `Instruments/VirtualInstruments.cs` | instruments no real device offers: the complete complex field, absolute phase, joint time-frequency distributions |
 

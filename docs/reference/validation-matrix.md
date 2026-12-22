@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1688 tests** in 189 classes. **1343** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **46** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1695 tests** in 189 classes. **1350** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **46** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -171,7 +171,7 @@ Every C# test of the engine: **1688 tests** in 189 classes. **1343** of them che
 | [Overrides: signals (named functions of time in expressions and model functions)](#signaltests) | `SignalTests` | 10 | 10 |
 | [Single-shot time-to-space cross-correlator (window, resolution, position to delay)](#singleshotcorrelatortests) | `SingleShotCorrelatorTests` | 8 | 8 |
 | [Single-shot correlator: face reflections, stripe filter, air scatter, fibre array](#singleshotdetectiontests) | `SingleShotDetectionTests` | 13 | 13 |
-| [Single-shot time-to-space cross-correlator: crossed beams propagated through the crystal](#singleshotpropagationtests) | `SingleShotPropagationTests` | 5 | 5 |
+| [Single-shot time-to-space cross-correlator: crossed beams propagated through the crystal](#singleshotpropagationtests) | `SingleShotPropagationTests` | 12 | 12 |
 | [Small fixes: carrier-resolved warnings and aperture decentre](#smallfixestests) | `SmallFixesTests` | 2 | 2 |
 | [Small-scale self-focusing](#smallscaletests) | `SmallScaleTests` | 4 | 3 |
 | [Position-dependent properties of spatial elements](#spatialpropertytests) | `SpatialPropertyTests` | 4 | 2 |
@@ -2836,6 +2836,13 @@ Single-shot time-to-space cross-correlator: crossed beams propagated through the
 
 | test | reference | tolerance |
 |---|---|---|
+| `BeamProfiles_HoldThePulseEnergy` | the fluence E f / integral f of each profile holds the pulse energy over the plane (integral f computed here by the trapezoidal rule) | 1e-12 |
+| `DetunedCut_ReducesTheSignalBySincSquared` | thin undepleted sum frequency of a cut detuned from phase matching: signal energy times sinc^2(dk L / 2), dk from the three-wave geometry (ThreeWave); d_eff given, pulses of 10 ps so that the group-velocity walk (second order in walk over pulse width) is negligible | 1e-3 |
+| `ExplicitFlatTopProfile_EqualsTheDefault` | a flat top given explicitly over W x H is the default beam | 1e-12 |
+| `FrequencyFactor_ScalesTheThinSignalSpectrumByOmegaOverCarrierSquared` | the (1 + Omega / w_3) factor of the coupling multiplies each component of a thin, undepleted signal by w / w_3 in amplitude: the ratio of the signal spectra with and without it is (w / w_3)^2 | 1e-6 |
+| `GaussianBeams_ThinCrystalSignalFollowsTheProfiles` | thin crystal, no depletion, Gaussian beams F_j = E_j f_j / integral f_j: the signal of a pixel is the flat-top law (w_3 G L)^2 integral F_T F_S dt / (cos a cos b) times integral c_T c_S dy, c = f W H / integral f (closed Gaussian integrals written out in the test); the analytic trace takes the same factor integral c_T c_S dy / H | 1e-6 |
+| `PhaseMatchingNone_IsTheDefault` | phaseMatchingType none is the default: ordinary index for all three waves | exact |
+| `PhaseMatchingTypeOne_FindsTheCutAndTheExtraordinaryIndex` | BBO type I third harmonic of 1064 nm: theta = 31.3 deg (Dmitriev, Handbook of Nonlinear Optical Crystals); the extraordinary signal index from the index ellipsoid 1/n^2 = cos^2 theta / no^2 + sin^2 theta / ne^2 | 0.3 deg; 1e-12 |
 | `StrongDrive_DepletesThePulse_AndConservesPhotons` | Manley-Rowe: in sum-frequency generation each signal photon takes one photon from each input; depletion keeps the signal below the undepleted law | 1e-5 photon balance (both inputs) |
 | `StrongDrive_SignalFluence_EqualsAnIndependentThreeWaveSolver` | independent three-wave sum-frequency solver (RK4 on the coupled-amplitude equations, written out in the test), dispersion-free crystal with symmetric crossing | 1e-4 relative (signal fluence at zero delay, depleted energy) |
 | `ThickCrystal_TraceWidthIsTheGeometricResolution_AndConvergesInSteps` (slow) | thick crystal: each column collects light from all depths, whose delay spans the walk L \|dz_T - dz_S\| / c, the geometric resolution of the analytic instrument (group indices; Ma et al. 2018 eq. (2) with dk_z/d omega); doubling the steps leaves the trace unchanged | 5 % (pixel 70 fs on a 1.9 ps rectangle); 1e-4 of the peak |

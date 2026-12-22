@@ -3762,9 +3762,23 @@ class SingleShotCorrelatorInstrument(TypedDict, total=False):
     model: Literal["analytic", "propagated"]
     """analytic: the correlation of the intensities with the depth rectangle; propagated: the crossed beams through the crystal with the chi(2) stepper, one 1-D sum-frequency run per column Default: analytic."""
     beamHeightM: float
-    """propagated: height H of the flat-top overlap (the area W x H sets the intensities) [m] Default: beamWidthM."""
+    """Height H of the flat-top overlap (propagated: the area W x H sets the intensities; also the reference of the beam profiles) [m] Default: beamWidthM."""
     deffPmPerV: float
-    """propagated: effective nonlinear coefficient of the sum-frequency process [pm/V] Default: 2."""
+    """propagated: effective nonlinear coefficient of the sum-frequency process [pm/V] Default: 2 (phaseMatchingType none), else from the crystal's d tensor."""
+    frequencyFactor: bool
+    """propagated: the (1 + Omega / w) factor of the coupling of every wave Default: true."""
+    phaseMatchingType: Literal["none", "I", "II", "IIb"]
+    """none: ordinary index for all three waves, phase matched at the carriers; a type: the crystal's mode indices, with the signal's extraordinary index where the type gives it Default: none."""
+    thetaDeg: float
+    """Crystal cut, polar angle (with phaseMatchingType) [deg] Default: the phase-matching angle at the carriers."""
+    phiDeg: float
+    """Crystal cut, azimuth (with phaseMatchingType) [deg] Default: the azimuth with the largest d_eff."""
+    beamProfile: Union["SingleShotProfile", str]
+    """Transverse profile of the pulse under test Default: flat top over W x H."""
+    samplingBeamProfile: Union["SingleShotProfile", str]
+    """Transverse profile of the sampling pulse Default: flat top over W x H."""
+    profileRowsY: int
+    """propagated: rows in y per column when a beam profile is given Default: 8."""
     samplingEnergyJ: float
     """propagated: energy of the sampling pulse over the overlap [J] Default: the pulse energy."""
     steps: int
@@ -6231,6 +6245,24 @@ class Signal(TypedDict, total=False):
     """Free text."""
 
 
+class SingleShotProfile(TypedDict, total=False):
+    """Transverse profile of one beam of the single-shot correlator, centred on the middle of the overlap. (docs/reference/instruments.md#singleshotcorrelator)"""
+    kind: Literal["flatTop", "gaussian", "superGaussian"]
+    """flatTop: uniform inside the half-widths; gaussian: exp(-2 (x^2/rx^2 + y^2/ry^2)); superGaussian: exp(-2 (x^2/rx^2 + y^2/ry^2)^order)"""
+    radiusXM: float
+    """Radius across the overlap (flatTop: half-width, default W/2; gaussian, superGaussian: 1/e^2 radius, required) [m]"""
+    radiusYM: float
+    """Radius in the height (flatTop: half-height, default H/2; gaussian, superGaussian: 1/e^2 radius, required) [m]"""
+    order: int
+    """superGaussian order Default: 4."""
+    comment: Any
+    """Free text."""
+    description: Any
+    """Free text."""
+    notes: Any
+    """Free text."""
+
+
 class Stepper(TypedDict, total=False):
     """Nonlinear solver (docs/reference/nonlinear.md#steppers)."""
     method: Literal["adaptive", "rk4ip"]
@@ -6527,4 +6559,4 @@ class ScanOptions(TypedDict, total=False):
     """Free text."""
 
 
-__all__ = ['Aberration', 'Air', 'AmplifierElement', 'Analysis', 'AopdfElement', 'ApertureElement', 'AutocorrelatorInstrument', 'AuxBeam', 'AuxBeamShape', 'BeamProfileInstrument', 'BeamSplitterElement', 'BetweenPasses', 'BulkElement', 'CameraInstrument', 'Chirp', 'ChirpedMirrorElement', 'CoatingArModel', 'CoatingChi2', 'CoatingEfficiencyModel', 'CoatingGddModel', 'CoatingGddRippleModel', 'CoatingIdealModel', 'CoatingLayer', 'CoatingMultiphotonAbsorption', 'CoatingNoneModel', 'CoatingNonlinear', 'CoatingNonlinearCarriers', 'CoatingQuarterWaveModel', 'CoatingStackModel', 'CoatingTableModel', 'CoatingThermal', 'Coherence', 'CompressorInstrument', 'Compute', 'ContrastInstrument', 'ConversionInstrument', 'CrossCorrelatorInstrument', 'CrystalElement', 'CustomElement', 'DeformableMirrorElement', 'DelayElement', 'DelayScanInstrument', 'DichroicElement', 'DispersionElement', 'DscanInstrument', 'Element', 'EnergyMeterInstrument', 'Environment', 'EnvironmentRegion', 'ExtraGhost', 'Face', 'Faces', 'FaradayRotatorElement', 'FiberCapillary', 'FiberDispersion', 'FiberEffectiveArea', 'FiberElement', 'FiberGain', 'FiberLossTable', 'FiberPump', 'FiberRateEquations', 'FiberTaper', 'FieldProbeInstrument', 'FilterElement', 'Fitting_backward', 'Fitting_band', 'Fitting_condition', 'Fitting_dependence', 'Fitting_enhancementTable', 'Fitting_fit', 'Fitting_gammaTable', 'Fitting_knots', 'Fitting_operator', 'Fitting_parameter', 'Fitting_shapeConstraint', 'Fitting_shapeTerm', 'Fitting_surface', 'Fitting_value', 'FrogInstrument', 'GainElement', 'GapElement', 'GratingElement', 'GratingPairElement', 'Grid', 'Imaging', 'InitialProfile', 'Instrument', 'InstrumentAxis', 'Interaction', 'InterfaceElement', 'Inversion', 'LeakMirrorElement', 'LensElement', 'Lidt', 'MaskElement', 'MaterialPath', 'Measured', 'MeasuredFieldElement', 'MeasuredPhase', 'MirrorElement', 'ModulatorElement', 'NdFilterElement', 'OscillatorElement', 'Outputs', 'Override', 'PedestalDecomposition', 'PhaseMatchingCurveInstrument', 'Physics', 'PlateElement', 'PolarimeterInstrument', 'PolarizerElement', 'PolarizingSplitterElement', 'PrismElement', 'ProbeElement', 'Pulse', 'PulseNoise', 'PulseSpectrum', 'PulseSummaryInstrument', 'Pump', 'RelayStep', 'ResonatorElement', 'RotatorElement', 'RunSpec', 'Sampling', 'SamplingAperture', 'SamplingWavelengths', 'SaturableAbsorberElement', 'ScanOptions', 'ScatterKernel', 'ScopeInstrument', 'Sensor', 'SfaSpectrumInstrument', 'Signal', 'SingleShotCorrelatorInstrument', 'SlmElement', 'SpaceTimeInstrument', 'SpectralShaperElement', 'SpectrometerInstrument', 'Stepper', 'Study', 'StudyCoherence', 'StudyObjective', 'StudyOptions', 'StudyParameter', 'StudySensitivity', 'System', 'ThinFilmPolarizerElement', 'TransformElement', 'Transverse', 'UserElement', 'WavefrontElement', 'WavefrontSensorInstrument', 'WaveplateElement', 'WignerInstrument', 'XfrogInstrument']
+__all__ = ['Aberration', 'Air', 'AmplifierElement', 'Analysis', 'AopdfElement', 'ApertureElement', 'AutocorrelatorInstrument', 'AuxBeam', 'AuxBeamShape', 'BeamProfileInstrument', 'BeamSplitterElement', 'BetweenPasses', 'BulkElement', 'CameraInstrument', 'Chirp', 'ChirpedMirrorElement', 'CoatingArModel', 'CoatingChi2', 'CoatingEfficiencyModel', 'CoatingGddModel', 'CoatingGddRippleModel', 'CoatingIdealModel', 'CoatingLayer', 'CoatingMultiphotonAbsorption', 'CoatingNoneModel', 'CoatingNonlinear', 'CoatingNonlinearCarriers', 'CoatingQuarterWaveModel', 'CoatingStackModel', 'CoatingTableModel', 'CoatingThermal', 'Coherence', 'CompressorInstrument', 'Compute', 'ContrastInstrument', 'ConversionInstrument', 'CrossCorrelatorInstrument', 'CrystalElement', 'CustomElement', 'DeformableMirrorElement', 'DelayElement', 'DelayScanInstrument', 'DichroicElement', 'DispersionElement', 'DscanInstrument', 'Element', 'EnergyMeterInstrument', 'Environment', 'EnvironmentRegion', 'ExtraGhost', 'Face', 'Faces', 'FaradayRotatorElement', 'FiberCapillary', 'FiberDispersion', 'FiberEffectiveArea', 'FiberElement', 'FiberGain', 'FiberLossTable', 'FiberPump', 'FiberRateEquations', 'FiberTaper', 'FieldProbeInstrument', 'FilterElement', 'Fitting_backward', 'Fitting_band', 'Fitting_condition', 'Fitting_dependence', 'Fitting_enhancementTable', 'Fitting_fit', 'Fitting_gammaTable', 'Fitting_knots', 'Fitting_operator', 'Fitting_parameter', 'Fitting_shapeConstraint', 'Fitting_shapeTerm', 'Fitting_surface', 'Fitting_value', 'FrogInstrument', 'GainElement', 'GapElement', 'GratingElement', 'GratingPairElement', 'Grid', 'Imaging', 'InitialProfile', 'Instrument', 'InstrumentAxis', 'Interaction', 'InterfaceElement', 'Inversion', 'LeakMirrorElement', 'LensElement', 'Lidt', 'MaskElement', 'MaterialPath', 'Measured', 'MeasuredFieldElement', 'MeasuredPhase', 'MirrorElement', 'ModulatorElement', 'NdFilterElement', 'OscillatorElement', 'Outputs', 'Override', 'PedestalDecomposition', 'PhaseMatchingCurveInstrument', 'Physics', 'PlateElement', 'PolarimeterInstrument', 'PolarizerElement', 'PolarizingSplitterElement', 'PrismElement', 'ProbeElement', 'Pulse', 'PulseNoise', 'PulseSpectrum', 'PulseSummaryInstrument', 'Pump', 'RelayStep', 'ResonatorElement', 'RotatorElement', 'RunSpec', 'Sampling', 'SamplingAperture', 'SamplingWavelengths', 'SaturableAbsorberElement', 'ScanOptions', 'ScatterKernel', 'ScopeInstrument', 'Sensor', 'SfaSpectrumInstrument', 'Signal', 'SingleShotCorrelatorInstrument', 'SingleShotProfile', 'SlmElement', 'SpaceTimeInstrument', 'SpectralShaperElement', 'SpectrometerInstrument', 'Stepper', 'Study', 'StudyCoherence', 'StudyObjective', 'StudyOptions', 'StudyParameter', 'StudySensitivity', 'System', 'ThinFilmPolarizerElement', 'TransformElement', 'Transverse', 'UserElement', 'WavefrontElement', 'WavefrontSensorInstrument', 'WaveplateElement', 'WignerInstrument', 'XfrogInstrument']

@@ -4855,6 +4855,43 @@
       },
       "additionalProperties": false
     },
+    "obj.singleShotProfile": {
+      "type": "object",
+      "description": "Transverse profile of one beam of the single-shot correlator, centred on the middle of the overlap. (docs/reference/instruments.md#singleshotcorrelator)",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": ["flatTop", "gaussian", "superGaussian"],
+          "description": "flatTop: uniform inside the half-widths; gaussian: exp(-2 (x^2/rx^2 + y^2/ry^2)); superGaussian: exp(-2 (x^2/rx^2 + y^2/ry^2)^order)"
+        },
+        "radiusXM": {
+          "type": "number",
+          "description": "Radius across the overlap (flatTop: half-width, default W/2; gaussian, superGaussian: 1/e^2 radius, required) [m]"
+        },
+        "radiusYM": {
+          "type": "number",
+          "description": "Radius in the height (flatTop: half-height, default H/2; gaussian, superGaussian: 1/e^2 radius, required) [m]"
+        },
+        "order": {
+          "type": "integer",
+          "description": "superGaussian order Default: 4."
+        },
+        "comment": {
+          "description": "Free text."
+        },
+        "description": {
+          "description": "Free text."
+        },
+        "notes": {
+          "description": "Free text."
+        }
+      },
+      "required": ["kind"],
+      "patternProperties": {
+        "^_": {}
+      },
+      "additionalProperties": false
+    },
     "obj.extraGhost": {
       "type": "object",
       "description": "A ghost of one of the two beams from a surface other than the crystal faces. (docs/reference/instruments.md#single-shot-detection)",
@@ -5006,11 +5043,54 @@
         },
         "beamHeightM": {
           "type": "number",
-          "description": "propagated: height H of the flat-top overlap (the area W x H sets the intensities) [m] Default: beamWidthM."
+          "description": "Height H of the flat-top overlap (propagated: the area W x H sets the intensities; also the reference of the beam profiles) [m] Default: beamWidthM."
         },
         "deffPmPerV": {
           "type": "number",
-          "description": "propagated: effective nonlinear coefficient of the sum-frequency process [pm/V] Default: 2."
+          "description": "propagated: effective nonlinear coefficient of the sum-frequency process [pm/V] Default: 2 (phaseMatchingType none), else from the crystal's d tensor."
+        },
+        "frequencyFactor": {
+          "type": "boolean",
+          "description": "propagated: the (1 + Omega / w) factor of the coupling of every wave Default: true."
+        },
+        "phaseMatchingType": {
+          "type": "string",
+          "enum": ["none", "I", "II", "IIb"],
+          "description": "none: ordinary index for all three waves, phase matched at the carriers; a type: the crystal's mode indices, with the signal's extraordinary index where the type gives it Default: none."
+        },
+        "thetaDeg": {
+          "type": "number",
+          "description": "Crystal cut, polar angle (with phaseMatchingType) [deg] Default: the phase-matching angle at the carriers."
+        },
+        "phiDeg": {
+          "type": "number",
+          "description": "Crystal cut, azimuth (with phaseMatchingType) [deg] Default: the azimuth with the largest d_eff."
+        },
+        "beamProfile": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/obj.singleShotProfile"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "description": "Transverse profile of the pulse under test Default: flat top over W x H."
+        },
+        "samplingBeamProfile": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/obj.singleShotProfile"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "description": "Transverse profile of the sampling pulse Default: flat top over W x H."
+        },
+        "profileRowsY": {
+          "type": "integer",
+          "description": "propagated: rows in y per column when a beam profile is given Default: 8."
         },
         "samplingEnergyJ": {
           "type": "number",

@@ -8,9 +8,10 @@
 //     k_z,j(w) = sqrt(k_j(w)^2 - k_x,j(w)^2), so dk_z/dw = (n_g - n sin^2 a) / (c cos a) (the depth term of SingleShotGeometry); the
 //     signal travels along z, k_z,3 = k_3(w); the frame moves with the signal's group velocity;
 //   - the sampling pulse is delayed by tau(x) at mid-depth (each input starts shifted back by half its walk relative to the signal);
-//   - phase matching at the carriers (dk0 = 0), coupling G = d_eff sqrt(2 / (eps0 c^3 n_T n_S n_3)) / sqrt(cos a cos b) (the fields carry
-//     the flux through the z plane, I cos(angle)), n_3 = |k_T + k_S| c / w_3, flat-top beams over W x H (overlap 1); no chi(3), no
-//     self-steepening factor, no plasma. The signal's transverse wave number off its carrier is taken as zero.
+//   - phase mismatch dk0 at the carriers (0 without a phase-matching type: the crystal is taken as angle-tuned), coupling G = d_eff sqrt(2 / (eps0 c^3 n_T n_S n_3)) / sqrt(cos a cos b) (the fields carry
+//     the flux through the z plane, I cos(angle)), n_3 = |k_T + k_S| c / w_3 (or the signal's own index), beams flat over W x H unless
+//     per-run amplitude factors give their profiles; the (1 + Omega / w) factor on the coupling (frequencyFactor); no chi(3), no plasma.
+//     The signal's transverse wave number off its carrier is taken as zero.
 // The thin, undepleted limit gives the signal fluence F_3(tau) = (w_3 G L)^2 integral F_T(t) F_S(t - tau) dt / (cos a cos b), with F_j the
 // power per overlap area: the analytic correlation.
 // The grid is the instrument's, padded to 2N (a linear correlation) and refined by 2 or 4 until the sum-frequency spectrum fits.
@@ -58,6 +59,17 @@ namespace UltrafastEngine.Instruments
             public double AreaM2;
             /// <summary>Fixed RK4IP steps (0: chosen from the walk and the coupling).</summary>
             public int Steps;
+            /// <summary>Amplitude factor of the PT and of the sampling field for each delay (transverse beam profiles: the square root of the
+            /// local fluence over that of a flat top over <see cref="AreaM2"/>); null: 1.</summary>
+            public double[] ScaleT, ScaleS;
+            /// <summary>Phase mismatch at the carriers, k_Tz + k_Sz - k_3 (rad/m).</summary>
+            public double DeltaK0;
+            /// <summary>True: the signal index is <see cref="IndexSignal"/> at the sum frequency (an extraordinary signal); false: |k_T + k_S| c / w_3.</summary>
+            public bool SignalIndexGiven;
+            /// <summary>The (1 + Omega / w) factor of the coupling of every wave.</summary>
+            public bool FrequencyFactor = true;
+            /// <summary>Keep the signal's power spectrum for each delay (<see cref="Result.SignalSpectra"/>).</summary>
+            public bool KeepSpectra;
         }
 
         public sealed class Result
@@ -72,6 +84,9 @@ namespace UltrafastEngine.Instruments
             public double GammaPerVolt, Index3;
             /// <summary>Relative walk of the PT and the sampling pulse across the crystal (s): the geometric resolution of the propagated model.</summary>
             public double RelativeWalkS;
+            /// <summary>With <see cref="Setup.KeepSpectra"/>: |A_3|^2 per frequency bin for each delay, on <see cref="SignalGrid"/>.</summary>
+            public double[][] SignalSpectra;
+            public FrequencyGrid SignalGrid;
             public List<string> Notes = new List<string>();
         }
 
@@ -144,7 +159,7 @@ namespace UltrafastEngine.Instruments
             double kT0 = nT0 * wT / C, kS0 = nS0 * wS / C;
             double kxT0 = kT0 * Math.Sin(s.AngleTRad), kxS0 = kS0 * Math.Sin(s.AngleSRad);
             double k3z = kT0 * Math.Cos(s.AngleTRad) + kS0 * Math.Cos(s.AngleSRad);   // |k_T + k_S| (the transverse parts cancel)
-            double n3 = k3z * C / w3;
+            double n3 = s.SignalIndexGiven ? s.IndexSignal(w3) : k3z * C / w3;
             res.Index3 = n3;
             double[] KzOf(FrequencyGrid g, Func<double, double> n, double kx0, double w0)
             {
@@ -189,7 +204,7 @@ namespace UltrafastEngine.Instruments
                 if (double.IsInfinity(tau)) tau = 10 * dt;
                 double walk = Math.Max(Math.Abs(walkT - walkS), Math.Max(Math.Abs(walkT), Math.Abs(walkS)));
                 double hWalk = walk > 0 ? 0.2 * tau / walk : double.PositiveInfinity;
-                double amax = Math.Max(aT.Max(z => z.Magnitude), aS.Max(z => z.Magnitude));
+                double amax = Math.Max(aT.Max(z => z.Magnitude) * (s.ScaleT == null ? 1 : s.ScaleT.DefaultIfEmpty(1).Max()), aS.Max(z => z.Magnitude) * (s.ScaleS == null ? 1 : s.ScaleS.DefaultIfEmpty(1).Max()));
                 double kappa = Math.Max(w3, Math.Max(wT, wS)) * gamma * amax;
                 double hKappa = kappa > 0 ? 0.05 / kappa : double.PositiveInfinity;
                 double h = Math.Min(hWalk, hKappa);
@@ -201,29 +216,45 @@ namespace UltrafastEngine.Instruments
             double reach = 0.5 * s.LengthM * Math.Max(Math.Abs(walkT), Math.Abs(walkS));
             if (reach > 0.5 * (halfWin - extent))
                 res.Notes.Add(string.Format(CultureInfo.InvariantCulture, "propagated model: the inputs walk {0:G3} ps relative to the signal over half the crystal, more than half of the padding ({1:G3} ps): widen grid.windowS", reach * 1e12, (halfWin - extent) * 1e12));
-            var prob = new Chi2Problem(new[] { fT, fS, f3 }, false, gamma, 1.0, 0.0, s.LengthM, null, null, null, 0.0, false, vRefInv, true, double.PositiveInfinity);
+            var prob = new Chi2Problem(new[] { fT, fS, f3 }, false, gamma, 1.0, s.DeltaK0, s.LengthM, null, null, null, 0.0, s.FrequencyFactor, vRefInv, true, double.PositiveInfinity);
             // ---- spectra of the inputs, pre-shifted by minus half of their walk (centred at mid-depth)
             var AT = SpectralTransform.TimeToFreq(aT); var AS = SpectralTransform.TimeToFreq(aS);
             double dT = -0.5 * s.LengthM * walkT, dS = -0.5 * s.LengthM * walkS;
             for (int i = 0; i < N; i++) { AT[i] *= Complex.FromPolarCoordinates(1, gT.OmegaOffset[i] * dT); }
-            double nPt0 = Energy(aT, dt) / wT, nS0p = Energy(aS, dt) / wS;
+            // photons of a spectrum: with the frequency factor the conserved number is sum |A(w)|^2 / w, without it sum |A|^2 / w_carrier
+            double Photons(Complex[] x, int from, FrequencyGrid g, double wc)
+            {
+                double sum = 0;
+                for (int i = 0; i < N; i++)
+                {
+                    var z = x[from + i]; double p = z.Real * z.Real + z.Imaginary * z.Imaginary;
+                    double w = s.FrequencyFactor ? g.OmegaAbsolute[i] : wc;
+                    if (w > 0) sum += p / w;
+                }
+                return sum * dt / N;   // discrete Parseval: sum |a|^2 = sum |A|^2 / N
+            }
+            double nPt0 = Photons(AT, 0, gT, wT), nS0p = Photons(AS, 0, gS, wS);
             var flu = new double[delaysS.Length]; var resid = new double[delaysS.Length];
+            if (s.KeepSpectra) { res.SignalSpectra = new double[delaysS.Length][]; res.SignalGrid = g3; }
             var settings = new StepperSettings { Method = "rk4ip", FixedSteps = steps };
             Parallel.For(0, delaysS.Length, k =>
             {
                 double tau = delaysS[k];
                 resid[k] = double.NaN;
+                if (s.KeepSpectra) res.SignalSpectra[k] = new double[N];
+                double cT = s.ScaleT == null ? 1 : s.ScaleT[k], cS = s.ScaleS == null ? 1 : s.ScaleS[k];
+                if (cT == 0 || cS == 0) return;   // outside one of the beams
                 if (Math.Abs(tau) >= g0.N * dt0) return;   // beyond every lag of the window: no overlap (as the analytic correlation)
                 var state = new Complex[3 * N];
-                Array.Copy(AT, 0, state, 0, N);
-                for (int i = 0; i < N; i++) state[N + i] = AS[i] * Complex.FromPolarCoordinates(1, gS.OmegaOffset[i] * (dS + tau));
+                for (int i = 0; i < N; i++) state[i] = AT[i] * cT;
+                for (int i = 0; i < N; i++) state[N + i] = AS[i] * Complex.FromPolarCoordinates(cS, gS.OmegaOffset[i] * (dS + tau));
                 var outS = Steppers.PropagateCpu(prob, state, settings, new StepStatistics());
-                double sT = 0, s3 = 0, sS = 0;
-                for (int i = 0; i < N; i++) { var z = outS[i]; sT += z.Real * z.Real + z.Imaginary * z.Imaginary; var y = outS[2 * N + i]; s3 += y.Real * y.Real + y.Imaginary * y.Imaginary; var q = outS[N + i]; sS += q.Real * q.Real + q.Imaginary * q.Imaginary; }
-                double fT1 = sT * dt / N, f31 = s3 * dt / N;   // discrete Parseval: sum |a|^2 = sum |A|^2 / N
-                flu[k] = f31;
-                double n3p = f31 / w3;
-                if (n3p > 1e-6 * Math.Min(nPt0, nS0p)) resid[k] = Math.Max(Math.Abs((nPt0 - fT1 / wT) - n3p), Math.Abs((nS0p - sS * dt / N / wS) - n3p)) / n3p;   // each input loses one photon per signal photon
+                double s3 = 0;
+                for (int i = 0; i < N; i++) { var y = outS[2 * N + i]; double p = y.Real * y.Real + y.Imaginary * y.Imaginary; s3 += p; if (s.KeepSpectra) res.SignalSpectra[k][i] = p; }
+                flu[k] = s3 * dt / N;
+                double n3p = Photons(outS, 2 * N, g3, w3);
+                if (n3p > 1e-6 * Math.Min(nPt0 * cT * cT, nS0p * cS * cS))   // each input loses one photon per signal photon
+                    resid[k] = Math.Max(Math.Abs(nPt0 * cT * cT - Photons(outS, 0, gT, wT) - n3p), Math.Abs(nS0p * cS * cS - Photons(outS, N, gS, wS) - n3p)) / n3p;
             });
             res.FluenceJPerM2 = flu;
             var rr = resid.Where(v => !double.IsNaN(v)).ToArray();

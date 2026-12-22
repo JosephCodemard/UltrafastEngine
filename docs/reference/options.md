@@ -1303,8 +1303,15 @@ Single-shot time-to-space cross-correlator: two beams cross in a nonlinear cryst
 | `seed` | integer |  | 1 | Noise seed |
 | `windowAroundPeakS` | number | s | 5 x FWHM | Pre / post-pulse contrast is read outside this distance from the peak |
 | `model` | `"analytic"` \| `"propagated"` |  | analytic | analytic: the correlation of the intensities with the depth rectangle; propagated: the crossed beams through the crystal with the chi(2) stepper, one 1-D sum-frequency run per column |
-| `beamHeightM` | number | m | beamWidthM | propagated: height H of the flat-top overlap (the area W x H sets the intensities) |
-| `deffPmPerV` | number | pm/V | 2 | propagated: effective nonlinear coefficient of the sum-frequency process |
+| `beamHeightM` | number | m | beamWidthM | Height H of the flat-top overlap (propagated: the area W x H sets the intensities; also the reference of the beam profiles) |
+| `deffPmPerV` | number | pm/V | 2 (phaseMatchingType none), else from the crystal's d tensor | propagated: effective nonlinear coefficient of the sum-frequency process |
+| `frequencyFactor` | boolean |  | true | propagated: the (1 + Omega / w) factor of the coupling of every wave |
+| `phaseMatchingType` | `"none"` \| `"I"` \| `"II"` \| `"IIb"` |  | none | none: ordinary index for all three waves, phase matched at the carriers; a type: the crystal's mode indices, with the signal's extraordinary index where the type gives it |
+| `thetaDeg` | number | deg | the phase-matching angle at the carriers | Crystal cut, polar angle (with phaseMatchingType) |
+| `phiDeg` | number | deg | the azimuth with the largest d_eff | Crystal cut, azimuth (with phaseMatchingType) |
+| `beamProfile` | object (`singleShotProfile`) |  | flat top over W x H | Transverse profile of the pulse under test |
+| `samplingBeamProfile` | object (`singleShotProfile`) |  | flat top over W x H | Transverse profile of the sampling pulse |
+| `profileRowsY` | integer |  | 8 | propagated: rows in y per column when a beam profile is given |
 | `samplingEnergyJ` | number | J | the pulse energy | propagated: energy of the sampling pulse over the overlap |
 | `steps` | integer |  | 0 | propagated: fixed RK4IP steps through the crystal (0: from the walk and the coupling) |
 | `samplesPerPixel` | integer |  | ceil(2 pixel delay / pulse FWHM), at most 16 | propagated: columns averaged per pixel |
@@ -2740,6 +2747,17 @@ One named signal of time (docs/reference/models.md#signals).
 | `name` | string |  |  | Callback: the registered model function (C# ModelRegistry.RegisterFunction or ArrayCallback, C uf_register_model_callback, Python Run.function) |
 | `elements` | object |  |  | byElement: the value per element id, {"id": number} (ids match regardless of case) |
 | `default` | number |  | 0 | byElement: the value of an element that elements does not name |
+
+### `singleShotProfile`
+
+Transverse profile of one beam of the single-shot correlator, centred on the middle of the overlap. More: [instruments.md#singleshotcorrelator](instruments.md#singleshotcorrelator)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `kind` | `"flatTop"` \| `"gaussian"` \| `"superGaussian"` |  |  | flatTop: uniform inside the half-widths; gaussian: exp(-2 (x^2/rx^2 + y^2/ry^2)); superGaussian: exp(-2 (x^2/rx^2 + y^2/ry^2)^order) **Required.** |
+| `radiusXM` | number | m |  | Radius across the overlap (flatTop: half-width, default W/2; gaussian, superGaussian: 1/e^2 radius, required) |
+| `radiusYM` | number | m |  | Radius in the height (flatTop: half-height, default H/2; gaussian, superGaussian: 1/e^2 radius, required) |
+| `order` | integer |  | 4 | superGaussian order |
 
 ### `studyCoherence`
 

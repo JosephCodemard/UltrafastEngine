@@ -274,7 +274,10 @@ in one shot.
 | `dynamicRangeDb` (60) or `noiseFloor`, `noise` (true), `seed` (1) | camera floor below the peak |
 | `windowAroundPeakS` | pre / post-pulse contrast is read outside this distance from the peak (default 5 × FWHM) |
 | `model` | `analytic` (default): the correlation of the intensities, described below; `propagated`: the crossed beams through the crystal ([below](#propagated-crystal)) |
-| `beamHeightM`, `deffPmPerV` (2), `samplingEnergyJ`, `steps` (0: automatic), `samplesPerPixel` | `propagated` only: height H of the flat-top overlap (default W), d_eff of the sum-frequency process, energy of the sampling pulse (default the pulse energy), fixed RK4IP steps, columns averaged per pixel (default ceil(2 pixel delay / pulse FWHM), at most 16) |
+| `beamHeightM`, `deffPmPerV` (2), `samplingEnergyJ`, `steps` (0: automatic), `samplesPerPixel` | height H of the flat-top overlap (default W); `propagated` only: d_eff of the sum-frequency process (with a phase-matching type: from the crystal's d tensor), energy of the sampling pulse (default the pulse energy), fixed RK4IP steps, columns averaged per pixel (default ceil(2 pixel delay / pulse FWHM), at most 16) |
+| `beamProfile`, `samplingBeamProfile`, `profileRowsY` (8) | transverse profiles of the pulse under test and of the sampling pulse ([below](#beam-profiles)); default: flat top over W x H |
+| `phaseMatchingType` (`none`), `thetaDeg`, `phiDeg` | `I`, `II` or `IIb`: the crystal's mode indices, so the extraordinary index where the type has one ([below](#extraordinary-index)); `none`: the ordinary index for all three waves |
+| `frequencyFactor` (true) | `propagated` only: the (1 + Omega / w) factor of the coupling of each wave |
 
 The angles a, b of the two inputs to the signal follow from k_T + k_S = k_signal with the phase indices (k_T sin a = k_S sin b). The slope
 (n_T sin a + n_S sin b) / c is eq. (1): beams that enter from air at fixed angles keep their tangential wave number, so the phase index enters.
@@ -282,9 +285,9 @@ Outputs: `x_m`, `delay_s`, `signal`, `signal_db`, `signal_ideal`, `signal_raw`; 
 `resolutionS`, `delayPerPositionSPerM`, angles, `windowCoverage`, `fwhmS`, pre / post-pulse contrast.
 
 **What is simulated (`model: "analytic"`).** The correlation of the temporal intensities at the instrument, a rectangle of width dtau (each position collects all depths of the
-crystal) and the pixel average, with a flat-top overlap. Area is conserved: the raw signal integrated over delay equals (integral I_PT dt)(integral I_S dt),
+crystal) and the pixel average, with a flat-top overlap (or the [beam profiles](#beam-profiles) as a factor on the trace). Area is conserved: the raw signal integrated over delay equals (integral I_PT dt)(integral I_S dt),
 `windowCoverage` reports how much of it falls inside the window. **What is not.** The beams are not propagated through the crystal here: no conversion
-efficiency or depletion, no beam profile across the overlap, no walk-off. Air scatter, the stripe filter, face reflections and the fibre array
+efficiency or depletion, no walk-off. Air scatter, the stripe filter, face reflections and the fibre array
 ([below](#single-shot-detection)) apply to both models. The engine's own spatial model (a Branched `sfg` crystal with two crossed arms on a Cartesian grid) does reproduce the mapping: the test
 `SpatialSfgOfTwoCrossedBeams_PutsAReplicaAtTheInstrumentsPosition` puts replicas at x = T c / (2 sin(10 deg)) at 20 degrees (slow, about 2.5 minutes).
 
@@ -300,15 +303,18 @@ direction z) is an independent 1-D three-wave sum-frequency problem of the pulse
   the signal travels along z;
 * the sampling pulse is delayed by tau(x) = tau0 + x * slope at mid-depth; the walk of the two inputs along the depth then makes the resolution
   (it is reported as `relativeWalkS`, equal to `resolutionGeometricS`);
-* coupling G = d_eff sqrt(2 / (eps0 c^3 n_T n_S n_3)), phase matched at the carriers (the crystal is taken as angle-tuned, so dk0 = 0 and
-  n_3 = |k_T + k_S| c / w_3); flat-top beams over W x H, so the fields are in sqrt(W/m^2) and carry the flux through the plane normal to z
+* coupling G = d_eff sqrt(2 / (eps0 c^3 n_T n_S n_3)). Without a phase-matching type the crystal is taken as angle-tuned: dk0 = 0 and
+  n_3 = |k_T + k_S| c / w_3; with a type, n_3 is the signal's mode index and dk0 the mismatch of the cut ([below](#extraordinary-index));
+* the factor 1 + Omega / w_j multiplies the coupling of each wave j (`frequencyFactor`, on by default): in a thin crystal each component
+  of the signal amplitude is multiplied by w / w_3 against the intensity correlation (an energy change of order (bandwidth / w_3)^2);
+* flat-top beams over W x H (or the [beam profiles](#beam-profiles)), so the fields are in sqrt(W/m^2) and carry the flux through the plane normal to z
   (I cos(angle)); along z the coupling is therefore G / sqrt(cos a cos b);
-* indices: the crystal's ordinary (x) index for all three waves, or the given `indexPt` / `indexSampling` (linear in w with the given group
+* indices: without a phase-matching type, the crystal's ordinary (x) index for all three waves, or the given `indexPt` / `indexSampling` (linear in w with the given group
   index; the signal then has no dispersion);
 * the sampling pulse is E(t)^2 (second harmonic) or E(t), scaled to `samplingEnergyJ`; the pulse under test is the component the crystal accepts.
 
 In a thin crystal without depletion the signal fluence is F_3(tau) = (w_3 G L)^2 integral F_T(t) F_S(t - tau) dt / (cos a cos b), with F_j the
-power per overlap area: the analytic correlation; the
+power per overlap area: the analytic correlation (with `frequencyFactor: false`); the
 test `SingleShotPropagationTests.ThinCrystal_PropagatedTraceEqualsTheCrossCorrelator` finds the trace equal to the `crossCorrelator` trace to 1e-6
 of the peak. In a thick crystal the trace of a short pulse is a rectangle of width `resolutionGeometricS` (5 %); in a strong field the pulse
 depletes and photons balance for both inputs (Manley-Rowe, 1e-5). The grid is the instrument's, padded to twice the window (a linear correlation) and refined
@@ -317,12 +323,41 @@ to dt / 2 or dt / 4 when the sum-frequency spectrum does not fit (`timeStepRefin
 `indexSignal`, `relativeWalkS`, `photonBalanceResidual` (when the signal is above 1e-6 of the PT photons). `windowS`, the resolutions and
 `windowCoverage` stay the analytic values.
 
-**Not included:** no χ(3), no (1 + Omega / w) frequency factor of the coupling (so that the thin limit is the intensity correlation exactly), the
-ordinary index for the signal (the extraordinary signal of type-I phase matching changes its group velocity), no transverse wave number of
-the signal off its carrier, no beam envelope across the
-overlap, no doubler for the sampling pulse.
+**Not included:** no χ(3), no Poynting walk-off of an extraordinary wave across x, no transverse wave number of
+the signal off its carrier, no walk of the beam profiles with depth, no doubler for the sampling pulse.
 The propagated model runs on the CPU; its cost is points x samplesPerPixel 1-D runs (a 3 mm BBO crystal with a 60 fs pulse: about 400 steps
 each).
+
+### Beam profiles
+<span id="beam-profiles"></span>
+
+`beamProfile` (the pulse under test) and `samplingBeamProfile` take `{"kind": ..., "radiusXM": ..., "radiusYM": ..., "order": ...}`,
+centred on the middle of the overlap; x across the camera, y along its height H (`beamHeightM`). Beam j has the fluence
+F_j(x, y) = E_j f_j(x, y) / integral f_j, so its energy is that of the pulse.
+
+| `kind` | f(x, y) | radii |
+|---|---|---|
+| `flatTop` | 1 inside \|x\| <= rx, \|y\| <= ry | half-widths, default W / 2, H / 2 |
+| `gaussian` | exp(-2 (x²/rx² + y²/ry²)) | 1/e² radii, no default |
+| `superGaussian` | exp(-2 (x²/rx² + y²/ry²)^order), `order` 4 | no default |
+
+A missing profile is a flat top over W x H. The analytic model multiplies each pixel by the mean over it of integral c_T c_S dy / H, with
+c = f W H / integral f (1 for the default). The propagated model runs each column at `profileRowsY` rows in y: Gauss-Hermite for two
+Gaussians (exact without depletion), else Gauss-Legendre over the common support (one row for two flat tops), and reports the signal of
+a pixel as the integral over y. The profiles are held fixed along the depth; a note appears when L tan a exceeds a tenth of the narrower
+x radius.
+
+### Extraordinary index
+<span id="extraordinary-index"></span>
+
+With `phaseMatchingType` `"I"`, `"II"` or `"IIb"` (the polarisation roles of `ultrafast crystal`) the indices are those of the crystal's
+modes, with the directions fixed at the carriers: the signal travels along the axis, the pulse under test tilts towards larger theta.
+The cut is `thetaDeg` / `phiDeg`; a missing angle is the phase-matching angle for this crossing (from the phase-matching calculator).
+The slope and the resolution of the analytic model use the same indices. The propagated model takes the mismatch dk of the cut and,
+unless `deffPmPerV` is given, d_eff from the crystal's d tensor. Outputs: `thetaDeg`, `phiDeg`, `deltaKPerM`, and `deffPmPerV`
+(`propagated`). `indexPt` / `indexSampling` cannot be combined with a type. Poynting walk-off across x is not modelled. Tests: BBO type I
+with 1064 and 532 nm gives theta = 31.3 degrees (Dmitriev, Handbook of Nonlinear Optical Crystals) within 0.3 degrees; a detuned cut
+loses signal as sinc²(dk L / 2).
 
 ### Face reflections, stripe filter, air scatter, fibre array
 <span id="single-shot-detection"></span>
