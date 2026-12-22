@@ -785,6 +785,45 @@ namespace UltrafastEngine.Transverse
             return q;
         }
 
+        /// <summary>The surface terms among <paramref name="terms"/> whose angle-resolved factor this element applies on its own (k, omega) field: oblique
+        /// (more than 1e-6 rad at the carrier) coated or Fresnel surfaces on a cartesian grid. Marks them so the executor leaves the carried profile alone.
+        /// At normal incidence, and on a radial grid, the executor's carried-profile path is unchanged.</summary>
+        public List<(InterfaceTerm Term, bool Scalar)> TakeFaces(IEnumerable<LinearTerm> terms, double carrierOmega)
+        {
+            var list = new List<(InterfaceTerm Term, bool Scalar)>();
+            foreach (var t in terms)
+            {
+                var scalar = t as Engine.ScalarizedTerm;
+                if (!((scalar?.Inner ?? t) is InterfaceTerm s)) continue;
+                s.AngleInElement = s.AngleResolved && s.Mode != "diffract" && Spec.Model == "cartesian" && Math.Abs(s.Aoi(carrierOmega)) > 1e-6;
+                if (s.AngleInElement) list.Add((s, scalar != null));
+            }
+            return list;
+        }
+
+        /// <summary>The energy of a full field in k space, in any unit (only ratios are used).</summary>
+        private static double FieldEnergy(Complex[] ex, Complex[] ey, int n, FrequencyGrid g, ITransverseBasis basis)
+        {
+            double sum = 0;
+            foreach (var e in new[] { ex, ey })
+            {
+                if (e == null) continue;
+                var real = (Complex[])e.Clone(); basis.ToSpace(real, n);
+                var flu = TransverseOps.Fluence(real, n, g, basis);
+                for (int m = 0; m < flu.Length; m++) sum += basis.Weights[m] * flu[m];
+            }
+            return sum;
+        }
+
+        /// <summary>Apply the faces' H(omega, k) to the field in k space; returns the energy after over the energy before.</summary>
+        private static double ApplyFaces(List<(InterfaceTerm Term, bool Scalar)> faces, Complex[] ex, Complex[] ey, ITransverseBasis basis, FrequencyGrid g, bool exit)
+        {
+            if (faces == null || faces.Count == 0) return 1;
+            double before = FieldEnergy(ex, ey, g.N, g, basis);
+            foreach (var f in faces) AngularCoating.ApplyToState(ex, ey, basis, g.OmegaAbsolute, f.Term, f.Scalar, exit);
+            return before > 0 ? FieldEnergy(ex, ey, g.N, g, basis) / before : 1;
+        }
+
         /// <summary>The beam the element's field starts from: the Kerr-lensed beam carried from an earlier kerrLens element (Engine/CarriedBeam.cs)
         /// when <see cref="Beam"/> is the compile-time tracked one and no carried profile exists (a profile holds the lens already), else <see cref="Beam"/>.</summary>
         private IBeamModel StartBeam(ActiveContext ctx, PulseField p)
@@ -821,10 +860,37 @@ namespace UltrafastEngine.Transverse
             bool cubicKerr = Medium != null && Medium.IsActive && Medium.HasCubicAnisotropy;   // XPW: the orthogonal wave needs the y component even for x input
             bool vector = Spec.Polarization == "vector" || (Spec.Polarization == "auto" && (eyFrac > 1e-6 || cubicKerr)) || (prof.DataY != null && Spec.Polarization != "scalar");
             if (Spec.Longitudinal && Medium != null && Medium.IsActive) vector = true;   // an x input generates y through k_y of the projection
+            var faces = (ctx.EntryFaces ?? new List<(InterfaceTerm, bool)>()).Concat(ctx.ExitFaces ?? new List<(InterfaceTerm, bool)>()).ToList();
+            if (!vector && Spec.Polarization != "scalar" && faces.Any(f => !f.Item2))
+            {
+                // turning the plane of incidence over the beam's angular spread moves light to y: the field needs both components where the faces move more
+                // than 1e-8 of it (the threshold of the carried-profile path)
+                var probe = TransverseOps.Expand(p.Ax, g.OmegaAbsolute, prof);
+                basis.ToK(probe, n);
+                double cross = 0;
+                foreach (var f in faces) cross += AngularCoating.ApplyToState((Complex[])probe.Clone(), null, basis, g.OmegaAbsolute, f.Item1, f.Item2, false);
+                vector = cross >= 1e-8;
+            }
             if (!vector && prof.DataY == null && (Medium == null || !Medium.IsActive) && (Properties == null || !Properties.Any))
             {
+                // entry faces: the carried-profile form (exact at the stored frequencies, which are all a linear element propagates)
+                foreach (var f in ctx.EntryFaces ?? new List<(InterfaceTerm, bool)>())
+                {
+                    var carriedP = p.WithSpectrum(p.Ax, p.Ay); carriedP.Profile = prof;
+                    var r = AngularCoating.Apply(carriedP, f.Item1, f.Item2, out _, out _, false, true);
+                    if (ReferenceEquals(r, carriedP)) continue;
+                    ctx.Energy("coating", e0 - r.TotalEnergyJ()); e0 = r.TotalEnergyJ();
+                    p = r; prof = r.Profile; prof.DataY = null;   // not vector: the y share is below the threshold
+                }
                 if (sagFront != null) { prof = prof.Clone(); FaceScreen.Apply(prof, sagFront, nOut, idx, false, 1); }
                 var ql = ExecuteLinear(ctx, p, prof, basis, idx, phX, ampX, phY, ampY, wexp, e0);
+                foreach (var f in ctx.ExitFaces ?? new List<(InterfaceTerm, bool)>())
+                {
+                    var r = AngularCoating.Apply(ql, f.Item1, f.Item2, out _, out _, true, true);
+                    if (ReferenceEquals(r, ql)) continue;
+                    ctx.Energy("coating", ql.TotalEnergyJ() - r.TotalEnergyJ());
+                    ql = r; ql.Profile.DataY = null;
+                }
                 if (sagBack != null) FaceScreen.Apply(ql.Profile, sagBack, idx, nOut, false, 1);
                 return ql;
             }
@@ -835,13 +901,19 @@ namespace UltrafastEngine.Transverse
             basis.ToK(E, n);
             Complex[] state = E;
             int block = E.Length;
+            Complex[] EyK = null;
             if (vector)
             {
-                var Ey = TransverseOps.ExpandY(p.Ay, g.OmegaAbsolute, prof);
-                if (sagFront != null) FaceScreen.Apply(Ey, g.OmegaAbsolute, sagFront, nOut, idx, false, 1);
-                basis.ToK(Ey, n);
+                EyK = TransverseOps.ExpandY(p.Ay, g.OmegaAbsolute, prof);
+                if (sagFront != null) FaceScreen.Apply(EyK, g.OmegaAbsolute, sagFront, nOut, idx, false, 1);
+                basis.ToK(EyK, n);
+            }
+            double entry = ApplyFaces(ctx.EntryFaces, E, EyK, basis, g, false);
+            if (entry != 1) { ctx.Energy("coating", e0 * (1 - entry)); e0 *= entry; }
+            if (vector)
+            {
                 state = new Complex[2 * block];
-                Array.Copy(E, 0, state, 0, block); Array.Copy(Ey, 0, state, block, block);
+                Array.Copy(E, 0, state, 0, block); Array.Copy(EyK, 0, state, block, block);
             }
             bool uppe = Spec.Equation == "uppe";
             // the absorbing boundary of a nonlinear element: an absorption in the outer layer, for waves up to a third of the grid's steepest angle
@@ -879,7 +951,10 @@ namespace UltrafastEngine.Transverse
             var outS = LengthM > 0 ? Steppers.Propagate(prob, state, ctx.Run.Run.Stepper, stats, ctx.Progress) : state;
             var flux1 = fluxBooking ? SpatialEnvelopeProblem.UppeFlux(g, basis, idx, outS) : (Flux: 0.0, Power: 0.0);
             Complex[] outK = outS, outKy = null;
-            if (vector) { outK = new Complex[block]; outKy = new Complex[block]; Array.Copy(outS, 0, outK, 0, block); Array.Copy(outS, block, outKy, 0, block); basis.ToSpace(outKy, n); }
+            if (vector) { outK = new Complex[block]; outKy = new Complex[block]; Array.Copy(outS, 0, outK, 0, block); Array.Copy(outS, block, outKy, 0, block); }
+            if (ctx.ExitFaces != null && ctx.ExitFaces.Count > 0 && ReferenceEquals(outK, state)) outK = (Complex[])outK.Clone();
+            double exit = ApplyFaces(ctx.ExitFaces, outK, outKy, basis, g, true);
+            if (vector) basis.ToSpace(outKy, n);
             basis.ToSpace(outK, n);
             Complex[] ax, ay; TransverseProfile profOut;
             if (vector) { (ax, ay) = TransverseOps.CollapseVector(outK, outKy, basis, g.OmegaAbsolute, ctx.Element.Id, out profOut, Spec.SpectralSamples); ctx.Note("vector (Jones) propagation on the transverse grid" + (cubicKerr ? " (cubic Kerr anisotropy: cross-polarised wave)" : "") + (uppe ? ", UPPE coupling" : "")); }
@@ -914,6 +989,7 @@ namespace UltrafastEngine.Transverse
             foreach (var s in stats.Notes) ctx.Note(s);
             foreach (var w in stats.Warnings) { string msg = "Element '" + ctx.Record.Id + "': " + w + "."; if (ctx.Result != null && !ctx.Result.Warnings.Contains(msg)) ctx.Result.Warnings.Add(msg); }
             double e1 = q.TotalEnergyJ();
+            if (exit != 1 && exit > 0) { ctx.Energy("coating", e1 / exit - e1); e0 -= e1 / exit - e1; }
             if (inputNonPositive > 0) { ctx.Energy("spectrum at non-positive frequency", inputNonPositive); e0 -= inputNonPositive; }
             // WP fix-8a: the spectrum reached zero frequency (the drive is kept off omega <= 0): flag it as the 1-D model does (WP P11)
             if (Engine.Executor.ReachedZeroFrequency(g, g.OmegaAbsolute.Select(x => x > 0 ? 1.0 : 0.0).ToArray(), ax, vector ? ay : null))   // the spatial linear term blocks omega <= 0 whatever the 1-D amplitude says

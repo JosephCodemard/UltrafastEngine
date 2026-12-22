@@ -131,7 +131,10 @@ refracting and reflecting interfaces, plates and element faces. This gives:
 The energy it adds or removes is booked as `coating`. Set `"physics": {"angleResolvedCoatings": false}` to use the value
 at θ₀ at every point of the beam.
 
-* It needs a carried profile. Without one (a 1-D run, or a surface before the first spatial element) nothing changes.
+* It needs a transverse profile. Without one (a 1-D run, or a mirror before the first spatial element) nothing changes.
+* An oblique face of a spatial bulk element (cartesian grid) is applied to the element's own (k, ω) field at entry and exit,
+  exact at every frequency of the grid. This includes the front face of the element that creates the profile. At normal
+  incidence such a front face takes only the value at θ₀.
 * At oblique incidence it needs a cartesian grid. A radial grid warns and keeps the uniform value. At normal incidence a
   radial grid takes the s/p average per |k|.
 * The profile is held at its stored frequencies. A coating with features finer than their spacing is resolved only in the

@@ -6,6 +6,7 @@
 // (theta grows for a component tilted towards p), and its plane of incidence is turned about the beam axis by
 // alpha = atan2(-(k_s/k) cos(theta0), (k_t/k) cos(theta0) + (k_z/k) sin(theta0)).
 //   AngularCoating.Apply(PulseField p, InterfaceTerm t, bool scalar, out string warning, out string note) : PulseField
+//   AngularCoating.ApplyToState(ex, ey, basis, omega, t, scalar, beforeCentral) : double   the same on a full field in k space
 //   AngularCoating.Angles  number of angles of the coefficient table of each stored frequency (cubic interpolation between them)
 // References: K. Artmann, Ann. Phys. 437, 87 (1948): the lateral shift -(1/k) d(phi)/d(theta) of a reflected beam.
 using System;
@@ -29,11 +30,11 @@ namespace UltrafastEngine.Transverse
         /// <summary>Apply H(omega, k) of <paramref name="t"/> to the carried profile of <paramref name="p"/>, which already holds the term's
         /// central coefficients. Returns <paramref name="p"/> itself when there is nothing to do (no exact profile, a grating, or coefficients that
         /// do not depend on the angle). <paramref name="scalar"/>: the run's scalar polarisation (s/p averaged coefficients).</summary>
-        public static PulseField Apply(PulseField p, InterfaceTerm t, bool scalar, out string warning, out string note)
+        public static PulseField Apply(PulseField p, InterfaceTerm t, bool scalar, out string warning, out string note, bool beforeCentral = false, bool anyProfile = false)
         {
             warning = null; note = null;
             var prof = p.Profile;
-            if (prof == null || !prof.Exact || t.Mode == "diffract") return p;
+            if (prof == null || (!prof.Exact && !anyProfile) || t.Mode == "diffract") return p;
             var basis = prof.Basis;
             bool radial = basis is RadialBasis;
             int M = basis.M, nf = prof.Omega.Length;
@@ -44,15 +45,13 @@ namespace UltrafastEngine.Transverse
                 return p;
             }
             bool average = scalar || radial;
-            bool reflect = t.Mode == "reflect";
-            var cart = basis as CartesianBasis;
-            double sx = t.B11, sy = t.B12, px = t.B21, py = t.B22;
 
             var xk = (Complex[])prof.Data.Clone();
             var yk = (Complex[])(prof.DataY ?? prof.Data).Clone();
             basis.ToK(xk, nf); basis.ToK(yk, nf);
             var uxx = new Complex[M * nf]; var uyx = new Complex[M * nf]; var uxy = new Complex[M * nf]; var uyy = new Complex[M * nf];
             bool dependsOnAngle = false;
+            var power = new double[M]; var hxx = new Complex[M]; var hxy = new Complex[M]; var hyx = new Complex[M]; var hyy = new Complex[M];
 
             for (int f = 0; f < nf; f++)
             {
@@ -62,72 +61,13 @@ namespace UltrafastEngine.Transverse
                     for (int m = 0; m < M; m++) { int k = m * nf + f; uxx[k] = xk[k]; uyy[k] = yk[k]; }
                     continue;
                 }
-                double wave = ThinFilm.ComplexIndex(t.Before, w).Real * w / C;
-                double c0 = Math.Cos(theta0[f]), s0 = Math.Sin(theta0[f]);
-                Coefficients(t, w, theta0[f], reflect, out var a0, out var b0);
-                double peak = 0;
-                for (int m = 0; m < M; m++) peak = Math.Max(peak, Power(xk[m * nf + f]) + Power(yk[m * nf + f]));
-                double lo = double.PositiveInfinity, hi = double.NegativeInfinity;
-                var theta = new double[M]; var alpha = new double[M];
-                for (int m = 0; m < M; m++)
-                {
-                    double cx, cy;
-                    if (radial) { cx = 0; cy = Math.Sqrt(basis.K2[m]) / wave; }
-                    else { cx = basis.Kx[m] / wave; cy = cart.Ky[m] / wave; }
-                    double cs = radial ? 0 : cx * sx + cy * sy, ct = radial ? cy : cx * px + cy * py;
-                    double cz = Math.Sqrt(Math.Max(0, 1 - cs * cs - ct * ct));
-                    double inPlane = ct * c0 + cz * s0, across = cs * c0;
-                    double th = Math.Atan2(Math.Sqrt(inPlane * inPlane + cs * cs), cz * c0 - ct * s0);
-                    theta[m] = Math.Min(th, Math.PI / 2 - 1e-6);
-                    alpha[m] = radial ? 0 : Math.Atan2(-across, inPlane);
-                    if (Power(xk[m * nf + f]) + Power(yk[m * nf + f]) > ModeFloor * peak) { lo = Math.Min(lo, theta[m]); hi = Math.Max(hi, theta[m]); }
-                }
-                if (!(hi >= lo)) { lo = hi = Math.Abs(theta0[f]); }
-                int nodes = hi - lo > 1e-9 ? Angles : 1;
-                double step = nodes > 1 ? (hi - lo) / (nodes - 1) : 0;
-                var ra = new Complex[nodes]; var rb = new Complex[nodes];
-                for (int j = 0; j < nodes; j++)
-                {
-                    Coefficients(t, w, lo + j * step, reflect, out ra[j], out rb[j]);
-                    if ((ra[j] - a0).Magnitude > 1e-13 || (rb[j] - b0).Magnitude > 1e-13) dependsOnAngle = true;
-                }
-                // a component reflected (or transmitted) by nothing at the central angle is zero in the 1-D field: nothing to scale
-                Complex ia = a0.Magnitude > 1e-9 ? 1 / a0 : 0, ib = b0.Magnitude > 1e-9 ? 1 / b0 : 0;
-                Complex mean = (a0 + b0).Magnitude > 1e-9 ? 1 / (a0 + b0) : 0;
-                // s and p differ: turning the plane of incidence depolarises even where the coefficients do not change with the angle
-                if (!average && (a0 - b0).Magnitude > 1e-13 && !radial && theta.Length > 0)
-                    for (int m = 0; m < M; m++) if (Math.Abs(Math.Sin(alpha[m])) > 1e-12 && Power(xk[m * nf + f]) + Power(yk[m * nf + f]) > ModeFloor * peak) { dependsOnAngle = true; break; }
+                for (int m = 0; m < M; m++) power[m] = Power(xk[m * nf + f]) + Power(yk[m * nf + f]);
+                if (Matrices(basis, t, w, theta0[f], scalar, power, hxx, hxy, hyx, hyy)) dependsOnAngle = true;
                 for (int m = 0; m < M; m++)
                 {
                     int k = m * nf + f;
-                    Complex a, b;
-                    if (nodes == 1) { a = ra[0]; b = rb[0]; }
-                    else
-                    {
-                        double u = (Math.Max(lo, Math.Min(hi, theta[m])) - lo) / step;
-                        int i = Math.Max(1, Math.Min(nodes - 3, (int)Math.Floor(u)));
-                        double d = u - i;
-                        double wm = -d * (d - 1) * (d - 2) / 6, w0 = (d + 1) * (d - 1) * (d - 2) / 2, w1 = -(d + 1) * d * (d - 2) / 2, w2 = (d + 1) * d * (d - 1) / 6;
-                        a = wm * ra[i - 1] + w0 * ra[i] + w1 * ra[i + 1] + w2 * ra[i + 2];
-                        b = wm * rb[i - 1] + w0 * rb[i] + w1 * rb[i + 1] + w2 * rb[i + 2];
-                    }
-                    Complex hxx, hxy, hyx, hyy;
-                    if (average)
-                    {
-                        hxx = hyy = scalar ? (a + b) * mean : 0.5 * (a * ia + b * ib);
-                        hxy = hyx = 0;
-                    }
-                    else
-                    {
-                        // J(k) = a s's' + b p'p' with the plane of incidence turned by alpha; J0^-1 = ss/a0 + pp/b0
-                        double ca = Math.Cos(alpha[m]), si = Math.Sin(alpha[m]);
-                        double s1 = ca * sx + si * px, s2 = ca * sy + si * py, p1 = -si * sx + ca * px, p2 = -si * sy + ca * py;
-                        Complex jxx = a * s1 * s1 + b * p1 * p1, jxy = a * s1 * s2 + b * p1 * p2, jyy = a * s2 * s2 + b * p2 * p2;
-                        Complex ixx = ia * sx * sx + ib * px * px, ixy = ia * sx * sy + ib * px * py, iyy = ia * sy * sy + ib * py * py;
-                        hxx = jxx * ixx + jxy * ixy; hxy = jxx * ixy + jxy * iyy;
-                        hyx = jxy * ixx + jyy * ixy; hyy = jxy * ixy + jyy * iyy;
-                    }
-                    uxx[k] = hxx * xk[k]; uyx[k] = hyx * xk[k]; uxy[k] = hxy * yk[k]; uyy[k] = hyy * yk[k];
+                    // before the central coefficients (beforeCentral) H = J0^-1 J, the transpose of J J0^-1 (J and J0 symmetric)
+                    uxx[k] = hxx[m] * xk[k]; uyx[k] = (beforeCentral ? hxy[m] : hyx[m]) * xk[k]; uxy[k] = (beforeCentral ? hyx[m] : hxy[m]) * yk[k]; uyy[k] = hyy[m] * yk[k];
                 }
             }
             if (!dependsOnAngle) return p;
@@ -205,6 +145,115 @@ namespace UltrafastEngine.Transverse
             var q = p.WithSpectrum(ax, ay);
             q.Profile = new TransverseProfile(basis, (double[])prof.Omega.Clone(), data, prof.Origin) { Exact = prof.Exact, SampleWeights = sw, DataY = differ && ex2 > 0 && ey2 > 0 ? dy : null };
             return q;
+        }
+
+        /// <summary>
+        /// H(omega, k) of <paramref name="t"/> applied to a full field in the transverse wavevector domain (layout [m * n + i], one column per entry of
+        /// <paramref name="omega"/>), exact at every frequency: the entry and exit faces of a spatial bulk element. <paramref name="ey"/> null: only the
+        /// x to x element acts, and the return value is the power it would have moved to y over the power of <paramref name="ex"/>.
+        /// <paramref name="beforeCentral"/>: the field does not yet hold the central coefficients (an exit face, whose 1-D term follows).
+        /// </summary>
+        public static double ApplyToState(Complex[] ex, Complex[] ey, ITransverseBasis basis, double[] omega, InterfaceTerm t, bool scalar, bool beforeCentral)
+        {
+            int M = basis.M, n = omega.Length;
+            double total = 0, cross = 0;
+            var sync = new object();
+            System.Threading.Tasks.Parallel.For(0, n, f =>
+            {
+                double w = omega[f];
+                if (w <= 0) return;
+                var power = new double[M]; var hxx = new Complex[M]; var hxy = new Complex[M]; var hyx = new Complex[M]; var hyy = new Complex[M];
+                for (int m = 0; m < M; m++) power[m] = Power(ex[m * n + f]) + (ey != null ? Power(ey[m * n + f]) : 0);
+                Matrices(basis, t, w, t.Aoi(w), scalar, power, hxx, hxy, hyx, hyy);
+                double sum = 0, leak = 0;
+                for (int m = 0; m < M; m++)
+                {
+                    int k = m * n + f;
+                    Complex x = ex[k], y = ey != null ? ey[k] : Complex.Zero;
+                    Complex toY = beforeCentral ? hxy[m] : hyx[m], toX = beforeCentral ? hyx[m] : hxy[m];
+                    sum += power[m]; leak += Power(toY * x);
+                    ex[k] = hxx[m] * x + toX * y;
+                    if (ey != null) ey[k] = toY * x + hyy[m] * y;
+                }
+                lock (sync) { total += sum; cross += leak; }
+            });
+            return total > 0 ? cross / total : 0;
+        }
+
+        /// <summary>H(omega, k) = J(omega, theta(k)) J(omega, theta0)^-1 of one frequency for every transverse mode; <paramref name="power"/> (per mode)
+        /// sets the range of the angle table. Returns whether the coefficients depend on the angle.</summary>
+        private static bool Matrices(ITransverseBasis basis, InterfaceTerm t, double w, double theta0, bool scalar, double[] power,
+            Complex[] hxx, Complex[] hxy, Complex[] hyx, Complex[] hyy)
+        {
+            int M = basis.M;
+            bool radial = basis is RadialBasis, average = scalar || radial, reflect = t.Mode == "reflect", depends = false;
+            var cart = basis as CartesianBasis;
+            double sx = t.B11, sy = t.B12, px = t.B21, py = t.B22;
+            double wave = ThinFilm.ComplexIndex(t.Before, w).Real * w / C;
+            double c0 = Math.Cos(theta0), s0 = Math.Sin(theta0);
+            Coefficients(t, w, theta0, reflect, out var a0, out var b0);
+            double peak = 0;
+            for (int m = 0; m < M; m++) peak = Math.Max(peak, power[m]);
+            double lo = double.PositiveInfinity, hi = double.NegativeInfinity;
+            var theta = new double[M]; var alpha = new double[M];
+            for (int m = 0; m < M; m++)
+            {
+                double cx, cy;
+                if (radial) { cx = 0; cy = Math.Sqrt(basis.K2[m]) / wave; }
+                else { cx = basis.Kx[m] / wave; cy = cart.Ky[m] / wave; }
+                double cs = radial ? 0 : cx * sx + cy * sy, ct = radial ? cy : cx * px + cy * py;
+                double cz = Math.Sqrt(Math.Max(0, 1 - cs * cs - ct * ct));
+                double inPlane = ct * c0 + cz * s0, across = cs * c0;
+                double th = Math.Atan2(Math.Sqrt(inPlane * inPlane + cs * cs), cz * c0 - ct * s0);
+                theta[m] = Math.Min(th, Math.PI / 2 - 1e-6);
+                alpha[m] = radial ? 0 : Math.Atan2(-across, inPlane);
+                if (power[m] > ModeFloor * peak) { lo = Math.Min(lo, theta[m]); hi = Math.Max(hi, theta[m]); }
+            }
+            if (!(hi >= lo)) { lo = hi = Math.Abs(theta0); }
+            int nodes = hi - lo > 1e-9 ? Angles : 1;
+            double step = nodes > 1 ? (hi - lo) / (nodes - 1) : 0;
+            var ra = new Complex[nodes]; var rb = new Complex[nodes];
+            for (int j = 0; j < nodes; j++)
+            {
+                Coefficients(t, w, lo + j * step, reflect, out ra[j], out rb[j]);
+                if ((ra[j] - a0).Magnitude > 1e-13 || (rb[j] - b0).Magnitude > 1e-13) depends = true;
+            }
+            // a component reflected (or transmitted) by nothing at the central angle is zero in the 1-D field: nothing to scale
+            Complex ia = a0.Magnitude > 1e-9 ? 1 / a0 : 0, ib = b0.Magnitude > 1e-9 ? 1 / b0 : 0;
+            Complex mean = (a0 + b0).Magnitude > 1e-9 ? 1 / (a0 + b0) : 0;
+            // s and p differ: turning the plane of incidence depolarises even where the coefficients do not change with the angle
+            if (!average && (a0 - b0).Magnitude > 1e-13)
+                for (int m = 0; m < M; m++) if (Math.Abs(Math.Sin(alpha[m])) > 1e-12 && power[m] > ModeFloor * peak) { depends = true; break; }
+            for (int m = 0; m < M; m++)
+            {
+                Complex a, b;
+                if (nodes == 1) { a = ra[0]; b = rb[0]; }
+                else
+                {
+                    double u = (Math.Max(lo, Math.Min(hi, theta[m])) - lo) / step;
+                    int i = Math.Max(1, Math.Min(nodes - 3, (int)Math.Floor(u)));
+                    double d = u - i;
+                    double wm = -d * (d - 1) * (d - 2) / 6, w0 = (d + 1) * (d - 1) * (d - 2) / 2, w1 = -(d + 1) * d * (d - 2) / 2, w2 = (d + 1) * d * (d - 1) / 6;
+                    a = wm * ra[i - 1] + w0 * ra[i] + w1 * ra[i + 1] + w2 * ra[i + 2];
+                    b = wm * rb[i - 1] + w0 * rb[i] + w1 * rb[i + 1] + w2 * rb[i + 2];
+                }
+                if (average)
+                {
+                    hxx[m] = hyy[m] = scalar ? (a + b) * mean : 0.5 * (a * ia + b * ib);
+                    hxy[m] = hyx[m] = 0;
+                }
+                else
+                {
+                    // J(k) = a s's' + b p'p' with the plane of incidence turned by alpha; J0^-1 = ss/a0 + pp/b0
+                    double ca = Math.Cos(alpha[m]), si = Math.Sin(alpha[m]);
+                    double s1 = ca * sx + si * px, s2 = ca * sy + si * py, p1 = -si * sx + ca * px, p2 = -si * sy + ca * py;
+                    Complex jxx = a * s1 * s1 + b * p1 * p1, jxy = a * s1 * s2 + b * p1 * p2, jyy = a * s2 * s2 + b * p2 * p2;
+                    Complex ixx = ia * sx * sx + ib * px * px, ixy = ia * sx * sy + ib * px * py, iyy = ia * sy * sy + ib * py * py;
+                    hxx[m] = jxx * ixx + jxy * ixy; hxy[m] = jxx * ixy + jxy * iyy;
+                    hyx[m] = jxy * ixx + jyy * ixy; hyy[m] = jxy * ixy + jyy * iyy;
+                }
+            }
+            return depends;
         }
 
         private static void Coefficients(InterfaceTerm t, double omega, double theta, bool reflect, out Complex s, out Complex p)

@@ -43,6 +43,9 @@ namespace UltrafastEngine.Engine
         public int Index { get; set; }
         /// <summary>The input port the pulse is on (null: the default port).</summary>
         public string InputPort { get; set; }
+        /// <summary>Oblique coated faces whose angle-resolved factor the element applies to its own field (a spatial bulk element; null: none).</summary>
+        public List<(InterfaceTerm Term, bool Scalar)> EntryFaces { get; set; }
+        public List<(InterfaceTerm Term, bool Scalar)> ExitFaces { get; set; }
         /// <summary>The path this pulse is on; null outside the graph scheduler is not used, the executor always sets it.</summary>
         public PathLedger Path { get; set; }
         /// <summary>The carrier phase of the output is this multiple of the input's (2 for a second harmonic).</summary>

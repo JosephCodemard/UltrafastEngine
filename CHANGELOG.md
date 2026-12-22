@@ -12,8 +12,10 @@
 
 **Coatings: angle dependence across the beam**
 - Changed result (default on): mirrors, interfaces, plates and faces apply r(omega, k) to a carried transverse profile (lateral shift, spatial chirp, angular filtering, depolarisation); `physics.angleResolvedCoatings: false` restores the value at the central angle. 1-D runs are unchanged. The energy change is booked as `coating`. A radial grid at oblique incidence warns and keeps the uniform value.
-- Tests: `CoatingAngleResolvedTests` (7).
+- Changed result: the oblique coated faces of a spatial bulk element (cartesian grid) take the factor on the element's (k, omega) field, at entry and exit, including the front face of the element that creates the profile.
+- Fixed: the collapse of a vector transverse field gives a cross-polarised shape that is odd across the beam the phase of the x component, not that of its rounding residue (which spoilt the interpolation between stored frequencies).
 - Added (Python): `n4_m4_per_w2`, `raman`, `multiphoton_absorption` on the `coating` operator; the same with `chi2` and `thermal` on `coating_nonlinear`; `rate`, `band_gap_ev`, `reduced_mass` on `coating_carriers` (`sigma_k` now optional); `self_consistent` on `nonlinear_compare`.
+- Tests: `CoatingAngleResolvedTests` (9).
 
 **Coatings: second harmonic of films and interfaces**
 - Added: `coating.nonlinear.chi2` (C-infinity-v layers and interface sheets) on mirrors and reflecting interfaces: the harmonic of the reflection. The reflected one propagates in the main beam at 2 omega0 by default (`secondHarmonic` "mainField": the grid is widened to hold it, later elements act on it, and on a carried profile it has the square of the fundamental's shape) or is the by-product `sh` ("byproduct"); the one into the substrate is the by-product `shBack`; values `coatingSecondHarmonicJ`, `coatingSecondHarmonicBackJ`, `coatingSecondHarmonicEfficiency`. No values are built in.

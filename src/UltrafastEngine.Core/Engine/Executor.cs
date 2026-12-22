@@ -414,6 +414,9 @@ namespace UltrafastEngine.Engine
                 if (from < terms.Count) pin = ApplyLinear(tail, pin, terms.GetRange(from, terms.Count - from), AxisOf(pin.Grid), rec, ref own, AxisOf, cr.Run.Grid.TailExactSteps);
                 return pin;
             }
+            var faces = el.Active as Transverse.SpatialBulkElement;
+            var entryFaces = faces?.TakeFaces(el.Pre, pulse.Grid.CarrierOmega);
+            var exitFaces = faces?.TakeFaces(el.Post, pulse.Grid.CarrierOmega);
             pulse = ApplyWithSegments(pulse, el.Pre, false);
             // narrow lines of a solver's background: the main grid cannot resolve them, so half before and half after, exactly on main + tail
             var solverBackground = (IEnumerable<LinearTerm>)el.Nonlinear?.Background ?? (el.Active as Transverse.SpatialBulkElement)?.Background;
@@ -427,7 +430,7 @@ namespace UltrafastEngine.Engine
                 int eiCopy = ei;
                 var actx = new ActiveContext
                 {
-                    Run = cr, Element = el, Record = rec, Result = res, Index = ei, Path = path, InputPort = st.InputPort, InGraph = cr.Graph?.IsBranched == true, ArrivalS = arrival, Progress = prog, BackgroundOverride = splitNarrow ? smoothBackground : null, Cancel = cancel,
+                    Run = cr, Element = el, Record = rec, Result = res, Index = ei, Path = path, InputPort = st.InputPort, EntryFaces = entryFaces, ExitFaces = exitFaces, InGraph = cr.Graph?.IsBranched == true, ArrivalS = arrival, Progress = prog, BackgroundOverride = splitNarrow ? smoothBackground : null, Cancel = cancel,
                     DownstreamGrid = p => PlanDownstreamGrid(cr, p, eiCopy + 1, rec.Notes)
                 };
                 pulse = el.Active.Execute(actx, pulse);
@@ -1005,7 +1008,7 @@ namespace UltrafastEngine.Engine
         private static PulseField ApplyAngle(PulseField p, LinearTerm t, ElementRecord rec)
         {
             var scalar = t as ScalarizedTerm;
-            if (!((scalar?.Inner ?? t) is InterfaceTerm s) || !s.AngleResolved || p.Profile == null) return p;
+            if (!((scalar?.Inner ?? t) is InterfaceTerm s) || !s.AngleResolved || s.AngleInElement || p.Profile == null) return p;
             var q = Transverse.AngularCoating.Apply(p, s, scalar != null, out string warning, out string note);
             if (warning != null && !rec.TermWarnings.Contains(warning)) { rec.TermWarnings.Add(warning); rec.Notes.Add(warning); }
             if (note != null && !rec.Notes.Contains(note)) rec.Notes.Add(note);

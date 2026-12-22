@@ -605,9 +605,11 @@ namespace UltrafastEngine.Transverse
             var ay = new Complex[n]; var pwT = new double[n];
             for (int i = 0; i < n; i++)
             {
-                double s = 0; Complex c = Complex.Zero;
-                for (int m = 0; m < M; m++) { var v = ey[m * n + i]; double w = basis.Weights[m]; s += w * (v.Real * v.Real + v.Imaginary * v.Imaginary); c += w * v; }
-                ay[i] = Complex.FromPolarCoordinates(Math.Sqrt(s), c.Magnitude > 0 ? c.Phase : 0);
+                double s = 0, l1 = 0; Complex c = Complex.Zero;
+                for (int m = 0; m < M; m++) { var v = ey[m * n + i]; double w = basis.Weights[m]; s += w * (v.Real * v.Real + v.Imaginary * v.Imaginary); c += w * v; l1 += w * v.Magnitude; }
+                // a shape that is odd across the beam (a cross-polarised component) has no mean: the phase of its rounding residue would differ from bin to
+                // bin and spoil the interpolation between stored frequencies, so it takes the phase of the x component
+                ay[i] = Complex.FromPolarCoordinates(Math.Sqrt(s), c.Magnitude > 1e-9 * l1 ? c.Phase : ax[i].Phase);
                 pwT[i] = s + ax[i].Real * ax[i].Real + ax[i].Imaginary * ax[i].Imaginary;
             }
             // re-sample both shapes at bins chosen from the total spectrum

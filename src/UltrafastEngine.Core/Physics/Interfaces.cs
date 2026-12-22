@@ -413,6 +413,9 @@ namespace UltrafastEngine.Physics
         /// <summary>Apply the angle-resolved factor r(omega, k) / r(omega, theta0) to a carried transverse profile (<c>physics.angleResolvedCoatings</c>;
         /// Transverse/AngularCoating.cs). Set by the compiler; false for a term built by hand.</summary>
         public bool AngleResolved { get; set; }
+        /// <summary>The element this surface belongs to applies the angle-resolved factor itself, on its (k, omega) field (an oblique face of a spatial
+        /// bulk element). Set by the executor before the element runs.</summary>
+        public bool AngleInElement { get; set; }
         public double B11 { get; } public double B12 { get; } public double B21 { get; } public double B22 { get; }
         private readonly string _label;
 

@@ -185,6 +185,75 @@ namespace UltrafastEngine.Tests
                 Assert.True(a.Output.Ax[i] == b.Output.Ax[i] && a.Output.Ay[i] == b.Output.Ay[i], "bin " + i);
         }
 
+
+        // a spatial bulk element of (almost) no length whose front face carries a coating: its entry factor is applied on the (k, omega) field
+        private static RunResult Face(bool element, bool nonlinear, double aoiDeg, bool on)
+        {
+            var coat = O("kind", "stack", "designWavelengthM", 1400e-9, "layers", A(O("n", 2.1, "qwot", 1.0)));
+            var tv = O("model", "cartesian", "nx", 64, "ny", 64, "spectralSamples", 32, "initialProfile", O("kind", "gaussian", "radiusM", 20e-6));
+            var sys = O("format", "ultrafast-system", "version", 2, "name", "coated face of a spatial element");
+            if (element)
+                sys.Set("elements", A(O("id", "w", "type", "plate", "material", "FusedSilica", "medium", "Vacuum", "thicknessM", 1e-18, "aoiDeg", aoiDeg,
+                    "coatingFront", coat, "faces", O("back", O("fresnel", false)), "nonlinear", nonlinear, "transverse", tv)));
+            else
+                sys.Set("elements", A(O("id", "src", "type", "gap", "lengthM", 0.0, "material", "Vacuum", "transverse", tv),
+                    O("id", "w", "type", "interface", "before", "Vacuum", "after", "FusedSilica", "aoiDeg", aoiDeg, "coating", coat)));
+            return Go(Systems.SystemDescription.FromJson(sys), Spec(Gauss(1030e-9, 500e-15, 1e-12), O("physics", O("angleResolvedCoatings", on))));
+        }
+
+        [Test(Category = "coatings", Reference = "consistency: a spatial bulk element of no length with a coated front face at 45 deg gives the field of the carried-profile path (an interface after a profile source), in the linear and in the nonlinear (k, omega) solver, depolarised light included", Tolerance = "1e-8 of the peak at the stored frequencies")]
+        public void CoatedFaceOfASpatialElement_EqualsTheCarriedProfilePath()
+        {
+            var reference = Face(false, false, 45, true).Output;
+            foreach (bool nonlinear in new[] { false, true })
+            {
+                var q = Face(true, nonlinear, 45, true).Output;
+                var g = q.Grid;
+                // the physical field (1-D spectrum times profile) at the frequencies the carried-profile path stores, where it is exact; between them it
+                // interpolates the factor, and the split of a phase between the 1-D spectrum and the profile is a convention
+                var stored = reference.Profile.Omega;
+                Assert.True(stored.SequenceEqual(q.Profile.Omega), "the same stored frequencies");
+                double worst = 0, peak = 0, top = 0;
+                var theirs = reference.Profile.At(stored, false);
+                foreach (bool y in new[] { false, true })
+                {
+                    var a = q.Profile.At(stored, y); var b = reference.Profile.At(stored, y);
+                    for (int f = 0; f < stored.Length; f++)
+                    {
+                        int i = Enumerable.Range(0, g.N).First(j => g.OmegaAbsolute[j] == stored[f]);
+                        Complex sa = y ? q.Ay[i] : q.Ax[i], sb = y ? reference.Ay[i] : reference.Ax[i];
+                        for (int m = 0; m < a.Length / stored.Length; m++)
+                        {
+                            int k = m * stored.Length + f;
+                            worst = Math.Max(worst, (a[k] * sa - b[k] * sb).Magnitude); peak = Math.Max(peak, (b[k] * sb).Magnitude);
+                        }
+                    }
+                }
+                worst /= peak;
+                double w = stored[stored.Length / 2];
+                theirs = reference.Profile.At(new[] { w }, false);
+                top = theirs.Max(v => v.Magnitude);
+                var plain = Face(true, nonlinear, 45, false).Output.Profile.At(new[] { w }, false);
+                double effect = 0;
+                for (int m = 0; m < theirs.Length; m++) effect = Math.Max(effect, (plain[m] - theirs[m]).Magnitude / top);
+                Console.WriteLine("  nonlinear " + nonlinear + ": field " + worst.ToString("G3") + " (angle effect " + effect.ToString("G3") + ")");
+                Assert.Greater(effect, 1e-4, "the angle dependence is not negligible here");
+                Assert.Less(worst, 1e-8, "field");
+                Assert.True(q.Profile.DataY != null == (reference.Profile.DataY != null), "depolarisation");
+            }
+        }
+
+        [Test(Category = "coatings", Reference = "definition: at normal incidence the element leaves the entry face to the 1-D coefficients, so on and off give the same run", Tolerance = "bit for bit")]
+        public void CoatedFaceOfASpatialElement_AtNormalIncidence_IsUnchanged()
+        {
+            foreach (bool nonlinear in new[] { false, true })
+            {
+                var a = Face(true, nonlinear, 0, true).Output; var b = Face(true, nonlinear, 0, false).Output;
+                for (int i = 0; i < a.Grid.N; i++) Assert.True(a.Ax[i] == b.Ax[i] && a.Ay[i] == b.Ay[i], "bin " + i);
+                for (int j = 0; j < a.Profile.Data.Length; j++) Assert.True(a.Profile.Data[j] == b.Profile.Data[j], "profile " + j);
+            }
+        }
+
         [Test(Category = "coatings", Reference = "conservation: the energy the angle dependence adds or removes is booked as \"coating\", so input - output = sum of the losses", Tolerance = "1e-9 of the input energy")]
         public void OnACarriedProfile_TheEnergyBudgetCloses()
         {
