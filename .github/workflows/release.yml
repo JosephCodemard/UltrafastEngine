@@ -100,7 +100,7 @@ jobs:
           if-no-files-found: error
 
   native:
-    name: NativeAOT components on ${{ matrix.os }}
+    name: NativeAOT components (per operating system)
     needs: version
     runs-on: ${{ matrix.os }}
     timeout-minutes: 120
@@ -241,7 +241,7 @@ jobs:
           if-no-files-found: error
 
   installer-smoke:
-    name: Installer smoke test on ${{ matrix.os }} (install.sh --list, core only, core and coatings, install.py)
+    name: Installer smoke test (per operating system) (install.sh --list, core only, core and coatings, install.py)
     needs: [publish]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30

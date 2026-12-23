@@ -31,7 +31,7 @@ env:
 jobs:
 
   fast-csharp:
-    name: Fast tier, C# build (net10.0, net48) and tests not slow (shard ${{ matrix.shard }}/3)
+    name: Fast tier, C# build (net10.0, net48) and tests not slow
     if: github.event_name == 'push'
     runs-on: ubuntu-24.04
     timeout-minutes: 40
@@ -98,7 +98,7 @@ jobs:
       - name: Docs, 0 warnings
         run: python -m mkdocs build --strict
   build-and-test:
-    name: Build (net10.0, net48) and C# tests, .NET 10 including slow (shard ${{ matrix.shard }}/2)
+    name: Build (net10.0, net48) and C# tests, .NET 10 including slow
     if: github.event_name != 'push' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 50
@@ -127,7 +127,7 @@ jobs:
 
   tests-net48-mono:
     # Separate job (2026-12-01): net10.0 and net48 slow suites in one job exceeded the 90-minute limit. Sharded 2026-12-04 (WP fix-14): 72 min became about 3 x 25.
-    name: C# tests, .NET Framework 4.8 build on Mono, including slow (shard ${{ matrix.shard }}/3)
+    name: C# tests, .NET Framework 4.8 build on Mono, including slow
     if: github.event_name != 'push' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
@@ -150,7 +150,7 @@ jobs:
         run: mono tests/UltrafastEngine.Tests/bin/Release/net48/UltrafastEngine.Tests.exe --slow --shard ${{ matrix.shard }}/3
 
   tests-macos-windows:
-    name: C# and Python tests on ${{ matrix.os }}
+    name: C# and Python tests (per operating system)
     if: github.event_name != 'push' || github.ref == 'refs/heads/main'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
@@ -180,7 +180,7 @@ jobs:
           cd python && python -m pytest -q tests -x -k "not pynlo and not lightpipes"
 
   compile-platforms:
-    name: Compile CLI for ${{ matrix.rid }}
+    name: Compile CLI (per runtime)
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
@@ -246,7 +246,7 @@ jobs:
   coverage-csharp:
     # The not-slow C# tests took 102 minutes in one job under dotnet-coverage (instrumentation makes them about 3 times slower); five shards
     # take about 25 each. Each shard writes its own cobertura file; the job `coverage` merges them.
-    name: Coverage, C# shard ${{ matrix.shard }}/5 (dotnet-coverage, not the slow tests)
+    name: Coverage, C# (dotnet-coverage, not the slow tests)
     if: github.event_name != 'push' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
