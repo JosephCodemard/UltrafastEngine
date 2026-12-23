@@ -39,7 +39,7 @@ interfaces, and never required by the core. Dates are not promised; order is.
 The items below are part of 1.0.0 and are not in the engine yet.
 
 * **Nonlinear optics:** plasma diffusion and decay between passes.
-* **THz generation:** tilted pulse front, two-colour plasma THz and THz material dispersion.
+* **THz generation:** tilted pulse front and two-colour plasma THz.
 * **Backward waves:** a bidirectional solver for backward waves and reflections inside nonlinear media. It ships in 1.0.0 only if it
   passes its analytic tests; otherwise it moves to 1.1.0.
 * **GPU and fast CPU coverage:** carrier-resolved propagation and the full-model pass of `gain` and `amplifier` elements on the device
@@ -92,6 +92,7 @@ The optimisation library of 1.0.0 grows to include:
 
 **Crystals and data**
 
+* Built-in THz material data (ZnTe, GaP, LiNbO₃); today the THz index is given by the user.
 * Custom crystals from index data and quasi-phase-matching domain engineering, emitting ordinary system-file objects that the core checks.
 * Measured constants: crystal band gaps from published optical-gap measurements (BBO, LBO, KDP, KTP, LiNbO₃); the CS₂ and BaF₂ nonlinear
   values and the rotational Raman constants of N₂, O₂, CO₂ and H₂ checked against their sources; the LBO and LiNbO₃ extraordinary-ray forms.

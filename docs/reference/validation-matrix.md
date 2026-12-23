@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1856 tests** in 208 classes. **1490** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **46** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1858 tests** in 209 classes. **1492** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **46** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -199,6 +199,7 @@ Every C# test of the engine: **1856 tests** in 208 classes. **1490** of them che
 | [Photo-ionisation and plasma](#staterateoverridetests) | `StateRateOverrideTests` | 11 | 11 |
 | [Study grid union and point cache](#studycachetests) | `StudyCacheTests` | 3 | 0 |
 | [Studies: optimize pin (bit for bit)](#studyoptimizepintests) | `StudyOptimizePinTests` | 1 | 1 |
+| [Nonlinear propagation](#thzdispersiontests) | `ThzDispersionTests` | 2 | 2 |
 | [Nonlinear propagation](#thzinfrastructuretests) | `ThzInfrastructureTests` | 5 | 5 |
 | [Coherent tile source: N sub-beams with piston, tilt and delay; combined far field, grating lobes, phase and delay errors](#tilesourcetests) | `TileSourceTests` | 11 | 11 |
 | [Overrides: time, pass and element in the index (time-varying index)](#timevaryingindextests) | `TimeVaryingIndexTests` | 14 | 13 |
@@ -3273,6 +3274,15 @@ Studies: optimize pin (bit for bit).
 | test | reference | tolerance |
 |---|---|---|
 | `Pin_OptimizeStudy_NelderMeadRowsAndOptimum` | rows and optimum recorded before Nelder-Mead moved into the core optimiser library | bit for bit |
+
+## ThzDispersionTests
+
+Nonlinear propagation.
+
+| test | reference | tolerance |
+|---|---|---|
+| `OpticalRectification_WithThzDispersion_FollowsTheMismatchFactor` | optical rectification with a phase mismatch and dispersion: e_low(W) = e_pm(W) (n0 / n_T) (exp(i dk L) - 1) / (i dk L), dk = W (n_T - n_o) / c, e_pm = -(kappa L / c) dP/dt | 1e-3 of the peak of the spectrum (the second-order error of the phase-matched gate at this length) |
+| `ThzPulse_ThroughALorentzMedium_IsTheLinearFilter` | linear Lorentz-oscillator medium: output = input exp(i w n(w) L / c - w k(w) L / c), the frame (a constant and a delay) removed | 1e-10 of the spectrum's peak |
 
 ## ThzInfrastructureTests
 

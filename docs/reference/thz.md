@@ -63,6 +63,16 @@ within 10 % of the crossover.
 
 Python: `ultrafast.build.lorentz_oscillators(eps_inf, oscillators)` and `split_index(crossover_hz, below, above)`.
 
+## THz material dispersion
+
+The linear step of the real-field model evaluates the material index at every frequency of the field grid, so the THz
+band sees its own dispersion and absorption: give the material a `lorentzOscillators` or `split` index, or a `table`
+that reaches the THz band. A linear THz pulse is then filtered by `exp(i w n(w) L / c)`.
+
+Optical rectification follows the phase mismatch between the optical group velocity and the THz phase velocity. For an
+undepleted pump with a flat optical index `n_o` and a THz index `n_T`, the field is the phase-matched one times
+`(n_o / n_T) (exp(i dk L) - 1) / (i dk L)`, with `dk = w (n_T - n_o) / c` at THz frequency `w`.
+
 ## Two-colour input
 
 `pulse.secondColour` adds a second pulse at a harmonic of the carrier. With `E = Re{A exp(-i w t)}` the field at the
