@@ -20,6 +20,57 @@ namespace UltrafastEngine.Engine
     {
         private static readonly string[] BidirectionalOwnKeys = { "medium", "frontReflectance", "backReflectance", "grating", "counterPulse", "output" };
 
+        private static readonly string[] GratingKeys = { "periodM", "braggWavelengthM", "indexModulation", "chirpMPerM", "apodization", "braggWavelengthProfile" };
+
+        private static BraggGratingSpec ReadGrating(Ctx c, SystemElement e, JsonObject gj, Func<string, ModelException> refuse)
+        {
+            if (gj == null) throw new JsonException("element '" + e.Id + "': grating must be an object {periodM, braggWavelengthM or braggWavelengthProfile, indexModulation}");
+            void Unknown(JsonObject o, string where, string[] known)
+            {
+                foreach (var kv in o) if (!known.Contains(kv.Key)) c.Out.Warnings.Add("Element '" + e.Id + "': unknown " + where + " key \"" + kv.Key + "\" (" + string.Join(", ", known) + ").");
+            }
+            double[] Numbers(JsonObject o, string key) => o.Has(key) && o[key].Kind == JsonKind.Array ? o[key].AsArray().Select(x => x.AsDouble()).ToArray() : null;
+            Unknown(gj, "grating", GratingKeys);
+            var g = new BraggGratingSpec
+            {
+                PeriodM = gj.GetDouble("periodM", double.NaN),
+                BraggWavelengthM = gj.GetDouble("braggWavelengthM", double.NaN),
+                IndexModulation = gj.GetDouble("indexModulation", double.NaN),
+                ChirpMPerM = gj.GetDouble("chirpMPerM", 0),
+            };
+            var profile = gj.Has("braggWavelengthProfile") && !gj["braggWavelengthProfile"].IsNull ? gj.GetObject("braggWavelengthProfile") : null;
+            if (profile != null)
+            {
+                Unknown(profile, "grating.braggWavelengthProfile", new[] { "zM", "braggWavelengthM" });
+                if (gj.Has("chirpMPerM")) throw refuse("takes grating.chirpMPerM or grating.braggWavelengthProfile, not both.");
+                if (!double.IsNaN(g.PeriodM) || !double.IsNaN(g.BraggWavelengthM)) throw refuse("takes grating.braggWavelengthProfile without periodM and braggWavelengthM.");
+                g.ProfileZM = Numbers(profile, "zM") ?? new double[0];
+                g.ProfileWavelengthM = Numbers(profile, "braggWavelengthM") ?? new double[0];
+            }
+            else
+            {
+                if (double.IsNaN(g.PeriodM) == double.IsNaN(g.BraggWavelengthM)) throw refuse("needs one of grating.periodM and grating.braggWavelengthM.");
+                if (!(double.IsNaN(g.PeriodM) ? g.BraggWavelengthM > 0 : g.PeriodM > 0)) throw refuse("needs a positive grating period.");
+            }
+            if (double.IsNaN(g.IndexModulation)) throw refuse("needs grating.indexModulation (the amplitude dn of n(z) = n + dn cos(2 pi z / period)).");
+            if (gj.Has("apodization") && !gj["apodization"].IsNull)
+            {
+                if (gj["apodization"].Kind == JsonKind.String) g.Apodisation = gj["apodization"].AsString();
+                else
+                {
+                    var a = gj.GetObject("apodization");
+                    if (a == null) throw refuse("needs grating.apodization as a name or an object {kind, ...}.");
+                    Unknown(a, "grating.apodization", new[] { "kind", "fwhmM", "flatFraction", "zM", "values" });
+                    g.Apodisation = a.Has("kind") ? a["kind"].AsString() : "";
+                    g.FwhmM = a.GetDouble("fwhmM", double.NaN);
+                    g.FlatFraction = a.GetDouble("flatFraction", 0);
+                    g.TableZM = Numbers(a, "zM");
+                    g.TableValues = Numbers(a, "values");
+                }
+            }
+            return g;
+        }
+
         private static void CompileBidirectional(Ctx c, SystemElement e, CompiledElement ce)
         {
             string who = "element '" + e.Id + "': the bidirectional element ";
@@ -77,15 +128,9 @@ namespace UltrafastEngine.Engine
 
             if (e.Json.Has("grating") && !e.Json["grating"].IsNull)
             {
-                var gj = e.Json.GetObject("grating");
-                if (gj == null) throw new JsonException("element '" + e.Id + "': grating must be an object {periodM or braggWavelengthM, indexModulation}");
-                foreach (var kv in gj) if (kv.Key != "periodM" && kv.Key != "braggWavelengthM" && kv.Key != "indexModulation") c.Out.Warnings.Add("Element '" + e.Id + "': unknown grating key \"" + kv.Key + "\" (periodM, braggWavelengthM, indexModulation).");
-                el.PeriodM = gj.GetDouble("periodM", double.NaN);
-                el.BraggWavelengthM = gj.GetDouble("braggWavelengthM", double.NaN);
-                el.IndexModulation = gj.GetDouble("indexModulation", double.NaN);
-                if (double.IsNaN(el.PeriodM) == double.IsNaN(el.BraggWavelengthM)) throw Refuse("needs one of grating.periodM and grating.braggWavelengthM.");
-                if (!(double.IsNaN(el.PeriodM) ? el.BraggWavelengthM > 0 : el.PeriodM > 0)) throw Refuse("needs a positive grating period.");
-                if (double.IsNaN(el.IndexModulation)) throw Refuse("needs grating.indexModulation (the amplitude dn of n(z) = n + dn cos(2 pi z / period)).");
+                el.Grating = ReadGrating(c, e, e.Json.GetObject("grating"), Refuse);
+                try { new BraggProfile(el.Grating, m.IndexAt, c.Omega0, el.LengthM); }
+                catch (ArgumentException ex) { throw Refuse("has a grating it cannot build: " + ex.Message + "."); }
             }
 
             var cp = e.Json.GetObject("counterPulse");

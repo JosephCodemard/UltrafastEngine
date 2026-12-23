@@ -15,7 +15,7 @@ interfaces, and never required by the core. Dates are not promised; order is.
 * **Overrides:** any material, layer or element property can be replaced, added to or transformed by data, an expression, a function or a
   time signal. Signals are named functions of time (constant, table, expression, callback) that expressions and model functions read. The
   refractive index can vary with time.
-* **Backward waves:** the `bidirectional` element: reflecting faces, a Bragg grating and a counter-propagating pulse in one dimension,
+* **Backward waves:** the `bidirectional` element: reflecting faces, a Bragg grating (uniform, chirped or apodised) and a counter-propagating pulse in one dimension,
   with group velocity only and instantaneous Kerr ([Backward waves](reference/bidirectional.md)).
 * **Optimisation library:** several solvers, merit functions and constraints, and a Python user solver.
 * **Nonlinear gas physics:** vibrational Raman scattering of molecular gases with density-dependent dephasing; plasma in the vector,
@@ -73,8 +73,8 @@ The optimisation library of 1.0.0 grows to include:
 **Propagation**
 
 * **Backward waves beyond the first version:** group-velocity and higher dispersion, Raman, plasma, χ(2), self-steepening, vector,
-  spatial and carrier-resolved propagation in the [bidirectional element](reference/bidirectional.md), chirped or apodised gratings and
-  layered interiors.
+  spatial and carrier-resolved propagation in the [bidirectional element](reference/bidirectional.md), layered interiors, and grating
+  phase shifts or a changing mean index.
 * Cross-beam energy transfer (two-beam coupling). Two crossing beams exchange energy through a grating or an ion-acoustic wave, and the
   energy that moves between the beams is booked to the medium. It needs a second field and a plasma or ion-acoustic state.
 * **Curved faces on the transverse field:** a ray-angle-dependent model, so the spherical aberration of a lens depends on its bending (the thin

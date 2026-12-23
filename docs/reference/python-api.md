@@ -224,9 +224,17 @@ A system file. ``substrates`` defines mirror substrates by name (see :func:`subs
 
 A piece of material of length ``length_m`` (with tilted faces: the carrier's path inside). ``faces``: its two end faces (:func:`faces`, ``"fresnel"`` or a coating name); without ``faces`` the element has no surfaces (no reflection loss). ``wedge_deg``: the wedge between the faces (back tilt - front tilt), which deviates the beam (summary value ``faceDeviationRad``). ``thz_split_hz``: the THz split frequency of the element; ``pulse_front_tilt_deg``: tilted-pulse-front THz generation in the 1-D reduced model (docs/reference/thz.md).
 
+### `bidirectional_grating(index_modulation: float, *, bragg_wavelength_m: Optional[float] = None, period_m: Optional[float] = None, chirp_m_per_m: Optional[float] = None, apodization: Any = None, bragg_wavelength_profile: Optional[Mapping[str, Any]] = None) -> 'T.BidirectionalGrating'`
+
+The Bragg grating of a :func:`bidirectional` element (docs/reference/bidirectional.md): n(z) = n + dn(z) cos theta(z) with the amplitude ``index_modulation``. Give one of ``bragg_wavelength_m``, ``period_m`` and ``bragg_wavelength_profile`` (``{"zM": [...], "braggWavelengthM": [...]}``). ``chirp_m_per_m``: d(Bragg wavelength)/dz, positive for longer wavelengths deeper; the period is then that of the centre. ``apodization``: a :func:`grating_apodization` or "uniform".
+
+### `grating_apodization(kind: str, *, fwhm_m: Optional[float] = None, flat_fraction: Optional[float] = None, z_m: Optional[Sequence[float]] = None, values: Optional[Sequence[float]] = None) -> 'T.BidirectionalApodization'`
+
+The envelope of a grating's index modulation: ``kind`` "uniform", "gaussian" (``fwhm_m``), "raisedCosine" (``flat_fraction``) or "table" (``z_m``, ``values``).
+
 ### `bidirectional(id: str, material: str, length_m: float, *, grating: Optional[Mapping[str, Any]] = None, counter_pulse: Optional[Mapping[str, Any]] = None, front_reflectance: Optional[float] = None, back_reflectance: Optional[float] = None, output: str = 'transmitted', beam: Optional[Mapping[str, Any]] = None, medium: Optional[str] = None, nonlinear: Optional[bool] = None, **extra) -> 'T.BidirectionalElement'`
 
-Forward and backward waves inside a medium (docs/reference/bidirectional.md): a 1-D scalar envelope with group velocity only (no group-velocity dispersion) and instantaneous Kerr. ``grating``: ``{"braggWavelengthM" or "periodM", "indexModulation"}``; ``counter_pulse``: a :func:`pulse` entering the back face (its ``delayS``: its peak enters that long after the main pulse's); ``front_reflectance`` / ``back_reflectance``: power reflectances of the faces (default: Fresnel against ``medium``); ``output``: "transmitted" or "reflected", the port that continues. A material with a Raman response needs ``raman=False``.
+Forward and backward waves inside a medium (docs/reference/bidirectional.md): a 1-D scalar envelope with group velocity only (no group-velocity dispersion) and instantaneous Kerr. ``grating``: a :func:`bidirectional_grating`; ``counter_pulse``: a :func:`pulse` entering the back face (its ``delayS``: its peak enters that long after the main pulse's); ``front_reflectance`` / ``back_reflectance``: power reflectances of the faces (default: Fresnel against ``medium``); ``output``: "transmitted" or "reflected", the port that continues. A material with a Raman response needs ``raman=False``.
 
 ### `face(coating: Any = None, *, fresnel: Optional[bool] = None, tilt_deg: Any = None, radius_of_curvature_m: Optional[float] = None, radius_of_curvature_x_m: Optional[float] = None, radius_of_curvature_y_m: Optional[float] = None, conic_constant: Optional[float] = None) -> 'T.Face'`
 

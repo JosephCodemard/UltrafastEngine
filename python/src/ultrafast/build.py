@@ -155,12 +155,31 @@ def bulk(id: str, material: str, length_m: float, beam: Optional[Mapping[str, An
                    "wedgeDeg": wedge_deg, "thzSplitHz": thz_split_hz, "pulseFrontTiltDeg": pulse_front_tilt_deg, **extra})
 
 
+def bidirectional_grating(index_modulation: float, *, bragg_wavelength_m: Optional[float] = None, period_m: Optional[float] = None,
+                          chirp_m_per_m: Optional[float] = None, apodization: Any = None,
+                          bragg_wavelength_profile: Optional[Mapping[str, Any]] = None) -> "T.BidirectionalGrating":
+    """The Bragg grating of a :func:`bidirectional` element (docs/reference/bidirectional.md): n(z) = n + dn(z) cos theta(z) with the
+    amplitude ``index_modulation``. Give one of ``bragg_wavelength_m``, ``period_m`` and ``bragg_wavelength_profile``
+    (``{"zM": [...], "braggWavelengthM": [...]}``). ``chirp_m_per_m``: d(Bragg wavelength)/dz, positive for longer wavelengths deeper;
+    the period is then that of the centre. ``apodization``: a :func:`grating_apodization` or "uniform"."""
+    return _clean({"indexModulation": index_modulation, "braggWavelengthM": bragg_wavelength_m, "periodM": period_m,
+                   "chirpMPerM": chirp_m_per_m, "apodization": apodization, "braggWavelengthProfile": bragg_wavelength_profile})
+
+
+def grating_apodization(kind: str, *, fwhm_m: Optional[float] = None, flat_fraction: Optional[float] = None,
+                        z_m: Optional[Sequence[float]] = None, values: Optional[Sequence[float]] = None) -> "T.BidirectionalApodization":
+    """The envelope of a grating's index modulation: ``kind`` "uniform", "gaussian" (``fwhm_m``), "raisedCosine"
+    (``flat_fraction``) or "table" (``z_m``, ``values``)."""
+    return _clean({"kind": kind, "fwhmM": fwhm_m, "flatFraction": flat_fraction, "zM": None if z_m is None else list(z_m),
+                   "values": None if values is None else list(values)})
+
+
 def bidirectional(id: str, material: str, length_m: float, *, grating: Optional[Mapping[str, Any]] = None,
                   counter_pulse: Optional[Mapping[str, Any]] = None, front_reflectance: Optional[float] = None, back_reflectance: Optional[float] = None,
                   output: str = "transmitted", beam: Optional[Mapping[str, Any]] = None, medium: Optional[str] = None, nonlinear: Optional[bool] = None,
                   **extra) -> "T.BidirectionalElement":
     """Forward and backward waves inside a medium (docs/reference/bidirectional.md): a 1-D scalar envelope with group velocity only (no
-    group-velocity dispersion) and instantaneous Kerr. ``grating``: ``{"braggWavelengthM" or "periodM", "indexModulation"}``;
+    group-velocity dispersion) and instantaneous Kerr. ``grating``: a :func:`bidirectional_grating`;
     ``counter_pulse``: a :func:`pulse` entering the back face (its ``delayS``: its peak enters that long after the main pulse's);
     ``front_reflectance`` / ``back_reflectance``: power reflectances of the faces (default: Fresnel against ``medium``); ``output``:
     "transmitted" or "reflected", the port that continues. A material with a Raman response needs ``raman=False``."""

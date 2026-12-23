@@ -105,12 +105,22 @@ namespace UltrafastEngine.Schema
                 .Str("medium", "Material outside the two faces (their Fresnel reflectance)", "Air")
                 .Num("frontReflectance", "", "Power reflectance of the front face", "Fresnel at the carrier")
                 .Num("backReflectance", "", "Power reflectance of the back face", "Fresnel at the carrier")
-                .Obj("grating", "Uniform sinusoidal Bragg grating n(z) = n + dn cos(2 pi z / period)", "bidirectionalGrating")
+                .Obj("grating", "Sinusoidal Bragg grating n(z) = n + dn(z) cos theta(z): uniform, chirped, apodised", "bidirectionalGrating")
                 .Obj("counterPulse", "A pulse entering the back face (run-spec pulse keys); delayS: its peak enters that long after the main pulse's peak enters the front face", "pulse")
                 .Enum("output", new[] { "transmitted", "reflected" }, "Port that continues", "transmitted"));
             add(new ComponentSpec("bidirectionalGrating", "", "A Bragg grating of the bidirectional element.")
                 .Num("periodM", "m", "Grating period (or braggWavelengthM)").Num("braggWavelengthM", "m", "Vacuum Bragg wavelength: period = wavelength / (2 n)")
-                .Num("indexModulation", "", "Amplitude dn of the index modulation", required: true));
+                .Num("indexModulation", "", "Amplitude dn of the index modulation", required: true)
+                .Num("chirpMPerM", "m/m", "Linear chirp: d(Bragg wavelength)/dz; positive puts longer wavelengths deeper. The period or Bragg wavelength is then that of the centre", "0")
+                .Obj("braggWavelengthProfile", "Tabulated Bragg wavelength along the medium (instead of periodM, braggWavelengthM and chirpMPerM)", "bidirectionalBraggProfile")
+                .Obj("apodization", "Envelope a(z) of the index modulation: a kind name or an object", "bidirectionalApodization", "\"uniform\""));
+            add(new ComponentSpec("bidirectionalBraggProfile", "", "Bragg wavelength along a grating, linear between the points.")
+                .Arr("zM", "m", "Positions from the front face, increasing, covering 0 to lengthM").Arr("braggWavelengthM", "m", "Vacuum Bragg wavelength at each position"));
+            add(new ComponentSpec("bidirectionalApodization", "", "Envelope a(z) of the index modulation of a grating: dn(z) = indexModulation a(z).")
+                .Enum("kind", new[] { "uniform", "gaussian", "raisedCosine", "table" }, "Shape", "uniform")
+                .Num("fwhmM", "m", "gaussian: full width at half maximum of a(z), centred in the medium")
+                .Num("flatFraction", "", "raisedCosine: central fraction with a = 1; the rest falls as cos^2 to zero at the faces", "0")
+                .Arr("zM", "m", "table: positions, increasing, covering 0 to lengthM").Arr("values", "", "table: a(z) at each position, linear between"));
             add(new ComponentSpec("element", "resonator", "A passive resonator around nested elements: round-trip matrix, stability, eigenmode on the tracked beam; with a transverse grid, the Fox-Li mode and diffraction loss.").DocAt("reference/oscillators.md#resonators")
                 .P("elements", ParamType.Any, "", "The elements of one pass (gaps, lenses, mirrors, apertures ...)", null, required: true)
                 .Enum("geometry", new[] { "ring", "linear" }, "ring: once per round trip; linear: forward and back, end elements once", "ring")

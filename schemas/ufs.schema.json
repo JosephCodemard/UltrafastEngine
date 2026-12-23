@@ -3359,6 +3359,32 @@
           "type": "number",
           "description": "Amplitude dn of the index modulation"
         },
+        "chirpMPerM": {
+          "type": "number",
+          "description": "Linear chirp: d(Bragg wavelength)/dz; positive puts longer wavelengths deeper. The period or Bragg wavelength is then that of the centre [m/m] Default: 0."
+        },
+        "braggWavelengthProfile": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/obj.bidirectionalBraggProfile"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "description": "Tabulated Bragg wavelength along the medium (instead of periodM, braggWavelengthM and chirpMPerM)"
+        },
+        "apodization": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/obj.bidirectionalApodization"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "description": "Envelope a(z) of the index modulation: a kind name or an object Default: \"uniform\"."
+        },
         "comment": {
           "description": "Free text."
         },
@@ -3370,6 +3396,113 @@
         }
       },
       "required": ["indexModulation"],
+      "patternProperties": {
+        "^_": {}
+      },
+      "additionalProperties": false
+    },
+    "obj.bidirectionalBraggProfile": {
+      "type": "object",
+      "description": "Bragg wavelength along a grating, linear between the points.",
+      "properties": {
+        "zM": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            }
+          ],
+          "description": "Positions from the front face, increasing, covering 0 to lengthM [m]"
+        },
+        "braggWavelengthM": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            }
+          ],
+          "description": "Vacuum Bragg wavelength at each position [m]"
+        },
+        "comment": {
+          "description": "Free text."
+        },
+        "description": {
+          "description": "Free text."
+        },
+        "notes": {
+          "description": "Free text."
+        }
+      },
+      "patternProperties": {
+        "^_": {}
+      },
+      "additionalProperties": false
+    },
+    "obj.bidirectionalApodization": {
+      "type": "object",
+      "description": "Envelope a(z) of the index modulation of a grating: dn(z) = indexModulation a(z).",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": ["uniform", "gaussian", "raisedCosine", "table"],
+          "description": "Shape Default: uniform."
+        },
+        "fwhmM": {
+          "type": "number",
+          "description": "gaussian: full width at half maximum of a(z), centred in the medium [m]"
+        },
+        "flatFraction": {
+          "type": "number",
+          "description": "raisedCosine: central fraction with a = 1; the rest falls as cos^2 to zero at the faces Default: 0."
+        },
+        "zM": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            }
+          ],
+          "description": "table: positions, increasing, covering 0 to lengthM [m]"
+        },
+        "values": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            }
+          ],
+          "description": "table: a(z) at each position, linear between"
+        },
+        "comment": {
+          "description": "Free text."
+        },
+        "description": {
+          "description": "Free text."
+        },
+        "notes": {
+          "description": "Free text."
+        }
+      },
       "patternProperties": {
         "^_": {}
       },
@@ -3781,7 +3914,7 @@
               "type": "string"
             }
           ],
-          "description": "Uniform sinusoidal Bragg grating n(z) = n + dn cos(2 pi z / period)"
+          "description": "Sinusoidal Bragg grating n(z) = n + dn(z) cos theta(z): uniform, chirped, apodised"
         },
         "counterPulse": {
           "anyOf": [

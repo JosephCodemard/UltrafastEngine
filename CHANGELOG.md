@@ -14,6 +14,10 @@
 - Added: the `bidirectional` element: forward and backward waves in one medium, with reflecting end faces, a uniform Bragg grating and a counter-propagating pulse, `output` transmitted or reflected; Python `bidirectional()` ([Backward waves](docs/reference/bidirectional.md)). One dimension, one polarisation, instantaneous Kerr, no group-velocity dispersion; CPU only.
 - Tests: `BidirectionalTests`.
 
+**Chirped and apodised gratings**
+- Added: the grating of the `bidirectional` element takes a linear chirp (`chirpMPerM`), a tabulated Bragg wavelength (`braggWavelengthProfile`) and an apodisation (`apodization`: gaussian, raised cosine, table); Python `bidirectional_grating()` and `grating_apodization()` ([Backward waves](docs/reference/bidirectional.md#chirped-and-apodised-gratings)). Uniform gratings give the same results as before.
+- Tests: `ChirpedGratingTests`.
+
 **Traps that persist, and heating by the avalanche**
 - Added: a plasma and the populations coupled to it (`couplesTo: "plasma"`, for example the `trap` preset) now persist together between passes: the states decay, release and trap electrons over the dark gap, with the number of electrons conserved ([Ionisation](docs/reference/ionization.md#plasma-between-passes-decay-and-diffusion)). Not with diffusion.
 - Added: `ionization.electronTemperature.avalancheHeatFraction` (a number in [0, 1), or `"ladder"` = 1 - ln 2): the share of the built-in avalanche's absorbed power that heats the electrons. Default 0, results unchanged.

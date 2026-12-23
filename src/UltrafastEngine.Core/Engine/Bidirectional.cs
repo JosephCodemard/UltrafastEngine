@@ -25,7 +25,7 @@ using UltrafastEngine.Pulses;
 
 namespace UltrafastEngine.Engine
 {
-    /// <summary>A uniform medium with group velocity only, instantaneous Kerr, an optional sinusoidal Bragg grating, reflecting end faces
+    /// <summary>A uniform medium with group velocity only, instantaneous Kerr, an optional sinusoidal (chirped, apodised) Bragg grating, reflecting end faces
     /// and an optional counter-propagating input pulse. One polarisation (x), one transverse mode.</summary>
     public sealed class BidirectionalElement : IActiveElement
     {
@@ -43,14 +43,14 @@ namespace UltrafastEngine.Engine
         public double OutsideIndex = 1;
         /// <summary>Power reflectances of the faces; NaN: Fresnel at the carrier.</summary>
         public double FrontReflectance = double.NaN, BackReflectance = double.NaN;
-        /// <summary>Grating period (m) or Bragg vacuum wavelength (m); both NaN: no grating.</summary>
-        public double PeriodM = double.NaN, BraggWavelengthM = double.NaN, IndexModulation;
+        /// <summary>The Bragg grating; null: none.</summary>
+        public BraggGratingSpec Grating;
         public PulseSpec Counter;
         /// <summary>Time the counter pulse's peak enters the back face, after the main pulse's peak enters the front face (s).</summary>
         public double CounterDelayS;
         public bool ReflectedOutput;
 
-        public bool HasGrating => !double.IsNaN(PeriodM) || !double.IsNaN(BraggWavelengthM);
+        public bool HasGrating => Grating != null;
         public bool IsNonlinear => N2 != 0 && EffectiveAreaM2 > 0;
 
         public string Kind => "bidirectional";
@@ -118,13 +118,20 @@ namespace UltrafastEngine.Engine
             double L = LengthM;
 
             // grating
-            double kappa = 0, delta = 0;
+            double kappa = 0, delta = 0, maxDetuning = 0;
+            BraggProfile profile = null;                                     // chirped or apodised only
             if (HasGrating)
             {
-                double period = PeriodM;
-                if (double.IsNaN(period)) period = BraggWavelengthM / (2 * Index(2 * Math.PI * c0 / BraggWavelengthM));
-                kappa = IndexModulation * w0 / (2 * c0);                     // pi dn / lambda0
-                delta = k0 - Math.PI / period;
+                var shape = new BraggProfile(Grating, Index, w0, L);
+                kappa = Grating.IndexModulation * w0 / (2 * c0);             // pi dn / lambda0
+                if (Grating.IsUniform) { delta = k0 - Math.PI / shape.CentrePeriodM; maxDetuning = Math.Abs(delta); }
+                else
+                {
+                    profile = shape;
+                    kappa = profile.MaxKappa;
+                    delta = profile.Detuning(0.5 * L, k0);
+                    maxDetuning = profile.MaxAbsDetuning(k0);
+                }
                 ctx.Record.Values["gratingCouplingPerM"] = kappa;
                 ctx.Record.Values["gratingDetuningPerM"] = delta;
             }
@@ -173,7 +180,7 @@ namespace UltrafastEngine.Engine
             // the characteristic grid: dz = v dt', dt' <= the run's time step, fine enough for the grating and the Kerr phase
             double cells = Math.Ceiling(L / (v * g.DTime) * (1 - 1e-12));
             cells = Math.Max(cells, Math.Ceiling(Math.Abs(kappa) * L / 1e-3));
-            if (HasGrating) cells = Math.Max(cells, Math.Ceiling(Math.Abs(delta) * L / 0.05));
+            if (HasGrating) cells = Math.Max(cells, Math.Ceiling(maxDetuning * L / 0.05));
             cells = Math.Max(cells, Math.Ceiling(Math.Abs(gamma) * Math.Max(inPeak, ctrPeak) * L / 0.05));
             cells = Math.Max(1, cells);
             double dzs = L / cells, dt = dzs / v;
@@ -193,12 +200,14 @@ namespace UltrafastEngine.Engine
             double tStart = tStartGrid - k * dt;
 
             // coupling over one step, per cell
-            double cs = Math.Cos(kappa * dzs), sn = Math.Sin(kappa * dzs);
-            var up = new Complex[nz]; var down = new Complex[nz];   // i sin e^{-+2 i delta z} at the cell centre
+            var cs = new double[nz];
+            var up = new Complex[nz]; var down = new Complex[nz];   // i sin e^{-+i phi(z)} at the cell centre; phi = 2 delta z if uniform
             if (kappa != 0)
                 for (int j = 0; j < nz; j++)
                 {
-                    var ph = Complex.FromPolarCoordinates(1, 2 * delta * (j + 0.5) * dzs);
+                    double zc = (j + 0.5) * dzs, kc = profile == null ? kappa : profile.Kappa(zc), sn = Math.Sin(kc * dzs);
+                    var ph = Complex.FromPolarCoordinates(1, profile == null ? 2 * delta * (j + 0.5) * dzs : profile.Phi(zc, k0) % (2 * Math.PI));
+                    cs[j] = Math.Cos(kc * dzs);
                     up[j] = Complex.ImaginaryOne * sn * Complex.Conjugate(ph);
                     down[j] = Complex.ImaginaryOne * sn * ph;
                 }
@@ -244,8 +253,8 @@ namespace UltrafastEngine.Engine
                     if (kerr != 0) KerrPhase(ref x, ref y, kerr);
                     if (kappa != 0)
                     {
-                        var x1 = cs * x + up[j] * y;
-                        y = down[j] * x + cs * y;
+                        var x1 = cs[j] * x + up[j] * y;
+                        y = down[j] * x + cs[j] * y;
                         x = x1;
                         if (kerr != 0) KerrPhase(ref x, ref y, kerr);
                     }

@@ -133,3 +133,16 @@ def test_bidirectional_etalon_ports_add_up_to_the_input():
     run = b.run_spec(b.pulse(1030e-9, 10e-12, 1e-9), grid={"n": 16384, "windowS": 870e-12, "auto": False})
     values = uf.run(system, run).summary["elements"][0]["values"]
     assert values["transmittedEnergyJ"] + values["reflectedEnergyJ"] == pytest.approx(1e-9, rel=1e-9)
+
+
+def test_bidirectional_chirped_grating_builder_reflects():
+    grating = b.bidirectional_grating(1e-3, bragg_wavelength_m=1030e-9, chirp_m_per_m=1e-4,
+                                      apodization=b.grating_apodization("raisedCosine", flat_fraction=0.5))
+    el = b.bidirectional("fbg", "glass", 2e-3, grating=grating, front_reflectance=0.0, back_reflectance=0.0, output="reflected")
+    system = b.system("fbg", [el], materials={"glass": {"index": {"kind": "constant", "value": 1.45}}})
+    run = b.run_spec(b.pulse(1030e-9, 1e-12, 1e-9), grid={"n": 4096, "windowS": 80e-12, "auto": False})
+    result = uf.run(system, run)
+    values = result.summary["elements"][0]["values"]
+    assert values["transmittedEnergyJ"] + values["reflectedEnergyJ"] == pytest.approx(1e-9, rel=1e-9)
+    assert values["reflectedEnergyJ"] > 1e-11
+    assert not any("unknown" in w for w in result.summary.get("warnings", []))

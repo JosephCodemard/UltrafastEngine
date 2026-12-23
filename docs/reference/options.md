@@ -292,7 +292,7 @@ Forward and backward waves inside a medium (1-D envelope, group velocity only, i
 | `medium` | string |  | Air | Material outside the two faces (their Fresnel reflectance) |
 | `frontReflectance` | number |  | Fresnel at the carrier | Power reflectance of the front face |
 | `backReflectance` | number |  | Fresnel at the carrier | Power reflectance of the back face |
-| `grating` | object (`bidirectionalGrating`) |  |  | Uniform sinusoidal Bragg grating n(z) = n + dn cos(2 pi z / period) |
+| `grating` | object (`bidirectionalGrating`) |  |  | Sinusoidal Bragg grating n(z) = n + dn(z) cos theta(z): uniform, chirped, apodised |
 | `counterPulse` | object (`pulse`) |  |  | A pulse entering the back face (run-spec pulse keys); delayS: its peak enters that long after the main pulse's peak enters the front face |
 | `output` | `"transmitted"` \| `"reflected"` |  | transmitted | Port that continues |
 
@@ -1674,6 +1674,27 @@ Losses and dispersion between passes / per round trip.
 | `todS3` | number | s^3 |  | TOD |
 | `materials` | array of `materialPath` |  |  | Material paths {name, lengthM} |
 
+### `bidirectionalApodization`
+
+Envelope a(z) of the index modulation of a grating: dn(z) = indexModulation a(z).
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `kind` | `"uniform"` \| `"gaussian"` \| `"raisedCosine"` \| `"table"` |  | uniform | Shape |
+| `fwhmM` | number | m |  | gaussian: full width at half maximum of a(z), centred in the medium |
+| `flatFraction` | number |  | 0 | raisedCosine: central fraction with a = 1; the rest falls as cos^2 to zero at the faces |
+| `zM` | number or array | m |  | table: positions, increasing, covering 0 to lengthM |
+| `values` | number or array |  |  | table: a(z) at each position, linear between |
+
+### `bidirectionalBraggProfile`
+
+Bragg wavelength along a grating, linear between the points.
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `zM` | number or array | m |  | Positions from the front face, increasing, covering 0 to lengthM |
+| `braggWavelengthM` | number or array | m |  | Vacuum Bragg wavelength at each position |
+
 ### `bidirectionalGrating`
 
 A Bragg grating of the bidirectional element.
@@ -1683,6 +1704,9 @@ A Bragg grating of the bidirectional element.
 | `periodM` | number | m |  | Grating period (or braggWavelengthM) |
 | `braggWavelengthM` | number | m |  | Vacuum Bragg wavelength: period = wavelength / (2 n) |
 | `indexModulation` | number |  |  | Amplitude dn of the index modulation **Required.** |
+| `chirpMPerM` | number | m/m | 0 | Linear chirp: d(Bragg wavelength)/dz; positive puts longer wavelengths deeper. The period or Bragg wavelength is then that of the centre |
+| `braggWavelengthProfile` | object (`bidirectionalBraggProfile`) |  |  | Tabulated Bragg wavelength along the medium (instead of periodM, braggWavelengthM and chirpMPerM) |
+| `apodization` | object (`bidirectionalApodization`) |  | "uniform" | Envelope a(z) of the index modulation: a kind name or an object |
 
 ### `cellGas`
 

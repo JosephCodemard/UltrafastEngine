@@ -61,10 +61,38 @@ given at the front face, and with `output: "reflected"` the element adds no leng
 | `nonlinear` | `false` switches the Kerr response off |
 | `medium` | the material outside the faces |
 | `frontReflectance`, `backReflectance` | power reflectances (default: Fresnel) |
-| `grating` | `indexModulation` (the amplitude \(\Delta n\)) with `periodM` or `braggWavelengthM` (\(\Lambda = \lambda_B / 2 n(\lambda_B)\)) |
+| `grating` | `indexModulation` (the amplitude \(\Delta n\)) with `periodM` or `braggWavelengthM` (\(\Lambda = \lambda_B / 2 n(\lambda_B)\)); [chirped and apodised](#chirped-and-apodised-gratings) with `chirpMPerM`, `braggWavelengthProfile`, `apodization` |
 | `counterPulse` | a [pulse](run-spec.md#pulse) on the same carrier that enters the back face; its `delayS` is the time its peak enters, after the main pulse's peak enters the front face |
 | `output` | `"transmitted"` (default) or `"reflected"`: the port that continues to the next element |
 | `raman` | must be `false` for a material that has a Raman response |
+
+## Chirped and apodised gratings
+
+The grating is \(n(z) = n + \Delta n\, a(z) \cos\theta(z)\) with \(\theta(z) = 2\pi \int_0^z dz' / \Lambda(z')\). The coupling is then
+\(\kappa(z) = \pi \Delta n\, a(z) / \lambda_0\) and the phase \(2 \delta z\) above becomes \(\varphi(z) = 2 k_0 z - \theta(z)\), whose
+derivative is twice the local detuning \(\delta(z) = k_0 - \pi/\Lambda(z)\). Only the alternating part of the index changes: the mean
+index is \(n\) everywhere, so apodisation adds no chirp of its own.
+
+| key of `grating` | meaning |
+|---|---|
+| `chirpMPerM` | linear chirp \(C = d\lambda_B/dz\) of the Bragg wavelength, m/m: \(\Lambda(z) = \Lambda_c + C (z - L/2) / 2 n_c\). `periodM` or `braggWavelengthM` then gives the value at the centre |
+| `braggWavelengthProfile` | `{"zM": [...], "braggWavelengthM": [...]}`: the Bragg wavelength along the medium, linear between the points, from 0 to `lengthM`; replaces `periodM`, `braggWavelengthM` and `chirpMPerM` |
+| `apodization` | \(a(z)\): `"uniform"` (default); `{"kind": "gaussian", "fwhmM": w}`; `{"kind": "raisedCosine", "flatFraction": f}`, 1 over the central fraction \(f\) and \(\cos^2\) to zero at the faces (\(f = 0\): a Hann window); `{"kind": "table", "zM": [...], "values": [...]}` |
+
+**Sign.** With a positive `chirpMPerM` longer Bragg wavelengths lie deeper, so red light is reflected later than blue and the reflected
+pulse acquires a **negative** group-delay dispersion. Near the centre, with \(q = d(\pi/\Lambda)/dz = -2\pi n_c C / \lambda_B^2\), stationary phase gives
+\(\mathrm{GDD} = 2 / (v^2 q)\).
+
+**Strength of a chirped grating.** A frequency crosses its resonance once. Far from both ends the reflectance is the Landau-Zener
+value \(R = 1 - e^{-\pi \kappa^2 / |q|}\), with \(q\) taken at the resonant point. It is asymptotic: the detuning at the ends must be
+many times \(\kappa\) (40 times gives \(10^{-5}\), 20 times about \(10^{-3}\)) and the ends apodised.
+
+```python
+grating = b.bidirectional_grating(1e-4, bragg_wavelength_m=1030e-9, chirp_m_per_m=1e-4,
+                                  apodization=b.grating_apodization("raisedCosine", flat_fraction=0.5))
+```
+
+The record holds the largest \(\kappa\) (`gratingCouplingPerM`) and the detuning at the centre (`gratingDetuningPerM`).
 
 ## Results
 
@@ -98,10 +126,12 @@ profiles, carrier-resolved propagation and continuous-wave sources. Self-steepen
 
 **Group-velocity dispersion is not included.** A warning says when the dispersion length \(T_0^2/|\beta_2|\) of the transform-limited input is
 shorter than ten times the element's length. Many round trips make the path longer than the element, so judge a high-finesse cavity by the
-whole path. Chirped or apodised gratings and layered interiors are not modelled.
+whole path. Layered interiors, discrete phase shifts in a grating and a changing mean index are not modelled.
 
 ## Tests
 
 `BidirectionalTests` compares the element with exact results of these equations: the Airy transmission of a Fabry-Perot (\(10^{-9}\)), the
 Fresnel echo train (\(10^{-9}\)), the coupled-mode reflectance of a uniform Bragg grating (\(10^{-5}\)), the cross-phase modulation of
 counter-propagating pulses, \(\gamma v E\) (\(10^{-6}\)), the bulk element in the one-way limit (\(10^{-6}\)) and energy conservation (\(10^{-9}\)).
+`ChirpedGratingTests` compares a chirped, apodised grating with a fine piecewise-uniform transfer matrix and with the Landau-Zener
+reflectance.
