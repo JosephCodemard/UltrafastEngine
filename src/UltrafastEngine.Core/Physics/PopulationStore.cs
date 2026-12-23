@@ -1,5 +1,5 @@
 // PopulationStore.cs -- the states of persisting populations ("persist" on a population model, docs/reference/ionization.md#populations-that-persist-
-// between-passes), kept between the passes of one execution of a system.
+// between-passes) and of a persisting plasma (ionization.persist, Physics/PlasmaPersist.cs), kept between the passes of one execution of a system.
 //
 // One store belongs to one execution (Engine/Executor.cs makes it), so study points and threads never share it. For each scope key ("element:ID" or
 // "label:NAME") and transverse point it holds a table over the normalised depth zeta = z / L of the element: the states at the end of the time window
@@ -80,6 +80,27 @@ namespace UltrafastEngine.Physics
                 y[q] = Math.Max(Math.Min(u, h), Math.Min(Math.Max(u, h), v));
             }
             return tEnd[lo] + (tEnd[hi] - tEnd[lo]) * (zeta - z[lo]) / (z[hi] - z[lo]);
+        }
+
+        /// <summary>The table of one point from the states at the window end of the evaluations of a pass (<paramref name="ends"/>, by depth
+        /// in metres; the last evaluation of a depth wins): the accepted step positions, or every evaluated one without them.</summary>
+        internal void SetFromEnds(string key, (double, double) point, Dictionary<double, (long Order, double[] Y, double TEnd)> ends, IReadOnlyList<double> acceptedZ, double length)
+        {
+            var zs = ends.Keys.OrderBy(z => z).ToArray();
+            var chosen = new SortedDictionary<double, (long Order, double[] Y, double TEnd)>();
+            if (acceptedZ != null && acceptedZ.Count > 1)
+            {
+                double eps = 1e-9 * length;
+                foreach (var z in acceptedZ)
+                {
+                    int i = Array.BinarySearch(zs, z - eps); if (i < 0) i = ~i;
+                    (long Order, double[] Y, double TEnd) best = (-1, null, 0);
+                    for (; i < zs.Length && zs[i] <= z + eps; i++) if (ends[zs[i]].Order > best.Order) best = ends[zs[i]];
+                    if (best.Y != null) chosen[length > 0 ? Math.Min(1, z / length) : 0] = best;
+                }
+            }
+            if (chosen.Count == 0) foreach (var z in zs) chosen[length > 0 ? Math.Min(1, z / length) : 0] = ends[z];
+            Set(key, point, chosen.Keys.ToArray(), chosen.Values.Select(v => v.Y).ToArray(), chosen.Values.Select(v => v.TEnd).ToArray());
         }
 
         /// <summary>Replaces the table of one point with the states of the pass just done (zeta ascending).</summary>

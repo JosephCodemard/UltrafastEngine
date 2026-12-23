@@ -115,6 +115,8 @@ namespace UltrafastEngine.Engine
         public static RunResult RunElements(CompiledRun parent, IEnumerable<CompiledElement> elements, PulseField input, CancellationToken cancel = default)
         {
             var list = elements.ToList();
+            if (list.Any(x => x.Enabled && PersistingPlasma(MediumOf(x)) != null))
+                throw new Models.ModelException("ionization.persist is not available inside an oscillator or resonator model (each round trip is its own execution, so the plasma would reset). Use a ringDown loop in the system, or remove persist.");
             if (list.Any(x => x.Enabled && PopulationResponse.Persisting(MediumOf(x))))
                 throw new Models.ModelException("persist is not available for a population inside an oscillator or resonator model (each round trip is its own execution, so the states would reset). Use a ringDown loop in the system, or remove persist.");
             var sub = new CompiledRun { System = parent.System, Run = parent.Run, Registry = parent.Registry, Grid = input.Grid, Input = input, GridPlan = parent.GridPlan, RequestedOmega0 = parent.RequestedOmega0 };
@@ -165,9 +167,9 @@ namespace UltrafastEngine.Engine
             // the carried Kerr-lensed beam (CarriedBeam.cs) is not kept in the records: a run with a kerrLens element in the prefix runs in full
             bool lensInPrefix = resumeBase != null && cr.Elements.Take(Math.Min(resumeIndex, count)).Any(x => x.Enabled && (x.Nonlinear?.KerrLens != null || x.FaceSegments.Any(f => f.Segment.Thermal != null)) && x.BeamOut != null);
             if (lensInPrefix) res.Notes.Add("prefix cache: not used, a kerrLens element or a heated mirror before the changed one carries its run-time beam on");
-            bool persisting = HasPersistingPopulation(cr);
-            if (persisting && cr.GraphCache != null) { cr.GraphCache = null; res.Notes.Add("node cache: not used, a population persists between passes"); }
-            if (persisting && resumeBase != null && resumeIndex > 0) res.Notes.Add("prefix cache: not used, a population persists between passes");
+            bool persisting = HasPersistingState(cr);
+            if (persisting && cr.GraphCache != null) { cr.GraphCache = null; res.Notes.Add("node cache: not used, a population or plasma density persists between passes"); }
+            if (persisting && resumeBase != null && resumeIndex > 0) res.Notes.Add("prefix cache: not used, a population or plasma density persists between passes");
             if (!persisting && resumeBase != null && resumeIndex > 0 && !lensInPrefix && cr.Graph?.IsBranched != true && resumeBase.Output.Grid.N == cr.Grid.N && Math.Abs(resumeBase.Output.Grid.DTime - cr.Grid.DTime) < 1e-12 * cr.Grid.DTime)
             {
                 first = Math.Min(resumeIndex, count);
@@ -259,8 +261,11 @@ namespace UltrafastEngine.Engine
         /// <summary>The nonlinear medium of an element (1-D or spatial), or null.</summary>
         private static NonlinearMedium MediumOf(CompiledElement el) => el.Nonlinear?.Medium ?? (el.Active as Transverse.SpatialBulkElement)?.Medium;
 
-        /// <summary>True when a population of an enabled element of the run persists between passes.</summary>
-        internal static bool HasPersistingPopulation(CompiledRun cr) => cr.Elements.Any(x => x.Enabled && PopulationResponse.Persisting(MediumOf(x)));
+        /// <summary>True when a population or the plasma of an enabled element of the run persists between passes.</summary>
+        internal static bool HasPersistingState(CompiledRun cr) => cr.Elements.Any(x => x.Enabled && (PopulationResponse.Persisting(MediumOf(x)) || PersistingPlasma(MediumOf(x)) != null));
+
+        /// <summary>The plasma of <paramref name="m"/> when it persists between passes (ionization.persist), or null.</summary>
+        internal static PlasmaResponse PersistingPlasma(NonlinearMedium m) => m?.ExtraResponses.OfType<PlasmaResponse>().FirstOrDefault(p => p.Persistence != null);
 
         /// <summary>Element ids whose output profile is read after the run: where an instrument is, the element before each (instruments that look
         /// at an element's input) and the last element. Probes take 1-D snapshots only and do not need the profile.</summary>
@@ -303,6 +308,8 @@ namespace UltrafastEngine.Engine
                 rec.Values["indexPass"] = pass;
             }
             foreach (var pop in PopulationResponse.In(MediumOf(el))) pop.Attach(st.Populations, el.Id, el.LengthM);
+            var kept = PersistingPlasma(MediumOf(el));
+            kept?.Persistence.Attach(st.Populations, el.Id, el.LengthM, kept);
             var own = new DispersionPoint();
             double omegaIn = pulse.Grid.CarrierOmega;
             // the Kerr-lensed beam carried from an earlier kerrLens element (null: the compile-time tracked beam holds); CarriedBeam.cs
@@ -548,17 +555,20 @@ namespace UltrafastEngine.Engine
                     if (why != null) { string w = "Element '" + el.Id + "' (time-varying index): " + why + "."; if (!res.Warnings.Contains(w)) res.Warnings.Add(w); }
                 }
                 var stats = new StepStatistics();
-                if (PopulationResponse.Persisting(seg.Medium)) stats.AcceptedZ = new List<double> { 0.0 };
+                var plasma = PersistingPlasma(seg.Medium);
+                if (PopulationResponse.Persisting(seg.Medium) || plasma != null) stats.AcceptedZ = new List<double> { 0.0 };
                 double lowFraction = double.NaN, inputNonPositive = 0;
                 var pulseBefore = pulse;
                 double tauEl = seg.Background.Sum(b => b.GroupDelayAt(grid.FrameOmega));
                 var zs = ZSnapshotSink.For(cr, el, seg.LengthM, res); st.ZSnap = zs;
                 double bookedBefore = rec.LossJ.Values.Sum();
                 PopulationResponse.ResetAll(seg.Medium);   // the population states and their ledger start afresh at every pass
+                plasma?.Persistence.BeginPass(plasma, null, grid.Time, arrival, grid.ReportOmega);
                 pulse = seg.CarrierResolved
                     ? PropagateField(cr, pulse, seg, arrival, tauEl, el.Id, stats, rec, prog, zs)
                     : PropagateEnvelope(cr, pulse, seg, AxisOf(grid), arrival, tauEl, el.Id, stats, prog, out lowFraction, out inputNonPositive, zs);
                 foreach (var pop in PopulationResponse.In(seg.Medium)) pop.Freeze(stats.AcceptedZ);
+                plasma?.Persistence.Freeze(stats.AcceptedZ);
                 if (inputNonPositive > 0) AddLoss(rec, "spectrum at non-positive frequency", inputNonPositive);   // input light at omega <= 0 that the medium blocks (no index there)
                 if (seg.CarrierResolved) WarnCoarseBirthPhase(res, el.Id, seg, rec);
                 if (seg.CarrierResolved && !seg.Medium.EnableSelfSteepening && 3 * LowestLitOmega(pulseBefore) < pulseBefore.Grid.OmegaCenter + pulseBefore.Grid.N / 2 * pulseBefore.Grid.DOmega)

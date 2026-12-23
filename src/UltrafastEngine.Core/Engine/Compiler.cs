@@ -1990,6 +1990,13 @@ namespace UltrafastEngine.Engine
                 if (pr.Integrator == RateIntegrator.Exponential && pr.Hooks != null && !pr.Hooks.IsEmpty)
                     throw new ModelException("element " + e.Id + ": ionization.integrator \"exponential\" takes the built-in avalanche and recombination only, but user recombination / avalanche rules apply (" + pr.Hooks.Description + "); use \"rk4\"");
                 ApplyPlasmaIndexRules(c, e, m, pr, ce);
+                if (pr.Persistence != null)
+                {
+                    if (coupledPops.Count > 0)
+                        throw new ModelException("element " + e.Id + ": ionization.persist is not available with a population coupled to the plasma (the density would persist while the states reset). Remove persist or couplesTo.");
+                    if (pr.Hooks?.ReadsSignals != null)
+                        throw new ModelException("element " + e.Id + ": ionization.persist cannot evaluate a user rate that reads signals over the dark gap (a signal is known in the time window only). Remove persist, or write the rate without signals.");
+                }
                 med.ExtraResponses.Add(pr);
                 if (pr.Integrator == RateIntegrator.Exponential)
                     ce.Notes.Add("ionization.integrator exponential: avalanche and recombination are integrated exactly over each step and the density is taken at the sample time (forward Euler lags half a step); the CPU and the device plasma kernels both take this step");

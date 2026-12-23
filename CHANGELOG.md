@@ -6,6 +6,10 @@
 - Added: the `bidirectional` element: forward and backward waves in one medium, with reflecting end faces, a uniform Bragg grating and a counter-propagating pulse, `output` transmitted or reflected; Python `bidirectional()` ([Backward waves](docs/reference/bidirectional.md)). One dimension, one polarisation, instantaneous Kerr, no group-velocity dispersion; CPU only.
 - Tests: `BidirectionalTests`.
 
+**Plasma between passes**
+- Added: `ionization.persist` (`true`, or `{"scope": "element" | "label", "label": name, "darkTimeS": s}`): each later pass starts, at every depth and transverse point, from the plasma the previous pass left, decayed with the light off over the lab time between them; `ionization.diffusionM2PerS` and `diffusionColumnRadiusM` add ambipolar diffusion over that gap; `values.initialElectronDensityM3` ([Ionisation](docs/reference/ionization.md#plasma-between-passes-decay-and-diffusion)). CPU only; bulk elements only; not with populations coupled to the plasma.
+- Tests: `PlasmaPersistTests`.
+
 **THz groundwork**
 - Added: a record of the low-frequency (THz) output of carrier-resolved elements (`el_<id>_lowFrequency*`, `lowFrequencyEnergyJ`, `lowFrequencyPeakFieldVPerM`), with a chosen split (`physics.thzSplitHz`, `thzSplitHz` on bulk elements).
 - Added: two-colour input (`pulse.secondColour`), index models `lorentzOscillators` and `split` ([THz](docs/reference/thz.md)).

@@ -358,6 +358,7 @@ namespace UltrafastEngine.Physics
         {
             get
             {
+                if (Persistence != null) return "a plasma that persists between passes (ionization.persist), which the device plasma kernel does not have; the CPU runs the element";
                 if (Holes) return "separate electron and hole densities (ionization.holes), which the device plasma kernel does not have; the CPU runs the element";
                 if (ElectronTemperature != null) return "a hot-electron temperature (ionization.electronTemperature), which the device plasma kernel does not have; the CPU runs the element";
                 if (HasIons) return "plasma attachment / ion-ion recombination, which the device plasma kernel does not have; the CPU runs the element";
@@ -384,6 +385,8 @@ namespace UltrafastEngine.Physics
         public double RecombinationTimeS { get; set; } = double.PositiveInfinity;
         public double RecombinationBetaM3PerS { get; set; }
         public bool Avalanche { get; set; } = true;
+        /// <summary>The density kept between passes (ionization.persist, Physics/PlasmaPersist.cs; null: every pass starts anew).</summary>
+        public PlasmaPersistence Persistence { get; set; }
         /// <summary>Electron attachment rate eta (1/s, key ionization.attachmentRatePerS): d rho / dt -= eta rho, into negative ions.</summary>
         public double AttachmentRatePerS { get; set; }
         /// <summary>Ion-ion recombination coefficient beta_np (m^3/s, key ionization.ionIonRecombinationM3PerS).</summary>
@@ -435,7 +438,7 @@ namespace UltrafastEngine.Physics
         private readonly object _lock = new object();
 
         public string Description => "plasma" + (FrequencyResolved ? " (Drude index at every frequency)" : " (Drude index at the carrier)") + (InitialDensityM3 > 0 ? string.Format(CultureInfo.InvariantCulture, ", prepared " + "{0:G3} /m^3", InitialDensityM3) : "") + ": " + string.Join(", ", Channels.Select(c => c.Name + " " + c.Rate.Description + string.Format(CultureInfo.InvariantCulture, " ({0:G3} /m^3)", c.DensityM3))) +
-            string.Format(CultureInfo.InvariantCulture, ", tau_c = {0:G3} fs{1}{2}", CollisionTimeS * 1e15, Avalanche ? ", avalanche" : "", double.IsInfinity(RecombinationTimeS) ? "" : ", tau_rec = " + (RecombinationTimeS * 1e15).ToString("G3", CultureInfo.InvariantCulture) + " fs") + (Integrator == RateIntegrator.Rk4 ? ", rk4 integrator" : Integrator == RateIntegrator.Exponential ? ", exponential integrator" : "") + (Hooks != null && !Hooks.IsEmpty ? "; " + Hooks.Description : "") + (HasIndexHooks ? "; " + IndexHooks.Description : "") + string.Concat(Populations.Select(p => "; " + p.Description));
+            string.Format(CultureInfo.InvariantCulture, ", tau_c = {0:G3} fs{1}{2}", CollisionTimeS * 1e15, Avalanche ? ", avalanche" : "", double.IsInfinity(RecombinationTimeS) ? "" : ", tau_rec = " + (RecombinationTimeS * 1e15).ToString("G3", CultureInfo.InvariantCulture) + " fs") + (Integrator == RateIntegrator.Rk4 ? ", rk4 integrator" : Integrator == RateIntegrator.Exponential ? ", exponential integrator" : "") + (Hooks != null && !Hooks.IsEmpty ? "; " + Hooks.Description : "") + (HasIndexHooks ? "; " + IndexHooks.Description : "") + string.Concat(Populations.Select(p => "; " + p.Description)) + (Persistence != null ? "; " + Persistence.Description : "");
         public bool NeedsCarrierResolution => false;
         public double PeakElectronDensityM3 { get { lock (_lock) return _peakRho; } }
 
@@ -446,6 +449,7 @@ namespace UltrafastEngine.Physics
             get
             {
                 var pw = Populations.SelectMany(p => p.RunWarnings).ToList();
+                if (Persistence?.Warning != null) pw.Add(Persistence.Warning);
                 lock (_lock)
                 {
                     foreach (var mo in Channels.Select(c => c.Rate).OfType<MoAdkRate>().Take(1))
@@ -506,6 +510,7 @@ namespace UltrafastEngine.Physics
         public void Report(IDictionary<string, double> values)
         {
             values["peakElectronDensityM3"] = PeakElectronDensityM3;
+            if (Persistence != null) values["initialElectronDensityM3"] = Persistence.PeakInitialM3;
             double nt = Channels.Where(c => c.Parent < 0).Sum(c => c.DensityM3);
             if (nt > 0) values["peakIonizationFraction"] = PeakElectronDensityM3 / nt;
             if (HasStages)
@@ -573,10 +578,12 @@ namespace UltrafastEngine.Physics
         internal PopulationHistory[] HistoryWithPopulations(ResponseContext ctx, double[] rho, double[] lossWPerM3, double[] driftDeficit, double[] lossQuasiStaticWPerM3, double[] avalancheDrudeWPerM3, PlasmaExtras extras = null)
         {
             if (ElectronTemperature != null && extras == null) extras = new PlasmaExtras();
-            var rates = new PlasmaRates(this, ctx) { AvalancheDrudeWPerM3 = avalancheDrudeWPerM3, Extras = extras };
+            var carried = Persistence?.Initial(ctx);
+            var rates = new PlasmaRates(this, ctx) { AvalancheDrudeWPerM3 = avalancheDrudeWPerM3, Extras = extras, Carried = carried };
             double peak = Integrator == RateIntegrator.Rk4 ? rates.Rk4(rho, lossWPerM3, driftDeficit, lossQuasiStaticWPerM3)
                 : Integrator == RateIntegrator.Exponential ? rates.Exponential(rho, lossWPerM3, driftDeficit, lossQuasiStaticWPerM3)
                 : rates.Euler(rho, lossWPerM3, driftDeficit, lossQuasiStaticWPerM3);
+            Persistence?.Record(ctx, carried, rates.EndState);
             lock (_lock)
             {
                 if (peak > _peakRho) _peakRho = peak;
@@ -850,7 +857,7 @@ namespace UltrafastEngine.Physics
             double ib = Absorption ? 2 * k0 * drude * rhoBoundM3 / wt * I * M * T : 0;
             lossFraction = energyJ > 0 ? (absorbedPerVolume + ib) * lengthM * areaM2 / energyJ : double.PositiveInfinity;
             // a user ionisation rate may depend on time, position or signals, and need not grow with I: the bound does not hold for it
-            return InitialDensityM3 <= 0 && !HasUserRate && (Hooks == null || Hooks.IsEmpty) && !HasIndexHooks && Populations.Count == 0 && phaseRad < 1e-6 && lossFraction < 1e-9;
+            return InitialDensityM3 <= 0 && Persistence == null && !HasUserRate && (Hooks == null || Hooks.IsEmpty) && !HasIndexHooks && Populations.Count == 0 && phaseRad < 1e-6 && lossFraction < 1e-9;
         }
 
         /// <summary>Plasma response for a material: gases from GasData (air = N2 + O2), dielectrics from their
@@ -929,6 +936,7 @@ namespace UltrafastEngine.Physics
             r.InitialNegativeIonDensityM3 = NonNegative(spec, "negativeIonDensityM3");
             if (r.HasIons && r.Integrator == RateIntegrator.Exponential)
                 throw new Serialization.JsonException("ionization attachment and ion-ion recombination integrate with \"euler\" or \"rk4\"; the exponential integrator relaxes the electrons alone");
+            r.Persistence = PlasmaPersistence.Parse(spec);
             return r;
         }
 
@@ -1062,7 +1070,8 @@ namespace UltrafastEngine.Physics
 
         /// <summary>Keys that the chi(2) crystals' own plasma does not integrate.</summary>
         private static readonly string[] BulkOnlyKeys = { "stages", "subCycle", "attachmentRatePerS", "ionIonRecombinationM3PerS", "negativeIonDensityM3",
-            "drudeMassRatio", "holes", "holeDensityM3", "electronMassRatio", "holeMassRatio", "holeCollisionTimeS", "electronTrappingTimeS", "holeTrappingTimeS", "electronTemperature" };
+            "drudeMassRatio", "holes", "holeDensityM3", "electronMassRatio", "holeMassRatio", "holeCollisionTimeS", "electronTrappingTimeS", "holeTrappingTimeS", "electronTemperature",
+            "persist", "diffusionM2PerS", "diffusionColumnRadiusM" };
 
         private void ConfigureSolid(string name, SolidIonizationData d, double omega0, double n0, Serialization.JsonObject spec, string model)
         {

@@ -776,25 +776,7 @@ namespace UltrafastEngine.Physics
             lock (_lock)
             {
                 if (Store == null || !Model.Persist) return;
-                double length = _lengthSeen;
-                foreach (var point in _ends)
-                {
-                    var zs = point.Value.Keys.OrderBy(z => z).ToArray();
-                    var chosen = new SortedDictionary<double, (long Order, double[] Y, double TEnd)>();
-                    if (acceptedZ != null && acceptedZ.Count > 1)
-                    {
-                        double eps = 1e-9 * length;
-                        foreach (var z in acceptedZ)
-                        {
-                            int i = Array.BinarySearch(zs, z - eps); if (i < 0) i = ~i;
-                            (long Order, double[] Y, double TEnd) best = (-1, null, 0);
-                            for (; i < zs.Length && zs[i] <= z + eps; i++) if (point.Value[zs[i]].Order > best.Order) best = point.Value[zs[i]];
-                            if (best.Y != null) chosen[length > 0 ? Math.Min(1, z / length) : 0] = best;
-                        }
-                    }
-                    if (chosen.Count == 0) foreach (var z in zs) chosen[length > 0 ? Math.Min(1, z / length) : 0] = point.Value[z];
-                    Store.Set(StoreKey, point.Key, chosen.Keys.ToArray(), chosen.Values.Select(v => v.Y).ToArray(), chosen.Values.Select(v => v.TEnd).ToArray());
-                }
+                foreach (var point in _ends) Store.SetFromEnds(StoreKey, point.Key, point.Value, acceptedZ, _lengthSeen);
                 _ends.Clear();
             }
         }

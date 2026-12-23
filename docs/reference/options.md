@@ -2534,6 +2534,9 @@ Photo-ionisation and plasma (docs/reference/ionization.md).
 | `electronTrappingTimeS` | number | s | infinite | Trapping of electrons alone (with holes) |
 | `holeTrappingTimeS` | number | s | infinite | Trapping of holes alone (with holes) |
 | `electronTemperature` | any |  | false | Hot-electron temperature: false, or {"electronPhononTimeS" (required, s), "latticeTemperatureK" (293.15), "birthTemperatureK" (the lattice temperature)}; integrates with rk4 |
+| `persist` | any |  | false | Keep the plasma between passes: true (scope element) or {"scope": "element" \| "label", "label": name, "darkTimeS": s}; each later pass starts from the densities the previous one left, decayed (and diffused) with the light off over the lab time between them (or darkTimeS). Not with coupled populations, oscillator models, crystals or coating layers; runs on the CPU |
+| `diffusionM2PerS` | number | m^2/s | 0 | Ambipolar diffusion coefficient of the plasma between passes (with persist; from a source) |
+| `diffusionColumnRadiusM` | number | m |  | 1/e radius of the plasma column of a 1-D element (required there with diffusion) |
 | `skipNegligible` | boolean |  | true | Leave the plasma term out of an element when a conservative bound (rates at 4 x the entry peak intensity over 4 x the effective pulse duration, avalanche included) keeps its Drude phase below 1e-6 rad and its absorbed energy below 1e-9 of the pulse; the element note gives the density bound. 1-D elements only; never with a prepared plasma |
 | `frequencyResolved` | boolean |  | true | Apply the Drude index at every frequency of the pulse (1/(omega (omega + i nu))); false: at the carrier only |
 | `avalanche` | boolean |  | true for solids; false for gases, unless collisionTimeS is given, which switches it on | Avalanche (impact) ionisation |

@@ -1000,9 +1000,12 @@ namespace UltrafastEngine.Transverse
             if (Medium != null) Physics.PopulationResponse.ResetAll(Medium);   // the population states and their ledger start afresh at every pass
             bool fluxBooking = uppe && Medium != null && Medium.IsActive && LengthM > 0;
             var flux0 = fluxBooking ? SpatialEnvelopeProblem.UppeFlux(g, basis, idx, state) : (Flux: 0.0, Power: 0.0);
-            if (Medium != null && Physics.PopulationResponse.Persisting(Medium)) stats.AcceptedZ = new List<double> { 0.0 };
+            var plasma = Engine.Executor.PersistingPlasma(Medium);
+            if (Medium != null && (Physics.PopulationResponse.Persisting(Medium) || plasma != null)) stats.AcceptedZ = new List<double> { 0.0 };
+            plasma?.Persistence.BeginPass(plasma, basis, g.Time, ctx.ArrivalS, g.ReportOmega);
             var outS = LengthM > 0 ? Steppers.Propagate(prob, state, ctx.Run.Run.Stepper, stats, ctx.Progress) : state;
             if (Medium != null) foreach (var pop in Physics.PopulationResponse.In(Medium)) pop.Freeze(stats.AcceptedZ);
+            plasma?.Persistence.Freeze(stats.AcceptedZ);
             var flux1 = fluxBooking ? SpatialEnvelopeProblem.UppeFlux(g, basis, idx, outS) : (Flux: 0.0, Power: 0.0);
             Complex[] outK = outS, outKy = null;
             if (vector) { outK = new Complex[block]; outKy = new Complex[block]; Array.Copy(outS, 0, outK, 0, block); Array.Copy(outS, block, outKy, 0, block); }

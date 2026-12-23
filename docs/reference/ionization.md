@@ -32,6 +32,7 @@ the run:
 | `electronTemperature` | hot-electron temperature ([electron temperature](#hot-electron-temperature)) |
 | `electronDensityM3` | a plasma present before the pulse (a prepared plasma or a discharge); it decays with the recombination time |
 | `frequencyResolved` | apply the Drude index at every frequency of the pulse (default `true`) or at the carrier only |
+| `persist`, `diffusionM2PerS`, `diffusionColumnRadiusM` | keep the plasma between passes, and let it diffuse ([plasma between passes](#plasma-between-passes-decay-and-diffusion)) |
 | `skipNegligible` | leave out an element's plasma term when a bound shows it negligible (default `true`, 1-D elements) |
 | `integrator` | time integration of the density equation: `euler` (default), `rk4` or `exponential` (see **Integrator** below) |
 
@@ -370,6 +371,53 @@ needs `frequencyResolved` false, because a rate that changes in time acts at the
 
 Both extensions run on the CPU in bulk elements. A hot-electron temperature integrates with `rk4` (chosen for you);
 holes take `euler` or `rk4`.
+
+### Plasma between passes: decay and diffusion
+
+By default every pass starts from the prepared densities (`electronDensityM3` and the others). With `persist` the plasma
+keeps what a pass leaves to the next one, for a pulse train, double pulses written as separate elements, a multipass cell
+or a ring-down loop. Inside a time window diffusion is negligible (√(D t) is about 0.1 µm for D = 10⁻² m²/s and 1 ps), so
+it acts only between passes.
+
+```jsonc
+"ionization": { "recombinationBetaM3PerS": 2.2e-13, "attachmentRatePerS": 2.5e7,
+                "persist": { "darkTimeS": 1e-3 }, "diffusionM2PerS": 1e-5, "diffusionColumnRadiusM": 5e-5 }
+```
+
+The diffusion coefficient in this example is a placeholder: take yours from a source.
+
+| key | meaning |
+|---|---|
+| `persist` | `false` (default), `true` (the same as `{"scope": "element"}`) or an object |
+| `persist.scope` | `"element"`: the passes through the same element (round trips of a loop). `"label"`: every element with the same `persist.label`, for plates of one medium written as separate elements |
+| `persist.darkTimeS` | a fixed dark gap between passes (s). Left out: the lab time between the end of the previous window and the start of this one. For a pulse train at a repetition rate f use 1/f minus the window |
+| `diffusionM2PerS` | ambipolar diffusion coefficient D (m²/s) of the whole plasma; default 0. No value is built in |
+| `diffusionColumnRadiusM` | 1-D elements only, required there with D > 0: the 1/e radius w of the plasma column at the first pass (m), n(r) = n₀ exp(−r²/w²) |
+
+The state at the end of the window is stored at each transverse point against the depth z / L: the electrons, negative
+ions, holes, the electron energy and the density ionised by each channel. Over the gap, with the light off:
+
+* **Decay.** Recombination (built in or your `recombination` rules, with I = 0), attachment, ion-ion recombination and
+  trapping act; ionisation and avalanche do not. The equations are those above. The electron temperature relaxes exactly,
+  T_e − T_L ∝ e^(−t/τ_eph). The integrator is RK4 with rate × step at most 0.02.
+* **Recombined ions are neutrals again.** The density ionised by each channel is scaled by the share of the positive
+  charge that survives, so a plasma that has fully recombined can be ionised again. With several charge stages this is an
+  approximation: all stages are scaled alike.
+* **Diffusion.** Every density, the energy included, diffuses with the one D. With `transverse` this is the exact heat
+  kernel exp(−D k² t) on the element's own grid (radial or cartesian). In 1-D the on-axis density falls by
+  w² / (w² + 4Dt) and w² grows by 4Dt; the column stays Gaussian by assumption, which recombination does not strictly keep.
+* **Both together** are split (half a decay step, a diffusion step, half a decay step), and the number of steps is doubled
+  until no density changes by more than 10⁻⁶ of the largest one.
+
+Keep the diffusion length √(4Dt) well inside the transverse grid: density that reaches the edge is lost (radial) or wraps
+round (cartesian), and the run warns when √(4Dt) exceeds a quarter of the grid. Diffusion of the neutral gas, gas flow and
+heating of the gas are not modelled.
+
+The record gives `initialElectronDensityM3`, the largest density at the start of the pass. The energy ledger of a pass
+covers its window only. A plasma that persists is never skipped as negligible, runs on the CPU and acts in bulk elements
+only. It is refused with a population coupled to the plasma, user rules that read signals, crystals, coating layers,
+oscillator and resonator models, and `label` groups whose elements differ in `lengthM`, gas species or transverse grid.
+Study points do not share it, and a study runs every point in full. The depth is counted from each element's entrance.
 
 ### User ionisation rate
 
@@ -845,6 +893,10 @@ focused; for paraxial beams it agrees with the envelope model.
   two-species Drude filter, envelope, carrier-resolved and radial (1e-8); trapping of electrons alone (1e-8).
 * `HotElectronTests`: constant heating and an avalanche taking half of it, against closed forms (1e-8); electron energy
   plus lattice heat equals the field's loss (1e-9); a collision-rate rule equals a changed collision time.
+* `PlasmaPersistTests`: a Gaussian column after the gap against the heat kernel, radial and cartesian (1e-6 of the
+  peak), and the 1-D column factor (1e-14); Bernoulli recombination, attachment, ion-ion recombination and electron
+  cooling over the gap (1e-8); decay with diffusion against a method-of-lines integration (3e-6); two plates sharing a
+  plasma, with a fixed and a lab-time gap (1e-5); no persist is unchanged bit for bit; refusals.
 * `PlasmaAttachmentTests`: attachment alone decays as e^(−ηt) with ρ + ρ₋ constant (1e-8, 1e-12); ion-ion recombination is
   the Bernoulli decay (1e-8); constant generation with attachment against its closed form (1e-8); off is bit-identical;
   a hand-written `beta * rho * rho_pos` rule equals the built-in term (1e-12).
@@ -902,6 +954,7 @@ focused; for paraxial beams it agrees with the envelope model.
   over a wider part of the cycle (non-adiabatic ionisation): there f is a lower bound of the drift energy and the old
   uniform value (f = 1) an upper bound. `subCycle: "yudinIvanov"` widens the births; only the phase shape of that rate is
   used, with the PPT rate as its cycle average.
+* The plasma starts from its prepared densities at every pass unless it [persists](#plasma-between-passes-decay-and-diffusion).
 * MO-ADK is a tunnel rate only. Stages, MO-ADK and the Yudin-Ivanov shape run on the CPU, and act in bulk elements only
   (crystals refuse `stages` and `subCycle`). The electrons' excess energy at birth in
   the multiphoton regime is not included.

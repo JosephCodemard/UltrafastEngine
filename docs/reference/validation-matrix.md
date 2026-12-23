@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1876 tests** in 212 classes. **1508** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **46** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1884 tests** in 213 classes. **1515** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **46** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -164,6 +164,7 @@ Every C# test of the engine: **1876 tests** in 212 classes. **1508** of them che
 | [Photo-ionisation and plasma](#plasmaenergybookingtests) | `PlasmaEnergyBookingTests` | 2 | 2 |
 | [Photo-ionisation and plasma](#plasmaindexoverridetests) | `PlasmaIndexOverrideTests` | 9 | 9 |
 | [Plasma integrators](#plasmaintegratortests) | `PlasmaIntegratorTests` | 4 | 4 |
+| [Photo-ionisation and plasma](#plasmapersisttests) | `PlasmaPersistTests` | 8 | 7 |
 | [Photo-ionisation and plasma](#plasmathztests) | `PlasmaThzTests` | 4 | 4 |
 | [Plugin authoring guide](#pluginauthoringtests) | `PluginAuthoringTests` | 6 | 2 |
 | [Plugin scaffold and guides](#pluginscaffoldtests) | `PluginScaffoldTests` | 7 | 2 |
@@ -2762,6 +2763,21 @@ Plasma integrators.
 | `Exponential_InverseBremsstrahlung_HasNoHalfStepLagOnTheDefaultGrid` | inverse bremsstrahlung sigma int rho I dt per electron (Couairon & Mysyrowicz, Phys. Rep. 441, 47 (2007), eq. 15), integrated on a 0.01 fs Euler step | exponential 2 % on the default 2.5 fs grid; forward Euler 8 % low |
 | `Exponential_Parse_NamesTheIntegrator` | the exponential step is in the device plasma kernels (the euler step too); rk4 stays on the CPU | exact |
 | `Exponential_Recombination_FollowsTheClosedFormsAtACoarseStep` | first-order recombination rho0 exp(-t / tau); two-body rho0 / (1 + beta rho0 t) | 1e-6 at steps of tau (first order) and t1 / 4 (two-body) |
+
+## PlasmaPersistTests
+
+Photo-ionisation and plasma.
+
+| test | reference | tolerance |
+|---|---|---|
+| `DecayWithDiffusion_MatchesMethodOfLines` | identity: decay and diffusion together (split, the steps doubled until converged) equal a method-of-lines RK4 integration of d rho/dt = D d2rho/dx2 - beta rho^2 with a spectral second derivative | 3e-6 of rho0 (splitting tolerance 1e-6) |
+| `Default_ResetsEveryPass` | regression: without persist every pass starts from the prepared density and persist false is the same run bit for bit | bit identical |
+| `Diffusion_LowersTheCarriedDensity_RadialAndColumn` | the carry-over on a radial grid and on a 1-D column: diffusion lowers the density the next pass finds | ordering |
+| `Errors_AndTheDevice` | -- | -- |
+| `PureDecay_OverTheGap` | dark decay: recombination rho0/(1 + beta rho0 t) (positive ions = electrons), the depletion follows the surviving ions; attachment rho0 e^-eta t with rho + rho_neg constant; ion-ion rho_neg0/(1 + beta rho_neg0 t); electron temperature T_L + (T0 - T_L) e^-t/tau | 1e-8 |
+| `PureDiffusion_GaussianSpreads` | heat equation: a Gaussian column rho0 exp(-r^2/w^2) becomes rho0 w^2/(w^2 + 4 D t) exp(-r^2/(w^2 + 4 D t)); radial (Hankel) and cartesian (FFT) grids | 1e-6 of rho0 |
+| `PureDiffusion_OneDimensionalColumn` | Gaussian column in 1-D: the on-axis density falls by w^2/(w^2 + 4 D t) and w^2 grows by 4 D t | 1e-14 |
+| `SecondPass_StartsFromWhatTheFirstLeft` | two plates sharing one plasma: the second starts from the first's final density recombined over the gap, rho/(1 + beta rho t); with no darkTimeS the gap is the lab time between the windows | 1e-5 (recombination inside the window changes the carried density by less than that) |
 
 ## PlasmaThzTests
 

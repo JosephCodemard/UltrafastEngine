@@ -148,6 +148,28 @@ namespace UltrafastEngine.Physics
         public PlasmaExtras Extras { get; set; }
         /// <summary>The depletion states at the end of the window (they only grow: their peaks).</summary>
         public double[] FinalIonised { get; private set; }
+        /// <summary>The state the previous pass left after the dark gap (ionization.persist; the layout of <see cref="PlasmaPersistence"/>), or null:
+        /// the window then starts from the prepared densities.</summary>
+        public double[] Carried { get; set; }
+        /// <summary>The state at the end of the window, in the layout of <see cref="Carried"/> (null unless the plasma persists).</summary>
+        public double[] EndState { get; private set; }
+
+        private double InitialElectrons => Carried != null ? Carried[PlasmaPersistence.Electrons] : _p.InitialDensityM3;
+        private double InitialNegative => _neg < 0 ? 0 : Carried != null ? Carried[PlasmaPersistence.Negative] : _p.InitialNegativeIonDensityM3;
+
+        private void Depleted(double[] ionised, int off)
+        {
+            if (Carried != null) for (int k = 0; k < _k; k++) ionised[off + k] = Carried[PlasmaPersistence.Depletion + k];
+        }
+
+        private void Keep(double rho, double negative, double hole, double energy, double[] ionised, int off)
+        {
+            if (_p.Persistence == null) return;
+            EndState = new double[PlasmaPersistence.Depletion + _k];
+            EndState[PlasmaPersistence.Electrons] = rho; EndState[PlasmaPersistence.Negative] = negative;
+            EndState[PlasmaPersistence.Holes] = hole; EndState[PlasmaPersistence.Energy] = energy;
+            Array.Copy(ionised, off, EndState, PlasmaPersistence.Depletion, _k);
+        }
 
         public PlasmaRates(PlasmaResponse p, ResponseContext ctx)
         {
@@ -229,7 +251,7 @@ namespace UltrafastEngine.Physics
             return _quasiStatic[k] ? _p.Channels[k].Rate.StaticRate(Field(iInst)) : _p.Channels[k].Rate.Rate(I);
         }
         private double Recombination(double r, double pos) => (double.IsInfinity(_p.RecombinationTimeS) ? 0 : r / _p.RecombinationTimeS) + _p.RecombinationBetaM3PerS * r * pos;
-        private double InitialHoles => double.IsNaN(_p.InitialHoleDensityM3) ? _p.InitialDensityM3 : _p.InitialHoleDensityM3;
+        private double InitialHoles => Carried != null ? Carried[PlasmaPersistence.Holes] : double.IsNaN(_p.InitialHoleDensityM3) ? _p.InitialDensityM3 : _p.InitialHoleDensityM3;
         private double Loss(double r, double tau) => double.IsInfinity(tau) ? 0 : r / tau;
 
         private double Temperature(double r, double u)
@@ -289,8 +311,9 @@ namespace UltrafastEngine.Physics
             if (_pops != null) throw new InvalidOperationException("a plasma with coupled populations integrates with rk4 (the compiler sets it)");
             var ctx = _ctx; int n = ctx.N, K = _k;
             var ionised = new double[K]; var before = new double[K];
-            double r = _p.InitialDensityM3, dt = n > 1 ? ctx.T[1] - ctx.T[0] : 0, peak = r;
-            double rn = _neg >= 0 ? _p.InitialNegativeIonDensityM3 : 0, peakNeg = rn;
+            Depleted(ionised, 0);
+            double r = InitialElectrons, dt = n > 1 ? ctx.T[1] - ctx.T[0] : 0, peak = r;
+            double rn = InitialNegative, peakNeg = rn;
             if (_u >= 0) throw new InvalidOperationException("ionization.electronTemperature integrates with \"rk4\"");
             double rh = _hole >= 0 ? InitialHoles : 0, peakHole = rh;
             for (int i = 0; i < n; i++)
@@ -341,6 +364,7 @@ namespace UltrafastEngine.Physics
                 if (r > peak) peak = r;
             }
             Finish();
+            Keep(r, rn, rh, 0, ionised, 0);
             FinalIonised = ionised; PeakNegativeIonM3 = peakNeg; PeakHoleM3 = peakHole;
             return peak;
         }
@@ -357,7 +381,8 @@ namespace UltrafastEngine.Physics
             if (_pops != null || _hooks != null) throw new InvalidOperationException("the exponential integrator takes the built-in avalanche and recombination only; use ionization.integrator \"rk4\" with user rates or coupled populations");
             var ctx = _ctx; int n = ctx.N, K = _k;
             var ionised = new double[K];
-            double r = _p.InitialDensityM3, peak = r, tauLoss = double.IsInfinity(_p.RecombinationTimeS) ? 0 : 1 / _p.RecombinationTimeS, beta = _p.RecombinationBetaM3PerS;
+            Depleted(ionised, 0);
+            double r = InitialElectrons, peak = r, tauLoss = double.IsInfinity(_p.RecombinationTimeS) ? 0 : 1 / _p.RecombinationTimeS, beta = _p.RecombinationBetaM3PerS;
             for (int i = 0; i < n; i++)
             {
                 double I = ctx.Intensity[i], loss = 0;
@@ -393,6 +418,7 @@ namespace UltrafastEngine.Physics
                     if (r > peak) peak = r;
                 }
             }
+            Keep(r, 0, 0, 0, ionised, 0);
             FinalIonised = ionised;
             return peak;
         }
@@ -404,11 +430,12 @@ namespace UltrafastEngine.Physics
             var ctx = _ctx; int n = ctx.N, K = _k;
             var y = new double[StateCount];
             var w = new RateScratch(StateCount);
-            y[0] = _p.InitialDensityM3;
-            if (_neg >= 0) y[_neg] = _p.InitialNegativeIonDensityM3;
+            y[0] = InitialElectrons;
+            Depleted(y, 1);
+            if (_neg >= 0) y[_neg] = InitialNegative;
             double peakNeg = _neg >= 0 ? y[_neg] : 0;
             if (_hole >= 0) y[_hole] = InitialHoles;
-            if (_u >= 0) y[_u] = 1.5 * KB * _p.ElectronTemperature.LatticeTemperatureK * y[0];
+            if (_u >= 0) y[_u] = Carried != null ? Carried[PlasmaPersistence.Energy] : 1.5 * KB * _p.ElectronTemperature.LatticeTemperatureK * y[0];
             double peakHole = _hole >= 0 ? y[_hole] : 0, peakTe = _u >= 0 ? _p.ElectronTemperature.LatticeTemperatureK : 0;
             double[] gIon = null, gAval = null;
             if (_pops != null)
@@ -455,6 +482,7 @@ namespace UltrafastEngine.Physics
             PeakNegativeIonM3 = peakNeg; PeakHoleM3 = peakHole;
             if (_u >= 0 && Extras != null) { Extras.PeakTe = peakTe; Extras.EnergyEndJPerM3 = y[_u]; Extras.HeatJPerM3 = y[_u + 1]; }
             Finish();
+            Keep(y[0], _neg >= 0 ? y[_neg] : 0, _hole >= 0 ? y[_hole] : 0, _u >= 0 ? y[_u] : 0, y, 1);
             FinalIonised = new double[K];
             Array.Copy(y, 1, FinalIonised, 0, K);
             if (_pops != null) Populations = _pops.Select(r => r.Finish(rho, gIon, gAval)).ToArray();
