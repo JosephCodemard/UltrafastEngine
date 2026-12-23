@@ -2,6 +2,10 @@
 
 ## 1.0.0 (2026-12-04)
 
+**Carrier-resolved propagation on a device**
+- New: the GPU back-ends run carrier-resolved (`fieldMode: "carrier"`) elements: Kerr, n4, n6, saturation, Raman, self-steepening, `effectiveArea`, `n2Spectrum`, rotational Raman, `timeResponse` expressions, `chi2` and a THz split; these elements ran on the CPU. `precision: "single"` / `mixed` except with rotational Raman, expressions or a THz split. 4 to 5 times faster than the CPU on an Apple M3 at 32768 field points. Ionisation and the vector form stay on the CPU with a note. Checked on PoCL and an Apple GPU; not verified on CUDA hardware.
+- Tests: `GpuTests`, `PropagationTests.FieldProblem_DeviceSpec_ReproducesTheCpuRate`.
+
 **CPU maths libraries**
 - New: `compute.cpuMath` (`auto`, `managed`, `accelerate`; `ULTRAFAST_CPU_MATH`; Python `compute(cpu_math=...)` and `set_default_backend(cpu_math=...)`). `auto` is Apple's Accelerate on macOS: its FFT, BLAS `dgemm` for the radial (Hankel) transform and the vDSP 2-D FFT for cartesian grids. `ultrafast devices` and `summary.json` name the library ([speed](docs/reference/speed.md#what-runs-where)).
 - Changed: on macOS a 1-D transform of 65536 points or more uses the multi-threaded managed FFT (`auto` was up to 1.5 times slower than `managed` there); batched read-outs transform their rows in parallel; the cartesian 2-D transform gathers eight samples at a time. Results agree with the earlier ones to rounding.

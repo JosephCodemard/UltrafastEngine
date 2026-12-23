@@ -2,6 +2,8 @@ using System;
 using System.Linq;
 using System.Numerics;
 using UltrafastEngine.Models;
+using UltrafastEngine.Numerics;
+using UltrafastEngine.Physics;
 using UltrafastEngine.Results;
 using UltrafastEngine.Serialization;
 using UltrafastEngine.Systems;
@@ -28,6 +30,58 @@ namespace UltrafastEngine.Tests
 
         private static JsonObject Physics(bool ss = false, bool raman = true, string field = "envelope") =>
             O("physics", O("selfSteepening", ss, "raman", raman, "fieldMode", field));
+
+        /// <summary>The device stepper's arithmetic (FieldDeviceSpec) done on the host: every convention of the field operator is pinned
+        /// without a GPU.</summary>
+        [Test(Reference = "identity: FieldProblem.DeviceSpec evaluated as the device kernels do it (analytic signal from AnalyticWeight, uf_fld_kerr's sum, RateFactor) equals FieldProblem.Nonlinear", Tolerance = "1e-13 of the peak rate")]
+        public void FieldProblem_DeviceSpec_ReproducesTheCpuRate()
+        {
+            int n = 1024; double dt = 1e-15, dw = 2 * Math.PI / (n * dt), w0 = Math.Round(W(800e-9) / dw) * dw;
+            var env = FrequencyGrid.Create(n, dt, w0);
+            var map = new FieldGridMapping(env);
+            var pos = map.PositiveAxis(); var ph = new double[pos.N]; var amp = Enumerable.Repeat(1.0, pos.N).ToArray();
+            var beam = new ConstantBeam { Wx = 1, Wy = 1, Area = 1e-8 };
+            var silica = UltrafastEngine.Materials.MaterialLibrary.BuiltIn("FusedSilica");
+            var spectrum = new Complex[n];
+            var t = new Complex[n];
+            for (int i = 0; i < n; i++) t[i] = 3e4 * Math.Exp(-env.Time[i] * env.Time[i] / (2 * 1e-28));
+            var f = SpectralTransform.TimeToFreq(t);
+            var state = map.ToField(f);
+            foreach (var kind in new[] { "kerr + Raman", "n4, n6, saturating, area weights, low frequencies", "chi(2) with a period" })
+            {
+                var m = new NonlinearMedium { N2 = 2.6e-20, RamanFraction = silica.RamanFraction, Raman = silica.Raman, EnableRaman = true, EnableSelfSteepening = true };
+                if (kind.StartsWith("n4")) { m.N4 = -2e-37; m.N6 = 6e-54; m.KerrSaturationIntensityWPerM2 = 1e18; m.AreaRatio = w => Math.Sqrt((w + w0) / (2 * w0)); }
+                if (kind.StartsWith("chi")) m.ExtraResponses.Add(new Chi2Response(2e-12, 4e-5, 0));
+                var p = new FieldProblem(map, m, beam, 1e-3, ph, amp, 0, 0, "t") { N0 = 1.45 };
+                int nf = map.Field.N;
+                if (kind.StartsWith("n4")) p.LowFrequencyScale = map.Field.OmegaAbsolute.Select(w => w > 0 && w < 0.2 * w0 ? 1.1 : 0.0).ToArray();
+                const double z = 3e-5;   // sin(2 pi z / period) < 0: the flipped domain
+                var cpu = new Complex[nf];
+                double peakCpu = p.Nonlinear(state, z, cpu);
+                var s = p.DeviceSpec();
+                Assert.True(s != null, kind + ": has a device form: " + p.DeviceUnsupportedReason);
+                double aeff = s.AreaAt(z), kchi = s.Chi2Coefficient?.Invoke(z, aeff) ?? 0, peak = 0;
+                var a = SpectralTransform.FreqToTime(state.Zip(s.AnalyticWeight, (x, w) => x * w).ToArray());
+                var ienv = a.Select(x => (x.Real * x.Real + x.Imaginary * x.Imaginary) / (2 * aeff)).ToArray();
+                var ram = s.RamanKernelFreq == null ? null : Convolution.CircularConvolveWithKernelFreq(ienv, s.RamanKernelFreq, s.DTime);
+                var r = new Complex[nf];
+                for (int i = 0; i < nf; i++)
+                {
+                    double e = a[i].Real, iinst = e * e / aeff;
+                    double sat = double.IsNaN(s.KerrSaturationIntensityWPerM2) ? 1 : 1 / (1 + ienv[i] / s.KerrSaturationIntensityWPerM2);
+                    double ho = iinst * iinst * (2.0 / 5.0 * s.N4 + 8.0 / 35.0 * s.N6 * iinst), hoEnv = 4.0 / 3.0 * ienv[i] * ienv[i] * (s.N4 + s.N6 * ienv[i]);
+                    double dn = s.N2 * ((1 - s.RamanFraction) * (2.0 / 3.0) * iinst * sat + (ram != null ? s.RamanFraction * ram[i] : 0)) + ho + kchi * e;
+                    r[i] = new Complex(0, dn * e);
+                    peak = Math.Max(peak, Math.Abs(dn - ho + hoEnv));
+                }
+                var rate = SpectralTransform.TimeToFreq(r);
+                double max = cpu.Max(x => x.Magnitude), dev = 0;
+                for (int j = 0; j < nf; j++) dev = Math.Max(dev, (rate[j] * s.RateFactor[j] - cpu[j]).Magnitude);
+                Assert.Greater(max, 0, kind + ": a nonlinear rate");
+                Assert.Less(dev / max, 1e-13, kind + ": the rate");
+                Assert.Close(peakCpu, peak * s.Omega0 / C * 0.75, 1e-13, 0, kind + ": the peak phase rate");
+            }
+        }
 
         [Test(Reference = "SPM: analytic phase γ P L, spectral broadening of a Gaussian (Agrawal)", Tolerance = "1e-06, 1 %")]
         public void Spm_GaussianBroadeningMatchesAnalyticAndBIntegral()

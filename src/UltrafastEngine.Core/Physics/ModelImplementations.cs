@@ -128,12 +128,17 @@ namespace UltrafastEngine.Physics
         public Chi2Response(double deff, double period, double n0) { Deff = deff; PeriodM = period; N0Override = n0; }
         public bool NeedsCarrierResolution => true;
         public string Description => "chi(2): d_eff = " + (Deff * 1e12).ToString("G4", System.Globalization.CultureInfo.InvariantCulture) + " pm/V" + (PeriodM > 0 ? ", QPM period " + (PeriodM * 1e6).ToString("G5", System.Globalization.CultureInfo.InvariantCulture) + " um" : "");
+        /// <summary>The index change per unit of the field e(t) at z (quasi-phase matching by the sign) for the area and carrier index.</summary>
+        internal double Coefficient(double z, double aeff, double carrierIndex)
+        {
+            double n0 = N0Override > 0 ? N0Override : (carrierIndex > 0 ? carrierIndex : 1.0);
+            double sign = PeriodM > 0 ? (Math.Sin(2 * Math.PI * z / PeriodM) >= 0 ? 1 : -1) : 1;
+            return sign * Deff / n0 / Math.Sqrt(n0 * PhysicalConstants.SpeedOfLightMPerS * 8.8541878128e-12 * aeff);
+        }
         public void Evaluate(ResponseContext c, double[] dnRe, double[] dnIm)
         {
             if (!c.CarrierResolved || c.Field == null) return;   // averages to zero on an envelope
-            double n0 = N0Override > 0 ? N0Override : (c.N0 > 0 ? c.N0 : 1.0);
-            double sign = PeriodM > 0 ? (Math.Sin(2 * Math.PI * c.Z / PeriodM) >= 0 ? 1 : -1) : 1;
-            double k = sign * Deff / n0 / Math.Sqrt(n0 * PhysicalConstants.SpeedOfLightMPerS * 8.8541878128e-12 * c.EffectiveAreaM2);
+            double k = Coefficient(c.Z, c.EffectiveAreaM2, c.N0);
             for (int i = 0; i < c.N; i++) dnRe[i] = k * c.Field[i];
         }
     }

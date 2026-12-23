@@ -216,7 +216,7 @@ The [roadmap](roadmap.md) says which are planned to close.
   the .NET 10 runtime. A NativeAOT build (no .NET at run time, no plugin folders) is a platform wheel of the release where one is published, and otherwise comes from source (`--python-engine native`). There is no NuGet package.
 * GPU back-ends (`gpu` plugin: CUDA, OpenCL, Metal) run 1-D and spatial envelope propagation, 1-D and spatial χ(2) crystals (with photo-ionisation),
   the rotational Raman of gases, `expression` / two-photon / extra-Kerr time responses, and the rate-equation jobs of gain and amplifier elements.
-  Response callbacks, position-dependent properties, carrier-resolved fields and the full-model pass of gain and amplifier elements run on the CPU.
+  Response callbacks, position-dependent properties, carrier-resolved ionisation and vector carrier-resolved fields, and the full-model pass of gain and amplifier elements run on the CPU.
   Two-photon absorption on a GPU is tested only against the CPU solver, not against an analytic solution.
   Under reduced precision (`mixed`, or `single` on a device without double precision), rotational Raman, cubic-Kerr anisotropy and plasma responses
   run in double. Apple GPUs (no double precision) run only with `compute.precision: "single"`, and only the 1-D and spatial envelope and χ(2)
@@ -257,6 +257,6 @@ What is open in version 1.0.0, each with what to do about it. The
 * **`selfSteepening: false` in the carrier-resolved model.** Every frequency is driven with the prefactor omega0/c, so harmonics come out a third of their
   physical size (the engine notes it on the element when 3 omega0 is in the band). Leave self-steepening on when harmonics matter ([Nonlinear](reference/nonlinear.md)).
 * **Spatial model at zero frequency.** The spatial (transverse) model keeps its drive off omega <= 0 as the 1-D model does, and raises the `zeroFrequency` flag when a spectrum reaches there (about one optical
-  cycle, strong broadening). The GPU spatial kernel applies the same mask (no device test covers it at this cycle count yet): check such a run against the CPU, or use `physics.fieldMode: "carrier"` ([Nonlinear](reference/nonlinear.md)).
+  cycle, strong broadening). The GPU spatial kernel applies the same mask (tested against the CPU with 5 fs pulses and a plasma): for such pulses also compare with `physics.fieldMode: "carrier"` ([Nonlinear](reference/nonlinear.md)).
 * **Carrier-resolved ionisation.** Electrons born at the field crests keep an excess of drift energy of about 110 / S² (S samples per cycle; 25 % at 21 samples). The run warns below 33 samples per cycle for argon-like cases; at lower field or higher ionisation potential the 10 % point lies at more samples and no warning is given. Raise `physics.fieldHarmonic` to 12 or more where the plasma's energy loss matters ([Ionisation](reference/ionization.md)).
 * **Two-trace multiFrog retrieval.** A reference SHG trace plus one XFROG trace can end in a wrong-direction minimum with the default start. Set `initialPhaseSpreadRad` (default 0.1) wide, run several `seed`s, or add the SHG-FROG of the test pulse ([Retrieval](reference/retrieval.md)).

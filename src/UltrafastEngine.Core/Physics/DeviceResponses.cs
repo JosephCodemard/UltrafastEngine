@@ -113,15 +113,16 @@ namespace UltrafastEngine.Physics
         /// <summary>The name of a response variable in the generated C source.</summary>
         public static string VariableName(string name) => "v_" + name;
 
-        /// <summary>The C source of the sum of <paramref name="responses"/> (same order as the CPU), or null with the reason.</summary>
-        public static DeviceResponseCode Build(IList<ITimeDomainResponse> responses, out string why)
+        /// <summary>The C source of the sum of <paramref name="responses"/> (same order as the CPU), or null with the reason.
+        /// <paramref name="carrierResolved"/>: the device field stepper, where responses that need the carrier run.</summary>
+        public static DeviceResponseCode Build(IList<ITimeDomainResponse> responses, out string why, bool carrierResolved = false)
         {
             why = null;
             string re = "0.0", im = "0.0";
             var used = new HashSet<string>();
             foreach (var r in responses)
             {
-                if (r.NeedsCarrierResolution) { why = "a carrier-resolved response (" + r.Description + ")"; return null; }
+                if (r.NeedsCarrierResolution && !carrierResolved) { why = "a carrier-resolved response (" + r.Description + ")"; return null; }
                 if (r is PopulationResponse pop) { why = pop.DeviceReason; return null; }
                 if (r is TimeVaryingIndexResponse)
                 {

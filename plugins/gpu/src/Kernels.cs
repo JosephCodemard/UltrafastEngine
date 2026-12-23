@@ -470,6 +470,45 @@ KERNEL void UF(uf_env_kerr)(G const cplx* T, G const cplx* C, int n, int scalar,
     if (LID == 0) part[po + GRP] = sm[0];
 }
 
+/* Carrier-resolved (real-field) rate product (FieldProblem.Nonlinear, scalar form). T: analytic signal a(t), C: the Raman
+   convolution of |a|^2 / (2 A) (multiply by dt), Q: the orientational index change (centred order, padded length m), U: the
+   extra responses, Uh: responses evaluated on the host. invA2 = 1 / (2 A_eff), invAi = 1 / A_eff; e = Re a,
+   dn = n2 ((1 - fR) (2/3) e^2/A sat + fR h_R * I) + the n4, n6 terms of the instantaneous intensity (x = e^2 / (A Iref)) + ...
+   + kchi e (chi(2)). R = i (dn_re + i dn_im) e; per-group max of the cycle-averaged |dn_re| -> part[po + GRP]. */
+KERNEL void UF(uf_fld_kerr)(G const cplx* T, G const cplx* C, int n, int kerr, int raman, real invA2, real invAi, real n2, real fR, real dt,
+                        real invSat, real c4, real c6, real e4, real e6, real invI, G const cplx* Q, int rot, G const cplx* U, int user,
+                        G const cplx* Uh, int host, real kchi, G cplx* R, G real* part, int po)
+{
+    LOC real sm[256];
+    real pm = RL(0.0);
+    int h = n >> 1;
+    for (int i = GID; i < n; i += GSZ) {
+        cplx a = T[i];
+        real e = a.x, ienv = cabs2(a) * invA2, iinst = e * e * invAi;
+        real dnre = RL(0.0), dnim = RL(0.0), hoi = RL(0.0), hoe = RL(0.0);
+        if (kerr) {
+            real sat = invSat != RL(0.0) ? RL(1.0) / (RL(1.0) + ienv * invSat) : RL(1.0);
+            dnre = n2 * ((RL(1.0) - fR) * (RL(2.0) / RL(3.0)) * iinst * sat + (raman ? fR * C[i].x * dt : RL(0.0)));
+            if (c4 != RL(0.0) || c6 != RL(0.0)) {
+                real x = iinst * invI, y = ienv * invI;
+                hoi = x * x * (c4 + c6 * x);
+                hoe = (RL(4.0) / RL(3.0)) * y * y * (e4 + e6 * y);
+                dnre += hoi;
+            }
+        }
+        if (rot) { int c = i + h; if (c >= n) c -= n; dnre += Q[c].x; }
+        if (user) { dnre += U[i].x; dnim += U[i].y; }
+        if (host) { dnre += Uh[i].x; dnim += Uh[i].y; }
+        dnre += kchi * e;
+        R[i] = C2(-dnim * e, dnre * e);
+        pm = fmax(pm, fabs(dnre - hoi + hoe));
+    }
+    sm[LID] = pm;
+    SYNC();
+    for (int s2 = LSZ / 2; s2 > 0; s2 >>= 1) { if (LID < s2) sm[LID] = fmax(sm[LID], sm[LID + s2]); SYNC(); }
+    if (LID == 0) part[po + GRP] = sm[0];
+}
+
 /* The second half of the Hermitian weighted Kerr term (EnvelopeProblem.WeightedHalf), one polarisation: R[i] = i k0 dn T2[i] / 2 with
    dn = n2 |T[i]|^2 invA from the unweighted field T and T2 = F^-1[g A]. */
 KERNEL void UF(uf_env_kerr_w)(G const cplx* T, G const cplx* T2, int n, real invA, real k0, real n2, G cplx* R)

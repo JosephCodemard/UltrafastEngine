@@ -1211,7 +1211,7 @@ namespace UltrafastEngine.Physics
         public double N0
         {
             get => _n0;
-            set { _n0 = value; if (_chi3 != null) { _chi3.N0 = value; _rest.N0 = value; } }
+            set { _n0 = value; _deviceSpec = null; if (_chi3 != null) { _chi3.N0 = value; _rest.N0 = value; } }
         }
         /// <summary>THz bins: for 0 &lt; omega &lt; the THz split, the factor n0 / n(omega) of the nonlinear rate, else 0 (no bin there) -- per field-grid
         /// bin, or null. The exact source is i omega P / (2 eps0 c n(omega)); the engine's responses are referred to n0 at the carrier. Below the
@@ -1219,9 +1219,10 @@ namespace UltrafastEngine.Physics
         public double[] LowFrequencyScale
         {
             get => _low;
-            set { _low = value; if (_chi3 != null) { _chi3.LowFrequencyScale = value; _rest.LowFrequencyScale = value; } }
+            set { _low = value; _deviceSpec = null; if (_chi3 != null) { _chi3.LowFrequencyScale = value; _rest.LowFrequencyScale = value; } }
         }
         private double[] _low;
+        private FieldDeviceSpec _deviceSpec;
         private double _n0 = double.NaN;
         // n2Spectrum with terms outside the chi(3) group: two problems whose rates add (as EnvelopeProblem); else q is part of _areaW
         private readonly FieldProblem _chi3, _rest;
@@ -1334,6 +1335,88 @@ namespace UltrafastEngine.Physics
 
         public double AreaAt(double z) => _beam.EffectiveArea(Math.Max(0, Math.Min(LengthM, z)));
 
+        /// <summary>Why <see cref="DeviceSpec"/> returns null (null when it does not).</summary>
+        public string DeviceUnsupportedReason
+        {
+            get
+            {
+                if (_vector) return "vector (x, y) carrier-resolved propagation (a cubic Kerr anisotropy, or a plasma with a y component), which the device field stepper does not have";
+                if (_chi3 != null) return EnvelopeProblem.KerrSpectrumDeviceReason;
+                if (_m.Rotational != null && (_m.Rotational as IPaddedKernelResponse)?.PaddedKernelSpectrum(_map.Field.N, _map.Field.DTime) == null) return "a rotational response without a padded kernel";
+                if (_m.ExtraResponses.Any(r => r is PlasmaResponse)) return "photo-ionisation and plasma in carrier-resolved mode, which the device field stepper does not have";
+                var others = _m.ExtraResponses.Where(r => !(r is Chi2Response)).ToList();
+                if (others.Count != 0 && DeviceResponses.Build(others, out var why, true) == null) return why;
+                return null;
+            }
+        }
+
+        /// <summary>The problem in the form a device evaluates it, or null (<see cref="DeviceUnsupportedReason"/>).</summary>
+        public FieldDeviceSpec DeviceSpec()
+        {
+            if (_deviceSpec != null) return _deviceSpec;
+            if (DeviceUnsupportedReason != null) return null;
+            var g = _map.Field;
+            int nf = g.N, h = nf / 2;
+            double c = PhysicalConstants.SpeedOfLightMPerS, w0 = _map.Envelope.ReportOmega;
+            var an = new double[nf]; var rf = new double[nf];
+            an[h] = 1;
+            for (int j = h + 1; j < nf; j++) an[j] = 2;
+            if (_areaW != null) for (int j = h; j < nf; j++) an[j] *= _areaW[j];
+            double wCut = _dealias ? (2.0 / 3.0) * g.OmegaAbsolute[nf - 1] : double.PositiveInfinity;
+            for (int j = h + 1; j < nf; j++)
+            {
+                double w = g.OmegaAbsolute[j];
+                if (w > wCut) continue;
+                double ws = _m.EnableSelfSteepening ? (double.IsNaN(_m.ShockTimeS) ? w : Math.Max(0.0, w0 * EnvelopeProblem.SteepeningFactor(w, w0, _m.ShockTimeS))) : Math.Sign(w) * w0;
+                if (_low != null && _low[j] > 0) ws = w;
+                double f = ws / c;
+                if (_areaW != null) f *= _areaW[j];
+                if (_low != null && _low[j] > 0) f *= _low[j];
+                rf[j] = f;
+            }
+            double fR = _m.EffectiveRamanFraction;
+            bool kerr = _m.HasKerrTerm;
+            var chi2 = _m.ExtraResponses.OfType<Chi2Response>().ToList();
+            var others = _m.ExtraResponses.Where(r => !(r is Chi2Response)).ToList();
+            var spec = new FieldDeviceSpec
+            {
+                N = nf, DTime = g.DTime, LengthM = LengthM, Omega0 = w0, N0 = N0, LinearRate = LinearRate, Time = g.Time,
+                TArrivalAtStart = _tArrival0, ElementCarrierGroupDelay = _tauElement, AreaAt = AreaAt, AnalyticWeight = an, RateFactor = rf,
+                Kerr = kerr, N2 = _m.N2, RamanFraction = fR, N4 = kerr ? _m.N4 : 0, N6 = kerr ? _m.N6 : 0,
+                KerrSaturationIntensityWPerM2 = kerr && _m.HasKerrSaturation ? _m.KerrSaturationIntensityWPerM2 : double.NaN,
+                RamanKernelFreq = kerr && fR > 0 ? _ramanKernelFreq : null,
+                RotationalKernelFreq = _m.Rotational == null ? null : ((IPaddedKernelResponse)_m.Rotational).PaddedKernelSpectrum(nf, g.DTime),
+                Responses = others.Count == 0 ? null : DeviceResponses.Build(others, out _, true),
+                LowFrequency = _low != null,
+                CheckInitialState = CheckInitialState, EntryPeakInstantIntensity = EntryPeakInstantIntensity
+            };
+            if (chi2.Count > 0) spec.Chi2Coefficient = (z, aeff) => { double k = 0; foreach (var r in chi2) k += r.Coefficient(z, aeff, N0); return k; };
+            return _deviceSpec = spec;
+        }
+
+        /// <summary>The n2-spectrum sign check of the first evaluation (the positive frequencies only).</summary>
+        private void CheckInitialState(Complex[] state)
+        {
+            if (_kerrQ == null || _kerrQChecked) return;
+            var g0 = _map.Field;
+            var en = EnvelopeProblem.BinEnergy(state, g0.N);
+            for (int j = 0; j <= g0.N / 2; j++) en[j] = 0;   // the propagated (positive) frequencies only
+            NonlinearMedium.CheckKerrSpectrumSupport(_kerrQ, g0.OmegaAbsolute, en); _kerrQChecked = true;
+        }
+
+        private double EntryPeakInstantIntensity(Complex[] state)
+        {
+            int nf = _map.Field.N, h = nf / 2;
+            var an = new Complex[nf];
+            an[h] = state[h];
+            for (int j = h + 1; j < nf; j++) an[j] = 2.0 * state[j];
+            if (_areaW != null) for (int j = h; j < nf; j++) an[j] *= _areaW[j];
+            var a = SpectralTransform.FreqToTime(an);
+            double m = 0;
+            for (int i = 0; i < nf; i++) m = Math.Max(m, a[i].Real * a[i].Real);
+            return m / AreaAt(0);
+        }
+
         public double Nonlinear(Complex[] state, double z, Complex[] rate)
         {
             if (_chi3 != null)
@@ -1344,13 +1427,7 @@ namespace UltrafastEngine.Physics
                 for (int i = 0; i < rate.Length; i++) rate[i] += other[i];
                 return b;
             }
-            if (_kerrQ != null && !_kerrQChecked)
-            {
-                var g0 = _map.Field;
-                var en = EnvelopeProblem.BinEnergy(state, g0.N);
-                for (int j = 0; j <= g0.N / 2; j++) en[j] = 0;   // the propagated (positive) frequencies only
-                NonlinearMedium.CheckKerrSpectrumSupport(_kerrQ, g0.OmegaAbsolute, en); _kerrQChecked = true;
-            }
+            CheckInitialState(state);
             if (_vector) return NonlinearVector(state, z, rate);
             var g = _map.Field;
             int nf = g.N;

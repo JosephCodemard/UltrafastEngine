@@ -9,6 +9,7 @@
 // Classes: UserResponseKernel
 //   Name(code) -> kernel name        Source(code) -> program body (compiled with Kernels.Header)
 //   Prepare(stream, code) -> name    compiles on first use
+//   FieldName / FieldSource / PrepareField   the variant for carrier-resolved propagation (FieldStepper)
 using UltrafastEngine.Physics;
 
 namespace UltrafastEngine.Plugins.Gpu
@@ -46,6 +47,37 @@ KERNEL void " + Name(code) + @"(G const cplx* T, int n, int M, int block, int sc
     }
 }
 ";
+
+        public static string FieldName(DeviceResponseCode code) => "uf_urf_" + code.Key;
+
+        /// <summary>The carrier-resolved variant (FieldProblem): T is the analytic signal a(t) (one row of n samples), A = 2 aeff gives
+        /// the envelope intensity, I_inst = Re(a)^2 / aeff and E = Re a.</summary>
+        public static string FieldSource(DeviceResponseCode code) => @"
+KERNEL void " + FieldName(code) + @"(G const cplx* T, int n, double aeff, G const double* tn,
+    double v_t_arrival, double v_z, double v_L, double v_omega0, double v_lambda0, G const double* F, int useF, G cplx* U)
+{
+    for (int i = GID; i < n; i += GSZ) {
+        double v_t = tn[i];
+        double v_t_lab = v_t + v_t_arrival;
+        cplx ax = T[i];
+        double v_Ix = cabs2(ax) / (2.0 * aeff), v_Iy = 0.0;
+        double v_I = v_Ix, v_I_inst = ax.x * ax.x / aeff, v_E = ax.x;
+        double v_Aeff = aeff;
+        double v_x = 0.0, v_y = 0.0, v_r = 0.0, v_theta = 0.0, v_spatial = 0.0;
+        double v_F = useF ? F[i] : 0.0;
+        (void)v_t_lab; (void)v_Iy; (void)v_I; (void)v_I_inst; (void)v_E; (void)v_Aeff; (void)v_x; (void)v_y; (void)v_r; (void)v_theta; (void)v_F;
+        (void)v_z; (void)v_L; (void)v_omega0; (void)v_lambda0; (void)v_spatial;
+        U[i] = C2(" + code.Re + @", " + code.Im + @");
+    }
+}
+";
+
+        public static string PrepareField(GpuStream s, DeviceResponseCode code)
+        {
+            string name = FieldName(code);
+            s.Context.EnsureProgram(name, FieldSource(code));
+            return name;
+        }
 
         /// <summary>Compile the program for <paramref name="code"/> on the stream's device (once) and return the kernel name.</summary>
         public static string Prepare(GpuStream s, DeviceResponseCode code)

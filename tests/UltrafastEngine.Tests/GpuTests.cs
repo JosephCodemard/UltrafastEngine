@@ -24,7 +24,7 @@ namespace UltrafastEngine.Tests
     /// NVIDIA machines.
     /// </summary>
     [TestArea("GPU back-ends (CUDA / OpenCL) against the CPU")]
-    public class GpuTests
+    public partial class GpuTests
     {
         private static GpuBackend Device()
         {
