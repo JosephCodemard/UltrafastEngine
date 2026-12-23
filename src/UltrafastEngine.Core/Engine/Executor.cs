@@ -863,9 +863,7 @@ namespace UltrafastEngine.Engine
             }
             foreach (var x in rest.Where(x => x.Nonlinear != null && !x.Nonlinear.Medium.ReplaceKerr))
             {
-                double inv = 0; int ns = 50;
-                for (int k = 0; k < ns; k++) inv += x.Nonlinear.LengthM / ns / x.Nonlinear.Beam.EffectiveArea(x.Nonlinear.LengthM * (k + 0.5) / ns);
-                bEst += k0 * x.Nonlinear.Medium.N2 * pk * inv;
+                bEst += k0 * Compiler.KerrPathEstimate(x.Nonlinear, pk, 50);
             }
             double margin = double.IsNaN(run.Grid.SpectralMargin) ? (anyNl ? Math.Max(2.0, 1.0 + bEst) : 1.3) : run.Grid.SpectralMargin;
             double window = g.N * g.DTime;

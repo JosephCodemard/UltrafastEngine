@@ -38,8 +38,7 @@ interfaces, and never required by the core. Dates are not promised; order is.
 
 The items below are part of 1.0.0 and are not in the engine yet.
 
-* **Nonlinear optics:** bulk saturable and reverse-saturable absorbers, resolved along z; built-in higher-order Kerr kinds (n4, n6 and
-  saturating); an n2 that varies across the spectrum; χ(3) four-wave mixing between crystal fields; multi-stage and molecular ionisation
+* **Nonlinear optics:** bulk saturable and reverse-saturable absorbers, resolved along z; an n2 that varies across the spectrum; χ(3) four-wave mixing between crystal fields; multi-stage and molecular ionisation
   (MO-ADK, Yudin-Ivanov), including ions that ionise again; plasma attachment and diffusion; electron and hole densities as separate
   states, and a hot-electron temperature, with their own Drude terms.
 * **THz generation:** tilted pulse front, two-colour plasma THz and THz material dispersion.

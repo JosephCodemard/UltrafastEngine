@@ -25,7 +25,7 @@ namespace UltrafastEngine.Engine
         private const double Cl = PhysicalConstants.SpeedOfLightMPerS;
 
         /// <summary>Keys a plate passes on to its internal bulk element.</summary>
-        private static readonly string[] BulkPassKeys = { "beam", "transverse", "nonlinear", "n2", "timeResponse", "replaceKerr", "raman", "fR", "selfSteepening",
+        private static readonly string[] BulkPassKeys = { "beam", "transverse", "nonlinear", "n2", "timeResponse", "replaceKerr", "raman", "fR", "selfSteepening", "n4M4PerW2", "n6M6PerW3", "kerrSaturationIntensityWPerM2",
             "indexProfile", "absorptionProfile", "n2Scale", "wavelengthsM", "dispersionSource", "kerrAnisotropy", "kerrCutAxis", "kerrAzimuthDeg",
             "ionization", "kerrLens", "kerrLensModel" };   // ionization and kerrLens were silently dropped before 2026-11-17
 

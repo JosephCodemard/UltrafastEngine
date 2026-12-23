@@ -1452,7 +1452,7 @@ Keys every element accepts.
 | `wavelengthsM` | number or array | m |  | Wavelengths of this element's per-wavelength arrays (default: the file's sampling) |
 | `indexProfile` | model (field) |  |  | Position-dependent index change dn(x, y, z) (docs/reference/spatial-properties.md) |
 | `absorptionProfile` | model (field) |  |  | Position-dependent absorption alpha(x, y, z) [1/m] |
-| `n2Scale` | model (field) |  |  | Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled |
+| `n2Scale` | model (field) |  |  | Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled |
 | `params` | any |  |  | Free parameters (expressions, user elements) |
 
 ### `gainCommon`
@@ -1495,6 +1495,9 @@ Keys of elements that propagate nonlinearly in a material.
 | `beam` | model (beam) |  |  | Beam model along the element (z from the element start); needed for nonlinear propagation |
 | `nonlinear` | boolean |  | true (gap: false) | false forces linear propagation |
 | `n2` | number | m^2/W |  | Nonlinear index (overrides the material's) |
+| `n4M4PerW2` | number | m^4/W^2 | the material's (0) | Fifth-order index coefficient, index change n4 I^2 (overrides the material's; docs/reference/nonlinear.md#higher-order-and-saturating-kerr) |
+| `n6M6PerW3` | number | m^6/W^3 | the material's (0) | Seventh-order index coefficient, index change n6 I^3 (overrides the material's) |
+| `kerrSaturationIntensityWPerM2` | number | W/m^2 | the material's (none) | Saturation intensity of the instantaneous Kerr term, n2 I / (1 + I/Isat) (overrides the material's); not together with n4 or n6 |
 | `kerrAnisotropy` | number |  | the material's (BaF2 -1.2, others 0) | Cubic anisotropy sigma = (chi1111 - 3 chi1122) / chi1111 of the electronic Kerr response (overrides the material's); n2 is then the value for light along [100] |
 | `kerrCutAxis` | number or array |  | [0, 0, 1] | Propagation direction in crystal coordinates [h, k, l] of a cubic crystal with kerrAnisotropy != 0 ([001] cut, [011] holographic cut, ...) |
 | `kerrAzimuthDeg` | number | deg | 0 | Angle of the lab x axis from the in-plane reference axis (the projection of [100], or of [010] for a [100] cut) about the propagation direction |
@@ -2505,6 +2508,9 @@ A material (docs/reference/materials.md).
 | `index` | model (index) |  |  | Refractive index model |
 | `indexReference` | `"air"` \| `"vacuum"` |  | vacuum | The index is relative to air or vacuum |
 | `n2` | number | m^2/W |  | Nonlinear index |
+| `n4M4PerW2` | number | m^4/W^2 | 0 | Fifth-order index coefficient: the index change also holds n4 I^2 (docs/reference/nonlinear.md#higher-order-and-saturating-kerr) |
+| `n6M6PerW3` | number | m^6/W^3 | 0 | Seventh-order index coefficient: the index change also holds n6 I^3 |
+| `kerrSaturationIntensityWPerM2` | number | W/m^2 | none | Saturation intensity of the instantaneous Kerr term, n2 I / (1 + I/Isat); not together with n4 or n6 |
 | `kerrAnisotropy` | number |  | 0 | Cubic anisotropy sigma = (chi1111 - 3 chi1122) / chi1111 of the electronic Kerr response (docs/reference/nonlinear.md#cubic-anisotropy-xpw) |
 | `raman` | model (delayedResponse) |  |  | Raman response |
 | `ramanFraction` | number |  |  | Raman fraction fR |

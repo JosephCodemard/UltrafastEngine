@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1781 tests** in 198 classes. **1420** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **46** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1791 tests** in 199 classes. **1430** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **46** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -102,10 +102,11 @@ Every C# test of the engine: **1781 tests** in 198 classes. **1420** of them che
 | [Components: beam tracking, ND filters, plates and ghosts, polarisers, Faraday rotators, waveplates, chirped mirrors, aberrations, pedestals](#ghostdefocustests) | `GhostDefocusTests` | 6 | 6 |
 | [Memory safety: GPU](#gpumemorytests) | `GpuMemoryTests` | 5 | 5 |
 | [GPU back-ends: rate-equation gain against the CPU](#gpurateequationtests) | `GpuRateEquationTests` | 6 | 6 |
-| [GPU back-ends (CUDA / OpenCL) against the CPU](#gputests) | `GpuTests` | 58 | 53 |
+| [GPU back-ends (CUDA / OpenCL) against the CPU](#gputests) | `GpuTests` | 59 | 54 |
 | [Transverse grid boundary check and adaptive widening](#gridboundarytests) | `GridBoundaryTests` | 3 | 3 |
 | [Grid, carrier and solver accuracy](#gridsolvertests) | `GridSolverTests` | 13 | 13 |
 | [Grid planner: B-integral estimate reuses the group delays](#groupdelayplanningtests) | `GroupDelayPlanningTests` | 3 | 1 |
+| [Nonlinear propagation](#higherorderkerrtests) | `HigherOrderKerrTests` | 9 | 9 |
 | [HITRAN FID diagnostics](#hitranfidtests) | `HitranFidTests` | 7 | 6 |
 | [HITRAN plugin: speed and caching of the line sum](#hitranspeedtests) | `HitranSpeedTests` | 8 | 1 |
 | [HITRAN plugin: line shapes, files, partition sums, absorption in air](#hitrantests) | `HitranTests` | 18 | 10 |
@@ -1778,6 +1779,7 @@ GPU back-ends (CUDA / OpenCL) against the CPU.
 | `GpuMemoryLimit_OverLimit_IsAPureComparison` | pure function: a problem above compute.gpuMemoryLimitBytes is named, one at or below it, or with no limit, is not | exact |
 | `GpuMemoryLimit_UnderAuto_WhyNotNamesTheCap_SoTheElementRunsOnTheCpu` | compute.gpuMemoryLimitBytes under auto: the back-end's WhyNot (which auto asks) names the cap when the element would exceed it, with no cap or a large one it accepts; runs on a fake device, no GPU needed | exact |
 | `GpuUtilisation_StretchesTheWallTime_ByTheStatedFactor` | compute.gpuUtilisation u: after busy time t the device rests t (1/u - 1), so rest / busy = 1/u - 1 and the wall time grows accordingly | rest/busy within 1e-6 of 1/u - 1; wall time 1.5x to 8x for u = 0.25 |
+| `HigherOrderKerr_RunsOnTheCpuWithANote` | a device run of a medium the kernels do not hold falls back to the CPU result and says why | -- |
 | `IcdFiles_NameTheVendorLibraries` | the OpenCL ICD convention: a vendors/*.icd file holds the path of the vendor library | exact |
 | `LinearTransformBetweenPlates_KeepsThePlatesOnTheDevice` | a linear transform (fitting plugin) between Kerr plates is a spectral multiply between the device runs, not a reason for the CPU fall-back; the result equals the CPU run | 1e-9 |
 | `MacOs_ListsTheAppleGpuAsSinglePrecision_AndPoclAsUsable` | G0: on macOS both Apple's OpenCL.framework and the .icd vendor libraries (Homebrew PoCL) are enumerated | -- |
@@ -1844,6 +1846,22 @@ Grid planner: B-integral estimate reuses the group delays.
 | `GridPlanBEstimateAndRun_WithReusedGroupDelays_EqualTheOriginalLoop_BitForBit` | the original loop kept as Compiler.LegacyGroupDelayLoop | bit for bit |
 | `GroupDelayEvaluations_GrowInProportionToTheElementCount_NotItsSquare` | -- | -- |
 | `PeakPowerAfter_WithAnElementThatThrowsOrIsNotFinite_KeepsTheNaNHandling` | -- | -- |
+
+## HigherOrderKerrTests
+
+Nonlinear propagation.
+
+| test | reference | tolerance |
+|---|---|---|
+| `HigherOrderKerr_BIntegral_IncludesTheTerms` | B = k0 L (n2 I + n4 I^2 + n6 I^3) at the peak intensity (saturating: n2 I / (1 + I / I_sat)) | 1e-5 (constant intensity along a dispersion-free plate) |
+| `HigherOrderKerr_BuiltIn_GivesTheClosedFormPhaseOfAFlatTopPulse` | dispersion-free flat top: phi = k0 L (n2 I + n4 I^2 + n6 I^3); the same law written as a user time response gives the same field | 1e-5 relative to the phase (step control, tolerance 1e-6); 1e-10 between the two code paths (rounding) |
+| `HigherOrderKerr_CarrierResolved_FlatTopPhase` | carrier-resolved flat top: the fundamental sees phi = k0 L (n2 I + n4 I^2 + n6 I^3) | 1e-4 closed form (harmonic back-action about 1e-5 at this length); 1e-5 between two field samplings |
+| `HigherOrderKerr_CircularLight_TwoFifthsAndEightThirtyFifths` | Kleinman-symmetric cycle average: circular light sees (2/3) n2 I + (2/5) n4 I^2 + (8/35) n6 I^3; linear light at 45 degrees equals linear light along x | 1e-5 (step control); 1e-12 (rotation invariance, rounding) |
+| `HigherOrderKerr_Errors_AndTheDeviceRefusal` | input checks and the device refusal | -- |
+| `HigherOrderKerr_FieldOperator_MatchesTheEnvelope` | identity: the fundamental of the real-field (e.e)^k e and saturating operators is the envelope rate i k0 Delta n A; cos^5 = (10 cos + 5 cos 3 + cos 5) / 16 | 1e-12 (rounding) |
+| `HigherOrderKerr_Override_EqualsTheMaterialKey` | identity: element key, material key and override give the same medium | 1e-15 (same arithmetic) |
+| `HigherOrderKerr_Spatial_OnAxisPhase` | every transverse point of a CW Gaussian beam sees its own i k0 (n2 I + n4 I^2 + n6 I^3); the 1-D rate with area 1 m^2 | 1e-10 of the peak rate (Hankel round trip); B-integral of the on-axis intensity 1e-4 |
+| `SaturatingKerr_GivesTheClosedFormPhase` | dispersion-free flat top: phi = k0 L n2 I / (1 + I / I_sat) | 1e-5 relative (step control) |
 
 ## HitranFidTests
 

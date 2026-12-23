@@ -56,6 +56,22 @@ namespace UltrafastEngine.Tests
             return e / m;
         }
 
+        [Test(Category = "validation", Reference = "a device run of a medium the kernels do not hold falls back to the CPU result and says why")]
+        public void HigherOrderKerr_RunsOnTheCpuWithANote()
+        {
+            var dev = Device();
+            RunResult Run(JsonObject compute)
+            {
+                var o = O("format", "ultrafast-system", "version", 2, "name", "hk", "materials", O("m", FlatMaterial(3e-20, 1.45)));
+                o.Set("elements", A(O("id", "plate", "type", "bulk", "material", "m", "lengthM", 1e-4, "n4M4PerW2", -2e-37, "beam", O("kind", "constant", "areaM2", 1e-8))));
+                return Go(Systems.SystemDescription.FromJson(o), Spec(Gauss(800e-9, 100e-15, 1e-4), O("compute", compute)));
+            }
+            var cpu = Run(O("backend", "cpu")); var d = Run(On(dev));
+            Assert.Less(Diff(d, cpu), 1e-15, "same result as the CPU");
+            var text = Notes(d) + " | " + string.Join(" | ", d.Records.SelectMany(x => x.Notes)) + " | " + string.Join(" | ", d.Warnings);
+            Assert.True(text.Contains("higher-order Kerr"), text);
+        }
+
         /// <summary>True when an element ran on the device to the end (a device failure falls back to the CPU with a "failed" note).</summary>
         private static bool OnDevice(RunResult r) => r.Records.Any(x => x.Steps != null && x.Steps.Notes.Any(n => n.StartsWith("device: ")))
             && !r.Records.Any(x => x.Steps != null && x.Steps.Notes.Any(n => n.Contains(" failed (")));

@@ -267,6 +267,7 @@ namespace UltrafastEngine.Transverse
             get
             {
                 if (!Active) return "linear element";
+                if (_m != null && _m.HasHigherOrderKerr) return Physics.EnvelopeProblem.HigherOrderDeviceReason;
                 if (_long) return "the longitudinal field (transverse.longitudinal), which the device kernels do not have; the CPU runs the element with the same physics";
                 if (_props != null)
                 {
@@ -360,7 +361,8 @@ namespace UltrafastEngine.Transverse
             double[] peaks = new double[M];
             bool nl = _m != null && _m.IsActive;
             double fR = nl ? _m.EffectiveRamanFraction : 0;
-            bool kerr = nl && !_m.ReplaceKerr && _m.N2 != 0;
+            bool kerr = nl && _m.HasKerrTerm;
+            bool higher = kerr && (_m.N4 != 0 || _m.N6 != 0);
             bool cubic = kerr && Vector && _m.HasCubicAnisotropy;
             double elec = cubic ? (1 - fR) * (1 - _m.KerrAnisotropy) : (1 - fR);   // isotropic share of the electronic Kerr response (1 - fR exactly without the cubic term)
             var rot = nl ? _m.Rotational : null;
@@ -418,10 +420,19 @@ namespace UltrafastEngine.Transverse
                         double ii = e[i].Real * e[i].Real + e[i].Imaginary * e[i].Imaginary + ey[i].Real * ey[i].Real + ey[i].Imaginary * ey[i].Imaginary + ez[i].Real * ez[i].Real + ez[i].Imaginary * ez[i].Imaginary;
                         if (ii > pmax) pmax = ii;
                         Complex ee = e[i] * e[i] + ey[i] * ey[i] + ez[i] * ez[i];
-                        var ik = Complex.ImaginaryOne * _k0 * cK;
+                        var ik = Complex.ImaginaryOne * _k0 * cK * (kerr ? _m.KerrSaturation(ii) : 1.0);
                         ntx[i] = ik * (2.0 / 3.0 * ii * e[i] + 1.0 / 3.0 * ee * Complex.Conjugate(e[i]));
                         nty2[i] = ik * (2.0 / 3.0 * ii * ey[i] + 1.0 / 3.0 * ee * Complex.Conjugate(ey[i]));
                         ntz[i] = ik * (2.0 / 3.0 * ii * ez[i] + 1.0 / 3.0 * ee * Complex.Conjugate(ez[i]));
+                        if (higher)
+                        {
+                            double sc4 = n2S != null ? n2S[m] : 1.0;
+                            NonlinearMedium.HigherOrderKerrCoefficients(sc4 * _m.N4, sc4 * _m.N6, ii, ee, out double alpha, out Complex beta);
+                            var i0 = Complex.ImaginaryOne * _k0;
+                            ntx[i] += i0 * (alpha * e[i] + beta * Complex.Conjugate(e[i]));
+                            nty2[i] += i0 * (alpha * ey[i] + beta * Complex.Conjugate(ey[i]));
+                            ntz[i] += i0 * (alpha * ez[i] + beta * Complex.Conjugate(ez[i]));
+                        }
                     }
                     if (pmax > 0)
                         for (int i = 0; i < n; i++)
@@ -465,8 +476,10 @@ namespace UltrafastEngine.Transverse
                     {
                         double rx = fR > 0 ? fR * (ramX != null ? ramX[i] : ram[i]) : 0;
                         double ry = fR > 0 ? fR * (ramY != null ? ramY[i] : ram[i]) : 0;
-                        dnX[i] = sc * _m.N2 * (elec * (Ix[i] + (Vector ? 2.0 / 3.0 * Iy[i] : 0)) + rx);
-                        if (Vector) dnY[i] = sc * _m.N2 * (elec * (Iy[i] + 2.0 / 3.0 * Ix[i]) + ry);
+                        double sat = _m.KerrSaturation(I[i]);
+                        dnX[i] = sc * _m.N2 * (elec * sat * (Ix[i] + (Vector ? 2.0 / 3.0 * Iy[i] : 0)) + rx);
+                        if (Vector) dnY[i] = sc * _m.N2 * (elec * sat * (Iy[i] + 2.0 / 3.0 * Ix[i]) + ry);
+                        else if (higher) dnX[i] += sc * I[i] * I[i] * (_m.N4 + _m.N6 * I[i]);
                     }
                 }
                 if (rot != null)
@@ -507,12 +520,14 @@ namespace UltrafastEngine.Transverse
                         nty[i] = Complex.ImaginaryOne * _k0 * new Complex(dnY[i], dnI[i]) * ey[i];
                         if (cc != 0)
                         {
-                            nt[i] += Complex.ImaginaryOne * _k0 * cc * ey[i] * ey[i] * Complex.Conjugate(e[i]);
-                            nty[i] += Complex.ImaginaryOne * _k0 * cc * e[i] * e[i] * Complex.Conjugate(ey[i]);
+                            double sat = _m.KerrSaturation(I[i]);
+                            nt[i] += Complex.ImaginaryOne * _k0 * cc * sat * ey[i] * ey[i] * Complex.Conjugate(e[i]);
+                            nty[i] += Complex.ImaginaryOne * _k0 * cc * sat * e[i] * e[i] * Complex.Conjugate(ey[i]);
                         }
+                        if (higher) Physics.EnvelopeProblem.AddHigherOrder(_k0, sc * _m.N4, sc * _m.N6, I[i], e[i] * e[i] + ey[i] * ey[i], e[i], ey[i], ref nt[i], ref nty[i]);
                         if (dnXY != null) { nt[i] += Complex.ImaginaryOne * _k0 * dnXY[i] * ey[i]; nty[i] += Complex.ImaginaryOne * _k0 * dnXY[i] * e[i]; }
                         if (ramXY != null) { double d = sc * _m.N2 * fR * ramXY[i]; nt[i] += Complex.ImaginaryOne * _k0 * d * ey[i]; nty[i] += Complex.ImaginaryOne * _k0 * d * e[i]; }
-                        if (cubic) Physics.EnvelopeProblem.AddCubicTerm(kCubic, _m.CubicAxes, e[i], ey[i], ref nt[i], ref nty[i]);
+                        if (cubic) Physics.EnvelopeProblem.AddCubicTerm(kCubic * _m.KerrSaturation(I[i]), _m.CubicAxes, e[i], ey[i], ref nt[i], ref nty[i]);
                     }
                 }
                 Complex[] ntP = nt, ntyP = nty;

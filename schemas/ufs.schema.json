@@ -2627,7 +2627,7 @@
               "type": "array"
             }
           ],
-          "description": "Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, superGaussian, table)."
+          "description": "Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, superGaussian, table)."
         },
         "params": {
           "description": "Free parameters (expressions, user elements)"
@@ -2853,7 +2853,7 @@
               "type": "array"
             }
           ],
-          "description": "Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, superGaussian, table)."
+          "description": "Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, superGaussian, table)."
         },
         "params": {
           "description": "Free parameters (expressions, user elements)"
@@ -3093,7 +3093,7 @@
               "type": "array"
             }
           ],
-          "description": "Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, superGaussian, table)."
+          "description": "Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, superGaussian, table)."
         },
         "params": {
           "description": "Free parameters (expressions, user elements)"
@@ -3310,7 +3310,7 @@
               "type": "array"
             }
           ],
-          "description": "Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, superGaussian, table)."
+          "description": "Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, superGaussian, table)."
         },
         "params": {
           "description": "Free parameters (expressions, user elements)"
@@ -3445,6 +3445,18 @@
         "n2": {
           "type": "number",
           "description": "Nonlinear index (overrides the material's) [m^2/W]"
+        },
+        "n4M4PerW2": {
+          "type": "number",
+          "description": "Fifth-order index coefficient, index change n4 I^2 (overrides the material's; docs/reference/nonlinear.md#higher-order-and-saturating-kerr) [m^4/W^2] Default: the material's (0)."
+        },
+        "n6M6PerW3": {
+          "type": "number",
+          "description": "Seventh-order index coefficient, index change n6 I^3 (overrides the material's) [m^6/W^3] Default: the material's (0)."
+        },
+        "kerrSaturationIntensityWPerM2": {
+          "type": "number",
+          "description": "Saturation intensity of the instantaneous Kerr term, n2 I / (1 + I/Isat) (overrides the material's); not together with n4 or n6 [W/m^2] Default: the material's (none)."
         },
         "kerrAnisotropy": {
           "type": "number",
@@ -3653,7 +3665,7 @@
               "type": "array"
             }
           ],
-          "description": "Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, superGaussian, table)."
+          "description": "Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, superGaussian, table)."
         },
         "params": {
           "description": "Free parameters (expressions, user elements)"
@@ -3907,7 +3919,7 @@
               "type": "array"
             }
           ],
-          "description": "Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, superGaussian, table)."
+          "description": "Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, superGaussian, table)."
         },
         "params": {
           "description": "Free parameters (expressions, user elements)"
@@ -4677,7 +4689,7 @@
               "type": "array"
             }
           ],
-          "description": "Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, superGaussian, table)."
+          "description": "Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, superGaussian, table)."
         },
         "params": {
           "description": "Free parameters (expressions, user elements)"
@@ -4875,7 +4887,7 @@
               "type": "array"
             }
           ],
-          "description": "Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, superGaussian, table)."
+          "description": "Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, superGaussian, table)."
         },
         "params": {
           "description": "Free parameters (expressions, user elements)"
@@ -5120,7 +5132,7 @@
               "type": "array"
             }
           ],
-          "description": "Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, superGaussian, table)."
+          "description": "Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, superGaussian, table)."
         },
         "params": {
           "description": "Free parameters (expressions, user elements)"
@@ -5292,7 +5304,7 @@
               "type": "array"
             }
           ],
-          "description": "Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, superGaussian, table)."
+          "description": "Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, superGaussian, table)."
         },
         "params": {
           "description": "Free parameters (expressions, user elements)"
@@ -5502,7 +5514,7 @@
               "type": "array"
             }
           ],
-          "description": "Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, superGaussian, table)."
+          "description": "Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, superGaussian, table)."
         },
         "params": {
           "description": "Free parameters (expressions, user elements)"
@@ -5750,7 +5762,7 @@
               "type": "array"
             }
           ],
-          "description": "Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, superGaussian, table)."
+          "description": "Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, superGaussian, table)."
         },
         "params": {
           "description": "Free parameters (expressions, user elements)"
@@ -5864,6 +5876,18 @@
         "n2": {
           "type": "number",
           "description": "Nonlinear index (overrides the material's) [m^2/W]"
+        },
+        "n4M4PerW2": {
+          "type": "number",
+          "description": "Fifth-order index coefficient, index change n4 I^2 (overrides the material's; docs/reference/nonlinear.md#higher-order-and-saturating-kerr) [m^4/W^2] Default: the material's (0)."
+        },
+        "n6M6PerW3": {
+          "type": "number",
+          "description": "Seventh-order index coefficient, index change n6 I^3 (overrides the material's) [m^6/W^3] Default: the material's (0)."
+        },
+        "kerrSaturationIntensityWPerM2": {
+          "type": "number",
+          "description": "Saturation intensity of the instantaneous Kerr term, n2 I / (1 + I/Isat) (overrides the material's); not together with n4 or n6 [W/m^2] Default: the material's (none)."
         },
         "kerrAnisotropy": {
           "type": "number",
@@ -6072,7 +6096,7 @@
               "type": "array"
             }
           ],
-          "description": "Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, superGaussian, table)."
+          "description": "Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, superGaussian, table)."
         },
         "params": {
           "description": "Free parameters (expressions, user elements)"
@@ -6900,7 +6924,7 @@
               "type": "array"
             }
           ],
-          "description": "Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, superGaussian, table)."
+          "description": "Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, superGaussian, table)."
         },
         "params": {
           "description": "Free parameters (expressions, user elements)"
@@ -7098,7 +7122,7 @@
               "type": "array"
             }
           ],
-          "description": "Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, superGaussian, table)."
+          "description": "Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, superGaussian, table)."
         },
         "params": {
           "description": "Free parameters (expressions, user elements)"
@@ -7425,7 +7449,7 @@
               "type": "array"
             }
           ],
-          "description": "Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, superGaussian, table)."
+          "description": "Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, superGaussian, table)."
         },
         "params": {
           "description": "Free parameters (expressions, user elements)"
@@ -7545,6 +7569,18 @@
         "n2": {
           "type": "number",
           "description": "Nonlinear index (overrides the material's) [m^2/W]"
+        },
+        "n4M4PerW2": {
+          "type": "number",
+          "description": "Fifth-order index coefficient, index change n4 I^2 (overrides the material's; docs/reference/nonlinear.md#higher-order-and-saturating-kerr) [m^4/W^2] Default: the material's (0)."
+        },
+        "n6M6PerW3": {
+          "type": "number",
+          "description": "Seventh-order index coefficient, index change n6 I^3 (overrides the material's) [m^6/W^3] Default: the material's (0)."
+        },
+        "kerrSaturationIntensityWPerM2": {
+          "type": "number",
+          "description": "Saturation intensity of the instantaneous Kerr term, n2 I / (1 + I/Isat) (overrides the material's); not together with n4 or n6 [W/m^2] Default: the material's (none)."
         },
         "kerrAnisotropy": {
           "type": "number",
@@ -7753,7 +7789,7 @@
               "type": "array"
             }
           ],
-          "description": "Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, superGaussian, table)."
+          "description": "Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, superGaussian, table)."
         },
         "params": {
           "description": "Free parameters (expressions, user elements)"
@@ -8317,7 +8353,7 @@
               "type": "array"
             }
           ],
-          "description": "Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, superGaussian, table)."
+          "description": "Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, superGaussian, table)."
         },
         "params": {
           "description": "Free parameters (expressions, user elements)"
@@ -8496,7 +8532,7 @@
               "type": "array"
             }
           ],
-          "description": "Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, superGaussian, table)."
+          "description": "Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, superGaussian, table)."
         },
         "params": {
           "description": "Free parameters (expressions, user elements)"
@@ -8963,7 +8999,7 @@
               "type": "array"
             }
           ],
-          "description": "Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, superGaussian, table)."
+          "description": "Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, superGaussian, table)."
         },
         "params": {
           "description": "Free parameters (expressions, user elements)"
@@ -9186,7 +9222,7 @@
               "type": "array"
             }
           ],
-          "description": "Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, superGaussian, table)."
+          "description": "Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, superGaussian, table)."
         },
         "params": {
           "description": "Free parameters (expressions, user elements)"
@@ -9383,7 +9419,7 @@
               "type": "array"
             }
           ],
-          "description": "Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, superGaussian, table)."
+          "description": "Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, superGaussian, table)."
         },
         "params": {
           "description": "Free parameters (expressions, user elements)"
@@ -9583,7 +9619,7 @@
               "type": "array"
             }
           ],
-          "description": "Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, superGaussian, table)."
+          "description": "Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, superGaussian, table)."
         },
         "params": {
           "description": "Free parameters (expressions, user elements)"
@@ -9853,7 +9889,7 @@
               "type": "array"
             }
           ],
-          "description": "Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, superGaussian, table)."
+          "description": "Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, superGaussian, table)."
         },
         "params": {
           "description": "Free parameters (expressions, user elements)"
@@ -10319,7 +10355,7 @@
               "type": "array"
             }
           ],
-          "description": "Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, superGaussian, table)."
+          "description": "Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, superGaussian, table)."
         },
         "params": {
           "description": "Free parameters (expressions, user elements)"
@@ -10600,7 +10636,7 @@
               "type": "array"
             }
           ],
-          "description": "Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, superGaussian, table)."
+          "description": "Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, superGaussian, table)."
         },
         "params": {
           "description": "Free parameters (expressions, user elements)"
@@ -10788,6 +10824,18 @@
         "n2": {
           "type": "number",
           "description": "Nonlinear index (overrides the material's) [m^2/W]"
+        },
+        "n4M4PerW2": {
+          "type": "number",
+          "description": "Fifth-order index coefficient, index change n4 I^2 (overrides the material's; docs/reference/nonlinear.md#higher-order-and-saturating-kerr) [m^4/W^2] Default: the material's (0)."
+        },
+        "n6M6PerW3": {
+          "type": "number",
+          "description": "Seventh-order index coefficient, index change n6 I^3 (overrides the material's) [m^6/W^3] Default: the material's (0)."
+        },
+        "kerrSaturationIntensityWPerM2": {
+          "type": "number",
+          "description": "Saturation intensity of the instantaneous Kerr term, n2 I / (1 + I/Isat) (overrides the material's); not together with n4 or n6 [W/m^2] Default: the material's (none)."
         },
         "kerrAnisotropy": {
           "type": "number",
@@ -11046,7 +11094,7 @@
               "type": "array"
             }
           ],
-          "description": "Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, superGaussian, table)."
+          "description": "Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, superGaussian, table)."
         },
         "params": {
           "description": "Free parameters (expressions, user elements)"
@@ -11301,7 +11349,7 @@
               "type": "array"
             }
           ],
-          "description": "Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, superGaussian, table)."
+          "description": "Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, superGaussian, table)."
         },
         "params": {
           "description": "Free parameters (expressions, user elements)"
@@ -11489,6 +11537,18 @@
         "n2": {
           "type": "number",
           "description": "Nonlinear index (overrides the material's) [m^2/W]"
+        },
+        "n4M4PerW2": {
+          "type": "number",
+          "description": "Fifth-order index coefficient, index change n4 I^2 (overrides the material's; docs/reference/nonlinear.md#higher-order-and-saturating-kerr) [m^4/W^2] Default: the material's (0)."
+        },
+        "n6M6PerW3": {
+          "type": "number",
+          "description": "Seventh-order index coefficient, index change n6 I^3 (overrides the material's) [m^6/W^3] Default: the material's (0)."
+        },
+        "kerrSaturationIntensityWPerM2": {
+          "type": "number",
+          "description": "Saturation intensity of the instantaneous Kerr term, n2 I / (1 + I/Isat) (overrides the material's); not together with n4 or n6 [W/m^2] Default: the material's (none)."
         },
         "kerrAnisotropy": {
           "type": "number",
@@ -11747,7 +11807,7 @@
               "type": "array"
             }
           ],
-          "description": "Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, superGaussian, table)."
+          "description": "Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, superGaussian, table)."
         },
         "params": {
           "description": "Free parameters (expressions, user elements)"
@@ -11934,7 +11994,7 @@
               "type": "array"
             }
           ],
-          "description": "Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, superGaussian, table)."
+          "description": "Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, superGaussian, table)."
         },
         "params": {
           "description": "Free parameters (expressions, user elements)"
@@ -12155,7 +12215,7 @@
               "type": "array"
             }
           ],
-          "description": "Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, superGaussian, table)."
+          "description": "Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, superGaussian, table)."
         },
         "params": {
           "description": "Free parameters (expressions, user elements)"
@@ -12346,7 +12406,7 @@
               "type": "array"
             }
           ],
-          "description": "Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, superGaussian, table)."
+          "description": "Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, superGaussian, table)."
         },
         "params": {
           "description": "Free parameters (expressions, user elements)"
@@ -12494,7 +12554,7 @@
               "type": "array"
             }
           ],
-          "description": "Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, superGaussian, table)."
+          "description": "Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, superGaussian, table)."
         },
         "params": {
           "description": "Free parameters (expressions, user elements)"
@@ -12663,7 +12723,7 @@
               "type": "array"
             }
           ],
-          "description": "Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, superGaussian, table)."
+          "description": "Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, superGaussian, table)."
         },
         "params": {
           "description": "Free parameters (expressions, user elements)"
@@ -12819,7 +12879,7 @@
               "type": "array"
             }
           ],
-          "description": "Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, superGaussian, table)."
+          "description": "Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, superGaussian, table)."
         },
         "params": {
           "description": "Free parameters (expressions, user elements)"
@@ -13056,7 +13116,7 @@
               "type": "array"
             }
           ],
-          "description": "Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, superGaussian, table)."
+          "description": "Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, superGaussian, table)."
         },
         "params": {
           "description": "Free parameters (expressions, user elements)"
@@ -13329,7 +13389,7 @@
               "type": "array"
             }
           ],
-          "description": "Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, superGaussian, table)."
+          "description": "Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, superGaussian, table)."
         },
         "params": {
           "description": "Free parameters (expressions, user elements)"
@@ -13547,7 +13607,7 @@
               "type": "array"
             }
           ],
-          "description": "Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, superGaussian, table)."
+          "description": "Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, superGaussian, table)."
         },
         "params": {
           "description": "Free parameters (expressions, user elements)"
@@ -13699,6 +13759,18 @@
         "n2": {
           "type": "number",
           "description": "Nonlinear index (overrides the material's) [m^2/W]"
+        },
+        "n4M4PerW2": {
+          "type": "number",
+          "description": "Fifth-order index coefficient, index change n4 I^2 (overrides the material's; docs/reference/nonlinear.md#higher-order-and-saturating-kerr) [m^4/W^2] Default: the material's (0)."
+        },
+        "n6M6PerW3": {
+          "type": "number",
+          "description": "Seventh-order index coefficient, index change n6 I^3 (overrides the material's) [m^6/W^3] Default: the material's (0)."
+        },
+        "kerrSaturationIntensityWPerM2": {
+          "type": "number",
+          "description": "Saturation intensity of the instantaneous Kerr term, n2 I / (1 + I/Isat) (overrides the material's); not together with n4 or n6 [W/m^2] Default: the material's (none)."
         },
         "kerrAnisotropy": {
           "type": "number",
@@ -13957,7 +14029,7 @@
               "type": "array"
             }
           ],
-          "description": "Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, superGaussian, table)."
+          "description": "Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, superGaussian, table)."
         },
         "params": {
           "description": "Free parameters (expressions, user elements)"
@@ -15218,7 +15290,7 @@
               "type": "array"
             }
           ],
-          "description": "Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, superGaussian, table)."
+          "description": "Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, superGaussian, table)."
         },
         "params": {
           "description": "Free parameters (expressions, user elements)"
@@ -15395,7 +15467,7 @@
               "type": "array"
             }
           ],
-          "description": "Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, superGaussian, table)."
+          "description": "Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, superGaussian, table)."
         },
         "comment": {
           "description": "Free text."
@@ -15605,7 +15677,7 @@
               "type": "array"
             }
           ],
-          "description": "Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, superGaussian, table)."
+          "description": "Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, superGaussian, table)."
         },
         "params": {
           "description": "Free parameters (expressions, user elements)"
@@ -15855,7 +15927,7 @@
               "type": "array"
             }
           ],
-          "description": "Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, superGaussian, table)."
+          "description": "Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, superGaussian, table)."
         },
         "params": {
           "description": "Free parameters (expressions, user elements)"

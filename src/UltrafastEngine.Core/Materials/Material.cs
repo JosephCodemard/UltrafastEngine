@@ -54,6 +54,11 @@ namespace UltrafastEngine.Materials
         public double N2 { get; set; }
         /// <summary>Cubic anisotropy sigma = (chi1111 - 3 chi1122) / chi1111 of the electronic Kerr response (cubic crystals, e.g. BaF2); 0 = isotropic.</summary>
         public double KerrAnisotropy { get; set; }
+        /// <summary>Higher-order Kerr coefficients n4 (m^4/W^2) and n6 (m^6/W^3): Delta n also holds n4 I^2 + n6 I^3. 0: none (no catalogue values).</summary>
+        public double N4 { get; set; }
+        public double N6 { get; set; }
+        /// <summary>Saturation intensity (W/m^2) of the instantaneous Kerr term; NaN: none.</summary>
+        public double KerrSaturationIntensityWPerM2 { get; set; } = double.NaN;
         /// <summary>Delayed (Raman) fraction f_R of the Kerr response.</summary>
         public double RamanFraction { get; set; }
         public IDelayedResponse Raman { get; set; }
@@ -106,7 +111,7 @@ namespace UltrafastEngine.Materials
         {
             var copy = new Material
             {
-                Name = Name, Index = Index, IndexReference = IndexReference, Attenuation = Attenuation, N2 = N2, KerrAnisotropy = KerrAnisotropy,
+                Name = Name, Index = Index, IndexReference = IndexReference, Attenuation = Attenuation, N2 = N2, KerrAnisotropy = KerrAnisotropy, N4 = N4, N6 = N6, KerrSaturationIntensityWPerM2 = KerrSaturationIntensityWPerM2,
                 RamanFraction = RamanFraction, Raman = Raman, Lidt = Lidt, IsGas = IsGas, Notes = Notes,
                 Rotational = Rotational, GasSpecies = GasSpecies, GasMixture = GasMixture, GasPressureBar = GasPressureBar, GasTemperatureK = GasTemperatureK, Ionization = Ionization,
                 GasDensityRatio = GasDensityRatio, GasDensityModel = GasDensityModel

@@ -225,6 +225,7 @@ The table lists the properties; a rule on a name that is not in it is an error t
 | `heightM` | mask | m | no | replace, add, transform |
 | `kerrAnisotropy` | bulk, faradayRotator, gap, ... (6 types) | - | no | replace, add, transform |
 | `kerrAzimuthDeg` | bulk, faradayRotator, gap, ... (6 types) | deg | no | replace, add, transform |
+| `kerrSaturationIntensityWPerM2` | bulk, faradayRotator, gap, ... (6 types) | W/m^2 | no | replace, add, transform |
 | `leakGddFs2` | leakMirror | fs^2 | no | replace, add, transform |
 | `lengthM` | bulk, crystal, delay, ... (8 types) | m | no | replace, add, transform |
 | `linesPerM` | grating, gratingPair, interface, mirror | 1/m | no | replace, add, transform |
@@ -232,6 +233,8 @@ The table lists the properties; a rule on a name that is not in it is an error t
 | `lossPerRoundTrip` | oscillator | - | no | replace, add, transform |
 | `modeFieldDiameterM` | `fiber` | m | no | replace, add, transform |
 | `n2` | bulk, crystal, faradayRotator, ... (8 types) | m^2/W | no | replace, add, transform |
+| `n4M4PerW2` | bulk, faradayRotator, gap, ... (6 types) | m^4/W^2 | no | replace, add, transform |
+| `n6M6PerW3` | bulk, faradayRotator, gap, ... (6 types) | m^6/W^3 | no | replace, add, transform |
 | `offsetXM` | delay, modulator | m | no | replace, add, transform |
 | `offsetYM` | delay, modulator | m | no | replace, add, transform |
 | `order` | aperture, grating, gratingPair, ... (6 types) | - | yes | replace, add, transform |

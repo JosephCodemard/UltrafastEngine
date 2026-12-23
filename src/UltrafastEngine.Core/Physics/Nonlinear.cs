@@ -44,6 +44,35 @@ namespace UltrafastEngine.Physics
         /// <summary>Transverse (lab x, y) components of the three cubic axes [100], [010], [001], [axis, 0/1] (set with <see cref="KerrAnisotropy"/>).</summary>
         public double[,] CubicAxes { get; set; }
         public bool HasCubicAnisotropy => KerrAnisotropy != 0 && CubicAxes != null && !ReplaceKerr && N2 != 0;
+        /// <summary>Fifth-order index coefficient n4 (m^4/W^2): Delta n also holds n4 I^2 (instantaneous, no Raman share;
+        /// docs/reference/nonlinear.md#higher-order-and-saturating-kerr).</summary>
+        public double N4 { get; set; }
+        /// <summary>Seventh-order index coefficient n6 (m^6/W^3): Delta n also holds n6 I^3.</summary>
+        public double N6 { get; set; }
+        /// <summary>Saturation intensity I_sat (W/m^2) of the instantaneous electronic Kerr term, n2 I / (1 + I / I_sat); NaN: none.</summary>
+        public double KerrSaturationIntensityWPerM2 { get; set; } = double.NaN;
+        public bool HasKerrSaturation => !double.IsNaN(KerrSaturationIntensityWPerM2);
+        /// <summary>True when the built-in Kerr term is present (n2, n4 or n6 non-zero and not replaced).</summary>
+        public bool HasKerrTerm => !ReplaceKerr && (N2 != 0 || N4 != 0 || N6 != 0);
+        /// <summary>True when the built-in Kerr term is more than n2 I: n4, n6 or a saturating law.</summary>
+        public bool HasHigherOrderKerr => !ReplaceKerr && (N4 != 0 || N6 != 0 || (HasKerrSaturation && N2 != 0));
+        /// <summary>The factor 1 / (1 + I / I_sat) of the instantaneous electronic Kerr term (1 without saturation).</summary>
+        public double KerrSaturation(double intensity) => HasKerrSaturation ? 1.0 / (1.0 + intensity / KerrSaturationIntensityWPerM2) : 1.0;
+        /// <summary>The index change of the built-in Kerr law for linear light of intensity <paramref name="intensity"/> (W/m^2): the grid planner's
+        /// B-integral estimate.</summary>
+        public double KerrIndexChange(double intensity)
+            => N2 * intensity * KerrSaturation(intensity) + N4 * intensity * intensity + N6 * intensity * intensity * intensity;
+
+        /// <summary>The n4 and n6 terms of the isotropic, Kleinman-symmetric instantaneous polarisation (e.e)^k e, k = 2, 3, cycle averaged and
+        /// normalised to linear light: rate_j = i k0 (alpha A_j + beta A_j*), with I = sum |A_j|^2 and P = sum A_j^2 as intensities (W/m^2):
+        /// alpha = n4 (4 I^2 + 2 |P|^2) / 10 + n6 (8 I^3 + 12 I |P|^2) / 35, beta = n4 4 I P / 10 + n6 (12 I^2 P + 3 P |P|^2) / 35.
+        /// Linear light gets n4 I^2 + n6 I^3, circular light (2/5) n4 I^2 + (8/35) n6 I^3.</summary>
+        public static void HigherOrderKerrCoefficients(double n4, double n6, double i, Complex p, out double alpha, out Complex beta)
+        {
+            double p2 = p.Real * p.Real + p.Imaginary * p.Imaginary, i2 = i * i;
+            alpha = n4 * (4 * i2 + 2 * p2) / 10.0 + n6 * (8 * i2 * i + 12 * i * p2) / 35.0;
+            beta = (n4 * 4 * i / 10.0 + n6 * (12 * i2 + 3 * p2) / 35.0) * p;
+        }
 
         /// <summary>The n2 (m^2/W) that sets the critical power for a pulse of this polarisation, taken at its peak-power sample (WP fix-8a):
         /// the bare n2 of an isotropic medium; in a cubic crystal n2 [1 - (1 - fR) sigma (1 - sum_a |u_a.e|^4 / iso(e))], with e the unit
@@ -64,7 +93,7 @@ namespace UltrafastEngine.Physics
             return N2 * (1 - (1 - EffectiveRamanFraction) * KerrAnisotropy * (1 - sum / iso));
         }
         public bool NeedsCarrierResolution => ExtraResponses.Any(r => r.NeedsCarrierResolution);
-        public bool IsActive => (!ReplaceKerr && N2 != 0) || ExtraResponses.Count > 0 || Rotational != null;
+        public bool IsActive => HasKerrTerm || ExtraResponses.Count > 0 || Rotational != null;
 
         /// <summary>True when an extra response may absorb: every user or built-in response except a time-varying index override whose
         /// attenuation does not vary (a real Delta n(t) does not absorb).</summary>
@@ -89,7 +118,8 @@ namespace UltrafastEngine.Physics
         public NonlinearMedium WithoutResponse(ITimeDomainResponse response)
         {
             var m = new NonlinearMedium { N2 = N2, RamanFraction = RamanFraction, Raman = Raman, EnableRaman = EnableRaman, EnableSelfSteepening = EnableSelfSteepening,
-                AreaRatio = AreaRatio, ShockTimeS = ShockTimeS, SpectralWeight = SpectralWeight, ReplaceKerr = ReplaceKerr, Rotational = Rotational, KerrAnisotropy = KerrAnisotropy, CubicAxes = CubicAxes };
+                AreaRatio = AreaRatio, ShockTimeS = ShockTimeS, SpectralWeight = SpectralWeight, ReplaceKerr = ReplaceKerr, Rotational = Rotational, KerrAnisotropy = KerrAnisotropy, CubicAxes = CubicAxes,
+                N4 = N4, N6 = N6, KerrSaturationIntensityWPerM2 = KerrSaturationIntensityWPerM2 };
             m.ExtraResponses.AddRange(ExtraResponses.Where(r => !ReferenceEquals(r, response)));
             return m;
         }
@@ -488,12 +518,16 @@ namespace UltrafastEngine.Physics
         /// <summary>Process-wide switch for the in-place fast path (tests compare it with the general path).</summary>
         public static bool UseFastPath = true;
 
+        /// <summary>The device reason of a medium with n4, n6 or a saturating Kerr law (the kernels hold n2 only).</summary>
+        internal const string HigherOrderDeviceReason = "higher-order Kerr (n4, n6 or a saturating Kerr law)";
+
         /// <summary>Why <see cref="DeviceSpec"/> returns null (null when it does not).</summary>
         public string DeviceUnsupportedReason
         {
             get
             {
                 if (_m.AreaRatio != null) return "a frequency-dependent effective area (fiber effectiveArea)";
+                if (_m.HasHigherOrderKerr) return HigherOrderDeviceReason;
                 if (_specW != null && (!_scalar || _m.EffectiveRamanFraction > 0 || _m.HasCubicAnisotropy)) return "a frequency-dependent Kerr coefficient (coating) with two polarisations or a Raman response";
                 if (_m.Rotational != null && (_m.Rotational as IPaddedKernelResponse)?.PaddedKernelSpectrum(_g.N, _g.DTime) == null) return "a rotational response without a padded kernel";
                 if (_m.ExtraResponses.OfType<PlasmaResponse>().Count() > 1) return "more than one plasma response";
@@ -510,7 +544,7 @@ namespace UltrafastEngine.Physics
         /// responses, a rotational response without a padded kernel).</summary>
         public EnvelopeDeviceSpec DeviceSpec()
         {
-            if (_m.AreaRatio != null) return null;
+            if (_m.AreaRatio != null || _m.HasHigherOrderKerr) return null;
             if (_specW != null && (!_scalar || _m.EffectiveRamanFraction > 0 || _m.HasCubicAnisotropy)) return null;
             Complex[] rot = null;
             if (_m.Rotational != null)
@@ -586,7 +620,7 @@ namespace UltrafastEngine.Physics
                 it[i] = ix[i] + iy[i];
             }
             double fR = _m.EffectiveRamanFraction;
-            bool kerr = !_m.ReplaceKerr && _m.N2 != 0;
+            bool kerr = _m.HasKerrTerm, higher = kerr && (_m.N4 != 0 || _m.N6 != 0);
             bool vecRaman = false;
             if (kerr && fR > 0)
             {
@@ -615,8 +649,10 @@ namespace UltrafastEngine.Physics
                 {
                     double rx = fR > 0 ? fR * (vecRaman ? w.RamX[i] : w.Ram[i]) : 0.0;
                     double ry = fR > 0 ? fR * (vecRaman ? w.RamY[i] : w.Ram[i]) : 0.0;
-                    dnx = _m.N2 * (elec * (ix[i] + 2.0 / 3.0 * iy[i]) + rx);
-                    dny = _m.N2 * (elec * (iy[i] + 2.0 / 3.0 * ix[i]) + ry);
+                    double s = _m.KerrSaturation(it[i]);
+                    dnx = _m.N2 * (elec * s * (ix[i] + 2.0 / 3.0 * iy[i]) + rx);
+                    dny = _m.N2 * (elec * s * (iy[i] + 2.0 / 3.0 * ix[i]) + ry);
+                    if (higher && _scalar) dnx += it[i] * it[i] * (_m.N4 + _m.N6 * it[i]);
                 }
                 if (dnX != null) { dnX[i] = dnx; if (dnY != null) dnY[i] = dny; }
                 nx[i] = Complex.ImaginaryOne * _k0 * new Complex(dnx, 0) * ax[i];
@@ -625,11 +661,13 @@ namespace UltrafastEngine.Physics
                     ny[i] = Complex.ImaginaryOne * _k0 * new Complex(dny, 0) * ay[i];
                     if (cc != 0)
                     {
-                        nx[i] += Complex.ImaginaryOne * _k0 * cc * ay[i] * ay[i] * Complex.Conjugate(ax[i]);
-                        ny[i] += Complex.ImaginaryOne * _k0 * cc * ax[i] * ax[i] * Complex.Conjugate(ay[i]);
+                        double s = _m.KerrSaturation(it[i]);
+                        nx[i] += Complex.ImaginaryOne * _k0 * cc * s * ay[i] * ay[i] * Complex.Conjugate(ax[i]);
+                        ny[i] += Complex.ImaginaryOne * _k0 * cc * s * ax[i] * ax[i] * Complex.Conjugate(ay[i]);
                     }
+                    if (higher) AddHigherOrder(_k0, _m.N4, _m.N6, it[i], (ax[i] * ax[i] + ay[i] * ay[i]) / aeff, ax[i], ay[i], ref nx[i], ref ny[i]);
                     if (vecRaman) { double d = _m.N2 * fR * w.RamXY[i]; nx[i] += Complex.ImaginaryOne * _k0 * d * ay[i]; ny[i] += Complex.ImaginaryOne * _k0 * d * ax[i]; }
-                    if (cubic) AddCubic(ax[i], ay[i], aeff, (1 - fR), ref nx[i], ref ny[i]);
+                    if (cubic) AddCubic(ax[i], ay[i], aeff, (1 - fR) * _m.KerrSaturation(it[i]), ref nx[i], ref ny[i]);
                 }
             }
             double peak = PeakIndexChange(ax, ay, nx, ny, _k0, out double meanDn);
@@ -719,6 +757,16 @@ namespace UltrafastEngine.Physics
         private void AddCubic(Complex axi, Complex ayi, double aeff, double electronicShare, ref Complex nxi, ref Complex nyi)
             => AddCubicTerm(_k0 * _m.N2 * electronicShare * _m.KerrAnisotropy / aeff, _m.CubicAxes, axi, ayi, ref nxi, ref nyi);
 
+        /// <summary>dA_x,y += i k0 (alpha A_x,y + beta A_x,y*) of <see cref="NonlinearMedium.HigherOrderKerrCoefficients"/> at one sample: i the
+        /// intensity (W/m^2), p = (A.A) on the same normalisation. Shared by the 1-D and the spatial problems.</summary>
+        internal static void AddHigherOrder(double k0, double n4, double n6, double i, Complex p, Complex axi, Complex ayi, ref Complex nxi, ref Complex nyi)
+        {
+            NonlinearMedium.HigherOrderKerrCoefficients(n4, n6, i, p, out double alpha, out Complex beta);
+            var ik = Complex.ImaginaryOne * k0;
+            nxi += ik * (alpha * axi + beta * Complex.Conjugate(axi));
+            nyi += ik * (alpha * ayi + beta * Complex.Conjugate(ayi));
+        }
+
         /// <summary>dA_x,y += i k sum_a u_a,x|y |u_a.A|^2 (u_a.A) at one sample. Shared by the 1-D problem (A in sqrt(W),
         /// k = k0 n2 (1 - fR) sigma / A_eff in 1/(m W)) and the spatial problem (E in sqrt(W/m^2), k = k0 n2 s (1 - fR) sigma in m/W,
         /// s the local n2 scale).</summary>
@@ -762,7 +810,7 @@ namespace UltrafastEngine.Physics
 
             var dnx = new double[n]; var dny = new double[n];
             double fR = _m.EffectiveRamanFraction;
-            bool kerr = !_m.ReplaceKerr && _m.N2 != 0;
+            bool kerr = _m.HasKerrTerm, higher = kerr && (_m.N4 != 0 || _m.N6 != 0);
             double elec = (1 - fR) * (1 - (_m.HasCubicAnisotropy ? _m.KerrAnisotropy : 0.0));   // isotropic share of the electronic Kerr response
             double[] ram = null, ramX = null, ramY = null, ramXY = null;
             if (kerr)
@@ -781,8 +829,10 @@ namespace UltrafastEngine.Physics
                 {
                     double rx = fR > 0 ? fR * (ramX != null ? ramX[i] : ram[i]) : 0.0;
                     double ry = fR > 0 ? fR * (ramY != null ? ramY[i] : ram[i]) : 0.0;
-                    dnx[i] = _m.N2 * (elec * (ix[i] + 2.0 / 3.0 * iy[i]) + rx);
-                    dny[i] = _m.N2 * (elec * (iy[i] + 2.0 / 3.0 * ix[i]) + ry);
+                    double s = _m.KerrSaturation(it[i]);
+                    dnx[i] = _m.N2 * (elec * s * (ix[i] + 2.0 / 3.0 * iy[i]) + rx);
+                    dny[i] = _m.N2 * (elec * s * (iy[i] + 2.0 / 3.0 * ix[i]) + ry);
+                    if (higher && _scalar) dnx[i] += it[i] * it[i] * (_m.N4 + _m.N6 * it[i]);
                 }
             }
             double[] dnxy = null;
@@ -826,12 +876,14 @@ namespace UltrafastEngine.Physics
                     ny[i] = Complex.ImaginaryOne * _k0 * dY * ay[i];
                     if (cc != 0)
                     {
-                        nx[i] += Complex.ImaginaryOne * _k0 * cc * ay[i] * ay[i] * Complex.Conjugate(ax[i]);
-                        ny[i] += Complex.ImaginaryOne * _k0 * cc * ax[i] * ax[i] * Complex.Conjugate(ay[i]);
+                        double s = _m.KerrSaturation(it[i]);
+                        nx[i] += Complex.ImaginaryOne * _k0 * cc * s * ay[i] * ay[i] * Complex.Conjugate(ax[i]);
+                        ny[i] += Complex.ImaginaryOne * _k0 * cc * s * ax[i] * ax[i] * Complex.Conjugate(ay[i]);
                     }
+                    if (higher) AddHigherOrder(_k0, _m.N4, _m.N6, it[i], (ax[i] * ax[i] + ay[i] * ay[i]) / aeff, ax[i], ay[i], ref nx[i], ref ny[i]);
                     if (dnxy != null) { nx[i] += Complex.ImaginaryOne * _k0 * dnxy[i] * ay[i]; ny[i] += Complex.ImaginaryOne * _k0 * dnxy[i] * ax[i]; }
                     if (ramXY != null) { double d = _m.N2 * fR * ramXY[i]; nx[i] += Complex.ImaginaryOne * _k0 * d * ay[i]; ny[i] += Complex.ImaginaryOne * _k0 * d * ax[i]; }
-                    if (cubic) AddCubic(ax[i], ay[i], aeff, (1 - fR), ref nx[i], ref ny[i]);
+                    if (cubic) AddCubic(ax[i], ay[i], aeff, (1 - fR) * _m.KerrSaturation(it[i]), ref nx[i], ref ny[i]);
                 }
             }
             Complex[] nxP = nx, nyP = ny;
@@ -1121,10 +1173,23 @@ namespace UltrafastEngine.Physics
             }
             var dnRe = new double[nf]; var dnIm = new double[nf]; List<DispersiveTerm> disp = null;
             double fR = _m.EffectiveRamanFraction;
-            if (!_m.ReplaceKerr && _m.N2 != 0)
+            // the n4, n6 part of dnRe (instantaneous) and its cycle-averaged replacement for the B-integral
+            double[] hoInst = null, hoEnv = null;
+            if (_m.HasKerrTerm)
             {
                 double[] ram = fR > 0 ? Convolution.CircularConvolveWithKernelFreq(ienv, _ramanKernelFreq, g.DTime) : null;
-                for (int i = 0; i < nf; i++) dnRe[i] = _m.N2 * ((1 - fR) * (2.0 / 3.0) * iinst[i] + (fR > 0 ? fR * ram[i] : 0));
+                for (int i = 0; i < nf; i++) dnRe[i] = _m.N2 * ((1 - fR) * (2.0 / 3.0) * iinst[i] * _m.KerrSaturation(ienv[i]) + (fR > 0 ? fR * ram[i] : 0));
+                if (_m.N4 != 0 || _m.N6 != 0)
+                {
+                    hoInst = new double[nf]; hoEnv = new double[nf];
+                    for (int i = 0; i < nf; i++)
+                    {
+                        // c_k = 2^k / C(2k+1, k): the fundamental of (e^2)^k e is that of the envelope law n_2k I^k
+                        hoInst[i] = iinst[i] * iinst[i] * (2.0 / 5.0 * _m.N4 + 8.0 / 35.0 * _m.N6 * iinst[i]);
+                        hoEnv[i] = 4.0 / 3.0 * ienv[i] * ienv[i] * (_m.N4 + _m.N6 * ienv[i]);
+                        dnRe[i] += hoInst[i];
+                    }
+                }
             }
             if (_m.Rotational != null) { var cr = _m.Rotational.Convolve(ienv, g.DTime); for (int i = 0; i < nf; i++) dnRe[i] += cr[i]; }
             if (_m.ExtraResponses.Count > 0)
@@ -1146,7 +1211,7 @@ namespace UltrafastEngine.Physics
                 gr[i] = dnRe[i] * e[i];
                 if (dnIm[i] != 0) { gi[i] = dnIm[i] * e[i]; anyIm = true; }
                 // B-integral uses the cycle-averaged index change (2/3 of the instantaneous peak for Kerr)
-                double pk = Math.Abs(dnRe[i]);
+                double pk = Math.Abs(hoInst == null ? dnRe[i] : dnRe[i] - hoInst[i] + hoEnv[i]);
                 if (pk > peak) peak = pk;
             }
             if (disp != null) foreach (var t in disp) for (int i = 0; i < nf; i++) { double pk = Math.Abs(t.Re[i]); if (pk > peak) peak = pk; }
@@ -1198,8 +1263,11 @@ namespace UltrafastEngine.Physics
             var grx = new double[nf]; var gry = new double[nf];
             double fR = _m.EffectiveRamanFraction;
             bool cubic = _m.HasCubicAnisotropy;
-            if (!_m.ReplaceKerr && _m.N2 != 0)
+            double[] hoInstV = null, hoEnvV = null;   // the n4, n6 index change and its cycle-averaged replacement for the B-integral
+            if (_m.HasKerrTerm)
             {
+                bool higher = _m.N4 != 0 || _m.N6 != 0;
+                if (higher) { hoInstV = new double[nf]; hoEnvV = new double[nf]; }
                 double[] rx = null, ry = null, rc = null;
                 if (fR > 0)
                 {
@@ -1221,7 +1289,16 @@ namespace UltrafastEngine.Physics
                 for (int i = 0; i < nf; i++)
                 {
                     double e2 = ex[i] * ex[i] + ey[i] * ey[i];
-                    double px = kIso * e2 * ex[i], py = kIso * e2 * ey[i];
+                    double ienv = (a[i].Real * a[i].Real + a[i].Imaginary * a[i].Imaginary + b[i].Real * b[i].Real + b[i].Imaginary * b[i].Imaginary) / (2 * aeff);
+                    double sat = _m.KerrSaturation(ienv);
+                    double px = kIso * sat * e2 * ex[i], py = kIso * sat * e2 * ey[i];
+                    if (higher)
+                    {
+                        double ii = e2 / aeff;
+                        hoInstV[i] = ii * ii * (2.0 / 5.0 * _m.N4 + 8.0 / 35.0 * _m.N6 * ii);
+                        hoEnvV[i] = 4.0 / 3.0 * ienv * ienv * (_m.N4 + _m.N6 * ienv);
+                        px += hoInstV[i] * ex[i]; py += hoInstV[i] * ey[i];
+                    }
                     if (fR > 0)
                     {
                         px += _m.N2 * fR * (rx[i] * ex[i] + (rc != null ? rc[i] * ey[i] : 0.0));
@@ -1230,7 +1307,7 @@ namespace UltrafastEngine.Physics
                     if (cubic)
                         for (int k = 0; k < 3; k++)
                         {
-                            double p = u[k, 0] * ex[i] + u[k, 1] * ey[i], t = kCub * p * p * p;
+                            double p = u[k, 0] * ex[i] + u[k, 1] * ey[i], t = kCub * sat * p * p * p;
                             px += u[k, 0] * t; py += u[k, 1] * t;
                         }
                     grx[i] = px; gry[i] = py;
@@ -1263,6 +1340,7 @@ namespace UltrafastEngine.Physics
             {
                 double e2 = ex[i] * ex[i] + ey[i] * ey[i];
                 double d = e2 > 0 ? (ex[i] * grx[i] + ey[i] * gry[i]) / e2 : 0.0;
+                if (hoInstV != null) d += hoEnvV[i] - hoInstV[i];
                 if (pRe != null) d += pRe[i];
                 d = Math.Abs(d); if (d > peak) peak = d;
             }

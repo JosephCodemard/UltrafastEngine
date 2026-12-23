@@ -102,7 +102,7 @@ class AmplifierElement(TypedDict, total=False):
     absorptionProfile: Union[float, str, Dict[str, Any], List[Any]]
     """Position-dependent absorption alpha(x, y, z) [1/m] A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     n2Scale: Union[float, str, Dict[str, Any], List[Any]]
-    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
+    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
     comment: Any
@@ -163,7 +163,7 @@ class AopdfElement(TypedDict, total=False):
     absorptionProfile: Union[float, str, Dict[str, Any], List[Any]]
     """Position-dependent absorption alpha(x, y, z) [1/m] A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     n2Scale: Union[float, str, Dict[str, Any], List[Any]]
-    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
+    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
     comment: Any
@@ -222,7 +222,7 @@ class ApertureElement(TypedDict, total=False):
     absorptionProfile: Union[float, str, Dict[str, Any], List[Any]]
     """Position-dependent absorption alpha(x, y, z) [1/m] A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     n2Scale: Union[float, str, Dict[str, Any], List[Any]]
-    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
+    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
     comment: Any
@@ -285,7 +285,7 @@ class BeamSplitterElement(TypedDict, total=False):
     absorptionProfile: Union[float, str, Dict[str, Any], List[Any]]
     """Position-dependent absorption alpha(x, y, z) [1/m] A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     n2Scale: Union[float, str, Dict[str, Any], List[Any]]
-    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
+    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
     comment: Any
@@ -329,6 +329,12 @@ class BulkElement(TypedDict, total=False):
     """false forces linear propagation Default: true (gap: false)."""
     n2: float
     """Nonlinear index (overrides the material's) [m^2/W]"""
+    n4M4PerW2: float
+    """Fifth-order index coefficient, index change n4 I^2 (overrides the material's; docs/reference/nonlinear.md#higher-order-and-saturating-kerr) [m^4/W^2] Default: the material's (0)."""
+    n6M6PerW3: float
+    """Seventh-order index coefficient, index change n6 I^3 (overrides the material's) [m^6/W^3] Default: the material's (0)."""
+    kerrSaturationIntensityWPerM2: float
+    """Saturation intensity of the instantaneous Kerr term, n2 I / (1 + I/Isat) (overrides the material's); not together with n4 or n6 [W/m^2] Default: the material's (none)."""
     kerrAnisotropy: float
     """Cubic anisotropy sigma = (chi1111 - 3 chi1122) / chi1111 of the electronic Kerr response (overrides the material's); n2 is then the value for light along [100] Default: the material's (BaF2 -1.2, others 0)."""
     kerrCutAxis: Union[float, List[float]]
@@ -374,7 +380,7 @@ class BulkElement(TypedDict, total=False):
     absorptionProfile: Union[float, str, Dict[str, Any], List[Any]]
     """Position-dependent absorption alpha(x, y, z) [1/m] A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     n2Scale: Union[float, str, Dict[str, Any], List[Any]]
-    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
+    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
     comment: Any
@@ -455,7 +461,7 @@ class ChirpedMirrorElement(TypedDict, total=False):
     absorptionProfile: Union[float, str, Dict[str, Any], List[Any]]
     """Position-dependent absorption alpha(x, y, z) [1/m] A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     n2Scale: Union[float, str, Dict[str, Any], List[Any]]
-    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
+    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
     comment: Any
@@ -540,7 +546,7 @@ class CrystalElement(TypedDict, total=False):
     absorptionProfile: Union[float, str, Dict[str, Any], List[Any]]
     """Position-dependent absorption alpha(x, y, z) [1/m] A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     n2Scale: Union[float, str, Dict[str, Any], List[Any]]
-    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
+    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
     comment: Any
@@ -583,7 +589,7 @@ class CustomElement(TypedDict, total=False):
     absorptionProfile: Union[float, str, Dict[str, Any], List[Any]]
     """Position-dependent absorption alpha(x, y, z) [1/m] A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     n2Scale: Union[float, str, Dict[str, Any], List[Any]]
-    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
+    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
     comment: Any
@@ -654,7 +660,7 @@ class DeformableMirrorElement(TypedDict, total=False):
     absorptionProfile: Union[float, str, Dict[str, Any], List[Any]]
     """Position-dependent absorption alpha(x, y, z) [1/m] A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     n2Scale: Union[float, str, Dict[str, Any], List[Any]]
-    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
+    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
     comment: Any
@@ -703,7 +709,7 @@ class DelayElement(TypedDict, total=False):
     absorptionProfile: Union[float, str, Dict[str, Any], List[Any]]
     """Position-dependent absorption alpha(x, y, z) [1/m] A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     n2Scale: Union[float, str, Dict[str, Any], List[Any]]
-    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
+    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
     comment: Any
@@ -762,7 +768,7 @@ class DichroicElement(TypedDict, total=False):
     absorptionProfile: Union[float, str, Dict[str, Any], List[Any]]
     """Position-dependent absorption alpha(x, y, z) [1/m] A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     n2Scale: Union[float, str, Dict[str, Any], List[Any]]
-    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
+    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
     comment: Any
@@ -829,7 +835,7 @@ class DispersionElement(TypedDict, total=False):
     absorptionProfile: Union[float, str, Dict[str, Any], List[Any]]
     """Position-dependent absorption alpha(x, y, z) [1/m] A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     n2Scale: Union[float, str, Dict[str, Any], List[Any]]
-    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
+    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
     comment: Any
@@ -877,6 +883,12 @@ class FaradayRotatorElement(TypedDict, total=False):
     """false forces linear propagation Default: true (gap: false)."""
     n2: float
     """Nonlinear index (overrides the material's) [m^2/W]"""
+    n4M4PerW2: float
+    """Fifth-order index coefficient, index change n4 I^2 (overrides the material's; docs/reference/nonlinear.md#higher-order-and-saturating-kerr) [m^4/W^2] Default: the material's (0)."""
+    n6M6PerW3: float
+    """Seventh-order index coefficient, index change n6 I^3 (overrides the material's) [m^6/W^3] Default: the material's (0)."""
+    kerrSaturationIntensityWPerM2: float
+    """Saturation intensity of the instantaneous Kerr term, n2 I / (1 + I/Isat) (overrides the material's); not together with n4 or n6 [W/m^2] Default: the material's (none)."""
     kerrAnisotropy: float
     """Cubic anisotropy sigma = (chi1111 - 3 chi1122) / chi1111 of the electronic Kerr response (overrides the material's); n2 is then the value for light along [100] Default: the material's (BaF2 -1.2, others 0)."""
     kerrCutAxis: Union[float, List[float]]
@@ -922,7 +934,7 @@ class FaradayRotatorElement(TypedDict, total=False):
     absorptionProfile: Union[float, str, Dict[str, Any], List[Any]]
     """Position-dependent absorption alpha(x, y, z) [1/m] A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     n2Scale: Union[float, str, Dict[str, Any], List[Any]]
-    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
+    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
     comment: Any
@@ -1015,7 +1027,7 @@ class FiberElement(TypedDict, total=False):
     absorptionProfile: Union[float, str, Dict[str, Any], List[Any]]
     """Position-dependent absorption alpha(x, y, z) [1/m] A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     n2Scale: Union[float, str, Dict[str, Any], List[Any]]
-    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
+    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
     comment: Any
@@ -1058,7 +1070,7 @@ class FilterElement(TypedDict, total=False):
     absorptionProfile: Union[float, str, Dict[str, Any], List[Any]]
     """Position-dependent absorption alpha(x, y, z) [1/m] A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     n2Scale: Union[float, str, Dict[str, Any], List[Any]]
-    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
+    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
     comment: Any
@@ -1145,7 +1157,7 @@ class GainElement(TypedDict, total=False):
     absorptionProfile: Union[float, str, Dict[str, Any], List[Any]]
     """Position-dependent absorption alpha(x, y, z) [1/m] A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     n2Scale: Union[float, str, Dict[str, Any], List[Any]]
-    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
+    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
     comment: Any
@@ -1185,6 +1197,12 @@ class GapElement(TypedDict, total=False):
     """false forces linear propagation Default: true (gap: false)."""
     n2: float
     """Nonlinear index (overrides the material's) [m^2/W]"""
+    n4M4PerW2: float
+    """Fifth-order index coefficient, index change n4 I^2 (overrides the material's; docs/reference/nonlinear.md#higher-order-and-saturating-kerr) [m^4/W^2] Default: the material's (0)."""
+    n6M6PerW3: float
+    """Seventh-order index coefficient, index change n6 I^3 (overrides the material's) [m^6/W^3] Default: the material's (0)."""
+    kerrSaturationIntensityWPerM2: float
+    """Saturation intensity of the instantaneous Kerr term, n2 I / (1 + I/Isat) (overrides the material's); not together with n4 or n6 [W/m^2] Default: the material's (none)."""
     kerrAnisotropy: float
     """Cubic anisotropy sigma = (chi1111 - 3 chi1122) / chi1111 of the electronic Kerr response (overrides the material's); n2 is then the value for light along [100] Default: the material's (BaF2 -1.2, others 0)."""
     kerrCutAxis: Union[float, List[float]]
@@ -1230,7 +1248,7 @@ class GapElement(TypedDict, total=False):
     absorptionProfile: Union[float, str, Dict[str, Any], List[Any]]
     """Position-dependent absorption alpha(x, y, z) [1/m] A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     n2Scale: Union[float, str, Dict[str, Any], List[Any]]
-    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
+    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
     comment: Any
@@ -1337,7 +1355,7 @@ class GratingElement(TypedDict, total=False):
     absorptionProfile: Union[float, str, Dict[str, Any], List[Any]]
     """Position-dependent absorption alpha(x, y, z) [1/m] A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     n2Scale: Union[float, str, Dict[str, Any], List[Any]]
-    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
+    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
     comment: Any
@@ -1390,7 +1408,7 @@ class GratingPairElement(TypedDict, total=False):
     absorptionProfile: Union[float, str, Dict[str, Any], List[Any]]
     """Position-dependent absorption alpha(x, y, z) [1/m] A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     n2Scale: Union[float, str, Dict[str, Any], List[Any]]
-    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
+    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
     comment: Any
@@ -1497,7 +1515,7 @@ class InterfaceElement(TypedDict, total=False):
     absorptionProfile: Union[float, str, Dict[str, Any], List[Any]]
     """Position-dependent absorption alpha(x, y, z) [1/m] A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     n2Scale: Union[float, str, Dict[str, Any], List[Any]]
-    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
+    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
     comment: Any
@@ -1558,7 +1576,7 @@ class LeakMirrorElement(TypedDict, total=False):
     absorptionProfile: Union[float, str, Dict[str, Any], List[Any]]
     """Position-dependent absorption alpha(x, y, z) [1/m] A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     n2Scale: Union[float, str, Dict[str, Any], List[Any]]
-    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
+    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
     comment: Any
@@ -1613,7 +1631,7 @@ class LensElement(TypedDict, total=False):
     absorptionProfile: Union[float, str, Dict[str, Any], List[Any]]
     """Position-dependent absorption alpha(x, y, z) [1/m] A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     n2Scale: Union[float, str, Dict[str, Any], List[Any]]
-    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
+    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
     comment: Any
@@ -1676,7 +1694,7 @@ class MaskElement(TypedDict, total=False):
     absorptionProfile: Union[float, str, Dict[str, Any], List[Any]]
     """Position-dependent absorption alpha(x, y, z) [1/m] A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     n2Scale: Union[float, str, Dict[str, Any], List[Any]]
-    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
+    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
     comment: Any
@@ -1729,7 +1747,7 @@ class MeasuredFieldElement(TypedDict, total=False):
     absorptionProfile: Union[float, str, Dict[str, Any], List[Any]]
     """Position-dependent absorption alpha(x, y, z) [1/m] A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     n2Scale: Union[float, str, Dict[str, Any], List[Any]]
-    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
+    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
     comment: Any
@@ -1836,7 +1854,7 @@ class MirrorElement(TypedDict, total=False):
     absorptionProfile: Union[float, str, Dict[str, Any], List[Any]]
     """Position-dependent absorption alpha(x, y, z) [1/m] A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     n2Scale: Union[float, str, Dict[str, Any], List[Any]]
-    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
+    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
     comment: Any
@@ -1921,7 +1939,7 @@ class ModulatorElement(TypedDict, total=False):
     absorptionProfile: Union[float, str, Dict[str, Any], List[Any]]
     """Position-dependent absorption alpha(x, y, z) [1/m] A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     n2Scale: Union[float, str, Dict[str, Any], List[Any]]
-    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
+    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
     comment: Any
@@ -1973,6 +1991,12 @@ class NdFilterElement(TypedDict, total=False):
     """false forces linear propagation Default: true (gap: false)."""
     n2: float
     """Nonlinear index (overrides the material's) [m^2/W]"""
+    n4M4PerW2: float
+    """Fifth-order index coefficient, index change n4 I^2 (overrides the material's; docs/reference/nonlinear.md#higher-order-and-saturating-kerr) [m^4/W^2] Default: the material's (0)."""
+    n6M6PerW3: float
+    """Seventh-order index coefficient, index change n6 I^3 (overrides the material's) [m^6/W^3] Default: the material's (0)."""
+    kerrSaturationIntensityWPerM2: float
+    """Saturation intensity of the instantaneous Kerr term, n2 I / (1 + I/Isat) (overrides the material's); not together with n4 or n6 [W/m^2] Default: the material's (none)."""
     kerrAnisotropy: float
     """Cubic anisotropy sigma = (chi1111 - 3 chi1122) / chi1111 of the electronic Kerr response (overrides the material's); n2 is then the value for light along [100] Default: the material's (BaF2 -1.2, others 0)."""
     kerrCutAxis: Union[float, List[float]]
@@ -2028,7 +2052,7 @@ class NdFilterElement(TypedDict, total=False):
     absorptionProfile: Union[float, str, Dict[str, Any], List[Any]]
     """Position-dependent absorption alpha(x, y, z) [1/m] A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     n2Scale: Union[float, str, Dict[str, Any], List[Any]]
-    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
+    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
     comment: Any
@@ -2115,7 +2139,7 @@ class OscillatorElement(TypedDict, total=False):
     absorptionProfile: Union[float, str, Dict[str, Any], List[Any]]
     """Position-dependent absorption alpha(x, y, z) [1/m] A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     n2Scale: Union[float, str, Dict[str, Any], List[Any]]
-    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
+    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
     comment: Any
@@ -2167,6 +2191,12 @@ class PlateElement(TypedDict, total=False):
     """false forces linear propagation Default: true (gap: false)."""
     n2: float
     """Nonlinear index (overrides the material's) [m^2/W]"""
+    n4M4PerW2: float
+    """Fifth-order index coefficient, index change n4 I^2 (overrides the material's; docs/reference/nonlinear.md#higher-order-and-saturating-kerr) [m^4/W^2] Default: the material's (0)."""
+    n6M6PerW3: float
+    """Seventh-order index coefficient, index change n6 I^3 (overrides the material's) [m^6/W^3] Default: the material's (0)."""
+    kerrSaturationIntensityWPerM2: float
+    """Saturation intensity of the instantaneous Kerr term, n2 I / (1 + I/Isat) (overrides the material's); not together with n4 or n6 [W/m^2] Default: the material's (none)."""
     kerrAnisotropy: float
     """Cubic anisotropy sigma = (chi1111 - 3 chi1122) / chi1111 of the electronic Kerr response (overrides the material's); n2 is then the value for light along [100] Default: the material's (BaF2 -1.2, others 0)."""
     kerrCutAxis: Union[float, List[float]]
@@ -2222,7 +2252,7 @@ class PlateElement(TypedDict, total=False):
     absorptionProfile: Union[float, str, Dict[str, Any], List[Any]]
     """Position-dependent absorption alpha(x, y, z) [1/m] A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     n2Scale: Union[float, str, Dict[str, Any], List[Any]]
-    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
+    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
     comment: Any
@@ -2275,7 +2305,7 @@ class PolarizerElement(TypedDict, total=False):
     absorptionProfile: Union[float, str, Dict[str, Any], List[Any]]
     """Position-dependent absorption alpha(x, y, z) [1/m] A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     n2Scale: Union[float, str, Dict[str, Any], List[Any]]
-    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
+    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
     comment: Any
@@ -2340,7 +2370,7 @@ class PolarizingSplitterElement(TypedDict, total=False):
     absorptionProfile: Union[float, str, Dict[str, Any], List[Any]]
     """Position-dependent absorption alpha(x, y, z) [1/m] A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     n2Scale: Union[float, str, Dict[str, Any], List[Any]]
-    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
+    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
     comment: Any
@@ -2395,7 +2425,7 @@ class PrismElement(TypedDict, total=False):
     absorptionProfile: Union[float, str, Dict[str, Any], List[Any]]
     """Position-dependent absorption alpha(x, y, z) [1/m] A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     n2Scale: Union[float, str, Dict[str, Any], List[Any]]
-    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
+    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
     comment: Any
@@ -2432,7 +2462,7 @@ class ProbeElement(TypedDict, total=False):
     absorptionProfile: Union[float, str, Dict[str, Any], List[Any]]
     """Position-dependent absorption alpha(x, y, z) [1/m] A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     n2Scale: Union[float, str, Dict[str, Any], List[Any]]
-    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
+    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
     comment: Any
@@ -2477,7 +2507,7 @@ class ResonatorElement(TypedDict, total=False):
     absorptionProfile: Union[float, str, Dict[str, Any], List[Any]]
     """Position-dependent absorption alpha(x, y, z) [1/m] A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     n2Scale: Union[float, str, Dict[str, Any], List[Any]]
-    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
+    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
     comment: Any
@@ -2518,7 +2548,7 @@ class RotatorElement(TypedDict, total=False):
     absorptionProfile: Union[float, str, Dict[str, Any], List[Any]]
     """Position-dependent absorption alpha(x, y, z) [1/m] A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     n2Scale: Union[float, str, Dict[str, Any], List[Any]]
-    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
+    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
     comment: Any
@@ -2581,7 +2611,7 @@ class SaturableAbsorberElement(TypedDict, total=False):
     absorptionProfile: Union[float, str, Dict[str, Any], List[Any]]
     """Position-dependent absorption alpha(x, y, z) [1/m] A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     n2Scale: Union[float, str, Dict[str, Any], List[Any]]
-    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
+    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
     comment: Any
@@ -2666,7 +2696,7 @@ class SlmElement(TypedDict, total=False):
     absorptionProfile: Union[float, str, Dict[str, Any], List[Any]]
     """Position-dependent absorption alpha(x, y, z) [1/m] A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     n2Scale: Union[float, str, Dict[str, Any], List[Any]]
-    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
+    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
     comment: Any
@@ -2739,7 +2769,7 @@ class SpectralShaperElement(TypedDict, total=False):
     absorptionProfile: Union[float, str, Dict[str, Any], List[Any]]
     """Position-dependent absorption alpha(x, y, z) [1/m] A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     n2Scale: Union[float, str, Dict[str, Any], List[Any]]
-    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
+    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
     comment: Any
@@ -2799,6 +2829,12 @@ class ThinFilmPolarizerElement(TypedDict, total=False):
     """false forces linear propagation Default: true (gap: false)."""
     n2: float
     """Nonlinear index (overrides the material's) [m^2/W]"""
+    n4M4PerW2: float
+    """Fifth-order index coefficient, index change n4 I^2 (overrides the material's; docs/reference/nonlinear.md#higher-order-and-saturating-kerr) [m^4/W^2] Default: the material's (0)."""
+    n6M6PerW3: float
+    """Seventh-order index coefficient, index change n6 I^3 (overrides the material's) [m^6/W^3] Default: the material's (0)."""
+    kerrSaturationIntensityWPerM2: float
+    """Saturation intensity of the instantaneous Kerr term, n2 I / (1 + I/Isat) (overrides the material's); not together with n4 or n6 [W/m^2] Default: the material's (none)."""
     kerrAnisotropy: float
     """Cubic anisotropy sigma = (chi1111 - 3 chi1122) / chi1111 of the electronic Kerr response (overrides the material's); n2 is then the value for light along [100] Default: the material's (BaF2 -1.2, others 0)."""
     kerrCutAxis: Union[float, List[float]]
@@ -2854,7 +2890,7 @@ class ThinFilmPolarizerElement(TypedDict, total=False):
     absorptionProfile: Union[float, str, Dict[str, Any], List[Any]]
     """Position-dependent absorption alpha(x, y, z) [1/m] A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     n2Scale: Union[float, str, Dict[str, Any], List[Any]]
-    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
+    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
     comment: Any
@@ -2899,7 +2935,7 @@ class TransformElement(TypedDict, total=False):
     absorptionProfile: Union[float, str, Dict[str, Any], List[Any]]
     """Position-dependent absorption alpha(x, y, z) [1/m] A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     n2Scale: Union[float, str, Dict[str, Any], List[Any]]
-    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
+    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
     comment: Any
@@ -2942,7 +2978,7 @@ class UserElement(TypedDict, total=False):
     absorptionProfile: Union[float, str, Dict[str, Any], List[Any]]
     """Position-dependent absorption alpha(x, y, z) [1/m] A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     n2Scale: Union[float, str, Dict[str, Any], List[Any]]
-    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
+    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     comment: Any
     """Free text."""
     description: Any
@@ -3001,7 +3037,7 @@ class WavefrontElement(TypedDict, total=False):
     absorptionProfile: Union[float, str, Dict[str, Any], List[Any]]
     """Position-dependent absorption alpha(x, y, z) [1/m] A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     n2Scale: Union[float, str, Dict[str, Any], List[Any]]
-    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
+    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
     comment: Any
@@ -3066,7 +3102,7 @@ class WaveplateElement(TypedDict, total=False):
     absorptionProfile: Union[float, str, Dict[str, Any], List[Any]]
     """Position-dependent absorption alpha(x, y, z) [1/m] A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     n2Scale: Union[float, str, Dict[str, Any], List[Any]]
-    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
+    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
     comment: Any

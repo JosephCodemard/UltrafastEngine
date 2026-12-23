@@ -823,8 +823,13 @@ def sampled_beam(z_m: Sequence[float], radius_m: Sequence[float]) -> dict:
 
 # materials and coatings
 def material(index: Any = None, n2: Optional[float] = None, base: Optional[str] = None, raman: Any = None,
-             attenuation: Any = None, gas: Optional[Mapping[str, Any]] = None, index_reference: Optional[str] = None, **extra) -> dict:
+             attenuation: Any = None, gas: Optional[Mapping[str, Any]] = None, index_reference: Optional[str] = None,
+             n4_m4_per_w2: Optional[float] = None, n6_m6_per_w3: Optional[float] = None,
+             kerr_saturation_intensity_w_per_m2: Optional[float] = None, **extra) -> dict:
+    """A material block. ``n4_m4_per_w2`` and ``n6_m6_per_w3`` add n4 I^2 + n6 I^3 to the Kerr index change;
+    ``kerr_saturation_intensity_w_per_m2`` saturates the instantaneous Kerr term, n2 I / (1 + I/Isat), and excludes them."""
     return _clean({"base": base, "index": index, "indexReference": index_reference, "n2": n2, "raman": raman,
+                   "n4M4PerW2": n4_m4_per_w2, "n6M6PerW3": n6_m6_per_w3, "kerrSaturationIntensityWPerM2": kerr_saturation_intensity_w_per_m2,
                    "attenuation": attenuation, "gas": gas, **extra})
 
 

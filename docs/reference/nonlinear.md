@@ -13,12 +13,12 @@ The keys that matter; every key with its default is in the [option reference](op
 
 | where | keys |
 |---|---|
-| material ([`material`](options.md#material)) | `n2` (m²/W), `raman` (a delayed-response model, below), `ramanFraction`, `kerrAnisotropy` |
-| element ([`nonlinearMedium`](options.md#nonlinearmedium)) | `nonlinear`, `n2` and `kerrAnisotropy` (override the material's), `raman`, `fR`, `selfSteepening`, `kerrLens`, `kerrLensModel`, `kerrCutAxis`, `kerrAzimuthDeg`, `timeResponse`, `replaceKerr`, `beam` |
+| material ([`material`](options.md#material)) | `n2` (m²/W), `n4M4PerW2`, `n6M6PerW3`, `kerrSaturationIntensityWPerM2`, `raman` (a delayed-response model, below), `ramanFraction`, `kerrAnisotropy` |
+| element ([`nonlinearMedium`](options.md#nonlinearmedium)) | `nonlinear`, `n2`, `n4M4PerW2`, `n6M6PerW3`, `kerrSaturationIntensityWPerM2` and `kerrAnisotropy` (override the material's), `raman`, `fR`, `selfSteepening`, `kerrLens`, `kerrLensModel`, `kerrCutAxis`, `kerrAzimuthDeg`, `timeResponse`, `replaceKerr`, `beam` |
 | run spec [`physics`](options.md#physics) | `nonlinear`, `selfSteepening`, `raman`, `fieldMode` (`auto`, `envelope`, `carrier`), `fieldHarmonic` (default 3), `polarization` (`jones`, `scalar`) |
 | run spec [`stepper`](options.md#stepper) | `method` (`adaptive`, `rk4ip`), `tolerance` (1e-6), `maxPhasePerStepRad` (0.01), `maxAreaChangePerStep` (0.05), `minStepM`, `maxStepM`, `maxSteps`, `steps` |
 
-Bulk elements have no `shockTimeS`: their self-steepening factor is 1 + Ω/ω0. Only fibres take a set shock time. There is no built-in n4, n6 or saturating Kerr kind; a higher-order Kerr term has to be written as a user `timeResponse` (`expression`), as [below](#higher-order-kerr-terms-through-an-extra-response).
+Bulk elements have no `shockTimeS`: their self-steepening factor is 1 + Ω/ω0. Only fibres take a set shock time. The fifth- and seventh-order terms (n4, n6) and a saturating Kerr law are [built in](#higher-order-and-saturating-kerr).
 With self-steepening the conserved quantity of the Kerr term is not the energy but the photon number weighted by the shock factor, Σ |A(Ω)|² / (1 + Ω τ_shock) (for the default τ_shock = 1/ω0 this is the usual photon number Σ |A|² / ω). A fibre with its own shock time (the 0.56 fs of the supercontinuum benchmark against 1/ω0 = 0.44 fs at 835 nm) therefore changes the plain photon number Σ |A|² / ω by about 1 % without Raman and 4 % with it over an octave-wide spectrum; the weighted number stays constant to 1e-4 (`DudleyTests.ShockTerm_*`). Raman scattering moves photons to lower frequencies and lowers the energy but leaves this number unchanged.
 
 The delayed-response kinds and their parameters are under *Model kinds* in the option reference
@@ -290,11 +290,60 @@ seen by the nonlinear step, the B-integral and the reported peak intensity use t
   fundamental matrix on the same Runge-Kutta steps, so the lensed medium has a ray matrix M_K = [[A, B / n], [n C, D]] in the
   reduced beam parameter q̂ = q / n, which maps any Gaussian beam through the same lens.
 
-## Higher-order Kerr terms through an extra response
+## Higher-order and saturating Kerr
 
-The index change n2 I of the Kerr term can be extended to n2 I + n4 I² + n6 I³ by adding a user time response that carries only the higher
-terms. The response is added to the medium's own Kerr term (`mode: "add"`), so n2 stays the material's value. In `expression`, `I` is the
-cycle-averaged intensity in W/m², the same I that the Kerr term uses. Give n4 in m⁴/W² and n6 in m⁶/W³:
+Three keys extend the index change of the built-in Kerr term. Each can sit on a [material](options.md#material) or on an element
+(which wins over the material), and takes `replace`, `add` and `transform` [overrides](models.md#overrides) on an element.
+
+| key | unit | index change (linear light) |
+|---|---|---|
+| `n4M4PerW2` | m⁴/W² | n4 I², added to n2 I |
+| `n6M6PerW3` | m⁶/W³ | n6 I³, added to n2 I |
+| `kerrSaturationIntensityWPerM2` | W/m² | n2 I / (1 + I / I_sat) instead of n2 I |
+
+```json
+{ "id": "cell", "type": "bulk", "material": "FusedSilica", "lengthM": 0.003,
+  "n4M4PerW2": -2e-37, "n6M6PerW3": 6e-54, "beam": { "kind": "constant", "radiusM": 1e-4 } }
+```
+
+In Python, `ultrafast.build.material(...)` takes `n4_m4_per_w2`, `n6_m6_per_w3` and `kerr_saturation_intensity_w_per_m2`; element keys
+pass through `bulk(...)`. All three are zero or off by default and the engine ships no values: published n4 values disagree with each
+other, so take yours from a measurement of your material.
+
+* n4 and n6 are instantaneous: no Raman share, and they are not scaled by fR. The delayed Raman part of n2 stays as it is.
+* The saturating law applies to the instantaneous electronic part only (the isotropic terms, the coherent ⅓ term and the cubic
+  anisotropy); the delayed Raman part does not saturate. It is a phenomenological law, and it excludes n4 and n6: give one law.
+* `replaceKerr: true` switches all of them off with n2. A position-dependent `n2Scale` scales them by the same factor as n2.
+* The values are taken as given: they are not scaled with the pressure or density of a gas.
+* These terms are part of the reported B-integral (a user response is not) and of the grid planner's estimate. The critical power and
+  `kerrLens` use n2 only.
+* Gain elements and χ(2) crystals have their own nonlinearity and do not read these keys.
+* The device back-ends do not hold these terms: the element runs on the CPU, with a note.
+
+### Polarisation
+
+The polarisation is that of an isotropic, Kleinman-symmetric instantaneous medium, proportional to (e·e)^k e of the field, averaged over
+a cycle and normalised to linear light. With I = |Ax|² + |Ay|² and P = Ax² + Ay² (as intensities), each component j sees the rate
+i k0 (α A_j + β A_j*), with
+
+α = n4 (4 I² + 2 |P|²) / 10 + n6 (8 I³ + 12 I |P|²) / 35,  β = 4 n4 I P / 10 + n6 (12 I² P + 3 P |P|²) / 35.
+
+Linear light sees n4 I² and n6 I³. Circular light sees (2/5) n4 I² and (8/35) n6 I³ (the analogue of ⅔ for n2). The
+[carrier-resolved model](#carrier-resolved-field-model) uses the instantaneous index change (2/5) n4 (e²)² + (8/35) n6 (e²)³, with e² the
+instantaneous intensity, which gives the same fundamental; raise `physics.fieldHarmonic` to 5 (n4) or 7 (n6) where the harmonics matter.
+In a medium without dispersion those harmonics are phase matched, and their back-action on the fundamental grows with length (1.2e-3 of
+the Kerr phase after 10 µm at n2 I of 3e-3, 1.2e-5 after 1 µm).
+
+In a flat-top pulse in a medium without dispersion the phase at the centre is exactly
+
+φ = (ω0 / c) L (n2 I + n4 I² + n6 I³),
+
+which the engine reproduces to 1e-5 (`HigherOrderKerrTests`).
+
+### Other saturating laws
+
+A user time response can carry any other law. It is added to the medium's own Kerr term (`mode: "add"`), and `I` is the cycle-averaged
+intensity in W/m²:
 
 ```json
 "overrides": [
@@ -304,17 +353,7 @@ cycle-averaged intensity in W/m², the same I that the Kerr term uses. Give n4 i
 ]
 ```
 
-In a medium without dispersion the nonlinear phase at the centre of a flat-top pulse is then exactly
-
-φ = (ω0 / c) L (n2 I + n4 I² + n6 I³),
-
-and the engine reproduces it to 1e-5 or better for an 8th-order super-Gaussian pulse of 200 fs at 800 nm (n2 = 3e-20 m²/W, n4 = −2e-37 m⁴/W², n6 = 6e-54 m⁶/W³, I of order 1e17 W/m²;
-`NonlinearAuditTests.HigherOrderKerr_UserResponse_GivesTheClosedFormPhaseOfAFlatTopPulse`). A negative n4 saturates the Kerr effect. Notes:
-
-* The term follows the intensity at each instant, so it is instantaneous and has no Raman share. With self-steepening on, it steepens the pulse like n2 I does.
-* Use `selfSteepening: false` and no Raman to compare with the closed form; in a dispersive medium the phase at the pulse centre also changes through the pulse shape.
-* The same form takes any saturating law, for example `"n2sat * I / (1 + I / Isat)"` with `n2sat` and `Isat` as parameters.
-* A user response is not part of the reported B-integral, which stays the n2 value.
+A user response follows the intensity at each instant, is not part of the reported B-integral and forces the general solver path.
 
 ## Carrier-resolved field model
 

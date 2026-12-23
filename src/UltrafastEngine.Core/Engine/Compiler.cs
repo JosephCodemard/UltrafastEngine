@@ -511,6 +511,13 @@ namespace UltrafastEngine.Engine
                     throw new ModelException("element '" + ce.Id + "': carrier-resolved propagation in a cubic-anisotropic Kerr medium (XPW) is vector and takes the Kerr and Raman responses only, plus the built-in plasma; "
                         + "this element has " + vwhy + " (" + string.Join(", ", ce.Nonlinear.Medium.ExtraResponses.Select(r => r.Description).Concat(ce.Nonlinear.Medium.Rotational != null ? new[] { "rotational Raman" } : new string[0]))
                         + "). Use physics.fieldMode \"envelope\", remove that response, or remove kerrAnisotropy.");
+                if (ce.Nonlinear.CarrierResolved && !ce.Nonlinear.Medium.ReplaceKerr && (ce.Nonlinear.Medium.N4 != 0 || ce.Nonlinear.Medium.N6 != 0))
+                {
+                    int need = ce.Nonlinear.Medium.N6 != 0 ? 7 : 5;
+                    if (run.Physics.FieldHarmonic < need)
+                        c.Out.Notes.Add("element " + ce.Id + ": carrier-resolved higher-order Kerr makes harmonic " + need.ToString(CultureInfo.InvariantCulture) + "; physics.fieldHarmonic " + run.Physics.FieldHarmonic.ToString("G4", CultureInfo.InvariantCulture)
+                            + " may fold it back onto the pulse (raise it to " + need.ToString(CultureInfo.InvariantCulture) + " where the harmonics matter)");
+                }
                 if (ce.Nonlinear.CarrierResolved && !ce.Nonlinear.Medium.HasCubicAnisotropy && Math.Abs(c.Out.Input.Ay.Sum(z => z.Magnitude)) > 0 && !FieldProblem.UsesVectorForPlasma(ce.Nonlinear.Medium))
                 {
                     var why2 = ce.Nonlinear.Medium.ExtraResponses.Any(r => r is PlasmaResponse) ? FieldProblem.VectorResponseReason(ce.Nonlinear.Medium) : null;
@@ -1647,6 +1654,34 @@ namespace UltrafastEngine.Engine
             }
         }
 
+        /// <summary>n4, n6 and the saturation intensity of the built-in Kerr term: element &gt; override &gt; material, with the add / transform rules.
+        /// The polynomial and the saturating law exclude each other; "replaceKerr": true switches both off with n2.</summary>
+        private static void ApplyHigherOrderKerr(Ctx c, SystemElement e, Material m, NonlinearMedium med)
+        {
+            double Record(string key, double v, ModelSource src, double fromMaterial, string unit)
+            {
+                if (!double.IsNaN(v) && (v != 0 || fromMaterial != 0))
+                    c.Out.Provenance.Record("element:" + e.Id, key, v.ToString("G4", CultureInfo.InvariantCulture) + " " + unit,
+                        src == ModelSource.EngineDefault ? ModelSource.MaterialDefault : src, Find(c, e, key)?.Origin ?? (e.Json.Has(key) ? "element " + e.Id : "material " + m.Name));
+                return v;
+            }
+            double n4 = Num(c, e, "n4M4PerW2", m.N4, out var n4Src), n6 = Num(c, e, "n6M6PerW3", m.N6, out var n6Src);
+            double isat = Num(c, e, "kerrSaturationIntensityWPerM2", m.KerrSaturationIntensityWPerM2, out var satSrc);
+            med.N4 = Record("n4M4PerW2", n4, n4Src, m.N4, "m^4/W^2");
+            med.N6 = Record("n6M6PerW3", n6, n6Src, m.N6, "m^6/W^3");
+            med.KerrSaturationIntensityWPerM2 = Record("kerrSaturationIntensityWPerM2", isat, satSrc, m.KerrSaturationIntensityWPerM2, "W/m^2");
+            if (double.IsNaN(med.N4) || double.IsInfinity(med.N4) || double.IsNaN(med.N6) || double.IsInfinity(med.N6))
+                throw new ModelException("element '" + e.Id + "': n4M4PerW2 and n6M6PerW3 must be finite numbers");
+            bool given = e.Json.Has("kerrSaturationIntensityWPerM2") || Find(c, e, "kerrSaturationIntensityWPerM2") != null
+                || c.Ov.FindModifiers("element", e.Id, e.Type, "kerrSaturationIntensityWPerM2").Count > 0;
+            double sat = med.KerrSaturationIntensityWPerM2;
+            if ((given && double.IsNaN(sat)) || (!double.IsNaN(sat) && !(sat > 0) ) || double.IsInfinity(sat))
+                throw new ModelException("element '" + e.Id + "': kerrSaturationIntensityWPerM2 must be a positive number of W/m^2 (got " + sat.ToString("G4", CultureInfo.InvariantCulture) + "); leave the key out for no saturation");
+            if (med.HasKerrSaturation && (med.N4 != 0 || med.N6 != 0))
+                throw new ModelException("element '" + e.Id + "': both a polynomial Kerr law (n4M4PerW2 " + med.N4.ToString("G4", CultureInfo.InvariantCulture) + ", n6M6PerW3 " + med.N6.ToString("G4", CultureInfo.InvariantCulture)
+                    + ") and a saturating one (kerrSaturationIntensityWPerM2 " + sat.ToString("G4", CultureInfo.InvariantCulture) + "); choose one law (set the other's keys to 0 or leave them out)");
+        }
+
         /// <summary>Lists, in the provenance and the run notes, the catalogue values of the material that a nonlinear element really used
         /// (a value the run spec or the system file overrides is not listed).</summary>
         private static void ReportNonlinearCatalogue(Ctx c, SystemElement e, Material m, NonlinearMedium med, bool n2Overridden, bool kerrOverridden, bool ramanOverridden)
@@ -1773,6 +1808,7 @@ namespace UltrafastEngine.Engine
             bool fibreN2 = n2r == null && m.Name != null && m.Name.StartsWith("fiber:", StringComparison.Ordinal);
             if (!fibreN2) med.N2 = ResolveScalar(c, e, "n2", med.N2, ref n2Src, out n2How);
             c.Out.Provenance.Record("element:" + e.Id, "n2", med.N2.ToString("G4", CultureInfo.InvariantCulture) + " m^2/W" + (n2How != null ? " (" + n2How + ")" : ""), n2Src, n2r?.Origin ?? (n2InElement ? "element " + e.Id : "material " + m.Name));
+            ApplyHigherOrderKerr(c, e, m, med);
             // cubic anisotropy of the electronic Kerr response: element > override > material; orientation from the element
             var kar = Find(c, e, "kerrAnisotropy");
             med.KerrAnisotropy = kar != null ? kar.RawValue.AsDouble() : e.Json.Has("kerrAnisotropy") ? e.Json.GetDouble("kerrAnisotropy", 0) : m.KerrAnisotropy;
@@ -2135,9 +2171,10 @@ namespace UltrafastEngine.Engine
             {
                 double sc = 0; for (int k = 0; k < nz; k++) sc += Avg(props.N2Scale, L * (k + 0.5) / nz, 2) / nz;
                 med.N2 *= sc;   // Kerr, the delayed (Raman) fraction of n2 and the cubic anisotropy are all fractions of n2
+                med.N4 *= sc; med.N6 *= sc;   // the higher-order Kerr follows the same factor
                 bool scalesRot = med.Rotational != null;
                 if (scalesRot) med.Rotational = new ScaledAnisotropicResponse(med.Rotational, sc);
-                ce.Notes.Add(string.Format(CultureInfo.InvariantCulture, "n2Scale {0} (intensity^2-weighted): every third-order response x {1:G5} (Kerr, Raman{2}{3})", how, sc,
+                ce.Notes.Add(string.Format(CultureInfo.InvariantCulture, "n2Scale {0} (intensity^2-weighted): every third-order response x {1:G5} (Kerr with n4 and n6, Raman{2}{3})", how, sc,
                     scalesRot ? ", rotational Raman" : "", med.ExtraResponses.Count > 0 ? "; user-defined responses are not scaled" : ""));
             }
             if (props.IndexChange != null)
@@ -2519,11 +2556,24 @@ namespace UltrafastEngine.Engine
                 foreach (var f in x.FaceSegments) { double b = f.Segment.BPerW(p0); if (b > 0) bEst += b * pw; }
                 foreach (var f in x.PassSegments) { double b = f.Segment.BPerW(p0); if (b > 0) bEst += b * Math.Max(1, f.Crossings) * pw; }
                 if (x.Nonlinear == null || x.Nonlinear.Medium.ReplaceKerr) continue;
-                double inv = 0; int ns = 200;
-                for (int k = 0; k < ns; k++) inv += x.Nonlinear.LengthM / ns / x.Nonlinear.Beam.EffectiveArea(x.Nonlinear.LengthM * (k + 0.5) / ns);
-                bEst += k0 * x.Nonlinear.Medium.N2 * pw * inv;
+                bEst += k0 * KerrPathEstimate(x.Nonlinear, pw, 200);
             }
             return bEst;
+        }
+
+        /// <summary>Integral of the built-in Kerr index change along a segment at peak power <paramref name="powerW"/> (m), for the grid planner:
+        /// n2 I, or |n2 I + n4 I^2 + n6 I^3| (saturated: n2 I / (1 + I / I_sat)) with a higher-order law.</summary>
+        internal static double KerrPathEstimate(NonlinearSegment s, double powerW, int slices)
+        {
+            var med = s.Medium;
+            double inv = 0, sum = 0;
+            for (int k = 0; k < slices; k++)
+            {
+                double dz = s.LengthM / slices, area = s.Beam.EffectiveArea(s.LengthM * (k + 0.5) / slices);
+                inv += dz / area;
+                if (med.HasHigherOrderKerr) sum += dz * Math.Abs(med.KerrIndexChange(powerW / area));
+            }
+            return med.HasHigherOrderKerr ? sum : med.N2 * powerW * inv;
         }
 
         /// <summary>Peak power of the provisional pulse after the group delays of the given elements (their spectral

@@ -267,6 +267,15 @@ namespace UltrafastEngine.Materials
                 m.Used.Remove("index");
             }
             if (o.Has("kerrAnisotropy")) { m.Used.Remove("kerrAnisotropy"); m.KerrAnisotropy = o.GetDouble("kerrAnisotropy", 0); m.Provenance["kerrAnisotropy"] = (m.KerrAnisotropy.ToString("G4", System.Globalization.CultureInfo.InvariantCulture), source, origin); }
+            void Higher(string key, string unit, Action<double> set)
+            {
+                if (!o.Has(key)) return;
+                double v = o.GetDouble(key, 0); set(v);
+                m.Provenance[key] = (v.ToString("G4", System.Globalization.CultureInfo.InvariantCulture) + " " + unit, source, origin);
+            }
+            Higher("n4M4PerW2", "m^4/W^2", v => m.N4 = v);
+            Higher("n6M6PerW3", "m^6/W^3", v => m.N6 = v);
+            Higher("kerrSaturationIntensityWPerM2", "W/m^2", v => m.KerrSaturationIntensityWPerM2 = v);
             if (o.Has("n2")) { m.Used.Remove("n2"); m.N2 = o.GetDouble("n2", 0); m.Provenance["n2"] = (m.N2.ToString("G4", System.Globalization.CultureInfo.InvariantCulture) + " m^2/W", source, origin); }
             if (o.TryGet("rotationalRaman", out var rr) && !rr.IsNull)
             {

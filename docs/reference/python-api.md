@@ -465,7 +465,9 @@ The matched mode of a multi-pass cell as a beam (element ``beam``, ``input_beam`
 
 ### `sampled_beam(z_m: Sequence[float], radius_m: Sequence[float]) -> dict`
 
-### `material(index: Any = None, n2: Optional[float] = None, base: Optional[str] = None, raman: Any = None, attenuation: Any = None, gas: Optional[Mapping[str, Any]] = None, index_reference: Optional[str] = None, **extra) -> dict`
+### `material(index: Any = None, n2: Optional[float] = None, base: Optional[str] = None, raman: Any = None, attenuation: Any = None, gas: Optional[Mapping[str, Any]] = None, index_reference: Optional[str] = None, n4_m4_per_w2: Optional[float] = None, n6_m6_per_w3: Optional[float] = None, kerr_saturation_intensity_w_per_m2: Optional[float] = None, **extra) -> dict`
+
+A material block. ``n4_m4_per_w2`` and ``n6_m6_per_w3`` add n4 I^2 + n6 I^3 to the Kerr index change; ``kerr_saturation_intensity_w_per_m2`` saturates the instantaneous Kerr term, n2 I / (1 + I/Isat), and excludes them.
 
 ### `sellmeier(B: Sequence[float], C: Sequence[float]) -> dict`
 

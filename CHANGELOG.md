@@ -2,6 +2,10 @@
 
 ## 1.0.0 (2026-12-04)
 
+**Built-in higher-order and saturating Kerr**
+- Added: `n4M4PerW2`, `n6M6PerW3` (index change n4 I² + n6 I³) and `kerrSaturationIntensityWPerM2` (n2 I / (1 + I/Isat)) on materials and elements, in the 1-D, carrier-resolved and spatial models, with the circular-light factors 2/5 and 8/35 and the terms in the B-integral ([Nonlinear physics](docs/reference/nonlinear.md#higher-order-and-saturating-kerr)). Python: `material(..., n4_m4_per_w2=..., n6_m6_per_w3=..., kerr_saturation_intensity_w_per_m2=...)`. CPU only.
+- Tests: `HigherOrderKerrTests` (9 new), `GpuTests.HigherOrderKerr_RunsOnTheCpuWithANote`.
+
 **Population states that persist between passes**
 - Added: `persist` on a population model (`true`, or `{"scope": "element" | "label", "darkTimeS": s}`): each later pass starts, at every depth and transverse point, from the states the previous pass left, relaxed with the light off over the lab time between them ([Ionisation](docs/reference/ionization.md#populations-that-persist-between-passes)). `ultrafast.build.population_preset(..., persist=...)`; the record gives `populationInitialM3.NAME`. Refused with `couplesTo: "plasma"`, history callbacks, coating layers and oscillator models.
 - Fixed: an element run several times in a loop reported the population values of its first run only; energies now add up, the final densities are the last run's and the peaks the largest.
