@@ -8,7 +8,7 @@
 //   delegate void ModelFunction(ModelCall call)
 //   enum ModelFunctionFlags { None, CarrierResolved = 1, Complex = 2, SpPair = 4 }   same bits as UF_MODEL_* in ultrafast.h
 //   enum ModelCategory { Index = 1, Attenuation = 2, N2 = 3, Field = 4, DelayedResponse = 5, Signal = 6, IonizationRate = 7,
-//                        Recombination = 8, Avalanche = 9, PlasmaIndex = 10, Population = 12 }
+//                        Recombination = 8, Avalanche = 9, PlasmaIndex = 10, Population = 12, Merit = 13, CollisionRate = 14 }
 //                                same codes as UF_MODEL_CATEGORY_*
 //   sealed class ModelCall      Category, Mode, N, BaseRe, BaseIm, Vars, Signals, Params, ElementId, Layer, Pass, OutRe, OutIm, ImWritten, SpPair
 //     static string[] VariableNames(ModelCategory c)     the ABI-stable order of the variables (C: ctx->names)
@@ -84,6 +84,9 @@ namespace UltrafastEngine.Models
         /// <summary>A merit or constraint quantity of an optimize study (Engine/StudyMerit.cs): variables are the study's "vars" names and the
         /// names of earlier merit terms, each of length 1; base 0; OutRe[0] is the value. Runs after the simulation, on the calling thread.</summary>
         Merit = 13,
+        /// <summary>The electron collision rate (1/s) of a plasma with a hot-electron temperature (Physics/UserPlasmaRates.cs): variables Te, rho,
+        /// I, t, t_lab, omega0, lambda0, n0, tau_c. State-dependent: expressions only.</summary>
+        CollisionRate = 14,
     }
 
     /// <summary>
@@ -164,15 +167,16 @@ namespace UltrafastEngine.Models
                 case ModelCategory.DelayedResponse:
                 case ModelCategory.Signal: return new[] { "t" };
                 case ModelCategory.IonizationRate: return new[] { "I", "I_inst", "E", "omega0", "lambda0", "n0", "t", "t_lab", "x", "y", "z" };
-                case ModelCategory.Recombination: return new[] { "rho", "rho_n_left", "I", "t", "t_lab", "omega0", "lambda0", "n0", "rho_neg", "rho_pos" };
-                case ModelCategory.Avalanche: return new[] { "rho", "I", "sigma", "U", "n0", "omega0", "lambda0", "tau_c", "t", "t_lab" };
-                case ModelCategory.PlasmaIndex: return new[] { "rho", "rho_c", "n0", "omega0", "lambda0", "tau_c", "nu", "I", "t", "t_lab" };
+                case ModelCategory.Recombination: return new[] { "rho", "rho_n_left", "I", "t", "t_lab", "omega0", "lambda0", "n0", "rho_neg", "rho_pos", "Te" };
+                case ModelCategory.Avalanche: return new[] { "rho", "I", "sigma", "U", "n0", "omega0", "lambda0", "tau_c", "t", "t_lab", "Te" };
+                case ModelCategory.CollisionRate: return new[] { "Te", "rho", "I", "t", "t_lab", "omega0", "lambda0", "n0", "tau_c" };
+                case ModelCategory.PlasmaIndex: return new[] { "rho", "rho_c", "n0", "omega0", "lambda0", "tau_c", "nu", "I", "t", "t_lab", "rho_h", "Te" };
                 case ModelCategory.Population: return new[] { "rho", "G_ion", "G_aval", "I", "I_inst", "E", "F", "t", "t_lab", "omega0", "k0", "n0", "x", "y", "z" };
                 default: return new string[0];
             }
         }
 
-        public static string CategoryName(ModelCategory c) => c == ModelCategory.DelayedResponse ? "delayedResponse" : c == ModelCategory.IonizationRate ? "ionizationRate" : c == ModelCategory.PlasmaIndex ? "plasmaIndex" : c.ToString().ToLowerInvariant();
+        public static string CategoryName(ModelCategory c) => c == ModelCategory.DelayedResponse ? "delayedResponse" : c == ModelCategory.IonizationRate ? "ionizationRate" : c == ModelCategory.PlasmaIndex ? "plasmaIndex" : c == ModelCategory.CollisionRate ? "collisionRate" : c.ToString().ToLowerInvariant();
     }
 
     /// <summary>Builds <see cref="ModelCall"/>s and wraps functions as replace-mode models.</summary>

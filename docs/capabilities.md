@@ -90,7 +90,8 @@ tools: [Assets](assets/README.md).
 ### Common questions
 
 * **Free electrons in solids (high-energy lasers in crystals and glass)?** Yes in bulk elements, plates, windows and fibres: Keldysh (or MPI)
-  photo-ionisation across the band gap, avalanche, recombination, and the Drude index with inverse-bremsstrahlung absorption, in the 1-D,
+  photo-ionisation across the band gap, avalanche, recombination, and the Drude index with inverse-bremsstrahlung absorption (optionally with separate electron and hole densities and a
+  hot-electron temperature; gases also have electron attachment and negative ions), in the 1-D,
   carrier-resolved and spatial models ([Ionisation](reference/ionization.md)), and in χ(2) crystal elements (one rate per field at its own carrier; CPU only; band gaps
   of BBO, LBO, KDP, KTP and LiNbO₃ are estimates from the transmission edge). Ionisation that cannot matter is skipped automatically in bulk elements, with a note.
 * **Does circular light become elliptical on a mirror at an angle?** Yes when the mirror is a real surface: bare glass or metal (a material

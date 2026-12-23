@@ -2490,6 +2490,15 @@ Photo-ionisation and plasma (docs/reference/ionization.md).
 | `attachmentRatePerS` | number | 1/s | 0 | Electron attachment rate eta: electrons become negative ions (air at 1 bar: 2.5e7) |
 | `ionIonRecombinationM3PerS` | number | m^3/s | 0 | Recombination of negative with positive ions |
 | `negativeIonDensityM3` | number | 1/m^3 | 0 | Negative ions present before the pulse |
+| `drudeMassRatio` | number | 1 | 1 | Effective mass of the free carriers over the electron mass in the Drude term (the reduced mass of electrons and holes); not with holes |
+| `holes` | boolean |  | false | Electrons and holes as separate densities, each with its own Drude term |
+| `holeDensityM3` | number | 1/m^3 | electronDensityM3 | Holes present before the pulse (with holes) |
+| `electronMassRatio` | number | 1 | 1 | Electron effective mass over m_e (with holes) |
+| `holeMassRatio` | number | 1 |  | Hole effective mass over m_e (required with holes, from a source) |
+| `holeCollisionTimeS` | number | s | collisionTimeS | Hole collision time (with holes) |
+| `electronTrappingTimeS` | number | s | infinite | Trapping of electrons alone (with holes) |
+| `holeTrappingTimeS` | number | s | infinite | Trapping of holes alone (with holes) |
+| `electronTemperature` | any |  | false | Hot-electron temperature: false, or {"electronPhononTimeS" (required, s), "latticeTemperatureK" (293.15), "birthTemperatureK" (the lattice temperature)}; integrates with rk4 |
 | `skipNegligible` | boolean |  | true | Leave the plasma term out of an element when a conservative bound (rates at 4 x the entry peak intensity over 4 x the effective pulse duration, avalanche included) keeps its Drude phase below 1e-6 rad and its absorbed energy below 1e-9 of the pulse; the element note gives the density bound. 1-D elements only; never with a prepared plasma |
 | `frequencyResolved` | boolean |  | true | Apply the Drude index at every frequency of the pulse (1/(omega (omega + i nu))); false: at the carrier only |
 | `avalanche` | boolean |  | true for solids; false for gases, unless collisionTimeS is given, which switches it on | Avalanche (impact) ionisation |
@@ -3187,6 +3196,14 @@ Tabulated reflectance / transmittance / phase against wavelength (keys as in doc
 | `minimumPhase` | boolean |  | false | Reflection phases from the Kramers-Kronig integral of the tabulated reflectance (at least 8 points; \|r\| = 1 outside the table) |
 | `name` | string |  |  | Label |
 | `lidt` | any |  |  | Damage threshold |
+
+### collisionRate / `expression`
+
+Electron collision rate nu (1/s), replacing 1 / ionization.collisionTimeS, from an expression in Te (K), rho (1/m^3), I (W/m^2), t, t_lab (s), omega0 (rad/s), lambda0 (m), n0, tau_c (s), base (1/s; add and transform), signals and the entries of params; also a bare string. Needs ionization.electronTemperature and ionization.frequencyResolved false; a model function is refused. More: [ionization.md#user-recombination-and-avalanche-rates](ionization.md#user-recombination-and-avalanche-rates)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `expr` | string |  |  | The collision rate (1/s) **Required.** |
 
 ### delayedResponse / `callback`
 

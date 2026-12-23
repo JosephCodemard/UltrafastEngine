@@ -129,6 +129,8 @@ typedef int (UF_CALL *uf_element_fn)(void* user, uf_element_ctx* ctx);
                                                    model function; 11 is kept for the gain-saturation hook              */
 #define UF_MODEL_CATEGORY_MERIT            13   /* a merit or constraint quantity of an optimize study (study files,
                                                    C# only for now): the study's names (length 1), base 0             */
+#define UF_MODEL_CATEGORY_COLLISION_RATE   14   /* electron collision rate 1/s of a plasma: state-dependent, expressions
+                                                   only (the code names the category)                                  */
 
 #define UF_MODEL_MODE_REPLACE    0
 #define UF_MODEL_MODE_ADD        1

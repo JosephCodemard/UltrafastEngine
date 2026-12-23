@@ -865,9 +865,9 @@ namespace UltrafastEngine.Engine
                 var spec = (c.Run.Signals ?? new List<SignalSpec>()).LastOrDefault(x => x.Name == name) ?? c.Sys.Signals.LastOrDefault(x => x.Name == name);
                 return spec != null ? spec.Fingerprint() : name;
             }
-            foreach (var kind in new[] { StateRateKind.Recombination, StateRateKind.Avalanche })
+            foreach (var kind in new[] { StateRateKind.Recombination, StateRateKind.Avalanche, StateRateKind.CollisionRate })
             {
-                string[] props = kind == StateRateKind.Recombination ? new[] { "recombination", "trapping" } : new[] { "avalanche" };
+                string[] props = kind == StateRateKind.Recombination ? new[] { "recombination", "trapping" } : kind == StateRateKind.CollisionRate ? new[] { "collisionRate" } : new[] { "avalanche" };
                 var mine = c.Ov.Rules.Where(r => !r.IsLayerRule && props.Any(p => string.Equals(r.Property, p, StringComparison.OrdinalIgnoreCase))
                     && (r.Matches("element", e.Id, e.Type) || r.Matches("material", m.Name, null) || r.Matches("global", null, null))).ToList();
                 if (mine.Count == 0) continue;
@@ -881,9 +881,14 @@ namespace UltrafastEngine.Engine
                     c.Out.Warnings.Add(props[0] + " rule " + r.Target + " (" + r.Origin + ") on element " + e.Id + " is shadowed by the replace rule of " + rep.Origin + ".");
                 }
                 var hooks = pr.Hooks ?? (pr.Hooks = new PlasmaRateHooks());
-                var list = kind == StateRateKind.Recombination ? hooks.Recombination : hooks.Avalanche;
+                var list = kind == StateRateKind.Recombination ? hooks.Recombination : kind == StateRateKind.CollisionRate ? hooks.CollisionRate : hooks.Avalanche;
+                if (kind == StateRateKind.CollisionRate && pr.ElectronTemperature == null)
+                    throw new ModelException("element " + e.Id + ": a collisionRate rule needs ionization.electronTemperature on the element");
+                if (kind == StateRateKind.CollisionRate && pr.FrequencyResolved)
+                    throw new ModelException("element " + e.Id + ": a collision rate that changes in time acts at the carrier: set ionization.frequencyResolved false");
                 string builtIn = kind == StateRateKind.Recombination
                     ? "rho/tau_rec + beta rho^2 (tau_rec = " + pr.RecombinationTimeS.ToString("R", CultureInfo.InvariantCulture) + " s, beta = " + pr.RecombinationBetaM3PerS.ToString("R", CultureInfo.InvariantCulture) + " m^3/s)"
+                    : kind == StateRateKind.CollisionRate ? "1 / tau_c (tau_c = " + pr.CollisionTimeS.ToString("R", CultureInfo.InvariantCulture) + " s)"
                     : pr.Avalanche ? "sigma I / U rho (Drude)" : "none (ionization.avalanche false)";
                 foreach (var r in ordered)
                 {
@@ -926,7 +931,7 @@ namespace UltrafastEngine.Engine
             var hooks = pr.IndexHooks ?? (pr.IndexHooks = new PlasmaIndexHooks());
             foreach (var r in ordered)
             {
-                var rule = PlasmaIndexRule.Create(r, c.Reg, Fingerprint, states);
+                var rule = PlasmaIndexRule.Create(r, c.Reg, Fingerprint, states, pr.ElectronTemperature != null);
                 hooks.Rules.Add(rule);
                 WarnModifier(c, r, "element " + e.Id, rule.Description);
             }

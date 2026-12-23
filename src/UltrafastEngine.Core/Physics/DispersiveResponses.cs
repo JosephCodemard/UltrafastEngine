@@ -8,6 +8,7 @@
 //
 // Classes (internal): DispersiveTerm (a response with its Delta n_d(t) arrays), DispersiveResponses
 //   Evaluate(ctx, responses, uRe, uIm, lockEach) -> terms or null   evaluates all responses; ordinary ones add into uRe / uIm
+//   (an IMultiDispersiveResponse, the electron and hole plasma, gives one term per part)
 //   AddRate(terms, a, omegaAbs, rate, offset, firstBin, wCut)       adds the dispersive rate of the field a (time domain) to rate[offset + j]
 //   AddToTime(terms, a, k0, n)                                      adds i k0 Delta n_d a into a time-domain array (for the step-size estimate)
 using System.Collections.Generic;
@@ -20,6 +21,8 @@ namespace UltrafastEngine.Physics
     internal sealed class DispersiveTerm
     {
         public IDispersiveResponse Response;
+        public int Term;   // of an IMultiDispersiveResponse
+        public System.Numerics.Complex Spectral(double omega) => Response is IMultiDispersiveResponse m && m.TermCount > 1 ? m.Spectral(Term, omega, OmegaRef) : Response.Spectral(omega, OmegaRef);
         public double[] Re, Im;
         public double OmegaRef;
     }
@@ -33,7 +36,14 @@ namespace UltrafastEngine.Physics
             foreach (var resp in responses)
             {
                 System.Array.Clear(re, 0, n); System.Array.Clear(im, 0, n);
-                if (resp is IDispersiveResponse d && d.FrequencyResolved)
+                if (resp is IMultiDispersiveResponse multi && multi.FrequencyResolved && multi.TermCount > 1)
+                {
+                    var tre = new double[multi.TermCount][]; var tim = new double[multi.TermCount][];
+                    for (int k = 0; k < tre.Length; k++) { tre[k] = new double[n]; tim[k] = new double[n]; }
+                    if (lockEach) lock (resp) multi.EvaluateSplitTerms(ctx, re, im, tre, tim); else multi.EvaluateSplitTerms(ctx, re, im, tre, tim);
+                    for (int k = 0; k < tre.Length; k++) (terms ?? (terms = new List<DispersiveTerm>())).Add(new DispersiveTerm { Response = multi, Term = k, Re = tre[k], Im = tim[k], OmegaRef = ctx.Omega0 });
+                }
+                else if (resp is IDispersiveResponse d && d.FrequencyResolved)
                 {
                     var t = new DispersiveTerm { Response = d, Re = new double[n], Im = new double[n], OmegaRef = ctx.Omega0 };
                     if (lockEach) lock (resp) d.EvaluateSplit(ctx, re, im, t.Re, t.Im); else d.EvaluateSplit(ctx, re, im, t.Re, t.Im);
@@ -58,7 +68,7 @@ namespace UltrafastEngine.Physics
                 {
                     double w = omegaAbs[j];
                     if (!(w > 0) || w > wCut) continue;
-                    rate[offset + j] += Complex.ImaginaryOne * (w / c) * t.Response.Spectral(w, t.OmegaRef) * f[j];
+                    rate[offset + j] += Complex.ImaginaryOne * (w / c) * t.Spectral(w) * f[j];
                 }
             }
         }

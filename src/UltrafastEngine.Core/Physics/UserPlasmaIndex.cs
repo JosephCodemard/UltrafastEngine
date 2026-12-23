@@ -72,7 +72,7 @@ namespace UltrafastEngine.Physics
 
         /// <summary>The rule <paramref name="r"/>: an expression (expr = dn, exprIm = dk), a model function or the built-in kind drude. A constant,
         /// a table or another kind is an error naming the forms; an unknown variable is an error listing the variables.</summary>
-        public static PlasmaIndexRule Create(OverrideRule r, ModelRegistry reg, Func<string, string> signalFingerprint, IReadOnlyList<string> states = null)
+        public static PlasmaIndexRule Create(OverrideRule r, ModelRegistry reg, Func<string, string> signalFingerprint, IReadOnlyList<string> states = null, bool electronTemperature = false)
         {
             string origin = r.Origin + " (plasmaIndex)";
             string vars = string.Join(", ", Variables(r.Mode, states)) + " (the states of a population join them with \"couplesTo\": \"plasma\")";
@@ -94,6 +94,8 @@ namespace UltrafastEngine.Physics
                             catch (Exception e) { throw new ModelException(origin + ": " + e.Message + " Variables of a plasma index: " + vars + ".", e); }
                         }
                         var ex = Comp(text); var exIm = Comp(textIm);
+                        if (!electronTemperature && ((ex?.UsedVariables.Contains("Te") ?? false) || (exIm?.UsedVariables.Contains("Te") ?? false)))
+                            throw new ModelException(origin + ": Te (the electron temperature) needs ionization.electronTemperature on this element.");
                         var used = (ex?.UsedSignals ?? new string[0]).Concat(exIm?.UsedSignals ?? new string[0]).Distinct().OrderBy(x => x, StringComparer.Ordinal).ToList();
                         string sfp = used.Count == 0 ? "" : " [signals " + string.Join("; ", used.Select(n => signalFingerprint?.Invoke(n) ?? n)) + "]";
                         string pfp = p0.Count == 0 ? "" : " [params " + string.Join(",", p0.OrderBy(kv => kv.Key, StringComparer.Ordinal).Select(kv => kv.Key + "=" + kv.Value.ToString("R", CultureInfo.InvariantCulture))) + "]";
@@ -175,11 +177,12 @@ namespace UltrafastEngine.Physics
         /// <paramref name="builtIm"/> get the built-in Drude part that keeps its spectral factor (all 0 when a replace rule removes it), and
         /// <paramref name="userRe"/> / <paramref name="userIm"/> the user part at the carrier (the value after the rules minus the built-in part).
         /// <paramref name="drude"/> is 1 / (2 n0 rho_c (1 + 1/(omega0 tau_c)^2)), <paramref name="wt"/> = omega0 tau_c. Reentrant.</summary>
-        internal void Apply(ResponseContext ctx, PlasmaResponse p, double n0, double drude, double wt, double[] rho, double[] builtRe, double[] builtIm, double[] userRe, double[] userIm, PopulationHistory[] pops = null)
+        internal void Apply(ResponseContext ctx, PlasmaResponse p, double n0, double[] drude, double[] wt, double[] rho, double[] builtRe, double[] builtIm, double[] userRe, double[] userIm, PopulationHistory[] pops = null,
+            PlasmaExtras extras = null, double[] holeRe = null, double[] holeIm = null)
         {
             int n = ctx.N; double w0 = ctx.Omega0, c = PhysicalConstants.SpeedOfLightMPerS;
             var dRe = new double[n]; var dIm = new double[n];
-            for (int i = 0; i < n; i++) { dRe[i] = -drude * rho[i]; dIm[i] = p.Absorption ? drude * rho[i] / wt : 0; }
+            for (int i = 0; i < n; i++) { dRe[i] = -drude[i] * rho[i] + (holeRe?[i] ?? 0); dIm[i] = (p.Absorption ? drude[i] * rho[i] / wt[i] : 0) + (holeIm?[i] ?? 0); }
             bool replace = ReplacesBuiltIn;
             var re = replace ? new double[n] : (double[])dRe.Clone();
             var im = replace ? new double[n] : (double[])dIm.Clone();
@@ -189,7 +192,9 @@ namespace UltrafastEngine.Physics
             var bind = new Dictionary<string, double[]>(StringComparer.Ordinal)
             {
                 { "rho", (double[])rho.Clone() }, { "rho_c", new[] { p.CriticalDensityM3(w0) } }, { "n0", new[] { n0 } }, { "omega0", new[] { w0 } },
-                { "lambda0", new[] { 2 * Math.PI * c / w0 } }, { "tau_c", new[] { p.CollisionTimeS } }, { "nu", new[] { 1 / p.CollisionTimeS } },
+                { "lambda0", new[] { 2 * Math.PI * c / w0 } },
+                { "tau_c", extras?.Nu != null ? extras.Nu.Select(x => 1 / x).ToArray() : new[] { p.CollisionTimeS } }, { "nu", extras?.Nu != null ? (double[])extras.Nu.Clone() : new[] { 1 / p.CollisionTimeS } },
+                { "rho_h", extras?.RhoHole != null ? (double[])extras.RhoHole.Clone() : new double[n] }, { "Te", extras?.Te != null ? (double[])extras.Te.Clone() : new double[1] },
                 { "I", (double[])ctx.Intensity.Clone() }, { "t", (double[])t.Clone() }, { "t_lab", (double[])tl.Clone() },
             };
             // the states of the coupled populations, by name (after t_lab)

@@ -443,6 +443,8 @@ namespace UltrafastEngine.Schema
                 .Num("recombinationTimeS", "s", "Linear recombination time tau_rec").Num("recombinationBetaM3PerS", "m^3/s", "Quadratic recombination coefficient beta"));
             add(new ComponentSpec("model:avalanche", "expression", "Avalanche generation rate (1/(m^3 s)) from an expression in rho (1/m^3), I (W/m^2), sigma (m^2), U (J), n0, omega0 (rad/s), lambda0 (m), tau_c, t, t_lab (s), base (1/(m^3 s); add and transform), signals and the entries of params; also a bare string. Evaluated at every time sample; a model function is refused.").DocAt(SR).Open()
                 .Str("expr", "The generation rate (1/(m^3 s))", null, true));
+            add(new ComponentSpec("model:collisionRate", "expression", "Electron collision rate nu (1/s), replacing 1 / ionization.collisionTimeS, from an expression in Te (K), rho (1/m^3), I (W/m^2), t, t_lab (s), omega0 (rad/s), lambda0 (m), n0, tau_c (s), base (1/s; add and transform), signals and the entries of params; also a bare string. Needs ionization.electronTemperature and ionization.frequencyResolved false; a model function is refused.").DocAt(SR).Open()
+                .Str("expr", "The collision rate (1/s)", null, true));
             add(new ComponentSpec("model:avalanche", "drude", "The built-in sigma I / U rho (sigma the Drude avalanche cross-section, U the mean ionisation energy).").DocAt(SR));
             // plasma index kinds (Physics/UserPlasmaIndex.cs): override property plasmaIndex
             const string PI = "reference/ionization.md#user-plasma-index";

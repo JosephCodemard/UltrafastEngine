@@ -242,7 +242,7 @@ namespace UltrafastEngine.Models
 
         /// <summary>Properties that take replace, add and transform: a material's index and attenuation, n2 (material or element) and the
         /// position-dependent fields of an element.</summary>
-        private static readonly string[] AllModes = { "index", "attenuation", "extinction", "n2", "indexProfile", "absorptionProfile", "n2Scale", "dopingProfile", "ionizationRate", "recombination", "trapping", "avalanche", "plasmaIndex" };
+        private static readonly string[] AllModes = { "index", "attenuation", "extinction", "n2", "indexProfile", "absorptionProfile", "n2Scale", "dopingProfile", "ionizationRate", "recombination", "trapping", "avalanche", "plasmaIndex", "collisionRate" };
         /// <summary>Properties that take replace and add: an added time response, filter or Raman (delayed) response.</summary>
         private static readonly string[] ReplaceAdd = { "timeResponse", "filter", "raman", "population" };
 
@@ -268,7 +268,7 @@ namespace UltrafastEngine.Models
             if (Array.IndexOf(ok, Mode) >= 0) return;
             if (ok.Length == 1 && !IsKnownProperty(Property))
                 throw new ModelException("Override " + Target + " / " + Property + " (" + Origin + "): mode \"" + ModeName(Mode) + "\" needs a property that takes it, and \"" + Property
-                    + "\" is not one. Properties with add / transform: index, attenuation, extinction, n2, indexProfile, absorptionProfile, n2Scale, dopingProfile, ionizationRate, recombination (trapping), avalanche, plasmaIndex, raman (add), timeResponse (add), filter (add), population (add) and the numbers "
+                    + "\" is not one. Properties with add / transform: index, attenuation, extinction, n2, indexProfile, absorptionProfile, n2Scale, dopingProfile, ionizationRate, recombination (trapping), avalanche, plasmaIndex, collisionRate, raman (add), timeResponse (add), filter (add), population (add) and the numbers "
                     + string.Join(", ", OverridableProperties.All.Select(p => p.Name).Distinct()) + ".");
             throw new ModelException("Override " + Target + " / " + Property + " (" + Origin + "): mode \"" + ModeName(Mode) + "\" is not supported for "
                 + Property + ". Supported modes: " + string.Join(", ", ok.Select(ModeName)) + ".");

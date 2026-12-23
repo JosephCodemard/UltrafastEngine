@@ -2,6 +2,11 @@
 
 ## 1.0.0 (2026-12-04)
 
+**Electrons and holes, and the hot-electron temperature**
+- Added: `ionization.holes` with `electronMassRatio`, `holeMassRatio`, `holeCollisionTimeS`, `holeDensityM3`, `electronTrappingTimeS` and `holeTrappingTimeS`: separate densities, each with its own frequency-resolved Drude term; `ionization.drudeMassRatio` for the single-carrier mass ([Ionisation](docs/reference/ionization.md#electrons-and-holes)).
+- Added: `ionization.electronTemperature` (electron energy against a fixed lattice), the variable `Te` in plasma rules, and the override property `collisionRate` ([Ionisation](docs/reference/ionization.md#hot-electron-temperature)). CPU only; bulk elements only.
+- Tests: `ElectronHoleDrudeTests`, `HotElectronTests`.
+
 **Attachment and negative ions in the plasma**
 - Added: `ionization.attachmentRatePerS`, `ionIonRecombinationM3PerS` and `negativeIonDensityM3`: the plasma carries the negative-ion density, `values.peakNegativeIonDensityM3`; user `recombination` rules read `rho_neg` and `rho_pos` ([Ionisation](docs/reference/ionization.md#attachment-and-negative-ions)). CPU only; bulk elements only.
 - Tests: `PlasmaAttachmentTests`.

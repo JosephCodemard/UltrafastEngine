@@ -18,6 +18,12 @@
 // state holds the negative ions rho_neg after the depletion states: d rho / dt loses eta rho and beta rho (rho + rho_neg) (the positive
 // ions, by charge neutrality), d rho_neg / dt = eta rho - beta_np rho_neg (rho + rho_neg).
 //
+// With ionization.holes the state holds the hole density rho_h after the depletion states: d rho_h / dt = G + A - rho / tau_pair
+// - beta rho rho_h - rho_h / tau_h,trap, and the electrons lose rho / tau_e,trap as well. With ionization.electronTemperature (rk4) the state
+// holds the electron energy density u = 3/2 rho kB Te and the energy given to the lattice h:
+//   du/dt = P_IB - dh/dt - U A_drude - 3/2 kB Te L_e + 3/2 kB T_birth G,   dh/dt = 3/2 kB rho (Te - T_L) / tau_eph,   Te = max(T_L, 2u / (3 kB rho))
+// with P_IB = 2 k0 Im(dn_e(omega0)) I the inverse-bremsstrahlung power density and L_e the rate at which electrons are lost.
+//
 // The Euler path is today's forward-Euler loop, unchanged term by term (bit-identical results). A channel with a user ionisation rate
 // (Physics/UserIonizationRate.cs) takes W from an array evaluated once over the samples; the RK4 path interpolates that array linearly. The RK4 path samples the outputs
 // (density before sample i, ionisation power at sample i) at the grid times and integrates between them with sub-steps. User recombination
@@ -134,6 +140,12 @@ namespace UltrafastEngine.Physics
         // index of the negative-ion state in y (-1: none), and its peak
         private readonly int _neg;
         public double PeakNegativeIonM3 { get; private set; }
+        public double PeakHoleM3 { get; private set; }
+        // indices of the hole, electron-energy and lattice-heat states in y (-1: none)
+        private readonly int _hole, _u;
+        private const double KB = 1.380649e-23;
+        /// <summary>Optional outputs, one value per sample (hole density, electron temperature, collision rate), and the end values of u and h.</summary>
+        public PlasmaExtras Extras { get; set; }
         /// <summary>The depletion states at the end of the window (they only grow: their peaks).</summary>
         public double[] FinalIonised { get; private set; }
 
@@ -145,6 +157,8 @@ namespace UltrafastEngine.Physics
             _uMean = p.MeanEnergyJ;
             _k = p.Channels.Count;
             _neg = p.HasIons ? 1 + _k : -1;
+            _hole = p.Holes ? 1 + _k : -1;   // never with ions (refused)
+            _u = p.ElectronTemperature != null ? 1 + _k + (_neg >= 0 || _hole >= 0 ? 1 : 0) : -1;
             _quasiStatic = new bool[_k]; _yi = new YudinIvanovRate[_k]; _oriented = new bool[_k];
             // carrier-resolved: quasi-static rate at the instantaneous field |E| = sqrt(I_inst / (n0 c eps0))
             for (int k = 0; k < _k; k++)
@@ -165,7 +179,7 @@ namespace UltrafastEngine.Physics
             if (p.Populations.Count > 0)
             {
                 _pops = new PopulationRun[p.Populations.Count];
-                int first = 1 + _k + (_neg >= 0 ? 1 : 0), off = first;
+                int first = 1 + _k + ExtraStates, off = first;
                 for (int q = 0; q < _pops.Length; q++) { _pops[q] = p.Populations[q].NewRun(ctx, off); off += _pops[q].StateCount; }
                 _popStates = off - first;
             }
@@ -199,7 +213,8 @@ namespace UltrafastEngine.Physics
         private double RateAt(int k, int i, double s, double I, double iInst) => _user != null && _user[k] != null ? Drive(_user[k], i, s)
             : _oriented[k] && Drive(_ctx.Field, i, s) < 0 ? _p.Channels[k].Rate.StaticRate(-Field(iInst)) : Rate(k, I, iInst);
 
-        public int StateCount => 1 + _k + (_neg >= 0 ? 1 : 0) + _popStates;
+        public int StateCount => 1 + _k + ExtraStates + _popStates;
+        private int ExtraStates => (_neg >= 0 || _hole >= 0 ? 1 : 0) + (_u >= 0 ? 2 : 0);
 
         private double Field(double iInst) => Math.Sqrt(Math.Max(0, iInst) / (_n0 * _c * PlasmaResponse.RateConstants.Eps0FPerM));
         private double Rate(int k, double I, double iInst)
@@ -213,7 +228,36 @@ namespace UltrafastEngine.Physics
             }
             return _quasiStatic[k] ? _p.Channels[k].Rate.StaticRate(Field(iInst)) : _p.Channels[k].Rate.Rate(I);
         }
-        private double Recombination(double r, double rn) => (double.IsInfinity(_p.RecombinationTimeS) ? 0 : r / _p.RecombinationTimeS) + _p.RecombinationBetaM3PerS * r * (r + rn);
+        private double Recombination(double r, double pos) => (double.IsInfinity(_p.RecombinationTimeS) ? 0 : r / _p.RecombinationTimeS) + _p.RecombinationBetaM3PerS * r * pos;
+        private double InitialHoles => double.IsNaN(_p.InitialHoleDensityM3) ? _p.InitialDensityM3 : _p.InitialHoleDensityM3;
+        private double Loss(double r, double tau) => double.IsInfinity(tau) ? 0 : r / tau;
+
+        private double Temperature(double r, double u)
+        {
+            double tl = _p.ElectronTemperature.LatticeTemperatureK;
+            return r > 0 ? Math.Max(tl, u / (1.5 * KB * r)) : tl;
+        }
+
+        /// <summary>Sets the electrons' temperature and collision time for the rates that follow; returns the collision rate (1/s).</summary>
+        private double Electrons(int i, double s, double r, double I, double u, out double te)
+        {
+            te = Temperature(r, u);
+            double tau = _p.CollisionTimeS;
+            if (_hooks == null) return 1 / tau;
+            _hooks.Electrons(te, tau);
+            if (!_hooks.HasCollisionRate) return 1 / tau;
+            double nu = _hooks.CollisionRate(i, s, r, I, 1 / tau);
+            _hooks.Electrons(te, 1 / nu);
+            return nu;
+        }
+
+        /// <summary>P_IB / (rho I) = 2 k0 Im(dn_e(omega0)) / rho at collision rate nu.</summary>
+        private double HeatingPerElectron(double nu)
+        {
+            if (!_p.Absorption) return 0;
+            double w0 = _ctx.Omega0, x = nu / w0;
+            return 2 * (w0 / _c) * x / (2 * _n0 * _p.CriticalDensityM3(w0) * (1 + x * x));
+        }
         /// <summary>d rho_neg / dt: attachment less the ion-ion recombination with the positive ions (rho + rho_neg).</summary>
         private double NegativeIonRate(double r, double rn) => _p.AttachmentRatePerS * r - _p.IonIonRecombinationM3PerS * rn * (r + rn);
 
@@ -247,6 +291,8 @@ namespace UltrafastEngine.Physics
             var ionised = new double[K]; var before = new double[K];
             double r = _p.InitialDensityM3, dt = n > 1 ? ctx.T[1] - ctx.T[0] : 0, peak = r;
             double rn = _neg >= 0 ? _p.InitialNegativeIonDensityM3 : 0, peakNeg = rn;
+            if (_u >= 0) throw new InvalidOperationException("ionization.electronTemperature integrates with \"rk4\"");
+            double rh = _hole >= 0 ? InitialHoles : 0, peakHole = rh;
             for (int i = 0; i < n; i++)
             {
                 double I = ctx.Intensity[i];
@@ -269,7 +315,9 @@ namespace UltrafastEngine.Physics
                     double aval = _p.Avalanche ? _sigma * I / _uMean * r : 0;
                     if (AvalancheDrudeWPerM3 != null) AvalancheDrudeWPerM3[i] = aval * _uMean;
                     rho[i] = r; lossWPerM3[i] = loss;
-                    drho = gen + aval - (double.IsInfinity(_p.RecombinationTimeS) ? 0 : r / _p.RecombinationTimeS) - _p.RecombinationBetaM3PerS * r * (r + rn);
+                    double pair = Recombination(r, _hole >= 0 ? rh : r + rn);
+                    drho = gen + aval - pair;
+                    if (_hole >= 0) { if (Extras?.RhoHole != null) Extras.RhoHole[i] = rh; rh = Math.Max(0, rh + (gen + aval - pair - Loss(rh, _p.HoleTrappingTimeS)) * dt); }
                 }
                 else
                 {
@@ -278,8 +326,11 @@ namespace UltrafastEngine.Physics
                     if (fieldPart > 0) loss += fieldPart * _uMean;
                     if (AvalancheDrudeWPerM3 != null) AvalancheDrudeWPerM3[i] = (aval - fieldPart) * _uMean;
                     rho[i] = r; lossWPerM3[i] = loss;
-                    drho = gen + aval - _hooks.Recombination(i, 0, r, I, nLeft, rn);
+                    double pair = _hooks.Recombination(i, 0, r, I, nLeft, rn, _hole >= 0 ? rh : double.NaN);
+                    drho = gen + aval - pair;
+                    if (_hole >= 0) { if (Extras?.RhoHole != null) Extras.RhoHole[i] = rh; rh = Math.Max(0, rh + (gen + aval - pair - Loss(rh, _p.HoleTrappingTimeS)) * dt); }
                 }
+                if (_hole >= 0) { drho -= Loss(r, _p.ElectronTrappingTimeS); if (rh > peakHole) peakHole = rh; }
                 if (_neg >= 0)
                 {
                     drho -= _p.AttachmentRatePerS * r;
@@ -290,7 +341,7 @@ namespace UltrafastEngine.Physics
                 if (r > peak) peak = r;
             }
             Finish();
-            FinalIonised = ionised; PeakNegativeIonM3 = peakNeg;
+            FinalIonised = ionised; PeakNegativeIonM3 = peakNeg; PeakHoleM3 = peakHole;
             return peak;
         }
 
@@ -302,6 +353,7 @@ namespace UltrafastEngine.Physics
         public double Exponential(double[] rho, double[] lossWPerM3, double[] driftDeficit, double[] lossQuasiStaticWPerM3)
         {
             if (_neg >= 0) throw new InvalidOperationException("attachment and ion-ion recombination integrate with \"euler\" or \"rk4\"");
+            if (_hole >= 0 || _u >= 0) throw new InvalidOperationException("ionization.holes and ionization.electronTemperature integrate with \"rk4\" (holes also \"euler\")");
             if (_pops != null || _hooks != null) throw new InvalidOperationException("the exponential integrator takes the built-in avalanche and recombination only; use ionization.integrator \"rk4\" with user rates or coupled populations");
             var ctx = _ctx; int n = ctx.N, K = _k;
             var ionised = new double[K];
@@ -355,6 +407,9 @@ namespace UltrafastEngine.Physics
             y[0] = _p.InitialDensityM3;
             if (_neg >= 0) y[_neg] = _p.InitialNegativeIonDensityM3;
             double peakNeg = _neg >= 0 ? y[_neg] : 0;
+            if (_hole >= 0) y[_hole] = InitialHoles;
+            if (_u >= 0) y[_u] = 1.5 * KB * _p.ElectronTemperature.LatticeTemperatureK * y[0];
+            double peakHole = _hole >= 0 ? y[_hole] : 0, peakTe = _u >= 0 ? _p.ElectronTemperature.LatticeTemperatureK : 0;
             double[] gIon = null, gAval = null;
             if (_pops != null)
             {
@@ -373,7 +428,16 @@ namespace UltrafastEngine.Physics
                     gen += g;
                     Book(k, i, g, avail, quasiStatic, I, ref loss, driftDeficit, lossQuasiStaticWPerM3);
                 }
+                double te = 0, nu = 1 / _p.CollisionTimeS;
+                if (_u >= 0) nu = Electrons(i, 0, y[0], I, y[_u], out te);
                 double aval = _p.Avalanche ? _sigma * I / _uMean * y[0] : 0, drudePart = aval;
+                if (Extras != null)
+                {
+                    if (Extras.RhoHole != null) Extras.RhoHole[i] = _hole >= 0 ? y[_hole] : 0;
+                    if (Extras.Te != null) Extras.Te[i] = te;
+                    if (Extras.Nu != null) Extras.Nu[i] = nu;
+                }
+                if (te > peakTe) peakTe = te;
                 if (_hooks != null)
                 {
                     aval = _hooks.Avalanche(i, 0, y[0], I, _checkAvalanche, out double fieldPart);
@@ -386,8 +450,10 @@ namespace UltrafastEngine.Physics
                 if (i + 1 < n) RateSystem.Rk4Interval(this, i, ctx.T[i + 1] - ctx.T[i], y, w);
                 if (y[0] > peak) peak = y[0];
                 if (_neg >= 0 && y[_neg] > peakNeg) peakNeg = y[_neg];
+                if (_hole >= 0 && y[_hole] > peakHole) peakHole = y[_hole];
             }
-            PeakNegativeIonM3 = peakNeg;
+            PeakNegativeIonM3 = peakNeg; PeakHoleM3 = peakHole;
+            if (_u >= 0 && Extras != null) { Extras.PeakTe = peakTe; Extras.EnergyEndJPerM3 = y[_u]; Extras.HeatJPerM3 = y[_u + 1]; }
             Finish();
             FinalIonised = new double[K];
             Array.Copy(y, 1, FinalIonised, 0, K);
@@ -401,25 +467,39 @@ namespace UltrafastEngine.Physics
         {
             double I = Drive(_ctx.Intensity, i, s);
             double iInst = _ctx.InstantIntensity != null ? Drive(_ctx.InstantIntensity, i, s) : 0;
-            double r = y[0], gen = 0, rn = _neg >= 0 ? y[_neg] : 0;
+            double r = y[0], gen = 0, rn = _neg >= 0 ? y[_neg] : 0, pos = _hole >= 0 ? y[_hole] : r + rn;
             for (int k = 0; k < _k; k++)
             {
                 double g = RateAt(k, i, s, I, iInst) * Available(k, y, 1);
                 dy[1 + k] = g; gen += g;
             }
-            if (_pops == null)
+            double te = 0, nu = 1 / _p.CollisionTimeS, sigma = _sigma;
+            if (_u >= 0)
             {
-                if (_hooks == null) dy[0] = gen + (_p.Avalanche ? _sigma * I / _uMean * r : 0) - Recombination(r, rn);
-                else dy[0] = gen + _hooks.Avalanche(i, s, r, I, false, out _) - _hooks.Recombination(i, s, r, I, _hooks.NeedsNeutralsLeft ? NeutralsLeft(y, 1) : 0, rn);
-                if (_neg >= 0) { dy[0] -= _p.AttachmentRatePerS * r; dy[_neg] = NegativeIonRate(r, rn); }
-                return;
+                nu = Electrons(i, s, r, I, y[_u], out te);
+                if (_hooks != null && _hooks.HasCollisionRate) sigma = _p.AvalancheCrossSection(_ctx.Omega0, _n0, 1 / nu);
             }
-            double aval = _hooks == null ? (_p.Avalanche ? _sigma * I / _uMean * r : 0) : _hooks.Avalanche(i, s, r, I, false, out _);
-            double rec = _hooks == null ? Recombination(r, rn) : _hooks.Recombination(i, s, r, I, _hooks.NeedsNeutralsLeft ? NeutralsLeft(y, 1) : 0, rn);
-            if (_neg >= 0) { rec += _p.AttachmentRatePerS * r; dy[_neg] = NegativeIonRate(r, rn); }
+            double fieldPart = 0;
+            double aval = _hooks == null ? (_p.Avalanche ? sigma * I / _uMean * r : 0) : _hooks.Avalanche(i, s, r, I, false, out fieldPart);
+            double rec = _hooks == null ? Recombination(r, pos) : _hooks.Recombination(i, s, r, I, _hooks.NeedsNeutralsLeft ? NeutralsLeft(y, 1) : 0, rn, _hole >= 0 ? pos : double.NaN);
+            // lost: electrons per second and volume (pair recombination, trapping of the electron alone, attachment)
+            double lost = rec;
+            if (_hole >= 0)
+            {
+                lost += Loss(r, _p.ElectronTrappingTimeS);
+                dy[_hole] = gen + aval - rec - Loss(y[_hole], _p.HoleTrappingTimeS);
+            }
+            if (_neg >= 0) { lost += _p.AttachmentRatePerS * r; dy[_neg] = NegativeIonRate(r, rn); }
+            if (_u >= 0)
+            {
+                var t = _p.ElectronTemperature;
+                double relax = 1.5 * KB * r * (te - t.LatticeTemperatureK) / t.ElectronPhononTimeS;
+                dy[_u + 1] = relax;
+                dy[_u] = HeatingPerElectron(nu) * r * I - relax - _uMean * (aval - fieldPart) - 1.5 * KB * te * lost + 1.5 * KB * t.BirthTemperatureK * gen;
+            }
             double add = 0;
-            foreach (var p in _pops) add += p.Derivative(i, s, y, p.Offset, r, gen, aval, dy);
-            dy[0] = gen + aval - rec + add;
+            if (_pops != null) foreach (var p in _pops) add += p.Derivative(i, s, y, p.Offset, r, gen, aval, dy);
+            dy[0] = gen + aval - lost + add;
         }
 
         public double MaxRate(int i, double[] y)
@@ -438,15 +518,32 @@ namespace UltrafastEngine.Physics
                     : Rate(k, I, iInst);
                 max = Math.Max(max, w);
             }
-            double rhoRate;
-            if (_hooks == null) rhoRate = (_p.Avalanche ? _sigma * I / _uMean : 0) + (double.IsInfinity(_p.RecombinationTimeS) ? 0 : 1 / _p.RecombinationTimeS) + 2 * _p.RecombinationBetaM3PerS * Math.Max(0, y[0]);
+            double rhoRate, sig = _sigma, extra = 0;
+            if (_u >= 0)
+            {
+                // the energy relaxes at 1 / tau_eph; a collision rate that depends on Te also feeds it back (a difference quotient)
+                double r1 = Math.Max(0, y[0]), nu = Electrons(i, 0, r1, I, y[_u], out _);
+                extra = 1 / _p.ElectronTemperature.ElectronPhononTimeS;
+                if (_hooks != null && _hooks.HasCollisionRate)
+                {
+                    sig = _p.AvalancheCrossSection(_ctx.Omega0, _n0, 1 / nu);
+                    double du = Math.Max(y[_u] * 1e-6, 1e-12);
+                    if (r1 > 0) extra += Math.Abs(HeatingPerElectron(Electrons(i, 0, r1, I, y[_u] + du, out _)) - HeatingPerElectron(nu)) * r1 * I / du;
+                    Electrons(i, 0, r1, I, y[_u], out _);
+                }
+            }
+            if (_hole >= 0)
+                extra += (double.IsInfinity(_p.ElectronTrappingTimeS) ? 0 : 1 / _p.ElectronTrappingTimeS) + (double.IsInfinity(_p.HoleTrappingTimeS) ? 0 : 1 / _p.HoleTrappingTimeS) + _p.RecombinationBetaM3PerS * Math.Max(0, y[_hole]);
+            if (_hooks == null) rhoRate = (_p.Avalanche ? sig * I / _uMean : 0) + (double.IsInfinity(_p.RecombinationTimeS) ? 0 : 1 / _p.RecombinationTimeS) + 2 * _p.RecombinationBetaM3PerS * Math.Max(0, y[0]);
             else
             {
                 // user rates: |d(A - R)/d rho| at both ends of the interval (a difference quotient; exact for rates linear in rho)
                 double nLeft = _hooks.NeedsNeutralsLeft ? NeutralsLeft(y, 1) : 0, r0 = Math.Max(0, y[0]);
                 double rn0 = _neg >= 0 ? y[_neg] : 0;
-                rhoRate = Math.Max(_hooks.RhoRateBound(i, 0, r0, _ctx.Intensity[i], nLeft, rn0), _hooks.RhoRateBound(i, 1, r0, _ctx.Intensity[j], nLeft, rn0));
+                double rh0 = _hole >= 0 ? y[_hole] : double.NaN;
+                rhoRate = Math.Max(_hooks.RhoRateBound(i, 0, r0, _ctx.Intensity[i], nLeft, rn0, rh0), _hooks.RhoRateBound(i, 1, r0, _ctx.Intensity[j], nLeft, rn0, rh0));
             }
+            rhoRate += extra;
             if (_neg >= 0)
                 rhoRate += _p.AttachmentRatePerS + (_p.RecombinationBetaM3PerS + _p.IonIonRecombinationM3PerS) * (Math.Max(0, y[0]) + 2 * Math.Max(0, y[_neg]));
             if (_pops != null)
@@ -460,6 +557,8 @@ namespace UltrafastEngine.Physics
         {
             y[0] = Math.Max(0, y[0]);
             if (_neg >= 0) y[_neg] = Math.Max(0, y[_neg]);
+            if (_hole >= 0) y[_hole] = Math.Max(0, y[_hole]);
+            if (_u >= 0) y[_u] = Math.Max(0, y[_u]);
             for (int k = 0; k < _k; k++) y[1 + k] = Math.Min(Ceiling(k, y, 1), Math.Max(0, y[1 + k]));
         }
     }

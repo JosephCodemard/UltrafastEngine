@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1839 tests** in 205 classes. **1475** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **46** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1850 tests** in 207 classes. **1484** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **46** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -72,6 +72,7 @@ Every C# test of the engine: **1839 tests** in 205 classes. **1475** of them che
 | [Diffraction by apertures](#diffractiontests) | `DiffractionTests` | 8 | 6 |
 | [Fibres: dispersion-only analogues of the Luna examples](#dispersiononlyanaloguetests) | `DispersionOnlyAnalogueTests` | 2 | 2 |
 | [Fibres: Dudley, Genty and Coen (2006) supercontinuum example](#dudleytests) | `DudleyTests` | 6 | 6 |
+| [Photo-ionisation and plasma](#electronholedrudetests) | `ElectronHoleDrudeTests` | 5 | 4 |
 | [Environment setting: gas, pressure, humidity, regions](#environmenttests) | `EnvironmentTests` | 9 | 3 |
 | [Conic face sag and the conicConstant key](#facesagtests) | `FaceSagTests` | 7 | 7 |
 | [Curved faces and conic mirrors as sag phase screens on the transverse field; glass thickness profile for n2](#facescreentests) | `FaceScreenTests` | 9 | 9 |
@@ -112,6 +113,7 @@ Every C# test of the engine: **1839 tests** in 205 classes. **1475** of them che
 | [HITRAN plugin: speed and caching of the line sum](#hitranspeedtests) | `HitranSpeedTests` | 8 | 1 |
 | [HITRAN plugin: line shapes, files, partition sums, absorption in air](#hitrantests) | `HitranTests` | 18 | 10 |
 | [Fibres: hollow-capillary gas waveguide (Marcatili-Schmeltzer)](#hollowcapillarytests) | `HollowCapillaryTests` | 8 | 8 |
+| [Photo-ionisation and plasma](#hotelectrontests) | `HotElectronTests` | 6 | 5 |
 | [Component sheet: instruments and chi(2) crystals at 515 nm / 1030 nm / 2 um](#instrumentcrystalcomponenttests) | `InstrumentCrystalComponentTests` | 4 | 4 |
 | [Instrument device models: resolution, acceptance, detectors, filters](#instrumentdevicetests) | `InstrumentDeviceTests` | 8 | 3 |
 | [Instrument fixes: band edges, IAC peak, cross-correlator resolution and arms](#instrumentfixestests) | `InstrumentFixesTests` | 5 | 5 |
@@ -1299,6 +1301,18 @@ Fibres: Dudley, Genty and Coen (2006) supercontinuum example.
 | `OutputSpectrum_CoversThePublishedOctave` | Dudley, Genty & Coen, Rev. Mod. Phys. 78, 1135 (2006), Sec. III.A: -20 dB octave 550-1100 nm | extent contains the published range; the engine's range is 500-1225 nm |
 | `ShockTerm_ConservesThePhotonNumberWeightedByTheShockFactor` | GNLSE with the first-order shock term i tau_shock d/dt: invariant sum \|A\|^2 / (1 + Omega tau_shock) of the Kerr nonlinearity (analytic: d/dz = 2 Re[i gamma sum A* \|A\|^2 A] = 0); dispersion conserves every \|A(Omega)\|^2 | 1e-4 (weighted photon number, no Raman), 5e-4 (with Raman); the 1 / omega photon number drifts by 0.5-1.5 % (no Raman) and 3-5 % (Raman), the difference of the two weights |
 
+## ElectronHoleDrudeTests
+
+Photo-ionisation and plasma.
+
+| test | reference | tolerance |
+|---|---|---|
+| `ElectronTrapping_LeavesTheHoles` | electron trapping alone: rho_e = rho0 e^-t/tau while the holes stay | 1e-8 |
+| `EqualCollisionTimes_EqualTheReducedMassDrude` | equal collision times: 1/m_e + 1/m_h = 1/m_reduced, so the two species equal one Drude term with mass m_e m_h / (m_e + m_h) = 0.375 m_e | 1e-12 of the peak |
+| `Errors_HoleMassMissing_ReducedMassWithHoles_CrystalAndDevice` | -- | -- |
+| `Off_IsBitIdentical` | regression: without holes the new keys' defaults are the model before them; a zero added plasma index changes nothing with holes | bit identical; 1e-12 |
+| `PreparedDensities_FollowTheTwoSpeciesDrudeFilter` | two-species Drude filter exp(i (w/c) dn(w) L) on prepared densities, with its own collision time each | 1e-8 (solver tolerance 1e-11) |
+
 ## EnvironmentTests
 
 Environment setting: gas, pressure, humidity, regions.
@@ -1951,6 +1965,19 @@ Fibres: hollow-capillary gas waveguide (Marcatili-Schmeltzer).
 | `GasFill_SpmPhase_IsGammaP0Leff` | SPM phase gamma P0 L_eff with gamma from the gas n2 and A_eff = 1.497 a^2 (EH11) | 0.5 % |
 | `LinearRun_TransmissionAndPhase_AreExpIGammaL` | Marcatili & Schmeltzer (1964): exp(i gamma L) per frequency | 1e-9 (transmission), 1e-6 (phase) |
 | `Nisoli1996_KryptonHollowFibre_Throughput_AndBandwidth` (slow) | Nisoli, De Silvestri & Svelto, Appl. Phys. Lett. 68, 2793 (1996): 140 fs, 660 uJ -> 10 fs, 240 uJ (Kr, 2 atm) | transmission 3 %; TL <= 10 fs |
+
+## HotElectronTests
+
+Photo-ionisation and plasma.
+
+| test | reference | tolerance |
+|---|---|---|
+| `Avalanche_TakesUFromTheElectronGas` | an avalanche that takes the share f of the heating: with a = sigma I / U, rho = rho0 e^(f a t) and y = u - 3/2 rho kB TL obeys y' = (1 - f) sigma I rho - 3/2 kB TL rho' - y / tau | 1e-8 |
+| `CollisionRateRule_ReplacesTheCollisionTime` | a collision rate of 2 / tau_c is a collision time of tau_c / 2 | 1e-12 of the peak |
+| `ConstantHeating_RelaxesToTheClosedForm` | constant inverse-bremsstrahlung heating P and relaxation: Te(t) = TL + (2 P tau / (3 rho kB)) (1 - e^-t/tau) | 1e-8 |
+| `EnergyCloses` | energy conservation: electron energy at the end + heat given to the lattice - energy at the start = what the field lost | 1e-9 relative |
+| `Errors_FrequencyResolvedCollisionRate_Euler_CrystalTeAndDevice` | -- | -- |
+| `Off_IsBitIdentical` | regression: electronTemperature false is the model without the key | bit identical |
 
 ## InstrumentCrystalComponentTests
 

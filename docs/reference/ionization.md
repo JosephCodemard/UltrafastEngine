@@ -28,6 +28,8 @@ the run:
 | `avalanche` | impact ionisation; default on for solids, and on for a gas only when `collisionTimeS` is given |
 | `absorption` | `false` removes every energy loss of the plasma: the inverse-bremsstrahlung absorption and the ionisation energy (default `true`) |
 | `attachmentRatePerS`, `ionIonRecombinationM3PerS`, `negativeIonDensityM3` | attachment of electrons to molecules, recombination of the negative ions, negative ions present before the pulse ([attachment](#attachment-and-negative-ions)) |
+| `holes`, `electronMassRatio`, `holeMassRatio`, `holeCollisionTimeS`, `holeDensityM3`, `electronTrappingTimeS`, `holeTrappingTimeS`, `drudeMassRatio` | separate electron and hole densities ([electrons and holes](#electrons-and-holes)) |
+| `electronTemperature` | hot-electron temperature ([electron temperature](#hot-electron-temperature)) |
 | `electronDensityM3` | a plasma present before the pulse (a prepared plasma or a discharge); it decays with the recombination time |
 | `frequencyResolved` | apply the Drude index at every frequency of the pulse (default `true`) or at the carrier only |
 | `skipNegligible` | leave out an element's plasma term when a bound shows it negligible (default `true`, 1-D elements) |
@@ -313,6 +315,62 @@ the electron affinity to the gas, not to the field, so the energy ledger does no
 "ionization": { "attachmentRatePerS": 2.5e7, "recombinationBetaM3PerS": 2.2e-13, "ionIonRecombinationM3PerS": 2.2e-13 }
 ```
 
+### Electrons and holes
+
+By default a solid carries one density ρ with one Drude term (mass `drudeMassRatio` × m_e, 1 unless set). With
+`holes: true` the engine carries the electron density ρ_e and the hole density ρ_h:
+
+dρ_e/dt = G + A − ρ_e/τ_pair − β ρ_e ρ_h − ρ_e/τ_e,  dρ_h/dt = G + A − ρ_e/τ_pair − β ρ_e ρ_h − ρ_h/τ_h.
+
+G is photo-ionisation and A the avalanche, which the electrons drive. τ_pair is `recombinationTimeS`, β is
+`recombinationBetaM3PerS`, τ_e and τ_h are `electronTrappingTimeS` and `holeTrappingTimeS`. Each species has its own
+Drude term, applied at every frequency with its own collision time:
+
+Δn(ω) = −(e² / (2 n0 ε0 ω)) [ρ_e / (m_e (ω + iν_e)) + ρ_h / (m_h (ω + iν_h))].
+
+This is the two-species response used for the electron–hole plasma of pumped solids (Sokolowski-Tinten and von der
+Linde, Phys. Rev. B 61, 2643 (2000)). `electronMassRatio` defaults to 1; `holeMassRatio` has no default, so give it from
+a source. `holeCollisionTimeS` defaults to `collisionTimeS`, and `holeDensityM3` (holes present before the pulse) to
+`electronDensityM3`. With equal collision times the two terms equal one with the reduced mass. User `recombination`
+rules act on the pairs and read ρ_h as `rho_pos`; `plasmaIndex` rules read `rho_h`. The run reports
+`peakHoleDensityM3`.
+
+### Hot-electron temperature
+
+`electronTemperature` adds the energy density of the electron gas, u = (3/2) ρ k_B T_e, with the lattice held at T_L:
+
+du/dt = P_IB − (3/2) k_B ρ (T_e − T_L)/τ_eph − U A − (3/2) k_B T_e L + (3/2) k_B T_birth G,
+T_e = max(T_L, 2u / (3 k_B ρ)).
+
+This is the electron equation of the two-temperature model (Anisimov, Kapeliovich and Perel'man, Sov. Phys. JETP 39, 375
+(1974)) without transport or lattice heating. P_IB = 2 k0 Im(Δn_e(ω0)) I is the inverse-bremsstrahlung power at the
+carrier, U A the energy the avalanche takes from the gas, and L the rate at which electrons are lost. Photo-ionised
+electrons are born at `birthTemperatureK` (default T_L; their excess energy is not added).
+
+```jsonc
+"ionization": { "electronTemperature": { "electronPhononTimeS": 3e-13 }, "frequencyResolved": false }
+```
+
+`electronPhononTimeS` has no default; take it from a source (the value above is an illustration only).
+`latticeTemperatureK` is 293.15. The run reports `peakElectronTemperatureK`, `electronEnergyEndJ` and `electronHeatJ`
+(the energy given to the lattice). The two energies are integrals over the propagation steps: they close against the
+field's loss to about 1 part in 10⁹ at 0.5 % absorption.
+
+The built-in avalanche takes all of the inverse-bremsstrahlung power, U A = P_IB, so with it on the electrons are not
+heated. For heating, set `avalanche` false, or give a user `avalanche` rule that takes less than the whole power.
+
+The temperature acts on the light only through rules you write. `avalanche`, `recombination` and `plasmaIndex`
+expressions read `Te` (K). A `collisionRate` rule replaces the electrons' collision rate ν = 1/τ_c by an expression in
+`Te`, `rho`, `I` and `tau_c` (1/s), which then sets the Drude index, the heating and the avalanche cross-section. It
+needs `frequencyResolved` false, because a rate that changes in time acts at the carrier.
+
+```jsonc
+{ "target": "element:cell", "property": "collisionRate", "model": "(1 + Te / 3e4) / tau_c" }
+```
+
+Both extensions run on the CPU in bulk elements. A hot-electron temperature integrates with `rk4` (chosen for you);
+holes take `euler` or `rk4`.
+
 ### User ionisation rate
 
 An override rule with `"property": "ionizationRate"` changes the rate W (1/s per neutral) of a plasma channel in a bulk
@@ -421,7 +479,7 @@ rule with the highest source first, then the `add` and `transform` rules.
 
 | property | variables (units) |
 |---|---|
-| `recombination` | `rho` (1/m³), `rho_n_left` (the neutrals left over all channels, 1/m³), `rho_neg`, `rho_pos` (negative and positive ions, 1/m³; 0 and `rho` without [attachment](#attachment-and-negative-ions)), `I` (cycle-averaged intensity, W/m²), `t`, `t_lab` (s), `omega0` (rad/s), `lambda0` (m), `n0` |
+| `recombination` | `rho` (1/m³), `rho_n_left` (the neutrals left over all channels, 1/m³), `rho_neg`, `rho_pos` (negative ions and positive charge, 1/m³; 0 and `rho` without [attachment](#attachment-and-negative-ions) or holes), `Te` (K), `I` (cycle-averaged intensity, W/m²), `t`, `t_lab` (s), `omega0` (rad/s), `lambda0` (m), `n0` |
 | `avalanche` | `rho` (1/m³), `I` (W/m²), `sigma` (the built-in avalanche cross-section, m²), `U` (mean ionisation energy, J), `n0`, `omega0` (rad/s), `lambda0` (m), `tau_c` (collision time, s), `t`, `t_lab` (s) |
 
 Both also read the run's [signals](models.md#signals), the entries of `params` and, in `add` and `transform` mode, `base`.
@@ -783,6 +841,10 @@ focused; for paraxial beams it agrees with the envelope model.
 * `MultiStageIonizationTests`: two constant rates against the Bateman chain (1e-8); He⁺ ADK against the hydrogenic scaling
   4 Z⁵/F e^(−2Z³/3F) (1e-6); a 10 nm argon cell takes Ip₁ D₁ + Ip₂ D₂ from the pulse (1e-3); stage 1 alone is
   bit-identical; the catalogue potentials; the on-axis density of a radial run against a 1-D run (1 %); the refusals.
+* `ElectronHoleDrudeTests`: equal collision times equal the reduced-mass term (1e-12); prepared densities against the
+  two-species Drude filter, envelope, carrier-resolved and radial (1e-8); trapping of electrons alone (1e-8).
+* `HotElectronTests`: constant heating and an avalanche taking half of it, against closed forms (1e-8); electron energy
+  plus lattice heat equals the field's loss (1e-9); a collision-rate rule equals a changed collision time.
 * `PlasmaAttachmentTests`: attachment alone decays as e^(−ηt) with ρ + ρ₋ constant (1e-8, 1e-12); ion-ion recombination is
   the Bernoulli decay (1e-8); constant generation with attachment against its closed form (1e-8); off is bit-identical;
   a hand-written `beta * rho * rho_pos` rule equals the built-in term (1e-12).

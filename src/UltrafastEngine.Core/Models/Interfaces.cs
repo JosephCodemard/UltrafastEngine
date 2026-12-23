@@ -135,6 +135,15 @@ namespace UltrafastEngine.Models
         System.Numerics.Complex Spectral(double omegaAbs, double omegaRef);
     }
 
+    /// <summary>A dispersive response with more than one part, each with its own frequency dependence (a plasma of electrons and holes).
+    /// With <see cref="TermCount"/> 1 the response is used as a plain <see cref="IDispersiveResponse"/>.</summary>
+    public interface IMultiDispersiveResponse : IDispersiveResponse
+    {
+        int TermCount { get; }
+        void EvaluateSplitTerms(ResponseContext ctx, double[] dnRe, double[] dnIm, double[][] dispRe, double[][] dispIm);
+        System.Numerics.Complex Spectral(int term, double omegaAbs, double omegaRef);
+    }
+
     /// <summary>A spectral filter: power transmission T(omega) in [0,1] and spectral phase phi(omega) (rad).
     /// Phase may contain a linear part -- the engine removes the carrier group delay and reports it.</summary>
     public interface ISpectralFilter
