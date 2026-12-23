@@ -180,6 +180,7 @@ Docs: docs/index.md   Examples: docs/examples/";
             var r = Commands.Devices(self, bench, Opt(a, "--backend"), dev);
             if (a.Contains("--json")) { Console.WriteLine(r.ToJson(true)); return 0; }
             Console.WriteLine("default back-end: " + r.GetString("defaultBackend", "cpu") + "    CPU FFT: " + r.GetString("fft", ""));
+            Console.WriteLine("CPU maths: " + r.GetString("cpuMathDescription", ""));
             Console.WriteLine("back-ends:");
             foreach (JsonObject b in r.GetArray("backends"))
                 Console.WriteLine(string.Format("  {0,-8} {1}", b.GetString("name", ""), b.GetBool("available", true) ? b.GetString("description", "") : "unavailable: " + b.GetString("unavailable", "")));

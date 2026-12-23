@@ -131,6 +131,10 @@ namespace UltrafastEngine.Results
             return "T = " + ratio.ToString("P2", System.Globalization.CultureInfo.InvariantCulture);
         }
 
+        /// <summary>The CPU FFT and CPU maths library the run used (null: the result was not made by a run).</summary>
+        public string FftName { get; set; }
+        public string CpuMathName { get; set; }
+
         public JsonObject SummaryJson()
         {
             var cr = Compiled;
@@ -139,7 +143,7 @@ namespace UltrafastEngine.Results
             var outS = PulseMetrics.Summarize(Output);
             var o = new JsonObject()
                 .Set("format", "ultrafast-result").Set("version", 1)
-                .Set("engine", new JsonObject().Set("name", "UltrafastEngine").Set("version", EngineInfo.Version).Set("fft", Fft.Provider.Name))
+                .Set("engine", new JsonObject().Set("name", "UltrafastEngine").Set("version", EngineInfo.Version).Set("fft", FftName ?? Fft.Provider.Name).Set("cpuMath", CpuMathName ?? CpuMath.Current.Name))
                 .Set("system", cr.System.Name).Set("run", cr.Run.Name)
                 .Set("elapsedS", ElapsedS)
                 .Set("grid", GridJson(g))

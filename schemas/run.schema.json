@@ -1299,6 +1299,11 @@
           "enum": ["auto", "managed", "fftw", "accelerate"],
           "description": "CPU FFT provider (process-wide): auto = Accelerate on macOS, FFTW when installed, else managed Default: ULTRAFAST_FFT or auto."
         },
+        "cpuMath": {
+          "type": "string",
+          "enum": ["auto", "managed", "accelerate"],
+          "description": "CPU maths library for the FFT, the radial transform and vector exp (process-wide): auto = Apple's Accelerate on macOS, else the built-in code; fft overrides its FFT Default: ULTRAFAST_CPU_MATH or auto."
+        },
         "device": {
           "type": "integer",
           "description": "GPU device index (ultrafast devices lists them) Default: -1 (first suitable)."

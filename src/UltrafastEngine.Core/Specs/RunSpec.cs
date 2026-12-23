@@ -222,6 +222,8 @@ namespace UltrafastEngine.Specs
         public string ComputeBackend { get; set; }
         /// <summary>FFT provider for the run ("auto", "managed", "fftw", "accelerate"); null keeps the process default.</summary>
         public string ComputeFft { get; set; }
+        /// <summary>CPU maths library for the run ("auto", "managed", "accelerate"); null keeps the process default.</summary>
+        public string ComputeCpuMath { get; set; }
         /// <summary>Device index for GPU back-ends (-1: the back-end's choice).</summary>
         public int ComputeDevice { get; set; } = -1;
         /// <summary>compute.devices: device indices over which a study's ensemble points are split; null when not given.</summary>
@@ -326,7 +328,7 @@ namespace UltrafastEngine.Specs
             if (co != null)
             {
                 r.ComputeBackend = co.GetString("backend", null); r.Threads = co.GetInt("threads", 0);
-                r.ComputeFft = co.GetString("fft"); r.ComputeDevice = co.GetInt("device", -1);
+                r.ComputeFft = co.GetString("fft"); r.ComputeCpuMath = co.GetString("cpuMath"); r.ComputeDevice = co.GetInt("device", -1);
                 r.GpuMinPoints = co.GetInt("gpuMinPoints", 0); r.DeviceSlots = co.GetInt("deviceSlots", 0); r.ComputeOptions = co;
                 r.ComputePrecision = co.GetString("precision", "double");
                 if (co.Has("devices"))

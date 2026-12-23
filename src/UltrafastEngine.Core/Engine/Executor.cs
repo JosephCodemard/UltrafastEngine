@@ -85,7 +85,8 @@ namespace UltrafastEngine.Engine
         public static RunResult Execute(CompiledRun cr, ProgressCallback progress = null, CancellationToken cancel = default)
         {
             // compute back-end and threads for this run
-            var prevBackend = ComputeBackends.Current; var prevFft = Fft.Provider; int prevThreads = ParallelismSettings.MaxDegreeOfParallelism;
+            var prevBackend = ComputeBackends.Current; var prevFft = Fft.Provider; var prevMath = CpuMath.Current; int prevThreads = ParallelismSettings.MaxDegreeOfParallelism;
+            if (!string.IsNullOrEmpty(cr.Run.ComputeCpuMath)) { var mn = CpuMath.Select(cr.Run.ComputeCpuMath); if (mn != null) cr.Warnings.Add(mn); }
             if (!string.IsNullOrEmpty(cr.Run.ComputeFft)) { var fn = FftProviders.Select(cr.Run.ComputeFft); if (fn != null) cr.Warnings.Add(fn); }
             var bname = ComputeBackends.Resolve(cr.Run.ComputeBackend);
             var b = ComputeBackends.Get(bname);
@@ -102,10 +103,11 @@ namespace UltrafastEngine.Engine
                 }
                 if (cr.Run.Threads > 0) ParallelismSettings.MaxDegreeOfParallelism = cr.Run.Threads;
                 var r = Execute(cr, progress, cancel, true);
+                r.FftName = Fft.Provider.Name; r.CpuMathName = CpuMath.Current.Name;
                 if (!(b is CpuBackend)) r.Notes.Add("compute back-end: " + b.Description);
                 return r;
             }
-            finally { ComputeBackends.Current = prevBackend; Fft.Provider = prevFft; ComputeBackends.Settings = null; ParallelismSettings.MaxDegreeOfParallelism = prevThreads; }
+            finally { ComputeBackends.Current = prevBackend; Fft.Provider = prevFft; CpuMath.Current = prevMath; ComputeBackends.Settings = null; ParallelismSettings.MaxDegreeOfParallelism = prevThreads; }
         }
 
         /// <summary>

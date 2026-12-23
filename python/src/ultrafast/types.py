@@ -4900,6 +4900,8 @@ class Compute(TypedDict, total=False):
     """Worker threads (0 = all cores); also the most points a study runs at once Default: 0."""
     fft: Literal["auto", "managed", "fftw", "accelerate"]
     """CPU FFT provider (process-wide): auto = Accelerate on macOS, FFTW when installed, else managed Default: ULTRAFAST_FFT or auto."""
+    cpuMath: Literal["auto", "managed", "accelerate"]
+    """CPU maths library for the FFT, the radial transform and vector exp (process-wide): auto = Apple's Accelerate on macOS, else the built-in code; fft overrides its FFT Default: ULTRAFAST_CPU_MATH or auto."""
     device: int
     """GPU device index (ultrafast devices lists them) Default: -1 (first suitable)."""
     devices: List[float]

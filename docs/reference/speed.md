@@ -11,6 +11,7 @@ ensembles gain over a loop. Every timing on this page names the machine, the dat
   "backend": "auto",      // cpu (default) | auto | cuda | opencl | cpu-fp32
   "threads": 8,           // CPU worker threads, 0 = all cores
   "fft": "auto",          // CPU FFT provider: auto | accelerate | fftw | managed (process-wide)
+  "cpuMath": "auto",      // CPU maths library: auto | managed | accelerate (process-wide)
   "device": -1,           // GPU index from `ultrafast devices` (-1: first suitable)
   "devices": [0, 1],      // GPU: split a study's ensemble points over these devices (optional; replaces "device")
   "gpuMinPoints": 0,      // smallest problem (complex samples per state) sent to a GPU; 0 = the back-end's default
@@ -27,14 +28,15 @@ ensembles gain over a loop. Every timing on this page names the machine, the dat
 * The process default of `backend` (for run specs without it) is `cpu`; change it with the `ULTRAFAST_BACKEND`
   environment variable, `ultrafast run --backend auto`, `uf.set_default_backend("auto")` or `uf_set_default_backend("auto")`.
 * The FFT provider is chosen once per process: `compute.fft`, the `ULTRAFAST_FFT` environment variable or
-  `uf.set_default_backend(fft=...)`.
+  `uf.set_default_backend(fft=...)`; the CPU maths library by `compute.cpuMath`, `ULTRAFAST_CPU_MATH` or
+  `uf.set_default_backend(cpu_math=...)`.
 * Study key `ensemble` (default on with a GPU back-end): the points of a batch run as one device ensemble
   ([Parameter studies](studies.md)).
 
 Defaults and types: [options](options.md#compute).
 
 ```bash
-ultrafast devices                  # back-ends, devices, CPU FFT in use
+ultrafast devices                  # back-ends, devices, CPU FFT and CPU maths library in use
 ultrafast devices --selftest       # every usable device against the CPU on standard problems
 ultrafast devices --benchmark      # ... and timings: seconds per run, speed-up
 ultrafast run system.ufs run.json --backend auto --device 0
@@ -71,14 +73,39 @@ Python: `uf.compute("auto", threads=4, memory_limit_bytes=8e9, gpu_memory_limit_
 ### What runs where
 <span id="compute-back-ends"></span>
 
+**CPU maths library.** `compute.cpuMath` chooses where the CPU takes its heavier maths from:
+
+| `cpuMath` | FFT | radial (Hankel) transform | cartesian 2-D transform | vector exp |
+|---|---|---|---|---|
+| `accelerate` (macOS, .NET 10) | vDSP (below) | BLAS `dgemm` on the real view of the field | vDSP 2-D FFT for power-of-two sizes | vForce |
+| `managed` (everywhere) | radix-4 Stockham | a parallel loop | rows then columns | `Math.Exp` |
+| `auto` (default) | Accelerate on macOS, else `managed` for the maths; the FFT follows `fft` | | | |
+
+Accelerate is used by default on macOS, in double precision, after it reproduced the built-in results (FFT, matrix product and
+exp, relative error at most 1e-12). `ultrafast devices` prints `CPU maths: accelerate (vDSP FFT, BLAS dgemm, vForce exp)`, and
+`summary.json` records it (`engine.cpuMath`). `compute.fft` overrides the FFT only. `compute.threads: 1` makes the matrix
+product single-threaded (macOS 15 and later; before that Accelerate decides). The exp is not used by the propagation or the gain
+yet: it made the Ti:sapphire regenerative example slower (6.1 to 6.5 s against 5.5 to 5.7 s).
+
+Measured on an Apple M3 (8 cores), 2026-12-23, double precision, with other work on the machine (single runs vary by up to 20 %):
+
+| problem | before | now |
+|---|---|---|
+| radial, 160 points x 2048, Kerr + Raman, 12 steps | 2.3 to 3.1 s | 0.5 to 0.8 s |
+| cartesian 64 x 64 x 1024, vector, 12 steps | 29 to 43 s | 17 to 18 s |
+| cartesian 128 x 128 x 128, vector, 12 steps | 12 to 14 s | 11 to 12 s |
+| supercontinuum example, N = 16384 | 6.1 to 6.9 s | 5.2 to 5.7 s |
+| the same at N = 65536 | 28 to 30 s | 21 to 23 s (`cpuMath: managed` 23 to 26 s) |
+| Ti:sapphire regenerative amplifier example | 6.3 to 6.4 s | 5.5 to 5.7 s |
+
 **FFT (CPU).** One process-wide provider:
 
 | provider | where | notes |
 |---|---|---|
-| `accelerate` | macOS (Intel and Apple silicon), .NET 10 build | Apple's vDSP, part of the OS; lengths f·2^k (f = 1, 3, 5, 15), other lengths go to the managed FFT |
+| `accelerate` | macOS (Intel and Apple silicon), .NET 10 build | Apple's vDSP, part of the OS; lengths f·2^k (f = 1, 3, 5, 15), other lengths go to the managed FFT. vDSP is single-threaded: a power-of-two transform of 65536 points or more goes to the multi-threaded managed FFT when `compute.threads` allows more than one thread (batches of rows always use vDSP, one row per thread) |
 | `fftw` | Windows, Linux, macOS when installed, .NET 10 build | FFTW 3 (`apt install libfftw3-3`, `brew install fftw`, `libfftw3-3.dll` on the PATH); any length. Intel MKL works through its FFTW interface: `ULTRAFAST_FFTW_LIBRARY=mkl_rt` |
 | `managed` | everywhere; the only provider of the .NET Framework 4.8 build | radix-4 Stockham for powers of two from 256 (no bit reversal, exact twiddle table), mixed radix (factors up to 13) and Bluestein for other lengths |
-| `auto` (default) | | Accelerate on macOS, else FFTW when found, else managed |
+| `auto` (default) | | Accelerate on macOS (unless `cpuMath` is `managed`), else FFTW when found, else managed |
 
 A native provider is used only after it reproduced the managed FFT on test vectors (relative error below 1e-12);
 otherwise the run falls back to `managed` and says why (on .NET Framework 4.8: "native FFT providers need .NET 10").

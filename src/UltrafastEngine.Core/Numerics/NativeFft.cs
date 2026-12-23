@@ -29,7 +29,7 @@ namespace UltrafastEngine.Numerics
             if (name == "auto")
             {
                 string w1 = null;
-                if (IsMac) { var a = Get("accelerate", out w1); if (a != null) return a; }
+                if (IsMac && CpuMath.Current != CpuMath.Managed) { var a = Get("accelerate", out w1); if (a != null) return a; }
                 var f = Get("fftw", out var w2);
                 if (f != null) return f;
                 why = string.Join("; ", new[] { w1, w2 }).Trim(' ', ';');
@@ -78,7 +78,7 @@ namespace UltrafastEngine.Numerics
         {
             problem = null;
             var rnd = new Random(12345);
-            foreach (int n in new[] { 8, 256, 4096, 1536 })
+            foreach (int n in new[] { 8, 256, 4096, 8192, 1536 })
                 foreach (int sign in new[] { -1, 1 })
                 {
                     var a = new Complex[n];
@@ -160,16 +160,31 @@ namespace UltrafastEngine.Numerics
         }
     }
 
-    /// <summary>Apple Accelerate (vDSP) double-precision DFT, for lengths f x 2^k (f = 1, 3, 5, 15; at least 8 points);
-    /// other lengths go to the managed FFT. vDSP works on split real / imaginary arrays.</summary>
+    /// <summary>Apple Accelerate (vDSP) double-precision DFT, for lengths f x 2^k (f = 1, 3, 5, 15; at least 8 points); other
+    /// lengths go to the managed FFT. Up to 4096 points the interleaved DFT works straight on the Complex samples; above that
+    /// vDSP works on split real / imaginary arrays (vDSP_ctozD / vDSP_ztocD). vDSP is single-threaded, so a power-of-two
+    /// transform of 65536 points or more goes to the managed multi-threaded FFT, which is faster, when more than one thread is
+    /// allowed and the caller is not already transforming a batch of rows in parallel.</summary>
     public sealed unsafe class AccelerateFft : IFft
     {
+        /// <summary>Largest length of the interleaved DFT (vDSP gives no setup above it).</summary>
+        private const int MaxInterleaved = 4096;
+
         private readonly delegate* unmanaged[Cdecl]<IntPtr, nuint, int, IntPtr> _create;
         private readonly delegate* unmanaged[Cdecl]<IntPtr, double*, double*, double*, double*, void> _exec;
-        private readonly Dictionary<long, IntPtr> _setups = new Dictionary<long, IntPtr>();
+        private readonly delegate* unmanaged[Cdecl]<IntPtr, nuint, int, byte, IntPtr> _createInterleaved;   // null before macOS 12
+        private readonly delegate* unmanaged[Cdecl]<IntPtr, double*, double*, void> _execInterleaved;
+        private readonly delegate* unmanaged[Cdecl]<double*, nint, Split*, nint, nuint, void> _toSplit;
+        private readonly delegate* unmanaged[Cdecl]<Split*, nint, double*, nint, nuint, void> _fromSplit;
+        private readonly System.Collections.Concurrent.ConcurrentDictionary<long, IntPtr> _setups = new System.Collections.Concurrent.ConcurrentDictionary<long, IntPtr>();
+        private readonly System.Collections.Concurrent.ConcurrentDictionary<long, IntPtr> _interleaved = new System.Collections.Concurrent.ConcurrentDictionary<long, IntPtr>();
         private readonly object _lock = new object();
         [ThreadStatic] private static double[] _re, _im, _ore, _oim;
+        [ThreadStatic] private static Complex[] _out;
         private const string Path = "/System/Library/Frameworks/Accelerate.framework/Accelerate";
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct Split { public double* Re; public double* Im; }
 
         public string Name => "accelerate (vDSP)";
 
@@ -177,6 +192,13 @@ namespace UltrafastEngine.Numerics
         {
             _create = (delegate* unmanaged[Cdecl]<IntPtr, nuint, int, IntPtr>)NativeLibrary.GetExport(lib, "vDSP_DFT_zop_CreateSetupD");
             _exec = (delegate* unmanaged[Cdecl]<IntPtr, double*, double*, double*, double*, void>)NativeLibrary.GetExport(lib, "vDSP_DFT_ExecuteD");
+            _toSplit = (delegate* unmanaged[Cdecl]<double*, nint, Split*, nint, nuint, void>)NativeLibrary.GetExport(lib, "vDSP_ctozD");
+            _fromSplit = (delegate* unmanaged[Cdecl]<Split*, nint, double*, nint, nuint, void>)NativeLibrary.GetExport(lib, "vDSP_ztocD");
+            if (NativeLibrary.TryGetExport(lib, "vDSP_DFT_Interleaved_CreateSetupD", out var c) && NativeLibrary.TryGetExport(lib, "vDSP_DFT_Interleaved_ExecuteD", out var e))
+            {
+                _createInterleaved = (delegate* unmanaged[Cdecl]<IntPtr, nuint, int, byte, IntPtr>)c;
+                _execInterleaved = (delegate* unmanaged[Cdecl]<IntPtr, double*, double*, void>)e;
+            }
         }
 
         public static AccelerateFft TryCreate(out string why)
@@ -199,17 +221,29 @@ namespace UltrafastEngine.Numerics
             return false;
         }
 
+        // vDSP_DFT_FORWARD (+1) computes sum x exp(-i 2 pi k n / N); vDSP_DFT_INVERSE (-1) the + exponent (unscaled)
         private IntPtr Setup(int n, int exponentSign)
         {
             long key = ((long)n << 1) | (exponentSign > 0 ? 1L : 0L);
+            if (_setups.TryGetValue(key, out var s)) return s;
             lock (_lock)
             {
-                if (_setups.TryGetValue(key, out var s)) return s;
-                // vDSP_DFT_FORWARD (+1) computes sum x exp(-i 2 pi k n / N); vDSP_DFT_INVERSE (-1) the + exponent (unscaled)
+                if (_setups.TryGetValue(key, out s)) return s;
                 s = _create(IntPtr.Zero, (nuint)n, exponentSign < 0 ? 1 : -1);
                 if (s == IntPtr.Zero) throw new InvalidOperationException("vDSP_DFT_zop_CreateSetupD failed for N = " + n);
-                _setups[key] = s;
-                return s;
+                return _setups[key] = s;
+            }
+        }
+
+        /// <summary>The interleaved setup, or zero when vDSP has none for this length.</summary>
+        private IntPtr Interleaved(int n, int exponentSign)
+        {
+            long key = ((long)n << 1) | (exponentSign > 0 ? 1L : 0L);
+            if (_interleaved.TryGetValue(key, out var s)) return s;
+            lock (_lock)
+            {
+                if (_interleaved.TryGetValue(key, out s)) return s;
+                return _interleaved[key] = _createInterleaved(IntPtr.Zero, (nuint)n, exponentSign < 0 ? 1 : -1, 0);
             }
         }
 
@@ -217,13 +251,34 @@ namespace UltrafastEngine.Numerics
         {
             int n = data.Length;
             if (!Supported(n)) { ComplexFft.TransformInPlace(data, exponentSign, normalize); return; }
+            if (n >= StockhamFft.ParallelThreshold && (n & (n - 1)) == 0 && ParallelismSettings.MaxDegreeOfParallelism > 1 && !StockhamFft.SerialOnThisThread)
+            { ComplexFft.TransformInPlace(data, exponentSign, normalize); return; }
+            double s = normalize ? 1.0 / n : 1.0;
+            if (n <= MaxInterleaved && _createInterleaved != null)
+            {
+                var il = Interleaved(n, exponentSign);
+                if (il != IntPtr.Zero)
+                {
+                    var o = _out;
+                    if (o == null || o.Length < n) _out = o = new Complex[MaxInterleaved];
+                    fixed (Complex* a = data, b = o) _execInterleaved(il, (double*)a, (double*)b);
+                    if (normalize) for (int i = 0; i < n; i++) data[i] = new Complex(o[i].Real * s, o[i].Imaginary * s);
+                    else Array.Copy(o, data, n);
+                    return;
+                }
+            }
             var setup = Setup(n, exponentSign);
             if (_re == null || _re.Length < n) { _re = new double[n]; _im = new double[n]; _ore = new double[n]; _oim = new double[n]; }
-            var re = _re; var im = _im; var ore = _ore; var oim = _oim;
-            for (int i = 0; i < n; i++) { re[i] = data[i].Real; im[i] = data[i].Imaginary; }
-            fixed (double* a = re, b = im, c = ore, d = oim) _exec(setup, a, b, c, d);
-            double s = normalize ? 1.0 / n : 1.0;
-            for (int i = 0; i < n; i++) data[i] = new Complex(ore[i] * s, oim[i] * s);
+            fixed (Complex* x = data)
+            fixed (double* a = _re, b = _im, c = _ore, d = _oim)
+            {
+                var si = new Split { Re = a, Im = b };
+                var so = new Split { Re = c, Im = d };
+                _toSplit((double*)x, 2, &si, 1, (nuint)n);
+                _exec(setup, a, b, c, d);
+                _fromSplit(&so, 1, (double*)x, 2, (nuint)n);
+            }
+            if (normalize) for (int i = 0; i < n; i++) data[i] = new Complex(data[i].Real * s, data[i].Imaginary * s);
         }
     }
 #endif

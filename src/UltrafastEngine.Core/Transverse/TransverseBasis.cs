@@ -205,27 +205,19 @@ namespace UltrafastEngine.Transverse
             Parallel.For(0, n, r => { for (int j = 0; j < r; j++) c[r * n + j] = c[j * n + r]; });
         }
 
+        [ThreadStatic] private static Complex[] _work;
+
         private void Apply(Complex[] data, int n, bool toK)
         {
-            int M_ = M;
-            var src = new Complex[data.Length];
+            int M_ = M, count = M_ * n;
+            var src = _work; _work = null;   // taken while in use, so a re-entrant call on this thread gets its own
+            if (src == null || src.Length < count) src = new Complex[count];
             // scale (space side) then multiply by T
             if (toK) { for (int m = 0; m < M_; m++) { double s = _scale[m]; int o = m * n; for (int i = 0; i < n; i++) src[o + i] = data[o + i] * s; } }
-            else Array.Copy(data, src, data.Length);
-            Parallel.For(0, M_, a =>
-            {
-                int oa = a * n;
-                var acc = new Complex[n];
-                for (int b = 0; b < M_; b++)
-                {
-                    double tab = _t[a * M_ + b];
-                    if (tab == 0) continue;
-                    int ob = b * n;
-                    for (int i = 0; i < n; i++) acc[i] += tab * src[ob + i];
-                }
-                if (!toK) { double s = 1.0 / _scale[a]; for (int i = 0; i < n; i++) acc[i] *= s; }
-                Array.Copy(acc, 0, data, oa, n);
-            });
+            else Array.Copy(data, src, count);
+            CpuMath.Current.RealTimesComplexRows(_t, M_, src, data, n);
+            _work = src;
+            if (!toK) for (int m = 0; m < M_; m++) { double s = 1.0 / _scale[m]; int o = m * n; for (int i = 0; i < n; i++) data[o + i] *= s; }
         }
 
         public void ToK(Complex[] data, int n) => Apply(data, n, true);
@@ -287,34 +279,45 @@ namespace UltrafastEngine.Transverse
                 }
         }
 
+        /// <summary>Samples gathered together: each point's consecutive samples are read in one run.</summary>
+        private const int Block = 8;
+        [ThreadStatic] private static Complex[][] _planes;
+
         /// <summary>2-D FFT of every sample i. Space data are centred (index N/2 = axis); k data are in standard FFT
-        /// order. -1: space -> k (unnormalised); +1: k -> space (1/N). In place, buffers reused per thread.</summary>
+        /// order. -1: space -> k (unnormalised); +1: k -> space (1/N). In place. A block of consecutive samples is gathered
+        /// into contiguous planes, transformed (<see cref="ICpuMath.Fft2D"/>) and scattered back.</summary>
         private void Fft2(Complex[] data, int n, int sign)
         {
-            int nx = Nx, ny = Ny;
-            System.Threading.Tasks.Parallel.For(0, n, () => (new Complex[nx], new Complex[Math.Max(1, ny)]), (i, st, buf) =>
+            int nx = Nx, ny = Ny, m = M;
+            var math = CpuMath.Current;
+            int threads = ParallelismSettings.MaxDegreeOfParallelism;
+            int block = Math.Max(1, Math.Min(Block, n / threads));   // few samples: smaller blocks, so every thread has one
+            var options = new System.Threading.Tasks.ParallelOptions { MaxDegreeOfParallelism = threads };
+            System.Threading.Tasks.Parallel.For(0, (n + block - 1) / block, options, () =>
             {
-                var (lx, ly) = buf;
-                if (ny > 1)
-                    for (int ix = 0; ix < nx; ix++)
+                var cached = _planes; _planes = null;
+                if (cached == null || cached[0].Length != m) { cached = new Complex[Block][]; for (int k = 0; k < Block; k++) cached[k] = new Complex[m]; }
+                return cached;
+            }, (b, st, planes) =>
+            {
+                int i0 = b * block, count = Math.Min(block, n - i0);
+                for (int ix = 0; ix < nx; ix++)
+                    for (int iy = 0; iy < ny; iy++)
                     {
-                        int b0 = ix * ny;
-                        if (sign < 0) for (int iy = 0; iy < ny; iy++) ly[iy] = data[(b0 + ((iy + ny / 2) % ny)) * n + i];
-                        else for (int iy = 0; iy < ny; iy++) ly[iy] = data[(b0 + iy) * n + i];
-                        Fft.Provider.TransformInPlace(ly, sign < 0 ? -1 : +1, sign > 0);
-                        if (sign < 0) for (int iy = 0; iy < ny; iy++) data[(b0 + iy) * n + i] = ly[iy];
-                        else for (int iy = 0; iy < ny; iy++) data[(b0 + ((iy + ny / 2) % ny)) * n + i] = ly[iy];
+                        int p = ix * ny + iy;
+                        int from = (sign < 0 ? ((ix + nx / 2) % nx) * ny + (iy + ny / 2) % ny : p) * n + i0;
+                        for (int k = 0; k < count; k++) planes[k][p] = data[from + k];
                     }
-                for (int iy = 0; iy < ny; iy++)
-                {
-                    if (sign < 0) for (int ix = 0; ix < nx; ix++) lx[ix] = data[(((ix + nx / 2) % nx) * ny + iy) * n + i];
-                    else for (int ix = 0; ix < nx; ix++) lx[ix] = data[(ix * ny + iy) * n + i];
-                    Fft.Provider.TransformInPlace(lx, sign < 0 ? -1 : +1, sign > 0);
-                    if (sign < 0) for (int ix = 0; ix < nx; ix++) data[(ix * ny + iy) * n + i] = lx[ix];
-                    else for (int ix = 0; ix < nx; ix++) data[(((ix + nx / 2) % nx) * ny + iy) * n + i] = lx[ix];
-                }
-                return buf;
-            }, _ => { });
+                for (int k = 0; k < count; k++) math.Fft2D(planes[k], nx, ny, sign, sign > 0);
+                for (int ix = 0; ix < nx; ix++)
+                    for (int iy = 0; iy < ny; iy++)
+                    {
+                        int p = ix * ny + iy;
+                        int to = (sign > 0 ? ((ix + nx / 2) % nx) * ny + (iy + ny / 2) % ny : p) * n + i0;
+                        for (int k = 0; k < count; k++) data[to + k] = planes[k][p];
+                    }
+                return planes;
+            }, planes => { _planes = planes; });
         }
 
         public void ToK(Complex[] data, int n) => Fft2(data, n, -1);

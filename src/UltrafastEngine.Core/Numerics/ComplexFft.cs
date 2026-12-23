@@ -287,8 +287,8 @@ namespace UltrafastEngine.Numerics
     {
         private static IFft _provider;
         /// <summary>The backend used by <see cref="SpectralTransform"/>. Thread-safe to read; set once at start-up. The
-        /// first use picks one with <see cref="FftProviders"/>: ULTRAFAST_FFT if set, else "auto" (Accelerate on macOS,
-        /// FFTW when installed, else the managed FFT).</summary>
+        /// first use picks one with <see cref="FftProviders"/>: ULTRAFAST_FFT if set, else "auto" (Accelerate on macOS unless
+        /// the CPU maths library is "managed", FFTW when installed, else the managed FFT).</summary>
         public static IFft Provider
         {
             get

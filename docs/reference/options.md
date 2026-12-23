@@ -1866,6 +1866,7 @@ Compute back-end (docs/reference/speed.md).
 | `backend` | string |  | cpu | Back-end: cpu, auto (the fastest available that supports each element), or one a plugin registers (cuda, opencl, metal) |
 | `threads` | integer |  | 0 | Worker threads (0 = all cores); also the most points a study runs at once |
 | `fft` | `"auto"` \| `"managed"` \| `"fftw"` \| `"accelerate"` |  | ULTRAFAST_FFT or auto | CPU FFT provider (process-wide): auto = Accelerate on macOS, FFTW when installed, else managed |
+| `cpuMath` | `"auto"` \| `"managed"` \| `"accelerate"` |  | ULTRAFAST_CPU_MATH or auto | CPU maths library for the FFT, the radial transform and vector exp (process-wide): auto = Apple's Accelerate on macOS, else the built-in code; fft overrides its FFT |
 | `device` | integer |  | -1 (first suitable) | GPU device index (ultrafast devices lists them) |
 | `devices` | array |  |  | GPU back-ends: device indices over which a study's ensemble points are split, in order (ultrafast devices lists them); the result equals the one-device result bit for bit, a device that fails hands its points to the others or the CPU, and the limits below apply to each device. An index may appear twice. Replaces device for ensembles; the CLI --device overrides it. Default: none (device is used) |
 | `gpuMinPoints` | integer |  | 8192 (1-D), 32768 (spatial); 0 for an explicit GPU back-end | backend auto: smallest problem (complex samples) sent to a GPU; smaller ones stay on the CPU |

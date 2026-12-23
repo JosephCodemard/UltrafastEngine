@@ -36,8 +36,14 @@ namespace UltrafastEngine
                 case "devices": return Devices(request.GetBool("selftest", false), request.GetBool("benchmark", false), request.GetString("backend", null), request.GetInt("device", -1));
                 case "compute.default":
                     if (request.Has("backend")) Numerics.ComputeBackends.DefaultName = request.GetString("backend", null);
-                    if (request.Has("fft")) { var note = Numerics.FftProviders.Select(request.GetString("fft", "auto")); if (note != null) return new JsonObject().Set("backend", Numerics.ComputeBackends.DefaultName).Set("fft", Numerics.Fft.Provider.Name).Set("warning", note); }
-                    return new JsonObject().Set("backend", Numerics.ComputeBackends.DefaultName).Set("fft", Numerics.Fft.Provider.Name);
+                {
+                    var notes = new List<string>();
+                    if (request.Has("cpuMath")) { var n1 = Numerics.CpuMath.Select(request.GetString("cpuMath", "auto")); if (n1 != null) notes.Add(n1); }
+                    if (request.Has("fft")) { var n2 = Numerics.FftProviders.Select(request.GetString("fft", "auto")); if (n2 != null) notes.Add(n2); }
+                    var settings = new JsonObject().Set("backend", Numerics.ComputeBackends.DefaultName).Set("fft", Numerics.Fft.Provider.Name).Set("cpuMath", Numerics.CpuMath.Current.Name);
+                    if (notes.Count > 0) settings.Set("warning", string.Join("; ", notes));
+                    return settings;
+                }
                 default:
                 {
                     Plugins.PluginManager.EnsureLoaded();
@@ -68,14 +74,15 @@ namespace UltrafastEngine
 
         /// <summary>
         /// {"command": "devices", "selftest": false, "benchmark": false, "backend": null, "device": -1}: the compute
-        /// back-ends and their devices (the CPU first), the CPU FFT provider and the default back-end; with selftest,
+        /// back-ends and their devices (the CPU first), the CPU FFT provider, the CPU maths library and the default back-end; with selftest,
         /// each device back-end (or only <paramref name="backend"/>) compares its device with the CPU on standard
         /// problems, and with benchmark also times both.
         /// </summary>
         public static JsonObject Devices(bool selftest = false, bool benchmark = false, string backend = null, int device = -1)
         {
             var res = new JsonObject();
-            res.Set("defaultBackend", Numerics.ComputeBackends.DefaultName).Set("fft", Numerics.Fft.Provider.Name);
+            res.Set("defaultBackend", Numerics.ComputeBackends.DefaultName).Set("fft", Numerics.Fft.Provider.Name)
+               .Set("cpuMath", Numerics.CpuMath.Current.Name).Set("cpuMathDescription", Numerics.CpuMath.Current.Description);
             var backs = new List<JsonValue>();
             foreach (var b in Numerics.ComputeBackends.Available.OrderBy(x => x.Name))
             {

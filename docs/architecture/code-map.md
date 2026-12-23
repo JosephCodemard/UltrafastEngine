@@ -244,6 +244,7 @@ The sections above describe the main flow. These tables name the remaining files
 | `Numerics/ComplexFft.cs` | `IFft`, the `Fft` entry point and the radix-2 transform for power-of-two lengths |
 | `Numerics/StockhamFft.cs` | the managed power-of-two FFT (radix-4 Stockham autosort) |
 | `Numerics/MixedRadixFft.cs` | any length: mixed radix for smooth lengths, Bluestein otherwise |
+| `Numerics/CpuMath.cs` | `ICpuMath` (FFT, batched rows, 2-D FFT, real matrix times complex rows, exp) with `ManagedCpuMath` and `AccelerateCpuMath`; `CpuMath.Select` (`compute.cpuMath`, `ULTRAFAST_CPU_MATH`) |
 | `Numerics/NativeFft.cs` | `FftProviders`: the providers (`managed`, `fftw`, `accelerate`) and their selection (`compute.fft`, `ULTRAFAST_FFT`) |
 | `Numerics/ComputeBackend.cs` | `IComputeBackend`, `CpuBackend`, `AutoBackend`, `ComputeBackends` (registry, default, overrides), `IDeviceBackend` |
 | `Numerics/ComplexKernels.cs` | element-wise complex kernels on SIMD vectors |

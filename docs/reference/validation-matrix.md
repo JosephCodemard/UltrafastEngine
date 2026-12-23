@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1936 tests** in 219 classes. **1558** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **46** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1945 tests** in 220 classes. **1562** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **51** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -67,6 +67,7 @@ Every C# test of the engine: **1936 tests** in 219 classes. **1558** of them che
 | [CPU FFTs and compute back-ends](#computetests) | `ComputeTests` | 5 | 1 |
 | [Core sweep: element keys that override the material's must be read from the element itself](#coresweeptests) | `CoreSweepTests` | 5 | 5 |
 | [Photo-ionisation and plasma](#coupledpersisttests) | `CoupledPersistTests` | 6 | 6 |
+| [CPU maths libraries](#cpumathtests) | `CpuMathTests` | 9 | 9 |
 | [Crystal chains and phase-matching limits: SHG to THG, length against bandwidth](#crystalchaintests) | `CrystalChainTests` | 16 | 16 |
 | [χ(2) crystals: SHG, OPA, QPM, cascading, phase matching, aux beams](#crystalfwmtests) | `CrystalFwmTests` | 7 | 7 |
 | [χ(2) crystals: spatial walk-off](#crystalwalkofftests) | `CrystalWalkOffTests` | 1 | 1 |
@@ -1214,6 +1215,22 @@ Photo-ionisation and plasma.
 | `Trapping_LeavesTheTemperature` | an electron taken by a trap carries its (3/2) kB Te: with trapping the temperature still follows Te = TL + (T0 - TL) exp(-t/tau) over the gap | 1e-8 |
 | `TwoPasses_AreOneLongWindow` | identity: a dark gap is the rate equations with the light off, so two windows with a gap of M samples are one window of both pulses with M dark samples between (photo-ionisation with depletion, trap filling to a limit and release; no recombination and no slow decay, which return neutrals only over a gap) | 1e-7 of the peak |
 | `TwoPlates_CarryPlasmaAndTraps` | two plates sharing plasma and traps with no dark time: the second starts with the trapped electrons the first ended with (release in 1 s); without persist both are fresh | 1e-6 |
+
+## CpuMathTests
+
+CPU maths libraries.
+
+| test | reference | tolerance |
+|---|---|---|
+| `CartesianBlocked_EqualsPerSample` | cross-check: the 2-D transform of each sample on its own (square and non-square grids, power-of-two and other sizes, one row; fewer and more samples than a block) | 1e-13 |
+| `Dgemm_HankelProduct_EqualsManaged` | cross-check: the managed matrix product on the radial (Hankel) matrices of 4 to 1024 points | 1e-13 |
+| `Exp_EqualsMathExp_AndTheSelfCheckPasses` | definition: exp of Accelerate's vForce equals Math.Exp to 1e-12 and is 0 below -700 | 1e-12 |
+| `FftRows_EqualSingleTransforms` | cross-check: row by row with the single transform; batched rows in parallel with each provider | 1e-12 |
+| `Managed_And_Accelerate_FftAgree` | cross-check: the managed FFT, lengths 8 to 2^20 including 3 x 2^k, both signs; vDSP at every length (one thread) and with the managed multi-threaded transform from 65536 points | 1e-12 |
+| `Net48_RefusesAccelerate` | definition: where there is no Accelerate (.NET Framework 4.8, Windows, Linux) asking for it gives a warning and the built-in code; an unknown name is refused; compute.cpuMath selects for one run, is recorded in the summary and is put back | -- |
+| `RadialBasis_ResultsUnchanged` | cross-check: a radial Kerr + Raman propagation with the managed code | 1e-12 |
+| `Threads1_SetsSingleThreadedBlas` | definition: compute.threads 1 sets the calling thread's BLAS to single-threaded (BLASSetThreading, macOS 15 and later) for the matrix product, more threads leave the choice to Accelerate | -- |
+| `Timings_RadialAndLargeOneDimensional` (slow) | timing only (no threshold): a radial run of 160 points x 2048 samples and a 1-D run of 65536 samples with the managed code and with auto; the fields agree | 1e-10 |
 
 ## CrystalChainTests
 

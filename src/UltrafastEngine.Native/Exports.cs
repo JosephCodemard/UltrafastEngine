@@ -204,7 +204,8 @@ namespace UltrafastEngine.Native
                     .Set("materials", JsonValue.FromArray(MaterialLibrary.BuiltInNames))
                     .Set("instruments", JsonValue.FromArray(InstrumentFactory.Known))
                     .Set("crystals", JsonValue.FromArray(Crystals.CrystalLibrary.Names))
-                    .Set("fft", Numerics.Fft.Provider.Name);
+                    .Set("fft", Numerics.Fft.Provider.Name)
+                    .Set("cpuMath", Numerics.CpuMath.Current.Name);
                 *json = OutStr(o.ToJson(true));
                 return Ok();
             }

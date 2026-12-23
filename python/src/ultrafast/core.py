@@ -91,7 +91,7 @@ def command(request: Mapping[str, Any]) -> dict:
 
 
 def devices(selftest: bool = False, benchmark: bool = False, backend: Optional[str] = None, device: Optional[int] = None) -> dict:
-    """Compute back-ends and devices (docs/reference/speed.md): ``{"defaultBackend", "fft", "backends": [...],
+    """Compute back-ends and devices (docs/reference/speed.md): ``{"defaultBackend", "fft", "cpuMath", "cpuMathDescription", "backends": [...],
     "devices": [{"backend", "index", "name", "memoryBytes", "doublePrecision", "usable", ...}]}`` -- the CPU first, then
     CUDA / OpenCL devices found by the gpu plugin. ``selftest=True`` compares every usable device (or only
     ``backend`` / ``device``) with the CPU on standard problems (result in ``"selftest"``); ``benchmark=True`` also
@@ -114,13 +114,16 @@ def benchmark(backend: Optional[str] = None, device: Optional[int] = None) -> Li
     return rows
 
 
-def set_default_backend(backend: Optional[str] = None, fft: Optional[str] = None) -> dict:
+def set_default_backend(backend: Optional[str] = None, fft: Optional[str] = None, cpu_math: Optional[str] = None) -> dict:
     """Process-wide defaults: the back-end of runs whose spec has no ``compute.backend`` ("cpu", "auto", "cuda",
-    "opencl", "metal"; None keeps the current one) and the CPU FFT provider ("auto", "managed", "fftw", "accelerate").
-    Returns the settings in force. The ULTRAFAST_BACKEND / ULTRAFAST_FFT environment variables set the initial values."""
+    "opencl", "metal"; None keeps the current one), the CPU FFT provider ("auto", "managed", "fftw", "accelerate") and the
+    CPU maths library ``cpu_math`` ("auto": Apple's Accelerate on macOS, else the built-in code; "managed", "accelerate"),
+    which ``fft`` overrides for the FFT only. Returns the settings in force (``backend``, ``fft``, ``cpuMath``). The
+    ULTRAFAST_BACKEND / ULTRAFAST_FFT / ULTRAFAST_CPU_MATH environment variables set the initial values."""
     req: Dict[str, Any] = {"command": "compute.default"}
     if backend is not None: req["backend"] = backend
     if fft is not None: req["fft"] = fft
+    if cpu_math is not None: req["cpuMath"] = cpu_math
     return command(req)
 
 

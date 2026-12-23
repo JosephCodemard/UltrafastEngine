@@ -301,6 +301,7 @@ namespace UltrafastEngine.Schema
                 .Str("backend", "Back-end: cpu, auto (the fastest available that supports each element), or one a plugin registers (cuda, opencl, metal)", "cpu")
                 .Int("threads", "Worker threads (0 = all cores); also the most points a study runs at once", "0")
                 .Enum("fft", new[] { "auto", "managed", "fftw", "accelerate" }, "CPU FFT provider (process-wide): auto = Accelerate on macOS, FFTW when installed, else managed", "ULTRAFAST_FFT or auto")
+                .Enum("cpuMath", new[] { "auto", "managed", "accelerate" }, "CPU maths library for the FFT, the radial transform and vector exp (process-wide): auto = Apple's Accelerate on macOS, else the built-in code; fft overrides its FFT", "ULTRAFAST_CPU_MATH or auto")
                 .Int("device", "GPU device index (ultrafast devices lists them)", "-1 (first suitable)")
                 .Items("devices", "number", "GPU back-ends: device indices over which a study's ensemble points are split, in order (ultrafast devices lists them); the result equals the one-device result bit for bit, a device that fails hands its points to the others or the CPU, and the limits below apply to each device. An index may appear twice. Replaces device for ensembles; the CLI --device overrides it. Default: none (device is used)")
                 .Int("gpuMinPoints", "backend auto: smallest problem (complex samples) sent to a GPU; smaller ones stay on the CPU", "8192 (1-D), 32768 (spatial); 0 for an explicit GPU back-end")

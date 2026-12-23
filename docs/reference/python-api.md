@@ -49,15 +49,15 @@ Run a JSON command of the engine (``uf_command``): ``{"command": "study" | "retr
 
 ### `devices(selftest: bool = False, benchmark: bool = False, backend: Optional[str] = None, device: Optional[int] = None) -> dict`
 
-Compute back-ends and devices (docs/reference/speed.md): ``{"defaultBackend", "fft", "backends": [...], "devices": [{"backend", "index", "name", "memoryBytes", "doublePrecision", "usable", ...}]}`` -- the CPU first, then CUDA / OpenCL devices found by the gpu plugin. ``selftest=True`` compares every usable device (or only ``backend`` / ``device``) with the CPU on standard problems (result in ``"selftest"``); ``benchmark=True`` also times both.
+Compute back-ends and devices (docs/reference/speed.md): ``{"defaultBackend", "fft", "cpuMath", "cpuMathDescription", "backends": [...], "devices": [{"backend", "index", "name", "memoryBytes", "doublePrecision", "usable", ...}]}`` -- the CPU first, then CUDA / OpenCL devices found by the gpu plugin. ``selftest=True`` compares every usable device (or only ``backend`` / ``device``) with the CPU on standard problems (result in ``"selftest"``); ``benchmark=True`` also times both.
 
 ### `benchmark(backend: Optional[str] = None, device: Optional[int] = None) -> List[dict]`
 
 Seconds per run on the CPU and on each device for growing 1-D and spatial problems, with the speed-up (``[{"problem", "n", "cpuSeconds", "deviceSeconds", "speedup", "relativeError", ...}]``; the first device of each available back-end unless ``backend`` / ``device`` are given). Takes a few minutes.
 
-### `set_default_backend(backend: Optional[str] = None, fft: Optional[str] = None) -> dict`
+### `set_default_backend(backend: Optional[str] = None, fft: Optional[str] = None, cpu_math: Optional[str] = None) -> dict`
 
-Process-wide defaults: the back-end of runs whose spec has no ``compute.backend`` ("cpu", "auto", "cuda", "opencl", "metal"; None keeps the current one) and the CPU FFT provider ("auto", "managed", "fftw", "accelerate"). Returns the settings in force. The ULTRAFAST_BACKEND / ULTRAFAST_FFT environment variables set the initial values.
+Process-wide defaults: the back-end of runs whose spec has no ``compute.backend`` ("cpu", "auto", "cuda", "opencl", "metal"; None keeps the current one), the CPU FFT provider ("auto", "managed", "fftw", "accelerate") and the CPU maths library ``cpu_math`` ("auto": Apple's Accelerate on macOS, else the built-in code; "managed", "accelerate"), which ``fft`` overrides for the FFT only. Returns the settings in force (``backend``, ``fft``, ``cpuMath``). The ULTRAFAST_BACKEND / ULTRAFAST_FFT / ULTRAFAST_CPU_MATH environment variables set the initial values.
 
 ### class `MemoryWarning(UserWarning)`
 
@@ -601,7 +601,7 @@ Physics switches of a run (``run_spec(physics=...)``). ``beam_tracking``: "auto"
 
 A run spec. ``compute`` selects the compute back-end (:func:`compute`; GPU: ``compute(backend="auto")``). ``signals`` names functions of time that expressions and model functions read (:func:`signal`); they replace system-file signals of the same name. ``extra`` adds top-level keys provided by plugins, e.g. ``fit=`` (fitting plugin: ``from ultrafast_fitting import fit``).
 
-### `compute(backend: Optional[str] = None, *, threads: Optional[int] = None, fft: Optional[str] = None, device: Optional[int] = None, gpu_min_points: Optional[int] = None, memory_limit_bytes: Optional[float] = None, gpu_memory_limit_bytes: Optional[float] = None, gpu_utilisation: Optional[float] = None, devices: Optional[Sequence[int]] = None) -> 'T.Compute'`
+### `compute(backend: Optional[str] = None, *, threads: Optional[int] = None, fft: Optional[str] = None, device: Optional[int] = None, gpu_min_points: Optional[int] = None, memory_limit_bytes: Optional[float] = None, gpu_memory_limit_bytes: Optional[float] = None, gpu_utilisation: Optional[float] = None, devices: Optional[Sequence[int]] = None, cpu_math: Optional[str] = None) -> 'T.Compute'`
 
 Where the run computes (docs/reference/speed.md).
 

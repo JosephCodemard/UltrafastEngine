@@ -1248,13 +1248,15 @@ def run_spec(pulse: Mapping[str, Any], name: str = "run", grid: Optional[Mapping
 def compute(backend: Optional[str] = None, *, threads: Optional[int] = None, fft: Optional[str] = None, device: Optional[int] = None,
             gpu_min_points: Optional[int] = None, memory_limit_bytes: Optional[float] = None,
             gpu_memory_limit_bytes: Optional[float] = None, gpu_utilisation: Optional[float] = None,
-            devices: Optional[Sequence[int]] = None) -> "T.Compute":
+            devices: Optional[Sequence[int]] = None, cpu_math: Optional[str] = None) -> "T.Compute":
     """Where the run computes (docs/reference/speed.md).
 
     ``backend``: "cpu" (default), "auto" (each nonlinear element goes to the fastest device that supports it and is
     large enough -- a GPU when the gpu plugin finds one -- else the CPU), "cuda", "opencl" or "metal" (gpu plugin; "metal": Apple
     GPUs, ``precision="single"`` only; elements the device cannot run stay on the CPU with a note). ``threads``: CPU worker threads (0 = all cores). ``fft``: CPU
     FFT provider "auto" (Accelerate on macOS, FFTW when installed, else managed), "managed", "fftw", "accelerate".
+    ``cpu_math``: the CPU maths library (FFT, radial transform, vector exp) "auto" (Apple's Accelerate on macOS, else the built-in code),
+    "managed", "accelerate"; ``fft`` overrides its FFT.
     ``device``: GPU index from :func:`ultrafast.devices`. ``devices``: several indices; a study's ensemble points are split over them
     (same result as on one device, a failing device hands its points to the others). ``gpu_min_points``: smallest problem (complex samples per
     state) "auto" sends to a GPU (default 8192 for 1-D, 32768 for spatial). Results agree with the CPU to rounding.
@@ -1263,7 +1265,7 @@ def compute(backend: Optional[str] = None, *, threads: Optional[int] = None, fft
     ``parallel`` of a study; ``memory_limit_bytes`` refuses a run whose estimated memory is above it (a study runs fewer points at
     once instead); ``gpu_memory_limit_bytes`` caps the device memory (``backend="auto"`` runs a larger element on the CPU, an explicit
     GPU back-end refuses it); ``gpu_utilisation`` (above 0, at most 1) is the fraction of wall time the GPU may be busy."""
-    return _clean({"backend": backend, "threads": threads, "fft": fft, "device": device, "gpuMinPoints": gpu_min_points,
+    return _clean({"backend": backend, "threads": threads, "fft": fft, "cpuMath": cpu_math, "device": device, "gpuMinPoints": gpu_min_points,
                    "memoryLimitBytes": memory_limit_bytes, "gpuMemoryLimitBytes": gpu_memory_limit_bytes, "gpuUtilisation": gpu_utilisation,
                    "devices": None if devices is None else list(devices)})
 
