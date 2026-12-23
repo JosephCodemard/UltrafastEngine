@@ -296,6 +296,67 @@ class BeamSplitterElement(TypedDict, total=False):
     """Free text."""
 
 
+class BidirectionalElement(TypedDict, total=False):
+    """Forward and backward waves inside a medium (1-D envelope, group velocity only, instantaneous Kerr): reflecting end faces, a Bragg grating, a counter-propagating pulse. (docs/reference/bidirectional.md)"""
+    id: str
+    """Unique id"""
+    type: str
+    material: str
+    """Material of the medium"""
+    lengthM: float
+    """Length [m]"""
+    beam: Dict[str, Any]
+    """Beam in the medium (its effective area at the entrance sets the Kerr coefficient)"""
+    nonlinear: bool
+    """Instantaneous Kerr effect (self- and cross-phase modulation) Default: true."""
+    n2: float
+    """Kerr index (else the material's) [m^2/W]"""
+    raman: bool
+    """Set false for a material with a Raman response: the element takes all of n2 as instantaneous Default: true."""
+    medium: str
+    """Material outside the two faces (their Fresnel reflectance) Default: Air."""
+    frontReflectance: float
+    """Power reflectance of the front face Default: Fresnel at the carrier."""
+    backReflectance: float
+    """Power reflectance of the back face Default: Fresnel at the carrier."""
+    grating: Union["BidirectionalGrating", str]
+    """Uniform sinusoidal Bragg grating n(z) = n + dn cos(2 pi z / period)"""
+    counterPulse: Union["Pulse", str]
+    """A pulse entering the back face (run-spec pulse keys); delayS: its peak enters that long after the main pulse's peak enters the front face"""
+    output: Literal["transmitted", "reflected"]
+    """Port that continues Default: transmitted."""
+    sameAs: str
+    """Id of an element this one is a copy of: the same type and physical numbers (e.g. a transform used on several passes); it may set only id, label, enabled, wiring (next, inputs, loop, output) and geometry (aoiDeg, aoiRad, tiltXRad, side). Its input pulse and beam are its own (docs/reference/system-file.md#identical-elements)"""
+    label: str
+    """Display name"""
+    enabled: bool
+    """false skips the element Default: true."""
+    next: Any
+    """Branched systems: where the light goes. A target ("bs:1", {"id": "bs", "port": 1}, "end", "virtual"), or an object of targets by output port (docs/reference/branches.md)"""
+    inputs: Any
+    """Virtual input beams by input port: the keys of an aux beam, with phaseRad and coherentWith, or {"virtual": true} for an input left empty on purpose (docs/reference/branches.md)"""
+    loop: Any
+    """Branched systems: on the element where light enters a loop: kind ("ringDown", "steadyState"), maxRoundTrips, tolerance (docs/reference/branches.md)"""
+    surfaces: Union[float, List[float]]
+    """[first, last] source surfaces (OpticStudio rows), informational"""
+    wavelengthsM: Union[float, List[float]]
+    """Wavelengths of this element's per-wavelength arrays (default: the file's sampling) [m]"""
+    indexProfile: Union[float, str, Dict[str, Any], List[Any]]
+    """Position-dependent index change dn(x, y, z) (docs/reference/spatial-properties.md) A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
+    absorptionProfile: Union[float, str, Dict[str, Any], List[Any]]
+    """Position-dependent absorption alpha(x, y, z) [1/m] A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
+    n2Scale: Union[float, str, Dict[str, Any], List[Any]]
+    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
+    params: Any
+    """Free parameters (expressions, user elements)"""
+    comment: Any
+    """Free text."""
+    description: Any
+    """Free text."""
+    notes: Any
+    """Free text."""
+
+
 class BulkElement(TypedDict, total=False):
     """Propagation in a material, nonlinear when it has a beam and n2. (docs/reference/system-file.md)"""
     id: str
@@ -4489,6 +4550,22 @@ class BetweenPasses(TypedDict, total=False):
     """Free text."""
 
 
+class BidirectionalGrating(TypedDict, total=False):
+    """A Bragg grating of the bidirectional element."""
+    periodM: float
+    """Grating period (or braggWavelengthM) [m]"""
+    braggWavelengthM: float
+    """Vacuum Bragg wavelength: period = wavelength / (2 n) [m]"""
+    indexModulation: float
+    """Amplitude dn of the index modulation"""
+    comment: Any
+    """Free text."""
+    description: Any
+    """Free text."""
+    notes: Any
+    """Free text."""
+
+
 class Chirp(TypedDict, total=False):
     """Spectral phase coefficients about the carrier."""
     gddS2: float
@@ -6653,7 +6730,7 @@ class Transverse(TypedDict, total=False):
     """Free text."""
 
 
-Element = Union["AmplifierElement", "AopdfElement", "ApertureElement", "BeamSplitterElement", "BulkElement", "ChirpedMirrorElement", "CrystalElement", "CustomElement", "DeformableMirrorElement", "DelayElement", "DichroicElement", "DispersionElement", "FaradayRotatorElement", "FiberElement", "FilterElement", "GainElement", "GapElement", "GratingElement", "GratingPairElement", "InterfaceElement", "LeakMirrorElement", "LensElement", "MaskElement", "MeasuredFieldElement", "MirrorElement", "ModulatorElement", "NdFilterElement", "OscillatorElement", "PlateElement", "PolarizerElement", "PolarizingSplitterElement", "PrismElement", "ProbeElement", "ResonatorElement", "RotatorElement", "SaturableAbsorberElement", "SlmElement", "SpectralShaperElement", "ThinFilmPolarizerElement", "TransformElement", "UserElement", "WavefrontElement", "WaveplateElement", Dict[str, Any]]
+Element = Union["AmplifierElement", "AopdfElement", "ApertureElement", "BeamSplitterElement", "BidirectionalElement", "BulkElement", "ChirpedMirrorElement", "CrystalElement", "CustomElement", "DeformableMirrorElement", "DelayElement", "DichroicElement", "DispersionElement", "FaradayRotatorElement", "FiberElement", "FilterElement", "GainElement", "GapElement", "GratingElement", "GratingPairElement", "InterfaceElement", "LeakMirrorElement", "LensElement", "MaskElement", "MeasuredFieldElement", "MirrorElement", "ModulatorElement", "NdFilterElement", "OscillatorElement", "PlateElement", "PolarizerElement", "PolarizingSplitterElement", "PrismElement", "ProbeElement", "ResonatorElement", "RotatorElement", "SaturableAbsorberElement", "SlmElement", "SpectralShaperElement", "ThinFilmPolarizerElement", "TransformElement", "UserElement", "WavefrontElement", "WaveplateElement", Dict[str, Any]]
 """Any element dictionary (the typed forms first; a plain dict for plugin elements)."""
 
 
@@ -6814,4 +6891,4 @@ class ScanOptions(TypedDict, total=False):
     """Free text."""
 
 
-__all__ = ['Aberration', 'Air', 'AmplifierElement', 'Analysis', 'AopdfElement', 'ApertureElement', 'AutocorrelatorInstrument', 'AuxBeam', 'AuxBeamShape', 'BeamProfileInstrument', 'BeamSplitterElement', 'BetweenPasses', 'BulkElement', 'CameraInstrument', 'Chirp', 'ChirpedMirrorElement', 'CoatingArModel', 'CoatingChi2', 'CoatingEfficiencyModel', 'CoatingGddModel', 'CoatingGddRippleModel', 'CoatingIdealModel', 'CoatingLayer', 'CoatingMultiphotonAbsorption', 'CoatingNoneModel', 'CoatingNonlinear', 'CoatingNonlinearCarriers', 'CoatingQuarterWaveModel', 'CoatingStackModel', 'CoatingTableModel', 'CoatingThermal', 'Coherence', 'CompressorInstrument', 'Compute', 'ContrastInstrument', 'ConversionInstrument', 'CrossCorrelatorInstrument', 'CrystalElement', 'CustomElement', 'DeformableMirrorElement', 'DelayElement', 'DelayScanInstrument', 'DichroicElement', 'DispersionElement', 'DscanInstrument', 'Element', 'EnergyMeterInstrument', 'Environment', 'EnvironmentRegion', 'ExtraGhost', 'Face', 'Faces', 'FaradayRotatorElement', 'FiberCapillary', 'FiberDispersion', 'FiberEffectiveArea', 'FiberElement', 'FiberGain', 'FiberLossTable', 'FiberPump', 'FiberRateEquations', 'FiberTaper', 'FieldProbeInstrument', 'FilterElement', 'Fitting_backward', 'Fitting_band', 'Fitting_condition', 'Fitting_dependence', 'Fitting_enhancementTable', 'Fitting_fit', 'Fitting_gammaTable', 'Fitting_knots', 'Fitting_operator', 'Fitting_parameter', 'Fitting_shapeConstraint', 'Fitting_shapeTerm', 'Fitting_surface', 'Fitting_value', 'FrogInstrument', 'GainElement', 'GapElement', 'GhostTable', 'GhostTableBeam', 'GratingElement', 'GratingPairElement', 'Grid', 'Imaging', 'InitialProfile', 'Instrument', 'InstrumentAxis', 'Interaction', 'InterfaceElement', 'Inversion', 'LeakMirrorElement', 'LensElement', 'Lidt', 'MaskElement', 'MaterialPath', 'Measured', 'MeasuredFieldElement', 'MeasuredPhase', 'MirrorElement', 'ModulatorElement', 'NdFilterElement', 'OscillatorElement', 'Outputs', 'Override', 'PedestalDecomposition', 'PhaseMatchingCurveInstrument', 'Physics', 'PlateElement', 'PolarimeterInstrument', 'PolarizerElement', 'PolarizingSplitterElement', 'PrismElement', 'ProbeElement', 'Pulse', 'PulseNoise', 'PulseSecondColour', 'PulseSpectrum', 'PulseSummaryInstrument', 'Pump', 'RelayStep', 'ResonatorElement', 'RotatorElement', 'RunSpec', 'Sampling', 'SamplingAperture', 'SamplingWavelengths', 'SaturableAbsorberElement', 'ScanOptions', 'ScatterKernel', 'ScatterTable', 'ScopeInstrument', 'Sensor', 'SfaSpectrumInstrument', 'Signal', 'SingleShotCorrelatorInstrument', 'SingleShotProfile', 'SlmElement', 'SpaceTimeInstrument', 'SpectralShaperElement', 'SpectrometerInstrument', 'Stepper', 'Study', 'StudyCoherence', 'StudyConstraint', 'StudyMeritTerm', 'StudyObjective', 'StudyOptimiser', 'StudyOptions', 'StudyParameter', 'StudySensitivity', 'System', 'ThinFilmPolarizerElement', 'TransformElement', 'Transverse', 'UserElement', 'WavefrontElement', 'WavefrontSensorInstrument', 'WaveplateElement', 'WignerInstrument', 'XfrogInstrument']
+__all__ = ['Aberration', 'Air', 'AmplifierElement', 'Analysis', 'AopdfElement', 'ApertureElement', 'AutocorrelatorInstrument', 'AuxBeam', 'AuxBeamShape', 'BeamProfileInstrument', 'BeamSplitterElement', 'BetweenPasses', 'BidirectionalElement', 'BidirectionalGrating', 'BulkElement', 'CameraInstrument', 'Chirp', 'ChirpedMirrorElement', 'CoatingArModel', 'CoatingChi2', 'CoatingEfficiencyModel', 'CoatingGddModel', 'CoatingGddRippleModel', 'CoatingIdealModel', 'CoatingLayer', 'CoatingMultiphotonAbsorption', 'CoatingNoneModel', 'CoatingNonlinear', 'CoatingNonlinearCarriers', 'CoatingQuarterWaveModel', 'CoatingStackModel', 'CoatingTableModel', 'CoatingThermal', 'Coherence', 'CompressorInstrument', 'Compute', 'ContrastInstrument', 'ConversionInstrument', 'CrossCorrelatorInstrument', 'CrystalElement', 'CustomElement', 'DeformableMirrorElement', 'DelayElement', 'DelayScanInstrument', 'DichroicElement', 'DispersionElement', 'DscanInstrument', 'Element', 'EnergyMeterInstrument', 'Environment', 'EnvironmentRegion', 'ExtraGhost', 'Face', 'Faces', 'FaradayRotatorElement', 'FiberCapillary', 'FiberDispersion', 'FiberEffectiveArea', 'FiberElement', 'FiberGain', 'FiberLossTable', 'FiberPump', 'FiberRateEquations', 'FiberTaper', 'FieldProbeInstrument', 'FilterElement', 'Fitting_backward', 'Fitting_band', 'Fitting_condition', 'Fitting_dependence', 'Fitting_enhancementTable', 'Fitting_fit', 'Fitting_gammaTable', 'Fitting_knots', 'Fitting_operator', 'Fitting_parameter', 'Fitting_shapeConstraint', 'Fitting_shapeTerm', 'Fitting_surface', 'Fitting_value', 'FrogInstrument', 'GainElement', 'GapElement', 'GhostTable', 'GhostTableBeam', 'GratingElement', 'GratingPairElement', 'Grid', 'Imaging', 'InitialProfile', 'Instrument', 'InstrumentAxis', 'Interaction', 'InterfaceElement', 'Inversion', 'LeakMirrorElement', 'LensElement', 'Lidt', 'MaskElement', 'MaterialPath', 'Measured', 'MeasuredFieldElement', 'MeasuredPhase', 'MirrorElement', 'ModulatorElement', 'NdFilterElement', 'OscillatorElement', 'Outputs', 'Override', 'PedestalDecomposition', 'PhaseMatchingCurveInstrument', 'Physics', 'PlateElement', 'PolarimeterInstrument', 'PolarizerElement', 'PolarizingSplitterElement', 'PrismElement', 'ProbeElement', 'Pulse', 'PulseNoise', 'PulseSecondColour', 'PulseSpectrum', 'PulseSummaryInstrument', 'Pump', 'RelayStep', 'ResonatorElement', 'RotatorElement', 'RunSpec', 'Sampling', 'SamplingAperture', 'SamplingWavelengths', 'SaturableAbsorberElement', 'ScanOptions', 'ScatterKernel', 'ScatterTable', 'ScopeInstrument', 'Sensor', 'SfaSpectrumInstrument', 'Signal', 'SingleShotCorrelatorInstrument', 'SingleShotProfile', 'SlmElement', 'SpaceTimeInstrument', 'SpectralShaperElement', 'SpectrometerInstrument', 'Stepper', 'Study', 'StudyCoherence', 'StudyConstraint', 'StudyMeritTerm', 'StudyObjective', 'StudyOptimiser', 'StudyOptions', 'StudyParameter', 'StudySensitivity', 'System', 'ThinFilmPolarizerElement', 'TransformElement', 'Transverse', 'UserElement', 'WavefrontElement', 'WavefrontSensorInstrument', 'WaveplateElement', 'WignerInstrument', 'XfrogInstrument']

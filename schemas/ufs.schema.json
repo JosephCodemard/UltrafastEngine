@@ -3331,6 +3331,606 @@
       },
       "additionalProperties": false
     },
+    "obj.bidirectionalGrating": {
+      "type": "object",
+      "description": "A Bragg grating of the bidirectional element.",
+      "properties": {
+        "periodM": {
+          "type": "number",
+          "description": "Grating period (or braggWavelengthM) [m]"
+        },
+        "braggWavelengthM": {
+          "type": "number",
+          "description": "Vacuum Bragg wavelength: period = wavelength / (2 n) [m]"
+        },
+        "indexModulation": {
+          "type": "number",
+          "description": "Amplitude dn of the index modulation"
+        },
+        "comment": {
+          "description": "Free text."
+        },
+        "description": {
+          "description": "Free text."
+        },
+        "notes": {
+          "description": "Free text."
+        }
+      },
+      "required": ["indexModulation"],
+      "patternProperties": {
+        "^_": {}
+      },
+      "additionalProperties": false
+    },
+    "obj.pulse": {
+      "type": "object",
+      "description": "The input pulse (docs/reference/run-spec.md#pulse).",
+      "properties": {
+        "shape": {
+          "type": "string",
+          "enum": ["gaussian", "sech2", "superGaussian", "spectrum", "cw"],
+          "description": "Pulse shape; cw: one spectral bin at centerWavelengthM, with powerW Default: gaussian."
+        },
+        "centerWavelengthM": {
+          "type": "number",
+          "description": "Carrier wavelength (for spectrum: default = intensity-weighted mean) [m]"
+        },
+        "centerWavelengthNm": {
+          "type": "number",
+          "description": "Carrier wavelength in nm (alternative) [nm]"
+        },
+        "durationFwhmS": {
+          "type": "number",
+          "description": "Transform-limited intensity FWHM [s]"
+        },
+        "durationFwhmFs": {
+          "type": "number",
+          "description": "Transform-limited FWHM in fs (alternative) [fs]"
+        },
+        "bandwidthFwhmM": {
+          "type": "number",
+          "description": "Spectral FWHM (alternative to the duration) [m]"
+        },
+        "bandwidthFwhmNm": {
+          "type": "number",
+          "description": "Spectral FWHM in nm [nm]"
+        },
+        "order": {
+          "type": "integer",
+          "description": "superGaussian order Default: 2."
+        },
+        "energyJ": {
+          "type": "number",
+          "description": "Pulse energy [J]"
+        },
+        "averagePowerW": {
+          "type": "number",
+          "description": "Average power (with repRateHz) [W]"
+        },
+        "peakPowerW": {
+          "type": "number",
+          "description": "Peak power (alternative) [W]"
+        },
+        "powerW": {
+          "type": "number",
+          "description": "Power of a cw source (shape cw) [W]"
+        },
+        "repRateHz": {
+          "type": "number",
+          "description": "Repetition rate [Hz]"
+        },
+        "chirp": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/obj.chirp"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "description": "Spectral phase about the carrier: gddS2/todS3/fodS4 or gddFs2/todFs3/fodFs4"
+        },
+        "secondColour": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/obj.pulseSecondColour"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "description": "A second pulse at a harmonic of the carrier (two-colour input, docs/reference/thz.md#two-colour-input)"
+        },
+        "cepRad": {
+          "type": "number",
+          "description": "Carrier-envelope phase [rad] Default: 0."
+        },
+        "polarization": {
+          "description": "\"x\", \"y\", \"45\", \"-45\", \"rcp\", \"lcp\", {angleDeg, ellipticity} or [exRe, exIm, eyRe, eyIm] Default: \"x\"."
+        },
+        "spectrum": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/obj.pulseSpectrum"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "description": "Measured spectrum (shape: spectrum): wavelengthsM + intensity (+ phaseRad), or csv"
+        },
+        "delayS": {
+          "type": "number",
+          "description": "Time offset [s] Default: 0."
+        },
+        "pedestal": {
+          "description": "Pedestal / contrast components: one object or a list (replica, prePulse, postPulse, ase, phaseNoise, exponential, measured)"
+        },
+        "noise": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/obj.pulseNoise"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "description": "Quantum noise on the input: one photon per frequency mode with random phase (supercontinuum coherence, parametric seeding)"
+        },
+        "comment": {
+          "description": "Free text."
+        },
+        "description": {
+          "description": "Free text."
+        },
+        "notes": {
+          "description": "Free text."
+        }
+      },
+      "patternProperties": {
+        "^_": {}
+      },
+      "additionalProperties": false
+    },
+    "obj.chirp": {
+      "type": "object",
+      "description": "Spectral phase coefficients about the carrier.",
+      "properties": {
+        "gddS2": {
+          "type": "number",
+          "description": "Group-delay dispersion [s^2]"
+        },
+        "todS3": {
+          "type": "number",
+          "description": "Third-order dispersion [s^3]"
+        },
+        "fodS4": {
+          "type": "number",
+          "description": "Fourth-order dispersion [s^4]"
+        },
+        "gddFs2": {
+          "type": "number",
+          "description": "GDD in fs^2 [fs^2]"
+        },
+        "todFs3": {
+          "type": "number",
+          "description": "TOD in fs^3 [fs^3]"
+        },
+        "fodFs4": {
+          "type": "number",
+          "description": "FOD in fs^4 [fs^4]"
+        },
+        "comment": {
+          "description": "Free text."
+        },
+        "description": {
+          "description": "Free text."
+        },
+        "notes": {
+          "description": "Free text."
+        }
+      },
+      "patternProperties": {
+        "^_": {}
+      },
+      "additionalProperties": false
+    },
+    "obj.pulseSecondColour": {
+      "type": "object",
+      "description": "A second colour added to the input pulse: E2 cos(harmonic w0 t + relativePhaseRad) beside E1 cos(w0 t).",
+      "properties": {
+        "harmonic": {
+          "type": "integer",
+          "description": "Harmonic of the carrier Default: 2."
+        },
+        "energyFraction": {
+          "type": "number",
+          "description": "Share of the total energy in the second colour (between 0 and 1)"
+        },
+        "relativePhaseRad": {
+          "type": "number",
+          "description": "Phase of the second colour against twice the fundamental [rad] Default: 0."
+        },
+        "durationFwhmS": {
+          "type": "number",
+          "description": "Intensity FWHM of the second colour [s] Default: the main duration / sqrt(2)."
+        },
+        "delayS": {
+          "type": "number",
+          "description": "Time offset of the second colour against the pulse [s] Default: 0."
+        },
+        "comment": {
+          "description": "Free text."
+        },
+        "description": {
+          "description": "Free text."
+        },
+        "notes": {
+          "description": "Free text."
+        }
+      },
+      "required": ["energyFraction"],
+      "patternProperties": {
+        "^_": {}
+      },
+      "additionalProperties": false
+    },
+    "obj.pulseSpectrum": {
+      "type": "object",
+      "description": "A measured input spectrum.",
+      "properties": {
+        "wavelengthsM": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            }
+          ],
+          "description": "Wavelengths [m]"
+        },
+        "wavelengthsNm": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            }
+          ],
+          "description": "Wavelengths in nm [nm]"
+        },
+        "intensity": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            }
+          ],
+          "description": "Intensity per unit wavelength"
+        },
+        "phaseRad": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            }
+          ],
+          "description": "Spectral phase (optional) [rad]"
+        },
+        "csv": {
+          "type": "string",
+          "description": "CSV file: wavelength, intensity, optional phase"
+        },
+        "wavelengthUnit": {
+          "type": "string",
+          "description": "Unit of the CSV wavelength column Default: nm."
+        },
+        "resolutionM": {
+          "type": "number",
+          "description": "Resolution (Gaussian FWHM) of the spectrometer that recorded it [m] Default: 0 (unknown)."
+        },
+        "resolutionNm": {
+          "type": "number",
+          "description": "Resolution in nm [nm]"
+        },
+        "deconvolve": {
+          "type": "boolean",
+          "description": "Remove the recording resolution (Richardson-Lucy) before use Default: false."
+        },
+        "deconvolveIterations": {
+          "type": "integer",
+          "description": "Richardson-Lucy iterations Default: 30."
+        },
+        "extrapolate": {
+          "type": "string",
+          "enum": ["zero", "gaussian"],
+          "description": "Outside the measured wavelengths: no light, or Gaussian tails fitted to the data Default: zero."
+        },
+        "background": {
+          "description": "Background to subtract: a number (intensity units), \"auto\" (median of the darker edge, robust to a spectrum cut off on one side), \"min\" or \"none\" Default: none."
+        },
+        "threshold": {
+          "type": "number",
+          "description": "After background subtraction, values below this fraction of the peak are set to zero Default: 0."
+        },
+        "comment": {
+          "description": "Free text."
+        },
+        "description": {
+          "description": "Free text."
+        },
+        "notes": {
+          "description": "Free text."
+        }
+      },
+      "patternProperties": {
+        "^_": {}
+      },
+      "additionalProperties": false
+    },
+    "obj.pulseNoise": {
+      "type": "object",
+      "description": "Quantum noise added to the input pulse (docs/reference/fibers.md#noise-and-coherence).",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": ["onePhotonPerMode", "none"],
+          "description": "Noise model Default: onePhotonPerMode."
+        },
+        "seed": {
+          "type": "integer",
+          "description": "Random seed (a coherence study varies it) Default: 1."
+        },
+        "polarization": {
+          "type": "string",
+          "enum": ["same", "both"],
+          "description": "Noise in the pulse's polarisation only, or one photon in each of x and y Default: same."
+        },
+        "comment": {
+          "description": "Free text."
+        },
+        "description": {
+          "description": "Free text."
+        },
+        "notes": {
+          "description": "Free text."
+        }
+      },
+      "patternProperties": {
+        "^_": {}
+      },
+      "additionalProperties": false
+    },
+    "element.bidirectional": {
+      "type": "object",
+      "description": "Forward and backward waves inside a medium (1-D envelope, group velocity only, instantaneous Kerr): reflecting end faces, a Bragg grating, a counter-propagating pulse. (docs/reference/bidirectional.md)",
+      "properties": {
+        "material": {
+          "type": "string",
+          "description": "Material of the medium"
+        },
+        "lengthM": {
+          "type": "number",
+          "description": "Length [m]"
+        },
+        "beam": {
+          "type": "object",
+          "description": "Beam in the medium (its effective area at the entrance sets the Kerr coefficient)"
+        },
+        "nonlinear": {
+          "type": "boolean",
+          "description": "Instantaneous Kerr effect (self- and cross-phase modulation) Default: true."
+        },
+        "n2": {
+          "type": "number",
+          "description": "Kerr index (else the material's) [m^2/W]"
+        },
+        "raman": {
+          "type": "boolean",
+          "description": "Set false for a material with a Raman response: the element takes all of n2 as instantaneous Default: true."
+        },
+        "medium": {
+          "type": "string",
+          "description": "Material outside the two faces (their Fresnel reflectance) Default: Air."
+        },
+        "frontReflectance": {
+          "type": "number",
+          "description": "Power reflectance of the front face Default: Fresnel at the carrier."
+        },
+        "backReflectance": {
+          "type": "number",
+          "description": "Power reflectance of the back face Default: Fresnel at the carrier."
+        },
+        "grating": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/obj.bidirectionalGrating"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "description": "Uniform sinusoidal Bragg grating n(z) = n + dn cos(2 pi z / period)"
+        },
+        "counterPulse": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/obj.pulse"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "description": "A pulse entering the back face (run-spec pulse keys); delayS: its peak enters that long after the main pulse's peak enters the front face"
+        },
+        "output": {
+          "type": "string",
+          "enum": ["transmitted", "reflected"],
+          "description": "Port that continues Default: transmitted."
+        },
+        "id": {
+          "type": "string",
+          "description": "Unique id"
+        },
+        "type": {
+          "type": "string"
+        },
+        "sameAs": {
+          "type": "string",
+          "description": "Id of an element this one is a copy of: the same type and physical numbers (e.g. a transform used on several passes); it may set only id, label, enabled, wiring (next, inputs, loop, output) and geometry (aoiDeg, aoiRad, tiltXRad, side). Its input pulse and beam are its own (docs/reference/system-file.md#identical-elements)"
+        },
+        "label": {
+          "type": "string",
+          "description": "Display name"
+        },
+        "enabled": {
+          "type": "boolean",
+          "description": "false skips the element Default: true."
+        },
+        "next": {
+          "description": "Branched systems: where the light goes. A target (\"bs:1\", {\"id\": \"bs\", \"port\": 1}, \"end\", \"virtual\"), or an object of targets by output port (docs/reference/branches.md)"
+        },
+        "inputs": {
+          "description": "Virtual input beams by input port: the keys of an aux beam, with phaseRad and coherentWith, or {\"virtual\": true} for an input left empty on purpose (docs/reference/branches.md)"
+        },
+        "loop": {
+          "description": "Branched systems: on the element where light enters a loop: kind (\"ringDown\", \"steadyState\"), maxRoundTrips, tolerance (docs/reference/branches.md)"
+        },
+        "surfaces": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            }
+          ],
+          "description": "[first, last] source surfaces (OpticStudio rows), informational"
+        },
+        "wavelengthsM": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            }
+          ],
+          "description": "Wavelengths of this element's per-wavelength arrays (default: the file's sampling) [m]"
+        },
+        "indexProfile": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": ["callback", "constant", "expression", "gaussian", "superGaussian", "table"]
+                }
+              }
+            },
+            {
+              "type": "array"
+            }
+          ],
+          "description": "Position-dependent index change dn(x, y, z) (docs/reference/spatial-properties.md) A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, superGaussian, table)."
+        },
+        "absorptionProfile": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": ["callback", "constant", "expression", "gaussian", "superGaussian", "table"]
+                }
+              }
+            },
+            {
+              "type": "array"
+            }
+          ],
+          "description": "Position-dependent absorption alpha(x, y, z) [1/m] A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, superGaussian, table)."
+        },
+        "n2Scale": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": ["callback", "constant", "expression", "gaussian", "superGaussian", "table"]
+                }
+              }
+            },
+            {
+              "type": "array"
+            }
+          ],
+          "description": "Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, superGaussian, table)."
+        },
+        "params": {
+          "description": "Free parameters (expressions, user elements)"
+        },
+        "comment": {
+          "description": "Free text."
+        },
+        "description": {
+          "description": "Free text."
+        },
+        "notes": {
+          "description": "Free text."
+        }
+      },
+      "required": ["material", "lengthM"],
+      "patternProperties": {
+        "^_": {}
+      },
+      "additionalProperties": false
+    },
     "element.bulk": {
       "type": "object",
       "description": "Propagation in a material, nonlinear when it has a beam and n2. (docs/reference/system-file.md)",
@@ -4062,363 +4662,6 @@
         },
         "delayS": {
           "description": "Delay relative to the main beam, or \"auto\" (centroids coincide) [s] Default: 0."
-        },
-        "comment": {
-          "description": "Free text."
-        },
-        "description": {
-          "description": "Free text."
-        },
-        "notes": {
-          "description": "Free text."
-        }
-      },
-      "patternProperties": {
-        "^_": {}
-      },
-      "additionalProperties": false
-    },
-    "obj.pulse": {
-      "type": "object",
-      "description": "The input pulse (docs/reference/run-spec.md#pulse).",
-      "properties": {
-        "shape": {
-          "type": "string",
-          "enum": ["gaussian", "sech2", "superGaussian", "spectrum", "cw"],
-          "description": "Pulse shape; cw: one spectral bin at centerWavelengthM, with powerW Default: gaussian."
-        },
-        "centerWavelengthM": {
-          "type": "number",
-          "description": "Carrier wavelength (for spectrum: default = intensity-weighted mean) [m]"
-        },
-        "centerWavelengthNm": {
-          "type": "number",
-          "description": "Carrier wavelength in nm (alternative) [nm]"
-        },
-        "durationFwhmS": {
-          "type": "number",
-          "description": "Transform-limited intensity FWHM [s]"
-        },
-        "durationFwhmFs": {
-          "type": "number",
-          "description": "Transform-limited FWHM in fs (alternative) [fs]"
-        },
-        "bandwidthFwhmM": {
-          "type": "number",
-          "description": "Spectral FWHM (alternative to the duration) [m]"
-        },
-        "bandwidthFwhmNm": {
-          "type": "number",
-          "description": "Spectral FWHM in nm [nm]"
-        },
-        "order": {
-          "type": "integer",
-          "description": "superGaussian order Default: 2."
-        },
-        "energyJ": {
-          "type": "number",
-          "description": "Pulse energy [J]"
-        },
-        "averagePowerW": {
-          "type": "number",
-          "description": "Average power (with repRateHz) [W]"
-        },
-        "peakPowerW": {
-          "type": "number",
-          "description": "Peak power (alternative) [W]"
-        },
-        "powerW": {
-          "type": "number",
-          "description": "Power of a cw source (shape cw) [W]"
-        },
-        "repRateHz": {
-          "type": "number",
-          "description": "Repetition rate [Hz]"
-        },
-        "chirp": {
-          "anyOf": [
-            {
-              "$ref": "#/definitions/obj.chirp"
-            },
-            {
-              "type": "string"
-            }
-          ],
-          "description": "Spectral phase about the carrier: gddS2/todS3/fodS4 or gddFs2/todFs3/fodFs4"
-        },
-        "secondColour": {
-          "anyOf": [
-            {
-              "$ref": "#/definitions/obj.pulseSecondColour"
-            },
-            {
-              "type": "string"
-            }
-          ],
-          "description": "A second pulse at a harmonic of the carrier (two-colour input, docs/reference/thz.md#two-colour-input)"
-        },
-        "cepRad": {
-          "type": "number",
-          "description": "Carrier-envelope phase [rad] Default: 0."
-        },
-        "polarization": {
-          "description": "\"x\", \"y\", \"45\", \"-45\", \"rcp\", \"lcp\", {angleDeg, ellipticity} or [exRe, exIm, eyRe, eyIm] Default: \"x\"."
-        },
-        "spectrum": {
-          "anyOf": [
-            {
-              "$ref": "#/definitions/obj.pulseSpectrum"
-            },
-            {
-              "type": "string"
-            }
-          ],
-          "description": "Measured spectrum (shape: spectrum): wavelengthsM + intensity (+ phaseRad), or csv"
-        },
-        "delayS": {
-          "type": "number",
-          "description": "Time offset [s] Default: 0."
-        },
-        "pedestal": {
-          "description": "Pedestal / contrast components: one object or a list (replica, prePulse, postPulse, ase, phaseNoise, exponential, measured)"
-        },
-        "noise": {
-          "anyOf": [
-            {
-              "$ref": "#/definitions/obj.pulseNoise"
-            },
-            {
-              "type": "string"
-            }
-          ],
-          "description": "Quantum noise on the input: one photon per frequency mode with random phase (supercontinuum coherence, parametric seeding)"
-        },
-        "comment": {
-          "description": "Free text."
-        },
-        "description": {
-          "description": "Free text."
-        },
-        "notes": {
-          "description": "Free text."
-        }
-      },
-      "patternProperties": {
-        "^_": {}
-      },
-      "additionalProperties": false
-    },
-    "obj.chirp": {
-      "type": "object",
-      "description": "Spectral phase coefficients about the carrier.",
-      "properties": {
-        "gddS2": {
-          "type": "number",
-          "description": "Group-delay dispersion [s^2]"
-        },
-        "todS3": {
-          "type": "number",
-          "description": "Third-order dispersion [s^3]"
-        },
-        "fodS4": {
-          "type": "number",
-          "description": "Fourth-order dispersion [s^4]"
-        },
-        "gddFs2": {
-          "type": "number",
-          "description": "GDD in fs^2 [fs^2]"
-        },
-        "todFs3": {
-          "type": "number",
-          "description": "TOD in fs^3 [fs^3]"
-        },
-        "fodFs4": {
-          "type": "number",
-          "description": "FOD in fs^4 [fs^4]"
-        },
-        "comment": {
-          "description": "Free text."
-        },
-        "description": {
-          "description": "Free text."
-        },
-        "notes": {
-          "description": "Free text."
-        }
-      },
-      "patternProperties": {
-        "^_": {}
-      },
-      "additionalProperties": false
-    },
-    "obj.pulseSecondColour": {
-      "type": "object",
-      "description": "A second colour added to the input pulse: E2 cos(harmonic w0 t + relativePhaseRad) beside E1 cos(w0 t).",
-      "properties": {
-        "harmonic": {
-          "type": "integer",
-          "description": "Harmonic of the carrier Default: 2."
-        },
-        "energyFraction": {
-          "type": "number",
-          "description": "Share of the total energy in the second colour (between 0 and 1)"
-        },
-        "relativePhaseRad": {
-          "type": "number",
-          "description": "Phase of the second colour against twice the fundamental [rad] Default: 0."
-        },
-        "durationFwhmS": {
-          "type": "number",
-          "description": "Intensity FWHM of the second colour [s] Default: the main duration / sqrt(2)."
-        },
-        "delayS": {
-          "type": "number",
-          "description": "Time offset of the second colour against the pulse [s] Default: 0."
-        },
-        "comment": {
-          "description": "Free text."
-        },
-        "description": {
-          "description": "Free text."
-        },
-        "notes": {
-          "description": "Free text."
-        }
-      },
-      "required": ["energyFraction"],
-      "patternProperties": {
-        "^_": {}
-      },
-      "additionalProperties": false
-    },
-    "obj.pulseSpectrum": {
-      "type": "object",
-      "description": "A measured input spectrum.",
-      "properties": {
-        "wavelengthsM": {
-          "anyOf": [
-            {
-              "type": "number"
-            },
-            {
-              "type": "array",
-              "items": {
-                "type": "number"
-              }
-            }
-          ],
-          "description": "Wavelengths [m]"
-        },
-        "wavelengthsNm": {
-          "anyOf": [
-            {
-              "type": "number"
-            },
-            {
-              "type": "array",
-              "items": {
-                "type": "number"
-              }
-            }
-          ],
-          "description": "Wavelengths in nm [nm]"
-        },
-        "intensity": {
-          "anyOf": [
-            {
-              "type": "number"
-            },
-            {
-              "type": "array",
-              "items": {
-                "type": "number"
-              }
-            }
-          ],
-          "description": "Intensity per unit wavelength"
-        },
-        "phaseRad": {
-          "anyOf": [
-            {
-              "type": "number"
-            },
-            {
-              "type": "array",
-              "items": {
-                "type": "number"
-              }
-            }
-          ],
-          "description": "Spectral phase (optional) [rad]"
-        },
-        "csv": {
-          "type": "string",
-          "description": "CSV file: wavelength, intensity, optional phase"
-        },
-        "wavelengthUnit": {
-          "type": "string",
-          "description": "Unit of the CSV wavelength column Default: nm."
-        },
-        "resolutionM": {
-          "type": "number",
-          "description": "Resolution (Gaussian FWHM) of the spectrometer that recorded it [m] Default: 0 (unknown)."
-        },
-        "resolutionNm": {
-          "type": "number",
-          "description": "Resolution in nm [nm]"
-        },
-        "deconvolve": {
-          "type": "boolean",
-          "description": "Remove the recording resolution (Richardson-Lucy) before use Default: false."
-        },
-        "deconvolveIterations": {
-          "type": "integer",
-          "description": "Richardson-Lucy iterations Default: 30."
-        },
-        "extrapolate": {
-          "type": "string",
-          "enum": ["zero", "gaussian"],
-          "description": "Outside the measured wavelengths: no light, or Gaussian tails fitted to the data Default: zero."
-        },
-        "background": {
-          "description": "Background to subtract: a number (intensity units), \"auto\" (median of the darker edge, robust to a spectrum cut off on one side), \"min\" or \"none\" Default: none."
-        },
-        "threshold": {
-          "type": "number",
-          "description": "After background subtraction, values below this fraction of the peak are set to zero Default: 0."
-        },
-        "comment": {
-          "description": "Free text."
-        },
-        "description": {
-          "description": "Free text."
-        },
-        "notes": {
-          "description": "Free text."
-        }
-      },
-      "patternProperties": {
-        "^_": {}
-      },
-      "additionalProperties": false
-    },
-    "obj.pulseNoise": {
-      "type": "object",
-      "description": "Quantum noise added to the input pulse (docs/reference/fibers.md#noise-and-coherence).",
-      "properties": {
-        "kind": {
-          "type": "string",
-          "enum": ["onePhotonPerMode", "none"],
-          "description": "Noise model Default: onePhotonPerMode."
-        },
-        "seed": {
-          "type": "integer",
-          "description": "Random seed (a coherence study varies it) Default: 1."
-        },
-        "polarization": {
-          "type": "string",
-          "enum": ["same", "both"],
-          "description": "Noise in the pulse's polarisation only, or one photon in each of x and y Default: same."
         },
         "comment": {
           "description": "Free text."
@@ -16166,7 +16409,7 @@
         },
         "type": {
           "type": "string",
-          "enum": ["aberration", "amplifier", "aopdf", "aperture", "beamSplitter", "bulk", "chirpedMirror", "crystal", "custom", "deformableMirror", "delay", "dichroic", "dispersion", "faraday", "faradayRotator", "fiber", "fibre", "filter", "gain", "gap", "grating", "gratingPair", "interface", "leakMirror", "lens", "marker", "mask", "measuredField", "medium", "mirror", "modulator", "ndFilter", "oscillator", "plate", "polarizer", "polarizingSplitter", "prism", "probe", "resonator", "rotator", "saturableAbsorber", "sesam", "slm", "spectralShaper", "surface", "tfp", "thinFilmPolarizer", "transform", "user", "wavefront", "waveguide", "waveplate", "window"],
+          "enum": ["aberration", "amplifier", "aopdf", "aperture", "beamSplitter", "bidirectional", "bulk", "chirpedMirror", "crystal", "custom", "deformableMirror", "delay", "dichroic", "dispersion", "faraday", "faradayRotator", "fiber", "fibre", "filter", "gain", "gap", "grating", "gratingPair", "interface", "leakMirror", "lens", "marker", "mask", "measuredField", "medium", "mirror", "modulator", "ndFilter", "oscillator", "plate", "polarizer", "polarizingSplitter", "prism", "probe", "resonator", "rotator", "saturableAbsorber", "sesam", "slm", "spectralShaper", "surface", "tfp", "thinFilmPolarizer", "transform", "user", "wavefront", "waveguide", "waveplate", "window"],
           "description": "Element type."
         }
       },
@@ -16229,6 +16472,19 @@
             },
             "then": {
               "$ref": "#/definitions/element.beamSplitter"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "enum": ["bidirectional"]
+                }
+              },
+              "required": ["type"]
+            },
+            "then": {
+              "$ref": "#/definitions/element.bidirectional"
             }
           },
           {

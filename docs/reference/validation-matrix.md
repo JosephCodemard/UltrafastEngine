@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1867 tests** in 211 classes. **1501** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **46** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1876 tests** in 212 classes. **1508** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **46** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -14,6 +14,7 @@ Every C# test of the engine: **1867 tests** in 211 classes. **1501** of them che
 | [Beam sources and masks: Hermite-Gauss, Laguerre-Gauss, Bessel, Airy, measured near fields, axicon, zone plate, vortex, slits](#beamsourcetests) | `BeamSourceTests` | 17 | 16 |
 | [Gaussian beam tracking: thermal lenses and spatio-temporal couplings](#beamtrackingtests) | `BeamTrackingTests` | 17 | 16 |
 | [Coatings](#berremantests) | `BerremanTests` | 4 | 4 |
+| [Nonlinear propagation](#bidirectionaltests) | `BidirectionalTests` | 9 | 7 |
 | [Photo-ionisation and plasma](#birthphasetests) | `BirthPhaseTests` | 7 | 7 |
 | [Branched systems: splitter family, Gouy and crystal phases, mode overlap, profiles meeting, crystal ports](#branchedelementstests) | `BranchedElementsTests` | 13 | 9 |
 | [Branched systems: ports, graph compiler, interference, loops](#branchingtests) | `BranchingTests` | 19 | 8 |
@@ -360,6 +361,22 @@ Coatings.
 | `IsotropicLayers_EqualTheTwoByTwoTransferMatrix` | Characteristic-matrix method (core ThinFilm.Evaluate) | 1e-12 |
 | `LosslessHermitianTensor_AtFortyFiveDegrees_ConservesEnergy` | Energy conservation of a lossless (Hermitian permittivity) film stack | 1e-12 |
 | `UniaxialHalfSpace_AxisAlongTheNormal_GivesTheAnalyticRp` | Boundary conditions of a uniaxial half-space, optic axis along the normal: Y_p = n_o n_e / sqrt(n_e^2 - xi^2) | 1e-12 |
+
+## BidirectionalTests
+
+Nonlinear propagation.
+
+| test | reference | tolerance |
+|---|---|---|
+| `BraggGrating_ReflectedSpectrumIsTheCoupledModeResult` | Coupled-mode theory of a uniform Bragg grating (Kogelnik and Shank 1972): R = sinh^2(sL) / (cosh^2(sL) - delta^2/kappa^2) | 1e-5 absolute |
+| `CounterPropagatingPulses_XpmPhaseIsGammaVTimesTheEnergy` | Counter-propagating cross-phase modulation, exact for group velocity only: phase = 2 gamma (v/2) E_counter = gamma v E_counter | 1e-6 |
+| `CounterPulse_LeavesTheFrontFaceAfterItsDelayAndTheTransit` | Group delay: a pulse entering the back face at t = delayS leaves the front face at delayS + L n / c | 1 fs |
+| `DispersiveMaterial_ShortPulse_WarnsThatDispersionIsNeglected` | -- | -- |
+| `Energy_InputPlusCounterEqualsTransmittedPlusReflected` | Energy conservation of the lossless coupled-mode equations; the loss budget closes | 1e-9; ledger 1e-12 |
+| `Errors_UnsupportedPhysicsIsRefusedByName` | -- | -- |
+| `FabryPerot_LongPulse_IsTheAiryTransmission` | Airy function of a lossless Fabry-Perot, T = (1-R)^2 / ((1-R)^2 + 4 R sin^2(k L)) | 1e-9 |
+| `ForwardOnlyLimit_EqualsTheBulkElement` | Without reflections, grating or counter pulse the equations are the dispersionless nonlinear Schroedinger equation of a bulk element | 1e-6 of the peak field |
+| `ShortPulse_EchoTrain_HasTheFresnelAmplitudes` | Fresnel echo train of a slab: energy of echo k = (1-R)^2 R^(2k), delay 2 k L n / c | 1e-9 |
 
 ## BirthPhaseTests
 

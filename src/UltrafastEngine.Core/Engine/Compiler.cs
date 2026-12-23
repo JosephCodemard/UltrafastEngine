@@ -187,7 +187,7 @@ namespace UltrafastEngine.Engine
     {
         public static readonly string[] ElementTypes =
             { "beamSplitter", "polarizingSplitter", "leakMirror", "dichroic", "delay", "dispersion", "bulk", "gap", "fiber", "interface", "mirror", "grating", "gratingPair", "chirpedMirror", "aperture", "filter", "waveplate", "polarizer", "rotator", "probe", "custom", "lens", "user", "crystal", "gain", "amplifier", "saturableAbsorber", "sesam", "oscillator",
-              "plate", "ndFilter", "thinFilmPolarizer", "faradayRotator", "wavefront", "mask", "modulator", "prism", "resonator" };
+              "plate", "ndFilter", "thinFilmPolarizer", "faradayRotator", "wavefront", "mask", "modulator", "prism", "resonator", "bidirectional" };
 
         private sealed class Ctx
         {
@@ -1145,6 +1145,7 @@ namespace UltrafastEngine.Engine
                 case "aperture": CompileAperture(c, e, ce); break;
                 case "mask": CompileMask(c, e, ce); break;
                 case "modulator": CompileModulator(c, e, ce); break;
+                case "bidirectional": CompileBidirectional(c, e, ce); break;
                 case "prism": CompilePrism(c, e, ce); break;
                 case "filter": case "custom":
                 {
@@ -2630,7 +2631,9 @@ namespace UltrafastEngine.Engine
             {
                 var x = enabled[ei];
                 bool faceNl = x.FaceSegments.Any(f => f.Segment.BPerW(p0) > 0) || x.PassSegments.Any(f => f.Segment.BPerW(p0) > 0);
-                if (!faceNl && (x.Nonlinear == null || x.Nonlinear.Medium.ReplaceKerr)) continue;
+                var both = x.Active as BidirectionalElement;
+                if (both != null && !both.IsNonlinear) both = null;
+                if (!faceNl && both == null && (x.Nonlinear == null || x.Nonlinear.Medium.ReplaceKerr)) continue;
                 IList<Func<double, double>> taus = memos != null
                     ? memos.Take(ei).Select(m => (Func<double, double>)m.At).ToList()
                     : enabled.Take(ei).Select(e => (Func<double, double>)(w => { GroupDelayEvaluations++; return e.GroupDelayAt(w); })).ToList();
@@ -2638,6 +2641,7 @@ namespace UltrafastEngine.Engine
                 // a nonlinear coating (before its surface's reflection): k0 n2 Leff P / A at the carrier
                 foreach (var f in x.FaceSegments) { double b = f.Segment.BPerW(p0); if (b > 0) bEst += b * pw; }
                 foreach (var f in x.PassSegments) { double b = f.Segment.BPerW(p0); if (b > 0) bEst += b * Math.Max(1, f.Crossings) * pw; }
+                if (both != null) bEst += k0 * both.N2 * pw * both.LengthM / both.EffectiveAreaM2;
                 if (x.Nonlinear == null || x.Nonlinear.Medium.ReplaceKerr) continue;
                 bEst += k0 * KerrPathEstimate(x.Nonlinear, pw, 200);
             }
@@ -2877,7 +2881,7 @@ namespace UltrafastEngine.Engine
 
             var tau = c.Out.Elements.Where(x => x.Enabled).Select(x => x.ActiveGroupDelay == null ? (Func<double, double>)x.GroupDelayAt : w => x.GroupDelayAt(w) + x.ActiveGroupDelay(w)).ToList();
             // a segment that holds only a time-varying layer index (no Kerr, no carriers) is linear in the field: it does not make the run nonlinear
-            bool anyNl = c.Out.Elements.Any(x => x.Nonlinear != null || x.FaceSegments.Any(f => !f.Segment.TimeOnly && !f.Segment.ThermalOnly) || x.PassSegments.Count > 0);
+            bool anyNl = c.Out.Elements.Any(x => x.Nonlinear != null || x.Active is BidirectionalElement { IsNonlinear: true } || x.FaceSegments.Any(f => !f.Segment.TimeOnly && !f.Segment.ThermalOnly) || x.PassSegments.Count > 0);
             // spectral margin: nonlinear broadening scales with the B-integral (estimated from the input peak power)
             // the peak power at each nonlinear element follows the dispersion of the elements before it (a stretched pulse
             // in an amplifier has a much lower peak power than the input), so the B estimate applies their group delays
@@ -2913,6 +2917,8 @@ namespace UltrafastEngine.Engine
                 bands = new List<(double, double)> { (2 * c.Omega0 - half, 2 * c.Omega0 + half) };
             }
             double maxDt = Results.PulseMetrics.Fwhm(p0.Grid.Time, Results.PulseMetrics.TransformLimitedPower(p0)) / run.Grid.MinPointsPerFwhm;
+            foreach (var b in c.Out.Elements.Where(x => x.Enabled).Select(x => x.Active).OfType<BidirectionalElement>())
+                if (b.Counter != null) maxDt = Math.Min(maxDt, b.Counter.ResolveDurationS() / run.Grid.MinPointsPerFwhm);
             double secondHalfBand = ps.SecondColourHalfBandRad(c.Omega0, tl);
             if (secondHalfBand > 0) maxDt = Math.Min(maxDt, Math.PI / secondHalfBand);
             var plan = GridPlanner.Plan(p0, tau, margin, minSpan, window0, run.Grid.ExplicitResolution ? run.Grid.N : n0, run.Grid.MaxN, run.Grid.Auto || run.Grid.ExtendForSatellites, run.Grid.ExplicitResolution, maxDt,

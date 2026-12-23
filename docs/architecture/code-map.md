@@ -57,6 +57,7 @@ Paths are under `src/UltrafastEngine.Core/` unless stated. Line counts change; u
 | `Engine/PathLedger.cs` | `PathLedger` | carrier phase, delay and totals of one path; the carried Kerr-lensed beam |
 | `Engine/CarriedBeam.cs` | `CarriedBeam` | the beam leaving a `kerrLens` element, advanced through later elements by their ray matrices |
 | `Engine/Active.cs` | `IActiveElement`, `ActiveContext` | the interface of elements that do more than linear terms and a nonlinear segment |
+| `Engine/Bidirectional.cs` | `BidirectionalElement`, `CharacteristicGrid` | the `bidirectional` element: forward and backward waves on a characteristic grid, and the resampling to it |
 | `Engine/MeasuredField.cs` | `MeasuredFieldElement` | the `measuredField` element: the beam replaced by a measured spectrum, a phase and an energy |
 | `Engine/AuxBeams.cs` | `AuxBeamSpec`, `VirtualInput` | beams on ports with no beamline |
 | `Engine/TailLedger.cs` | `TailLedger` | delayed light outside the main window |
@@ -187,6 +188,7 @@ The sections above describe the main flow. These tables name the remaining files
 | file | what it does |
 |---|---|
 | `Engine/CompilerFiberTaper.cs` | the `taper` block of a fibre: core radius and gas pressure that change along z |
+| `Engine/CompilerBidirectional.cs` | compiles the `bidirectional` element and refuses what its model does not hold |
 | `Engine/CompilerModulator.cs` | compiles the `modulator` element into a `ModulatorElement` |
 | `Engine/MemoryEstimate.cs` | how much managed memory a run will hold, worked out from the compiled run before it starts |
 | `Engine/ZSnapshots.cs` | field snapshots along z inside a nonlinear element (`outputs.zSnapshots`) |

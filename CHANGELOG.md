@@ -2,6 +2,10 @@
 
 ## 1.0.0 (2026-12-04)
 
+**Backward waves**
+- Added: the `bidirectional` element: forward and backward waves in one medium, with reflecting end faces, a uniform Bragg grating and a counter-propagating pulse, `output` transmitted or reflected; Python `bidirectional()` ([Backward waves](docs/reference/bidirectional.md)). One dimension, one polarisation, instantaneous Kerr, no group-velocity dispersion; CPU only.
+- Tests: `BidirectionalTests`.
+
 **THz groundwork**
 - Added: a record of the low-frequency (THz) output of carrier-resolved elements (`el_<id>_lowFrequency*`, `lowFrequencyEnergyJ`, `lowFrequencyPeakFieldVPerM`), with a chosen split (`physics.thzSplitHz`, `thzSplitHz` on bulk elements).
 - Added: two-colour input (`pulse.secondColour`), index models `lorentzOscillators` and `split` ([THz](docs/reference/thz.md)).

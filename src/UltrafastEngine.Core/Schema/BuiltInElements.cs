@@ -95,6 +95,22 @@ namespace UltrafastEngine.Schema
                 .Num("planeOfIncidenceDeg", "deg", "s-direction angle from local x", "90").Also("planeOfIncidence")
                 .Bool("fresnel", "Fresnel losses of the two faces (old key; or faces)", "true")
                 .Obj("faces", "Coatings of the two faces (layers from the outside medium inward); their tilts come from aoiDeg and apexDeg (components.md#faces)", "faces"));
+            add(new ComponentSpec("element", "bidirectional", "Forward and backward waves inside a medium (1-D envelope, group velocity only, instantaneous Kerr): reflecting end faces, a Bragg grating, a counter-propagating pulse.").DocAt("reference/bidirectional.md")
+                .Str("material", "Material of the medium", null, required: true)
+                .Num("lengthM", "m", "Length", required: true)
+                .Obj("beam", "Beam in the medium (its effective area at the entrance sets the Kerr coefficient)", "beam")
+                .Bool("nonlinear", "Instantaneous Kerr effect (self- and cross-phase modulation)", "true")
+                .Num("n2", "m^2/W", "Kerr index (else the material's)")
+                .Bool("raman", "Set false for a material with a Raman response: the element takes all of n2 as instantaneous", "true")
+                .Str("medium", "Material outside the two faces (their Fresnel reflectance)", "Air")
+                .Num("frontReflectance", "", "Power reflectance of the front face", "Fresnel at the carrier")
+                .Num("backReflectance", "", "Power reflectance of the back face", "Fresnel at the carrier")
+                .Obj("grating", "Uniform sinusoidal Bragg grating n(z) = n + dn cos(2 pi z / period)", "bidirectionalGrating")
+                .Obj("counterPulse", "A pulse entering the back face (run-spec pulse keys); delayS: its peak enters that long after the main pulse's peak enters the front face", "pulse")
+                .Enum("output", new[] { "transmitted", "reflected" }, "Port that continues", "transmitted"));
+            add(new ComponentSpec("bidirectionalGrating", "", "A Bragg grating of the bidirectional element.")
+                .Num("periodM", "m", "Grating period (or braggWavelengthM)").Num("braggWavelengthM", "m", "Vacuum Bragg wavelength: period = wavelength / (2 n)")
+                .Num("indexModulation", "", "Amplitude dn of the index modulation", required: true));
             add(new ComponentSpec("element", "resonator", "A passive resonator around nested elements: round-trip matrix, stability, eigenmode on the tracked beam; with a transverse grid, the Fox-Li mode and diffraction loss.").DocAt("reference/oscillators.md#resonators")
                 .P("elements", ParamType.Any, "", "The elements of one pass (gaps, lenses, mirrors, apertures ...)", null, required: true)
                 .Enum("geometry", new[] { "ring", "linear" }, "ring: once per round trip; linear: forward and back, end elements once", "ring")

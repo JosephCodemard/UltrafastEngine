@@ -165,6 +165,7 @@ nav:
           - Nonlinear physics: reference/nonlinear.md
           - Ionisation and plasma: reference/ionization.md
           - THz generation and dispersion: reference/thz.md
+          - Backward waves (bidirectional element): reference/bidirectional.md
           - Spatial models: reference/transverse.md
           - Position-dependent properties: reference/spatial-properties.md
           - Delayed light: reference/delayed-light.md

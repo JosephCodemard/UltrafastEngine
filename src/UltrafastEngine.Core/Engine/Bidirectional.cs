@@ -1,0 +1,398 @@
+// The "bidirectional" element: forward and backward waves inside a nonlinear medium (nonlinear coupled-mode equations), and its solver
+// on a characteristic grid. Compiled by CompilerBidirectional.cs; docs/reference/bidirectional.md.
+//
+//   class BidirectionalElement : IActiveElement
+//       PulseField Execute(ActiveContext ctx, PulseField input)
+//   static class CharacteristicGrid
+//       Complex[] Evaluate(Complex[] spectrum, FrequencyGrid grid, double dtS, double startS, int count)    band-limited field at any time step
+//       Complex[] Project(IReadOnlyList<Complex> samples, FrequencyGrid grid, double dtS, double startS)     samples back onto the grid's bins
+//
+// Equations (envelopes A_f ~ e^{i(k0 z - w0 t)}, A_b ~ e^{i(-k0 z - w0 t)}, |A|^2 in W):
+//   ( d/dz + (1/v) d/dt) A_f = i g (|A_f|^2 + 2 |A_b|^2) A_f + i kappa e^{-2 i delta z} A_b
+//   (-d/dz + (1/v) d/dt) A_b = i g (|A_b|^2 + 2 |A_f|^2) A_b + i kappa e^{+2 i delta z} A_f
+// The medium is cut into Nz cells of length dz = v dt'. A step moves A_f one cell up and A_b one cell down (exact), sets the values
+// entering at the two faces, then applies the Kerr phase and the grating coupling in every cell (Strang: half Kerr, coupling, half Kerr).
+
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Numerics;
+using UltrafastEngine.Models;
+using UltrafastEngine.Numerics;
+using UltrafastEngine.Physics;
+using UltrafastEngine.Pulses;
+
+namespace UltrafastEngine.Engine
+{
+    /// <summary>A uniform medium with group velocity only, instantaneous Kerr, an optional sinusoidal Bragg grating, reflecting end faces
+    /// and an optional counter-propagating input pulse. One polarisation (x), one transverse mode.</summary>
+    public sealed class BidirectionalElement : IActiveElement
+    {
+        public const string CpuNote = "the bidirectional element runs on the CPU";
+        /// <summary>Round trips after the input window at which the march stops with a warning.</summary>
+        public const int MaxRoundTrips = 64;
+        /// <summary>Stored energy (relative to the energy that entered) below which the march stops early.</summary>
+        private const double StopLevel = 1e-26;
+
+        public Func<double, double> Index;
+        public double LengthM;
+        /// <summary>Effective area at the entrance (m^2); 0 for a linear element.</summary>
+        public double EffectiveAreaM2;
+        public double N2;
+        public double OutsideIndex = 1;
+        /// <summary>Power reflectances of the faces; NaN: Fresnel at the carrier.</summary>
+        public double FrontReflectance = double.NaN, BackReflectance = double.NaN;
+        /// <summary>Grating period (m) or Bragg vacuum wavelength (m); both NaN: no grating.</summary>
+        public double PeriodM = double.NaN, BraggWavelengthM = double.NaN, IndexModulation;
+        public PulseSpec Counter;
+        /// <summary>Time the counter pulse's peak enters the back face, after the main pulse's peak enters the front face (s).</summary>
+        public double CounterDelayS;
+        public bool ReflectedOutput;
+
+        public bool HasGrating => !double.IsNaN(PeriodM) || !double.IsNaN(BraggWavelengthM);
+        public bool IsNonlinear => N2 != 0 && EffectiveAreaM2 > 0;
+
+        public string Kind => "bidirectional";
+        public string Description => string.Format(CultureInfo.InvariantCulture, "bidirectional medium, {0:G4} mm{1}{2}{3}, {4} port",
+            LengthM * 1e3, IsNonlinear ? ", Kerr" : "", HasGrating ? ", Bragg grating" : "", Counter != null ? ", counter-propagating pulse" : "",
+            ReflectedOutput ? "reflected" : "transmitted");
+        public double OutputOmega0 => double.NaN;
+        public bool TransverseAware => false;
+
+        /// <summary>Group velocity (m/s) at a frequency, from the index by a five-point derivative of n w.</summary>
+        public static double GroupVelocity(Func<double, double> n, double w)
+        {
+            double h = w * 1e-4;
+            double K(double x) => n(x) * x;
+            double ng = (K(w - 2 * h) - 8 * K(w - h) + 8 * K(w + h) - K(w + 2 * h)) / (12 * h);
+            return PhysicalConstants.SpeedOfLightMPerS / ng;
+        }
+
+        /// <summary>Group-velocity dispersion beta2 = d^2 k / d w^2 (s^2/m).</summary>
+        private double Beta2(double w)
+        {
+            double h = w * 1e-3;
+            double K(double x) => Index(x) * x / PhysicalConstants.SpeedOfLightMPerS;
+            return (-K(w - 2 * h) + 16 * K(w - h) - 30 * K(w) + 16 * K(w + h) - K(w + 2 * h)) / (12 * h * h);
+        }
+
+        /// <summary>The counter-propagating pulse on a grid, on the grid's carrier.</summary>
+        private PulseField BuildCounter(FrequencyGrid g, List<string> notes)
+        {
+            double wc = 2 * Math.PI * PhysicalConstants.SpeedOfLightMPerS / Counter.ResolveCenterWavelengthM();
+            if (Math.Abs(wc - g.CarrierOmega) > g.DOmega)
+                throw new ModelException(string.Format(CultureInfo.InvariantCulture, "counterPulse: its centre wavelength {0:F3} nm differs from the carrier {1:F3} nm of the pulse; the bidirectional element has one carrier for both waves (leave centerWavelengthM out of counterPulse, or give the carrier's)",
+                    2 * Math.PI * PhysicalConstants.SpeedOfLightMPerS / wc * 1e9, 2 * Math.PI * PhysicalConstants.SpeedOfLightMPerS / g.CarrierOmega * 1e9));
+            return Counter.Build(g, notes);
+        }
+
+        /// <summary>Time of the power peak, refined by a parabola through the three samples about it.</summary>
+        private static double PeakTime(Complex[] a, double[] t)
+        {
+            int best = 0; double max = -1;
+            for (int i = 0; i < a.Length; i++) { double p = Norm(a[i]); if (p > max) { max = p; best = i; } }
+            if (best <= 0 || best >= a.Length - 1) return t[best];
+            double l = Norm(a[best - 1]), r = Norm(a[best + 1]), d = l - 2 * max + r;
+            return d < 0 ? t[best] + 0.5 * (l - r) / d * (t[1] - t[0]) : t[best];
+        }
+
+        private static double Norm(Complex z) => z.Real * z.Real + z.Imaginary * z.Imaginary;
+
+        public PulseField Execute(ActiveContext ctx, PulseField p)
+        {
+            var ci = CultureInfo.InvariantCulture;
+            string id = ctx.Element.Id;
+            var g = p.Grid; int n = g.N;
+            double eIn = p.TotalEnergyJ();
+            if (p.Profile != null)
+                throw new ModelException("element '" + id + "': the bidirectional element is a 1-D model, but the pulse carries a transverse profile from an earlier element; remove the transverse model before it.");
+            double ey = EnergyNormalization.ComputeEnergyJFromFreqDomain(p.Ay, new Complex[n], g);
+            if (ey > 1e-12 * eIn)
+                throw new ModelException(string.Format(ci, "element '{0}': the bidirectional element is scalar only (x polarisation), but {1:P3} of the pulse energy is in y; put a polariser before it, or turn the polarisation to x.", id, ey / eIn));
+
+            double w0 = g.ReportOmega, wc = g.OmegaCenter, c0 = PhysicalConstants.SpeedOfLightMPerS;
+            double index = Index(w0), v = GroupVelocity(Index, w0);
+            double k0 = index * w0 / c0 + (wc - w0) / v;                     // wavenumber at the envelope's reference frequency
+            double gamma = IsNonlinear ? w0 * N2 / (c0 * EffectiveAreaM2) : 0; // vacuum wavenumber: phase n2 I w L / c
+            double L = LengthM;
+
+            // grating
+            double kappa = 0, delta = 0;
+            if (HasGrating)
+            {
+                double period = PeriodM;
+                if (double.IsNaN(period)) period = BraggWavelengthM / (2 * Index(2 * Math.PI * c0 / BraggWavelengthM));
+                kappa = IndexModulation * w0 / (2 * c0);                     // pi dn / lambda0
+                delta = k0 - Math.PI / period;
+                ctx.Record.Values["gratingCouplingPerM"] = kappa;
+                ctx.Record.Values["gratingDetuningPerM"] = delta;
+            }
+
+            // faces: r is the amplitude reflectance seen from inside; from outside it is -r
+            double fresnel = (index - OutsideIndex) / (index + OutsideIndex);
+            double rf = double.IsNaN(FrontReflectance) ? fresnel : Math.Sqrt(FrontReflectance);
+            double rb = double.IsNaN(BackReflectance) ? fresnel : Math.Sqrt(BackReflectance);
+            double tf = Math.Sqrt(1 - rf * rf), tb = Math.Sqrt(1 - rb * rb);
+            var backPhase = Complex.FromPolarCoordinates(1, 2 * ((k0 * L) % (2 * Math.PI)));
+
+            var input = p.Ax;
+            var inputT = p.TemporalAx();
+            double inPeak = inputT.Max(z => Norm(z));
+            if (Math.Max(Norm(inputT[0]), Norm(inputT[n - 1])) > 1e-8 * inPeak)
+                ctx.Result.Warnings.Add("Element '" + id + "': the input pulse does not fall to zero at the edges of the time window, which the bidirectional element needs (it treats the window as the whole input); set a longer grid.windowS.");
+
+            PulseField counter = null;
+            double eCtr = 0, shift = 0;
+            double ctrPeak = 0;
+            if (Counter != null)
+            {
+                var notes = new List<string>();
+                counter = BuildCounter(g, notes);
+                foreach (var s in notes) ctx.Note("counterPulse: " + s);
+                eCtr = counter.TotalEnergyJ();
+                var ct = counter.TemporalAx();
+                if (EnergyNormalization.ComputeEnergyJFromFreqDomain(counter.Ay, new Complex[n], g) > 1e-12 * eCtr)
+                    throw new ModelException("element '" + id + "': counterPulse must be polarised along x (the bidirectional element is scalar).");
+                ctrPeak = ct.Max(z => Norm(z));
+                double edge = Math.Max(Norm(counter.Ax[0]), Norm(counter.Ax[n - 1])), top = counter.Ax.Max(z => Norm(z));
+                if (edge > 1e-6 * top)
+                    ctx.Result.Warnings.Add("Element '" + id + "': the counterPulse spectrum does not fit in the grid's band; use a shorter time step (grid.n or grid.windowS).");
+                shift = PeakTime(inputT, g.Time) + CounterDelayS - PeakTime(ct, g.Time);
+            }
+
+            // dispersion that the model leaves out
+            double beta2 = Beta2(w0);
+            double fwhm = Results.PulseMetrics.Fwhm(g.Time, Results.PulseMetrics.TransformLimitedPower(p));
+            double t0Pulse = fwhm / (2 * Math.Sqrt(Math.Log(2)));
+            double ld = t0Pulse * t0Pulse / Math.Abs(beta2);
+            if (ld < 10 * L)
+                ctx.Result.Warnings.Add(string.Format(ci, "Element '{0}': the bidirectional element neglects group-velocity dispersion: dispersion length {1:G3} m against {2:G3} m of medium (beta2 = {3:G3} s^2/m, transform-limited half-width {4:G3} s). Use a bulk element where the dispersion matters, or a shorter medium or longer pulse.",
+                    id, ld, L, beta2, t0Pulse));
+
+            // the characteristic grid: dz = v dt', dt' <= the run's time step, fine enough for the grating and the Kerr phase
+            double cells = Math.Ceiling(L / (v * g.DTime) * (1 - 1e-12));
+            cells = Math.Max(cells, Math.Ceiling(Math.Abs(kappa) * L / 1e-3));
+            if (HasGrating) cells = Math.Max(cells, Math.Ceiling(Math.Abs(delta) * L / 0.05));
+            cells = Math.Max(cells, Math.Ceiling(Math.Abs(gamma) * Math.Max(inPeak, ctrPeak) * L / 0.05));
+            cells = Math.Max(1, cells);
+            double dzs = L / cells, dt = dzs / v;
+            double window = n * g.DTime, tStartGrid = g.Time[0];
+            double inSteps = Math.Ceiling(window / dt - 1e-9);
+            double lead = shift < 0 ? Math.Ceiling(-shift / dt) : 0;
+            double ctrFirst = Counter != null ? Math.Ceiling(shift / dt - 1e-9) + lead : 0;
+            double lastInput = lead + Math.Max(inSteps, Counter != null ? ctrFirst - lead + inSteps : 0);
+            if (cells * (lastInput + 2 * cells) > 2e10 || lastInput + 2 * MaxRoundTrips * cells > 5e7)
+                throw new ModelException(string.Format(ci, "element '{0}': the characteristic grid is too large ({1:G3} cells and at least {2:G3} time steps). Use a longer time step (a smaller grid.n for the same grid.windowS), a shorter medium, or a weaker or less detuned grating.",
+                    id, cells, lastInput));
+            int nz = (int)cells, mIn = (int)inSteps, k = (int)lead, ctr0 = (int)ctrFirst;
+            int end = (int)lastInput;
+
+            var aIn = CharacteristicGrid.Evaluate(input, g, dt, tStartGrid, mIn);
+            var aCtr = Counter != null ? CharacteristicGrid.Evaluate(counter.Ax, g, dt, tStartGrid + (ctr0 - k) * dt - shift, mIn) : null;
+            double tStart = tStartGrid - k * dt;
+
+            // coupling over one step, per cell
+            double cs = Math.Cos(kappa * dzs), sn = Math.Sin(kappa * dzs);
+            var up = new Complex[nz]; var down = new Complex[nz];   // i sin e^{-+2 i delta z} at the cell centre
+            if (kappa != 0)
+                for (int j = 0; j < nz; j++)
+                {
+                    var ph = Complex.FromPolarCoordinates(1, 2 * delta * (j + 0.5) * dzs);
+                    up[j] = Complex.ImaginaryOne * sn * Complex.Conjugate(ph);
+                    down[j] = Complex.ImaginaryOne * sn * ph;
+                }
+            double kerr = gamma * dzs * (kappa != 0 ? 0.5 : 1);
+
+            var f = new Complex[nz]; var b = new Complex[nz];
+            // nonlinear phase carried with each wave, for the B-integral: that of the most intense forward sample leaving the back face
+            var phiF = new double[nz]; var phiB = new double[nz];
+            var outT = new List<Complex>(end + 4 * nz); var outR = new List<Complex>(end + 4 * nz);
+            long cap = end + 2L * MaxRoundTrips * nz;
+            double entered = (eIn + eCtr) / dt;       // in units of the sum of |A|^2 over cells
+            double stored = 0, bint = 0, fPeak = 0, exitPeak = 0;
+            bool capped = false;
+            int checkEvery = Math.Max(16, Math.Min(nz, 4096));
+            for (long m = 0; ; m++)
+            {
+                var fOut = f[nz - 1]; var bOut = b[0];
+                long ii = m - k, ic = m - ctr0;
+                var a = ii >= 0 && ii < mIn ? aIn[ii] : Complex.Zero;
+                var cIn = aCtr != null && ic >= 0 && ic < mIn ? aCtr[ic] : Complex.Zero;
+                outT.Add(tb * fOut - rb * Complex.Conjugate(backPhase) * cIn);
+                outR.Add(tf * bOut - rf * a);
+                if (Norm(fOut) > exitPeak) { exitPeak = Norm(fOut); bint = phiF[nz - 1]; }
+                Complex fromBack = rf * bOut, fromFront = rb * backPhase * fOut;
+                double phiIn = Share(fromBack, tf * a) * phiB[0], phiRe = Share(fromFront, tb * cIn) * phiF[nz - 1];
+                Array.Copy(f, 0, f, 1, nz - 1);
+                Array.Copy(b, 1, b, 0, nz - 1);
+                Array.Copy(phiF, 0, phiF, 1, nz - 1);
+                Array.Copy(phiB, 1, phiB, 0, nz - 1);
+                f[0] = tf * a + fromBack;
+                b[nz - 1] = fromFront + tb * cIn;
+                phiF[0] = phiIn; phiB[nz - 1] = phiRe;
+
+                for (int j = 0; j < nz; j++)
+                {
+                    var x = f[j]; var y = b[j];
+                    if (gamma != 0)
+                    {
+                        double sx = Norm(x), sy = Norm(y);
+                        phiF[j] += gamma * dzs * (sx + 2 * sy);
+                        phiB[j] += gamma * dzs * (sy + 2 * sx);
+                    }
+                    if (kerr != 0) KerrPhase(ref x, ref y, kerr);
+                    if (kappa != 0)
+                    {
+                        var x1 = cs * x + up[j] * y;
+                        y = down[j] * x + cs * y;
+                        x = x1;
+                        if (kerr != 0) KerrPhase(ref x, ref y, kerr);
+                    }
+                    f[j] = x; b[j] = y;
+                    double px = Norm(x); if (px > fPeak) fPeak = px;
+                }
+
+                if (m % checkEvery == 0)
+                {
+                    ctx.Cancel.ThrowIfCancellationRequested();
+                    ctx.Progress?.Invoke(Math.Min(1.0, (double)m / (end + 4.0 * nz)));
+                }
+                if (m + 1 >= end + 2L * nz && (m % checkEvery == 0 || m + 1 >= cap))
+                {
+                    stored = 0; for (int j = 0; j < nz; j++) stored += Norm(f[j]) + Norm(b[j]);
+                    if (stored <= StopLevel * entered) break;
+                    if (m + 1 >= cap) { capped = true; break; }
+                }
+            }
+            double storedJ = stored * dt;
+            if (capped && storedJ > 1e-12 * (eIn + eCtr))
+                ctx.Result.Warnings.Add(string.Format(ci, "Element '{0}': {1} round trips after the input the medium still holds {2:G3} J ({3:G3} of the energy that entered); it is left out of both outputs. Lower the face reflectances or the grating strength.",
+                    id, MaxRoundTrips, storedJ, storedJ / (eIn + eCtr)));
+
+            // light that emerges outside the time window wraps round it
+            double Outside(List<Complex> s, double start)
+            {
+                double e = 0;
+                for (int i = 0; i < s.Count; i++) { double t = start + i * dt; if (t < tStartGrid - 0.5 * dt || t > tStartGrid + window) e += Norm(s[i]); }
+                return e * dt;
+            }
+            double wrapped = Math.Max(Outside(outT, tStart - nz * dt), Outside(outR, tStart));
+            if (wrapped > 1e-9 * (eIn + eCtr))
+                ctx.Result.Warnings.Add(string.Format(ci, "Element '{0}': {1:G3} of the energy leaves after (or before) the time window and wraps round it in the output pulses; set grid.windowS to at least {2:G3} s.",
+                    id, wrapped / (eIn + eCtr), Math.Max(outT.Count, outR.Count) * dt));
+
+            var zero = new Complex[n];
+            var transmitted = p.WithSpectrum(CharacteristicGrid.Project(outT, g, dt, tStart - nz * dt), zero);   // co-moving frame: L / v removed
+            var reflected = p.WithSpectrum(CharacteristicGrid.Project(outR, g, dt, tStart), (Complex[])zero.Clone());
+            double eT = transmitted.TotalEnergyJ(), eR = reflected.TotalEnergyJ();
+
+            var main = ReflectedOutput ? reflected : transmitted;
+            double other = ReflectedOutput ? eT : eR;
+            ctx.Energy((ReflectedOutput ? "transmitted" : "reflected") + " (bidirectional)", other);
+            if (Counter != null) ctx.Energy("counter pulse (bidirectional)", -eCtr);
+            ctx.Energy("stored in the medium (bidirectional)", storedJ);
+            ctx.Energy("numerical (bidirectional)", eIn + eCtr - eT - eR - storedJ);
+
+            ctx.Record.Values["transmittedEnergyJ"] = eT;
+            ctx.Record.Values["reflectedEnergyJ"] = eR;
+            if (Counter != null) ctx.Record.Values["counterEnergyJ"] = eCtr;
+            ctx.Record.Values["frontReflectance"] = rf * rf;
+            ctx.Record.Values["backReflectance"] = rb * rb;
+            ctx.Record.Values["cells"] = nz;
+            ctx.Record.Values["timeSteps"] = outT.Count;
+            double[] Bins(PulseField q) => q.Ax.Select(z => Norm(z) * g.DTime / n).ToArray();
+            ctx.Record.AddArray("angularFrequencyRadPerS", (double[])g.OmegaAbsolute.Clone(), "rad/s", "frequency axis of the port spectra");
+            ctx.Record.AddArray("transmittedSpectrum", Bins(transmitted), "J", "energy per frequency bin leaving the back face");
+            ctx.Record.AddArray("reflectedSpectrum", Bins(reflected), "J", "energy per frequency bin leaving the front face");
+            if (IsNonlinear)
+            {
+                ctx.Record.BIntegralRad = bint;
+                ctx.Record.PeakIntensityWPerM2 = fPeak / EffectiveAreaM2;
+            }
+            if (!ReflectedOutput)
+            {
+                ctx.Own = new DispersionPoint { GroupDelayS = L / v, FrameDelayS = L / v, PhaseUnknown = true };
+            }
+            return main;
+        }
+
+        /// <summary>The part of the power at a face that is the reflected wave.</summary>
+        private static double Share(Complex reflected, Complex injected)
+        {
+            double r = Norm(reflected), sum = r + Norm(injected);
+            return sum > 0 ? r / sum : 0;
+        }
+
+        private static void KerrPhase(ref Complex x, ref Complex y, double k)
+        {
+            double px = Norm(x), py = Norm(y);
+            double a = k * (px + 2 * py), b = k * (py + 2 * px);
+            x *= new Complex(Math.Cos(a), Math.Sin(a));
+            y *= new Complex(Math.Cos(b), Math.Sin(b));
+        }
+    }
+
+    /// <summary>Exact transfer of a band-limited field between the run's time step and another one (chirp-z transforms).</summary>
+    public static class CharacteristicGrid
+    {
+        /// <summary>The field of a grid spectrum at the times startS + m dtS, m = 0 .. count - 1: (1/N) sum_k A_k e^{-i W_k t}.</summary>
+        public static Complex[] Evaluate(Complex[] spectrum, FrequencyGrid grid, double dtS, double startS, int count)
+        {
+            int n = grid.N;
+            double q = dtS / (n * grid.DTime);
+            var x = new Complex[n];
+            for (int i = 0; i < n; i++) x[i] = spectrum[i] * Complex.FromPolarCoordinates(1.0 / n, -grid.OmegaOffset[i] * startS);
+            var y = ChirpZ(x, count, -q);
+            for (int m = 0; m < count; m++) y[m] *= Turn(q * (n / 2), m);
+            return y;
+        }
+
+        /// <summary>The grid spectrum of samples taken at startS + m dtS: sum_m a_m e^{i W_k t_m} dtS / dt.</summary>
+        public static Complex[] Project(IReadOnlyList<Complex> samples, FrequencyGrid grid, double dtS, double startS)
+        {
+            int n = grid.N, m = samples.Count;
+            double q = dtS / (n * grid.DTime);
+            var x = new Complex[m];
+            for (int i = 0; i < m; i++) x[i] = samples[i] * Turn(-q * (n / 2), i);
+            var y = ChirpZ(x, n, q);
+            for (int k = 0; k < n; k++) y[k] *= Complex.FromPolarCoordinates(dtS / grid.DTime, grid.OmegaOffset[k] * startS);
+            return y;
+        }
+
+        /// <summary>Y_k = sum_m x_m e^{2 pi i q k m}, k = 0 .. count - 1 (Bluestein).</summary>
+        private static Complex[] ChirpZ(Complex[] x, int count, double q)
+        {
+            int m = x.Length, size = 1;
+            while (size < m + count - 1) size <<= 1;
+            var a = new Complex[size]; var h = new Complex[size];
+            for (int i = 0; i < m; i++) a[i] = x[i] * Turn(0.5 * q, (double)i * i);
+            for (int i = 0; i < count; i++) h[i] = Turn(-0.5 * q, (double)i * i);
+            for (int i = 1; i < m; i++) h[size - i] = Turn(-0.5 * q, (double)i * i);
+            Fft.Provider.TransformInPlace(a, +1, false);
+            Fft.Provider.TransformInPlace(h, +1, false);
+            for (int i = 0; i < size; i++) a[i] *= h[i];
+            Fft.Provider.TransformInPlace(a, -1, true);
+            var y = new Complex[count];
+            for (int k = 0; k < count; k++) y[k] = a[k] * Turn(0.5 * q, (double)k * k);
+            return y;
+        }
+
+        /// <summary>e^{2 pi i r n} with the product r n taken exactly (Dekker), so large n keep full phase accuracy.</summary>
+        private static Complex Turn(double r, double n)
+        {
+            double p = r * n;
+            Split(r, out double rh, out double rl); Split(n, out double nh, out double nl);
+            double err = ((rh * nh - p) + rh * nl + rl * nh) + rl * nl;
+            double a = 2 * Math.PI * ((p - Math.Round(p)) + err);
+            return new Complex(Math.Cos(a), Math.Sin(a));
+        }
+
+        private static void Split(double a, out double hi, out double lo)
+        {
+            double c = 134217729.0 * a;
+            hi = c - (c - a);
+            lo = a - hi;
+        }
+    }
+}

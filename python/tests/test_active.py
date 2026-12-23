@@ -125,3 +125,11 @@ def test_system_diagram_numbers_instruments_in_system_order(tmp_path):
     written = plotting.report(res, tmp_path, pdf=False)
     assert "system" in written
     assert diagram.wavelength_color(532e-9) != diagram.wavelength_color(1030e-9)
+
+
+def test_bidirectional_etalon_ports_add_up_to_the_input():
+    el = b.bidirectional("etalon", "glass", 3e-3, front_reflectance=0.3, back_reflectance=0.3)
+    system = b.system("etalon", [el], materials={"glass": {"index": {"kind": "constant", "value": 1.45}}})
+    run = b.run_spec(b.pulse(1030e-9, 10e-12, 1e-9), grid={"n": 16384, "windowS": 870e-12, "auto": False})
+    values = uf.run(system, run).summary["elements"][0]["values"]
+    assert values["transmittedEnergyJ"] + values["reflectedEnergyJ"] == pytest.approx(1e-9, rel=1e-9)

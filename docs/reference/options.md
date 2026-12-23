@@ -276,6 +276,25 @@ Also accepts: `elementCommon` (see *Common key groups*).
 | `transmittedThicknessM` | number | m | 0 | Glass path length of the transmitted beam (a -> c, b -> d) |
 | `reflectedThicknessM` | number | m | 0 | Glass path length of the reflected beam (a -> d, b -> c) |
 
+### `bidirectional`
+
+Forward and backward waves inside a medium (1-D envelope, group velocity only, instantaneous Kerr): reflecting end faces, a Bragg grating, a counter-propagating pulse. More: [bidirectional.md](bidirectional.md)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `material` | string |  |  | Material of the medium **Required.** |
+| `lengthM` | number | m |  | Length **Required.** |
+| `beam` | object (`beam`) |  |  | Beam in the medium (its effective area at the entrance sets the Kerr coefficient) |
+| `nonlinear` | boolean |  | true | Instantaneous Kerr effect (self- and cross-phase modulation) |
+| `n2` | number | m^2/W |  | Kerr index (else the material's) |
+| `raman` | boolean |  | true | Set false for a material with a Raman response: the element takes all of n2 as instantaneous |
+| `medium` | string |  | Air | Material outside the two faces (their Fresnel reflectance) |
+| `frontReflectance` | number |  | Fresnel at the carrier | Power reflectance of the front face |
+| `backReflectance` | number |  | Fresnel at the carrier | Power reflectance of the back face |
+| `grating` | object (`bidirectionalGrating`) |  |  | Uniform sinusoidal Bragg grating n(z) = n + dn cos(2 pi z / period) |
+| `counterPulse` | object (`pulse`) |  |  | A pulse entering the back face (run-spec pulse keys); delayS: its peak enters that long after the main pulse's peak enters the front face |
+| `output` | `"transmitted"` \| `"reflected"` |  | transmitted | Port that continues |
+
 ### `bulk` (also `medium`)
 
 Propagation in a material, nonlinear when it has a beam and n2. More: [system-file.md](system-file.md)
@@ -1652,6 +1671,16 @@ Losses and dispersion between passes / per round trip.
 | `gddS2` | number | s^2 |  | GDD |
 | `todS3` | number | s^3 |  | TOD |
 | `materials` | array of `materialPath` |  |  | Material paths {name, lengthM} |
+
+### `bidirectionalGrating`
+
+A Bragg grating of the bidirectional element.
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `periodM` | number | m |  | Grating period (or braggWavelengthM) |
+| `braggWavelengthM` | number | m |  | Vacuum Bragg wavelength: period = wavelength / (2 n) |
+| `indexModulation` | number |  |  | Amplitude dn of the index modulation **Required.** |
 
 ### `cellGas`
 
