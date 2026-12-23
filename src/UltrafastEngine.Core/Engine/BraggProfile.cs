@@ -11,6 +11,8 @@
 //       double MaxKappa, MaxSlopeRatio; double MaxAbsDetuning(k0); double MaxDetuningRate
 //
 // A positive chirp (chirpMPerM = d lambda_B / dz) puts longer Bragg wavelengths deeper in the grating. The mean index is constant.
+// A linear chirp has a linear period with d(2 n_c period)/dz = chirpMPerM, n_c the index at the centre's Bragg wavelength; a tabulated
+// profile sets the period at each node from the index at that node's Bragg wavelength, so every node resonates at its own wavelength.
 
 using System;
 using System.Collections.Generic;
@@ -54,12 +56,12 @@ namespace UltrafastEngine.Engine
             {
                 CheckTable(g.ProfileZM, g.ProfileWavelengthM, "braggWavelengthProfile", "braggWavelengthM");
                 if (g.ProfileWavelengthM.Any(x => !(x > 0))) throw new ArgumentException("braggWavelengthProfile.braggWavelengthM must be positive everywhere");
-                double nc = IndexAtWavelength(Interpolate(g.ProfileZM, g.ProfileWavelengthM, 0.5 * lengthM));
+                // each node resonates at its own Bragg wavelength: period = lambda_B(z) / (2 n(lambda_B(z)))
                 var z = new List<double> { 0 };
                 z.AddRange(g.ProfileZM.Where(x => x > 0 && x < lengthM));
                 z.Add(lengthM);
                 _z = z.ToArray();
-                _p = _z.Select(x => Interpolate(g.ProfileZM, g.ProfileWavelengthM, x) / (2 * nc)).ToArray();
+                _p = _z.Select(x => { double lb = Interpolate(g.ProfileZM, g.ProfileWavelengthM, x); return lb / (2 * IndexAtWavelength(lb)); }).ToArray();
             }
             else
             {

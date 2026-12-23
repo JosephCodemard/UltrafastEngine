@@ -228,6 +228,22 @@ namespace UltrafastEngine.Tests
             Assert.Less(linear.Output.Ax.Zip(tabulated.Output.Ax, (x, y) => (x - y).Magnitude).Max() / peak, 1e-6, "field difference");
         }
 
+        [Test(Reference = "Bragg condition lambda_B = 2 n(lambda_B) period at every node of a tabulated profile in fused silica (the index at each node's own wavelength; the centre's index would miss the resonance by about 0.2 nm at +-20 nm)", Tolerance = "1e-12 of k")]
+        public void TabulatedProfile_EveryNodeIsResonantAtItsOwnWavelength()
+        {
+            const double L = 1e-2;
+            var lambdas = new[] { 1010e-9, 1030e-9, 1050e-9 };
+            var g = new UltrafastEngine.Engine.BraggGratingSpec { IndexModulation = 1e-4, ProfileZM = new[] { 0.0, L / 2, L }, ProfileWavelengthM = lambdas };
+            var profile = new UltrafastEngine.Engine.BraggProfile(g, Silica, W(Lambda), L);
+            for (int i = 0; i < 3; i++)
+            {
+                double k = 2 * Math.PI * Silica(W(lambdas[i])) / lambdas[i];
+                Assert.Close(0, profile.Detuning(g.ProfileZM[i], k) / k, 0, 1e-12, "detuning at the node " + i);
+            }
+            double centre = Silica(W(1030e-9)), end = Silica(W(1050e-9));
+            Assert.Greater(Math.Abs(end - centre) / centre * 1050e-9, 1e-10, "the centre's index would miss the end node's resonance by more than 0.1 nm");
+        }
+
         private static string Refusal(JsonObject grating)
         {
             try { Run(Element(1e-4, grating), Gauss(Lambda, 100e-15, 1e-9), 1024, 4e-12); }

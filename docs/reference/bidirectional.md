@@ -119,8 +119,8 @@ index is \(n\) everywhere, so apodisation adds no chirp of its own.
 
 | key of `grating` | meaning |
 |---|---|
-| `chirpMPerM` | linear chirp \(C = d\lambda_B/dz\) of the Bragg wavelength, m/m: \(\Lambda(z) = \Lambda_c + C (z - L/2) / 2 n_c\). `periodM` or `braggWavelengthM` then gives the value at the centre |
-| `braggWavelengthProfile` | `{"zM": [...], "braggWavelengthM": [...]}`: the Bragg wavelength along the medium, linear between the points, from 0 to `lengthM`; replaces `periodM`, `braggWavelengthM` and `chirpMPerM` |
+| `chirpMPerM` | linear chirp \(C = d\lambda_B/dz\) of the Bragg wavelength, m/m: \(\Lambda(z) = \Lambda_c + C (z - L/2) / 2 n_c\), with \(n_c\) the index at the centre's Bragg wavelength. `periodM` or `braggWavelengthM` then gives the value at the centre. The period is linear, so in a dispersive medium the wavelength that is resonant at depth z, \(2 n(\lambda) \Lambda(z)\), departs slightly from a linear law away from the centre |
+| `braggWavelengthProfile` | `{"zM": [...], "braggWavelengthM": [...]}`: the Bragg wavelength along the medium, from 0 to `lengthM`; replaces `periodM`, `braggWavelengthM` and `chirpMPerM`. The period at each point is \(\lambda_B / 2 n(\lambda_B)\) with the index at that point's own Bragg wavelength, so every point resonates at the wavelength given; the period is linear between the points |
 | `apodization` | \(a(z)\): `"uniform"` (default); `{"kind": "gaussian", "fwhmM": w}`; `{"kind": "raisedCosine", "flatFraction": f}`, 1 over the central fraction \(f\) and \(\cos^2\) to zero at the faces (\(f = 0\): a Hann window); `{"kind": "table", "zM": [...], "values": [...]}` |
 
 **Sign.** With a positive `chirpMPerM` longer Bragg wavelengths lie deeper, so red light is reflected later than blue and the reflected
@@ -160,7 +160,10 @@ is second order in \(\kappa\, dz\). The input is resampled onto \(dt'\) and the 
 round trips after the input, with a warning if more than \(10^{-12}\) is still inside.
 
 **The time window.** The input must fall to zero at the edges of the window. Light that leaves after the window wraps round in the output
-pulses, as elsewhere in the engine (the output spectra stay right); a warning gives the window needed. The element runs on the CPU.
+pulses, as elsewhere in the engine (the output spectra stay right); a warning gives the window needed. The planned window holds the
+counter pulse: in the reflected port at its delay plus one transit, in the transmitted port its echo off the back face at its delay
+minus one transit. The element runs on the CPU. It refuses a case whose cells, time steps and output samples would need more than
+2 GiB (a counter pulse delayed by much more than the window, for example).
 
 ## What it does not do
 

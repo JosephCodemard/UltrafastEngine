@@ -152,6 +152,33 @@ namespace UltrafastEngine.Tests
             Assert.Close(delay + L / V, TemporalCentroid(r.Output), 0, 1e-15, "arrival at the front face");
         }
 
+        [Test(Reference = "group delay: a counter pulse entering the back face at delayS is reflected there with power R_b and leaves the transmitted port at delayS - L n / c in its frame (the frame takes out one transit); the planned window holds it", Tolerance = "1 fs; 1e-9")]
+        public void CounterPulse_EchoInTheTransmittedPort_FitsTheWindow()
+        {
+            const double L = 1e-3, delay = -5e-12, rb = 0.5;
+            var sys = O("format", "ultrafast-system", "version", 2, "name", "t", "materials", O("flat", FlatMaterial(0, N)));
+            sys.Set("elements", A(Element(L, "frontReflectance", 0.0, "backReflectance", rb,
+                "counterPulse", O("shape", "gaussian", "durationFwhmS", 100e-15, "energyJ", 1e-9, "delayS", delay))));
+            var r = Go(SystemDescription.FromJson(sys), Spec(Gauss(Lambda, 100e-15, 1e-24), null));
+            double half = 0.5 * r.Output.Grid.N * r.Output.Grid.DTime;
+            Assert.Greater(half, Math.Abs(delay - L / V), "the window holds the echo at " + (delay - L / V) * 1e12 + " ps");
+            Assert.Close(rb * 1e-9, r.Output.TotalEnergyJ(), 1e-9, 0, "the echo off the back face");
+            Assert.Close(delay - L / V, TemporalCentroid(r.Output), 0, 1e-15, "leaves at delayS - the transit");
+        }
+
+        [Test(Reference = "memory guard of the time-domain solver: a counter pulse 0.2 us late on a 1 um medium (one cell) needs about 4e7 time steps and output samples, over 2 GiB; refused before it allocates, with the cause and the fix", Tolerance = "exact")]
+        public void TimeDomainSolver_AboveTwoGibibytes_IsRefused()
+        {
+            string message = "";
+            try
+            {
+                Run(Element(1e-6, "frontReflectance", 0.0, "backReflectance", 0.0,
+                    "counterPulse", O("shape", "gaussian", "durationFwhmS", 100e-15, "energyJ", 1e-12, "delayS", 2e-7)), Gauss(Lambda, 100e-15, 1e-12), 4096, 4096e-14);
+            }
+            catch (Exception ex) { message = ex.Message; }
+            Assert.True(message.Contains("GiB") && message.Contains("time-domain") && message.Contains("delayS"), "refused: " + message);
+        }
+
         private static JsonObject Everything(string output) => Element(1e-3, "medium", "vac", "beam", Kerr(), "output", output,
             "grating", O("braggWavelengthM", 1030.5e-9, "indexModulation", 1000 * Lambda / Math.PI),
             "counterPulse", O("shape", "gaussian", "durationFwhmS", 300e-15, "energyJ", 3e-8, "delayS", 1e-12));

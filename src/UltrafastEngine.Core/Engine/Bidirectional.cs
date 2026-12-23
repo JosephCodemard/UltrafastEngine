@@ -61,6 +61,17 @@ namespace UltrafastEngine.Engine
         public Func<double, double> SmoothIndex, OutsideIndexAt;
         /// <summary>Largest memory of the dispersive solver's planes.</summary>
         private const double MaxBytes = 2.0 * 1024 * 1024 * 1024;
+
+        /// <summary>An upper bound of the memory (bytes) of the time-domain solver: the cell arrays (88 bytes a cell), the sampled input and counter
+        /// pulse with their chirp-z work arrays, the two output lists at their largest (end + 2 MaxRoundTrips cells samples, twice that for the
+        /// growth of a list) and the chirp-z projection of one of them onto the grid.</summary>
+        internal static double MarchBytes(double cells, double inSteps, double lastInput, int n, bool counter)
+        {
+            double Pow2(double x) => Math.Pow(2, Math.Ceiling(Math.Log(Math.Max(2, x), 2)));
+            double cap = lastInput + 2.0 * MaxRoundTrips * cells;
+            double input = (counter ? 2 : 1) * (16 * inSteps + 32 * Pow2(n + inSteps));
+            return 88 * cells + input + 2 * 2 * 16 * cap + 16 * cap + 32 * Pow2(cap + n) + 16.0 * n;
+        }
         /// <summary>Estimate of the dispersive solver's error above which a warning is given.</summary>
         private const double SolverErrorLevel = 1e-4;
 
@@ -389,6 +400,10 @@ namespace UltrafastEngine.Engine
             if (cells * (lastInput + 2 * cells) > 2e10 || lastInput + 2 * MaxRoundTrips * cells > 5e7)
                 throw new ModelException(string.Format(ci, "element '{0}': the characteristic grid is too large ({1:G3} cells and at least {2:G3} time steps). Use a longer time step (a smaller grid.n for the same grid.windowS), a shorter medium, or a weaker or less detuned grating.",
                     id, cells, lastInput));
+            double marchBytes = MarchBytes(cells, inSteps, lastInput, n, hasCounter);
+            if (marchBytes > MaxBytes)
+                throw new ModelException(string.Format(ci, "element '{0}': the time-domain bidirectional solver needs {1:G3} GiB ({2:G3} cells, {3:G3} time steps), above 2 GiB; use a shorter counterPulse.delayS, a shorter time window, a longer time step (a smaller grid.n for the same grid.windowS) or a shorter medium.",
+                    id, marchBytes / (1024.0 * 1024 * 1024), cells, lastInput + 2.0 * MaxRoundTrips * cells));
             int nz = (int)cells, mIn = (int)inSteps, k = (int)lead, ctr0 = (int)ctrFirst;
             int end = (int)lastInput;
 

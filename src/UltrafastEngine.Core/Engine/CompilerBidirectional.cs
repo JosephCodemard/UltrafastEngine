@@ -182,7 +182,9 @@ namespace UltrafastEngine.Engine
             double level = rr;
             for (int k = 1; k <= BidirectionalElement.MaxRoundTrips && level > c.Run.Grid.SatelliteLevel; k++, level *= rr) ce.Satellites.Add((2 * k * transit, level));
             if (el.HasGrating) ce.Satellites.Add((2 * transit, 1));
-            if (el.Counter != null) ce.Satellites.Add((Math.Abs(el.CounterDelayS) + (el.ReflectedOutput ? transit : 0), 1));
+            // the counter pulse: in the reflected port its transmitted part leaves the front at delayS + the transit; in the transmitted port
+            // (whose frame takes out one transit) its echo off the back face leaves at delayS - the transit
+            if (el.Counter != null) ce.Satellites.Add((el.ReflectedOutput ? Math.Abs(el.CounterDelayS) + transit : Math.Abs(el.CounterDelayS - transit), 1));
             c.Out.Provenance.Record("element:" + e.Id, "bidirectional", el.Description, ModelSource.SystemData, "system file");
         }
     }

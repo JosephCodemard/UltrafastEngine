@@ -6,6 +6,12 @@
 - Fixed: `"raman": false` (or `"none"`) on a bulk-type element now switches off every delayed response there, the material's Raman kernel included, so all of n2 is instantaneous, as documented and as `physics.raman` false does (it removed only a gas's rotational Raman). Results change for systems that set the key on an element whose material has a Raman response; no shipped example or paper system does.
 - Tests: `ElementRamanSwitchTests`.
 
+**Backward-wave guards**
+- Fixed: the `bidirectional` element books window room for the back-face echo of a counter pulse in the transmitted port, at delayS - L / v (it booked |delayS|, so a negative delay could wrap round the window).
+- Changed: a tabulated `braggWavelengthProfile` sets the period at each point from the index at that point's own Bragg wavelength (it took the index at the centre's, about 0.2 nm off resonance at 20 nm from the centre in silica). A linear `chirpMPerM` keeps its linear period.
+- Added: a 2 GiB memory guard on the time-domain bidirectional solver (as on the dispersive one), refusing with the cause and the fix.
+- Tests: `BidirectionalTests`, `ChirpedGratingTests`.
+
 **THz normalisation, plasma columns, Yudin-Ivanov checks**
 - Fixed: the THz field of a carrier-resolved element with a THz split is now converted consistently. The engine propagates the field referred to the carrier index n0, so the power of a frequency below the split is |e|^2 n(omega) / n0: the low-frequency record (`lowFrequencySpectrum`, `lowFrequencyEnergyJ`), the energy budget and the carried THz field use it, and `lowFrequencyPeakFieldVPerM` / `thzPeakFieldVPerM` convert each frequency with its own index. Results change where the THz index differs from the optical one: the THz energy grows by n_T / n0 (about 2.3 for lithium niobate, 9 % for GaP) and the peak field by its square root; without a split the reported peak field now takes n0, as the propagation does.
 - Fixed: a later pass of a 1-D plasma column with diffusion merges the carried, widened column and the newly born electrons by number per length (it kept the carried width for all of them).

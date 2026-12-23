@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1926 tests** in 218 classes. **1548** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **46** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1934 tests** in 219 classes. **1556** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **46** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -15,7 +15,7 @@ Every C# test of the engine: **1926 tests** in 218 classes. **1548** of them che
 | [Gaussian beam tracking: thermal lenses and spatio-temporal couplings](#beamtrackingtests) | `BeamTrackingTests` | 17 | 16 |
 | [Coatings](#berremantests) | `BerremanTests` | 4 | 4 |
 | [Nonlinear propagation](#bidirectionaldispersiontests) | `BidirectionalDispersionTests` | 11 | 8 |
-| [Nonlinear propagation](#bidirectionaltests) | `BidirectionalTests` | 9 | 7 |
+| [Nonlinear propagation](#bidirectionaltests) | `BidirectionalTests` | 11 | 9 |
 | [Photo-ionisation and plasma](#birthphasetests) | `BirthPhaseTests` | 7 | 7 |
 | [Branched systems: splitter family, Gouy and crystal phases, mode overlap, profiles meeting, crystal ports](#branchedelementstests) | `BranchedElementsTests` | 13 | 9 |
 | [Branched systems: ports, graph compiler, interference, loops](#branchingtests) | `BranchingTests` | 19 | 8 |
@@ -31,7 +31,7 @@ Every C# test of the engine: **1926 tests** in 218 classes. **1548** of them che
 | [Multi-pass cell modes (Kerr-matched Herriott and quasi-concentric cells)](#cellmodetests) | `CellModeTests` | 14 | 14 |
 | [Ionisation in chi(2) crystals](#chi2ionizationtests) | `Chi2IonizationTests` | 7 | 7 |
 | [χ(2) crystals: SHG, OPA, QPM, cascading, phase matching, aux beams](#chi2tests) | `Chi2Tests` | 16 | 8 |
-| [Nonlinear propagation](#chirpedgratingtests) | `ChirpedGratingTests` | 8 | 6 |
+| [Nonlinear propagation](#chirpedgratingtests) | `ChirpedGratingTests` | 9 | 7 |
 | [Retrieval from the command line](#cliretrievetests) | `CliRetrieveTests` | 4 | 4 |
 | [Coatings: angle-resolved r(omega, k) on the transverse profile](#coatingangleresolvedtests) | `CoatingAngleResolvedTests` | 12 | 12 |
 | [Coatings plugin: substrate and calculators](#coatingcalculatortests) | `CoatingCalculatorTests` | 10 | 10 |
@@ -77,6 +77,7 @@ Every C# test of the engine: **1926 tests** in 218 classes. **1548** of them che
 | [Fibres: dispersion-only analogues of the Luna examples](#dispersiononlyanaloguetests) | `DispersionOnlyAnalogueTests` | 2 | 2 |
 | [Fibres: Dudley, Genty and Coen (2006) supercontinuum example](#dudleytests) | `DudleyTests` | 6 | 6 |
 | [Photo-ionisation and plasma](#electronholedrudetests) | `ElectronHoleDrudeTests` | 5 | 4 |
+| [Nonlinear propagation](#elementramanswitchtests) | `ElementRamanSwitchTests` | 1 | 1 |
 | [Environment setting: gas, pressure, humidity, regions](#environmenttests) | `EnvironmentTests` | 9 | 3 |
 | [Conic face sag and the conicConstant key](#facesagtests) | `FaceSagTests` | 7 | 7 |
 | [Curved faces and conic mirrors as sag phase screens on the transverse field; glass thickness profile for n2](#facescreentests) | `FaceScreenTests` | 9 | 9 |
@@ -167,7 +168,7 @@ Every C# test of the engine: **1926 tests** in 218 classes. **1548** of them che
 | [Photo-ionisation and plasma](#plasmaenergybookingtests) | `PlasmaEnergyBookingTests` | 2 | 2 |
 | [Photo-ionisation and plasma](#plasmaindexoverridetests) | `PlasmaIndexOverrideTests` | 9 | 9 |
 | [Plasma integrators](#plasmaintegratortests) | `PlasmaIntegratorTests` | 4 | 4 |
-| [Photo-ionisation and plasma](#plasmapersisttests) | `PlasmaPersistTests` | 8 | 7 |
+| [Photo-ionisation and plasma](#plasmapersisttests) | `PlasmaPersistTests` | 9 | 8 |
 | [Photo-ionisation and plasma](#plasmathztests) | `PlasmaThzTests` | 4 | 4 |
 | [Plugin authoring guide](#pluginauthoringtests) | `PluginAuthoringTests` | 6 | 2 |
 | [Plugin scaffold and guides](#pluginscaffoldtests) | `PluginScaffoldTests` | 7 | 2 |
@@ -208,7 +209,7 @@ Every C# test of the engine: **1926 tests** in 218 classes. **1548** of them che
 | [Nonlinear propagation](#thzcarrytests) | `ThzCarryTests` | 8 | 6 |
 | [Material catalogue: values pinned, provenance, user catalogues](#thzcataloguetests) | `ThzCatalogueTests` | 5 | 3 |
 | [Nonlinear propagation](#thzdispersiontests) | `ThzDispersionTests` | 2 | 2 |
-| [Nonlinear propagation](#thzinfrastructuretests) | `ThzInfrastructureTests` | 5 | 5 |
+| [Nonlinear propagation](#thzinfrastructuretests) | `ThzInfrastructureTests` | 6 | 6 |
 | [Coherent tile source: N sub-beams with piston, tilt and delay; combined far field, grating lobes, phase and delay errors](#tilesourcetests) | `TileSourceTests` | 11 | 11 |
 | [Nonlinear propagation](#tiltedpulsefronttests) | `TiltedPulseFrontTests` | 5 | 5 |
 | [Overrides: time, pass and element in the index (time-varying index)](#timevaryingindextests) | `TimeVaryingIndexTests` | 14 | 13 |
@@ -220,7 +221,7 @@ Every C# test of the engine: **1926 tests** in 218 classes. **1548** of them che
 | [The test framework and the generated validation matrix](#validationmatrixtests) | `ValidationMatrixTests` | 2 | 0 |
 | [Run validity and pulse metrics](#validitytests) | `ValidityTests` | 11 | 7 |
 | [Photo-ionisation and plasma](#vectorplasmatests) | `VectorPlasmaTests` | 5 | 5 |
-| [Photo-ionisation and plasma](#yudinivanovtests) | `YudinIvanovTests` | 7 | 7 |
+| [Photo-ionisation and plasma](#yudinivanovtests) | `YudinIvanovTests` | 9 | 9 |
 | [Outputs: z snapshots](#zsnapshottests) | `ZSnapshotTests` | 9 | 9 |
 | [Zemax plugin: ZOS-API connection](#zemaxconnectiontests) | `ZemaxConnectionTests` | 9 | 0 |
 | [Zemax plugin: export and replay](#zemaxtests) | `ZemaxTests` | 17 | 6 |
@@ -394,6 +395,7 @@ Nonlinear propagation.
 |---|---|---|
 | `BraggGrating_ReflectedSpectrumIsTheCoupledModeResult` | Coupled-mode theory of a uniform Bragg grating (Kogelnik and Shank 1972): R = sinh^2(sL) / (cosh^2(sL) - delta^2/kappa^2) | 1e-5 absolute |
 | `CounterPropagatingPulses_XpmPhaseIsGammaVTimesTheEnergy` | Counter-propagating cross-phase modulation, exact for group velocity only: phase = 2 gamma (v/2) E_counter = gamma v E_counter | 1e-6 |
+| `CounterPulse_EchoInTheTransmittedPort_FitsTheWindow` | group delay: a counter pulse entering the back face at delayS is reflected there with power R_b and leaves the transmitted port at delayS - L n / c in its frame (the frame takes out one transit); the planned window holds it | 1 fs; 1e-9 |
 | `CounterPulse_LeavesTheFrontFaceAfterItsDelayAndTheTransit` | Group delay: a pulse entering the back face at t = delayS leaves the front face at delayS + L n / c | 1 fs |
 | `DispersiveMaterial_ShortPulse_WarnsThatDispersionIsNeglected` | -- | -- |
 | `Energy_InputPlusCounterEqualsTransmittedPlusReflected` | Energy conservation of the lossless coupled-mode equations; the loss budget closes | 1e-9; ledger 1e-12 |
@@ -401,6 +403,7 @@ Nonlinear propagation.
 | `FabryPerot_LongPulse_IsTheAiryTransmission` | Airy function of a lossless Fabry-Perot, T = (1-R)^2 / ((1-R)^2 + 4 R sin^2(k L)) | 1e-9 |
 | `ForwardOnlyLimit_EqualsTheBulkElement` | Without reflections, grating or counter pulse the equations are the dispersionless nonlinear Schroedinger equation of a bulk element | 1e-6 of the peak field |
 | `ShortPulse_EchoTrain_HasTheFresnelAmplitudes` | Fresnel echo train of a slab: energy of echo k = (1-R)^2 R^(2k), delay 2 k L n / c | 1e-9 |
+| `TimeDomainSolver_AboveTwoGibibytes_IsRefused` | memory guard of the time-domain solver: a counter pulse 0.2 us late on a 1 um medium (one cell) needs about 4e7 time steps and output samples, over 2 GiB; refused before it allocates, with the cause and the fix | exact |
 
 ## BirthPhaseTests
 
@@ -654,6 +657,7 @@ Nonlinear propagation.
 | `ChirpedGrating_TimeDomainSolver_MatchesTheTransferMatrix` | Piecewise-uniform transfer matrix (method of Yamada and Sakuda, Appl. Opt. 26, 3474 (1987)) and the Landau-Zener reflectance 1 - exp(-pi kappa^2 / \|q\|) of a linear chirp, q taken where each frequency is resonant | reflectance 1e-6, field 1e-4; 2e-4 to Landau-Zener |
 | `ChirpedGrating_WithMaterialDispersion_AddsBeta2L` | Stationary phase of a chirped grating in a dispersive medium: GDD = 2 / (v_g^2 q) + beta2 L | 1e-3 |
 | `Grating_ChirpOff_IsBitIdentical` | -- | -- |
+| `TabulatedProfile_EveryNodeIsResonantAtItsOwnWavelength` | Bragg condition lambda_B = 2 n(lambda_B) period at every node of a tabulated profile in fused silica (the index at each node's own wavelength; the centre's index would miss the resonance by about 0.2 nm at +-20 nm) | 1e-12 of k |
 | `TabulatedProfiles_EqualTheirAnalyticForms` | Coupled-mode reflectance: a tabulated Bragg wavelength that is constant is the uniform grating; a table that is linear is the linear chirp | 1e-9 |
 
 ## CliRetrieveTests
@@ -1204,11 +1208,11 @@ Photo-ionisation and plasma.
 
 | test | reference | tolerance |
 |---|---|---|
-| `DarkGap_IsTheClosedFormOfTheTwoStateDecay` | carriers and traps with the light off: d(rho, T)/dt = M (rho, T), M = [[-1/tau_t - 1/tau_rec, 1/tau_r], [1/tau_t, -1/tau_r - 1/tau_s]], solved by its eigenvalues; electrons held Q = Q0 - integral of the rate added to rho, so rho + Q + (integral of rho/tau_rec) is constant and the depletion follows rho + Q | 1e-8 |
+| `DarkGap_IsTheClosedFormOfTheTwoStateDecay` | carriers and traps with the light off: d(rho, T)/dt = M (rho, T), M = [[-1/tau_t - 1/tau_rec, 1/tau_r], [1/tau_t, -1/tau_r - 1/tau_s]], solved by its eigenvalues; the electrons held are those in the traps (an electron lost by the slow decay has recombined at the trap), so the ions left are rho + T: recombination and the slow decay return ions to neutrals | 1e-8 |
 | `Errors` | a plasma and its coupled populations persist together: one without the other, different scopes or dark times, diffusion and two plasma groups for one population are refused | exact |
 | `StiffTrapAndRelease_ConservesElectrons` | trapping in 1 ps and release in 1 us over a 1 us gap: rho + T = N is constant, rho = N b/(a + b) + (rho0 - N b/(a + b)) exp(-(a + b) t); no recombination, so no ion returns to a neutral | 1e-8 (closed form), 1e-12 (electron count) |
 | `Trapping_LeavesTheTemperature` | an electron taken by a trap carries its (3/2) kB Te: with trapping the temperature still follows Te = TL + (T0 - TL) exp(-t/tau) over the gap | 1e-8 |
-| `TwoPasses_AreOneLongWindow` | identity: a dark gap is the rate equations with the light off, so two windows with a gap of M samples are one window of both pulses with M dark samples between (photo-ionisation with depletion, trap filling to a limit, release and slow decay; no recombination, which returns neutrals only over a gap) | 1e-7 of the peak |
+| `TwoPasses_AreOneLongWindow` | identity: a dark gap is the rate equations with the light off, so two windows with a gap of M samples are one window of both pulses with M dark samples between (photo-ionisation with depletion, trap filling to a limit and release; no recombination and no slow decay, which return neutrals only over a gap) | 1e-7 of the peak |
 | `TwoPlates_CarryPlasmaAndTraps` | two plates sharing plasma and traps with no dark time: the second starts with the trapped electrons the first ended with (release in 1 s); without persist both are fresh | 1e-6 |
 
 ## CrystalChainTests
@@ -1386,6 +1390,14 @@ Photo-ionisation and plasma.
 | `Errors_HoleMassMissing_ReducedMassWithHoles_CrystalAndDevice` | -- | -- |
 | `Off_IsBitIdentical` | regression: without holes the new keys' defaults are the model before them; a zero added plasma index changes nothing with holes | bit identical; 1e-12 |
 | `PreparedDensities_FollowTheTwoSpeciesDrudeFilter` | two-species Drude filter exp(i (w/c) dn(w) L) on prepared densities, with its own collision time each | 1e-8 (solver tolerance 1e-11) |
+
+## ElementRamanSwitchTests
+
+Nonlinear propagation.
+
+| test | reference | tolerance |
+|---|---|---|
+| `ElementRamanFalse_IsTheRunLevelSwitch` | definition: the element's raman false (or "none") equals the run's physics.raman false for that element, a material Raman kernel (fused silica) and a gas's rotational Raman (nitrogen) alike | bit identical |
 
 ## EnvironmentTests
 
@@ -2832,6 +2844,7 @@ Photo-ionisation and plasma.
 | `PureDecay_OverTheGap` | dark decay: recombination rho0/(1 + beta rho0 t) (positive ions = electrons), the depletion follows the surviving ions; attachment rho0 e^-eta t with rho + rho_neg constant; ion-ion rho_neg0/(1 + beta rho_neg0 t); electron temperature T_L + (T0 - T_L) e^-t/tau | 1e-8 |
 | `PureDiffusion_GaussianSpreads` | heat equation: a Gaussian column rho0 exp(-r^2/w^2) becomes rho0 w^2/(w^2 + 4 D t) exp(-r^2/(w^2 + 4 D t)); radial (Hankel) and cartesian (FFT) grids | 1e-6 of rho0 |
 | `PureDiffusion_OneDimensionalColumn` | Gaussian column in 1-D: the on-axis density falls by w^2/(w^2 + 4 D t) and w^2 grows by 4 D t | 1e-14 |
+| `SecondPassColumn_CombinesCarriedAndNewElectronsByNumberPerLength` | two Gaussian columns (carried rho_c with w_c^2, born rho_b with w_0^2) as the one Gaussian of the same on-axis density and number per length: w^2 = (rho_c w_c^2 + rho_b w_0^2) / (rho_c + rho_b); the next gap then lowers the on-axis density by w^2 / (w^2 + 4 D t) | 1e-13 |
 | `SecondPass_StartsFromWhatTheFirstLeft` | two plates sharing one plasma: the second starts from the first's final density recombined over the gap, rho/(1 + beta rho t); with no darkTimeS the gap is the lab time between the windows | 1e-5 (recombination inside the window changes the carried density by less than that) |
 
 ## PlasmaThzTests
@@ -3409,7 +3422,7 @@ Nonlinear propagation.
 
 | test | reference | tolerance |
 |---|---|---|
-| `OpticalRectification_WithThzDispersion_FollowsTheMismatchFactor` | optical rectification with a phase mismatch and dispersion: e_low(W) = e_pm(W) (n0 / n_T) (exp(i dk L) - 1) / (i dk L), dk = W (n_T - n_o) / c, e_pm = -(kappa L / c) dP/dt | 1e-3 of the peak of the spectrum (the second-order error of the phase-matched gate at this length) |
+| `OpticalRectification_WithThzDispersion_FollowsTheMismatchFactor` | optical rectification with a phase mismatch and dispersion: e_low(W) = e_pm(W) sqrt(n0 / n_T) (exp(i dk L) - 1) / (i dk L), dk = W (n_T - n_o) / c, e_pm = -(kappa L / c) dP/dt; the record is power in the medium: the source i W P / (2 eps0 c n_T) gives the field, \|S\|^2 = n_T c eps0 A \|E\|^2 the power | 1e-3 of the peak of the spectrum (the second-order error of the phase-matched gate at this length) |
 | `ThzPulse_ThroughALorentzMedium_IsTheLinearFilter` | linear Lorentz-oscillator medium: output = input exp(i w n(w) L / c - w k(w) L / c), the frame (a constant and a delay) removed | 1e-10 of the spectrum's peak |
 
 ## ThzInfrastructureTests
@@ -3420,6 +3433,7 @@ Nonlinear propagation.
 |---|---|---|
 | `LorentzOscillators_ClosedFormAndStaticLimit` | eps(w) = eps_inf + sum S w_j^2 / (w_j^2 - w^2 - i g w); static limit eps_inf + sum S | 1e-14 (1e-15 static) |
 | `LowFrequencyRecord_EnergyEqualsTheBookedLoss` | Parseval: the energy of the recorded low-frequency spectrum is the energy booked as "low frequencies (out of band)" | 1e-12 |
+| `OpticalRectification_FieldAndEnergyInSiUnits_WithATHzIndexUnlikeTheOptical` | optical rectification from the unidirectional Maxwell equation in SI units (source i W P / (2 eps0 c n(W)), P = 2 d I / (n0 c)) with the Fresnel faces, n_T = 4 against n0 = 2: field in V/m and energy in J inside and in air | 1e-3 |
 | `SecondColour_FieldAtThePeakAndEnergySplit` | e(t) = E1 cos(w0 t) + E2 cos(2 w0 t + phi) with Gaussian envelopes, E_i from the energy share of each colour | 1e-12 of the peak field |
 | `SplitIndex_EachModelOnItsSide` | split index: the below model for \|omega\| / 2 pi under the crossover, the above model from it on; JSON kind "split" | exact |
 | `ThzSplitOff_IsBitIdentical` | no THz split: a split below the envelope band leaves a constant-index run bit for bit as it was; a zero split is the default | bit identical |
@@ -3450,7 +3464,7 @@ Nonlinear propagation.
 |---|---|---|
 | `AngularDispersionGdd_EqualsTheTrackedBeamValue` | beam tracking (Treacy-tested): a beam with angular dispersion d theta / dw = -(n_g / n) tan g / w0 through L has GDD -k0 n (d theta / dw)^2 L | 1e-8 (finite differences of the ray bundle) |
 | `GroupDelayAndGdd_AreTheTiltedModel` | Ravi et al., arXiv:1406.1439, eq. (1): pump group delay L n_g / (c cos g), GDD L (beta2 / cos g - n_g^2 tan^2 g / (w0 c n0)) | delay 1e-9, GDD 1e-6 |
-| `OpticalRectification_PhaseMatchesAtCosGammaEqualsNgOverNThz` | Ravi et al., arXiv:1406.1439: phase matching at n_THz cos g = n_g; e(W) = e_pm (n0 / n_T) (exp(i dk L) - 1) / (i dk L), dk = W (n_T - n_o / cos g) / c | 1e-3 of the peak of the phase-matched spectrum |
+| `OpticalRectification_PhaseMatchesAtCosGammaEqualsNgOverNThz` | Ravi et al., arXiv:1406.1439: phase matching at n_THz cos g = n_g; e(W) = e_pm sqrt(n0 / n_T) (exp(i dk L) - 1) / (i dk L), dk = W (n_T - n_o / cos g) / c | 1e-3 of the peak of the phase-matched spectrum |
 | `TiltWithoutChi2OrInTheEnvelopeModel_IsAnError` | a tilted pulse front without a chi(2) response, or in the envelope model, is refused | -- |
 | `ZeroTilt_IsTheUntiltedElement` | pulseFrontTiltDeg 0 is the element without the key | bit-identical |
 
@@ -3613,9 +3627,11 @@ Photo-ionisation and plasma.
 
 | test | reference | tolerance |
 |---|---|---|
+| `CarrierResolved_BirthsWithinACycleFollowThePhaseShape` | direct quadrature of d rho/dt = W_PPT(I) S(b(I), sin^2 phi) (N - rho), E = sqrt(2 I) cos phi, phi = w t, over each sample interval of the central cycles (Simpson, 32 points) | 1e-3 of the largest increment |
 | `CarrierResolved_DensityIsTheShapedPptRateOfTheFieldPhase` | direct quadrature of W(t) = W_PPT(I(t)) S(b(I(t)), sin^2(w t + CEP)) over the analytic Gaussian pulse, n (1 - exp(-int W dt)); S averages to 1 over a cycle | 1e-3 |
 | `DriftFraction_ClosedFormEqualsQuadrature` | f = <2 sin^2 phi> with weight exp(-b sin^2 phi) = 1 - I1(b/2) / I0(b/2) (quadrature) | 1e-10 |
 | `DriftFraction_Limits` | asymptotic I1/I0 = 1 - 1/(2x) - 1/(8x^2): b f -> 1; series: 1 - f -> b/4 ... b/2 | within 1/b and b^2 |
+| `EllipticalOrTwoColourPulse_IsRefused` | the Yudin-Ivanov phase is read from E^2 = 2 <E^2> cos^2 phi, which holds for a linearly polarised field of one colour only: circular light and a second colour are refused with the cause and the fix | exact |
 | `Envelope_DensityDoesNotDependOnTheShape` | the envelope model takes the cycle-averaged PPT rate: the shape changes only the drift energy | bit identical density |
 | `Exponents_EqualThePptExponentAndAlpha` | sigma0 F^2 / omega^3 = (2 kappa^3 / 3F) g(gamma) (the PPT exponent) and sigma1 = the PPT alpha | 1e-12 |
 | `QuasiStaticDefault_IsBitIdentical` | regression: ionization.subCycle quasiStatic is the default | bit identical |
