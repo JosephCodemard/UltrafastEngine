@@ -1,4 +1,5 @@
 using System;
+using UltrafastEngine.Materials;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
@@ -1150,6 +1151,84 @@ namespace UltrafastEngine.Engine
             return p.WithSpectrum(ax, ay);
         }
 
+        /// <summary>The factor n0 / n(omega) on the nonlinear rate of the field bins below the element's THz split (0 elsewhere), or null.</summary>
+        private static double[] LowFrequencyScale(NonlinearSegment seg, FrequencyGrid field, double n0)
+        {
+            if (!(seg.ThzSplitRad > 0)) return null;
+            var idx = new List<int>(); var w = new List<double>();
+            for (int j = field.N / 2 + 1; j < field.N; j++)
+            {
+                double om = field.OmegaAbsolute[j];
+                if (om >= seg.ThzSplitRad) break;
+                idx.Add(j); w.Add(om);
+            }
+            if (idx.Count == 0) return null;
+            var nOm = new double[w.Count];
+            seg.Material.Index.Evaluate(w.ToArray(), nOm);
+            var scale = new double[field.N];
+            for (int k = 0; k < idx.Count; k++) scale[idx[k]] = nOm[k] > 0 && !double.IsInfinity(nOm[k]) ? n0 / nOm[k] : 1;
+            return scale;
+        }
+
+        /// <summary>Stores the low-frequency part (bins [N/2, jEnd)) of the exit field on the element record: spectrum, time field, energy and peak field.</summary>
+        private static void RecordLowFrequency(ElementRecord rec, NonlinearSegment seg, FrequencyGrid field, Complex[] state, bool vector, int jEnd, double energyJ)
+        {
+            int nf = field.N, half = nf / 2, m = jEnd - half;
+            if (m <= 0) return;
+            rec.Values["lowFrequencyEnergyJ"] = energyJ;
+            var freq = new double[m];
+            for (int k = 0; k < m; k++) freq[k] = field.OmegaAbsolute[half + k] / (2 * Math.PI);
+            rec.AddArray("lowFrequencyFrequencyHz", freq, "Hz", "frequency axis of the low-frequency output");
+            int comps = vector ? 2 : 1;
+            double peakE = 0, peakAt = 0, wPeak = 0;
+            for (int c = 0; c < comps; c++)
+            {
+                string suffix = c == 0 ? "" : "Y";
+                var spec = new double[2 * m];
+                var full = new Complex[nf];
+                for (int k = 0; k < m; k++)
+                {
+                    var v = state[c * nf + half + k];
+                    spec[2 * k] = v.Real * field.DTime; spec[2 * k + 1] = v.Imaginary * field.DTime;
+                    full[half + k] = v;
+                    if (k > 0) full[half - k] = Complex.Conjugate(v);
+                    if (k > 0 && v.Magnitude > peakAt) { peakAt = v.Magnitude; wPeak = field.OmegaAbsolute[half + k]; }
+                }
+                rec.AddArray("lowFrequencySpectrum" + suffix, spec, "sqrt(W) s", "Fourier transform (re, im) of the low-frequency field e(t): integral of e(t) exp(+i omega t) dt; the energy is the sum of |S|^2 df over the frequencies, counted twice except at 0", m, 2);
+                var t = SpectralTransform.FreqToTime(full);
+                for (int i = 0; i < nf; i++) peakE = Math.Max(peakE, Math.Abs(t[i].Real));
+                // store the time field on a coarser axis that still resolves the highest recorded frequency
+                double top = field.OmegaAbsolute[jEnd - 1];
+                int step = Math.Max(1, (int)Math.Floor(Math.PI / (2 * Math.Max(top, field.DOmega) * field.DTime)));
+                var time = new double[(nf + step - 1) / step]; var e = new double[time.Length];
+                for (int k = 0; k < time.Length; k++) { time[k] = field.Time[k * step]; e[k] = t[k * step].Real; }
+                if (c == 0) rec.AddArray("lowFrequencyTimeS", time, "s", "time axis of the low-frequency field (retarded frame of the group delay)");
+                rec.AddArray("lowFrequencyField" + suffix, e, "sqrt(W)", "low-frequency field e(t); V/m = e / sqrt(n c eps0 A_eff)");
+            }
+            if (wPeak > 0)
+            {
+                var n = new double[1]; seg.Material.Index.Evaluate(new[] { wPeak }, n);
+                double aeff = seg.Beam.EffectiveArea(seg.LengthM);
+                rec.Values["lowFrequencyPeakFieldVPerM"] = peakE / Math.Sqrt(n[0] * PhysicalConstants.SpeedOfLightMPerS * PlasmaResponse.RateConstants.Eps0FPerM * aeff);
+            }
+        }
+
+        /// <summary>A warning when the split index has light near its discontinuity.</summary>
+        private static void WarnNearCrossover(ElementRecord rec, NonlinearSegment seg, FrequencyGrid field, Complex[] state, bool vector)
+        {
+            if (!(seg.Material.Index is SplitIndex s)) return;
+            int nf = field.N; double near = 0, all = 0;
+            for (int c = 0; c < (vector ? 2 : 1); c++)
+                for (int j = nf / 2 + 1; j < nf; j++)
+                {
+                    var v = state[c * nf + j]; double e2 = v.Real * v.Real + v.Imaginary * v.Imaginary;
+                    all += e2;
+                    if (Math.Abs(field.OmegaAbsolute[j] - s.CrossoverRad) <= 0.1 * s.CrossoverRad) near += e2;
+                }
+            if (near > 1e-6 * all)
+                rec.TermWarnings.Add(string.Format(CultureInfo.InvariantCulture, "the split index is discontinuous at {0:G4} THz, where the field has {1:G3} of its energy (within 10 %); move the crossover away from the light.", s.CrossoverHz * 1e-12, near / all));
+        }
+
         /// <summary>Sum over the terms of phi(w0) - tau w0 (the constant that <see cref="PhaseTerm"/> removes together with the delay), in rad;
         /// terms whose carrier phase is unknown (data give only a delay) count as zero.</summary>
         internal static double CarrierSlipRad(IEnumerable<LinearTerm> terms, FrequencyGrid g)
@@ -1217,6 +1296,7 @@ namespace UltrafastEngine.Engine
             bool vector = seg.Medium.HasCubicAnisotropy || (FieldProblem.UsesVectorForPlasma(seg.Medium) && p.Ay.Any(c => c != Complex.Zero));
             var prob = new FieldProblem(map, seg.Medium, seg.Beam, seg.LengthM, phX, ampX, arrival, tauEl, id, phYp, ampYp, vector) { N0 = seg.Material.IndexAt(g.ReportOmega) };   // the index at the pulse carrier, where the responses are evaluated
             int nf = map.Field.N;
+            prob.LowFrequencyScale = LowFrequencyScale(seg, map.Field, prob.N0);
             var e0 = map.ToField(p.Ax);
             if (vector) e0 = e0.Concat(map.ToField(p.Ay)).ToArray();
             stats.Representation = "carrier-resolved field (" + nf + " points, x" + map.Oversample + (vector ? ", x and y" : "") + ")";
@@ -1226,6 +1306,9 @@ namespace UltrafastEngine.Engine
             if (vector) zs?.Attach(stats, (z, s) => { var q = NoSlip(z, s); return (map.ToEnvelope(q.Take(nf).ToArray()), map.ToEnvelope(q.Skip(nf).ToArray())); });
             else zs?.Attach(stats, (z, s) => (map.ToEnvelope(NoSlip(z, s)), null));
             var eAll = Steppers.Propagate(prob, e0, cr.Run.Stepper, stats, prog);
+            // the low-frequency (THz) field as it leaves, in the retarded frame of the group delay: a copy before the carrier slip is taken out
+            // (the slip is a constant phase of the optical waves, not of a wave generated far below them)
+            var eLow = (Complex[])eAll.Clone();
             if (slipRad != 0) RemoveSlip(eAll, nf, slipRad);
             var e1 = vector ? eAll.Take(nf).ToArray() : eAll;
             var e1y = vector ? eAll.Skip(nf).ToArray() : null;
@@ -1239,9 +1322,12 @@ namespace UltrafastEngine.Engine
             }
             fieldE = fieldE / map.Field.N * map.Field.DTime;
             var ax = map.ToEnvelope(e1);
+            double split = seg.ThzSplitRad;
+            void ClearBelowSplit(Complex[] a) { if (split > 0) for (int i = 0; i < a.Length; i++) if (g.OmegaAbsolute[i] < split) a[i] = Complex.Zero; }
+            ClearBelowSplit(ax);
             // y component: propagated with x (vector), else linear only
             Complex[] ay = p.Ay;
-            if (vector) ay = map.ToEnvelope(e1y);
+            if (vector) { ay = map.ToEnvelope(e1y); ClearBelowSplit(ay); }
             else if (p.Ay.Any(c => c != Complex.Zero))
             {
                 var axisE = OmegaAxis.FromGrid(g);
@@ -1253,6 +1339,7 @@ namespace UltrafastEngine.Engine
             double inBand = EnergyNormalization.ComputeEnergyJFromFreqDomain(ax, vector ? ay : new Complex[n], g);
             // WP P11: light below the band's lower edge (one-cycle broadening, difference frequencies) is not a harmonic: book it apart
             double below = 0; int jLo = Math.Max(half, map.FieldIndex(0));
+            if (split > 0) while (jLo < nf && map.Field.OmegaAbsolute[jLo] < split) jLo++;
             for (int j = half; j < Math.Min(jLo, e1.Length); j++)
             {
                 below += (j == half ? 1 : 2) * (e1[j].Real * e1[j].Real + e1[j].Imaginary * e1[j].Imaginary);
@@ -1260,7 +1347,18 @@ namespace UltrafastEngine.Engine
             }
             below = below / map.Field.N * map.Field.DTime;
             double outOfBand = fieldE - inBand - below;
-            if (below > 1e-12 * fieldE) { AddLoss(rec, "low frequencies (out of band)", below); rec.Notes.Add(string.Format(CultureInfo.InvariantCulture, "{0:G3} J generated below the envelope band (under {1:G4} um) and not tracked further", below, 2 * Math.PI * PhysicalConstants.SpeedOfLightMPerS / map.Field.OmegaAbsolute[jLo] * 1e6)); }
+            if (below > 1e-12 * fieldE)
+            {
+                AddLoss(rec, "low frequencies (out of band)", below);
+                rec.Notes.Add(string.Format(CultureInfo.InvariantCulture, split > 0 ? "{0:G3} J below the low-frequency limit (under {1:G4} um) recorded as the low-frequency output and not tracked further" : "{0:G3} J generated below the envelope band (under {1:G4} um) and not tracked further",
+                    below, 2 * Math.PI * PhysicalConstants.SpeedOfLightMPerS / map.Field.OmegaAbsolute[jLo] * 1e6));
+                RecordLowFrequency(rec, seg, map.Field, eLow, vector, jLo, below);
+            }
+            else if (split <= 0 && seg.Medium.ExtraResponses.Any(r => r is PlasmaResponse) && map.Field.OmegaAbsolute[jLo] < 0.1 * w0 && cr.Run.Pulse.SecondColour != null)
+                rec.Notes.Add("two-colour plasma: the envelope band reaches down to " + (map.Field.OmegaAbsolute[jLo] / (2 * Math.PI) * 1e-12).ToString("G3", CultureInfo.InvariantCulture) + " THz, so no low-frequency (THz) output is recorded; set physics.thzSplitHz (or thzSplitHz on the element) to record it");
+            if (rec.Values.ContainsKey("lowFrequencyEnergyJ") && seg.Medium.ExtraResponses.Any(r => r is PlasmaResponse pr && !pr.FrequencyResolved))
+                rec.Notes.Add("plasma THz needs ionization.frequencyResolved true: the carrier-value Drude term is not the plasma current, so the low-frequency output is wrong");
+            WarnNearCrossover(rec, seg, map.Field, eAll, vector);
             if (outOfBand > 1e-12 * fieldE) { AddLoss(rec, "harmonics (out of band)", outOfBand); rec.Notes.Add(string.Format(CultureInfo.InvariantCulture, "{0:G3} J generated above the envelope band (harmonics) and not tracked further", outOfBand)); }
             return q;
         }

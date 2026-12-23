@@ -23,6 +23,9 @@ namespace UltrafastEngine.Engine
         public Material Material { get; set; }
         public List<LinearTerm> Background { get; } = new List<LinearTerm>();
         public bool CarrierResolved { get; set; }
+        /// <summary>THz split (rad/s) of carrier-resolved propagation: the low-frequency record lies below it and the nonlinear drive there uses
+        /// the index at that frequency (docs/reference/thz.md); 0: off.</summary>
+        public double ThzSplitRad { get; set; }
         /// <summary>Kerr lens of the 1-D beam: null (off), "peak" or "pulseWeighted" (<see cref="KerrLens"/>); <see cref="KerrLensModel"/> is "secondMoment" or "paraxial".</summary>
         public string KerrLens { get; set; }
         public string KerrLensModel { get; set; } = "secondMoment";
@@ -32,7 +35,7 @@ namespace UltrafastEngine.Engine
         public double TrackedIndex { get; set; } = 1.0;
         private NonlinearSegment Copy(NonlinearMedium medium, IBeamModel beam, IEnumerable<LinearTerm> background)
         {
-            var s = new NonlinearSegment { Medium = medium, Beam = beam, LengthM = LengthM, Material = Material, CarrierResolved = CarrierResolved, KerrLens = KerrLens, KerrLensModel = KerrLensModel, BeamFromTracking = BeamFromTracking, TrackedIndex = TrackedIndex };
+            var s = new NonlinearSegment { Medium = medium, Beam = beam, LengthM = LengthM, Material = Material, CarrierResolved = CarrierResolved, KerrLens = KerrLens, KerrLensModel = KerrLensModel, BeamFromTracking = BeamFromTracking, TrackedIndex = TrackedIndex, ThzSplitRad = ThzSplitRad };
             s.Background.AddRange(background);
             return s;
         }
@@ -512,6 +515,8 @@ namespace UltrafastEngine.Engine
                         + "this element has " + vwhy + " (" + string.Join(", ", ce.Nonlinear.Medium.ExtraResponses.Select(r => r.Description).Concat(ce.Nonlinear.Medium.Rotational != null ? new[] { "rotational Raman" } : new string[0]))
                         + "). Use physics.fieldMode \"envelope\", remove that response, or remove kerrAnisotropy.");
                 if (ce.Nonlinear.Medium.HasKerrSpectrum) ReportKerrSpectrumRange(c, ce, ce.Nonlinear.Medium);
+                if (!ce.Nonlinear.CarrierResolved && ce.Nonlinear.ThzSplitRad > 0)
+                    c.Out.Notes.Add("element " + ce.Id + ": the THz split acts in carrier-resolved propagation only (physics.fieldMode \"carrier\"); the envelope model has no THz output");
                 if (ce.Nonlinear.CarrierResolved && !ce.Nonlinear.Medium.ReplaceKerr && (ce.Nonlinear.Medium.N4 != 0 || ce.Nonlinear.Medium.N6 != 0))
                 {
                     int need = ce.Nonlinear.Medium.N6 != 0 ? 7 : 5;
@@ -1786,6 +1791,15 @@ namespace UltrafastEngine.Engine
             return new SampledLossTerm(omega, powerT, mechanism, description);
         }
 
+        /// <summary>The THz split (rad/s) of a bulk element: a split index's crossover, else the element's thzSplitHz, else physics.thzSplitHz.</summary>
+        private static double ThzSplitRad(Ctx c, SystemElement e, Material m)
+        {
+            if (m.Index is SplitIndex s) return s.CrossoverRad;
+            double hz = e.Json.Has("thzSplitHz") ? e.Json.GetDouble("thzSplitHz", 0) : c.Run.Physics.ThzSplitHz;
+            if (!(hz >= 0)) throw new ModelException("element '" + e.Id + "': thzSplitHz must be >= 0 (Hz).");
+            return 2 * Math.PI * hz;
+        }
+
         private static void CompileBulk(Ctx c, SystemElement e, CompiledElement ce, bool isGap)
         {
             var matOv = Find(c, e, "material");
@@ -2056,6 +2070,7 @@ namespace UltrafastEngine.Engine
             if (wantNl)
             {
                 var seg = new NonlinearSegment { Medium = med, Beam = beam, LengthM = ce.LengthM, Material = m, BeamFromTracking = beamTracked, TrackedIndex = m.IndexAt(c.Omega0) };
+                seg.ThzSplitRad = ThzSplitRad(c, e, m);
                 string lensMode = Str(c, e, "kerrLens", "off");
                 if (lensMode != "off")
                 {
@@ -2802,6 +2817,7 @@ namespace UltrafastEngine.Engine
             window0 = double.IsNaN(grid.WindowS) ? 30 * tl : grid.WindowS;
             // provisional grid: resolve the transform limit well
             double dt0 = Math.Min(window0 / grid.N, tl / 10);
+            if (ps.SecondColour != null) dt0 = Math.Min(dt0, Math.PI / (1.5 * ps.SecondColourHalfBandRad(omega0, tl)));
             n0 = GridPlanner.NextPow2((long)Math.Ceiling(window0 / dt0));
             n0 = Math.Max(64, Math.Min(n0, grid.MaxN));
             var g0 = GridPlanner.Create(n0, window0, omega0, false, out _);
@@ -2877,7 +2893,10 @@ namespace UltrafastEngine.Engine
                 double half = margin * Math.Sqrt(2) * Math.Sqrt(Math.Max(0, s2 / s0 - (s1 / s0) * (s1 / s0)));
                 bands = new List<(double, double)> { (2 * c.Omega0 - half, 2 * c.Omega0 + half) };
             }
-            var plan = GridPlanner.Plan(p0, tau, margin, minSpan, window0, run.Grid.ExplicitResolution ? run.Grid.N : n0, run.Grid.MaxN, run.Grid.Auto || run.Grid.ExtendForSatellites, run.Grid.ExplicitResolution, Results.PulseMetrics.Fwhm(p0.Grid.Time, Results.PulseMetrics.TransformLimitedPower(p0)) / run.Grid.MinPointsPerFwhm,
+            double maxDt = Results.PulseMetrics.Fwhm(p0.Grid.Time, Results.PulseMetrics.TransformLimitedPower(p0)) / run.Grid.MinPointsPerFwhm;
+            double secondHalfBand = ps.SecondColourHalfBandRad(c.Omega0, tl);
+            if (secondHalfBand > 0) maxDt = Math.Min(maxDt, Math.PI / secondHalfBand);
+            var plan = GridPlanner.Plan(p0, tau, margin, minSpan, window0, run.Grid.ExplicitResolution ? run.Grid.N : n0, run.Grid.MaxN, run.Grid.Auto || run.Grid.ExtendForSatellites, run.Grid.ExplicitResolution, maxDt,
                 (run.Grid.TailEnabled ? 0.0 : SatelliteRoom(c.Out.Elements.Where(x => x.Enabled), run.Grid.SatelliteLevel, c.Out.Notes)) + run.Pulse.SatelliteHalfWindowS() + memoryS,
                 c.Out.Elements.Where(x => x.Enabled).Sum(x => Math.Abs(x.ProgrammedGddS2)), bands);
             if (plan.BandRefusedN > 0)
@@ -2926,6 +2945,9 @@ namespace UltrafastEngine.Engine
                 c.Out.Notes.Add(string.Format(CultureInfo.InvariantCulture, "Carrier snapped to the frequency grid: {0:F4} -> {1:F4} nm.",
                     2 * Math.PI * PhysicalConstants.SpeedOfLightMPerS / c.Omega0 * 1e9, 2 * Math.PI * PhysicalConstants.SpeedOfLightMPerS / w0s * 1e9));
             grid.RequestedOmega = c.Omega0;
+            if (secondHalfBand > 0 && Math.PI / grid.DTime < secondHalfBand * (1 - 1e-9))
+                throw new ModelException(string.Format(CultureInfo.InvariantCulture, "pulse.secondColour: the grid holds +-{0:G4} THz around the carrier, but the second colour needs +-{1:G4} THz. Give a time step of at most {2:G4} fs (grid.n larger or grid.windowS smaller), or use grid.auto.",
+                    Math.PI / grid.DTime / (2 * Math.PI) * 1e-12, secondHalfBand / (2 * Math.PI) * 1e-12, Math.PI / secondHalfBand * 1e15));
             c.Out.Grid = grid;
             c.Out.Input = ps.Build(grid, c.Out.Warnings);
             c.Out.Notes.Add("Input pulse: " + ps.Describe() + string.Format(CultureInfo.InvariantCulture, ", {0:G4} J", c.Out.Input.TotalEnergyJ()));

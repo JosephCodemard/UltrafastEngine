@@ -2,6 +2,12 @@
 
 ## 1.0.0 (2026-12-04)
 
+**THz groundwork**
+- Added: a record of the low-frequency (THz) output of carrier-resolved elements (`el_<id>_lowFrequency*`, `lowFrequencyEnergyJ`, `lowFrequencyPeakFieldVPerM`), with a chosen split (`physics.thzSplitHz`, `thzSplitHz` on bulk elements).
+- Added: two-colour input (`pulse.secondColour`), index models `lorentzOscillators` and `split` ([THz](docs/reference/thz.md)).
+- Fixed: below the THz split the nonlinear drive uses the index at that frequency (it used the index at the carrier, too strong by n(THz)/n0 in a medium such as lithium niobate). Nothing changes without a split.
+- Tests: `ThzInfrastructureTests`.
+
 **Review fixes: four-wave mixing and persisting populations**
 - Fixed: a four-wave-mixing process between crystal fields is now kept or left out with all its outputs together (one output could be kept while its partners were dropped, creating photons); without self-steepening the docs say what is conserved. The step cap for these terms is now included in the `maxSteps` note.
 - Changed: a persisting population is relaxed over the dark gap once per pass, on the stored depth samples, not at every step.

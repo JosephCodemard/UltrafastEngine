@@ -229,6 +229,30 @@ namespace UltrafastEngine.Models
             r.Register<IRefractiveIndex>("index", "callback", (s, reg) => reg.TryGetFunction(s.Json.GetString("name"), out var fn, out var fl)
                 ? FunctionIndex.Create(s.Json.GetString("name"), Checked(fn, fl, s, ModelCategory.Index), fl, s.Params(), reg.SignalValues)
                 : new CallbackIndex(s.Json.GetString("name"), reg.GetCallback<IndexCallback>(s.Json.GetString("name"), s.Origin)));
+            r.Register<IRefractiveIndex>("index", "lorentzOscillators", (s, _) =>
+            {
+                var list = new List<LorentzOscillatorIndex.Oscillator>();
+                if (!s.Json.Has("oscillators")) throw new ModelException(s.Origin + ": lorentzOscillators needs \"oscillators\" (a list of {frequencyHz, strength, linewidthHz}).");
+                foreach (var x in s.Json["oscillators"].AsArray())
+                {
+                    var o = x.AsObject();
+                    list.Add(new LorentzOscillatorIndex.Oscillator(o.GetDouble("frequencyHz", double.NaN), o.GetDouble("strength", double.NaN), o.GetDouble("linewidthHz", 0)));
+                }
+                try { return new LorentzOscillatorIndex(s.GetDouble("epsInf", 1.0), list); }
+                catch (ArgumentException ex) { throw new ModelException(s.Origin + ": " + ex.Message); }
+            });
+            r.Register<IRefractiveIndex>("index", "split", (s, reg) =>
+            {
+                IRefractiveIndex Part(string key)
+                {
+                    if (!s.Json.Has(key)) throw new ModelException(s.Origin + ": a split index needs \"" + key + "\" (an index model).");
+                    var v = s.Json[key];
+                    var spec = v.Kind == JsonKind.Number ? new JsonObject().Set("kind", "constant").Set("value", v.AsDouble()) : v.AsObject();
+                    return reg.Create<IRefractiveIndex>("index", ModelSpec.FromJson(spec, s.Source, s.Origin + "." + key));
+                }
+                try { return new SplitIndex(s.GetDouble("crossoverHz", double.NaN), Part("below"), Part("above")); }
+                catch (ArgumentException ex) { throw new ModelException(s.Origin + ": " + ex.Message); }
+            });
             r.Register<IRefractiveIndex>("index", "ciddor", (s, _) => new CiddorAirIndex(s.GetDouble("temperatureC", 20), s.GetDouble("pressurePa", 101325), s.GetDouble("humidity", 0), s.GetDouble("co2ppm", 450)));
             r.Register<IRefractiveIndex>("index", "gas", (s, _) => new GasIndex(s.Json.GetRequiredString("species", s.Origin), s.GetDouble("pressureBar", 1.0), s.GetDouble("temperatureK", 293.15)));
             r.Register<IRefractiveIndex>("index", "refractiveindex", (s, _) => new RefractiveIndexInfoIndex(RefractiveIndexInfoPage.Load(s.Json.GetString("page") ?? s.Json.GetRequiredString("file", s.Origin)),

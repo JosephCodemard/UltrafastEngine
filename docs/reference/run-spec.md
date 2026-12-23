@@ -46,6 +46,7 @@ option reference cannot show; they do not repeat every key.
 | `polarization` | default `"x"`; `"x"`, `"y"`, `"45"`, `"-45"`, `"rcp"`, `"lcp"`, `{ "angleDeg", "ellipticity" }`, or `[exRe, exIm, eyRe, eyIm]` |
 | `spectrum` | a measured spectrum: `{ "wavelengthsM", "intensity", "phaseRad" }` or `{ "csv": "file.csv", "wavelengthUnit": "nm" }` (columns: wavelength, intensity per unit wavelength, optional phase); `wavelengthsNm`, `wavelengthUnit` (default `nm`), `background` (a number, `"auto"`, `"min"` or `"none"`, the default), `threshold`, `resolutionM` (the recording spectrometer's FWHM), `deconvolve` (remove it by Richardson–Lucy, `deconvolveIterations`, default 30) and `extrapolate` (`"zero"`: no light outside the measured wavelengths, default; `"gaussian"`: Gaussian tails fitted to the data). Rows are sorted, repeated wavelengths merged, non-finite rows dropped. See [Measured data](measured-data.md#measured-input-spectra) |
 | `delayS` | time offset |
+| `secondColour` | a second pulse at a harmonic of the carrier (two-colour input, [THz](thz.md#two-colour-input)) |
 | `pedestal` | list of contrast components added to the pulse ([below](#pedestal)) |
 
 A measured spectrum is known only over the wavelengths it covers and at the resolution it was recorded with. The run
@@ -144,6 +145,7 @@ error, and `tail` carries the satellites on a second, long, linear grid instead 
 | `fieldMode` | `auto` | `envelope`, `carrier` (real field everywhere), `auto` (where a model asks) |
 | `fieldHarmonic` | 3 | highest harmonic the carrier-resolved grid holds |
 | `absoluteIndex` | true | add air dispersion to air paths quoted relative to air |
+| `thzSplitHz` | 0 (off) | THz split frequency of carrier-resolved propagation ([THz](thz.md)) |
 | `polarization` | `jones` | or `scalar` (s/p averaged) |
 | `losses` | true | `false` removes flat loss terms (quick "what if lossless") |
 | `angleResolvedCoatings` | true | coatings and interfaces act on a carried transverse profile with r(ω, k) ([Coatings](coatings.md#angle-dependence-on-a-transverse-profile)) |

@@ -270,6 +270,17 @@
           ],
           "description": "Spectral phase about the carrier: gddS2/todS3/fodS4 or gddFs2/todFs3/fodFs4"
         },
+        "secondColour": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/obj.pulseSecondColour"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "description": "A second pulse at a harmonic of the carrier (two-colour input, docs/reference/thz.md#two-colour-input)"
+        },
         "cepRad": {
           "type": "number",
           "description": "Carrier-envelope phase [rad] Default: 0."
@@ -365,6 +376,46 @@
       "additionalProperties": false
     },
     "_any": {},
+    "obj.pulseSecondColour": {
+      "type": "object",
+      "description": "A second colour added to the input pulse: E2 cos(harmonic w0 t + relativePhaseRad) beside E1 cos(w0 t).",
+      "properties": {
+        "harmonic": {
+          "type": "integer",
+          "description": "Harmonic of the carrier Default: 2."
+        },
+        "energyFraction": {
+          "type": "number",
+          "description": "Share of the total energy in the second colour (between 0 and 1)"
+        },
+        "relativePhaseRad": {
+          "type": "number",
+          "description": "Phase of the second colour against twice the fundamental [rad] Default: 0."
+        },
+        "durationFwhmS": {
+          "type": "number",
+          "description": "Intensity FWHM of the second colour [s] Default: the main duration / sqrt(2)."
+        },
+        "delayS": {
+          "type": "number",
+          "description": "Time offset of the second colour against the pulse [s] Default: 0."
+        },
+        "comment": {
+          "description": "Free text."
+        },
+        "description": {
+          "description": "Free text."
+        },
+        "notes": {
+          "description": "Free text."
+        }
+      },
+      "required": ["energyFraction"],
+      "patternProperties": {
+        "^_": {}
+      },
+      "additionalProperties": false
+    },
     "obj.pulseSpectrum": {
       "type": "object",
       "description": "A measured input spectrum.",
@@ -607,6 +658,10 @@
         "absoluteIndex": {
           "type": "boolean",
           "description": "Add air dispersion to air paths quoted relative to air Default: true."
+        },
+        "thzSplitHz": {
+          "type": "number",
+          "description": "THz split frequency of carrier-resolved propagation: light below it is recorded as the THz output and removed from the pulse, and the nonlinear drive there uses the index at that frequency (docs/reference/thz.md). 0: off. A split index sets it from its crossover [Hz] Default: 0."
         },
         "strictMaterialsAllow": {
           "type": "array",

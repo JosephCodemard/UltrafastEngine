@@ -104,6 +104,8 @@ namespace UltrafastEngine.Specs
         public double FieldHarmonic { get; set; } = 3.0;
         /// <summary>Add the dispersion of air for air paths quoted relative to air (Zemax convention).</summary>
         public bool AbsoluteIndex { get; set; } = true;
+        /// <summary>THz split frequency (Hz) of carrier-resolved propagation (physics.thzSplitHz); 0: off.</summary>
+        public double ThzSplitHz { get; set; }
         /// <summary>Refuse a run that uses approximate or unverified material-catalogue values (also: ULTRAFAST_STRICT_MATERIALS=1).</summary>
         public bool StrictMaterials { get; set; }
         /// <summary>Raise <see cref="Results.ValidityException"/> after a run with validity findings (also: ULTRAFAST_STRICT_VALIDITY=1).</summary>
@@ -138,6 +140,8 @@ namespace UltrafastEngine.Specs
             p.FieldMode = o.GetString("fieldMode", "auto");
             p.FieldHarmonic = o.GetDouble("fieldHarmonic", 3.0);
             p.AbsoluteIndex = o.GetBool("absoluteIndex", true);
+            p.ThzSplitHz = o.GetDouble("thzSplitHz", 0);
+            if (!(p.ThzSplitHz >= 0)) throw new JsonException("physics.thzSplitHz must be >= 0 (Hz).");
             p.StrictMaterials = o.GetBool("strictMaterials", false);
             p.StrictValidity = o.GetBool("strictValidity", false);
             var allow = o.GetArray("strictMaterialsAllow"); if (allow != null) foreach (var a in allow) p.StrictMaterialsAllow.Add(a.AsString());

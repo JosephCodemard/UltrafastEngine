@@ -1,4 +1,6 @@
 using System;
+using System.Globalization;
+using System.Numerics;
 using System.Collections.Generic;
 using System.Linq;
 using UltrafastEngine.Models;
@@ -208,6 +210,78 @@ namespace UltrafastEngine.Materials
             _im.Evaluate(omega, alphaPerMOut);
             for (int i = 0; i < omega.Length; i++) alphaPerMOut[i] *= 2 * omega[i] / Wl.C;
         }
+    }
+
+    /// <summary>A sum of Lorentz oscillators, the complex index of a resonant medium (phonons in the THz band):
+    /// eps(w) = eps_inf + sum_j S_j w_j^2 / (w_j^2 - w^2 - i g_j w), n + i k = sqrt(eps) with k &gt;= 0 (e^(-i w t): absorbing).
+    /// Keys: <c>epsInf</c>, <c>oscillators</c> (<c>frequencyHz</c> = w_j / 2 pi, <c>strength</c> = S_j, <c>linewidthHz</c> = g_j / 2 pi).
+    /// As an attenuation it gives alpha = 2 w k / c (1/m).</summary>
+    public sealed class LorentzOscillatorIndex : IRefractiveIndex, IAttenuation
+    {
+        public readonly struct Oscillator
+        {
+            public readonly double OmegaRad, Strength, GammaRad;
+            public Oscillator(double frequencyHz, double strength, double linewidthHz) { OmegaRad = 2 * Math.PI * frequencyHz; Strength = strength; GammaRad = 2 * Math.PI * linewidthHz; }
+        }
+
+        private readonly double _epsInf;
+        private readonly Oscillator[] _osc;
+        public LorentzOscillatorIndex(double epsInf, IReadOnlyList<Oscillator> oscillators)
+        {
+            if (!(epsInf > 0)) throw new ArgumentException("lorentzOscillators: epsInf must be > 0");
+            _epsInf = epsInf; _osc = new List<Oscillator>(oscillators ?? new Oscillator[0]).ToArray();
+            foreach (var o in _osc)
+                if (!(o.OmegaRad > 0) || !(o.Strength >= 0) || !(o.GammaRad >= 0)) throw new ArgumentException("lorentzOscillators: each oscillator needs frequencyHz > 0, strength >= 0 and linewidthHz >= 0");
+        }
+
+        public string Description => "Lorentz oscillators (eps_inf = " + _epsInf.ToString("G4", CultureInfo.InvariantCulture) + ", " + _osc.Length + " resonance(s))";
+        string IAttenuation.Description => "2 omega k / c of the Lorentz oscillators";
+
+        /// <summary>The complex permittivity at angular frequency omega (rad/s).</summary>
+        public Complex Permittivity(double omega)
+        {
+            Complex e = _epsInf;
+            foreach (var o in _osc) e += o.Strength * o.OmegaRad * o.OmegaRad / new Complex(o.OmegaRad * o.OmegaRad - omega * omega, -o.GammaRad * omega);
+            return e;
+        }
+
+        private Complex Index(double omega) => Complex.Sqrt(Permittivity(omega));
+        public void Evaluate(double[] omega, double[] nOut) { for (int i = 0; i < omega.Length; i++) nOut[i] = Index(omega[i]).Real; }
+        void IAttenuation.Evaluate(double[] omega, double[] alphaPerMOut) { for (int i = 0; i < omega.Length; i++) alphaPerMOut[i] = 2 * omega[i] * Math.Abs(Index(omega[i]).Imaginary) / Wl.C; }
+    }
+
+    /// <summary>Two index models joined at a crossover frequency: <c>below</c> for |omega| / 2 pi &lt; crossoverHz, <c>above</c> otherwise. It gives a
+    /// THz band its own model; the crossover also sets the THz split frequency of carrier-resolved propagation. The index is discontinuous at
+    /// the crossover, so keep the field away from it.</summary>
+    public sealed class SplitIndex : IRefractiveIndex, IAttenuation
+    {
+        private readonly IRefractiveIndex _below, _above;
+        public double CrossoverHz { get; }
+        public double CrossoverRad => 2 * Math.PI * CrossoverHz;
+        public SplitIndex(double crossoverHz, IRefractiveIndex below, IRefractiveIndex above)
+        {
+            if (!(crossoverHz > 0)) throw new ArgumentException("split: crossoverHz must be > 0");
+            CrossoverHz = crossoverHz; _below = below ?? throw new ArgumentException("split: \"below\" is missing"); _above = above ?? throw new ArgumentException("split: \"above\" is missing");
+        }
+        public string Description => "split at " + (CrossoverHz * 1e-12).ToString("G4", CultureInfo.InvariantCulture) + " THz (below: " + _below.Description + "; above: " + _above.Description + ")";
+        string IAttenuation.Description => "absorption of the split index parts";
+
+        private void Apply(double[] omega, double[] outv, Action<IRefractiveIndex, double[], double[]> eval)
+        {
+            var lo = new List<int>(); var hi = new List<int>();
+            for (int i = 0; i < omega.Length; i++) (Math.Abs(omega[i]) < CrossoverRad ? lo : hi).Add(i);
+            foreach (var (list, model) in new[] { (lo, _below), (hi, _above) })
+            {
+                if (list.Count == 0) continue;
+                var w = new double[list.Count]; var v = new double[list.Count];
+                for (int k = 0; k < w.Length; k++) w[k] = omega[list[k]];
+                eval(model, w, v);
+                for (int k = 0; k < w.Length; k++) outv[list[k]] = v[k];
+            }
+        }
+
+        public void Evaluate(double[] omega, double[] nOut) => Apply(omega, nOut, (m, w, v) => m.Evaluate(w, v));
+        void IAttenuation.Evaluate(double[] omega, double[] alphaPerMOut) => Apply(omega, alphaPerMOut, (m, w, v) => { if (m is IAttenuation a) a.Evaluate(w, v); });
     }
 
     /// <summary>Index from a registered <see cref="IndexCallback"/> (C#, Python or C).</summary>

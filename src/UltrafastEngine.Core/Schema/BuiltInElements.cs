@@ -27,6 +27,7 @@ namespace UltrafastEngine.Schema
                     .Alias(t == "bulk" ? new[] { "medium" } : new string[0]).DocAt(D).Include("nonlinearMedium")
                     .Str("material", "Material name (the file's materials or a built-in)", t == "gap" ? "Air" : null, required: t == "bulk")
                     .Num("lengthM", "m", "Length", required: true)
+                    .Num("thzSplitHz", "Hz", "THz split frequency of this element's carrier-resolved propagation (docs/reference/thz.md); overrides physics.thzSplitHz", "physics.thzSplitHz")
                     .Arr("groupDelayS", "s", "Traced group delay (used instead of the material index unless overridden)")
                     .Arr("groupDelayYS", "s", "Traced group delay of y")
                     .Arr("transmission", "", "Per-wavelength internal transmission (else the material's attenuation)")

@@ -857,6 +857,18 @@ def sellmeier(B: Sequence[float], C: Sequence[float]) -> dict:
     return {"kind": "sellmeier", "B": list(B), "C": list(C)}
 
 
+def lorentz_oscillators(eps_inf: float, oscillators: Sequence[Mapping[str, float]]) -> dict:
+    """A complex index from Lorentz oscillators (docs/reference/thz.md#index-models): ``oscillators`` is a list of
+    ``{"frequencyHz": w_j / 2 pi, "strength": S_j, "linewidthHz": g_j / 2 pi}``; ``eps = eps_inf + sum S w_j^2 / (w_j^2 - w^2 - i g w)``."""
+    return {"kind": "lorentzOscillators", "epsInf": float(eps_inf), "oscillators": [dict(o) for o in oscillators]}
+
+
+def split_index(crossover_hz: float, below: Any, above: Any) -> dict:
+    """Two index models joined at ``crossover_hz`` (docs/reference/thz.md#index-models): ``below`` under it, ``above`` from it on (model
+    objects, or numbers for a constant index). The crossover is also the THz split of carrier-resolved propagation."""
+    return {"kind": "split", "crossoverHz": float(crossover_hz), "below": below, "above": above}
+
+
 def gas(species: str, pressure_bar: float = 1.0, temperature_k: float = 293.15, density_model: Optional[str] = None) -> dict:
     """A gas material block; ``density_model="virial"`` uses the second virial coefficient (He, Ne, Ar, N2, O2) for the density."""
     return _clean({"species": species, "pressureBar": pressure_bar, "temperatureK": temperature_k, "densityModel": density_model})
@@ -1000,8 +1012,9 @@ def cw(wavelength_m: float, power_w: float) -> dict:
 
 def pulse(center_wavelength_m: float, duration_fwhm_s: Optional[float] = None, energy: Optional[float] = None,
           shape: str = "gaussian", rep_rate_hz: Optional[float] = None, average_power_w: Optional[float] = None,
-          peak_power_w: Optional[float] = None, gdd_s2: float = 0.0, tod_s3: float = 0.0, polarization="x", **extra) -> "T.Pulse":
-    d = _clean({"shape": shape, "centerWavelengthM": center_wavelength_m, "durationFwhmS": duration_fwhm_s,
+          peak_power_w: Optional[float] = None, gdd_s2: float = 0.0, tod_s3: float = 0.0, polarization="x",
+          second_colour: Optional[Mapping[str, Any]] = None, **extra) -> "T.Pulse":
+    d = _clean({"secondColour": None if second_colour is None else dict(second_colour), "shape": shape, "centerWavelengthM": center_wavelength_m, "durationFwhmS": duration_fwhm_s,
                 "energyJ": energy, "repRateHz": rep_rate_hz, "averagePowerW": average_power_w, "peakPowerW": peak_power_w,
                 "polarization": polarization, **extra})
     if gdd_s2 or tod_s3:
@@ -1161,13 +1174,15 @@ def signal(value: Any = None, *, times_s: Optional[Sequence[float]] = None, valu
     return _clean(d)
 
 
-def physics(*, beam_tracking: Any = None, spatio_temporal: Any = None, transverse: Optional[Mapping[str, Any]] = None, **extra: Any) -> "T.Physics":
+def physics(*, beam_tracking: Any = None, spatio_temporal: Any = None, transverse: Optional[Mapping[str, Any]] = None,
+            thz_split_hz: Optional[float] = None, **extra: Any) -> "T.Physics":
     """Physics switches of a run (``run_spec(physics=...)``). ``beam_tracking``: "auto" | "on" | "off" (Gaussian q tracking from the
     ``input_beam``); ``spatio_temporal``: "auto" | "on" | "track" | "profile" | "off" -- angular / spatial dispersion and pulse-front tilt carried with
     the tracked beam, their dispersion applied to the pulse ("track": reported only; "profile": gratings and tilted surfaces tilt each frequency of
-    a carried cartesian profile instead); ``transverse``: the default spatial model.
+    a carried cartesian profile instead); ``transverse``: the default spatial model; ``thz_split_hz``: the THz split frequency of
+    carrier-resolved propagation (docs/reference/thz.md).
     Other keys (``nonlinear``, ``raman``, ...) go through ``extra``."""
-    return _clean({"beamTracking": beam_tracking, "spatioTemporal": spatio_temporal, "transverse": transverse, **extra})
+    return _clean({"beamTracking": beam_tracking, "spatioTemporal": spatio_temporal, "transverse": transverse, "thzSplitHz": thz_split_hz, **extra})
 
 
 def run_spec(pulse: Mapping[str, Any], name: str = "run", grid: Optional[Mapping[str, Any]] = None, physics: Optional[Mapping[str, Any]] = None,

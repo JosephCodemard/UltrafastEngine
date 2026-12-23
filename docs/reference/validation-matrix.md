@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1851 tests** in 207 classes. **1485** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **46** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1856 tests** in 208 classes. **1490** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **46** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -199,6 +199,7 @@ Every C# test of the engine: **1851 tests** in 207 classes. **1485** of them che
 | [Photo-ionisation and plasma](#staterateoverridetests) | `StateRateOverrideTests` | 11 | 11 |
 | [Study grid union and point cache](#studycachetests) | `StudyCacheTests` | 3 | 0 |
 | [Studies: optimize pin (bit for bit)](#studyoptimizepintests) | `StudyOptimizePinTests` | 1 | 1 |
+| [Nonlinear propagation](#thzinfrastructuretests) | `ThzInfrastructureTests` | 5 | 5 |
 | [Coherent tile source: N sub-beams with piston, tilt and delay; combined far field, grating lobes, phase and delay errors](#tilesourcetests) | `TileSourceTests` | 11 | 11 |
 | [Overrides: time, pass and element in the index (time-varying index)](#timevaryingindextests) | `TimeVaryingIndexTests` | 14 | 13 |
 | [Cross-correlator (TOCC)](#toccinstrumenttests) | `ToccInstrumentTests` | 11 | 10 |
@@ -3272,6 +3273,18 @@ Studies: optimize pin (bit for bit).
 | test | reference | tolerance |
 |---|---|---|
 | `Pin_OptimizeStudy_NelderMeadRowsAndOptimum` | rows and optimum recorded before Nelder-Mead moved into the core optimiser library | bit for bit |
+
+## ThzInfrastructureTests
+
+Nonlinear propagation.
+
+| test | reference | tolerance |
+|---|---|---|
+| `LorentzOscillators_ClosedFormAndStaticLimit` | eps(w) = eps_inf + sum S w_j^2 / (w_j^2 - w^2 - i g w); static limit eps_inf + sum S | 1e-14 (1e-15 static) |
+| `LowFrequencyRecord_EnergyEqualsTheBookedLoss` | Parseval: the energy of the recorded low-frequency spectrum is the energy booked as "low frequencies (out of band)" | 1e-12 |
+| `SecondColour_FieldAtThePeakAndEnergySplit` | e(t) = E1 cos(w0 t) + E2 cos(2 w0 t + phi) with Gaussian envelopes, E_i from the energy share of each colour | 1e-12 of the peak field |
+| `SplitIndex_EachModelOnItsSide` | split index: the below model for \|omega\| / 2 pi under the crossover, the above model from it on; JSON kind "split" | exact |
+| `ThzSplitOff_IsBitIdentical` | no THz split: a split below the envelope band leaves a constant-index run bit for bit as it was; a zero split is the default | bit identical |
 
 ## TileSourceTests
 

@@ -1179,6 +1179,15 @@ namespace UltrafastEngine.Physics
             get => _n0;
             set { _n0 = value; if (_chi3 != null) { _chi3.N0 = value; _rest.N0 = value; } }
         }
+        /// <summary>THz bins: for 0 &lt; omega &lt; the THz split, the factor n0 / n(omega) of the nonlinear rate, else 0 (no bin there) -- per field-grid
+        /// bin, or null. The exact source is i omega P / (2 eps0 c n(omega)); the engine's responses are referred to n0 at the carrier. Below the
+        /// split the drive also uses omega itself, whatever the self-steepening setting.</summary>
+        public double[] LowFrequencyScale
+        {
+            get => _low;
+            set { _low = value; if (_chi3 != null) { _chi3.LowFrequencyScale = value; _rest.LowFrequencyScale = value; } }
+        }
+        private double[] _low;
         private double _n0 = double.NaN;
         // n2Spectrum with terms outside the chi(3) group: two problems whose rates add (as EnvelopeProblem); else q is part of _areaW
         private readonly FieldProblem _chi3, _rest;
@@ -1382,6 +1391,7 @@ namespace UltrafastEngine.Physics
                 double w = g.OmegaAbsolute[j];
                 // a user shock time: w0 (1 + tau (w - w0)), clamped at 0 (it would change sign below w0 - 1/tau, which the field grid reaches)
                 double ws = _m.EnableSelfSteepening ? (double.IsNaN(_m.ShockTimeS) ? w : Math.Max(0.0, w0 * EnvelopeProblem.SteepeningFactor(w, w0, _m.ShockTimeS))) : Math.Sign(w) * w0;
+                if (_low != null && _low[j] > 0) ws = w;
                 var v = Complex.ImaginaryOne * (ws / c) * GR[j];
                 if (GI != null) v -= (Math.Abs(ws) / c) * GI[j];
                 rate[j] = v;
@@ -1393,6 +1403,7 @@ namespace UltrafastEngine.Physics
                 DispersiveResponses.AddRate(disp, ec, g.OmegaAbsolute, rate, 0, nf / 2 + 1, wCut);
             }
             if (_areaW != null) for (int j = nf / 2 + 1; j < nf; j++) rate[j] *= _areaW[j];   // the output weight of the Laegsgaard form, on every term
+            if (_low != null) for (int j = nf / 2 + 1; j < nf; j++) if (_low[j] > 0) rate[j] *= _low[j];
             return peak * w0 / c * 0.75; // cycle-average of (2/3)*2*I -> I : report envelope-equivalent peak
         }
 
@@ -1529,6 +1540,7 @@ namespace UltrafastEngine.Physics
             {
                 double w = g.OmegaAbsolute[j];
                 double ws = _m.EnableSelfSteepening ? (double.IsNaN(_m.ShockTimeS) ? w : Math.Max(0.0, w0 * EnvelopeProblem.SteepeningFactor(w, w0, _m.ShockTimeS))) : w0;
+                if (_low != null && _low[j] > 0) ws = w;
                 var f = Complex.ImaginaryOne * (ws / c);
                 rate[j] = f * GX[j]; rate[nf + j] = f * GY[j];
                 if (anyIm) { double aw = Math.Abs(ws) / c; rate[j] -= aw * IX[j]; rate[nf + j] -= aw * IY[j]; }
@@ -1547,6 +1559,7 @@ namespace UltrafastEngine.Physics
                     rate[j] += tx[j]; rate[nf + j] += ty[j];
                 }
             }
+            if (_low != null) for (int j = h + 1; j < nf; j++) if (_low[j] > 0) { rate[j] *= _low[j]; rate[nf + j] *= _low[j]; }
             return peak * w0 / c * 0.75;
         }
     }

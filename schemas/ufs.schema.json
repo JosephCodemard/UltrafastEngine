@@ -3343,6 +3343,10 @@
           "type": "number",
           "description": "Length [m]"
         },
+        "thzSplitHz": {
+          "type": "number",
+          "description": "THz split frequency of this element's carrier-resolved propagation (docs/reference/thz.md); overrides physics.thzSplitHz [Hz] Default: physics.thzSplitHz."
+        },
         "groupDelayS": {
           "anyOf": [
             {
@@ -4138,6 +4142,17 @@
           ],
           "description": "Spectral phase about the carrier: gddS2/todS3/fodS4 or gddFs2/todFs3/fodFs4"
         },
+        "secondColour": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/obj.pulseSecondColour"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "description": "A second pulse at a harmonic of the carrier (two-colour input, docs/reference/thz.md#two-colour-input)"
+        },
         "cepRad": {
           "type": "number",
           "description": "Carrier-envelope phase [rad] Default: 0."
@@ -4227,6 +4242,46 @@
           "description": "Free text."
         }
       },
+      "patternProperties": {
+        "^_": {}
+      },
+      "additionalProperties": false
+    },
+    "obj.pulseSecondColour": {
+      "type": "object",
+      "description": "A second colour added to the input pulse: E2 cos(harmonic w0 t + relativePhaseRad) beside E1 cos(w0 t).",
+      "properties": {
+        "harmonic": {
+          "type": "integer",
+          "description": "Harmonic of the carrier Default: 2."
+        },
+        "energyFraction": {
+          "type": "number",
+          "description": "Share of the total energy in the second colour (between 0 and 1)"
+        },
+        "relativePhaseRad": {
+          "type": "number",
+          "description": "Phase of the second colour against twice the fundamental [rad] Default: 0."
+        },
+        "durationFwhmS": {
+          "type": "number",
+          "description": "Intensity FWHM of the second colour [s] Default: the main duration / sqrt(2)."
+        },
+        "delayS": {
+          "type": "number",
+          "description": "Time offset of the second colour against the pulse [s] Default: 0."
+        },
+        "comment": {
+          "description": "Free text."
+        },
+        "description": {
+          "description": "Free text."
+        },
+        "notes": {
+          "description": "Free text."
+        }
+      },
+      "required": ["energyFraction"],
       "patternProperties": {
         "^_": {}
       },
@@ -7531,6 +7586,10 @@
         "lengthM": {
           "type": "number",
           "description": "Length [m]"
+        },
+        "thzSplitHz": {
+          "type": "number",
+          "description": "THz split frequency of this element's carrier-resolved propagation (docs/reference/thz.md); overrides physics.thzSplitHz [Hz] Default: physics.thzSplitHz."
         },
         "groupDelayS": {
           "anyOf": [
@@ -15881,7 +15940,7 @@
               "properties": {
                 "kind": {
                   "type": "string",
-                  "enum": ["callback", "cauchy", "ciddor", "constant", "expression", "gas", "hitran", "library", "refractiveindex", "sellmeier", "table"]
+                  "enum": ["callback", "cauchy", "ciddor", "constant", "expression", "gas", "hitran", "library", "lorentzOscillators", "refractiveindex", "sellmeier", "split", "table"]
                 }
               }
             },
@@ -15889,7 +15948,7 @@
               "type": "array"
             }
           ],
-          "description": "Ordinary index (user crystal) A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, cauchy, ciddor, constant, expression, gas, hitran, library, refractiveindex, sellmeier, table)."
+          "description": "Ordinary index (user crystal) A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, cauchy, ciddor, constant, expression, gas, hitran, library, lorentzOscillators, refractiveindex, sellmeier, split, table)."
         },
         "indexExtraordinary": {
           "anyOf": [
@@ -15904,7 +15963,7 @@
               "properties": {
                 "kind": {
                   "type": "string",
-                  "enum": ["callback", "cauchy", "ciddor", "constant", "expression", "gas", "hitran", "library", "refractiveindex", "sellmeier", "table"]
+                  "enum": ["callback", "cauchy", "ciddor", "constant", "expression", "gas", "hitran", "library", "lorentzOscillators", "refractiveindex", "sellmeier", "split", "table"]
                 }
               }
             },
@@ -15912,7 +15971,7 @@
               "type": "array"
             }
           ],
-          "description": "Extraordinary index (user crystal) A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, cauchy, ciddor, constant, expression, gas, hitran, library, refractiveindex, sellmeier, table)."
+          "description": "Extraordinary index (user crystal) A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, cauchy, ciddor, constant, expression, gas, hitran, library, lorentzOscillators, refractiveindex, sellmeier, split, table)."
         },
         "construction": {
           "type": "string",

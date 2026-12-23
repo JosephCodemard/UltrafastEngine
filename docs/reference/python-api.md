@@ -483,6 +483,14 @@ An ``n2Spectrum`` from an expression of ``lambda`` (m) and ``omega`` (rad/s), us
 
 ### `sellmeier(B: Sequence[float], C: Sequence[float]) -> dict`
 
+### `lorentz_oscillators(eps_inf: float, oscillators: Sequence[Mapping[str, float]]) -> dict`
+
+A complex index from Lorentz oscillators (docs/reference/thz.md#index-models): ``oscillators`` is a list of ``{"frequencyHz": w_j / 2 pi, "strength": S_j, "linewidthHz": g_j / 2 pi}``; ``eps = eps_inf + sum S w_j^2 / (w_j^2 - w^2 - i g w)``.
+
+### `split_index(crossover_hz: float, below: Any, above: Any) -> dict`
+
+Two index models joined at ``crossover_hz`` (docs/reference/thz.md#index-models): ``below`` under it, ``above`` from it on (model objects, or numbers for a constant index). The crossover is also the THz split of carrier-resolved propagation.
+
 ### `gas(species: str, pressure_bar: float = 1.0, temperature_k: float = 293.15, density_model: Optional[str] = None) -> dict`
 
 A gas material block; ``density_model="virial"`` uses the second virial coefficient (He, Ne, Ar, N2, O2) for the density.
@@ -535,7 +543,7 @@ A coating tabulated against wavelength (one of ``wavelengths_m`` / ``_nm`` / ``_
 
 A cw source: one spectral bin at ``wavelength_m`` (docs/reference/run-spec.md#cw-sources). Fluences are intensity x the window (1 ns unless ``grid.windowS`` is set); ``beamProfile`` also reports ``peakIntensityWPerM2``.
 
-### `pulse(center_wavelength_m: float, duration_fwhm_s: Optional[float] = None, energy: Optional[float] = None, shape: str = 'gaussian', rep_rate_hz: Optional[float] = None, average_power_w: Optional[float] = None, peak_power_w: Optional[float] = None, gdd_s2: float = 0.0, tod_s3: float = 0.0, polarization = 'x', **extra) -> 'T.Pulse'`
+### `pulse(center_wavelength_m: float, duration_fwhm_s: Optional[float] = None, energy: Optional[float] = None, shape: str = 'gaussian', rep_rate_hz: Optional[float] = None, average_power_w: Optional[float] = None, peak_power_w: Optional[float] = None, gdd_s2: float = 0.0, tod_s3: float = 0.0, polarization = 'x', second_colour: Optional[Mapping[str, Any]] = None, **extra) -> 'T.Pulse'`
 
 ### `measured_spectrum(wavelengths_m: Sequence[float], intensity: Sequence[float], energy: Optional[float] = None, phase_rad: Optional[Sequence[float]] = None, *, background: Any = None, threshold: Optional[float] = None, resolution_m: Optional[float] = None, deconvolve: Optional[bool] = None, extrapolate: Optional[str] = None, center_wavelength_m: Optional[float] = None, **extra) -> 'T.Pulse'`
 
@@ -569,9 +577,9 @@ A built-in population model (docs/reference/ionization.md#population-presets) fo
 
 A named signal of time (docs/reference/models.md#signals), for ``signals={"V": signal(...)}`` in :func:`run_spec` or :func:`system`. Give one of: ``value`` (a constant), ``times_s`` and ``values`` (a table in s, linear interpolation; ``outside`` "hold" (default), "zero" or "periodic" with ``period_s``, default the span of the times), ``expr`` (an expression of ``t`` in s and ``params``) or ``function`` (the name of a function registered with ``Run.function``: it is called as ``fn(base, t=...)`` and returns the values). ``time``: the clock of a bare ``V`` in an expression, "lab" (``t_lab``, the default) or "comoving" (``t``, the pulse frame). In an expression, ``V`` is the signal on the expression's own time axis (``t_lab`` in a time response and in an index or attenuation override, ``t = 0`` in n2, field and delayedResponse) and ``V(x)`` the signal at ``x``; model functions receive the signals as the ``signals`` dict. Two kinds are not functions of time and are read in index and attenuation overrides only: ``per_pass`` (one value per pass through the elements of the material, the first for pass 0; ``outside`` "hold", "zero" or "periodic" after the last) and ``by_element`` (``{"element id": value}``, ``default`` for the others; docs/reference/ models.md#time-in-the-index). Example: ``signal(times_s=[0, 1e-12], values=[0, 5.0])``, ``signal(per_pass=[0, 1e-6, 2e-6])``.
 
-### `physics(*, beam_tracking: Any = None, spatio_temporal: Any = None, transverse: Optional[Mapping[str, Any]] = None, **extra) -> 'T.Physics'`
+### `physics(*, beam_tracking: Any = None, spatio_temporal: Any = None, transverse: Optional[Mapping[str, Any]] = None, thz_split_hz: Optional[float] = None, **extra) -> 'T.Physics'`
 
-Physics switches of a run (``run_spec(physics=...)``). ``beam_tracking``: "auto" | "on" | "off" (Gaussian q tracking from the ``input_beam``); ``spatio_temporal``: "auto" | "on" | "track" | "profile" | "off" -- angular / spatial dispersion and pulse-front tilt carried with the tracked beam, their dispersion applied to the pulse ("track": reported only; "profile": gratings and tilted surfaces tilt each frequency of a carried cartesian profile instead); ``transverse``: the default spatial model. Other keys (``nonlinear``, ``raman``, ...) go through ``extra``.
+Physics switches of a run (``run_spec(physics=...)``). ``beam_tracking``: "auto" | "on" | "off" (Gaussian q tracking from the ``input_beam``); ``spatio_temporal``: "auto" | "on" | "track" | "profile" | "off" -- angular / spatial dispersion and pulse-front tilt carried with the tracked beam, their dispersion applied to the pulse ("track": reported only; "profile": gratings and tilted surfaces tilt each frequency of a carried cartesian profile instead); ``transverse``: the default spatial model; ``thz_split_hz``: the THz split frequency of carrier-resolved propagation (docs/reference/thz.md). Other keys (``nonlinear``, ``raman``, ...) go through ``extra``.
 
 ### `run_spec(pulse: Mapping[str, Any], name: str = 'run', grid: Optional[Mapping[str, Any]] = None, physics: Optional[Mapping[str, Any]] = None, stepper: Optional[Mapping[str, Any]] = None, probes: Any = 'all', instruments: Optional[list] = None, overrides: Optional[list] = None, outputs: Optional[Mapping[str, Any]] = None, input_beam: Optional[Mapping[str, Any]] = None, compute: Optional[Mapping[str, Any]] = None, detectors: Optional[Mapping[str, Any]] = None, analysis: Optional[Mapping[str, Any]] = None, signals: Optional[Mapping[str, Any]] = None, **extra) -> 'T.RunSpec'`
 

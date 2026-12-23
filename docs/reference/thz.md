@@ -1,0 +1,89 @@
+# THz generation and dispersion
+
+The engine treats THz light in the carrier-resolved (real field) 1-D model: `physics.fieldMode: "carrier"`, or any run
+that resolves the carrier. The envelope model has no THz output.
+
+## Low-frequency output
+
+Light below the envelope band at the exit of a carrier-resolved element is recorded and then removed from the pulse.
+Set the THz split frequency to choose the limit yourself:
+
+| key | where | meaning |
+|---|---|---|
+| `physics.thzSplitHz` | run spec | split frequency (Hz) for every bulk element; 0 (default) is off |
+| `thzSplitHz` | bulk element | overrides `physics.thzSplitHz` |
+| `crossoverHz` of a `split` index | material | sets the split for elements in that material |
+
+The record holds everything below the higher of the split and the lower edge of the envelope band. It is booked as the
+loss `low frequencies (out of band)`, and later elements do not propagate it. The element record holds:
+
+| entry | content |
+|---|---|
+| `el_<id>_lowFrequencyFrequencyHz` | frequency axis (Hz), from 0 |
+| `el_<id>_lowFrequencySpectrum` | Fourier transform of the field `e(t)`, real and imaginary parts (sqrt(W) s) |
+| `el_<id>_lowFrequencyTimeS`, `el_<id>_lowFrequencyField` | the field `e(t)` (sqrt(W)) on a coarse time axis |
+| `lowFrequencyEnergyJ` | energy of the record (J) |
+| `lowFrequencyPeakFieldVPerM` | largest field, `max |e| / sqrt(n c eps0 A_eff)` (V/m), `n` at the spectral peak |
+
+`e(t)` is the engine's real field in sqrt(W): the mean of `e^2` is the power. Its energy is the sum of
+`|S|^2 df` over the frequency axis, with every frequency except 0 counted twice. Times are in the retarded frame of the
+optical group delay. A two-colour plasma run whose envelope band reaches zero frequency records nothing until a split is
+set (the run says so).
+
+## The nonlinear drive below the split
+
+The exact source of the unidirectional field equation is `i omega P(omega) / (2 eps0 c n(omega))`. The nonlinear
+responses give an index change referred to the index `n0` at the carrier, so the drive of a frequency far below the
+carrier would be wrong by `n0 / n(omega)` (about 2 for lithium niobate, near 1 in gases). Below the split the engine
+multiplies every nonlinear rate by `n0 / n(omega)`, with `n` the real linear index of the element, and uses `omega`
+(not the carrier) as the drive frequency. Nothing changes above the split, and nothing changes without one.
+
+## Index models
+
+The material `index` takes two kinds for THz resonances. No THz data ships in the catalogue: give your own values.
+
+```json
+"index": {"kind": "lorentzOscillators",
+          "epsInf": 7.0, "oscillators": [{"frequencyHz": 5e12, "strength": 2.5, "linewidthHz": 0.1e12}]}
+```
+
+`lorentzOscillators`: `eps(w) = eps_inf + sum S_j w_j^2 / (w_j^2 - w^2 - i g_j w)`, and the complex index is
+`sqrt(eps)` with a positive imaginary part (absorbing, for the `exp(-i w t)` convention). The absorption coefficient is
+`alpha = 2 w k / c`.
+
+```json
+"index": {"kind": "split", "crossoverHz": 30e12,
+          "below": {"kind": "constant", "value": 4.9},
+          "above": {"kind": "sellmeier", "B": [1.0], "C": [0.01]}}
+```
+
+`split`: the `below` model for frequencies under `crossoverHz`, the `above` model from it on. The crossover also sets
+the THz split. The index is discontinuous there; the run warns when the field has more than one millionth of its energy
+within 10 % of the crossover.
+
+Python: `ultrafast.build.lorentz_oscillators(eps_inf, oscillators)` and `split_index(crossover_hz, below, above)`.
+
+## Two-colour input
+
+`pulse.secondColour` adds a second pulse at a harmonic of the carrier. With `E = Re{A exp(-i w t)}` the field at the
+peak is `E1 cos(w0 t) + E2 cos(h w0 t + phi)`.
+
+| key | default | meaning |
+|---|---|---|
+| `harmonic` | 2 | `h`, an integer of at least 2 |
+| `energyFraction` | required | share of the total energy in the second colour |
+| `relativePhaseRad` | 0 | `phi` |
+| `durationFwhmS` | main duration / sqrt(2) | intensity FWHM (Gaussian) |
+| `delayS` | 0 | time offset against the pulse |
+
+The grid holds `(h - 1) w0` plus twice the second colour's -40 dB half-width around the carrier; `grid.auto` sizes it,
+and a fixed grid that is too coarse is an error. The pulse energy is given as `energyJ` (or average power with the
+repetition rate), not as a peak power. Python: `pulse(..., second_colour={"energyFraction": 0.1})`.
+
+## Limits
+
+* 1-D carrier-resolved model only. The spatial models are envelope models.
+* The THz field is not propagated past the element that makes it, and the field at exactly zero frequency is not
+  radiated.
+* The nonlinear drive below the split uses the real part of the index (the imaginary part acts in the linear
+  propagation only).

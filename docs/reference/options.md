@@ -111,6 +111,7 @@ The input pulse (docs/reference/run-spec.md#pulse).
 | `powerW` | number | W |  | Power of a cw source (shape cw) |
 | `repRateHz` | number | Hz |  | Repetition rate |
 | `chirp` | object (`chirp`) |  |  | Spectral phase about the carrier: gddS2/todS3/fodS4 or gddFs2/todFs3/fodFs4 |
+| `secondColour` | object (`pulseSecondColour`) |  |  | A second pulse at a harmonic of the carrier (two-colour input, docs/reference/thz.md#two-colour-input) |
 | `cepRad` | number | rad | 0 | Carrier-envelope phase |
 | `polarization` | any |  | "x" | "x", "y", "45", "-45", "rcp", "lcp", {angleDeg, ellipticity} or [exRe, exIm, eyRe, eyIm] |
 | `spectrum` | object (`pulseSpectrum`) |  |  | Measured spectrum (shape: spectrum): wavelengthsM + intensity (+ phaseRad), or csv |
@@ -154,6 +155,7 @@ Physics switches (docs/reference/run-spec.md#physics).
 | `fieldMode` | `"auto"` \| `"envelope"` \| `"carrier"` |  | auto | Envelope or carrier-resolved (real field) propagation |
 | `fieldHarmonic` | number |  | 3 | Highest harmonic the carrier-resolved grid holds |
 | `absoluteIndex` | boolean |  | true | Add air dispersion to air paths quoted relative to air |
+| `thzSplitHz` | number | Hz | 0 | THz split frequency of carrier-resolved propagation: light below it is recorded as the THz output and removed from the pulse, and the nonlinear drive there uses the index at that frequency (docs/reference/thz.md). 0: off. A split index sets it from its crossover |
 | `strictMaterialsAllow` | array |  |  | Catalogue quantities that strictMaterials accepts although they are not verified, by catalogue path (e.g. "CS2.n2") as listed in the error and in summary.json unverifiedInputs; matching is case-insensitive and an entry name such as "CS2" accepts all its quantities |
 | `strictValidity` | boolean |  | false | Turn the run's validity findings (summary.json "validity": energy reaching zero frequency, peak power above the critical power in 1-D, Kerr-lens collapse, LIDT exceeded, energy at the time-window edge) into an error after the run, instead of warnings. The environment variable ULTRAFAST_STRICT_VALIDITY=1 does the same |
 | `strictMaterials` | boolean |  | false | Refuse a run that uses approximate or unverified material-catalogue values (the compile error lists them; override each, or give a verified value in your own catalogue file). The environment variable ULTRAFAST_STRICT_MATERIALS=1 does the same |
@@ -284,6 +286,7 @@ Also accepts: `nonlinearMedium` (see *Common key groups*).
 |---|---|---|---|---|
 | `material` | string |  |  | Material name (the file's materials or a built-in) **Required.** |
 | `lengthM` | number | m |  | Length **Required.** |
+| `thzSplitHz` | number | Hz | physics.thzSplitHz | THz split frequency of this element's carrier-resolved propagation (docs/reference/thz.md); overrides physics.thzSplitHz |
 | `groupDelayS` | number or array | s |  | Traced group delay (used instead of the material index unless overridden) |
 | `groupDelayYS` | number or array | s |  | Traced group delay of y |
 | `transmission` | number or array |  |  | Per-wavelength internal transmission (else the material's attenuation) |
@@ -531,6 +534,7 @@ Also accepts: `nonlinearMedium` (see *Common key groups*).
 |---|---|---|---|---|
 | `material` | string |  | Air | Material name (the file's materials or a built-in) |
 | `lengthM` | number | m |  | Length **Required.** |
+| `thzSplitHz` | number | Hz | physics.thzSplitHz | THz split frequency of this element's carrier-resolved propagation (docs/reference/thz.md); overrides physics.thzSplitHz |
 | `groupDelayS` | number or array | s |  | Traced group delay (used instead of the material index unless overridden) |
 | `groupDelayYS` | number or array | s |  | Traced group delay of y |
 | `transmission` | number or array |  |  | Per-wavelength internal transmission (else the material's attenuation) |
@@ -2683,6 +2687,18 @@ Quantum noise added to the input pulse (docs/reference/fibers.md#noise-and-coher
 | `seed` | integer |  | 1 | Random seed (a coherence study varies it) |
 | `polarization` | `"same"` \| `"both"` |  | same | Noise in the pulse's polarisation only, or one photon in each of x and y |
 
+### `pulseSecondColour`
+
+A second colour added to the input pulse: E2 cos(harmonic w0 t + relativePhaseRad) beside E1 cos(w0 t).
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `harmonic` | integer |  | 2 | Harmonic of the carrier |
+| `energyFraction` | number |  |  | Share of the total energy in the second colour (between 0 and 1) **Required.** |
+| `relativePhaseRad` | number | rad | 0 | Phase of the second colour against twice the fundamental |
+| `durationFwhmS` | number | s | the main duration / sqrt(2) | Intensity FWHM of the second colour |
+| `delayS` | number | s | 0 | Time offset of the second colour against the pulse |
+
 ### `pulseSpectrum`
 
 A measured input spectrum.
@@ -3409,6 +3425,15 @@ n from an expression in omega, lambda, lambda_um, lambda_nm, nu and params; with
 | `carrierResolved` | boolean |  | false | An override that reads t or t_lab and changes on the optical-cycle scale: propagate the element with the real field |
 | `params` | object |  |  | Named constants used in the expressions |
 
+### index / `lorentzOscillators`
+
+eps = epsInf + sum S w_j^2 / (w_j^2 - w^2 - i g w), n + i k = sqrt(eps) (k >= 0, absorption alpha = 2 omega k / c). For phonon resonances, for example in the THz band; no catalogue data ship. More: [thz.md#index-models](thz.md#index-models)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `epsInf` | number |  | 1 | High-frequency permittivity |
+| `oscillators` | array |  |  | Resonances [{frequencyHz (w_j / 2 pi), strength (S_j), linewidthHz (g_j / 2 pi)}] **Required.** |
+
 ### index / `refractiveindex`
 
 A refractiveindex.info page (bundled, imported, a file, or ULTRAFAST_RII_PATH). More: [materials.md#refractiveindexinfo-pages](materials.md#refractiveindexinfo-pages)
@@ -3432,6 +3457,16 @@ Sellmeier: n^2 = A + sum B lambda^2 / (lambda^2 - C) (lambda in um, C in um^2). 
 | `B` | number or array |  |  | B coefficients |
 | `C` | number or array | um^2 |  | C coefficients |
 | `A` | number |  | 1 | Constant term |
+
+### index / `split`
+
+Two index models joined at crossoverHz: "below" under it, "above" from it on. The crossover is also the THz split frequency of carrier-resolved propagation. The index is discontinuous there. More: [thz.md#index-models](thz.md#index-models)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `crossoverHz` | number | Hz |  | Crossover frequency **Required.** |
+| `below` | any |  |  | Index model below the crossover (an object, or a constant index) **Required.** |
+| `above` | any |  |  | Index model above the crossover **Required.** |
 
 ### ionizationRate / `adk`
 
