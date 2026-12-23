@@ -3461,7 +3461,7 @@ n from an expression in omega, lambda, lambda_um, lambda_nm, nu and params; with
 
 ### index / `lorentzOscillators`
 
-eps = epsInf + sum S w_j^2 / (w_j^2 - w^2 - i g w), n + i k = sqrt(eps) (k >= 0, absorption alpha = 2 omega k / c). For phonon resonances, for example in the THz band; no catalogue data ship. More: [thz.md#index-models](thz.md#index-models)
+eps = epsInf + sum S w_j^2 / (w_j^2 - w^2 - i g w), n + i k = sqrt(eps) (k >= 0, absorption alpha = 2 omega k / c). For phonon resonances, for example in the THz band (thzCatalogue has built-in data for GaP). More: [thz.md#index-models](thz.md#index-models)
 
 | key | type | unit | default | meaning |
 |---|---|---|---|---|
@@ -3501,6 +3501,14 @@ Two index models joined at crossoverHz: "below" under it, "above" from it on. Th
 | `crossoverHz` | number | Hz |  | Crossover frequency **Required.** |
 | `below` | any |  |  | Index model below the crossover (an object, or a constant index) **Required.** |
 | `above` | any |  |  | Index model above the crossover **Required.** |
+
+### index / `thzCatalogue`
+
+Far-infrared (THz) index from the material catalogue: a measured Lorentz-oscillator fit (GaP). Use it below the crossover of a split index. More: [thz.md#built-in-thz-data](thz.md#built-in-thz-data)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `material` | string |  |  | Catalogue material with THz data: "GaP" **Required.** |
 
 ### ionizationRate / `adk`
 

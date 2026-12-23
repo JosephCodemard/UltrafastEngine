@@ -88,7 +88,7 @@ namespace UltrafastEngine.Materials
             sb.AppendLine("**" + n + " quantities in " + entries.Count + " entries: " + v + " verified, " + a + " approximate, " + u + " unverified.**");
             sb.AppendLine();
 
-            foreach (var (kind, title) in new[] { ("solid", "Solids and liquids"), ("gas", "Gases"), ("raman", "Raman models"), ("gain", "Gain media"), ("crystal", "chi(2) crystals"), ("default", "Generic defaults (used when a run does not give the value)") })
+            foreach (var (kind, title) in new[] { ("solid", "Solids and liquids"), ("gas", "Gases"), ("raman", "Raman models"), ("gain", "Gain media"), ("crystal", "chi(2) crystals"), ("thz", "Far-infrared (THz) indices"), ("default", "Generic defaults (used when a run does not give the value)") })
             {
                 sb.AppendLine("## " + title);
                 sb.AppendLine();

@@ -13,7 +13,7 @@ How the files work, how to override a value and how runs report the values they 
 
 A run that uses an `approximate` or `unverified` value says so in its notes and lists it under `unverifiedInputs` in `summary.json`.
 
-**256 quantities in 58 entries: 65 verified, 73 approximate, 116 unverified.**
+**257 quantities in 59 entries: 65 verified, 74 approximate, 116 unverified.**
 
 ## Solids and liquids
 
@@ -719,6 +719,16 @@ silver gallium selenide, negative uniaxial (mid-infrared).
 | `n2` | valueM2PerW = 3.5E-18 (wavelengthM 8E-07) | unverified | about 100 % | approximate value of the original code (no source recorded) |
 | `validity` | validRangeUm = [0.81, 18] | approximate | range of the index data; outside it the formula is extrapolated | Kato & Shirahata, Jpn. J. Appl. Phys. 35, 4645 (1996) (refractiveindex.info: Kato) |
 
+## Far-infrared (THz) indices
+
+### GaP-THz
+
+Gallium phosphide, far-infrared (THz) index: the optical phonon.
+
+| quantity | values | status | uncertainty | source |
+|---|---|---|---|---|
+| `index` | model = lorentzOscillators; epsInf = 9.02; oscillators = [{"frequencyPerCm":364.81,"strength":1.95,"linewidthPerCm":1.61}]; validRangeHz = [7254000000000, 145080000000000] (temperatureK 300) | approximate | static limit 1.6 % below the far-infrared value (stated in the source); 0.8 % in n | N. S. Samarasingha and S. Zollner, 'Temperature dependence of the optical phonon reflection band in GaP', arXiv:2105.06662, eq. (S1) and Table I row (1): Lorentz fit to the ellipsometric angles of an undoped (111) wafer (n-type, about 5e16 cm^-3) at 300 K, measured from 0.03 to 0.60 eV Check: values read from the source; eps(0) = epsInf + A = 10.97 as stated; the longitudinal phonon from the Lyddane-Sachs-Teller relation (402.32 cm^-1) agrees with the source's independent loss-function fit (402.3(2) cm^-1). |
+
 ## Generic defaults (used when a run does not give the value)
 
 ### defaults:gainMedium
@@ -923,6 +933,7 @@ The to-do list for anyone with the papers: every quantity whose status is not `v
 | Ag | `n2` | unverified | not set: a metal mirror is opaque, the Kerr effect of the skin layer is not modelled |
 | Au | `n2` | unverified | not set: a metal mirror is opaque, the Kerr effect of the skin layer is not modelled |
 | Al | `n2` | unverified | not set: a metal mirror is opaque, the Kerr effect of the skin layer is not modelled |
+| GaP-THz | `index` | approximate | N. S. Samarasingha and S. Zollner, 'Temperature dependence of the optical phonon reflection band in GaP', arXiv:2105.06662, eq. (S1) and Table I row (1): Lorentz fit to the ellipsometric angles of an undoped (111) wafer (n-type, about 5e16 cm^-3) at 300 K, measured from 0.03 to 0.60 eV |
 | blowWood | `response` | approximate | K. J. Blow and D. Wood, IEEE J. Quantum Electron. 25, 2665 (1989); the constants 12.2 fs and 32 fs are the ones in common use for fused silica |
 | blowWood | `ramanFraction` | approximate | Blow-Wood / Agrawal, Nonlinear Fiber Optics: fR = 0.18 for fused silica; Lin and Agrawal (2006) give 0.245 with the boson peak |
 | blowWood | `anisotropicFraction` | approximate | anisotropic share of the Raman response (Lin and Agrawal fb + fc = 0.25), from the measured depolarisation of the Raman spectrum |

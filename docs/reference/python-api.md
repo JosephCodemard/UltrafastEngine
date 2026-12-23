@@ -491,6 +491,10 @@ An ``n2Spectrum`` from an expression of ``lambda`` (m) and ``omega`` (rad/s), us
 
 A complex index from Lorentz oscillators (docs/reference/thz.md#index-models): ``oscillators`` is a list of ``{"frequencyHz": w_j / 2 pi, "strength": S_j, "linewidthHz": g_j / 2 pi}``; ``eps = eps_inf + sum S w_j^2 / (w_j^2 - w^2 - i g w)``.
 
+### `thz_index(material: str) -> dict`
+
+The catalogue's far-infrared (THz) index of ``material`` ("GaP"; docs/reference/thz.md#built-in-thz-data). Use it as ``below`` of :func:`split_index`; the optical model ``above`` is yours to give.
+
 ### `split_index(crossover_hz: float, below: Any, above: Any) -> dict`
 
 Two index models joined at ``crossover_hz`` (docs/reference/thz.md#index-models): ``below`` under it, ``above`` from it on (model objects, or numbers for a constant index). The crossover is also the THz split of carrier-resolved propagation.

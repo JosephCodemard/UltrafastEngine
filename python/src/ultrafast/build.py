@@ -879,6 +879,12 @@ def lorentz_oscillators(eps_inf: float, oscillators: Sequence[Mapping[str, float
     return {"kind": "lorentzOscillators", "epsInf": float(eps_inf), "oscillators": [dict(o) for o in oscillators]}
 
 
+def thz_index(material: str) -> dict:
+    """The catalogue's far-infrared (THz) index of ``material`` ("GaP"; docs/reference/thz.md#built-in-thz-data). Use it as ``below`` of
+    :func:`split_index`; the optical model ``above`` is yours to give."""
+    return {"kind": "thzCatalogue", "material": material}
+
+
 def split_index(crossover_hz: float, below: Any, above: Any) -> dict:
     """Two index models joined at ``crossover_hz`` (docs/reference/thz.md#index-models): ``below`` under it, ``above`` from it on (model
     objects, or numbers for a constant index). The crossover is also the THz split of carrier-resolved propagation."""

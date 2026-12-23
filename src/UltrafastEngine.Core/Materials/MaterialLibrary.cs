@@ -244,6 +244,13 @@ namespace UltrafastEngine.Materials
             }
         }
 
+        /// <summary>The catalogue THz index inside <paramref name="index"/> (itself, or the part below a split), or null.</summary>
+        internal static LorentzOscillatorIndex ThzData(IRefractiveIndex index)
+        {
+            var i = index is SplitIndex s ? s.Below : index;
+            return i is LorentzOscillatorIndex l && l.Source != null ? l : null;
+        }
+
         /// <summary>Apply the properties present in <paramref name="o"/> onto <paramref name="m"/> (used both for
         /// definitions and for material-targeted overrides).</summary>
         public static void Apply(Material m, JsonObject o, ModelRegistry reg, ModelSource source, string origin)
@@ -265,6 +272,7 @@ namespace UltrafastEngine.Materials
                 m.Index = idx;
                 m.Provenance["index"] = (idx.Description, source, origin);
                 m.Used.Remove("index");
+                if (ThzData(idx) is LorentzOscillatorIndex thz) m.Used["index"] = thz.Source;   // a catalogue THz index is reported like any catalogue value
             }
             if (o.Has("kerrAnisotropy")) { m.Used.Remove("kerrAnisotropy"); m.KerrAnisotropy = o.GetDouble("kerrAnisotropy", 0); m.Provenance["kerrAnisotropy"] = (m.KerrAnisotropy.ToString("G4", System.Globalization.CultureInfo.InvariantCulture), source, origin); }
             void Higher(string key, string unit, Action<double> set)

@@ -3149,9 +3149,9 @@ class WaveplateElement(TypedDict, total=False):
     material: str
     """Birefringent crystal: Quartz, MgF2, Sapphire, Calcite, YVO4, aBBO (enables the thick-plate model)"""
     indexOrdinary: Union[float, str, Dict[str, Any], List[Any]]
-    """Ordinary index (user crystal) A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, cauchy, ciddor, constant, expression, gas, hitran, library, lorentzOscillators, refractiveindex, sellmeier, split, table)."""
+    """Ordinary index (user crystal) A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, cauchy, ciddor, constant, expression, gas, hitran, library, lorentzOscillators, refractiveindex, sellmeier, split, table, thzCatalogue)."""
     indexExtraordinary: Union[float, str, Dict[str, Any], List[Any]]
-    """Extraordinary index (user crystal) A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, cauchy, ciddor, constant, expression, gas, hitran, library, lorentzOscillators, refractiveindex, sellmeier, split, table)."""
+    """Extraordinary index (user crystal) A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, cauchy, ciddor, constant, expression, gas, hitran, library, lorentzOscillators, refractiveindex, sellmeier, split, table, thzCatalogue)."""
     construction: Literal["single", "compound"]
     """One plate, or a compound zero-order pair with crossed axes Default: single."""
     thicknessM: float

@@ -16191,7 +16191,7 @@
               "properties": {
                 "kind": {
                   "type": "string",
-                  "enum": ["callback", "cauchy", "ciddor", "constant", "expression", "gas", "hitran", "library", "lorentzOscillators", "refractiveindex", "sellmeier", "split", "table"]
+                  "enum": ["callback", "cauchy", "ciddor", "constant", "expression", "gas", "hitran", "library", "lorentzOscillators", "refractiveindex", "sellmeier", "split", "table", "thzCatalogue"]
                 }
               }
             },
@@ -16199,7 +16199,7 @@
               "type": "array"
             }
           ],
-          "description": "Ordinary index (user crystal) A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, cauchy, ciddor, constant, expression, gas, hitran, library, lorentzOscillators, refractiveindex, sellmeier, split, table)."
+          "description": "Ordinary index (user crystal) A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, cauchy, ciddor, constant, expression, gas, hitran, library, lorentzOscillators, refractiveindex, sellmeier, split, table, thzCatalogue)."
         },
         "indexExtraordinary": {
           "anyOf": [
@@ -16214,7 +16214,7 @@
               "properties": {
                 "kind": {
                   "type": "string",
-                  "enum": ["callback", "cauchy", "ciddor", "constant", "expression", "gas", "hitran", "library", "lorentzOscillators", "refractiveindex", "sellmeier", "split", "table"]
+                  "enum": ["callback", "cauchy", "ciddor", "constant", "expression", "gas", "hitran", "library", "lorentzOscillators", "refractiveindex", "sellmeier", "split", "table", "thzCatalogue"]
                 }
               }
             },
@@ -16222,7 +16222,7 @@
               "type": "array"
             }
           ],
-          "description": "Extraordinary index (user crystal) A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, cauchy, ciddor, constant, expression, gas, hitran, library, lorentzOscillators, refractiveindex, sellmeier, split, table)."
+          "description": "Extraordinary index (user crystal) A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, cauchy, ciddor, constant, expression, gas, hitran, library, lorentzOscillators, refractiveindex, sellmeier, split, table, thzCatalogue)."
         },
         "construction": {
           "type": "string",

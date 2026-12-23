@@ -241,6 +241,11 @@ namespace UltrafastEngine.Models
                 try { return new LorentzOscillatorIndex(s.GetDouble("epsInf", 1.0), list); }
                 catch (ArgumentException ex) { throw new ModelException(s.Origin + ": " + ex.Message); }
             });
+            r.Register<IRefractiveIndex>("index", "thzCatalogue", (s, _) =>
+            {
+                try { return LorentzOscillatorIndex.FromThzCatalogue(s.Json.GetRequiredString("material", s.Origin)); }
+                catch (ArgumentException ex) { throw new ModelException(s.Origin + ": " + ex.Message); }
+            });
             r.Register<IRefractiveIndex>("index", "split", (s, reg) =>
             {
                 IRefractiveIndex Part(string key)

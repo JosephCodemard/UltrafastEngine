@@ -40,7 +40,8 @@ multiplies every nonlinear rate by `n0 / n(omega)`, with `n` the real linear ind
 
 ## Index models
 
-The material `index` takes two kinds for THz resonances. No THz data ships in the catalogue: give your own values.
+The material `index` takes two kinds for THz resonances, with your own values; `thzCatalogue` gives the
+[built-in data](#built-in-thz-data).
 
 ```json
 "index": {"kind": "lorentzOscillators",
@@ -62,6 +63,34 @@ the THz split. The index is discontinuous there; the run warns when the field ha
 within 10 % of the crossover.
 
 Python: `ultrafast.build.lorentz_oscillators(eps_inf, oscillators)` and `split_index(crossover_hz, below, above)`.
+
+## Built-in THz data
+
+The catalogue holds a far-infrared index for gallium phosphide:
+
+```json
+"index": {"kind": "split", "crossoverHz": 30e12,
+          "below": {"kind": "thzCatalogue", "material": "GaP"},
+          "above": {"kind": "constant", "value": 3.1}}
+```
+
+Give the optical model `above` yourself (the constant here is only an example): no optical index of GaP ships.
+Python: `split_index(30e12, thz_index("GaP"), above)`.
+
+| quantity | value |
+|---|---|
+| model | one Lorentz oscillator: `eps = eps_inf + A w_TO^2 / (w_TO^2 - w^2 - i g w)` |
+| `eps_inf`, `A` | 9.02, 1.950 |
+| TO phonon, linewidth | 364.81 cm^-1 (10.94 THz), 1.61 cm^-1 |
+| static value | 10.97 (n = 3.312), 1.6 % below the far-infrared measurement |
+| data range | 7.25 to 145 THz, at 300 K |
+| source | Samarasingha and Zollner, [arXiv:2105.06662](https://arxiv.org/abs/2105.06662) |
+
+The status is `approximate`, so a run that uses it says so. Below 7.25 THz the Lorentz form is extrapolated (the run
+notes it), and the free carriers of the sample and the two-phonon bands are not in the model.
+
+ZnTe and LiNbO3 are left for version 1.1.0. For ZnTe no complete set of parameters was read. The one complete set read
+for the LiNbO3 extraordinary axis gives n = 5.55 at 1 THz, against 5.1 stated by the same paper.
 
 ## THz material dispersion
 

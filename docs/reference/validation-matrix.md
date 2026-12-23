@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1894 tests** in 214 classes. **1525** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **46** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1899 tests** in 215 classes. **1528** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **46** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -203,6 +203,7 @@ Every C# test of the engine: **1894 tests** in 214 classes. **1525** of them che
 | [Photo-ionisation and plasma](#staterateoverridetests) | `StateRateOverrideTests` | 11 | 11 |
 | [Study grid union and point cache](#studycachetests) | `StudyCacheTests` | 3 | 0 |
 | [Studies: optimize pin (bit for bit)](#studyoptimizepintests) | `StudyOptimizePinTests` | 1 | 1 |
+| [Material catalogue: values pinned, provenance, user catalogues](#thzcataloguetests) | `ThzCatalogueTests` | 5 | 3 |
 | [Nonlinear propagation](#thzdispersiontests) | `ThzDispersionTests` | 2 | 2 |
 | [Nonlinear propagation](#thzinfrastructuretests) | `ThzInfrastructureTests` | 5 | 5 |
 | [Coherent tile source: N sub-beams with piston, tilt and delay; combined far field, grating lobes, phase and delay errors](#tilesourcetests) | `TileSourceTests` | 11 | 11 |
@@ -3338,6 +3339,18 @@ Studies: optimize pin (bit for bit).
 | test | reference | tolerance |
 |---|---|---|
 | `Pin_OptimizeStudy_NelderMeadRowsAndOptimum` | rows and optimum recorded before Nelder-Mead moved into the core optimiser library | bit for bit |
+
+## ThzCatalogueTests
+
+Material catalogue: values pinned, provenance, user catalogues.
+
+| test | reference | tolerance |
+|---|---|---|
+| `GaP_IsTheLorentzFitOfTheSource` | Samarasingha and Zollner, arXiv:2105.06662, Table I row (1): eps_inf = 9.02, A = 1.950, w_TO = 364.81 cm^-1, gamma_TO = 1.61 cm^-1 | bit for bit against the explicit oscillator; 1e-15 for the converted numbers |
+| `GaP_StaticLimitAndLyddaneSachsTeller` | Lyddane-Sachs-Teller: w_LO = w_TO sqrt(eps(0) / eps_inf), against the independent loss-function fit w_LO = 402.3(2) cm^-1 of the same source (Table I row (3)) | eps(0) 1e-12; w_LO within the stated 0.2 cm^-1 |
+| `GaP_StaticValueBelowTheFarInfraredValue` | arXiv:2105.06662: eps_s = 10.97 is 1.6 % below the far-infrared value 11.147 | 5e-4 (the rounding of 1.6 %) |
+| `SplitIndexWithTheCatalogue_IsReportedAsApproximate_AndNotesTheExtrapolation` | -- | -- |
+| `UnknownThzMaterial_NamesTheOnesThereAre` | -- | -- |
 
 ## ThzDispersionTests
 

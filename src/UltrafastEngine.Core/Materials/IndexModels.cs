@@ -226,6 +226,28 @@ namespace UltrafastEngine.Materials
 
         private readonly double _epsInf;
         private readonly Oscillator[] _osc;
+        /// <summary>The catalogue quantity the numbers come from ("thzCatalogue"), or null.</summary>
+        public CatalogueQuantity Source { get; private set; }
+        /// <summary>The lowest frequency (Hz) of the data behind <see cref="Source"/>; below it the Lorentz form is an extrapolation. 0 without a source.</summary>
+        public double ValidFromHz { get; private set; }
+
+        /// <summary>A far-infrared entry of the catalogue (kind "thz", e.g. "GaP"): wavenumbers (cm^-1) converted with f = c * wavenumber.</summary>
+        public static LorentzOscillatorIndex FromThzCatalogue(string material)
+        {
+            var entry = Catalogue.Entries("thz").FirstOrDefault(x => string.Equals(x.Id, material, StringComparison.OrdinalIgnoreCase) || string.Equals(x.Id, material + "-THz", StringComparison.OrdinalIgnoreCase));
+            if (entry == null)
+                throw new ArgumentException("thzCatalogue: no far-infrared data for \"" + material + "\". The catalogue has: " + string.Join(", ", Catalogue.Entries("thz").Select(x => x.Id.EndsWith("-THz", StringComparison.Ordinal) ? x.Id.Substring(0, x.Id.Length - 4) : x.Id)) + "; give other materials a \"lorentzOscillators\" index.");
+            var q = entry.Q("index");
+            const double cCmPerS = 100 * Wl.C;
+            var list = new List<Oscillator>();
+            foreach (var x in q.Json["oscillators"].AsArray())
+            {
+                var o = x.AsObject();
+                list.Add(new Oscillator(o.GetDouble("frequencyPerCm", double.NaN) * cCmPerS, o.GetDouble("strength", double.NaN), o.GetDouble("linewidthPerCm", 0) * cCmPerS));
+            }
+            return new LorentzOscillatorIndex(q.Number("epsInf"), list) { Source = q, ValidFromHz = q.Array("validRangeHz")[0] };
+        }
+
         public LorentzOscillatorIndex(double epsInf, IReadOnlyList<Oscillator> oscillators)
         {
             if (!(epsInf > 0)) throw new ArgumentException("lorentzOscillators: epsInf must be > 0");
@@ -256,6 +278,8 @@ namespace UltrafastEngine.Materials
     public sealed class SplitIndex : IRefractiveIndex, IAttenuation
     {
         private readonly IRefractiveIndex _below, _above;
+        /// <summary>The model under the crossover.</summary>
+        public IRefractiveIndex Below => _below;
         public double CrossoverHz { get; }
         public double CrossoverRad => 2 * Math.PI * CrossoverHz;
         public SplitIndex(double crossoverHz, IRefractiveIndex below, IRefractiveIndex above)

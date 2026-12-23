@@ -1180,6 +1180,22 @@ namespace UltrafastEngine.Engine
             return scale;
         }
 
+        /// <summary>A note when the record holds light below the lowest frequency of a catalogue THz index (the Lorentz form is extrapolated there).</summary>
+        private static void NoteThzExtrapolation(ElementRecord rec, Material m, FrequencyGrid field, Complex[] state, bool vector, int jEnd)
+        {
+            if (!(MaterialLibrary.ThzData(m.Index) is LorentzOscillatorIndex thz)) return;
+            int nf = field.N; double under = 0, all = 0;
+            for (int c = 0; c < (vector ? 2 : 1); c++)
+                for (int j = nf / 2 + 1; j < jEnd; j++)
+                {
+                    var v = state[c * nf + j]; double e2 = v.Real * v.Real + v.Imaginary * v.Imaginary;
+                    all += e2;
+                    if (field.OmegaAbsolute[j] < 2 * Math.PI * thz.ValidFromHz) under += e2;
+                }
+            if (under > 1e-6 * all)
+                rec.Notes.Add(string.Format(CultureInfo.InvariantCulture, "{0} THz data were fitted from {1:G3} THz up; below, where the field has {2:G3} of its low-frequency energy, the Lorentz form is extrapolated", thz.Source.EntryId.Replace("-THz", ""), thz.ValidFromHz * 1e-12, under / all));
+        }
+
         /// <summary>Stores the low-frequency part (bins [N/2, jEnd)) of the exit field on the element record: spectrum, time field, energy and peak field.</summary>
         private static void RecordLowFrequency(ElementRecord rec, NonlinearSegment seg, FrequencyGrid field, Complex[] state, bool vector, int jEnd, double energyJ)
         {
@@ -1368,6 +1384,7 @@ namespace UltrafastEngine.Engine
             }
             // with a split the THz output is recorded even when it is too weak to matter in the energy budget
             if (split > 0 || below > 1e-12 * fieldE) RecordLowFrequency(rec, seg, map.Field, eLow, vector, jLo, below);
+            if (split > 0) NoteThzExtrapolation(rec, seg.Material, map.Field, eLow, vector, jLo);
             if (split <= 0 && below <= 1e-12 * fieldE && seg.Medium.ExtraResponses.Any(r => r is PlasmaResponse) && map.Field.OmegaAbsolute[jLo] < 0.1 * w0 && cr.Run.Pulse.SecondColour != null)
                 rec.Notes.Add("two-colour plasma: the envelope band reaches down to " + (map.Field.OmegaAbsolute[jLo] / (2 * Math.PI) * 1e-12).ToString("G3", CultureInfo.InvariantCulture) + " THz, so no low-frequency (THz) output is recorded; set physics.thzSplitHz (or thzSplitHz on the element) to record it");
             if (rec.Values.ContainsKey("lowFrequencyEnergyJ") && seg.Medium.ExtraResponses.Any(r => r is PlasmaResponse pr && !pr.FrequencyResolved))

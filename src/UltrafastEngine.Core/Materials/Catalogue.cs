@@ -1,11 +1,11 @@
 // Catalogue.cs -- the material catalogue: every material number of the engine, with its provenance.
 //
-// What it does: loads the catalogue files (JSON with comments) that are embedded in the assembly under Data/materials/{solids,gases,raman,gain,crystals}/
+// What it does: loads the catalogue files (JSON with comments) that are embedded in the assembly under Data/materials/{solids,gases,raman,gain,crystals,defaults,thz}/
 // and, on top of them, the user's own files (folder $ULTRAFAST_MATERIALS, default ~/.ultrafast/materials; a file replaces the quantities
 // it names, with a notice). MaterialLibrary, GasData and the Raman models read their numbers from here; nothing is hard-coded in C#.
 //
 // Classes:
-//   CatalogueEntry     one material, gas, Raman model, gain medium or chi(2) crystal: Id, Kind ("solid" | "gas" | "raman" | "gain" | "crystal"), Aliases, ListOrder, Notes, Quantities.
+//   CatalogueEntry     one material, gas, Raman model, gain medium or chi(2) crystal: Id, Kind ("solid" | "gas" | "raman" | "gain" | "crystal" | "default" | "thz"), Aliases, ListOrder, Notes, Quantities.
 //   CatalogueQuantity  one quantity of an entry ("index", "n2", "rotation", ...): its numbers (Json), Source, Status, uncertainty, Origin.
 //   CatalogueStatus    Verified (the number was read from the source), Approximate (typical / fitted), Unverified (not checked).
 //   Catalogue          static: Find(nameOrAlias), Get, Entries(kind), Notices (user overrides), Problems() (lint), Reload(userFolder) for tests.
@@ -92,7 +92,7 @@ namespace UltrafastEngine.Materials
     public static class Catalogue
     {
         private const string Prefix = "UltrafastEngine.Data.materials.";
-        private static readonly string[] Kinds = { "solid", "gas", "raman", "gain", "crystal", "default" };
+        private static readonly string[] Kinds = { "solid", "gas", "raman", "gain", "crystal", "default", "thz" };
 
         private sealed class State
         {
@@ -196,7 +196,7 @@ namespace UltrafastEngine.Materials
             string id = o.GetString("id") ?? throw new ModelException("catalogue file " + file + ": missing \"id\".");
             st.ById.TryGetValue(id, out var existing);
             string kind = o.GetString("kind") ?? existing?.Kind;
-            if (kind == null || !Kinds.Contains(kind)) throw new ModelException("catalogue file " + file + ": \"kind\" must be solid, gas, raman, gain, crystal or default.");
+            if (kind == null || !Kinds.Contains(kind)) throw new ModelException("catalogue file " + file + ": \"kind\" must be solid, gas, raman, gain, crystal, default or thz.");
             if (existing != null && existing.Kind != kind) throw new ModelException("catalogue file " + file + ": '" + id + "' is a " + existing.Kind + " in the built-in catalogue.");
             var e = existing ?? new CatalogueEntry { Id = id, Kind = kind, File = file };
             if (existing == null) { st.ById[id] = e; e.Raw = o; }

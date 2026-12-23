@@ -93,7 +93,7 @@ The optimisation library of 1.0.0 grows to include:
 
 **Crystals and data**
 
-* Built-in THz material data (ZnTe, GaP, LiNbO₃); today the THz index is given by the user.
+* Built-in THz material data for ZnTe and LiNbO₃ (version 1.1.0; GaP ships); for other materials the THz index is given by the user.
 * Custom crystals from index data and quasi-phase-matching domain engineering, emitting ordinary system-file objects that the core checks.
 * Measured constants: crystal band gaps from published optical-gap measurements (BBO, LBO, KDP, KTP, LiNbO₃); the CS₂ and BaF₂ nonlinear
   values and the rotational Raman constants of N₂, O₂, CO₂ and H₂ checked against their sources; the LBO and LiNbO₃ extraordinary-ray forms.

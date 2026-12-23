@@ -2,6 +2,10 @@
 
 ## 1.0.0 (2026-12-04)
 
+**Built-in THz data**
+- Added: a far-infrared (THz) index of GaP in the material catalogue, `{"kind": "thzCatalogue", "material": "GaP"}` and Python `thz_index("GaP")` ([THz](docs/reference/thz.md#built-in-thz-data)). ZnTe and LiNbO3 follow in 1.1.0.
+- Tests: `ThzCatalogueTests`.
+
 **Backward waves**
 - Added: the `bidirectional` element: forward and backward waves in one medium, with reflecting end faces, a uniform Bragg grating and a counter-propagating pulse, `output` transmitted or reflected; Python `bidirectional()` ([Backward waves](docs/reference/bidirectional.md)). One dimension, one polarisation, instantaneous Kerr, no group-velocity dispersion; CPU only.
 - Tests: `BidirectionalTests`.

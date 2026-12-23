@@ -1,0 +1,20 @@
+// Far-infrared (THz) index of gallium phosphide: one Lorentz oscillator for the TO phonon, in the units of the source (cm^-1).
+{
+  "id": "GaP-THz",
+  "kind": "thz",
+  "listOrder": 900,
+  "description": "Gallium phosphide, far-infrared (THz) index: the optical phonon",
+  "quantities": {
+    "index": {
+      "model": "lorentzOscillators",
+      "epsInf": 9.02,
+      "oscillators": [ { "frequencyPerCm": 364.81, "strength": 1.950, "linewidthPerCm": 1.61 } ],
+      "validRangeHz": [7.254e12, 1.4508e14],
+      "conditions": { "temperatureK": 300 },
+      "source": "N. S. Samarasingha and S. Zollner, 'Temperature dependence of the optical phonon reflection band in GaP', arXiv:2105.06662, eq. (S1) and Table I row (1): Lorentz fit to the ellipsometric angles of an undoped (111) wafer (n-type, about 5e16 cm^-3) at 300 K, measured from 0.03 to 0.60 eV",
+      "status": "approximate",
+      "uncertainty": "static limit 1.6 % below the far-infrared value (stated in the source); 0.8 % in n",
+      "verification": "values read from the source; eps(0) = epsInf + A = 10.97 as stated; the longitudinal phonon from the Lyddane-Sachs-Teller relation (402.32 cm^-1) agrees with the source's independent loss-function fit (402.3(2) cm^-1)"
+    }
+  }
+}

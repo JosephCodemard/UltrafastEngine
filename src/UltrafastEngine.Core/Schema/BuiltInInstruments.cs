@@ -382,9 +382,11 @@ namespace UltrafastEngine.Schema
                 .Str("exprIm", "Imaginary part k, the extinction coefficient (positive = absorption); without it k is unchanged")
                 .Bool("carrierResolved", "An override that reads t or t_lab and changes on the optical-cycle scale: propagate the element with the real field", "false")
                 .Free("params", ParamType.Object, "Named constants used in the expressions"));
-            add(new ComponentSpec("model:index", "lorentzOscillators", "eps = epsInf + sum S w_j^2 / (w_j^2 - w^2 - i g w), n + i k = sqrt(eps) (k >= 0, absorption alpha = 2 omega k / c). For phonon resonances, for example in the THz band; no catalogue data ship.").DocAt("reference/thz.md#index-models")
+            add(new ComponentSpec("model:index", "lorentzOscillators", "eps = epsInf + sum S w_j^2 / (w_j^2 - w^2 - i g w), n + i k = sqrt(eps) (k >= 0, absorption alpha = 2 omega k / c). For phonon resonances, for example in the THz band (thzCatalogue has built-in data for GaP).").DocAt("reference/thz.md#index-models")
                 .Num("epsInf", "", "High-frequency permittivity", "1")
                 .P("oscillators", ParamType.Array, "", "Resonances [{frequencyHz (w_j / 2 pi), strength (S_j), linewidthHz (g_j / 2 pi)}]", required: true));
+            add(new ComponentSpec("model:index", "thzCatalogue", "Far-infrared (THz) index from the material catalogue: a measured Lorentz-oscillator fit (GaP). Use it below the crossover of a split index.").DocAt("reference/thz.md#built-in-thz-data")
+                .Str("material", "Catalogue material with THz data: \"GaP\"", required: true));
             add(new ComponentSpec("model:index", "split", "Two index models joined at crossoverHz: \"below\" under it, \"above\" from it on. The crossover is also the THz split frequency of carrier-resolved propagation. The index is discontinuous there.").DocAt("reference/thz.md#index-models")
                 .Num("crossoverHz", "Hz", "Crossover frequency", required: true)
                 .P("below", ParamType.Any, "", "Index model below the crossover (an object, or a constant index)", required: true)
