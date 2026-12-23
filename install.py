@@ -57,7 +57,7 @@ PRESETS = {
 }
 
 
-PLUGIN_ALIASES = {"transform": "fitting", "transforms": "fitting", "fit": "fitting", "digital-twin": "twin", "mcp": "twin", "adaptive-optics": "ao", "slm": "ao",
+PLUGIN_ALIASES = {"metal": "gpu", "transform": "fitting", "transforms": "fitting", "fit": "fitting", "digital-twin": "twin", "mcp": "twin", "adaptive-optics": "ao", "slm": "ao",
                   "dm": "ao", "cuda": "gpu", "opencl": "gpu", "opticstudio": "zemax", "hapi": "hitran", "gas": "hitran", "water": "hitran",
                   "coating": "coatings", "thin-film": "coatings", "multilayer": "coatings"}
 PLUGIN_IDS = ("fitting", "coatings", "hitran", "ao", "twin", "gpu", "zemax")

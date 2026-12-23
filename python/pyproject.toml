@@ -46,6 +46,10 @@ hitran   = ["ultrafast-engine-hitran==1.0.0"]
 ao       = ["ultrafast-engine-ao==1.0.0"]
 twin     = ["ultrafast-engine-twin==1.0.0"]
 gpu      = ["ultrafast-engine-gpu==1.0.0"]
+# The gpu plugin again, under the name of a back-end: each installs all of cuda, opencl and metal (decision PC6).
+cuda     = ["ultrafast-engine-gpu==1.0.0"]
+opencl   = ["ultrafast-engine-gpu==1.0.0"]
+metal    = ["ultrafast-engine-gpu==1.0.0"]
 zemax    = ["ultrafast-engine-zemax==1.0.0"]
 plugins  = ["ultrafast-engine-fitting==1.0.0", "ultrafast-engine-coatings==1.0.0", "ultrafast-engine-hitran==1.0.0", "ultrafast-engine-ao==1.0.0", "ultrafast-engine-twin==1.0.0", "ultrafast-engine-gpu==1.0.0", "ultrafast-engine-zemax==1.0.0"]
 

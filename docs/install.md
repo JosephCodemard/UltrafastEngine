@@ -60,7 +60,7 @@ ultrafast-mcp --help                                   # the MCP server for agen
 | `hitran` | hitran | the air index model `"kind": "hitran"`; Python `ultrafast_hitran` | `pip install hitran-api` to download line lists (never shipped) |
 | `ao` | ao | `deformableMirror`, `slm`, `spectralShaper`, `aopdf`; Python `ultrafast_ao` | |
 | `twin` | twin (and fitting) | `ultrafast twin`; Python `ultrafast_twin` | |
-| `gpu` | gpu | the `cuda` and `opencl` compute back-ends | a GPU driver ([graphics cards](#graphics-cards-the-gpu-plugin)) |
+| `gpu`, `cuda`, `opencl` or `metal` | gpu | the `cuda`, `opencl` and `metal` compute back-ends (each of the four names installs all three) | a GPU driver ([graphics cards](#graphics-cards-the-gpu-plugin)) |
 | `zemax` | zemax | `zemax-build`, `zemax-replay`, `zemax-demo` (no OpticStudio extension) | OpticStudio for real exports; the ZOS-API is never shipped |
 
 Change the set with another `pip install "ultrafast-engine[...]"` (it adds) or `pip uninstall ultrafast-engine-hitran` (it removes one).

@@ -44,7 +44,7 @@ The items below are part of 1.0.0 and are not in the engine yet.
   where that is faster; single precision for the terms that have double-precision kernels only, also on Apple Metal; Apple Accelerate
   beyond the FFT.
 
-## Version 1.1.0: optimisation, core physics and CUDA update
+## Version 1.1.0: optimisation, core physics, CUDA and oneMKL update
 
 **Optimisation**
 
@@ -59,8 +59,13 @@ The optimisation library of 1.0.0 grows to include:
 
 **Recommendation:** build the Pareto front first. Users ask for trade-offs between duration and energy.
 
-**CUDA support**
+**CUDA and Intel oneMKL support**
 
+Developed and verified on a Windows computer with an NVIDIA GPU and an Intel CPU.
+
+* `pip install "ultrafast-engine[cuda]"` also brings NVIDIA's CUDA compiler, FFT and BLAS wheels, so no CUDA toolkit is needed.
+* Intel oneMKL on the CPU, in double precision: FFT, matrix products and vector maths, used when it is installed. It is not an extra.
+* Wider (AVX2) CPU kernels on x86-64, if a measurement shows a gain.
 * Every device path, including those added in 1.0.0, checked on NVIDIA hardware.
 * Performance work on CUDA, with benchmarks on a data-centre GPU at the full double-precision rate, and device timings of the
   rate-equation gain, added to the [speed](reference/speed.md#benchmarks) page.

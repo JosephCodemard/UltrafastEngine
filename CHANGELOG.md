@@ -2,6 +2,8 @@
 
 ## 1.0.0 (2026-12-04)
 
+- New: `pip install "ultrafast-engine[cuda]"`, `[opencl]` and `[metal]` install the `gpu` plugin (each brings all three back-ends; test `test_packaging_extras.py`). The install names `--plugins cuda|opencl|metal` select it too.
+
 **Element Raman switch**
 - Fixed: `"raman": false` (or `"none"`) on a bulk-type element now switches off every delayed response there, the material's Raman kernel included, so all of n2 is instantaneous, as documented and as `physics.raman` false does (it removed only a gas's rotational Raman). Results change for systems that set the key on an element whose material has a Raman response; no shipped example or paper system does.
 - Tests: `ElementRamanSwitchTests`.

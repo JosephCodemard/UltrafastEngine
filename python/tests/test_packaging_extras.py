@@ -28,6 +28,13 @@ PLUGIN_IDS = sorted(json.loads(p.read_text())["id"] for p in (REPO / "plugins").
 
 
 # ------------------------------------------------------------------------------------------------ extras
+def test_the_back_end_extras_are_the_gpu_plugin_and_built_in_libraries_have_none():
+    extras = package._pyproject_raw()["optional-dependencies"]
+    for name in ("cuda", "opencl", "metal"):
+        assert extras[name] == extras["gpu"], name
+    assert not {"accelerate", "mkl"} & set(extras)
+
+
 def test_every_plugin_has_an_extra_pinning_its_wheel_at_this_version():
     d = package._pyproject_raw()
     extras, ver = d["optional-dependencies"], d["version"]

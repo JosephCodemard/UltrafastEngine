@@ -8,6 +8,9 @@ The `gpu` plugin runs nonlinear propagation on a graphics card. It adds three co
 | `opencl` | any OpenCL 1.2 device with double precision: NVIDIA, AMD and Intel GPUs; with `compute.precision: "single"` also devices without it (Apple GPUs) | the GPU driver (it installs the OpenCL runtime) |
 | `metal` | Apple GPUs through Metal (macOS), with `compute.precision: "single"` only: Metal has no double precision | nothing (Metal is part of macOS) |
 
+Install it with `pip install "ultrafast-engine[gpu]"`. The names `[cuda]`, `[opencl]` and `[metal]` install the same plugin with all three
+back-ends. The CPU needs no extra: on a Mac the engine already uses Apple Accelerate.
+
 Nothing is linked at build time: the plugin loads on every machine and reports what it found. Without a GPU the
 back-ends say why they are unavailable and every run stays on the CPU. Results on the device agree with the CPU to
 rounding (the same schemes and arithmetic; ~1e-15 relative in the self-test).

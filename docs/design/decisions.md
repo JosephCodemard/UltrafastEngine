@@ -93,3 +93,6 @@ to 135).
 | PC2 | 12-22 | 1.0.0 gets a GPU and Accelerate coverage review, after the physics work so that the new terms are covered once. CUDA hardware support is 1.1.0. | one review, not two |
 | PC3 | 12-22 | 1.1.0 is the optimisation, core physics and CUDA update. Fibres become 1.2.0, coatingsML 1.3.0, the graphical interface 1.4.0. | one minor update fewer |
 | PC4 | 12-22 | Build order: core physics, then GPU coverage, then the finishing session with the engine freeze. | the freeze follows all physics and device work |
+| PC5 | 12-23 | 1.1.0 adds Intel oneMKL and the NVIDIA wheels behind the `cuda` extra, developed and verified on the Windows machine (NVIDIA GPU, Intel CPU). | it needs that hardware |
+| PC6 | 12-23 | One `gpu` plugin. The extras `cuda`, `opencl` and `metal` all install it. There is no `accelerate` or `mkl` extra: maths libraries of the CPU are not plugins. | one kernel source; nothing to install for a library the system provides |
+| PC7 | 12-23 | The CPU maths libraries sit behind one interface in the core (FFT, matrix product, vector maths) with a built-in and an Accelerate implementation in 1.0.0 and oneMKL in 1.1.0. Accelerate and oneMKL run in FP64 only. | the CPU parts of a GPU run use them too, so they are not a compute back-end |
