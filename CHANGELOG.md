@@ -2,6 +2,10 @@
 
 ## 1.0.0 (2026-12-04)
 
+**Device plasma**
+- Fixed: a χ(2) crystal with `ionization.integrator: "rk4"` ran on a GPU with the forward-Euler density step (4.7 % off the CPU in output energy in the case tested). It now runs on the CPU with a note that names the key.
+- Changed: `backend: "auto"` keeps a 1-D envelope element or 1-D χ(2) crystal with a plasma on the CPU (the density history is one sequential scan, about 22 times slower on a GPU work item than on a CPU core). An explicit back-end still runs it on the device.
+
 - New: `pip install "ultrafast-engine[cuda]"`, `[opencl]` and `[metal]` install the `gpu` plugin (each brings all three back-ends; test `test_packaging_extras.py`). The install names `--plugins cuda|opencl|metal` select it too.
 
 **Element Raman switch**

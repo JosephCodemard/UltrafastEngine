@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1934 tests** in 219 classes. **1556** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **46** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1936 tests** in 219 classes. **1558** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **46** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -109,7 +109,7 @@ Every C# test of the engine: **1934 tests** in 219 classes. **1556** of them che
 | [Components: beam tracking, ND filters, plates and ghosts, polarisers, Faraday rotators, waveplates, chirped mirrors, aberrations, pedestals](#ghostdefocustests) | `GhostDefocusTests` | 6 | 6 |
 | [Memory safety: GPU](#gpumemorytests) | `GpuMemoryTests` | 5 | 5 |
 | [GPU back-ends: rate-equation gain against the CPU](#gpurateequationtests) | `GpuRateEquationTests` | 6 | 6 |
-| [GPU back-ends (CUDA / OpenCL) against the CPU](#gputests) | `GpuTests` | 60 | 55 |
+| [GPU back-ends (CUDA / OpenCL) against the CPU](#gputests) | `GpuTests` | 62 | 57 |
 | [Transverse grid boundary check and adaptive widening](#gridboundarytests) | `GridBoundaryTests` | 3 | 3 |
 | [Grid, carrier and solver accuracy](#gridsolvertests) | `GridSolverTests` | 13 | 13 |
 | [Grid planner: B-integral estimate reuses the group delays](#groupdelayplanningtests) | `GroupDelayPlanningTests` | 3 | 1 |
@@ -1866,10 +1866,12 @@ GPU back-ends (CUDA / OpenCL) against the CPU.
 
 | test | reference | tolerance |
 |---|---|---|
+| `Auto_OneDimensionalPlasma_StaysOnTheCpu` | definition: a 1-D density history is one sequential scan (22x slower on a GPU work item than on a CPU core, docs/reference/speed.md), so "auto" keeps a 1-D envelope element and a 1-D chi(2) crystal with a plasma on the CPU even when the device is named and gpuMinPoints is 1; an explicit back-end still runs it on the device | bit-identical (auto); 1e-9 (explicit) |
 | `BIntegral_PulseAndBeamAveraged_OnTheDevice_MatchTheCpu` | cross-check: the CPU stepper's power-weighted B (sum P dn / sum P per step, uf_pmean on the device) | 1e-5 (same scheme; the adaptive step sequence may differ by a step or two between device and host reductions, which moves the sums at the 1e-6 level) |
 | `CallbackResponses_StayOnTheCpu_WithTheReason` | -- | -- |
 | `Chi2CoupledWaves_ShgQpmAndOpa_MatchTheCpu` | cross-check: the CPU solver (Crystals.Chi2Problem.Nonlinear, Steppers.AdaptiveErk43Ip with domain walls) | 1e-09 |
 | `Chi2Plasma_IonisationDrudeAndLossInCrystals_MatchTheCpu` | cross-check: the CPU solver (Crystals.Chi2Problem.Nonlinear with PlasmaResponse.History) on the 1-D runs of Chi2IonizationTests; the device evaluates the MPI and Keldysh rates in closed form | 1e-09 |
+| `Chi2Plasma_Rk4Integrator_RunsOnTheCpuWithANote` | definition: the device kernels hold the Euler and exponential density steps only, so a chi(2) crystal with ionization.integrator "rk4" runs on the CPU under a device back-end, with a note that names the key, and gives the CPU rk4 result; the rk4 result differs from the Euler one by more than 1 % in energy, so a device that silently took the Euler step is caught | bit-identical |
 | `Chi2Plasma_RunsInDoubleUnderReducedPrecision` | the precision rule: a crystal with a plasma runs in double under compute.precision mixed (its kernels exist in double only) | 1e-09 |
 | `Chi2Plasma_SpatialCrystals_MatchTheCpu_AndRunInDoubleUnderMixed` | cross-check: the CPU solver (Crystals.Chi2Problem.Nonlinear with PlasmaResponse.History per transverse point, area 1) on radial and cartesian crystals with MPI and Keldysh rates | 1e-09 |
 | `Chi2Plasma_SpatialCrystals_WithSelfSteepening_MatchTheCpu` | cross-check: the CPU solver on the spatial plasma crystals of Chi2IonizationTests with self-steepening on (the steepening factor is expanded over the transverse rows on the device); the steepening changes the field of at least one case by 2e-5 | 1e-09 |

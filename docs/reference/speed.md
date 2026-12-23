@@ -94,7 +94,7 @@ Results do not depend on the provider beyond rounding (1e-12 relative). `ultrafa
 | back-end | what it does |
 |---|---|
 | `cpu` | the interaction-picture Runge-Kutta steppers on the CPU ([Steppers](nonlinear.md#steppers)) |
-| `auto` | each nonlinear element goes to the highest-priority device back-end that supports it and finds it large enough (CUDA before OpenCL), else to the CPU; the element's notes say which, and why not. `auto` never picks an OpenCL device that is a CPU (PoCL, Intel's CPU runtime) unless `ULTRAFAST_OPENCL_ALLOW_CPU=1` |
+| `auto` | each nonlinear element goes to the highest-priority device back-end that supports it and finds it large enough (CUDA before OpenCL), else to the CPU; the element's notes say which, and why not. `auto` never picks an OpenCL device that is a CPU (PoCL, Intel's CPU runtime) unless `ULTRAFAST_OPENCL_ALLOW_CPU=1`. `auto` keeps a 1-D element with a plasma on the CPU (one sequential density scan, 22 times slower on a GPU work item than on a CPU core; measured on an Apple M3) |
 | `cuda`, `opencl`, `metal` | the [gpu plugin](../plugins/gpu.md): NVIDIA GPUs (CUDA), any OpenCL device with double precision, and with `precision: "single"` OpenCL devices without it and Apple GPUs through Metal. Elements the device cannot run stay on the CPU with a note |
 | `cpu-fp32` | a research back-end: the CPU steppers with the nonlinear operator's input and result, and the linear rate, rounded to single precision ([below](#fp32-study-mixed-precision)) |
 

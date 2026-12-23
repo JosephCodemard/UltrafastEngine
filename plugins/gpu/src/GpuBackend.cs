@@ -124,6 +124,9 @@ namespace UltrafastEngine.Plugins.Gpu
 
         private static bool IsAuto => ComputeBackends.Current is AutoBackend;
 
+        /// <summary>Why "auto" keeps a 1-D element with a plasma on the CPU (an explicit back-end still runs it on the device).</summary>
+        private const string SequentialScanReason = "a 1-D density history is one sequential scan, 22x slower on a GPU work item than on a CPU core (measured, Apple M3, 32768 samples); name the back-end to run it there";
+
         private static int MinPoints(bool spatial)
         {
             int set = ComputeBackends.Settings.GpuMinPoints;
@@ -178,6 +181,7 @@ namespace UltrafastEngine.Plugins.Gpu
             {
                 var spec = ep.DeviceSpec();
                 if (spec == null) return "the element uses " + (ep.DeviceUnsupportedReason ?? "a feature only the CPU implements");
+                if (IsAuto && spec.Plasma != null) return SequentialScanReason;
                 if (fp32Only && !EnvelopeStepper.SupportsReduced(spec)) return "the element needs double precision (orientational, user-defined or plasma responses, a cubic Kerr anisotropy, or a grid that is not a power of two), which device #" + dev + " " + info.Name + " does not have";
                 if (spec.N % 2 != 0) return "odd grid size";
                 if (!vendorFft && !GpuFft.BuiltInSupports(spec.N)) return "grid size " + spec.N + " is not a power of two (built-in GPU FFT)";
@@ -202,6 +206,7 @@ namespace UltrafastEngine.Plugins.Gpu
             {
                 var spec = cp.DeviceSpec();
                 if (spec == null) return "the crystal uses " + cp.DeviceUnsupportedReason;
+                if (IsAuto && !spec.Spatial && spec.Plasma != null) return SequentialScanReason;
                 if (fp32Only && !Chi2Stepper.SupportsReduced(spec)) return "the crystal needs double precision (photo-ionisation and plasma, or a size that is not a power of two), which device #" + dev + " " + info.Name + " does not have";
                 if (!vendorFft && !GpuFft.BuiltInSupports(spec.N)) return "grid size " + spec.N + " is not a power of two (built-in GPU FFT)";
                 if (spec.Cartesian && (!GpuFft.BuiltInSupports(spec.Nx) || (spec.Ny > 1 && !GpuFft.BuiltInSupports(spec.Ny)))) return "transverse sizes must be powers of two (built-in GPU FFT)";

@@ -235,6 +235,7 @@ namespace UltrafastEngine.Crystals
                 foreach (var p in Plasmas)
                 {
                     if (p != null && p.Integrator != Plasmas[0].Integrator) return "fields of one crystal with different ionization.integrator settings";
+                    if (p != null && p.Integrator == RateIntegrator.Rk4) return "ionization.integrator \"rk4\" (the device kernels take the Euler or the exponential step only)";
                     if (p == null || p.Channels.Count != 1) return "photo-ionisation with more than one channel per field in a chi(2) crystal";
                     var r = p.Channels[0].Rate;
                     if (!(r is MpiRate) && !(r is KeldyshRate)) return "photo-ionisation with a rate model that has no device form (" + r.Description + ")";

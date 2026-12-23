@@ -82,6 +82,11 @@ launches of a few µs each. An explicit `"cuda"` / `"opencl"` uses the device fo
 `gpuMinPoints` is set. `"auto"` never picks an OpenCL device that is a CPU (PoCL, Intel's CPU runtime) unless
 `ULTRAFAST_OPENCL_ALLOW_CPU=1`. What speed-up to expect: [Speed](../reference/speed.md#what-gains-from-a-gpu).
 
+`"auto"` also keeps every 1-D envelope element and 1-D χ(2) crystal with a plasma on the CPU, whatever its size and
+`gpuMinPoints`: a density history is one sequential scan, which one GPU work item runs about 22 times slower than one CPU core
+(measured on an Apple M3, 32768 samples; not measured on CUDA hardware). The element's note says so. An explicit back-end still
+runs it on the device.
+
 `"compute": {"precision": "mixed"}` evaluates the nonlinear operator of envelope and χ(2) elements (1-D and spatial) in single precision;
 `"single"` also keeps the state and the linear step in single precision, so a GPU without double precision (Apple silicon) can run
 those elements. Both are off by default, warn with the expected difference from double and are refused when an instrument asks for

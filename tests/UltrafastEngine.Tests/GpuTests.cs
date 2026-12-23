@@ -570,16 +570,9 @@ namespace UltrafastEngine.Tests
             // WP G4: photo-ionisation in a chi(2) crystal used to send the element back to the CPU
             var devices = AllDevices();
             // beyond the physics tests' runs: three waves (the third field's block), finite recombination with beta, a prepared plasma with absorption
-            JsonObject Gp(double lam, double fwhm, double e) => O("shape", "gaussian", "centerWavelengthM", lam, "durationFwhmS", fwhm, "energyJ", e);
-            var ion = O("bandGapEv", 6.5, "effectiveMass", 0.5, "neutralDensityM3", 2e28, "collisionTimeS", 2e-15, "recombinationTimeS", 150e-15,
-                "recombinationBetaM3PerS", 2e-15, "electronDensityM3", 1e23, "skipNegligible", false);
-            var opa = O("id", "x", "type", "crystal", "crystal", "BBO", "lengthM", 2e-3, "interaction", O("process", "opa", "type", "I"),
-                "beam", O("kind", "gaussian", "w0M", 60e-6), "aux", A(O("role", "pump", "pulse", Gp(515e-9, 300e-15, 40e-6), "beam", O("kind", "gaussian", "radiusM", 60e-6), "delayS", 0.0)),
-                "ionization", ion, "output", "signal");
-            var opaSys = Systems.SystemDescription.FromJson(O("format", "ultrafast-system", "version", 2, "name", "opa", "elements", A(opa)));
+            var (opaSys, opaSpec) = PreparedPlasmaOpa("euler");
             var cases = Chi2IonizationTests.OneDimensionalCases().ToList();
-            cases.Add(("BBO OPA (three waves), Keldysh, recombination, prepared plasma with absorption", opaSys,
-                c => Specs.RunSpec.FromJson(O("format", "ultrafast-run", "version", 2, "pulse", Gp(800e-9, 300e-15, 1e-9), "compute", c))));
+            cases.Add(("BBO OPA (three waves), Keldysh, recombination, prepared plasma with absorption", opaSys, opaSpec));
             foreach (var (name, sys, spec) in cases)
             {
                 var c = Simulation.Run(sys, spec(O("backend", "cpu")));
@@ -603,6 +596,67 @@ namespace UltrafastEngine.Tests
                     Assert.Equal(rc.Steps.Accepted, rd.Steps.Accepted, label + ": same steps");
                 }
             }
+        }
+
+        [Test(Category = "gpu", Reference = "definition: the device kernels hold the Euler and exponential density steps only, so a chi(2) crystal with ionization.integrator \"rk4\" runs on the CPU under a device back-end, with a note that names the key, and gives the CPU rk4 result; the rk4 result differs from the Euler one by more than 1 % in energy, so a device that silently took the Euler step is caught", Tolerance = "bit-identical")]
+        public void Chi2Plasma_Rk4Integrator_RunsOnTheCpuWithANote()
+        {
+            var devices = AllDevices();
+            var (sys, spec) = PreparedPlasmaOpa("rk4");
+            var (eulerSys, _) = PreparedPlasmaOpa("euler");
+            var c = Simulation.Run(sys, spec(O("backend", "cpu")));
+            var euler = Simulation.Run(eulerSys, spec(O("backend", "cpu")));
+            Assert.Greater(Math.Abs(c.Output.TotalEnergyJ() / euler.Output.TotalEnergyJ() - 1), 0.01, "rk4 and Euler differ on the CPU");
+            foreach (var b in devices)
+            {
+                var d = Simulation.Run(sys, spec(On(b)));
+                Assert.False(OnDevice(d), b.Name + ": did not run on the device: " + Notes(d));
+                Assert.True(Notes(d).Contains("ionization.integrator \"rk4\""), b.Name + ": the note names the key: " + Notes(d));
+                Assert.Less(Diff(d, c), 1e-15, b.Name + ": the CPU rk4 result");
+                Assert.Close(c.Output.TotalEnergyJ(), d.Output.TotalEnergyJ(), 1e-15, 0, b.Name + ": energy");
+            }
+        }
+
+        [Test(Category = "gpu", Reference = "definition: a 1-D density history is one sequential scan (22x slower on a GPU work item than on a CPU core, docs/reference/speed.md), so \"auto\" keeps a 1-D envelope element and a 1-D chi(2) crystal with a plasma on the CPU even when the device is named and gpuMinPoints is 1; an explicit back-end still runs it on the device", Tolerance = "bit-identical (auto); 1e-9 (explicit)")]
+        public void Auto_OneDimensionalPlasma_StaysOnTheCpu()
+        {
+            var devices = AllDevices();
+            var (crystalSys, crystalSpec) = PreparedPlasmaOpa("euler");
+            var argon = O("argon", O("gas", O("species", "Ar", "pressureBar", 1.0)));
+            var ion = O("skipNegligible", false, "model", "mpi", "sigmaK", 1e-186, "photons", 11);   // an exact rate table on the device
+            var cases = new (string name, Func<JsonObject, RunResult> run)[]
+            {
+                ("1-D envelope, argon MPI plasma", c => PlasmaCell(c, "argon", argon, ion, "x", 4e-3, 800e-9)),
+                ("1-D chi(2) crystal, Keldysh plasma", c => Simulation.Run(crystalSys, crystalSpec(c)))
+            };
+            foreach (var (name, run) in cases)
+            {
+                var c = run(O("backend", "cpu"));
+                foreach (var b in devices)
+                {
+                    int device = b.Devices.First(d => d.Usable).Index;
+                    var a = run(O("backend", "auto", "device", device, "gpuMinPoints", 1));
+                    Assert.False(OnDevice(a), name + ": auto stayed on the CPU: " + Notes(a));
+                    Assert.True(Notes(a).Contains("one sequential scan"), name + ": auto says why: " + Notes(a));
+                    Assert.Less(Diff(a, c), 1e-15, name + ": the CPU result");
+                    var d = run(On(b));
+                    Assert.True(OnDevice(d), name + ": " + b.Name + " by name ran on the device: " + Notes(d));
+                    Assert.Less(Diff(d, c), 1e-9, name + ": " + b.Name + " against the CPU");
+                }
+            }
+        }
+
+        /// <summary>The BBO OPA of the chi(2) plasma parity test: three waves, Keldysh, recombination, a prepared plasma with absorption.</summary>
+        private static (Systems.SystemDescription Sys, Func<JsonObject, Specs.RunSpec> Spec) PreparedPlasmaOpa(string integrator)
+        {
+            JsonObject Gp(double lam, double fwhm, double e) => O("shape", "gaussian", "centerWavelengthM", lam, "durationFwhmS", fwhm, "energyJ", e);
+            var ion = O("bandGapEv", 6.5, "effectiveMass", 0.5, "neutralDensityM3", 2e28, "collisionTimeS", 2e-15, "recombinationTimeS", 150e-15,
+                "recombinationBetaM3PerS", 2e-15, "electronDensityM3", 1e23, "skipNegligible", false, "integrator", integrator);
+            var opa = O("id", "x", "type", "crystal", "crystal", "BBO", "lengthM", 2e-3, "interaction", O("process", "opa", "type", "I"),
+                "beam", O("kind", "gaussian", "w0M", 60e-6), "aux", A(O("role", "pump", "pulse", Gp(515e-9, 300e-15, 40e-6), "beam", O("kind", "gaussian", "radiusM", 60e-6), "delayS", 0.0)),
+                "ionization", ion, "output", "signal");
+            return (Systems.SystemDescription.FromJson(O("format", "ultrafast-system", "version", 2, "name", "opa", "elements", A(opa))),
+                c => Specs.RunSpec.FromJson(O("format", "ultrafast-run", "version", 2, "pulse", Gp(800e-9, 300e-15, 1e-9), "compute", c)));
         }
 
         [Test(Category = "gpu", Reference = "the precision rule: a crystal with a plasma runs in double under compute.precision mixed (its kernels exist in double only)", Tolerance = "1e-09")]
