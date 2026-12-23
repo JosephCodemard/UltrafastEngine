@@ -66,7 +66,7 @@ pulses (≳ 1 ps) see n2_electronic + n2_rotational; femtosecond pulses see most
 red-shifting response. `ultrafast materials show N2` prints both.
 
 The response is on by default for N2, O2, CO2, H2 and air whenever `physics.raman` is true (switch it off with the
-material's `"rotationalRaman": false` or an element's `"raman": false`). It works in 1-D, on spatial grids (scalar and
+material's `"rotationalRaman": false`, or an element's `"raman": false`, which also removes any other delayed response there). It works in 1-D, on spatial grids (scalar and
 vector) and in carrier-resolved mode (it follows the cycle-averaged intensity).
 
 **Time window.** The kernel R(t) is applied as a zero-padded, linear convolution of the intensity on the window (exact

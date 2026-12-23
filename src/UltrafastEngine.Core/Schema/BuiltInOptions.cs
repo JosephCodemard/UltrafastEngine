@@ -451,7 +451,7 @@ namespace UltrafastEngine.Schema
                 .Enum("kerrLensModel", new[] { "secondMoment", "paraxial" }, "Thin-lens factor of kerrLens: second-moment radius (c = 1) or paraxial on-axis curvature (c = 4)", "secondMoment")
                 .Model("timeResponse", "timeResponse", "An extra time-domain response n(t, I)")
                 .Bool("replaceKerr", "true switches off the built-in Kerr/Raman (use with your own timeResponse)", "false")
-                .P("raman", ParamType.Any, "", "false, or a delayed-response model")
+                .P("raman", ParamType.Any, "", "false (or \"none\"): no delayed response, rotational Raman included, so all of n2 is instantaneous; or a delayed-response model")
                 .Num("fR", "", "Raman fraction")
                 .Bool("selfSteepening", "Per-element self-steepening switch", "run setting")
                 .P("ionization", ParamType.Any, "", "Photo-ionisation and plasma: true or an ionization object", "physics.ionization")

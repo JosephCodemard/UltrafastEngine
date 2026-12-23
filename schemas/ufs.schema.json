@@ -4306,7 +4306,7 @@
           "description": "true switches off the built-in Kerr/Raman (use with your own timeResponse) Default: false."
         },
         "raman": {
-          "description": "false, or a delayed-response model"
+          "description": "false (or \"none\"): no delayed response, rotational Raman included, so all of n2 is instantaneous; or a delayed-response model"
         },
         "fR": {
           "type": "number",
@@ -6482,7 +6482,7 @@
           "description": "true switches off the built-in Kerr/Raman (use with your own timeResponse) Default: false."
         },
         "raman": {
-          "description": "false, or a delayed-response model"
+          "description": "false (or \"none\"): no delayed response, rotational Raman included, so all of n2 is instantaneous; or a delayed-response model"
         },
         "fR": {
           "type": "number",
@@ -8218,7 +8218,7 @@
           "description": "true switches off the built-in Kerr/Raman (use with your own timeResponse) Default: false."
         },
         "raman": {
-          "description": "false, or a delayed-response model"
+          "description": "false (or \"none\"): no delayed response, rotational Raman included, so all of n2 is instantaneous; or a delayed-response model"
         },
         "fR": {
           "type": "number",
@@ -11526,7 +11526,7 @@
           "description": "true switches off the built-in Kerr/Raman (use with your own timeResponse) Default: false."
         },
         "raman": {
-          "description": "false, or a delayed-response model"
+          "description": "false (or \"none\"): no delayed response, rotational Raman included, so all of n2 is instantaneous; or a delayed-response model"
         },
         "fR": {
           "type": "number",
@@ -12268,7 +12268,7 @@
           "description": "true switches off the built-in Kerr/Raman (use with your own timeResponse) Default: false."
         },
         "raman": {
-          "description": "false, or a delayed-response model"
+          "description": "false (or \"none\"): no delayed response, rotational Raman included, so all of n2 is instantaneous; or a delayed-response model"
         },
         "fR": {
           "type": "number",
@@ -14543,7 +14543,7 @@
           "description": "true switches off the built-in Kerr/Raman (use with your own timeResponse) Default: false."
         },
         "raman": {
-          "description": "false, or a delayed-response model"
+          "description": "false (or \"none\"): no delayed response, rotational Raman included, so all of n2 is instantaneous; or a delayed-response model"
         },
         "fR": {
           "type": "number",

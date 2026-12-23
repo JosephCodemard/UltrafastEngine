@@ -431,7 +431,7 @@ class BulkElement(TypedDict, total=False):
     replaceKerr: bool
     """true switches off the built-in Kerr/Raman (use with your own timeResponse) Default: false."""
     raman: Any
-    """false, or a delayed-response model"""
+    """false (or "none"): no delayed response, rotational Raman included, so all of n2 is instantaneous; or a delayed-response model"""
     fR: float
     """Raman fraction"""
     selfSteepening: bool
@@ -1005,7 +1005,7 @@ class FaradayRotatorElement(TypedDict, total=False):
     replaceKerr: bool
     """true switches off the built-in Kerr/Raman (use with your own timeResponse) Default: false."""
     raman: Any
-    """false, or a delayed-response model"""
+    """false (or "none"): no delayed response, rotational Raman included, so all of n2 is instantaneous; or a delayed-response model"""
     fR: float
     """Raman fraction"""
     selfSteepening: bool
@@ -1333,7 +1333,7 @@ class GapElement(TypedDict, total=False):
     replaceKerr: bool
     """true switches off the built-in Kerr/Raman (use with your own timeResponse) Default: false."""
     raman: Any
-    """false, or a delayed-response model"""
+    """false (or "none"): no delayed response, rotational Raman included, so all of n2 is instantaneous; or a delayed-response model"""
     fR: float
     """Raman fraction"""
     selfSteepening: bool
@@ -2149,7 +2149,7 @@ class NdFilterElement(TypedDict, total=False):
     replaceKerr: bool
     """true switches off the built-in Kerr/Raman (use with your own timeResponse) Default: false."""
     raman: Any
-    """false, or a delayed-response model"""
+    """false (or "none"): no delayed response, rotational Raman included, so all of n2 is instantaneous; or a delayed-response model"""
     fR: float
     """Raman fraction"""
     selfSteepening: bool
@@ -2355,7 +2355,7 @@ class PlateElement(TypedDict, total=False):
     replaceKerr: bool
     """true switches off the built-in Kerr/Raman (use with your own timeResponse) Default: false."""
     raman: Any
-    """false, or a delayed-response model"""
+    """false (or "none"): no delayed response, rotational Raman included, so all of n2 is instantaneous; or a delayed-response model"""
     fR: float
     """Raman fraction"""
     selfSteepening: bool
@@ -3015,7 +3015,7 @@ class ThinFilmPolarizerElement(TypedDict, total=False):
     replaceKerr: bool
     """true switches off the built-in Kerr/Raman (use with your own timeResponse) Default: false."""
     raman: Any
-    """false, or a delayed-response model"""
+    """false (or "none"): no delayed response, rotational Raman included, so all of n2 is instantaneous; or a delayed-response model"""
     fR: float
     """Raman fraction"""
     selfSteepening: bool

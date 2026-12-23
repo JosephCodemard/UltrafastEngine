@@ -1937,7 +1937,11 @@ namespace UltrafastEngine.Engine
                 rr = new OverrideRule { Target = "element:" + e.Id, Property = "raman", Model = ownSpec, RawValue = ownRaman, Source = ModelSource.SystemData, Origin = "element " + e.Id };
             }
             if (rr != null && rr.RawValue.Kind == JsonKind.Bool && !rr.RawValue.AsBool()) med.Rotational = null;
-            if (e.Json.TryGet("raman", out var rawRaman) && rawRaman.Kind == JsonKind.Bool && !rawRaman.AsBool()) med.Rotational = null;
+            // the element's "raman": false (or "none") takes all of n2 as instantaneous: no delayed response, the rotational one included
+            // (a run override of the element's raman wins)
+            if (rr == null && e.Json.TryGet("raman", out var rawRaman) && ((rawRaman.Kind == JsonKind.Bool && !rawRaman.AsBool())
+                || (rawRaman.Kind == JsonKind.String && string.Equals(rawRaman.AsString(), "none", StringComparison.OrdinalIgnoreCase))))
+            { med.Rotational = null; med.Raman = null; med.RamanFraction = 0; }
             if (rr != null && rr.RawValue.Kind == JsonKind.Bool && rr.RawValue.AsBool()) rr = null;   // "value": true keeps the material's Raman response
             if (rr != null && rr.Model == null) { med.Raman = null; med.RamanFraction = 0; }   // "value": false
             else if (rr != null)

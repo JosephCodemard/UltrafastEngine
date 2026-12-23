@@ -1536,7 +1536,7 @@ Keys of elements that propagate nonlinearly in a material.
 | `kerrLensModel` | `"secondMoment"` \| `"paraxial"` |  | secondMoment | Thin-lens factor of kerrLens: second-moment radius (c = 1) or paraxial on-axis curvature (c = 4) |
 | `timeResponse` | model (timeResponse) |  |  | An extra time-domain response n(t, I) |
 | `replaceKerr` | boolean |  | false | true switches off the built-in Kerr/Raman (use with your own timeResponse) |
-| `raman` | any |  |  | false, or a delayed-response model |
+| `raman` | any |  |  | false (or "none"): no delayed response, rotational Raman included, so all of n2 is instantaneous; or a delayed-response model |
 | `fR` | number |  |  | Raman fraction |
 | `selfSteepening` | boolean |  | run setting | Per-element self-steepening switch |
 | `ionization` | any |  | physics.ionization | Photo-ionisation and plasma: true or an ionization object |
