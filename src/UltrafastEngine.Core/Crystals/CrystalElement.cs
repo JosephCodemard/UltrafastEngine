@@ -625,9 +625,15 @@ namespace UltrafastEngine.Crystals
             bool dkCapped = true;
             if (Qpm) { if (QpmPeriodOfZ != null || QpmModel == "domains") dkCapped = false; else { double per = double.IsNaN(QpmPeriodM) ? 2 * Math.PI / Math.Abs(dk0) : QpmPeriodM; dkNet = Math.Abs(dk0 - Math.Sign(dk0 == 0 ? 1 : dk0) * 2 * Math.PI / per); } }
             double mismatchStep = dkCapped && dkNet > 0 ? MaxMismatchPhasePerStepRad / dkNet : double.PositiveInfinity;
+            // four-wave mixing: every kept term is sampled (no threshold on its size), before the check of the step budget below
+            double dkStep = dkCapped ? dkNet : 0;
+            if (prob.FourWaveMaxMismatchPerM > dkStep)
+            {
+                dkStep = prob.FourWaveMaxMismatchPerM;
+                mismatchStep = MaxMismatchPhasePerStepRad / dkStep;
+            }
             if (st.FixedSteps == 0 && mismatchStep < LengthM / Math.Max(1, st.MaxSteps) * 1.0001)
-                notes.Add(string.Format(CultureInfo.InvariantCulture, "phase mismatch dk L = {0:G3} rad needs more than the {1} steps allowed (stepper.maxSteps): the generated field is under-resolved. Raise stepper.maxSteps.", dkNet * LengthM, st.MaxSteps));
-            if (prob.FourWaveMaxMismatchPerM > 0) mismatchStep = Math.Min(mismatchStep, MaxMismatchPhasePerStepRad / prob.FourWaveMaxMismatchPerM);
+                notes.Add(string.Format(CultureInfo.InvariantCulture, "phase mismatch dk L = {0:G3} rad needs more than the {1} steps allowed (stepper.maxSteps): the generated field is under-resolved. Raise stepper.maxSteps.", dkStep * LengthM, st.MaxSteps));
             var settings = new StepperSettings
             {
                 Method = st.Method, Tolerance = st.Tolerance, MaxNonlinearPhasePerStepRad = st.MaxNonlinearPhasePerStepRad, MaxAreaChangePerStep = st.MaxAreaChangePerStep,

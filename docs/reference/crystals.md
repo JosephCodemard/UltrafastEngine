@@ -234,9 +234,10 @@ in the co-moving frame. The same overlap rule, 1/A = 2 ∫ u_a u_b u_c u_d dA, g
 * two orthogonal fields share a carrier (type-II SHG: the coherent term `1/3 A_slow² A_fast*` moves light between them);
 * signal and idler are close in frequency (sidebands at 2 ω_s − ω_i and 2 ω_i − ω_s, on the grids of the two fields).
 
-A product whose frequency falls outside the window of the nearest field of its polarisation, or further than a quarter
-of that field's carrier frequency from it, is not included: it is not a sideband of a modelled field (third-harmonic-like
-and rectified products, which the envelope models leave out, are among them).
+Each product belongs to a process a + b ↔ c + d that drives all four waves, and the process is kept or left out as a
+whole. It is kept when the offset ω_a + ω_b − ω_c − ω_d is inside the window and within a quarter of the lowest of the
+four carrier frequencies, and every output finds its own field again. Otherwise the products are not sidebands of the
+modelled fields (third-harmonic-like and rectified ones, which the envelope models leave out, are among them).
 `values.fwmTerms` and `values.fwmTermsDropped` give the two counts. Type-I SHG has no term.
 
 * `"fourWaveMixing": false` keeps SPM and XPM only (`four_wave_mixing=False` in Python). Both keys can be set by a
@@ -247,10 +248,15 @@ and rectified products, which the envelope models leave out, are among them).
 * The step is limited to 0.5 rad of the mismatch of every term, so a birefringent crystal with type-II terms takes more
   steps than without them.
 * The terms exchange photons between the fields, so `values.manleyRoweResidual`, which compares waves 1 and 2 as the
-  χ(2) process couples them, is no longer zero when they act. The total photon number is conserved when the fields of
-  one polarisation do not overlap in frequency. Two fields of one polarisation that are close in frequency (near-degenerate
-  type-0 or type-I OPA) describe one band of light with two envelopes, and then the sum of the two photon numbers is not
-  exactly conserved; the combined field is.
+  χ(2) process couples them, is no longer zero when they act.
+* With self-steepening, the total photon number is conserved exactly by processes whose four waves are all modelled
+  fields (the coherent term of type-II SHG, an orthogonal pair a + a ↔ b + c). A **sideband process**, where one wave
+  is a sideband kept on the grid of a field (2 ω_s − ω_i on the signal's grid), keeps its partners inside the self- and
+  cross-phase terms of those grids: the combined field of one polarisation is right, but the sum of the photon numbers
+  of the fields is conserved only to first order in the sideband amplitude, also when the fields do not overlap.
+* Without self-steepening every term of a field uses its carrier frequency. The exchange then conserves the photon
+  number counted at the carriers, Σ E_j / ω_j (with the same exception for sideband processes), not the spectrally
+  resolved photon number, and the energy only when ω_a + ω_b = ω_c + ω_d for the carriers, as for the χ(2) terms.
 
 ### Internal grid and spectral margin
 

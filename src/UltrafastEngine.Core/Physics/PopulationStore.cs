@@ -3,14 +3,15 @@
 //
 // One store belongs to one execution (Engine/Executor.cs makes it), so study points and threads never share it. For each scope key ("element:ID" or
 // "label:NAME") and transverse point it holds a table over the normalised depth zeta = z / L of the element: the states at the end of the time window
-// and the lab time of that sample. A pass reads the table of the previous one (cubic interpolation in zeta, limited to the range of the two
-// neighbouring samples, constant beyond the ends); at the end of the pass the states of the accepted step positions replace it
+// and the lab time of that sample. A pass relaxes the table of the previous one over the dark gap, once, and reads it (cubic interpolation in zeta, limited to the range
+// of the two neighbouring samples, constant beyond the ends); at the end of the pass the states of the accepted step positions replace it
 // (Physics/UserPopulation.cs, PopulationResponse.Freeze). Tables are read concurrently during a pass and written only between passes.
 //
 // Main type:
 //   sealed class PopulationStore
 //     void Join(string key, double lengthM, string[] states)        checks that the members of a scope fit together (ModelException)
-//     bool TryState(string key, (double, double) point, double zeta, double[] y, out double tEndS)   false before the first pass
+//     bool TryTable(string key, (double, double) point, out zeta, out y, out tEndS)   false before the first pass
+//     static double Interpolate(double[] zeta, double[][] y, double[] tEndS, double at, double[] state)
 //     void Set(string key, (double, double) point, double[] zeta, double[][] y, double[] tEndS)
 using System;
 using System.Collections.Generic;
@@ -43,19 +44,27 @@ namespace UltrafastEngine.Physics
                 throw new ModelException("persist scope \"" + key + "\": the populations that share it have different states (" + string.Join(", ", s.States) + " and " + string.Join(", ", states) + "). Give them the same states, or each its own label.");
         }
 
-        /// <summary>The states at depth <paramref name="zeta"/> at the end of the previous pass into <paramref name="y"/> and the lab time of that
-        /// window end; false before the first pass through this scope.</summary>
-        public bool TryState(string key, (double, double) point, double zeta, double[] y, out double tEndS)
+        /// <summary>The stored table of one point (depths ascending, the states and the lab time of each window end); false before the first pass
+        /// through this scope. The arrays are read only.</summary>
+        public bool TryTable(string key, (double, double) point, out double[] zeta, out double[][] y, out double[] tEndS)
         {
-            tEndS = 0;
+            zeta = null; y = null; tEndS = null;
             if (!_scopes.TryGetValue(key, out var s) || s.Points.Count == 0) return false;
             if (!s.Points.TryGetValue(point, out var t))
                 throw new ModelException("persist scope \"" + key + "\": the transverse grids of the passes differ (no stored states at this point). Give the elements the same \"transverse\" grid (points and radiusM).");
-            var z = t.Zeta; int n = z.Length;
-            if (n == 1 || zeta <= z[0]) { Array.Copy(t.Y[0], y, y.Length); tEndS = t.TEnd[0]; return true; }
-            if (zeta >= z[n - 1]) { Array.Copy(t.Y[n - 1], y, y.Length); tEndS = t.TEnd[n - 1]; return true; }
+            zeta = t.Zeta; y = t.Y; tEndS = t.TEnd;
+            return true;
+        }
+
+        /// <summary>The states at depth <paramref name="zeta"/> of a table (depths <paramref name="z"/>) into <paramref name="y"/>: cubic in zeta,
+        /// limited to the range of the two neighbouring samples, constant beyond the ends. Returns <paramref name="tEnd"/> there (linear).</summary>
+        public static double Interpolate(double[] z, double[][] table, double[] tEnd, double zeta, double[] y)
+        {
+            int n = z.Length;
+            if (n == 1 || zeta <= z[0]) { Array.Copy(table[0], y, y.Length); return tEnd[0]; }
+            if (zeta >= z[n - 1]) { Array.Copy(table[n - 1], y, y.Length); return tEnd[n - 1]; }
             int hi = Array.BinarySearch(z, zeta);
-            if (hi >= 0) { Array.Copy(t.Y[hi], y, y.Length); tEndS = t.TEnd[hi]; return true; }
+            if (hi >= 0) { Array.Copy(table[hi], y, y.Length); return tEnd[hi]; }
             hi = ~hi;
             int lo = hi - 1, first = Math.Max(0, Math.Min(lo - 1, n - 4)), count = Math.Min(4, n);
             for (int q = 0; q < y.Length; q++)
@@ -65,13 +74,12 @@ namespace UltrafastEngine.Physics
                 {
                     double w = 1;
                     for (int b = 0; b < count; b++) if (b != a) w *= (zeta - z[first + b]) / (z[first + a] - z[first + b]);
-                    v += w * t.Y[first + a][q];
+                    v += w * table[first + a][q];
                 }
-                double u = t.Y[lo][q], h = t.Y[hi][q];
+                double u = table[lo][q], h = table[hi][q];
                 y[q] = Math.Max(Math.Min(u, h), Math.Min(Math.Max(u, h), v));
             }
-            tEndS = t.TEnd[lo] + (t.TEnd[hi] - t.TEnd[lo]) * (zeta - z[lo]) / (z[hi] - z[lo]);
-            return true;
+            return tEnd[lo] + (tEnd[hi] - tEnd[lo]) * (zeta - z[lo]) / (z[hi] - z[lo]);
         }
 
         /// <summary>Replaces the table of one point with the states of the pass just done (zeta ascending).</summary>

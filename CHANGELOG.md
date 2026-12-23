@@ -2,6 +2,10 @@
 
 ## 1.0.0 (2026-12-04)
 
+**Review fixes: four-wave mixing and persisting populations**
+- Fixed: a four-wave-mixing process between crystal fields is now kept or left out with all its outputs together (one output could be kept while its partners were dropped, creating photons); without self-steepening the docs say what is conserved. The step cap for these terms is now included in the `maxSteps` note.
+- Changed: a persisting population is relaxed over the dark gap once per pass, on the stored depth samples, not at every step.
+
 **Electrons and holes, and the hot-electron temperature**
 - Added: `ionization.holes` with `electronMassRatio`, `holeMassRatio`, `holeCollisionTimeS`, `holeDensityM3`, `electronTrappingTimeS` and `holeTrappingTimeS`: separate densities, each with its own frequency-resolved Drude term; `ionization.drudeMassRatio` for the single-carrier mass ([Ionisation](docs/reference/ionization.md#electrons-and-holes)).
 - Added: `ionization.electronTemperature` (electron energy against a fixed lattice), the variable `Te` in plasma rules, and the override property `collisionRate` ([Ionisation](docs/reference/ionization.md#hot-electron-temperature)). CPU only; bulk elements only.

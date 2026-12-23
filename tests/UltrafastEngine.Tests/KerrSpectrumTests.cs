@@ -157,20 +157,31 @@ namespace UltrafastEngine.Tests
 
         private static double Wrap(double x) => Math.Atan2(Math.Sin(x), Math.Cos(x));
 
-        [Test(Reference = "flat top at two carriers, n2 = the table value at each: phi = (omega0 / c) L n2(lambda) I; a table that differs from n2 at the carrier warns", Tolerance = "1e-5 (second-order variation of n2 over a 1 ps pulse's band, about 1e-6)")]
-        public void Run_TwoCarriers_PhaseFollowsTheSpectrum()
+        [Test(Reference = "a narrow line at a frequency away from the carrier w0, without self-steepening: phi = (w0 / c) L n2(line) I, n2(line) the table value there (element n2 = table value at the carrier); a table that differs from n2 at the carrier warns", Tolerance = "1e-5 (second-order variation of n2 over a 1 ps pulse's band, about 1e-6)")]
+        public void Run_LineAwayFromTheCarrier_GetsTheN2OfItsOwnFrequency()
         {
             var table = new[] { 600e-9, 4.0e-20, 1200e-9, 2.0e-20 };
             var spectrum = new TableKerrSpectrum(new[] { table[0], table[2] }, new[] { table[1], table[3] });
-            foreach (double lam in new[] { 700e-9, 1030e-9 })
+            double n2Carrier = spectrum.Value(W(Lam));
+            foreach (double line in new[] { 700e-9, 950e-9 })
             {
-                double n2 = spectrum.Value(W(lam));
-                var pulse = O("shape", "superGaussian", "order", 8, "centerWavelengthM", lam, "durationFwhmS", 1e-12, "energyJ", 5e-4);
-                var low = O("shape", "superGaussian", "order", 8, "centerWavelengthM", lam, "durationFwhmS", 1e-12, "energyJ", 5e-14);
-                var hi = Run(Table(table), pulse, false, n2: n2); var lo = Run(Table(table), low, false, n2: n2);
-                double i0 = Math.Pow(hi.Input.TemporalAx()[At(hi, 0)].Magnitude, 2) / Area;
-                double phi = Wrap(hi.Output.TemporalAx()[At(hi, 0)].Phase - lo.Output.TemporalAx()[At(lo, 0)].Phase);
-                Assert.Close(W(lam) / C * L * n2 * i0, phi, 1e-5, 0, "phase at " + lam);
+                // a Gaussian line of 1 ps transform-limited duration
+                double w1 = W(line), fwhm = 4 * Math.Log(2) / 1e-12;
+                var lam = new double[401]; var s = new double[401];
+                for (int i = 0; i < lam.Length; i++)
+                {
+                    double w = w1 + (200 - i) * fwhm / 50;
+                    lam[i] = 2 * Math.PI * C / w;
+                    s[i] = Math.Exp(-4 * Math.Log(2) * Math.Pow((w - w1) / fwhm, 2)) / (lam[i] * lam[i]);   // per unit wavelength
+                }
+                JsonObject Pulse(double energy) => O("shape", "spectrum", "centerWavelengthM", Lam, "energyJ", energy, "spectrum", O("wavelengthsM", lam, "intensity", s));
+                var hi = Run(Table(table), Pulse(5e-4), false, n2: n2Carrier); var lo = Run(Table(table), Pulse(5e-14), false, n2: n2Carrier);
+                int k = At(hi, 0);
+                double i0 = Math.Pow(hi.Input.TemporalAx()[k].Magnitude, 2) / Area;
+                double phi = Wrap(hi.Output.TemporalAx()[k].Phase - lo.Output.TemporalAx()[At(lo, 0)].Phase);
+                double expected = W(Lam) / C * L * spectrum.Value(w1) * i0;
+                Assert.Close(expected, phi, 1e-5, 0, "phase of the line at " + line);
+                Assert.Greater(Math.Abs(spectrum.Value(w1) / n2Carrier - 1), 0.05, "the line sees an n2 unlike the carrier's");
                 Assert.True(!hi.Warnings.Any(x => x.Contains("n2Spectrum")), "no warning when n2 matches the table");
             }
             var off = Run(Table(table), Gauss(Lam, 1e-12, 1e-9), false, n2: 5e-20);

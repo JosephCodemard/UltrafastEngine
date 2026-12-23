@@ -527,25 +527,42 @@ namespace UltrafastEngine.Physics
 
         private const long MaxDarkSteps = 1000000;
 
-        /// <summary>The states at the start of the window: initialM3, or what the previous pass of this scope left, relaxed over the dark gap.</summary>
+        /// <summary>The states at the start of the window: initialM3, or what the previous pass of this scope left, relaxed over the dark gap.
+        /// The stored depth samples of a point are relaxed once per pass, at its first evaluation; later depths interpolate them.</summary>
         private double[] StartStates()
         {
             var y = (double[])_m.InitialM3.Clone();
             var store = _owner.Store;
             if (!_m.Persist || store == null) return y;
-            var stored = new double[_S];
-            if (!store.TryState(_owner.StoreKey, (_ctx.X, _ctx.Y), _owner.Zeta(_ctx), stored, out double tEnd)) return y;
-            double gap = _m.DarkTimeS;
-            if (double.IsNaN(gap))
+            var point = (_ctx.X, _ctx.Y);
+            if (!_owner.TryRelaxed(point, out var zeta, out var relaxed, out var tEnd))
             {
-                gap = _ctx.T[0] + _ctx.TArrival - tEnd;
-                double window = _ctx.T[_ctx.N - 1] - _ctx.T[0];
-                if (gap < -1e-9 * window)
-                    throw new ModelException(string.Format(CultureInfo.InvariantCulture, "{0}: the passes of element {1} overlap in lab time (gap {2:G4} s at z = {3:G4} m): the window is longer than the time between passes. Set persist.darkTimeS to the time between the passes, or shorten the window.", _m.Origin, _ctx.ElementId, gap, _ctx.Z));
-                gap = Math.Max(0, gap);
+                if (!store.TryTable(_owner.StoreKey, point, out zeta, out var stored, out tEnd)) return y;
+                double gap = _m.DarkTimeS;
+                if (double.IsNaN(gap))
+                {
+                    // the same at every depth: both passes cross the medium at the same group velocity
+                    var at = new double[_S];
+                    gap = _ctx.T[0] + _ctx.TArrival - PopulationStore.Interpolate(zeta, stored, tEnd, _owner.Zeta(_ctx), at);
+                    double window = _ctx.T[_ctx.N - 1] - _ctx.T[0];
+                    if (gap < -1e-9 * window)
+                        throw new ModelException(string.Format(CultureInfo.InvariantCulture, "{0}: the passes of element {1} overlap in lab time (gap {2:G4} s at z = {3:G4} m): the window is longer than the time between passes. Set persist.darkTimeS to the time between the passes, or shorten the window.", _m.Origin, _ctx.ElementId, gap, _ctx.Z));
+                    gap = Math.Max(0, gap);
+                }
+                int iz = Array.IndexOf(_m.Variables, "z");
+                double here = iz >= 0 ? _v[iz] : 0;
+                relaxed = new double[zeta.Length][];
+                for (int k = 0; k < zeta.Length; k++)
+                {
+                    relaxed[k] = (double[])stored[k].Clone();
+                    if (iz >= 0) _v[iz] = zeta[k] * _ctx.ElementLength;   // the dark rates at that depth
+                    Relax(relaxed[k], tEnd[k], gap);
+                }
+                if (iz >= 0) _v[iz] = here;
+                _owner.SetRelaxed(point, zeta, relaxed, tEnd);
             }
-            Relax(stored, tEnd, gap);
-            return stored;
+            PopulationStore.Interpolate(zeta, relaxed, tEnd, _owner.Zeta(_ctx), y);
+            return y;
         }
 
         /// <summary>Integrates the states alone (no plasma) with classical RK4 between the samples and records them.</summary>
@@ -730,6 +747,24 @@ namespace UltrafastEngine.Physics
             store.Join(StoreKey, lengthM, Model.StateNames);
         }
 
+        // the stored states of this pass after the dark gap, per point (cleared with the tallies before every pass)
+        private readonly Dictionary<(double, double), (double[] Zeta, double[][] Y, double[] TEnd)> _relaxed = new Dictionary<(double, double), (double[], double[][], double[])>();
+
+        internal bool TryRelaxed((double, double) point, out double[] zeta, out double[][] y, out double[] tEndS)
+        {
+            lock (_lock)
+            {
+                bool found = _relaxed.TryGetValue(point, out var t);
+                (zeta, y, tEndS) = t;
+                return found;
+            }
+        }
+
+        internal void SetRelaxed((double, double) point, double[] zeta, double[][] y, double[] tEndS)
+        {
+            lock (_lock) _relaxed[point] = (zeta, y, tEndS);
+        }
+
         internal double Zeta(ResponseContext ctx) => ctx.ElementLength > 0 ? Math.Max(0, Math.Min(1, ctx.Z / ctx.ElementLength)) : 0;
 
         internal void CountSteps(long steps) { lock (_lock) _sampleSteps += steps; }
@@ -835,7 +870,7 @@ namespace UltrafastEngine.Physics
         {
             lock (_lock)
             {
-                _points.Clear(); _ends.Clear(); _start = new double[Model.StateNames.Length]; _peak = new double[Model.StateNames.Length]; _final = new double[Model.StateNames.Length];
+                _points.Clear(); _ends.Clear(); _relaxed.Clear(); _start = new double[Model.StateNames.Length]; _peak = new double[Model.StateNames.Length]; _final = new double[Model.StateNames.Length];
                 for (int q = 0; q < _peak.Length; q++) { _peak[q] = double.NegativeInfinity; _final[q] = double.NegativeInfinity; _start[q] = double.NegativeInfinity; }
                 _sampleSteps = 0; _dark = 0; _darkT = 0; _nonLinear.Clear();
             }

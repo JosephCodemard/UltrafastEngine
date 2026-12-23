@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1850 tests** in 207 classes. **1484** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **46** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1851 tests** in 207 classes. **1485** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **46** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -64,7 +64,7 @@ Every C# test of the engine: **1850 tests** in 207 classes. **1484** of them che
 | [CPU FFTs and compute back-ends](#computetests) | `ComputeTests` | 5 | 1 |
 | [Core sweep: element keys that override the material's must be read from the element itself](#coresweeptests) | `CoreSweepTests` | 5 | 5 |
 | [Crystal chains and phase-matching limits: SHG to THG, length against bandwidth](#crystalchaintests) | `CrystalChainTests` | 16 | 16 |
-| [χ(2) crystals: SHG, OPA, QPM, cascading, phase matching, aux beams](#crystalfwmtests) | `CrystalFwmTests` | 6 | 6 |
+| [χ(2) crystals: SHG, OPA, QPM, cascading, phase matching, aux beams](#crystalfwmtests) | `CrystalFwmTests` | 7 | 7 |
 | [χ(2) crystals: spatial walk-off](#crystalwalkofftests) | `CrystalWalkOffTests` | 1 | 1 |
 | [Curved end faces in the tracked beam: surface power, Coddington astigmatism, cylindrical faces, errors](#curvedfacetests) | `CurvedFaceTests` | 22 | 22 |
 | [Delayed light: the tail ledger, ghosts, echoes, coating ripple, scatter, detectors](#delayedlighttests) | `DelayedLightTests` | 34 | 12 |
@@ -1170,6 +1170,7 @@ Crystal chains and phase-matching limits: SHG to THG, length against bandwidth.
 | `DegenerateSplit_EqualsTheSingleField` | one wave split into two identical fields is the same wave: the sum of the two chi(3) rates equals the rate of the single field (isotropic chi(3) of the total field) | 1e-13 of the largest rate (rounding) |
 | `NearDegenerateOpa_SidebandGrowsAsTheSmallSignalFormula` | small-signal four-wave mixing of two fields of one polarisation in a constant-index crystal (no mismatch): the sideband at 2 w_s - w_i on the signal grid is \|A\| = k_s n2 \|A_s\|^2 \|A_i\| L / A_eff | 1e-6 (phase differences of order B^2 with B = 1e-3) |
 | `PhotonNumber_Conserved_WithFwm` | conjugate four-wave processes have equal overlap integrals: the total photon number of the fields is conserved (one field per polarisation in each band; three fields with unequal radii) | 1e-13 for the rate; 1e-9 after propagation |
+| `PhotonNumber_Conserved_WithLargeOffsets` | conservation of the photon number when the fields are far apart (type-II OPA 515 / 859 / 1288 nm, and two pumps with a signal between them): a four-wave process is kept with all its outputs or not at all; without self-steepening the photons counted at the carriers, sum E_j / w_j, are conserved | 1e-13 for the rate; 1e-9 after propagation |
 | `ShgTypeII_ReportsItsTerms_AndNonCollinearBeamsLeaveThemOut` | type-II SHG has the coherent term between its two fundamentals; crossing beams leave it out and say so | counts and notes |
 | `ShgTypeI_HasNoFwmTerms` | type-I SHG has no phase-sensitive chi(3) monomial inside the modelled bands: the run equals the one with fourWaveMixing false | bit for bit |
 | `TypeII_CoherentTerm_MatchesTheTwoWaveSolution` | undepleted two-wave solution of the isotropic Kerr effect for orthogonal waves at one carrier (strong slow wave P, weak fast wave): A_f = B e^{i(gamma P + dk/2) z}, dB/dz = i kappa B + i mu B*, kappa = -gamma P / 3 - dk / 2, mu = gamma P / 3, dk = 2 (K_slow - K_fast) | 1e-6 of the input weak field (neglected: its own Kerr effect, P_f / P = 1e-8) |
@@ -2115,7 +2116,7 @@ Nonlinear propagation.
 | `Operator_TwoTones_CrossPhaseIsTheGeometricMean` | weak probe at omega_p beside a pump at omega_s: rate_p = i k n2(omega0) [q_p^4 \|A_p\|^2 + 2 q_p^2 q_s^2 \|A_s\|^2] A_p, cross-phase 2 sqrt(n2_p n2_s) I_s | 1e-12 (exact bins; the mixing tone lands on another bin) |
 | `PhotonNumber_IsConserved_WithSteepening` | d/dz sum \|A(w)\|^2 / w = 2 Re sum i B* F[\|B\|^2 B] / c = 0 with B = q A and self-steepening | 1e-6 (the stepper tolerance, as for the frequency-dependent effective area) |
 | `Run_ChirpedPulse_PhaseFollowsTheInstantaneousFrequency` | linearly chirped pulse in a medium without dispersion: phi(t) = k0 L n2 I(t) (omega(t) / omega0)^4 for n2 proportional to omega^4, omega(t) the instantaneous frequency of the input | 1e-5 (adiabatic limit: corrections of order 1 / (GDD omega0^2) for a chirp of 2e4 fs^2) |
-| `Run_TwoCarriers_PhaseFollowsTheSpectrum` | flat top at two carriers, n2 = the table value at each: phi = (omega0 / c) L n2(lambda) I; a table that differs from n2 at the carrier warns | 1e-5 (second-order variation of n2 over a 1 ps pulse's band, about 1e-6) |
+| `Run_LineAwayFromTheCarrier_GetsTheN2OfItsOwnFrequency` | a narrow line at a frequency away from the carrier w0, without self-steepening: phi = (w0 / c) L n2(line) I, n2(line) the table value there (element n2 = table value at the carrier); a table that differs from n2 at the carrier warns | 1e-5 (second-order variation of n2 over a 1 ps pulse's band, about 1e-6) |
 | `Spatial_Operator_MatchesThe1D` | identity: every transverse point of the spatial operator is the 1-D operator with area 1 m^2 | 1e-10 (Hankel round trip) |
 | `TwoBand_G2SeriesAndRatio` | Sheik-Bahae, Hagan and Van Stryland, PRL 65, 96 (1990), eq. 6; the series of 2 (1 - 2x)^(3/2) gives G2 64 = 7/8 + (9/8) x + (99/64) x^2 + ... | 1e-10 (series), 1e-7 (series against the closed form), 1e-14 (the model) |
 

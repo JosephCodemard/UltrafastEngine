@@ -150,6 +150,47 @@ namespace UltrafastEngine.Tests
             Assert.Close(Photons(state), Photons(outS), 1e-9, 0, "total photon number");
         }
 
+        [Test(Reference = "conservation of the photon number when the fields are far apart (type-II OPA 515 / 859 / 1288 nm, and two pumps with a signal between them): a four-wave process is kept with all its outputs or not at all; without self-steepening the photons counted at the carriers, sum E_j / w_j, are conserved", Tolerance = "1e-13 for the rate; 1e-9 after propagation")]
+        public void PhotonNumber_Conserved_WithLargeOffsets()
+        {
+            double W(double ratio) => Math.Round(1.25 * ratio * W0 / Dw) * Dw;   // every carrier above the half window (positive frequencies only)
+            var cases = new (string name, double[] ratio, string[] role, bool terms)[]
+            {
+                // carriers 2 : 1.2 : 0.8 -- A_s^2 A_i* lands near the pump, its partners near no field: the whole process is left out
+                ("type-II OPA", new[] { 1.2, 0.8, 2.0 }, new[] { "fast", "slow", "slow" }, false),
+                // 2 w_s = w_p + w_i to a few bins: the whole process is kept
+                ("orthogonal pair", new[] { 1.0, 1.2, 0.8 }, new[] { "fast", "slow", "slow" }, true),
+            };
+            foreach (var (name, ratio, role, terms) in cases)
+                foreach (bool steep in new[] { true, false })
+                {
+                    var fields = new Chi2Field[3];
+                    for (int j = 0; j < 3; j++) fields[j] = Field(role[j], W(ratio[j]) + (terms && j == 0 ? 3 * Dw : 0), 1.7, (70 + 40 * j) * 1e-6);
+                    var p = Problem(fields, 1e-3, steep: steep);
+                    Assert.Equal(terms, p.FourWaveTerms > 0, name + ": " + p.FourWaveTerms + " terms");
+                    double area = Math.PI * 100e-6 * 100e-6 / 2, power = 0.5 / (W0 / C * N2 / area * 1e-3);
+                    var state = new Complex[3 * N];
+                    for (int j = 0; j < 3; j++)
+                    {
+                        var g = fields[j].Grid; double amp = Math.Sqrt(power / (j + 1));
+                        Array.Copy(Spectrum(i => amp * Math.Exp(-Math.Pow(g.Time[i] / 60e-15, 2)) * Complex.FromPolarCoordinates(1, 0.7 * j)), 0, state, j * N, N);
+                    }
+                    double Weight(int j, int i) => steep ? fields[j].Grid.OmegaAbsolute[i] : fields[j].Omega0;
+                    double Photons(Complex[] a) { double s = 0; for (int j = 0; j < 3; j++) for (int i = 0; i < N; i++) s += Math.Pow(a[j * N + i].Magnitude, 2) / Weight(j, i); return s; }
+                    var rate = Rate(p, state, 0.3e-3);
+                    double flux = 0, scale = 0;
+                    for (int j = 0; j < 3; j++)
+                        for (int i = 0; i < N; i++)
+                        {
+                            var t = Complex.Conjugate(state[j * N + i]) * rate[j * N + i] / Weight(j, i);
+                            flux += t.Real; scale += t.Magnitude;
+                        }
+                    Assert.Less(Math.Abs(flux) / scale, 1e-13, name + ", steepening " + steep + ": photon flux of the rate");
+                    var outS = Steppers.Propagate(p, state, new StepperSettings { Method = "rk4ip", FixedSteps = 400 }, new StepStatistics());
+                    Assert.Close(Photons(state), Photons(outS), 1e-9, 0, name + ", steepening " + steep + ": total photon number");
+                }
+        }
+
         private static RunResult Shg(string type, bool? fwm)
         {
             var el = O("id", "x", "type", "crystal", "crystal", "BBO", "lengthM", 5e-4, "interaction", O("process", "shg", "type", type), "beam", O("kind", "gaussian", "w0M", 100e-6), "output", "sh");

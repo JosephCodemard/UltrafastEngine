@@ -8,6 +8,7 @@
 // Chi2Problem (partial): BuildFourWave(vRefInv), AddFourWave(t, nt, z); FourWaveTerms, FourWaveDropped, FourWaveMaxMismatchPerM.
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Numerics;
 using UltrafastEngine.Models;
 using UltrafastEngine.Numerics;
@@ -26,7 +27,7 @@ namespace UltrafastEngine.Crystals
             public Complex[] Carrier;       // e^{-i offset t}, or null for no offset
         }
 
-        /// <summary>A monomial is a sideband of a field when its frequency is within this fraction of the field's carrier.</summary>
+        /// <summary>A process is kept when its frequency offset is within this fraction of the lowest carrier of its four waves.</summary>
         public const double MaxSidebandOffset = 0.25;
 
         private FourWave[] _fwm = new FourWave[0];
@@ -46,9 +47,10 @@ namespace UltrafastEngine.Crystals
             double dw = _f[0].Grid.DOmega, halfWindow = 0.5 * _n * dw;
             double K(int j) => _f[j].Kz[_f[j].Grid.CarrierIndex];
 
-            void Add(int a, int b, int c, string pol, double f)
+            // the fields of polarisation pol whose carrier is nearest to omega (two when tied), and that distance
+            List<int> Nearest(string pol, double omega, out double nearest)
             {
-                double omega = _f[a].Omega0 + _f[b].Omega0 - _f[c].Omega0, nearest = double.PositiveInfinity;
+                nearest = double.PositiveInfinity;
                 var to = new List<int>();
                 for (int d = 0; d < _K; d++)
                 {
@@ -57,9 +59,23 @@ namespace UltrafastEngine.Crystals
                     if (off < nearest - 0.5 * dw) { nearest = off; to.Clear(); to.Add(d); }
                     else if (off <= nearest + 0.5 * dw) to.Add(d);
                 }
-                // a sideband of that field: inside its window and close to its carrier. Further out are third-harmonic-like and rectified
-                // products (the envelope model leaves those out), and their conjugate processes are not sidebands of any field
-                if (to.Count == 0 || nearest > EdgeStart * halfWindow || nearest > MaxSidebandOffset * _f[to[0]].Omega0) { FourWaveDropped++; return; }
+                return to;
+            }
+
+            // The process a + b <-> c + d of the monomial A_a A_b A_c* -> d also drives a, b and c: those outputs must land on their own fields.
+            // A partner whose conjugated field is in its pair is a self- or cross-phase monomial (a sideband process), which Nonlinear holds.
+            bool Returns(int x, int i, int j, int k) => k == i || k == j || Nearest(_f[x].Role, _f[i].Omega0 + _f[j].Omega0 - _f[k].Omega0, out _).Contains(x);
+
+            void Add(int a, int b, int c, string pol, double f)
+            {
+                double omega = _f[a].Omega0 + _f[b].Omega0 - _f[c].Omega0;
+                var to = Nearest(pol, omega, out double nearest);
+                // Kept or dropped as a whole process: the offset omega_a + omega_b - omega_c - omega_d has the same size for all four outputs and is
+                // limited by the lowest of the four carriers (and by the window), so no output is kept whose partners are left out. Further out are
+                // third-harmonic-like and rectified products, which the envelope model leaves out.
+                if (to.Count == 0 || nearest > EdgeStart * halfWindow
+                    || to.Any(d => nearest > MaxSidebandOffset * Math.Min(Math.Min(_f[a].Omega0, _f[b].Omega0), Math.Min(_f[c].Omega0, _f[d].Omega0))
+                        || !Returns(a, d, c, b) || !Returns(b, d, c, a) || !Returns(c, a, b, d))) { FourWaveDropped++; return; }
                 FourWaveTerms++;
                 foreach (int d in to)
                 {
