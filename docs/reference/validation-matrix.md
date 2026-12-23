@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1803 tests** in 200 classes. **1442** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **46** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1810 tests** in 201 classes. **1449** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **46** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -64,6 +64,7 @@ Every C# test of the engine: **1803 tests** in 200 classes. **1442** of them che
 | [CPU FFTs and compute back-ends](#computetests) | `ComputeTests` | 5 | 1 |
 | [Core sweep: element keys that override the material's must be read from the element itself](#coresweeptests) | `CoreSweepTests` | 5 | 5 |
 | [Crystal chains and phase-matching limits: SHG to THG, length against bandwidth](#crystalchaintests) | `CrystalChainTests` | 16 | 16 |
+| [χ(2) crystals: SHG, OPA, QPM, cascading, phase matching, aux beams](#crystalfwmtests) | `CrystalFwmTests` | 6 | 6 |
 | [χ(2) crystals: spatial walk-off](#crystalwalkofftests) | `CrystalWalkOffTests` | 1 | 1 |
 | [Curved end faces in the tracked beam: surface power, Coddington astigmatism, cylindrical faces, errors](#curvedfacetests) | `CurvedFaceTests` | 22 | 22 |
 | [Delayed light: the tail ledger, ghosts, echoes, coating ripple, scatter, detectors](#delayedlighttests) | `DelayedLightTests` | 34 | 12 |
@@ -102,7 +103,7 @@ Every C# test of the engine: **1803 tests** in 200 classes. **1442** of them che
 | [Components: beam tracking, ND filters, plates and ghosts, polarisers, Faraday rotators, waveplates, chirped mirrors, aberrations, pedestals](#ghostdefocustests) | `GhostDefocusTests` | 6 | 6 |
 | [Memory safety: GPU](#gpumemorytests) | `GpuMemoryTests` | 5 | 5 |
 | [GPU back-ends: rate-equation gain against the CPU](#gpurateequationtests) | `GpuRateEquationTests` | 6 | 6 |
-| [GPU back-ends (CUDA / OpenCL) against the CPU](#gputests) | `GpuTests` | 59 | 54 |
+| [GPU back-ends (CUDA / OpenCL) against the CPU](#gputests) | `GpuTests` | 60 | 55 |
 | [Transverse grid boundary check and adaptive widening](#gridboundarytests) | `GridBoundaryTests` | 3 | 3 |
 | [Grid, carrier and solver accuracy](#gridsolvertests) | `GridSolverTests` | 13 | 13 |
 | [Grid planner: B-integral estimate reuses the group delays](#groupdelayplanningtests) | `GroupDelayPlanningTests` | 3 | 1 |
@@ -1154,6 +1155,19 @@ Crystal chains and phase-matching limits: SHG to THG, length against bandwidth.
 | `ShgThenSfg_MainAndFedBeamsCanSwap` | the crystal does not care which beam is called main | 1e-3 |
 | `YTiltOnAnArm_Warns` | a y tilt is not in the crystal's plane: it must say so | exact |
 
+## CrystalFwmTests
+
+χ(2) crystals: SHG, OPA, QPM, cascading, phase matching, aux beams.
+
+| test | reference | tolerance |
+|---|---|---|
+| `DegenerateSplit_EqualsTheSingleField` | one wave split into two identical fields is the same wave: the sum of the two chi(3) rates equals the rate of the single field (isotropic chi(3) of the total field) | 1e-13 of the largest rate (rounding) |
+| `NearDegenerateOpa_SidebandGrowsAsTheSmallSignalFormula` | small-signal four-wave mixing of two fields of one polarisation in a constant-index crystal (no mismatch): the sideband at 2 w_s - w_i on the signal grid is \|A\| = k_s n2 \|A_s\|^2 \|A_i\| L / A_eff | 1e-6 (phase differences of order B^2 with B = 1e-3) |
+| `PhotonNumber_Conserved_WithFwm` | conjugate four-wave processes have equal overlap integrals: the total photon number of the fields is conserved (one field per polarisation in each band; three fields with unequal radii) | 1e-13 for the rate; 1e-9 after propagation |
+| `ShgTypeII_ReportsItsTerms_AndNonCollinearBeamsLeaveThemOut` | type-II SHG has the coherent term between its two fundamentals; crossing beams leave it out and say so | counts and notes |
+| `ShgTypeI_HasNoFwmTerms` | type-I SHG has no phase-sensitive chi(3) monomial inside the modelled bands: the run equals the one with fourWaveMixing false | bit for bit |
+| `TypeII_CoherentTerm_MatchesTheTwoWaveSolution` | undepleted two-wave solution of the isotropic Kerr effect for orthogonal waves at one carrier (strong slow wave P, weak fast wave): A_f = B e^{i(gamma P + dk/2) z}, dB/dz = i kappa B + i mu B*, kappa = -gamma P / 3 - dk / 2, mu = gamma P / 3, dk = 2 (K_slow - K_fast) | 1e-6 of the input weak field (neglected: its own Kerr effect, P_f / P = 1e-8) |
+
 ## CrystalWalkOffTests
 
 χ(2) crystals: spatial walk-off.
@@ -1772,6 +1786,7 @@ GPU back-ends (CUDA / OpenCL) against the CPU.
 | `FakeFp32OnlyDevice_IsTakenOnlyForSingleRuns_AlsoUnderAuto` | G2: an FP32-only device is taken only with compute.precision single (also under auto); a double run says why it does not use it | -- |
 | `Fft_BuiltInAndVendor_MatchTheManagedFft` | cross-check: the managed CPU FFT | -- |
 | `Fft_SinglePrecision_UsesTheVendorPlanWhereThereIsOne_AndIsAsAccurateAsTheBuiltInKernels` | cuFFT C2C plan for single and mixed precision, cross-check against the double-precision FFT of the same (float-rounded) input | 5e-6 (float rounding) |
+| `Fwm_Device_FallsBackWithANote` | a device run of a crystal with four-wave mixing between its fields falls back to the CPU result and says why; without it the device runs | 1e-15 (fallback), 1e-09 (device) |
 | `GasRotationalRaman_ScalarAndVector_MatchTheCpu` | cross-check: the CPU solver (RotationalRamanResponse.Convolve, EnvelopeProblem.Nonlinear) | 1e-09 |
 | `GasRotationalRaman_Spatial_RadialAndCartesian_MatchTheCpu` | cross-check: the CPU solver (SpatialEnvelopeProblem.Nonlinear with the orientational response) | 1e-09 |
 | `GasVibrationalRaman_MatchesTheCpu` | cross-check: the CPU solver with the gas vibrational Raman line (H2 Q-branch, 124.6 THz, damped oscillator added to the rotational kernel); the line is a real term (switching it off moves the field by far more than the tolerance) and the device carries it | 1e-09 |

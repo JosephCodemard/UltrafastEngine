@@ -2,6 +2,10 @@
 
 ## 1.0.0 (2026-12-04)
 
+**Four-wave mixing between crystal fields**
+- Added: the phase-sensitive χ(3) terms between the fields of a `crystal` (the coherent term of orthogonal waves as in type-II SHG, the sidebands of a near-degenerate signal and idler), on by default; `fourWaveMixing: false` keeps SPM and XPM only; `values.fwmTerms` and `fwmTermsDropped` ([Crystals](docs/reference/crystals.md#four-wave-mixing-between-the-fields)). Python: `crystal(..., four_wave_mixing=...)`. `chi3` and `fourWaveMixing` take `replace` overrides. Collinear beams, CPU only. Type-II SHG results change and take more steps.
+- Tests: `CrystalFwmTests` (6 new), `GpuTests.Fwm_Device_FallsBackWithANote`.
+
 **Cross-phase modulation in 1-D crystals**
 - Fixed: the 1-D crystal model used twice the mode area for cross-phase modulation between two fields, so it was half of the bulk and spatial-model value (XPM equal to SPM for one polarisation instead of twice it). The area is now π (w_a² + w_b²)/4; self-phase modulation is unchanged. Results of 1-D crystal runs with χ(3) and two or more strong fields change ([Crystals](docs/reference/crystals.md)).
 

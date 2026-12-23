@@ -510,7 +510,9 @@ class CrystalElement(TypedDict, total=False):
     ionization: Any
     """Photo-ionisation and plasma: each field ionises at its own carrier and intensity, the densities add (Keldysh or MPI; band gap from the catalogue): true or an ionization object (element-level only; off by default) Default: false."""
     chi3: bool
-    """Include the crystal's chi(3) (SPM/XPM) Default: true."""
+    """Include the crystal's chi(3) (self- and cross-phase modulation, four-wave mixing) Default: true."""
+    fourWaveMixing: bool
+    """Include chi(3) four-wave mixing between the crystal's fields (collinear beams only; CPU only when terms exist) Default: true."""
     n2: float
     """n2 of the crystal [m^2/W]"""
     seedNoise: bool

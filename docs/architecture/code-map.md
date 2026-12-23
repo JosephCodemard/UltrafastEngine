@@ -201,6 +201,7 @@ The sections above describe the main flow. These tables name the remaining files
 | `Crystals/PhaseMatching.cs` | three-wave geometry in a crystal: roles of the waves, phase matching |
 | `Crystals/CrystalElement.cs` | the chi(2) crystal element acting on the main beam |
 | `Crystals/Chi2Problem.cs` | coupled-wave chi(2) propagation of two or three fields on one grid, 1-D or spatial, with chi(3) terms and photo-ionisation |
+| `Crystals/Chi2FourWave.cs` | chi(3) four-wave mixing between those fields: the list of monomials, their overlap, phase and target field |
 | `Gain/GainMedium.cs` | a laser gain medium: cross sections, lifetime, doping, host, thermal data |
 | `Gain/GainCrystal.cs` | the pumped gain crystal: pump kinds, N2 per slice and cell, `PumpCw`, `Decay`, the pulse pass |
 | `Gain/GainElements.cs` | `GainElement` and `AmplifierElement` (the active elements), `GainRun` (pulse trains, pumping between pulses) and their configuration |

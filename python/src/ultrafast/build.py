@@ -676,21 +676,24 @@ def crystal(id: str, crystal: Any, length_m: float, process: str = "shg", type: 
             noncollinear: Any = None, external_angle_deg: Optional[float] = None, qpm: Any = None, aux: Optional[list] = None, output: Optional[str] = None,
             main_role: Optional[str] = None, record: Optional[list] = None, beam: Optional[Mapping[str, Any]] = None,
             transverse: Optional[Mapping[str, Any]] = None, deff_pm_per_v: Optional[float] = None, seed_noise: Optional[bool] = None,
-            temperature_c: Optional[float] = None, overlap: Any = None, chi3: Optional[bool] = None, faces: Any = None, **extra) -> "T.CrystalElement":
+            temperature_c: Optional[float] = None, overlap: Any = None, chi3: Optional[bool] = None, faces: Any = None,
+            four_wave_mixing: Optional[bool] = None, **extra) -> "T.CrystalElement":
     """A chi(2) crystal element (docs/reference/crystals.md).
 
     ``cut`` = "auto" (phase matched at the nominal wavelengths) or {"thetaDeg": .., "phiDeg": ..}; ``noncollinear`` in
     degrees (inside the crystal) or "magic"; ``external_angle_deg`` the angle outside (sfg: between the inputs; opa / dfg: the
     pump's to the signal); with neither, the arms' ``tiltXRad`` give it in a Branched system; ``qpm`` = True / a period in m / {"periodM": .., "model": "averaged"|"domains", "phaseDeg": ..};
     ``type`` defaults to "I" (birefringent) or "0" (QPM); ``overlap`` = "gaussian" (default) | "planeWave" |
-    {"model": "planeWave", "radiusM": ..} | {"areaM2": ..} (1-D coupling model); ``chi3=False`` switches SPM/XPM off; ``faces``: the
+    {"model": "planeWave", "radiusM": ..} | {"areaM2": ..} (1-D coupling model); ``chi3=False`` switches the crystal's chi(3) off, ``four_wave_mixing=False``
+    keeps only self- and cross-phase modulation; ``faces``: the
     end faces (:func:`faces`; one isotropic index, the crystal's x / ordinary index)."""
     inter = _clean({"process": process, "type": type, "noncollinearDeg": noncollinear, "externalAngleDeg": external_angle_deg,
                     "qpm": qpm if (qpm is None or isinstance(qpm, (bool, dict))) else {"periodM": qpm}})
     return _clean({"id": id, "type": "crystal", "crystal": crystal, "lengthM": length_m, "cut": cut, "interaction": inter,
                    "aux": aux, "output": output, "mainRole": main_role, "record": record, "beam": beam,
                    "transverse": transverse, "deffPmPerV": deff_pm_per_v, "seedNoise": seed_noise,
-                   "temperatureC": temperature_c, "overlap": overlap, "chi3": chi3, "faces": faces, **extra})
+                   "temperatureC": temperature_c, "overlap": overlap, "chi3": chi3, "fourWaveMixing": four_wave_mixing,
+                   "faces": faces, **extra})
 
 
 # gain media (docs/reference/gain.md)

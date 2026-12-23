@@ -38,6 +38,7 @@ The keys that matter; every key with its default is in the generated reference: 
 | `temperatureC` | °C | crystal temperature: used by the temperature-dependent e-ray indices of `LiNbO3` and `MgO:LiNbO3` (20 °C when not given); for the other crystals a value more than 5 °C from 20 °C is ignored with a note (a user crystal without `base` ignores it without a note) |
 | `deffPmPerV` | pm/V | effective nonlinearity; replaces the tensor contraction |
 | `chi3`, `n2` | m²/W (`n2`) | χ(3) of the crystal on (default) or off; `n2` replaces the catalogue value |
+| `fourWaveMixing` | | [four-wave mixing between the fields](#four-wave-mixing-between-the-fields), on by default |
 | `seedNoise`, `noiseSeed` | | vacuum-noise seeding of the generated fields (off by default; seed 12345) |
 | `ionization` | | photo-ionisation and plasma per field: `true` or an [ionisation](ionization.md) object; needs a band gap in the catalogue or `ionization.bandGapEv`; off by default |
 | `spectralMargin` | | internal spectral span factor (2.5; at least 1.2) ([Internal grid](#internal-grid-and-spectral-margin)) |
@@ -205,7 +206,8 @@ L_j(ω) = i [kz_j(ω) − kz_j(ω_j) − (ω − ω_j)/v_ref] − α_j(ω)/2   (
 * Exact dispersion of every field (no Taylor expansion): group-velocity mismatch, GVD and higher orders, the
   frequency dependence of the phase mismatch (acceptance bandwidths) all follow from kz(ω).
 * The ω factors are applied per frequency (self-steepening of the χ(2) terms) when `physics.selfSteepening` is on.
-* χ(3): SPM and XPM of all fields with the crystal's n2 (`"n2"` overrides it). `"chi3": false` switches it off, and so
+* χ(3): SPM, XPM and [four-wave mixing](#four-wave-mixing-between-the-fields) of all fields with the crystal's n2
+  (`"n2"` overrides it). `"chi3": false` switches it off, and so
   does `physics.nonlinear: false` in the run spec. In the 1-D model each field is a Gaussian mode of 1/e² radius w, and
   one rule gives every χ(3) coefficient: 1/A = 2 ∫ u_a u_b u_c u_d dA, with u_j the mode normalised to ∫u_j² dA = 1.
   Self-phase therefore uses the area π w²/2 (the on-axis value) and cross-phase between fields a and b uses
@@ -215,6 +217,40 @@ L_j(ω) = i [kz_j(ω) − kz_j(ω_j) − (ω − ω_j)/v_ref] − α_j(ω)/2   (
   photon bookkeeping (below 1e-9 in the collinear OPA test).
 * **Noise seeding**: `"seedNoise": true` adds one photon per mode (random phase, `noiseSeed`, default 12345) to the
   generated field: parametric superfluorescence, OPG from noise. Off by default.
+
+### Four-wave mixing between the fields
+
+The crystal's χ(3) is that of an isotropic medium acting on the total field, split into the two polarisations p = slow,
+fast (E_p is the sum of the fields of polarisation p, q is the other one):
+
+```
+N_p = i (ω/c) n2 [ (E_p E_p*) E_p + 2/3 (E_q E_q*) E_p + 1/3 E_q E_q E_p* ]
+```
+
+SPM and XPM are the parts in which a field keeps its own frequency. Every other product A_a A_b A_c* goes to the field of
+its polarisation whose carrier is nearest to ω_a + ω_b − ω_c, at that frequency, with the phase of the four carriers
+in the co-moving frame. The same overlap rule, 1/A = 2 ∫ u_a u_b u_c u_d dA, gives the 1-D coefficient. Terms exist when
+
+* two orthogonal fields share a carrier (type-II SHG: the coherent term `1/3 A_slow² A_fast*` moves light between them);
+* signal and idler are close in frequency (sidebands at 2 ω_s − ω_i and 2 ω_i − ω_s, on the grids of the two fields).
+
+A product whose frequency falls outside the window of the nearest field of its polarisation, or further than a quarter
+of that field's carrier frequency from it, is not included: it is not a sideband of a modelled field (third-harmonic-like
+and rectified products, which the envelope models leave out, are among them).
+`values.fwmTerms` and `values.fwmTermsDropped` give the two counts. Type-I SHG has no term.
+
+* `"fourWaveMixing": false` keeps SPM and XPM only (`four_wave_mixing=False` in Python). Both keys can be set by a
+  `replace` override.
+* Non-collinear and crossing beams leave the terms out (their transverse mismatch has no place in these equations),
+  with a note.
+* A crystal with terms runs on the CPU; a device back-end falls back with a note.
+* The step is limited to 0.5 rad of the mismatch of every term, so a birefringent crystal with type-II terms takes more
+  steps than without them.
+* The terms exchange photons between the fields, so `values.manleyRoweResidual`, which compares waves 1 and 2 as the
+  χ(2) process couples them, is no longer zero when they act. The total photon number is conserved when the fields of
+  one polarisation do not overlap in frequency. Two fields of one polarisation that are close in frequency (near-degenerate
+  type-0 or type-I OPA) describe one band of light with two envelopes, and then the sum of the two photon numbers is not
+  exactly conserved; the combined field is.
 
 ### Internal grid and spectral margin
 

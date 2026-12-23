@@ -25,7 +25,7 @@ namespace UltrafastEngine.Crystals
     ///   "interaction": {"process": "opa", "type": "I", "noncollinearDeg": 2.56 | "magic",
     ///                   "qpm": {"periodM": 6.9e-6, "model": "averaged" | "domains", "periodExpr": "6.9e-6 + 1e-4*z"}},
     ///   "mainRole": "signal", "aux": [ {aux beam} ], "output": "signal", "record": ["idler", "pump"],
-    ///   "deffPmPerV": 2.0, "beam": {...}, "transverse": {...}, "seedNoise": false, "chi3": true }
+    ///   "deffPmPerV": 2.0, "beam": {...}, "transverse": {...}, "seedNoise": false, "chi3": true, "fourWaveMixing": true }
     /// </code>
     /// </summary>
     public sealed class CrystalElement : IActiveElement, Engine.IReportsCarrierPhase
@@ -74,6 +74,8 @@ namespace UltrafastEngine.Crystals
         public bool SeedNoise;
         public int NoiseSeed = 12345;
         public bool Chi3 = true;
+        /// <summary>Four-wave mixing between the fields (the phase-sensitive chi(3) terms, collinear only).</summary>
+        public bool FourWaveMixing = true;
         /// <summary>Photo-ionisation and plasma (Keldysh / MPI, Drude): on, and the optional <c>ionization</c> object (docs/reference/ionization.md).</summary>
         public bool IonizationOn;
         public JsonObject IonizationSpec;
@@ -593,7 +595,17 @@ namespace UltrafastEngine.Crystals
             var state = new Complex[K * M * n];
             for (int k = 0; k < K; k++) Array.Copy(fields[k].Initial, 0, state, k * M * n, M * n);
             double eTot0 = 0; for (int k = 0; k < K; k++) eTot0 += FieldEnergy(fields[k].Initial, fields[k].Grid, basis);
-            var prob = new Chi2Problem(fields, K == 2, gamma, overlap, dk0, LengthM, basis, qpmPhase, domainSign, Chi3 ? N2 : 0, SelfSteepening, vRefInv, Paraxial, maxStep) { Walls = walls, Crossing = crossing };
+            var prob = new Chi2Problem(fields, K == 2, gamma, overlap, dk0, LengthM, basis, qpmPhase, domainSign, Chi3 ? N2 : 0, SelfSteepening, vRefInv, Paraxial, maxStep, FourWaveMixing && !crossed && NoncollinearRad == 0) { Walls = walls, Crossing = crossing };
+            if (Chi3 && N2 != 0 && FourWaveMixing)
+            {
+                if (crossed || NoncollinearRad != 0) notes.Add("chi(3): four-wave mixing between the fields is left out for non-collinear beams (self- and cross-phase modulation are included)");
+                else
+                {
+                    ctx.Record.Values["fwmTerms"] = prob.FourWaveTerms;
+                    ctx.Record.Values["fwmTermsDropped"] = prob.FourWaveDropped;
+                    if (prob.FourWaveTerms > 0) notes.Add(string.Format(CultureInfo.InvariantCulture, "chi(3): {0} four-wave-mixing terms between the fields; {1} more generate light outside the modelled bands and are left out", prob.FourWaveTerms, prob.FourWaveDropped));
+                }
+            }
             bool plasmaOn = IonizationOn;
             if (plasmaOn)
             {
@@ -615,6 +627,7 @@ namespace UltrafastEngine.Crystals
             double mismatchStep = dkCapped && dkNet > 0 ? MaxMismatchPhasePerStepRad / dkNet : double.PositiveInfinity;
             if (st.FixedSteps == 0 && mismatchStep < LengthM / Math.Max(1, st.MaxSteps) * 1.0001)
                 notes.Add(string.Format(CultureInfo.InvariantCulture, "phase mismatch dk L = {0:G3} rad needs more than the {1} steps allowed (stepper.maxSteps): the generated field is under-resolved. Raise stepper.maxSteps.", dkNet * LengthM, st.MaxSteps));
+            if (prob.FourWaveMaxMismatchPerM > 0) mismatchStep = Math.Min(mismatchStep, MaxMismatchPhasePerStepRad / prob.FourWaveMaxMismatchPerM);
             var settings = new StepperSettings
             {
                 Method = st.Method, Tolerance = st.Tolerance, MaxNonlinearPhasePerStepRad = st.MaxNonlinearPhasePerStepRad, MaxAreaChangePerStep = st.MaxAreaChangePerStep,
@@ -814,7 +827,9 @@ namespace UltrafastEngine.Crystals
             el.SpectralMargin = c.Num(e, "spectralMargin", 2.5);
             if (!(el.SpectralMargin >= 1.2)) throw new JsonException("crystal '" + e.Id + "': spectralMargin must be >= 1.2");
             el.NoiseSeed = j.GetInt("noiseSeed", 12345);
-            el.Chi3 = j.GetBool("chi3", true) && c.Run.Physics.Nonlinear;
+            bool Flag(string key) { var ov3 = c.Find(e, key); return ov3 != null ? ov3.RawValue.AsBool() : j.GetBool(key, true); }
+            el.Chi3 = Flag("chi3") && c.Run.Physics.Nonlinear;
+            el.FourWaveMixing = Flag("fourWaveMixing");
             el.N2 = j.Has("n2") ? c.Num(e, "n2", crystal.N2) : crystal.N2;
             var ionOv = c.Find(e, "ionization");
             JsonValue ionV = ionOv != null ? ionOv.RawValue : j.Has("ionization") ? j["ionization"] : null;   // element-level only: run-level physics.ionization is for bulk elements

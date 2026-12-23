@@ -2,7 +2,11 @@
 // share one time grid, 1-D (assumed Gaussian modes) or spatial (a transverse basis); and what a device back-end needs to run it (1-D, or
 // spatial on a radial or cartesian basis: the same pointwise operator per transverse point with area 1, WP G7).
 //
-// Classes: Chi2Problem (IPropagationProblem: Nonlinear(state, z, rate), CouplingAt(z), DeviceSpec(), DeviceUnsupportedReason, Plasmas),
+// The chi(3) terms are the isotropic vector Kerr effect of the fields split by polarisation: self- and cross-phase modulation and the
+// phase-sensitive monomials A_a A_b conj(A_c) (four-wave mixing between fields, Chi2FourWave.cs), CPU only.
+//
+// Classes: Chi2Problem (IPropagationProblem: Nonlinear(state, z, rate), CouplingAt(z), DeviceSpec(), DeviceUnsupportedReason, Plasmas,
+//   FourWaveTerms, FourWaveDropped, FourWaveMaxMismatchPerM),
 //   Chi2Field (one field), Chi2DeviceSpec (the model for a device), Chi2PlasmaDeviceSpec (its plasma term: per-field rate parameters,
 //   density-history constants, Drude coefficients)
 using System;
@@ -99,7 +103,7 @@ namespace UltrafastEngine.Crystals
     /// Domain-resolved QPM: the sign of d flips at <see cref="Walls"/>; the stepper lands on every wall.
     /// These conserve photon numbers exactly (Manley-Rowe) for any O.
     /// </summary>
-    public sealed class Chi2Problem : IPropagationProblem, IBreakpoints
+    public sealed partial class Chi2Problem : IPropagationProblem, IBreakpoints
     {
         private readonly Chi2Field[] _f;
         private readonly int _n, _M, _K;
@@ -141,7 +145,7 @@ namespace UltrafastEngine.Crystals
 
         public Chi2Problem(Chi2Field[] fields, bool degenerateShg, double gamma, double overlap, double deltaK0, double lengthM,
             ITransverseBasis basis, Func<double, double> qpmPhase, Func<double, double> domainSign, double n2, bool selfSteepening,
-            double vRefInv, bool paraxial, double maxStepHint)
+            double vRefInv, bool paraxial, double maxStepHint, bool fourWaveMixing = false)
         {
             _f = fields; _K = fields.Length; _shg = degenerateShg; _gamma = gamma; _overlap = overlap; _dk0 = deltaK0;
             _b = basis; _M = basis?.M ?? 1; _n = fields[0].Grid.N; LengthM = lengthM;
@@ -191,6 +195,7 @@ namespace UltrafastEngine.Crystals
                     _xpmArea[a, b] = ModeArea(fields[a].RadiusM, fields[b].RadiusM, fields[b].RadiusM, fields[a].RadiusM);
                     _xpmFactor[a, b] = a == b ? 1.0 : (fields[a].Role == fields[b].Role ? 2.0 : 2.0 / 3.0);
                 }
+            if (fourWaveMixing && n2 != 0) BuildFourWave(vRefInv);
         }
 
         /// <summary>A_abcd (m^2) of four normalised Gaussian modes with 1/e^2 radii w: 1/A = 2 int u_a u_b u_c u_d dA,
@@ -219,6 +224,7 @@ namespace UltrafastEngine.Crystals
 
         /// <summary>Why <see cref="DeviceSpec"/> is null (null when it is not).</summary>
         public string DeviceUnsupportedReason => _b != null && !(_b is RadialBasis) && !(_b is CartesianBasis) ? "a spatial chi(2) model on a " + _b.Kind + " basis"
+            : _fwm.Length > 0 ? "four-wave mixing between crystal fields (set fourWaveMixing: false for the device path)"
             : _n % 2 != 0 ? "an odd grid size" : (_K != 2 && _K != 3 ? "an unusual field count" : PlasmaUnsupportedReason);
 
         private string PlasmaUnsupportedReason
@@ -388,6 +394,7 @@ namespace UltrafastEngine.Crystals
                         }
                     }
                 }
+                if (_fwm.Length > 0) AddFourWave(t, nt, z);
                 for (int j = 0; j < K; j++)
                 {
                     var nf = nt[j]; SpectralTransform.TimeToFreqInPlace(nf);
@@ -401,9 +408,7 @@ namespace UltrafastEngine.Crystals
                 _b?.ToK(data[j], n);
                 Array.Copy(data[j], 0, rate, j * blk, blk);
             }
-            // step guide: chi(2) coupling rate ~ w G O |A|, plus chi(3)
-            double amax = 0;
-            for (int j = 0; j < K; j++) for (int i = 0; i < blk; i += Math.Max(1, blk / 4096)) amax = Math.Max(amax, state[j * blk + i].Magnitude);
+            // step guide: the largest chi(3) / plasma phase rate
             return Math.Max(peak, 1e-30);
         }
     }

@@ -56,6 +56,21 @@ namespace UltrafastEngine.Tests
             return e / m;
         }
 
+        [Test(Category = "validation", Reference = "a device run of a crystal with four-wave mixing between its fields falls back to the CPU result and says why; without it the device runs", Tolerance = "1e-15 (fallback), 1e-09 (device)")]
+        public void Fwm_Device_FallsBackWithANote()
+        {
+            var dev = Device();
+            RunResult Run(bool fwm, JsonObject compute) => Go(Sys(O("id", "x", "type", "crystal", "crystal", "BBO", "lengthM", 5e-4, "interaction", O("process", "shg", "type", "II"),
+                "beam", O("kind", "gaussian", "w0M", 100e-6), "output", "sh", "fourWaveMixing", fwm)), Spec(Gauss(1030e-9, 200e-15, 20e-6), O("compute", compute)));
+            var cpu = Run(true, O("backend", "cpu")); var d = Run(true, On(dev));
+            Assert.Less(Diff(d, cpu), 1e-15, "same result as the CPU");
+            var text = Notes(d) + " | " + string.Join(" | ", d.Records.SelectMany(x => x.Notes)) + " | " + string.Join(" | ", d.Warnings);
+            Assert.True(text.Contains("four-wave mixing between crystal fields"), text);
+            var plain = Run(false, On(dev));
+            Assert.True(OnDevice(plain), "without four-wave mixing the device runs: " + Notes(plain));
+            Assert.Less(Diff(plain, Run(false, O("backend", "cpu"))), 1e-9, "device against CPU");
+        }
+
         [Test(Category = "validation", Reference = "a device run of a medium the kernels do not hold falls back to the CPU result and says why")]
         public void HigherOrderKerr_RunsOnTheCpuWithANote()
         {

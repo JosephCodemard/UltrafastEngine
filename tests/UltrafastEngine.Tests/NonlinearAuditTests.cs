@@ -135,7 +135,8 @@ namespace UltrafastEngine.Tests
             double w = 100e-6;
             var aux = A(O("role", "pump", "pulse", Gauss(1030e-9, 1e-12, pumpJ), "beam", O("kind", "gaussian", "radiusM", pumpRadiusM > 0 ? pumpRadiusM : w), "delayS", 0.0));
             var el = O("id", "x", "type", "crystal", "crystal", Inert(), "lengthM", lengthM, "cut", O("thetaDeg", 90, "phiDeg", 0),
-                "interaction", O("process", "opa", "type", type), "overlap", O("model", "planeWave", "radiusM", w), "chi3", true, "n2", n2, "aux", aux, "output", output);
+                "interaction", O("process", "opa", "type", type), "overlap", O("model", "planeWave", "radiusM", w), "chi3", true, "n2", n2, "aux", aux, "output", output,
+                "fourWaveMixing", false);   // self- and cross-phase only: with no dispersion 2 w_signal - w_pump (near the idler) is phase matched
             if (pumpRadiusM > 0)   // unequal radii: each field its own mode area (planeWave gives all fields one radius)
             {
                 el.Set("overlap", O("model", "gaussian"));
