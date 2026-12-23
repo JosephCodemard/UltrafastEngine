@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1948 tests** in 220 classes. **1562** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **54** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1949 tests** in 220 classes. **1562** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **55** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -110,7 +110,7 @@ Every C# test of the engine: **1948 tests** in 220 classes. **1562** of them che
 | [Components: beam tracking, ND filters, plates and ghosts, polarisers, Faraday rotators, waveplates, chirped mirrors, aberrations, pedestals](#ghostdefocustests) | `GhostDefocusTests` | 6 | 6 |
 | [Memory safety: GPU](#gpumemorytests) | `GpuMemoryTests` | 5 | 5 |
 | [GPU back-ends: rate-equation gain against the CPU](#gpurateequationtests) | `GpuRateEquationTests` | 6 | 6 |
-| [GPU back-ends (CUDA / OpenCL) against the CPU](#gputests) | `GpuTests` | 65 | 60 |
+| [GPU back-ends (CUDA / OpenCL) against the CPU](#gputests) | `GpuTests` | 66 | 61 |
 | [Transverse grid boundary check and adaptive widening](#gridboundarytests) | `GridBoundaryTests` | 3 | 3 |
 | [Grid, carrier and solver accuracy](#gridsolvertests) | `GridSolverTests` | 13 | 13 |
 | [Grid planner: B-integral estimate reuses the group delays](#groupdelayplanningtests) | `GroupDelayPlanningTests` | 3 | 1 |
@@ -1930,6 +1930,7 @@ GPU back-ends (CUDA / OpenCL) against the CPU.
 | `NonlinearTransformOperators_RunOnTheDevice` | the kerr + freeCarriers transform operators run as a thin core segment (Kerr, K-photon plasma with an effective Drude mass) on the device; the result equals the CPU run | 1e-9 |
 | `Plasma_ExponentialIntegrator_MatchesTheCpuInAllThreeKernels` | cross-check: the CPU exponential step (PlasmaRates.Exponential: exact avalanche / first-order loss, exact two-body recombination, density at the sample) against the three device plasma kernels (1-D envelope, spatial, chi(2) crystal) with ionization.integrator "exponential"; avalanche in fused silica / BBO, inverse bremsstrahlung in argon (the cases of PlasmaIntegratorTests, through whole runs) | 1e-9 on a double-precision device (same arithmetic as the CPU up to exp() rounding; the 1-D MPI-free cases take the rate from the ln W / ln I table, which adds the 1e-4 field / 1e-3 peak density of Plasma_IonisationDrudeAndAvalanche_MatchTheCpu); the exponential result must differ from the Euler one by more than 10x the tolerance, so the kernel branch is exercised |
 | `Plasma_IonisationDrudeAndAvalanche_MatchTheCpu` | cross-check: the CPU solver (PlasmaResponse.Run, DispersiveResponses.AddRate); the device takes the rate from a ln W / ln I table (PlasmaDeviceSpec) | 1e-12 with an exact table (MPI); 1e-4 field, 1e-3 peak density and B for PPT / Keldysh (table at channel kinks, step path) |
+| `Plasma_OnAGridReachingZeroFrequency_MatchesTheCpu` | cross-check: the CPU solver on grids with bins at omega <= 0 (the positive-frequency projection P+ and the frequency-resolved Drude term, which AddRate and the device factor both set to zero there); 5 fs pulses at 800 nm, 1-D and radial, MPI (exact on the device). CUDA unverified | 1e-12 (1-D), 1e-9 (radial); no light at omega <= 0 (1e-20) |
 | `PointwiseKerrScreen_UnderADeviceBackEnd_RunsOnTheCpu_WithANote` | definition: the pointwise thin screen of a kerr operator on an exact carried profile (S3.2) runs on the CPU under a device back-end, with a note that says so, and gives the CPU result bit for bit (no device needed: the note depends on the back-end asked for) | bit-identical |
 | `SinglePrecisionOnlyDevice_TakesSingleRunsOnly_OtherElementsAndRunsStayOnTheCpu` | G1, G7: a device without FP64 (the Apple GPU) is used only with compute.precision single, and only for elements whose kernels exist in single precision | -- |
 | `SinglePrecision_BeerLambertAndVectorPlate_BothSteppers_MatchDouble` | Beer-Lambert law exp(-alpha L) (analytic); cross-check: the CPU in double for a vector Kerr + Raman plate with both steppers | 1e-6 (energy), 1e-5 (field at e^-40) |

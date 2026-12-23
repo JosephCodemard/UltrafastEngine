@@ -550,12 +550,12 @@ namespace UltrafastEngine.Tests
             }
         }
 
-        private static RunResult PlasmaCell(JsonObject compute, string material, JsonObject materials, JsonObject ionization, JsonValue pol, double energyJ, double lam)
+        private static RunResult PlasmaCell(JsonObject compute, string material, JsonObject materials, JsonObject ionization, JsonValue pol, double energyJ, double lam, double durationS = 50e-15)
         {
             var el = O("id", "p", "type", "bulk", "material", material, "lengthM", 1e-3, "beam", O("kind", "constant", "areaM2", 1e-7), "ionization", ionization);
             var s = O("format", "ultrafast-system", "version", 2, "name", "plasma", "elements", A(el));
             if (materials != null) s.Set("materials", materials);
-            var pulse = O("shape", "gaussian", "centerWavelengthM", lam, "durationFwhmS", 50e-15, "energyJ", energyJ);
+            var pulse = O("shape", "gaussian", "centerWavelengthM", lam, "durationFwhmS", durationS, "energyJ", energyJ);
             pulse.Set("polarization", pol);
             var run = O("format", "ultrafast-run", "version", 2, "pulse", pulse, "grid", O("auto", false, "n", 2048, "windowS", 1.5e-12), "compute", compute, "physics", O("selfSteepening", true));
             return Simulation.Run(Systems.SystemDescription.FromJson(s), Specs.RunSpec.FromJson(run));
@@ -595,6 +595,37 @@ namespace UltrafastEngine.Tests
                     // the peak density is the largest seen in any evaluation (trial stages included), so a different step path moves it (2e-4 for argon PPT)
                     Assert.Close(rho, d.Records[0].Values["peakElectronDensityM3"], exactTable ? 1e-12 : 1e-3, 0, label + ": peak electron density");
                     Assert.Close(c.Records[0].BIntegralRad, d.Records[0].BIntegralRad, exactTable ? 1e-12 : 1e-3, 0, label + ": B-integral (a sum over the steps: step path)");
+                }
+            }
+        }
+
+        [Test(Category = "gpu", Reference = "cross-check: the CPU solver on grids with bins at omega <= 0 (the positive-frequency projection P+ and the frequency-resolved Drude term, which AddRate and the device factor both set to zero there); 5 fs pulses at 800 nm, 1-D and radial, MPI (exact on the device). CUDA unverified", Tolerance = "1e-12 (1-D), 1e-9 (radial); no light at omega <= 0 (1e-20)")]
+        public void Plasma_OnAGridReachingZeroFrequency_MatchesTheCpu()
+        {
+            var argon = O("argon", O("gas", O("species", "Ar", "pressureBar", 1.0)));
+            var ion = O("skipNegligible", false, "model", "mpi", "sigmaK", 1e-186, "photons", 11);
+            var cases = new (string name, double tol, Func<JsonObject, RunResult> run)[]
+            {
+                ("1-D argon MPI, 5 fs", 1e-12, c => PlasmaCell(c, "argon", argon, ion, "x", 4e-4, 800e-9, 5e-15)),
+                ("radial glass MPI, 5 fs", 1e-9, c => SpatialPlasmaPlate(c, "FusedSilica", null, O("skipNegligible", false, "model", "mpi", "photons", 5, "sigmaK", 1e-75, "electronDensityM3", 1e25),
+                    "x", 6e-7, 800e-9, 0.1e-3, 20e-6, O("model", "radial", "points", 12, "radiusM", 80e-6), 5e-15))
+            };
+            foreach (var (name, tol, run) in cases)
+            {
+                var c = run(O("backend", "cpu"));
+                var w = c.Output.Grid.OmegaAbsolute;
+                Assert.True(w.Any(x => x <= 0), name + ": the grid has bins at omega <= 0");
+                Assert.Greater(c.Records[0].Values["peakElectronDensityM3"], 1e20, name + ": there is a plasma, so a Drude term");
+                foreach (var b in AllDevices())
+                {
+                    var d = run(On(b));
+                    Assert.True(OnDevice(d), name + " " + b.Name + " ran on the device: " + Notes(d));
+                    double diff = Diff(d, c), low = 0, all = 0;
+                    var a = d.Output.Ax;
+                    for (int i = 0; i < a.Length; i++) { double p = a[i].Real * a[i].Real + a[i].Imaginary * a[i].Imaginary; all += p; if (w[i % w.Length] <= 0) low += p; }
+                    Console.WriteLine("    " + name + " " + b.Name + ": device vs CPU " + diff.ToString("E2") + ", share at omega <= 0 " + (low / all).ToString("E1"));
+                    Assert.Less(diff, tol, name + " " + b.Name + ": output field");
+                    Assert.Less(low, 1e-20 * all, name + " " + b.Name + ": no light at omega <= 0");
                 }
             }
         }
