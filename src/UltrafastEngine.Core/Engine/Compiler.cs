@@ -1748,6 +1748,14 @@ namespace UltrafastEngine.Engine
             var prov = c.Out.Provenance; string target = "element:" + e.Id;
             if (m.IsGas)
             {
+                var used = m.GasMixture != null ? m.GasMixture.Select(x => x.Species) : string.Equals(m.GasSpecies, "Air", StringComparison.OrdinalIgnoreCase) ? GasData.AirComposition.Where(x => x.Species != "Ar").Select(x => x.Species) : new[] { m.GasSpecies };
+                string model = spec?.GetString("model", "ppt") ?? "ppt", set = spec != null && spec.Has("moadkCoefficients") && spec["moadkCoefficients"].Kind == JsonKind.Array ? null : "moadk";
+                foreach (var sp in used)
+                {
+                    var entry = GasData.Get(sp)?.Entry;
+                    if (spec != null && spec.GetInt("stages", 1) > 1 && entry?.TryQ("ionizationStages") is CatalogueQuantity sq) prov.UseCatalogue(target, "ionizationStages", sq, sp, c.Out.Notes);
+                    if (string.Equals(model, "moadk", StringComparison.OrdinalIgnoreCase) && set != null && entry?.TryQ("moadk") is CatalogueQuantity mq) prov.UseCatalogue(target, "moadk", mq, sp, c.Out.Notes);
+                }
                 if (spec != null && spec.Has("ionizationEv")) return;
                 var species = m.GasMixture != null ? m.GasMixture.Select(x => x.Species) : string.Equals(m.GasSpecies, "Air", StringComparison.OrdinalIgnoreCase) ? GasData.AirComposition.Select(x => x.Species) : new[] { m.GasSpecies };
                 foreach (var sp in species) { var q = GasData.Get(sp)?.Entry?.TryQ("ionization"); if (q != null) prov.UseCatalogue(target, "ionization", q, sp, c.Out.Notes); }
@@ -1930,7 +1938,8 @@ namespace UltrafastEngine.Engine
             {
                 // the numbers of the object can be overridden one by one (rules on "ionization.sigmaK", "ionization.bandGapEv", ...)
                 var ionObj = OverlayNested(c, e, ionV.Kind == JsonKind.Object ? ionV.AsObject() : null, "ionization", key => IonizationBase(m, key));
-                var pr = PlasmaResponse.For(m, c.Omega0, ionObj, out _);
+                var pr = PlasmaResponse.For(m, c.Omega0, ionObj, out var ionNote);
+                if (ionNote != null) ce.Notes.Add(ionNote);
                 ApplyIonizationRateRules(c, e, m, pr, ce);
                 ApplyStateRateRules(c, e, m, pr, ce);
                 if (coupledPops.Count > 0)

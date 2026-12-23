@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1810 tests** in 201 classes. **1449** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **46** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1833 tests** in 204 classes. **1470** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **46** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -135,10 +135,12 @@ Every C# test of the engine: **1810 tests** in 201 classes. **1449** of them che
 | [Memory safety: estimate and limit](#memoryestimatetests) | `MemoryEstimateTests` | 8 | 8 |
 | [Metal mirrors: Ag, Au, Al from the Rakic table, complex Fresnel reflection, ellipticity of circular light](#metalmirrortests) | `MetalMirrorTests` | 3 | 2 |
 | [GPU back-ends: Metal (Apple GPUs, single precision)](#metaltests) | `MetalTests` | 10 | 10 |
+| [Photo-ionisation and plasma](#moadktests) | `MoAdkTests` | 8 | 8 |
 | [Overrides: model functions (one callback for index, attenuation, n2, field and Raman)](#modelfunctiontests) | `ModelFunctionTests` | 10 | 9 |
 | [Modelled instruments: IAC, FTS, FROG from elements; study node cache and array outputs](#modelledinstrumentstests) | `ModelledInstrumentsTests` | 4 | 3 |
 | [Fibres: modulation instability gain](#modulationinstabilitytests) | `ModulationInstabilityTests` | 1 | 1 |
 | [Modulator: pixelated phase and amplitude devices (SLM, DM surface), quantisation, fill factor, chromatic rules](#modulatortests) | `ModulatorTests` | 24 | 24 |
+| [Photo-ionisation and plasma](#multistageionizationtests) | `MultiStageIonizationTests` | 8 | 6 |
 | [Multi-trace FROG retrieval (double FROG)](#multitraceretrievaltests) | `MultiTraceRetrievalTests` | 4 | 4 |
 | [Nonlinear ellipse rotation and the vector Kerr / Raman tensor](#nertests) | `NerTests` | 10 | 10 |
 | [Non-collinear OPA and DFG: angle from the arms, output tilts, parametric gain](#noncollinearopatests) | `NoncollinearOpaTests` | 8 | 8 |
@@ -204,6 +206,7 @@ Every C# test of the engine: **1810 tests** in 201 classes. **1449** of them che
 | [The test framework and the generated validation matrix](#validationmatrixtests) | `ValidationMatrixTests` | 2 | 0 |
 | [Run validity and pulse metrics](#validitytests) | `ValidityTests` | 11 | 7 |
 | [Photo-ionisation and plasma](#vectorplasmatests) | `VectorPlasmaTests` | 5 | 5 |
+| [Photo-ionisation and plasma](#yudinivanovtests) | `YudinIvanovTests` | 7 | 7 |
 | [Outputs: z snapshots](#zsnapshottests) | `ZSnapshotTests` | 9 | 9 |
 | [Zemax plugin: ZOS-API connection](#zemaxconnectiontests) | `ZemaxConnectionTests` | 9 | 0 |
 | [Zemax plugin: export and replay](#zemaxtests) | `ZemaxTests` | 17 | 6 |
@@ -2320,6 +2323,21 @@ GPU back-ends: Metal (Apple GPUs, single precision).
 | `Metal_SpatialElements_EqualOpenClSinglePrecision_ToFp32Rounding` | G7 after G9: spatial elements (radial and cartesian envelope, radial and cartesian chi(2)) on Metal meet the G7 criteria against the double-precision CPU run (energy 1e-6, spectrum L1 1e-4) and differ from OpenCL single precision on the same Apple GPU by no more than FP32 rounding (10 x OpenCL's own error against double), with the same accepted steps | energy 1e-6; Metal - OpenCL <= 10 x max(OpenCL - double, 1e-10); equal steps |
 | `Metal_Unavailable_FallsBackToTheCpu_WithTheReason` | G9: without Metal (another OS, ULTRAFAST_METAL=0, no device) the back-end is unavailable with the reason and every element runs on the CPU, bit for bit the CPU result | exact |
 
+## MoAdkTests
+
+Photo-ionisation and plasma.
+
+| test | reference | tolerance |
+|---|---|---|
+| `Catalogue_CoefficientsAreThePublishedTable` | Zhao et al., Phys. Rev. A 81, 033423 (2010), Tables II (vertical Ip) and III (C_lm; the Tong, Zhao and Lin 2002 values quoted under each) | exact |
+| `CycleAverageAndRandomAlignment` | Kjeldsen & Madsen eq. 20: cycle average sqrt(3F/(pi kappa^3)) times the static rate; a spherical orbital has no orientation | 1e-12 |
+| `HydrogenAtomLimit` | hydrogen 1s: psi = 2 e^-r Y00, W = (4/F) e^(-2/(3F)) (Landau & Lifshitz QM sect. 77) | 1e-12 |
+| `N2_AlongAxisOverAcross_IsTheM0CoefficientRatio` | eq. 18-19 evaluated independently with all m' for N2 at theta = 0 and pi/2; the m' = 0 part alone is (B(0, 0) / B(0, pi/2))^2 | 1e-12 |
+| `PiOrbital_HasNoM0TermAlongOrAcrossTheAxis` | symmetry: a pi orbital (m = 1) has B(0) = sum_l sqrt((2l+1)/2) C_l d^l_01(theta) = 0 at theta = 0 and pi/2 for even l | 1e-15 absolute |
+| `Run_UsesTheMolecularRate_AndWarnsOutsideTheTunnelRegime` | the run takes the MO-ADK rate: density = n int W(I(t)) dt of the input pulse; the tunnel-regime warning above gamma = 0.5 | 1 % |
+| `SingleL_EqualsTheEngineAdk` | with C_l0^2 = C^2_{n*l*} kappa^(2n*+1) and theta = 0, eq. 18 is the atomic ADK rate of the engine (m = 0) | 1e-12 |
+| `WignerD_IsUnitaryAndMatchesClosedForms` | Wigner d matrices are unitary; d^1_00 = cos t, d^2_00 = (3 cos^2 t - 1)/2, d^1_10 = -sin t / sqrt 2 (Sakurai) | 1e-12 |
+
 ## ModelFunctionTests
 
 Overrides: model functions (one callback for index, attenuation, n2, field and Raman).
@@ -2386,6 +2404,21 @@ Modulator: pixelated phase and amplitude devices (SLM, DM surface), quantisation
 | `WavefrontSensor_SlopeMaps_ReportTheTilt` | wavefront sensor slope maps: a tilt of the beam by theta has lambda dW/dx = theta everywhere on the beam and lambda dW/dy = 0 | 1 % |
 | `WrappedRamp_DispersesLikeAGrating_UnwrappedRampDoesNot` | a wrapped optical path is a grating: the first order leaves at lambda / period, so its position scales with lambda; an unwrapped ramp is a prism that deflects every colour by the same angle | 1.5 % |
 | `ZeroOrderLeak_IsPassive_AndSetsTheZeroOrder` | zeroOrderLeak eta: t = a[(1-eta) e^(i phi) + eta] is passive: a flat map transmits exactly 1; a 2-level 0/pi grating with c0 = 0 has zero-order power eta^2 of the light | 1e-9 transmission, 1 % order power |
+
+## MultiStageIonizationTests
+
+Photo-ionisation and plasma.
+
+| test | reference | tolerance |
+|---|---|---|
+| `Catalogue_StageIonisationPotentials_AreTheNistValues` | NIST Atomic Spectra Database, ionisation energies (physics.nist.gov/cgi-bin/ASD/ie.pl, read 2026-12-23) | exact |
+| `ConstantRates_FollowTheBatemanChain` | Bateman chain of two first-order stages: D1 = n (1 - e^-W1 t), D2 = n [1 - (W2 e^-W1 t - W1 e^-W2 t) / (W2 - W1)], rho = D1 + D2 | 1e-8 relative (RK4, rate x sub-step <= 0.05) |
+| `DeviceKernel_RefusesStagesMoAdkAndTheSubCycleShape` | -- | -- |
+| `HeliumIon_AdkIsTheHydrogenicScaling` | hydrogen-like ion of charge Z: the ADK static rate is 4 Z^5 / F exp(-2 Z^3 / (3F)) (a.u.), the Schroedinger scaling Z^2 W_1(F / Z^3) of the hydrogen result (Landau & Lifshitz sect. 77) | 1e-6 (the Gamma-function tolerance of the hydrogen gate) |
+| `OneStage_IsBitIdentical` | regression: ionization.stages 1 is the model without the key | bit identical |
+| `Radial_OnAxisMatchesTheOneDimensionalRun` | a radial model: the on-axis density equals the 1-D run at the same on-axis intensity | 1 % |
+| `Stages_RefuseMoleculesTooManyStagesExponentialScalarSigmaKAndCrystals` | -- | -- |
+| `ThinCell_EnergyPerEventIsTheStageIonisationPotential` | energy conservation: stage q takes Ip_q from the field, so the pulse loses (Ip1 D1 + Ip2 D2) A L; argon Ip1 = 15.76, Ip2 = 27.62967 eV (NIST ASD) | 1e-3 relative in a 10 nm cell (the pulse depletion along z grows with the length) |
 
 ## MultiTraceRetrievalTests
 
@@ -3368,6 +3401,20 @@ Photo-ionisation and plasma.
 | `LinearAlongX_VectorEqualsScalar` | limit: a pulse linearly polarised along x in the vector model is the scalar carrier-resolved model (the same field and density equations) | field 1e-9, density 1e-12 relative |
 | `RotatedLinearPolarisation_IsIsotropic` | isotropy: the plasma depends on \|E\|^2 only, so a linear polarisation rotated by 37 degrees ionises like x and gives the rotated field | field 1e-9, density 1e-9, absorbed energy 1e-9 |
 | `UnsupportedResponses_AreRefusedWithTheCauseAndTheFix` | refusal: a response that is scalar in the vector model (here an expression time response) with a plasma names the response and the fix | exact |
+
+## YudinIvanovTests
+
+Photo-ionisation and plasma.
+
+| test | reference | tolerance |
+|---|---|---|
+| `CarrierResolved_DensityIsTheShapedPptRateOfTheFieldPhase` | direct quadrature of W(t) = W_PPT(I(t)) S(b(I(t)), sin^2(w t + CEP)) over the analytic Gaussian pulse, n (1 - exp(-int W dt)); S averages to 1 over a cycle | 1e-3 |
+| `DriftFraction_ClosedFormEqualsQuadrature` | f = <2 sin^2 phi> with weight exp(-b sin^2 phi) = 1 - I1(b/2) / I0(b/2) (quadrature) | 1e-10 |
+| `DriftFraction_Limits` | asymptotic I1/I0 = 1 - 1/(2x) - 1/(8x^2): b f -> 1; series: 1 - f -> b/4 ... b/2 | within 1/b and b^2 |
+| `Envelope_DensityDoesNotDependOnTheShape` | the envelope model takes the cycle-averaged PPT rate: the shape changes only the drift energy | bit identical density |
+| `Exponents_EqualThePptExponentAndAlpha` | sigma0 F^2 / omega^3 = (2 kappa^3 / 3F) g(gamma) (the PPT exponent) and sigma1 = the PPT alpha | 1e-12 |
+| `QuasiStaticDefault_IsBitIdentical` | regression: ionization.subCycle quasiStatic is the default | bit identical |
+| `TunnelLimit_AgreesWithTheQuasiStaticDriftFraction` | derived: with x = 3F/kappa^3, f_YI = x + x^2/2 (the Bessel asymptotics at b = 1/x) and, from the Gaussian integral of the ADK rate W(F cos phi), f_qs = x + (p - 7/2) x^2 / 2 with p = 2n* - 1, so (f_YI - f_qs) / x^2 -> (9/2 - p) / 2 | 1 % after removing the O(x) term (x = 0.01 and 0.005, gamma = 0.001) |
 
 ## ZSnapshotTests
 

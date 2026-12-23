@@ -143,6 +143,7 @@ The sections above describe the main flow. These tables name the remaining files
 | `Models/Modifiers.cs` | override rules in mode `add` or `transform`: `ValueModifier` (base + model, or an expression of `base`; `exprIm` for k) and the wrappers `ModifiedIndex` (complex: alpha = 2 omega k / c) and `ModifiedAttenuation`, which keep the base's `IAttenuation` / `ISmoothIndex`; `ScalarModifiers` (n2), `ModifiedField` (field profiles), `ModifiedDelayedResponse` (Raman add, unit integral) |
 | `Models/SpatialFields.cs` | a scalar that varies with position in an element, `f(x, y, z)` |
 | `Models/OverridableProperties.cs` | `OverridableProperties` | the allow-list of numeric element keys that an override may replace, add to or transform, with their units and whether they are integers |
+| `Physics/TunnelRates.cs` | `MoAdkRate`, `YudinIvanovRate`, `ScaledBessel` | molecular tunnel ionisation (MO-ADK) and the Yudin-Ivanov sub-cycle birth shape |
 | `Physics/UserIonizationRate.cs` | `UserIonizationRate` | a user ionisation rate (expression or callback) that replaces or adds to the built-in rate of an `ionization` element, evaluated on the intensity at each sample |
 | `Physics/UserPlasmaRates.cs` | `UserPlasmaRates` | user recombination and avalanche rules for the plasma density equation, stepped by the `RateSystem` integrators |
 | `Physics/UserPlasmaIndex.cs` | `UserPlasmaIndex` | a user plasma index (`plasmaIndex` override) that replaces or transforms the Drude index of `PlasmaResponse` |

@@ -17,10 +17,13 @@ the run:
 
 | key | meaning |
 |---|---|
-| `model` | rate model: `ppt` (gases, default), `adk`, `keldysh` (solids, default), `mpi` |
+| `model` | rate model: `ppt` (gases, default), `adk`, `moadk` ([molecules](#molecular-tunnel-ionisation-mo-adk)), `keldysh` (solids, default), `mpi` |
+| `stages` | charge stages of an atom, 1 (default) up to what the catalogue holds ([Ions that ionise again](#ions-that-ionise-again)) |
+| `subCycle` | `ppt` only: `quasiStatic` (default) or `yudinIvanov` ([sub-cycle shape](#sub-cycle-birth-shape-yudin-ivanov)) |
+| `moadkCoefficients`, `alignment`, `occupancy` | `moadk`: coefficient set or own terms, molecular alignment, electrons of the orbital |
 | `ionizationEv`, `zEff` | gases: ionisation potential, effective charge (default: the [gas table](gases.md)) |
 | `bandGapEv`, `effectiveMass`, `neutralDensityM3` | solids: band gap, reduced mass / m_e, density of valence electrons (1/m³) |
-| `sigmaK`, `photons` | `mpi`: cross-section σ_K in (m²/W)^K/s and the order K |
+| `sigmaK`, `photons` | `mpi`: cross-section σ_K in (m²/W)^K/s and the order K; with `stages` above 1, `sigmaK` is an array with one value per stage |
 | `collisionTimeS`, `recombinationTimeS`, `recombinationBetaM3PerS` | electron collision time, recombination (trapping) time, two-body recombination |
 | `avalanche` | impact ionisation; default on for solids, and on for a gas only when `collisionTimeS` is given |
 | `absorption` | `false` removes every energy loss of the plasma: the inverse-bremsstrahlung absorption and the ionisation energy (default `true`) |
@@ -63,6 +66,93 @@ For another solid give at least `bandGapEv`; the inputs the run does not give co
 `defaults:solidIonization` (m* = 0.635, 2.1e28 m⁻³, τ_c = 1 fs, τ_rec = 150 fs: the fused-silica values), and the run
 notes name the fields the run gave and the source of the others. Gases default to τ_c = 350 fs / p[bar] and no
 recombination.
+
+### Molecular tunnel ionisation (MO-ADK)
+
+`"model": "moadk"` is the molecular tunnel rate of Tong, Zhao and Lin (Phys. Rev. A 66, 033402 (2002)), in the form of
+Kjeldsen and Madsen (J. Phys. B 37, 2033 (2004), eq. 17-20). The outer orbital is written as
+ψ ~ r^(Z/κ−1) e^(−κr) Σ C_lm Y_lm, κ = √(2 Ip), and the static rate at field F (atomic units, ion charge Z = 1) is
+
+W(F, θ) = Σ_m′ |B(m′)|² / (2^|m′| |m′|! κ^(2/κ−1)) (2κ³/F)^(2/κ−|m′|−1) exp(−2κ³/3F),
+
+B(m′) = Σ_l (−1)^((|m′|+m′)/2) √((2l+1)(l+|m′|)! / 2(l−|m′|)!) C_lm d^l_m′m(θ),
+
+with θ the angle between the field and the molecular axis and d^l Wigner's rotation matrix. The cycle average has the
+factor √(3F/πκ³); carrier-resolved runs use the static rate at the instantaneous field. The rate is per molecule for one
+electron of the orbital (`occupancy` multiplies it).
+
+The catalogue holds the coefficients of Zhao, Jin, Le, Jiang and Lin (Phys. Rev. A 81, 033423 (2010), Table III) and the
+vertical ionisation potentials of their Table II for N₂ (15.58 eV), O₂ (12.03 eV) and CO₂ (13.78 eV). Choose with
+`moadkCoefficients`:
+
+| molecule (orbital) | `"zhao2010"` (default): l = 0, 2, 4, 6 | `"tong2002"`: l = 0, 2, 4 |
+|---|---|---|
+| N₂ (3σg) | 2.68, 1.10, 0.06 | 2.02, 0.78, 0.04 |
+| O₂ (1πg) | –, 0.52, 0.03 | –, 0.62, 0.03 |
+| CO₂ (1πg) | –, 1.97, 0.40, 0.04 | not in the table |
+
+The two sets differ by up to 33 % in a coefficient (a factor of about 1.8 in the N₂ rate along the axis). For another
+molecule give `moadkCoefficients` as `[{ "l": 0, "m": 0, "c": 2.68 }, …]` and `ionizationEv`. `alignment` is `"random"`
+(default: the average over θ) or an angle in degrees; with odd l the rate along the field and against it differ, which
+carrier-resolved runs follow from the sign of the field. An atom without coefficients is refused (use `adk`).
+
+MO-ADK is a tunnel rate. The run warns when the Keldysh parameter at the peak intensity is above 0.5: the rate then
+underestimates the ionisation, and no multiphoton form of MO-ADK is built in.
+
+```jsonc
+{ "id": "cell", "type": "bulk", "material": "air", "lengthM": 0.1, "ionization": { "model": "moadk" } }
+```
+
+### Sub-cycle birth shape (Yudin-Ivanov)
+
+`"subCycle": "yudinIvanov"` changes **when within an optical cycle** the electrons of a `ppt` channel are born. Yudin and
+Ivanov (Phys. Rev. A 64, 013409 (2001), as quoted in arXiv:2103.03091) give a non-adiabatic rate whose phase
+dependence, at field amplitude F (atomic units), is
+
+S(φ) = exp(−b sin²φ) / (e^(−b/2) I₀(b/2)),  b = F² σ₁ / 2ω³,  σ₁ = 2 (asinh γ − γ/√(1+γ²)).
+
+σ₁ is the PPT α, and the crest exponent of the source is the PPT exponent, so only this shape is used; the rate itself is
+the engine's PPT rate, and S averages to 1 over a cycle. In the tunnel limit it becomes the quasi-static shape; in the
+multiphoton limit it becomes uniform.
+
+* Envelope and spatial models: the shape changes the drift energy of the electrons only, f = 1 − I₁(b/2)/I₀(b/2)
+  (see [the birth phase](#plasma)); the density is unchanged.
+* Carrier-resolved model: the rate at each sample is W_PPT(I(t)) S(φ(t)) with sin²φ read from the field.
+
+In a carrier-resolved run the density is not exactly that of the envelope model. The PPT rate jumps where a multiphoton
+channel closes, so the product with the phase shape does not average out along the pulse: for argon at 800 nm,
+10¹⁴ W/cm², 30 fs the carrier-resolved density is 0.47 % below the envelope PPT density at carrier-envelope phase 0 and
+0.19 % above it at π/2.
+
+### Ions that ionise again
+
+`"stages": Q` lets each atom lose up to Q electrons, He, Ne, Ar, Kr and Xe. With D_q the density of atoms that have reached
+charge q or more (D₀ = the gas density),
+
+dD_q/dt = W_q(I) (D_{q−1} − D_q),  ρ = Σ_q D_q,
+
+and stage q takes its own ionisation potential Ip_q from the field. W_q is the same model as for stage 1 (`ppt`, `adk` or
+`mpi`) with Ip_q, residual charge Z = q and the orbital of the ion; `zEff` and `ionizationEv` act on stage 1 only. With
+`mpi`, `sigmaK` is an array of one cross-section per stage (`photons` sets stage 1; higher stages use the number of
+photons that reach Ip_q). The catalogue potentials are those of the NIST Atomic Spectra Database (eV):
+
+| atom | stage 2 | stage 3 |
+|---|---|---|
+| He | 54.4177655282 | – |
+| Ne | 40.96297 | 63.4233 |
+| Ar | 27.62967 | 40.735 |
+| Kr | 24.35984 | 35.838 |
+| Xe | 20.975 | 31.05 |
+
+Stage 1 keeps the value of the gas table (15.76 eV for argon; NIST gives 15.7596119). The run reports
+`peakMeanChargeState` (peak electrons per atom, which can exceed 1) and `peakStageFraction.<channel>`, the share of atoms
+that reached charge q; the channels are `Ar`, `Ar+`, `Ar2+`, which `ionizationRate` override rules address. Avalanche
+takes the mean ionisation energy of the first stage. Molecules (N₂, O₂, CO₂, H₂, air) have one stage, because a molecular
+ion dissociates; the exponential integrator is refused with stages.
+
+```jsonc
+{ "id": "cell", "type": "bulk", "material": "argon2bar", "lengthM": 1e-3, "ionization": { "stages": 2 } }
+```
 
 ### Plasma
 
@@ -666,6 +756,15 @@ focused; for paraxial beams it agrees with the envelope model.
   (`NegligibleIonisation_IsSkipped_AndTheResultDoesNotChange`); UPPE against the envelope model for paraxial beams, and
   plasma clamping of the focus (`Uppe_AgreesWithEnvelopeForParaxialBeams_AndPlasmaClampsTheFocus`).
 * `AdkAnalyticTests`: the hydrogen 1s weak-field limit to 1e-6 (static and cycle averaged, three field strengths); the helium ratio to Luna.jl's `ionrate_ADK` values (1.56) explained by its electron count and its coefficient to 0.5 %.
+* `MultiStageIonizationTests`: two constant rates against the Bateman chain (1e-8); He⁺ ADK against the hydrogenic scaling
+  4 Z⁵/F e^(−2Z³/3F) (1e-6); a 10 nm argon cell takes Ip₁ D₁ + Ip₂ D₂ from the pulse (1e-3); stage 1 alone is
+  bit-identical; the catalogue potentials; the on-axis density of a radial run against a 1-D run (1 %); the refusals.
+* `MoAdkTests`: the hydrogen limit 4/F e^(−2/3F) (1e-12); one l = 0 or l = 1 term equals the engine's ADK (1e-12);
+  Wigner d against its closed forms; the catalogue coefficients against the published table; the density of a run against
+  ρ_n (1 − e^(−∫W dt)) (1 %).
+* `YudinIvanovTests`: the source exponents equal the PPT exponent and α (1e-12); the drift fraction against quadrature
+  (1e-10) and its limits, including the next order (f_YI − f_qs)/(3F/κ³)² → (9/2 − p)/2, p = 2n* − 1, against the
+  quasi-static ADK fraction; the carrier-resolved density against a direct quadrature of the shaped rate (1e-3).
 * `PlasmaBlueshiftAndHelicityFwmTests`: the plasma-only blueshift of an 800 nm pulse in argon against the Drude phase integrated over the ionisation rise (0.3 % at 2 mJ, 1 mm; 1 % at 1.9e-3 ionised); the density and length scaling to 5 %. Slow test: a 1 mJ, 40 fs, 800 nm beam in air (w0 = 0.5 mm, radial model, ADK) clamps at about 3e13 W/cm² (from the peak fluence and the input pulse length), against the published typical 5e13 W/cm² (Mongin et al., arXiv:1704.04015); the gate is a factor 5 because the clamped value depends on the ionisation model, the focusing and the pulse.
 * `BirthPhaseTests`: f against its tunnel limit 3F/κ³ and the table against the quadrature (1e-4); carrier-resolved ADK
   (argon, 2 µm, 30 fs, 10¹⁴ W/cm²) against Corkum's f U_p per electron (3 % at `fieldHarmonic` 24, the error falling as
@@ -710,9 +809,12 @@ focused; for paraxial beams it agrees with the envelope model.
 * A user ionisation rate must go to 0 with the intensity: with W(0) > 0 the electrons made where the intensity is below 1e-6 of the peak are not paid for by the field: that energy is not booked as absorption and the run warns ([Overriding anything](overriding.md#limits)). All override hooks, levels and back-ends in one place: [Overriding anything](overriding.md).
 * The envelope model has no negative frequencies: a pulse broadened to zero frequency is cut (see
   [Nonlinear physics](nonlinear.md#limits)).
-* The birth phase uses the quasi-static rate also for PPT at γ ≳ 1, where the electrons of a real atom are born over a
-  wider part of the cycle (non-adiabatic ionisation; Yudin & Ivanov, Phys. Rev. A 64, 013409 (2001)): there f is a lower
-  bound of the drift energy and the old uniform value (f = 1) an upper bound. The electrons' excess energy at birth in
+* By default the birth phase uses the quasi-static rate also for PPT at γ ≳ 1, where the electrons of a real atom are born
+  over a wider part of the cycle (non-adiabatic ionisation): there f is a lower bound of the drift energy and the old
+  uniform value (f = 1) an upper bound. `subCycle: "yudinIvanov"` widens the births; only the phase shape of that rate is
+  used, with the PPT rate as its cycle average.
+* MO-ADK is a tunnel rate only. Stages, MO-ADK and the Yudin-Ivanov shape run on the CPU, and act in bulk elements only
+  (crystals refuse `stages` and `subCycle`). The electrons' excess energy at birth in
   the multiphoton regime is not included.
 * A density that changes within a cycle (the carrier-resolved ionisation steps) is resolved in the rate, not in the
   Drude response.

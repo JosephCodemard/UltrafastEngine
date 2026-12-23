@@ -109,6 +109,8 @@ namespace UltrafastEngine.Physics
         private readonly double _sigma, _uMean, _n0, _c;
         private readonly int _k;
         private readonly bool[] _quasiStatic;
+        private readonly YudinIvanovRate[] _yi;     // channel k in carrier-resolved mode with the Yudin-Ivanov sub-cycle shape, else null
+        private readonly bool[] _oriented;          // channel k is a molecular rate that depends on the sign of the field
         // user ionisation rates (ExpressionIonizationRate): W of channel k at every sample, evaluated once (drive-only); null for a built-in channel
         private readonly double[][] _user;
         // of a user rate: the part made at the field crests (carrier-resolved: booked per instantaneous intensity) and the part that keeps the
@@ -125,6 +127,8 @@ namespace UltrafastEngine.Physics
         private readonly int _popStates;
         /// <summary>The histories of the coupled populations after <see cref="Rk4"/> (null without populations).</summary>
         public PopulationHistory[] Populations { get; private set; }
+        /// <summary>The depletion states at the end of the window (they only grow: their peaks).</summary>
+        public double[] FinalIonised { get; private set; }
 
         public PlasmaRates(PlasmaResponse p, ResponseContext ctx)
         {
@@ -133,9 +137,13 @@ namespace UltrafastEngine.Physics
             _sigma = p.AvalancheCrossSection(ctx.Omega0, _n0);
             _uMean = p.MeanEnergyJ;
             _k = p.Channels.Count;
-            _quasiStatic = new bool[_k];
+            _quasiStatic = new bool[_k]; _yi = new YudinIvanovRate[_k]; _oriented = new bool[_k];
             // carrier-resolved: quasi-static rate at the instantaneous field |E| = sqrt(I_inst / (n0 c eps0))
-            for (int k = 0; k < _k; k++) _quasiStatic[k] = ctx.CarrierResolved && ctx.InstantIntensity != null && !double.IsNaN(p.Channels[k].Rate.StaticRate(1));
+            for (int k = 0; k < _k; k++)
+            {
+                _quasiStatic[k] = ctx.CarrierResolved && ctx.InstantIntensity != null && !double.IsNaN(p.Channels[k].Rate.StaticRate(1));
+                if (_quasiStatic[k]) { _yi[k] = p.Channels[k].Rate as YudinIvanovRate; _oriented[k] = ctx.Field != null && p.Channels[k].Rate is MoAdkRate m && m.Oriented; }
+            }
             for (int k = 0; k < _k; k++)
             {
                 if (!(p.Channels[k].Rate is ExpressionIonizationRate u)) continue;
@@ -155,13 +163,22 @@ namespace UltrafastEngine.Physics
             }
         }
 
-        /// <summary>The neutrals left over all channels (1/m^3), from the depletion states ionised[off + k].</summary>
+        /// <summary>The neutrals left over all first-stage channels (1/m^3), from the depletion states ionised[off + k].</summary>
         private double NeutralsLeft(double[] ionised, int off)
         {
             double s = 0;
-            for (int k = 0; k < _k; k++) s += Math.Max(0, _p.Channels[k].DensityM3 - ionised[off + k]);
+            for (int k = 0; k < _k; k++) if (_p.Channels[k].Parent < 0) s += Math.Max(0, _p.Channels[k].DensityM3 - ionised[off + k]);
             return s;
         }
+
+        /// <summary>What channel k can still ionise: the neutrals, or the ions of the stage below it that it has not ionised yet.</summary>
+        private double Available(int k, double[] ionised, int off)
+        {
+            var ch = _p.Channels[k];
+            return Math.Max(0, (ch.Parent < 0 ? ch.DensityM3 : ionised[off + ch.Parent]) - ionised[off + k]);
+        }
+
+        private double Ceiling(int k, double[] ionised, int off) => _p.Channels[k].Parent < 0 ? _p.Channels[k].DensityM3 : ionised[off + _p.Channels[k].Parent];
 
         /// <summary>Reports the largest avalanche excess of this call to the response (the warning).</summary>
         private void Finish()
@@ -171,12 +188,23 @@ namespace UltrafastEngine.Physics
 
         /// <summary>The rate of channel k at sample i + s (s in [0, 1]): a user rate interpolated linearly between its samples, a built-in model at
         /// the interpolated drive.</summary>
-        private double RateAt(int k, int i, double s, double I, double iInst) => _user != null && _user[k] != null ? Drive(_user[k], i, s) : Rate(k, I, iInst);
+        private double RateAt(int k, int i, double s, double I, double iInst) => _user != null && _user[k] != null ? Drive(_user[k], i, s)
+            : _oriented[k] && Drive(_ctx.Field, i, s) < 0 ? _p.Channels[k].Rate.StaticRate(-Field(iInst)) : Rate(k, I, iInst);
 
         public int StateCount => 1 + _k + _popStates;
 
         private double Field(double iInst) => Math.Sqrt(Math.Max(0, iInst) / (_n0 * _c * PlasmaResponse.RateConstants.Eps0FPerM));
-        private double Rate(int k, double I, double iInst) => _quasiStatic[k] ? _p.Channels[k].Rate.StaticRate(Field(iInst)) : _p.Channels[k].Rate.Rate(I);
+        private double Rate(int k, double I, double iInst)
+        {
+            if (_yi[k] != null)
+            {
+                // the PPT rate of the envelope times the sub-cycle shape at the phase of this sample: E^2 = 2 <E^2> cos^2 phi
+                if (!(I > 0)) return 0;
+                double sin2 = Math.Min(1, Math.Max(0, 1 - iInst / (2 * I)));
+                return _yi[k].Rate(I) * YudinIvanovRate.Shape(_yi[k].B(I), sin2);
+            }
+            return _quasiStatic[k] ? _p.Channels[k].Rate.StaticRate(Field(iInst)) : _p.Channels[k].Rate.Rate(I);
+        }
         private double Recombination(double r) => (double.IsInfinity(_p.RecombinationTimeS) ? 0 : r / _p.RecombinationTimeS) + _p.RecombinationBetaM3PerS * r * r;
 
         /// <summary>Books the ionisation power of channel k at sample i (generation g = W avail): a built-in channel as a whole (at the crests when
@@ -206,23 +234,23 @@ namespace UltrafastEngine.Physics
         {
             if (_pops != null) throw new InvalidOperationException("a plasma with coupled populations integrates with rk4 (the compiler sets it)");
             var ctx = _ctx; int n = ctx.N, K = _k;
-            var ionised = new double[K];
+            var ionised = new double[K]; var before = new double[K];
             double r = _p.InitialDensityM3, dt = n > 1 ? ctx.T[1] - ctx.T[0] : 0, peak = r;
             for (int i = 0; i < n; i++)
             {
                 double I = ctx.Intensity[i];
                 double gen = 0, loss = 0;
                 double nLeft = _hooks != null && _hooks.NeedsNeutralsLeft ? NeutralsLeft(ionised, 0) : 0;
+                Array.Copy(ionised, before, K);
                 for (int k = 0; k < K; k++)
                 {
-                    var ch = _p.Channels[k];
                     bool quasiStatic = _quasiStatic[k];
-                    double W = _user != null && _user[k] != null ? _user[k][i] : quasiStatic ? ch.Rate.StaticRate(Field(ctx.InstantIntensity[i])) : ch.Rate.Rate(I);
-                    double avail = Math.Max(0, ch.DensityM3 - ionised[k]);
+                    double W = RateAt(k, i, 0, I, quasiStatic ? ctx.InstantIntensity[i] : 0);
+                    double avail = Available(k, before, 0);
                     double g = W * avail;
                     gen += g;
                     Book(k, i, g, avail, quasiStatic, I, ref loss, driftDeficit, lossQuasiStaticWPerM3);
-                    ionised[k] = Math.Min(ch.DensityM3, ionised[k] + g * dt);
+                    ionised[k] = Math.Min(Ceiling(k, ionised, 0), before[k] + g * dt);
                 }
                 double drho;
                 if (_hooks == null)
@@ -245,6 +273,7 @@ namespace UltrafastEngine.Physics
                 if (r > peak) peak = r;
             }
             Finish();
+            FinalIonised = ionised;
             return peak;
         }
 
@@ -294,6 +323,7 @@ namespace UltrafastEngine.Physics
                     if (r > peak) peak = r;
                 }
             }
+            FinalIonised = ionised;
             return peak;
         }
 
@@ -317,9 +347,8 @@ namespace UltrafastEngine.Physics
                 double I = ctx.Intensity[i], loss = 0, gen = 0;
                 for (int k = 0; k < K; k++)
                 {
-                    var ch = _p.Channels[k];
                     bool quasiStatic = _quasiStatic[k];
-                    double avail = Math.Max(0, ch.DensityM3 - y[1 + k]);
+                    double avail = Available(k, y, 1);
                     double g = RateAt(k, i, 0, I, quasiStatic ? ctx.InstantIntensity[i] : 0) * avail;
                     gen += g;
                     Book(k, i, g, avail, quasiStatic, I, ref loss, driftDeficit, lossQuasiStaticWPerM3);
@@ -338,6 +367,8 @@ namespace UltrafastEngine.Physics
                 if (y[0] > peak) peak = y[0];
             }
             Finish();
+            FinalIonised = new double[K];
+            Array.Copy(y, 1, FinalIonised, 0, K);
             if (_pops != null) Populations = _pops.Select(r => r.Finish(rho, gIon, gAval)).ToArray();
             return peak;
         }
@@ -351,7 +382,7 @@ namespace UltrafastEngine.Physics
             double r = y[0], gen = 0;
             for (int k = 0; k < _k; k++)
             {
-                double g = RateAt(k, i, s, I, iInst) * Math.Max(0, _p.Channels[k].DensityM3 - y[1 + k]);
+                double g = RateAt(k, i, s, I, iInst) * Available(k, y, 1);
                 dy[1 + k] = g; gen += g;
             }
             if (_pops == null)
@@ -375,7 +406,14 @@ namespace UltrafastEngine.Physics
             // depletion relaxes ionised_k at W_k; the density grows at the avalanche rate and relaxes at 1/tau + 2 beta rho (the rates are
             // monotonic in the intensity, so the larger end of the interval bounds them)
             double max = 0;
-            for (int k = 0; k < _k; k++) max = Math.Max(max, _user != null && _user[k] != null ? Math.Max(_user[k][i], _user[k][j]) : Rate(k, I, iInst));
+            for (int k = 0; k < _k; k++)
+            {
+                double w = _user != null && _user[k] != null ? Math.Max(_user[k][i], _user[k][j])
+                    : _yi[k] != null ? _yi[k].Rate(I) * YudinIvanovRate.Shape(_yi[k].B(I), 0)
+                    : _oriented[k] ? Math.Max(_p.Channels[k].Rate.StaticRate(Field(iInst)), _p.Channels[k].Rate.StaticRate(-Field(iInst)))
+                    : Rate(k, I, iInst);
+                max = Math.Max(max, w);
+            }
             double rhoRate;
             if (_hooks == null) rhoRate = (_p.Avalanche ? _sigma * I / _uMean : 0) + (double.IsInfinity(_p.RecombinationTimeS) ? 0 : 1 / _p.RecombinationTimeS) + 2 * _p.RecombinationBetaM3PerS * Math.Max(0, y[0]);
             else
@@ -394,7 +432,7 @@ namespace UltrafastEngine.Physics
         public void Clamp(double[] y)
         {
             y[0] = Math.Max(0, y[0]);
-            for (int k = 0; k < _k; k++) y[1 + k] = Math.Min(_p.Channels[k].DensityM3, Math.Max(0, y[1 + k]));
+            for (int k = 0; k < _k; k++) y[1 + k] = Math.Min(Ceiling(k, y, 1), Math.Max(0, y[1 + k]));
         }
     }
 }

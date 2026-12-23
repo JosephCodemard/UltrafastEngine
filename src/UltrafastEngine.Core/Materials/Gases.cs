@@ -20,6 +20,10 @@ namespace UltrafastEngine.Materials
         public double IonizationEv;
         /// <summary>Orbital angular momentum l of the ionised electron (PPT/ADK), and an effective charge (molecules).</summary>
         public int L; public double ZEff = 1.0;
+        /// <summary>Ionisation potentials (eV) and orbital l of charge stages 2, 3, ... of an atom (catalogue quantity "ionizationStages"; empty for a molecule).</summary>
+        public double[] StageIonizationEv = new double[0]; public int[] StageL = new int[0];
+        /// <summary>MO-ADK data of a molecule (catalogue quantity "moadk"): vertical ionisation potential (eV) and the coefficient sets (null: none).</summary>
+        public double MoAdkIonizationEv; public MoAdkCoefficient[] MoAdkZhao2010, MoAdkTong2002;
         /// <summary>Electronic (instantaneous) n2 at 1 bar, 273 K (m^2/W).</summary>
         public double N2Electronic;
         /// <summary>Rigid-rotor data of a linear molecule: B, D (1/cm), polarisability anisotropy (volume, Angstrom^3),
@@ -61,6 +65,19 @@ namespace UltrafastEngine.Materials
                     g.VibFrequencyHz = vib.Number("vibrationalFrequencyHz"); g.VibAlphaDerivM2 = vib.Number("polarizabilityDerivativeM2"); g.VibReducedMassU = vib.Number("reducedMassU");
                     g.VibA = j.GetDouble("linewidthAHzAmagat", 0); g.VibB = j.GetDouble("linewidthBHzPerAmagat", 0); g.VibC = j.GetDouble("linewidthCHz", 0);
                     g.VibT2S = j.GetDouble("dephasingTimeS", double.NaN); g.VibRefTemperatureK = j.GetDouble("referenceTemperatureK", 293.15);
+                }
+                var st = e.TryQ("ionizationStages");
+                if (st != null)
+                {
+                    var list = st.Json.GetArray("stages").Select(x => x.AsObject()).ToList();
+                    g.StageIonizationEv = list.Select(x => x.GetRequiredDouble("ionizationEv", st.Path)).ToArray();
+                    g.StageL = list.Select(x => x.GetInt("orbitalL", 0)).ToArray();
+                }
+                var mo = e.TryQ("moadk");
+                if (mo != null)
+                {
+                    MoAdkCoefficient[] Set(string key) => mo.Json.GetArray(key)?.Select(x => x.AsArray()).Select(a => new MoAdkCoefficient((int)a[0].AsDouble(), (int)a[1].AsDouble(), a[2].AsDouble())).ToArray();
+                    g.MoAdkIonizationEv = mo.Number("ionizationEv"); g.MoAdkZhao2010 = Set("zhao2010"); g.MoAdkTong2002 = Set("tong2002");
                 }
                 var rl = e.TryQ("rotationalLinewidth");
                 if (rl != null) { g.RotLinewidthA = rl.Json.GetDouble("linewidthAHzAmagat", 0); g.RotLinewidthB = rl.Json.GetDouble("linewidthBHzPerAmagat", 0); g.HasRotationalLinewidthLaw = true; }

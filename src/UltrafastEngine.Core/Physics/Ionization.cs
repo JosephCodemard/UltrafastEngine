@@ -232,6 +232,7 @@ namespace UltrafastEngine.Physics
         public static double DriftFraction(IIonizationRate rate, double fieldAmplitudeVPerM)
         {
             if (!Applies(rate)) return 1;
+            if (rate is YudinIvanovRate yi) return YudinIvanovRate.DriftFraction(yi.BFromField(fieldAmplitudeVPerM));
             double e0 = fieldAmplitudeVPerM, w0 = rate.StaticRate(e0);
             if (!(w0 > 0) || double.IsInfinity(w0)) return double.NaN;
             double LnW(double phi) { double w = rate.StaticRate(e0 * Math.Cos(phi)); return w > 0 ? Math.Log(w / w0) : double.NegativeInfinity; }
@@ -310,6 +311,9 @@ namespace UltrafastEngine.Physics
         public sealed class Channel
         {
             public string Name; public IIonizationRate Rate; public double DensityM3; internal double[] DriftLnF;
+            /// <summary>For charge stage q >= 2 of an atom (ionization.stages): the index of the channel of stage q - 1, whose ions are what this
+            /// channel ionises. -1: the neutral atom or molecule (DensityM3 of a stage channel is the species density, which bounds it).</summary>
+            public int Parent = -1;
             /// <summary>Builds a built-in rate model of this channel by kind ("mpi", "ppt", ...) from the channel's data, keys of the given object
             /// first (an ionizationRate rule with a built-in kind); null for a channel built by hand. An unknown kind is an error listing the kinds.</summary>
             public Func<string, Serialization.JsonObject, IIonizationRate> BuiltIn;
@@ -333,6 +337,9 @@ namespace UltrafastEngine.Physics
         {
             get
             {
+                if (HasStages) return "multi-stage ionisation (ionization.stages > 1), which the device plasma kernel does not have; the CPU runs the element";
+                if (Channels.Any(ch => ch.Rate is MoAdkRate)) return "the moadk rate, which the device plasma kernel does not tabulate yet; the CPU runs the element";
+                if (Channels.Any(ch => ch.Rate is YudinIvanovRate)) return "ionization.subCycle \"yudinIvanov\", which the device plasma kernel does not have; the CPU runs the element";
                 if (Populations.Count > 0) return Populations[0].DeviceReason;
                 if (Integrator == RateIntegrator.Rk4) return RateSystem.Rk4DeviceReason;
                 if (Hooks != null && !Hooks.IsEmpty) return Hooks.DeviceReason;
@@ -345,6 +352,10 @@ namespace UltrafastEngine.Physics
         /// static limit, or a user rate that is quasi-static (<see cref="ExpressionIonizationRate.IsQuasiStatic"/>).</summary>
         internal bool ChannelQuasiStatic(int k) => Channels[k].Rate is ExpressionIonizationRate u ? u.IsQuasiStatic : BirthPhase.Applies(Channels[k].Rate);
         public List<Channel> Channels { get; } = new List<Channel>();
+        /// <summary>True when a channel is a charge stage above the first (ionization.stages > 1).</summary>
+        public bool HasStages => Channels.Any(ch => ch.Parent >= 0);
+        private double[] _peakStage;
+        private double _moadkPeakI, _moadkOmega;
         public double CollisionTimeS { get; set; } = 350e-15;
         public double RecombinationTimeS { get; set; } = double.PositiveInfinity;
         public double RecombinationBetaM3PerS { get; set; }
@@ -388,6 +399,12 @@ namespace UltrafastEngine.Physics
                 var pw = Populations.SelectMany(p => p.RunWarnings).ToList();
                 lock (_lock)
                 {
+                    foreach (var mo in Channels.Select(c => c.Rate).OfType<MoAdkRate>().Take(1))
+                    {
+                        double f = Au.FieldFromIntensity(_moadkPeakI, N0) / Au.Field, g = _moadkOmega * Au.Time * mo.Kappa / f;
+                        if (f > 0 && g > 0.5)
+                            pw.Add(string.Format(CultureInfo.InvariantCulture, "MO-ADK is a tunnel rate; the Keldysh parameter is {0:G3} at the peak intensity: above 0.5 it is outside the tunnel regime and underestimates the rate (no multiphoton form of MO-ADK is built in)", g));
+                    }
                     if (_unpaidShare > 0)
                         pw.Add(string.Format(CultureInfo.InvariantCulture,
                             "ionisation without light: up to {0:P2} of the ionisation energy was made where the intensity is below {1:G1} of the peak (first at t = {2:G4} fs, I = {3:G3} W/m^2), where the field cannot pay for it, so it is not booked as absorption. "
@@ -423,7 +440,7 @@ namespace UltrafastEngine.Physics
             {
                 _unpaidShare = _unpaidT = _unpaidI = 0;
                 _avalancheExcess = _excessT = _excessRho = _excessI = 0; _excessAfterIndex = false;
-                _peakRho = 0;
+                _peakRho = 0; _peakStage = null; _moadkPeakI = 0;
             }
         }
 
@@ -440,8 +457,15 @@ namespace UltrafastEngine.Physics
         public void Report(IDictionary<string, double> values)
         {
             values["peakElectronDensityM3"] = PeakElectronDensityM3;
-            double nt = Channels.Sum(c => c.DensityM3);
+            double nt = Channels.Where(c => c.Parent < 0).Sum(c => c.DensityM3);
             if (nt > 0) values["peakIonizationFraction"] = PeakElectronDensityM3 / nt;
+            if (HasStages)
+            {
+                if (nt > 0) values["peakMeanChargeState"] = PeakElectronDensityM3 / nt;
+                lock (_lock)
+                    for (int k = 0; k < Channels.Count; k++)
+                        if (_peakStage != null && Channels[k].DensityM3 > 0) values["peakStageFraction." + Channels[k].Name] = _peakStage[k] / Channels[k].DensityM3;
+            }
             foreach (var p in Populations) p.Report(values);
         }
 
@@ -482,7 +506,20 @@ namespace UltrafastEngine.Physics
             double peak = Integrator == RateIntegrator.Rk4 ? rates.Rk4(rho, lossWPerM3, driftDeficit, lossQuasiStaticWPerM3)
                 : Integrator == RateIntegrator.Exponential ? rates.Exponential(rho, lossWPerM3, driftDeficit, lossQuasiStaticWPerM3)
                 : rates.Euler(rho, lossWPerM3, driftDeficit, lossQuasiStaticWPerM3);
-            lock (_lock) if (peak > _peakRho) _peakRho = peak;
+            lock (_lock)
+            {
+                if (peak > _peakRho) _peakRho = peak;
+                if (HasStages)
+                {
+                    if (_peakStage == null) _peakStage = new double[Channels.Count];
+                    for (int k = 0; k < Channels.Count; k++) _peakStage[k] = Math.Max(_peakStage[k], rates.FinalIonised[k]);
+                }
+                if (Channels.Any(c => c.Rate is MoAdkRate))
+                {
+                    _moadkOmega = ctx.Omega0;
+                    for (int i = 0; i < ctx.N; i++) _moadkPeakI = Math.Max(_moadkPeakI, ctx.Intensity[i]);
+                }
+            }
             return rates.Populations;
         }
 
@@ -502,8 +539,8 @@ namespace UltrafastEngine.Physics
             return (w0 / c) * w0 * CollisionTimeS / (n0 * rhoC * (1 + w0 * CollisionTimeS * w0 * CollisionTimeS));
         }
 
-        /// <summary>The mean ionisation energy of the channels (J; 1 with no channel), the energy an avalanche electron costs in <see cref="History"/>.</summary>
-        public double MeanEnergyJ => Channels.Count > 0 ? Channels.Average(ch => ch.Rate.EnergyJ) : 1;
+        /// <summary>The mean ionisation energy of the first-stage channels (J; 1 with no channel), the energy an avalanche electron costs in <see cref="History"/>.</summary>
+        public double MeanEnergyJ => Channels.Count > 0 ? Channels.Where(ch => ch.Parent < 0).Average(ch => ch.Rate.EnergyJ) : 1;
 
         /// <summary>The physical constants the rate models use (elementary charge C, reduced Planck constant J s, vacuum permittivity F/m),
         /// for a device kernel that evaluates them itself.</summary>
@@ -682,7 +719,7 @@ namespace UltrafastEngine.Physics
             double rhoC = CriticalDensityM3(omega0), wt = omega0 * CollisionTimeS, k0 = omega0 / c;
             double drude = 1 / (2 * N0 * rhoC) / (1 + 1 / (wt * wt));
             double T = peakPowerW > 0 ? energyJ / peakPowerW : 0, I = M * peakIntensityWPerM2;
-            double rho = 0, uMean = Channels.Count > 0 ? Channels.Average(ch => ch.Rate.EnergyJ) : 1, absorbedPerVolume = 0;
+            double rho = 0, uMean = MeanEnergyJ, absorbedPerVolume = 0;
             foreach (var ch in Channels)
             {
                 double frac = Math.Min(1, Math.Max(0, ch.Rate.Rate(I)) * M * T);
@@ -715,6 +752,17 @@ namespace UltrafastEngine.Physics
             var r = new PlasmaResponse { N0 = n0, Avalanche = spec.GetBool("avalanche", !m.IsGas || spec.Has("collisionTimeS")), Absorption = spec.GetBool("absorption", true),
                 InitialDensityM3 = spec.GetDouble("electronDensityM3", 0), FrequencyResolved = spec.GetBool("frequencyResolved", true), SkipNegligible = spec.GetBool("skipNegligible", true), Integrator = RateSystem.Parse(spec.GetString("integrator", null)) };
             note = null;
+            int stages = spec.GetInt("stages", 1);
+            if (stages < 1) throw new Serialization.JsonException("ionization.stages is the number of charge stages (1 or more)");
+            string subCycle = spec.GetString("subCycle", "quasiStatic");
+            bool yi = string.Equals(subCycle, "yudinIvanov", StringComparison.OrdinalIgnoreCase);
+            if (!yi && !string.Equals(subCycle, "quasiStatic", StringComparison.OrdinalIgnoreCase))
+                throw new Serialization.JsonException("ionization.subCycle: \"quasiStatic\" (default) or \"yudinIvanov\", not \"" + subCycle + "\"");
+            if (yi && model != "ppt") note = "ionization.subCycle \"yudinIvanov\" acts on the ppt rate only; the " + model + " rate keeps its own birth phase";
+            if (stages > 1 && r.Integrator == RateIntegrator.Exponential)
+                throw new Serialization.JsonException("ionization.stages > 1 integrates with \"euler\" or \"rk4\"; the exponential integrator relaxes each channel alone");
+            if (stages > 1 && !m.IsGas)
+                throw new Serialization.JsonException("multi-stage ionisation (ionization.stages > 1) is for atoms (He, Ne, Ar, Kr, Xe) in a gas, not for the solid " + m.Name);
             if (m.IsGas)
             {
                 double p = double.IsNaN(m.GasPressureBar) ? 1.0 : m.GasPressureBar, T = double.IsNaN(m.GasTemperatureK) ? 293.15 : m.GasTemperatureK;
@@ -724,24 +772,39 @@ namespace UltrafastEngine.Physics
                 foreach (var (sp, f) in mix)
                 {
                     var g = GasData.Get(sp) ?? throw new Serialization.JsonException("ionization: no data for gas '" + sp + "' (give ionizationEv)");
-                    double ip = spec.GetDouble("ionizationEv", g.IonizationEv);
-                    IIonizationRate rate = model == "adk" ? new AdkRate(ip, spec.GetDouble("zEff", g.ZEff), g.L, n0)
-                        : model == "mpi" ? (IIonizationRate)new MpiRate(spec.GetDouble("sigmaK", 0), spec.GetInt("photons", (int)Math.Ceiling(ip * Au.Ev / (Au.Hbar * omega0))), ip)
-                        : model == "ppt" ? new PptRate(ip, omega0, spec.GetDouble("zEff", g.ZEff), g.L, n0)
-                        : throw new Serialization.JsonException("ionization model for gases: ppt, adk or mpi");
-                    var gd = g; var spec0 = spec;
-                    r.Channels.Add(new Channel { Name = sp, Rate = rate, DensityM3 = ntot * f, BuiltIn = (kind, mj) =>
+                    if (stages > 1 && g.StageIonizationEv.Length == 0)
+                        throw new Serialization.JsonException("multi-stage ionisation is for atoms (He, Ne, Ar, Kr, Xe): a molecular ion dissociates (" + sp + ")");
+                    if (stages > 1 + g.StageIonizationEv.Length)
+                        throw new Serialization.JsonException("ionization.stages: " + sp + " has at most " + (1 + g.StageIonizationEv.Length) + " stages in the catalogue");
+                    double[] sigma = model == "mpi" ? StageSigmaK(spec, stages) : null;
+                    int parent = -1;
+                    for (int q = 1; q <= stages; q++)
                     {
-                        double D(string key, double def) => mj != null && mj.Has(key) ? mj.GetDouble(key, def) : spec0.GetDouble(key, def);
-                        double ipk = D("ionizationEv", gd.IonizationEv);
-                        switch (kind)
+                        double ip = q == 1 ? spec.GetDouble("ionizationEv", g.IonizationEv) : g.StageIonizationEv[q - 2];
+                        double z = q == 1 ? spec.GetDouble("zEff", g.ZEff) : q;
+                        int l = q == 1 ? g.L : g.StageL[q - 2];
+                        IIonizationRate rate = model == "adk" ? new AdkRate(ip, z, l, n0)
+                            : model == "mpi" ? (IIonizationRate)new MpiRate(sigma[q - 1], q == 1 ? spec.GetInt("photons", Photons(ip, omega0)) : Photons(ip, omega0), ip)
+                            : model == "ppt" ? Ppt(ip, omega0, z, l, n0, yi)
+                            : model == "moadk" ? MoAdk(sp, g, spec, n0)
+                            : throw new Serialization.JsonException("ionization model for gases: ppt, adk, moadk or mpi");
+                        var gd = g; var spec0 = spec; int stage = q; double ipStage = ip, zStage = z; int lStage = l; double sigmaStage = sigma != null ? sigma[q - 1] : 0;
+                        r.Channels.Add(new Channel { Name = q == 1 ? sp : sp + (q == 2 ? "" : (q - 1).ToString(CultureInfo.InvariantCulture)) + "+", Rate = rate, DensityM3 = ntot * f, Parent = parent, BuiltIn = (kind, mj) =>
                         {
-                            case "ppt": return new PptRate(ipk, omega0, D("zEff", gd.ZEff), gd.L, n0);
-                            case "adk": return new AdkRate(ipk, D("zEff", gd.ZEff), gd.L, n0);
-                            case "mpi": return new MpiRate(D("sigmaK", 0), (int)D("photons", Math.Ceiling(ipk * Au.Ev / (Au.Hbar * omega0))), ipk);
-                            default: throw new Models.ModelException("ionizationRate of gas channel " + sp + ": unknown kind \"" + kind + "\". Kinds: constant, table, expression, callback, ppt, adk, mpi.");
-                        }
-                    } });
+                            // stage 1 reads the keys of the ionization object after those of the rule; a higher stage has its own catalogue data
+                            double D(string key, double def) => mj != null && mj.Has(key) ? mj.GetDouble(key, def) : stage == 1 ? spec0.GetDouble(key, def) : def;
+                            double ipk = D("ionizationEv", stage == 1 ? gd.IonizationEv : ipStage);
+                            double zk = D("zEff", stage == 1 ? gd.ZEff : zStage);
+                            switch (kind)
+                            {
+                                case "ppt": return Ppt(ipk, omega0, zk, lStage, n0, yi);
+                                case "adk": return new AdkRate(ipk, zk, lStage, n0);
+                                case "mpi": return new MpiRate(mj != null && mj.Has("sigmaK") ? mj.GetDouble("sigmaK", 0) : stage == 1 && !(spec0.Has("sigmaK") && spec0["sigmaK"].Kind == Serialization.JsonKind.Array) ? spec0.GetDouble("sigmaK", 0) : sigmaStage, (int)D("photons", Photons(ipk, omega0)), ipk);
+                                default: throw new Models.ModelException("ionizationRate of gas channel " + sp + ": unknown kind \"" + kind + "\". Kinds: constant, table, expression, callback, ppt, adk, mpi.");
+                            }
+                        } });
+                        parent = r.Channels.Count - 1;
+                    }
                 }
                 r.CollisionTimeS = spec.GetDouble("collisionTimeS", 350e-15 / p);
                 r.RecombinationBetaM3PerS = spec.GetDouble("recombinationBetaM3PerS", 0);
@@ -751,17 +814,79 @@ namespace UltrafastEngine.Physics
             return r;
         }
 
+        private static int Photons(double ionizationEv, double omega0) => (int)Math.Ceiling(ionizationEv * Au.Ev / (Au.Hbar * omega0));
+
+        private static IIonizationRate Ppt(double ionizationEv, double omega0, double z, int l, double n0, bool yudinIvanov)
+        {
+            var ppt = new PptRate(ionizationEv, omega0, z, l, n0);
+            return yudinIvanov ? (IIonizationRate)new YudinIvanovRate(ppt) : ppt;
+        }
+
+        /// <summary>sigmaK of each stage of an mpi model: a number (one stage) or an array of length stages.</summary>
+        private static double[] StageSigmaK(Serialization.JsonObject spec, int stages)
+        {
+            if (spec.Has("sigmaK") && spec["sigmaK"].Kind == Serialization.JsonKind.Array)
+            {
+                var a = spec.GetDoubleArray("sigmaK");
+                if (a.Length != stages) throw new Serialization.JsonException("ionization.sigmaK: an array of length stages (" + stages + "), one cross-section per charge stage");
+                return a;
+            }
+            if (stages > 1) throw new Serialization.JsonException("ionization.model \"mpi\" with stages > 1: give sigmaK as an array of length stages (" + stages + "), one cross-section per charge stage");
+            return new[] { spec.GetDouble("sigmaK", 0) };
+        }
+
+        /// <summary>The MO-ADK rate of a gas channel: coefficients "zhao2010" (default) or "tong2002" from the catalogue, or given as an array of
+        /// {"l", "m", "c"} objects (keys moadkCoefficients, alignment, occupancy, ionizationEv).</summary>
+        private static MoAdkRate MoAdk(string species, GasData g, Serialization.JsonObject spec, double n0)
+        {
+            var list = new List<MoAdkCoefficient>();
+            double ip = g.MoAdkIonizationEv > 0 ? g.MoAdkIonizationEv : g.IonizationEv;
+            if (spec.Has("moadkCoefficients") && spec["moadkCoefficients"].Kind == Serialization.JsonKind.Array)
+            {
+                foreach (var v in spec["moadkCoefficients"].AsArray())
+                {
+                    var o = v.AsObject();
+                    list.Add(new MoAdkCoefficient(o.GetInt("l", -1), o.GetInt("m", 0), o.GetDouble("c", double.NaN)));
+                    if (double.IsNaN(list[list.Count - 1].C) || list[list.Count - 1].L < 0) throw new Serialization.JsonException("ionization.moadkCoefficients: each term is {\"l\": ..., \"m\": ..., \"c\": ...}");
+                }
+            }
+            else
+            {
+                string set = spec.GetString("moadkCoefficients", "zhao2010");
+                if (set != "zhao2010" && set != "tong2002") throw new Serialization.JsonException("ionization.moadkCoefficients: \"zhao2010\", \"tong2002\" or an array of {l, m, c}");
+                var data = set == "zhao2010" ? g.MoAdkZhao2010 : g.MoAdkTong2002;
+                if (data == null)
+                    throw new Serialization.JsonException(g.Molecular ? "ionization.model moadk: the catalogue has no \"" + set + "\" coefficients for " + species + "; give moadkCoefficients" + (set == "tong2002" ? " or use \"zhao2010\"" : "")
+                        : "ionization.model moadk needs moadkCoefficients for an atom (" + species + "); use adk");
+                list.AddRange(data);
+            }
+            double theta = double.NaN;
+            if (spec.Has("alignment"))
+            {
+                var a = spec["alignment"];
+                if (a.Kind == Serialization.JsonKind.Number) theta = a.AsDouble();
+                else if (a.Kind != Serialization.JsonKind.String || a.AsString() != "random") throw new Serialization.JsonException("ionization.alignment: \"random\" (default) or the angle theta between the field and the molecular axis in degrees");
+            }
+            try { return new MoAdkRate(spec.GetDouble("ionizationEv", ip), list, theta, n0, spec.GetDouble("occupancy", 1)); }
+            catch (ArgumentException ex) { throw new Serialization.JsonException("ionization: " + ex.Message); }
+        }
+
         /// <summary>The dielectric branch of <see cref="For"/> for a named solid (a glass or a χ(2) crystal) with its <see cref="SolidIonizationData"/>
         /// (null: the run must give bandGapEv, effectiveMass and neutralDensityM3); spec keys override the data.</summary>
         public static PlasmaResponse ForSolid(string name, SolidIonizationData d, double omega0, double n0, Serialization.JsonObject spec)
         {
             spec = spec ?? new Serialization.JsonObject();
             string model = spec.GetString("model", "keldysh").ToLowerInvariant();
+            foreach (var key in BulkOnlyKeys)
+                if (spec.Has(key)) throw new Serialization.JsonException("ionization." + key + " acts in bulk elements (bulk, gap, plate, window, hollow fibre) only; crystals and coating layers keep one carrier density");
             var r = new PlasmaResponse { N0 = n0, Avalanche = spec.GetBool("avalanche", true), Absorption = spec.GetBool("absorption", true),
                 InitialDensityM3 = spec.GetDouble("electronDensityM3", 0), FrequencyResolved = spec.GetBool("frequencyResolved", true), SkipNegligible = spec.GetBool("skipNegligible", true), Integrator = RateSystem.Parse(spec.GetString("integrator", null)) };
             r.ConfigureSolid(name, d, omega0, n0, spec, model);
             return r;
         }
+
+        /// <summary>Keys that the chi(2) crystals' own plasma does not integrate.</summary>
+        private static readonly string[] BulkOnlyKeys = { "stages", "subCycle" };
 
         private void ConfigureSolid(string name, SolidIonizationData d, double omega0, double n0, Serialization.JsonObject spec, string model)
         {

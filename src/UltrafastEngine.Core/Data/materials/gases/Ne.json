@@ -48,6 +48,14 @@
       "status": "approximate",
       "conditions": {},
       "uncertainty": "ionisation potentials are tabulated constants; the effective charge and orbital l are model choices"
+    },
+    "ionizationStages": {
+      "stages": [
+        { "ionizationEv": 40.96297, "orbitalL": 1 },
+        { "ionizationEv": 63.4233, "orbitalL": 1 }
+      ],
+      "source": "NIST Atomic Spectra Database, ionisation energies of the ground levels (physics.nist.gov/cgi-bin/ASD/ie.pl, read 2026-12-23); stage 2, 3 of the atom in order; orbital l of the ionised electron from the ground configuration of the ion",
+      "status": "verified"
     }
   }
 }

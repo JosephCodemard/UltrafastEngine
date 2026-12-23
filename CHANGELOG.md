@@ -2,6 +2,10 @@
 
 ## 1.0.0 (2026-12-04)
 
+**Multi-stage and molecular ionisation**
+- Added: `ionization.stages` (ions of He, Ne, Ar, Kr, Xe that ionise again, NIST potentials; `peakMeanChargeState`, `peakStageFraction.<channel>`), the molecular tunnel rate `model: "moadk"` for N2, O2, CO2 and user coefficients (`moadkCoefficients`, `alignment`, `occupancy`), and `subCycle: "yudinIvanov"`, the non-adiabatic birth shape of `ppt` channels ([Ionisation](docs/reference/ionization.md#ions-that-ionise-again)). `sigmaK` may be an array, one value per stage. CPU only; bulk elements only.
+- Tests: `MultiStageIonizationTests`, `MoAdkTests`, `YudinIvanovTests`.
+
 **Four-wave mixing between crystal fields**
 - Added: the phase-sensitive χ(3) terms between the fields of a `crystal` (the coherent term of orthogonal waves as in type-II SHG, the sidebands of a near-degenerate signal and idler), on by default; `fourWaveMixing: false` keeps SPM and XPM only; `values.fwmTerms` and `fwmTermsDropped` ([Crystals](docs/reference/crystals.md#four-wave-mixing-between-the-fields)). Python: `crystal(..., four_wave_mixing=...)`. `chi3` and `fourWaveMixing` take `replace` overrides. Collinear beams, CPU only. Type-II SHG results change and take more steps.
 - Tests: `CrystalFwmTests` (6 new), `GpuTests.Fwm_Device_FallsBackWithANote`.

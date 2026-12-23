@@ -2470,13 +2470,18 @@ Photo-ionisation and plasma (docs/reference/ionization.md).
 
 | key | type | unit | default | meaning |
 |---|---|---|---|---|
-| `model` | `"ppt"` \| `"adk"` \| `"mpi"` \| `"keldysh"` |  | ppt (gases) / keldysh (solids) | Rate model |
+| `model` | `"ppt"` \| `"adk"` \| `"moadk"` \| `"mpi"` \| `"keldysh"` |  | ppt (gases) / keldysh (solids) | Rate model: ppt, adk, moadk (molecules) or mpi in gases; keldysh or mpi in solids |
+| `stages` | integer |  | 1 | Charge stages of an atom (He, Ne, Ar, Kr, Xe), each ionising the ions of the stage below |
+| `subCycle` | `"quasiStatic"` \| `"yudinIvanov"` |  | quasiStatic | Birth phase of the ppt electrons within a cycle: the quasi-static rate, or the Yudin-Ivanov non-adiabatic shape |
+| `moadkCoefficients` | any |  | "zhao2010" | moadk: the coefficient set "zhao2010" or "tong2002" of the catalogue, or an array of {"l", "m", "c"} terms |
+| `alignment` | any |  | "random" | moadk: "random", or the angle between the field and the molecular axis in degrees |
+| `occupancy` | number |  | 1 | moadk: electrons of the orbital per molecule |
 | `ionizationEv` | number | eV |  | Ionisation potential (gases) |
 | `zEff` | number |  |  | Effective charge (molecules) |
 | `bandGapEv` | number | eV |  | Band gap (solids) |
 | `effectiveMass` | number |  |  | Reduced mass / m_e (solids) |
 | `neutralDensityM3` | number | 1/m^3 |  | Density of ionisable atoms / valence electrons |
-| `sigmaK` | number | (m^2/W)^K/s |  | MPI cross section |
+| `sigmaK` | number or array | (m^2/W)^K/s |  | MPI cross section; an array with one value per charge stage when stages > 1 |
 | `photons` | integer |  |  | MPI order K |
 | `collisionTimeS` | number | s |  | Electron collision time |
 | `recombinationTimeS` | number | s |  | Recombination / trapping time |
