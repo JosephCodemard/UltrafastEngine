@@ -263,6 +263,7 @@ namespace UltrafastEngine.Schema
                 .Num("fieldHarmonic", "", "Highest harmonic the carrier-resolved grid holds", "3")
                 .Bool("absoluteIndex", "Add air dispersion to air paths quoted relative to air", "true")
                 .Num("thzSplitHz", "Hz", "THz split frequency of carrier-resolved propagation: light below it is recorded as the THz output and removed from the pulse, and the nonlinear drive there uses the index at that frequency (docs/reference/thz.md). 0: off. A split index sets it from its crossover", "0")
+                .Bool("carryThz", "Carry the THz field made by a carrier-resolved element with a THz split to the later elements (1-D only; docs/reference/thz.md#carrying-the-thz-to-later-elements)", "false")
                 .P("strictMaterialsAllow", ParamType.Array, "", "Catalogue quantities that strictMaterials accepts although they are not verified, by catalogue path (e.g. \"CS2.n2\") as listed in the error and in summary.json unverifiedInputs; matching is case-insensitive and an entry name such as \"CS2\" accepts all its quantities")
                 .Bool("strictValidity", "Turn the run's validity findings (summary.json \"validity\": energy reaching zero frequency, peak power above the critical power in 1-D, Kerr-lens collapse, LIDT exceeded, energy at the time-window edge) into an error after the run, instead of warnings. The environment variable ULTRAFAST_STRICT_VALIDITY=1 does the same", "false")
                 .Bool("strictMaterials", "Refuse a run that uses approximate or unverified material-catalogue values (the compile error lists them; override each, or give a verified value in your own catalogue file). The environment variable ULTRAFAST_STRICT_MATERIALS=1 does the same", "false")
@@ -430,7 +431,8 @@ namespace UltrafastEngine.Schema
                 .Model("indexProfile", "field", "Position-dependent index change dn(x, y, z) (docs/reference/spatial-properties.md)")
                 .Model("absorptionProfile", "field", "Position-dependent absorption alpha(x, y, z) [1/m]")
                 .Model("n2Scale", "field", "Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled")
-                .Free("params", ParamType.Any, "Free parameters (expressions, user elements)"));
+                .Free("params", ParamType.Any, "Free parameters (expressions, user elements)")
+                .P("thz", ParamType.Any, "", "With physics.carryThz, how this element treats the carried THz: \"block\", \"pass\" (it travels with the pulse, e.g. a metal mirror), {\"powerTransmission\": T, \"phaseRad\": phi} or {\"filter\": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements)", "by element type"));
             add(new ComponentSpec("group", "beamSize", "Beam size at a surface.")
                 .Arr("beamRadiusM", "m", "1/e^2 beam radius (per wavelength)").Arr("beamRadiusXM", "m", "Beam radius in x").Arr("beamRadiusYM", "m", "Beam radius in y")
                 .Num("decenterXM", "m", "Beam decentre in x").Num("decenterYM", "m", "Beam decentre in y"));

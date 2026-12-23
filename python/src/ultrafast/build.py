@@ -1198,14 +1198,16 @@ def signal(value: Any = None, *, times_s: Optional[Sequence[float]] = None, valu
 
 
 def physics(*, beam_tracking: Any = None, spatio_temporal: Any = None, transverse: Optional[Mapping[str, Any]] = None,
-            thz_split_hz: Optional[float] = None, **extra: Any) -> "T.Physics":
+            thz_split_hz: Optional[float] = None, carry_thz: Optional[bool] = None, **extra: Any) -> "T.Physics":
     """Physics switches of a run (``run_spec(physics=...)``). ``beam_tracking``: "auto" | "on" | "off" (Gaussian q tracking from the
     ``input_beam``); ``spatio_temporal``: "auto" | "on" | "track" | "profile" | "off" -- angular / spatial dispersion and pulse-front tilt carried with
     the tracked beam, their dispersion applied to the pulse ("track": reported only; "profile": gratings and tilted surfaces tilt each frequency of
     a carried cartesian profile instead); ``transverse``: the default spatial model; ``thz_split_hz``: the THz split frequency of
-    carrier-resolved propagation (docs/reference/thz.md).
+    carrier-resolved propagation; ``carry_thz``: carry the THz field to the later elements (1-D; an element's ``thz`` key, passed
+    as ``thz=``, says how it treats it) (docs/reference/thz.md).
     Other keys (``nonlinear``, ``raman``, ...) go through ``extra``."""
-    return _clean({"beamTracking": beam_tracking, "spatioTemporal": spatio_temporal, "transverse": transverse, "thzSplitHz": thz_split_hz, **extra})
+    return _clean({"beamTracking": beam_tracking, "spatioTemporal": spatio_temporal, "transverse": transverse, "thzSplitHz": thz_split_hz,
+                   "carryThz": carry_thz, **extra})
 
 
 def run_spec(pulse: Mapping[str, Any], name: str = "run", grid: Optional[Mapping[str, Any]] = None, physics: Optional[Mapping[str, Any]] = None,

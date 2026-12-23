@@ -156,6 +156,7 @@ Physics switches (docs/reference/run-spec.md#physics).
 | `fieldHarmonic` | number |  | 3 | Highest harmonic the carrier-resolved grid holds |
 | `absoluteIndex` | boolean |  | true | Add air dispersion to air paths quoted relative to air |
 | `thzSplitHz` | number | Hz | 0 | THz split frequency of carrier-resolved propagation: light below it is recorded as the THz output and removed from the pulse, and the nonlinear drive there uses the index at that frequency (docs/reference/thz.md). 0: off. A split index sets it from its crossover |
+| `carryThz` | boolean |  | false | Carry the THz field made by a carrier-resolved element with a THz split to the later elements (1-D only; docs/reference/thz.md#carrying-the-thz-to-later-elements) |
 | `strictMaterialsAllow` | array |  |  | Catalogue quantities that strictMaterials accepts although they are not verified, by catalogue path (e.g. "CS2.n2") as listed in the error and in summary.json unverifiedInputs; matching is case-insensitive and an entry name such as "CS2" accepts all its quantities |
 | `strictValidity` | boolean |  | false | Turn the run's validity findings (summary.json "validity": energy reaching zero frequency, peak power above the critical power in 1-D, Kerr-lens collapse, LIDT exceeded, energy at the time-window edge) into an error after the run, instead of warnings. The environment variable ULTRAFAST_STRICT_VALIDITY=1 does the same |
 | `strictMaterials` | boolean |  | false | Refuse a run that uses approximate or unverified material-catalogue values (the compile error lists them; override each, or give a verified value in your own catalogue file). The environment variable ULTRAFAST_STRICT_MATERIALS=1 does the same |
@@ -1480,6 +1481,7 @@ Keys every element accepts.
 | `absorptionProfile` | model (field) |  |  | Position-dependent absorption alpha(x, y, z) [1/m] |
 | `n2Scale` | model (field) |  |  | Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled |
 | `params` | any |  |  | Free parameters (expressions, user elements) |
+| `thz` | any |  | by element type | With physics.carryThz, how this element treats the carried THz: "block", "pass" (it travels with the pulse, e.g. a metal mirror), {"powerTransmission": T, "phaseRad": phi} or {"filter": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) |
 
 ### `gainCommon`
 

@@ -2,6 +2,10 @@
 
 ## 1.0.0 (2026-12-04)
 
+**THz carried to later elements**
+- Added: `physics.carryThz` (off by default, results unchanged): the THz field made by a carrier-resolved element travels on behind the pulse through bulk media, gaps, gases and faces, interacts in later carrier-resolved elements, and follows the element key `thz` elsewhere; 1-D ([THz](docs/reference/thz.md#carrying-the-thz-to-later-elements)). Python `physics(carry_thz=True)`.
+- Tests: `ThzCarryTests`.
+
 **Built-in THz data**
 - Added: a far-infrared (THz) index of GaP in the material catalogue, `{"kind": "thzCatalogue", "material": "GaP"}` and Python `thz_index("GaP")` ([THz](docs/reference/thz.md#built-in-thz-data)). ZnTe and LiNbO3 follow in 1.1.0.
 - Tests: `ThzCatalogueTests`.

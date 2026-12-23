@@ -102,6 +102,9 @@ namespace UltrafastEngine.Results
         /// <summary>Set when the run was below full fidelity: level, switches changed, indicators (summary.json "fidelityReport").</summary>
         public JsonObject FidelityReport { get; set; }
         public double ElapsedS { get; set; }
+        /// <summary>Energy (J) and peak field (V/m) of the carried THz behind the last element (physics.carryThz); NaN: none.</summary>
+        public double ThzEnergyJ { get; set; } = double.NaN;
+        public double ThzPeakFieldVPerM { get; set; } = double.NaN;
         public double FinalArrivalS { get; set; }
         public DispersionPoint FinalSystem { get; set; }
 
@@ -151,6 +154,7 @@ namespace UltrafastEngine.Results
                     .Set("bIntegralPulseAveragedRad", R(Records.Where(r => r.BIntegralRad > 0).Sum(r => r.BIntegralPulseAveragedRad)))
                     .Set("bIntegralBeamAveragedRad", R(Records.Where(r => r.BIntegralRad > 0).Sum(r => r.BIntegralBeamAveragedRad)))
                     .Set("lengthM", Records.Sum(r => r.LengthM)));
+            if (!double.IsNaN(ThzEnergyJ)) { var t = (JsonObject)o["totals"].AsObject(); t.Set("thzEnergyJ", ThzEnergyJ).Set("thzPeakFieldVPerM", ThzPeakFieldVPerM); }
             // loss budget by mechanism
             var mech = new JsonObject();
             foreach (var m in Records.SelectMany(r => r.LossJ.Keys).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(x => x))

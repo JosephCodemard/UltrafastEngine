@@ -179,6 +179,9 @@ namespace UltrafastEngine.Physics
     {
         private double[] _w, _t, _phi, _gd; private bool _hold;
         public string Description { get; private set; }
+        /// <summary>The range of the table (rad/s).</summary>
+        public double MinOmega => _w[0];
+        public double MaxOmega => _w[_w.Length - 1];
         public static TableFilter FromSpec(ModelSpec s)
         {
             var wl = BuiltInModels.WavelengthsM(s);

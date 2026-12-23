@@ -105,6 +105,8 @@ class AmplifierElement(TypedDict, total=False):
     """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
+    thz: Any
+    """With physics.carryThz, how this element treats the carried THz: "block", "pass" (it travels with the pulse, e.g. a metal mirror), {"powerTransmission": T, "phaseRad": phi} or {"filter": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."""
     comment: Any
     """Free text."""
     description: Any
@@ -166,6 +168,8 @@ class AopdfElement(TypedDict, total=False):
     """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
+    thz: Any
+    """With physics.carryThz, how this element treats the carried THz: "block", "pass" (it travels with the pulse, e.g. a metal mirror), {"powerTransmission": T, "phaseRad": phi} or {"filter": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."""
     comment: Any
     """Free text."""
     description: Any
@@ -225,6 +229,8 @@ class ApertureElement(TypedDict, total=False):
     """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
+    thz: Any
+    """With physics.carryThz, how this element treats the carried THz: "block", "pass" (it travels with the pulse, e.g. a metal mirror), {"powerTransmission": T, "phaseRad": phi} or {"filter": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."""
     comment: Any
     """Free text."""
     description: Any
@@ -288,6 +294,8 @@ class BeamSplitterElement(TypedDict, total=False):
     """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
+    thz: Any
+    """With physics.carryThz, how this element treats the carried THz: "block", "pass" (it travels with the pulse, e.g. a metal mirror), {"powerTransmission": T, "phaseRad": phi} or {"filter": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."""
     comment: Any
     """Free text."""
     description: Any
@@ -349,6 +357,8 @@ class BidirectionalElement(TypedDict, total=False):
     """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
+    thz: Any
+    """With physics.carryThz, how this element treats the carried THz: "block", "pass" (it travels with the pulse, e.g. a metal mirror), {"powerTransmission": T, "phaseRad": phi} or {"filter": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."""
     comment: Any
     """Free text."""
     description: Any
@@ -450,6 +460,8 @@ class BulkElement(TypedDict, total=False):
     """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
+    thz: Any
+    """With physics.carryThz, how this element treats the carried THz: "block", "pass" (it travels with the pulse, e.g. a metal mirror), {"powerTransmission": T, "phaseRad": phi} or {"filter": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."""
     comment: Any
     """Free text."""
     description: Any
@@ -531,6 +543,8 @@ class ChirpedMirrorElement(TypedDict, total=False):
     """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
+    thz: Any
+    """With physics.carryThz, how this element treats the carried THz: "block", "pass" (it travels with the pulse, e.g. a metal mirror), {"powerTransmission": T, "phaseRad": phi} or {"filter": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."""
     comment: Any
     """Free text."""
     description: Any
@@ -618,6 +632,8 @@ class CrystalElement(TypedDict, total=False):
     """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
+    thz: Any
+    """With physics.carryThz, how this element treats the carried THz: "block", "pass" (it travels with the pulse, e.g. a metal mirror), {"powerTransmission": T, "phaseRad": phi} or {"filter": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."""
     comment: Any
     """Free text."""
     description: Any
@@ -661,6 +677,8 @@ class CustomElement(TypedDict, total=False):
     """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
+    thz: Any
+    """With physics.carryThz, how this element treats the carried THz: "block", "pass" (it travels with the pulse, e.g. a metal mirror), {"powerTransmission": T, "phaseRad": phi} or {"filter": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."""
     comment: Any
     """Free text."""
     description: Any
@@ -732,6 +750,8 @@ class DeformableMirrorElement(TypedDict, total=False):
     """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
+    thz: Any
+    """With physics.carryThz, how this element treats the carried THz: "block", "pass" (it travels with the pulse, e.g. a metal mirror), {"powerTransmission": T, "phaseRad": phi} or {"filter": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."""
     comment: Any
     """Free text."""
     description: Any
@@ -781,6 +801,8 @@ class DelayElement(TypedDict, total=False):
     """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
+    thz: Any
+    """With physics.carryThz, how this element treats the carried THz: "block", "pass" (it travels with the pulse, e.g. a metal mirror), {"powerTransmission": T, "phaseRad": phi} or {"filter": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."""
     comment: Any
     """Free text."""
     description: Any
@@ -840,6 +862,8 @@ class DichroicElement(TypedDict, total=False):
     """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
+    thz: Any
+    """With physics.carryThz, how this element treats the carried THz: "block", "pass" (it travels with the pulse, e.g. a metal mirror), {"powerTransmission": T, "phaseRad": phi} or {"filter": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."""
     comment: Any
     """Free text."""
     description: Any
@@ -907,6 +931,8 @@ class DispersionElement(TypedDict, total=False):
     """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
+    thz: Any
+    """With physics.carryThz, how this element treats the carried THz: "block", "pass" (it travels with the pulse, e.g. a metal mirror), {"powerTransmission": T, "phaseRad": phi} or {"filter": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."""
     comment: Any
     """Free text."""
     description: Any
@@ -1008,6 +1034,8 @@ class FaradayRotatorElement(TypedDict, total=False):
     """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
+    thz: Any
+    """With physics.carryThz, how this element treats the carried THz: "block", "pass" (it travels with the pulse, e.g. a metal mirror), {"powerTransmission": T, "phaseRad": phi} or {"filter": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."""
     comment: Any
     """Free text."""
     description: Any
@@ -1101,6 +1129,8 @@ class FiberElement(TypedDict, total=False):
     """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
+    thz: Any
+    """With physics.carryThz, how this element treats the carried THz: "block", "pass" (it travels with the pulse, e.g. a metal mirror), {"powerTransmission": T, "phaseRad": phi} or {"filter": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."""
     comment: Any
     """Free text."""
     description: Any
@@ -1144,6 +1174,8 @@ class FilterElement(TypedDict, total=False):
     """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
+    thz: Any
+    """With physics.carryThz, how this element treats the carried THz: "block", "pass" (it travels with the pulse, e.g. a metal mirror), {"powerTransmission": T, "phaseRad": phi} or {"filter": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."""
     comment: Any
     """Free text."""
     description: Any
@@ -1231,6 +1263,8 @@ class GainElement(TypedDict, total=False):
     """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
+    thz: Any
+    """With physics.carryThz, how this element treats the carried THz: "block", "pass" (it travels with the pulse, e.g. a metal mirror), {"powerTransmission": T, "phaseRad": phi} or {"filter": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."""
     comment: Any
     """Free text."""
     description: Any
@@ -1328,6 +1362,8 @@ class GapElement(TypedDict, total=False):
     """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
+    thz: Any
+    """With physics.carryThz, how this element treats the carried THz: "block", "pass" (it travels with the pulse, e.g. a metal mirror), {"powerTransmission": T, "phaseRad": phi} or {"filter": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."""
     comment: Any
     """Free text."""
     description: Any
@@ -1435,6 +1471,8 @@ class GratingElement(TypedDict, total=False):
     """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
+    thz: Any
+    """With physics.carryThz, how this element treats the carried THz: "block", "pass" (it travels with the pulse, e.g. a metal mirror), {"powerTransmission": T, "phaseRad": phi} or {"filter": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."""
     comment: Any
     """Free text."""
     description: Any
@@ -1488,6 +1526,8 @@ class GratingPairElement(TypedDict, total=False):
     """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
+    thz: Any
+    """With physics.carryThz, how this element treats the carried THz: "block", "pass" (it travels with the pulse, e.g. a metal mirror), {"powerTransmission": T, "phaseRad": phi} or {"filter": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."""
     comment: Any
     """Free text."""
     description: Any
@@ -1595,6 +1635,8 @@ class InterfaceElement(TypedDict, total=False):
     """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
+    thz: Any
+    """With physics.carryThz, how this element treats the carried THz: "block", "pass" (it travels with the pulse, e.g. a metal mirror), {"powerTransmission": T, "phaseRad": phi} or {"filter": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."""
     comment: Any
     """Free text."""
     description: Any
@@ -1656,6 +1698,8 @@ class LeakMirrorElement(TypedDict, total=False):
     """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
+    thz: Any
+    """With physics.carryThz, how this element treats the carried THz: "block", "pass" (it travels with the pulse, e.g. a metal mirror), {"powerTransmission": T, "phaseRad": phi} or {"filter": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."""
     comment: Any
     """Free text."""
     description: Any
@@ -1711,6 +1755,8 @@ class LensElement(TypedDict, total=False):
     """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
+    thz: Any
+    """With physics.carryThz, how this element treats the carried THz: "block", "pass" (it travels with the pulse, e.g. a metal mirror), {"powerTransmission": T, "phaseRad": phi} or {"filter": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."""
     comment: Any
     """Free text."""
     description: Any
@@ -1774,6 +1820,8 @@ class MaskElement(TypedDict, total=False):
     """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
+    thz: Any
+    """With physics.carryThz, how this element treats the carried THz: "block", "pass" (it travels with the pulse, e.g. a metal mirror), {"powerTransmission": T, "phaseRad": phi} or {"filter": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."""
     comment: Any
     """Free text."""
     description: Any
@@ -1827,6 +1875,8 @@ class MeasuredFieldElement(TypedDict, total=False):
     """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
+    thz: Any
+    """With physics.carryThz, how this element treats the carried THz: "block", "pass" (it travels with the pulse, e.g. a metal mirror), {"powerTransmission": T, "phaseRad": phi} or {"filter": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."""
     comment: Any
     """Free text."""
     description: Any
@@ -1934,6 +1984,8 @@ class MirrorElement(TypedDict, total=False):
     """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
+    thz: Any
+    """With physics.carryThz, how this element treats the carried THz: "block", "pass" (it travels with the pulse, e.g. a metal mirror), {"powerTransmission": T, "phaseRad": phi} or {"filter": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."""
     comment: Any
     """Free text."""
     description: Any
@@ -2019,6 +2071,8 @@ class ModulatorElement(TypedDict, total=False):
     """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
+    thz: Any
+    """With physics.carryThz, how this element treats the carried THz: "block", "pass" (it travels with the pulse, e.g. a metal mirror), {"powerTransmission": T, "phaseRad": phi} or {"filter": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."""
     comment: Any
     """Free text."""
     description: Any
@@ -2134,6 +2188,8 @@ class NdFilterElement(TypedDict, total=False):
     """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
+    thz: Any
+    """With physics.carryThz, how this element treats the carried THz: "block", "pass" (it travels with the pulse, e.g. a metal mirror), {"powerTransmission": T, "phaseRad": phi} or {"filter": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."""
     comment: Any
     """Free text."""
     description: Any
@@ -2221,6 +2277,8 @@ class OscillatorElement(TypedDict, total=False):
     """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
+    thz: Any
+    """With physics.carryThz, how this element treats the carried THz: "block", "pass" (it travels with the pulse, e.g. a metal mirror), {"powerTransmission": T, "phaseRad": phi} or {"filter": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."""
     comment: Any
     """Free text."""
     description: Any
@@ -2336,6 +2394,8 @@ class PlateElement(TypedDict, total=False):
     """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
+    thz: Any
+    """With physics.carryThz, how this element treats the carried THz: "block", "pass" (it travels with the pulse, e.g. a metal mirror), {"powerTransmission": T, "phaseRad": phi} or {"filter": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."""
     comment: Any
     """Free text."""
     description: Any
@@ -2389,6 +2449,8 @@ class PolarizerElement(TypedDict, total=False):
     """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
+    thz: Any
+    """With physics.carryThz, how this element treats the carried THz: "block", "pass" (it travels with the pulse, e.g. a metal mirror), {"powerTransmission": T, "phaseRad": phi} or {"filter": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."""
     comment: Any
     """Free text."""
     description: Any
@@ -2454,6 +2516,8 @@ class PolarizingSplitterElement(TypedDict, total=False):
     """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
+    thz: Any
+    """With physics.carryThz, how this element treats the carried THz: "block", "pass" (it travels with the pulse, e.g. a metal mirror), {"powerTransmission": T, "phaseRad": phi} or {"filter": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."""
     comment: Any
     """Free text."""
     description: Any
@@ -2509,6 +2573,8 @@ class PrismElement(TypedDict, total=False):
     """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
+    thz: Any
+    """With physics.carryThz, how this element treats the carried THz: "block", "pass" (it travels with the pulse, e.g. a metal mirror), {"powerTransmission": T, "phaseRad": phi} or {"filter": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."""
     comment: Any
     """Free text."""
     description: Any
@@ -2546,6 +2612,8 @@ class ProbeElement(TypedDict, total=False):
     """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
+    thz: Any
+    """With physics.carryThz, how this element treats the carried THz: "block", "pass" (it travels with the pulse, e.g. a metal mirror), {"powerTransmission": T, "phaseRad": phi} or {"filter": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."""
     comment: Any
     """Free text."""
     description: Any
@@ -2591,6 +2659,8 @@ class ResonatorElement(TypedDict, total=False):
     """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
+    thz: Any
+    """With physics.carryThz, how this element treats the carried THz: "block", "pass" (it travels with the pulse, e.g. a metal mirror), {"powerTransmission": T, "phaseRad": phi} or {"filter": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."""
     comment: Any
     """Free text."""
     description: Any
@@ -2632,6 +2702,8 @@ class RotatorElement(TypedDict, total=False):
     """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
+    thz: Any
+    """With physics.carryThz, how this element treats the carried THz: "block", "pass" (it travels with the pulse, e.g. a metal mirror), {"powerTransmission": T, "phaseRad": phi} or {"filter": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."""
     comment: Any
     """Free text."""
     description: Any
@@ -2695,6 +2767,8 @@ class SaturableAbsorberElement(TypedDict, total=False):
     """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
+    thz: Any
+    """With physics.carryThz, how this element treats the carried THz: "block", "pass" (it travels with the pulse, e.g. a metal mirror), {"powerTransmission": T, "phaseRad": phi} or {"filter": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."""
     comment: Any
     """Free text."""
     description: Any
@@ -2780,6 +2854,8 @@ class SlmElement(TypedDict, total=False):
     """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
+    thz: Any
+    """With physics.carryThz, how this element treats the carried THz: "block", "pass" (it travels with the pulse, e.g. a metal mirror), {"powerTransmission": T, "phaseRad": phi} or {"filter": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."""
     comment: Any
     """Free text."""
     description: Any
@@ -2853,6 +2929,8 @@ class SpectralShaperElement(TypedDict, total=False):
     """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
+    thz: Any
+    """With physics.carryThz, how this element treats the carried THz: "block", "pass" (it travels with the pulse, e.g. a metal mirror), {"powerTransmission": T, "phaseRad": phi} or {"filter": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."""
     comment: Any
     """Free text."""
     description: Any
@@ -2976,6 +3054,8 @@ class ThinFilmPolarizerElement(TypedDict, total=False):
     """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
+    thz: Any
+    """With physics.carryThz, how this element treats the carried THz: "block", "pass" (it travels with the pulse, e.g. a metal mirror), {"powerTransmission": T, "phaseRad": phi} or {"filter": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."""
     comment: Any
     """Free text."""
     description: Any
@@ -3021,6 +3101,8 @@ class TransformElement(TypedDict, total=False):
     """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
+    thz: Any
+    """With physics.carryThz, how this element treats the carried THz: "block", "pass" (it travels with the pulse, e.g. a metal mirror), {"powerTransmission": T, "phaseRad": phi} or {"filter": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."""
     comment: Any
     """Free text."""
     description: Any
@@ -3062,6 +3144,8 @@ class UserElement(TypedDict, total=False):
     """Position-dependent absorption alpha(x, y, z) [1/m] A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     n2Scale: Union[float, str, Dict[str, Any], List[Any]]
     """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
+    thz: Any
+    """With physics.carryThz, how this element treats the carried THz: "block", "pass" (it travels with the pulse, e.g. a metal mirror), {"powerTransmission": T, "phaseRad": phi} or {"filter": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."""
     comment: Any
     """Free text."""
     description: Any
@@ -3123,6 +3207,8 @@ class WavefrontElement(TypedDict, total=False):
     """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
+    thz: Any
+    """With physics.carryThz, how this element treats the carried THz: "block", "pass" (it travels with the pulse, e.g. a metal mirror), {"powerTransmission": T, "phaseRad": phi} or {"filter": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."""
     comment: Any
     """Free text."""
     description: Any
@@ -3188,6 +3274,8 @@ class WaveplateElement(TypedDict, total=False):
     """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
+    thz: Any
+    """With physics.carryThz, how this element treats the carried THz: "block", "pass" (it travels with the pulse, e.g. a metal mirror), {"powerTransmission": T, "phaseRad": phi} or {"filter": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."""
     comment: Any
     """Free text."""
     description: Any
@@ -6102,6 +6190,8 @@ class Physics(TypedDict, total=False):
     """Add air dispersion to air paths quoted relative to air Default: true."""
     thzSplitHz: float
     """THz split frequency of carrier-resolved propagation: light below it is recorded as the THz output and removed from the pulse, and the nonlinear drive there uses the index at that frequency (docs/reference/thz.md). 0: off. A split index sets it from its crossover [Hz] Default: 0."""
+    carryThz: bool
+    """Carry the THz field made by a carrier-resolved element with a THz split to the later elements (1-D only; docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: false."""
     strictMaterialsAllow: List[Any]
     """Catalogue quantities that strictMaterials accepts although they are not verified, by catalogue path (e.g. "CS2.n2") as listed in the error and in summary.json unverifiedInputs; matching is case-insensitive and an entry name such as "CS2" accepts all its quantities"""
     strictValidity: bool

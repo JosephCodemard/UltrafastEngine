@@ -168,6 +168,19 @@ namespace UltrafastEngine.Engine
             bool lensInPrefix = resumeBase != null && cr.Elements.Take(Math.Min(resumeIndex, count)).Any(x => x.Enabled && (x.Nonlinear?.KerrLens != null || x.FaceSegments.Any(f => f.Segment.Thermal != null)) && x.BeamOut != null);
             if (lensInPrefix) res.Notes.Add("prefix cache: not used, a kerrLens element or a heated mirror before the changed one carries its run-time beam on");
             bool persisting = HasPersistingState(cr);
+            bool branched = cr.Graph?.IsBranched == true;
+            ThzLedger thz = null;
+            if (cr.Run.Physics.CarryThz)
+            {
+                if (branched) res.Notes.Add("physics.carryThz: the THz is not carried through a branched system");
+                else
+                {
+                    thz = new ThzLedger();
+                    // the reused elements' records hold no THz field to continue from
+                    if (resumeBase != null && resumeIndex > 0) res.Notes.Add("prefix cache: not used, the THz field is carried between elements");
+                    resumeBase = null;
+                }
+            }
             if (persisting && cr.GraphCache != null) { cr.GraphCache = null; res.Notes.Add("node cache: not used, a population or plasma density persists between passes"); }
             if (persisting && resumeBase != null && resumeIndex > 0) res.Notes.Add("prefix cache: not used, a population or plasma density persists between passes");
             if (!persisting && resumeBase != null && resumeIndex > 0 && !lensInPrefix && cr.Graph?.IsBranched != true && resumeBase.Output.Grid.N == cr.Grid.N && Math.Abs(resumeBase.Output.Grid.DTime - cr.Grid.DTime) < 1e-12 * cr.Grid.DTime)
@@ -177,10 +190,9 @@ namespace UltrafastEngine.Engine
                 foreach (var sn in resumeBase.Snapshots.Where(x => res.At.ContainsKey(x.Id) && x.Id != "end")) res.Snapshots.Add(sn);
                 res.Notes.Add("prefix cache: elements before #" + first + " reused from the nominal run");
             }
-            var st = new ExecutionState { Populations = new PopulationStore(), Cr = cr, Res = res, Tail = tail, TailKeys = tailKeys, SnapPoints = snapPoints, AxisOf = AxisOf, Progress = progress, Cancel = cancel, Count = count };
+            var st = new ExecutionState { Populations = new PopulationStore(), Cr = cr, Res = res, Tail = tail, TailKeys = tailKeys, SnapPoints = snapPoints, AxisOf = AxisOf, Progress = progress, Cancel = cancel, Count = count, Thz = thz };
             // the elements reused from the nominal run count as passes (index overrides that read pass)
             for (int ei = 0; ei < first; ei++) { var ic = cr.Elements[ei].IndexContext; if (ic != null && cr.Elements[ei].Enabled) { st.Passes.TryGetValue(ic.PassKey, out int p0); st.Passes[ic.PassKey] = p0 + 1; } }
-            bool branched = cr.Graph?.IsBranched == true;
             if (measure && cr.Run.Outputs?.KeepProfiles == "used") st.KeepProfiles = ProfilesInUse(cr);
             if (branched) RunGraph(st);
             for (int ei = first; ei < count && !branched; ei++)
@@ -204,6 +216,7 @@ namespace UltrafastEngine.Engine
                     res.Warnings.Add(string.Format(CultureInfo.InvariantCulture, "{0:P2} of the tail energy is near the edge of the tail window ({1:G4} ps): the tail wraps around; raise grid.tail.windowS.", edge, tail.WindowS * 1e12));
             }
             if (!branched) { res.FinalArrivalS = path.ArrivalS; res.FinalSystem = path.System; }
+            if (thz != null && thz.Active) { res.ThzEnergyJ = thz.EnergyJ; res.ThzPeakFieldVPerM = thz.PeakFieldVPerM(out _, out _, out _); }
             if (res.Output != null && cr.Run?.Pulse?.IsCw != true)
             {
                 var so = PulseMetrics.Summarize(res.Output);
@@ -254,6 +267,8 @@ namespace UltrafastEngine.Engine
             public Dictionary<string, int> Passes = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
             /// <summary>outputs.zSnapshots: the sink of the nonlinear element being run (set by PropagateEnvelope / PropagateField, finished after the element).</summary>
             public ZSnapshotSink ZSnap;
+            /// <summary>The carried THz field (physics.carryThz), or null.</summary>
+            public ThzLedger Thz;
             /// <summary>The states of persisting populations between the passes of this execution (Physics/PopulationStore.cs).</summary>
             public PopulationStore Populations;
         }
@@ -565,7 +580,7 @@ namespace UltrafastEngine.Engine
                 PopulationResponse.ResetAll(seg.Medium);   // the population states and their ledger start afresh at every pass
                 plasma?.Persistence.BeginPass(plasma, null, grid.Time, arrival, grid.ReportOmega);
                 pulse = seg.CarrierResolved
-                    ? PropagateField(cr, pulse, seg, arrival, tauEl, el.Id, stats, rec, prog, zs)
+                    ? PropagateField(cr, pulse, seg, arrival, tauEl, el.Id, stats, rec, prog, zs, st.Thz, el.Thz)
                     : PropagateEnvelope(cr, pulse, seg, AxisOf(grid), arrival, tauEl, el.Id, stats, prog, out lowFraction, out inputNonPositive, zs);
                 foreach (var pop in PopulationResponse.In(seg.Medium)) pop.Freeze(stats.AcceptedZ);
                 plasma?.Persistence.Freeze(stats.AcceptedZ);
@@ -660,6 +675,8 @@ namespace UltrafastEngine.Engine
                 rec.BIntegralPulseAveragedRad = (double.IsNaN(rec.BIntegralPulseAveragedRad) ? 0 : rec.BIntegralPulseAveragedRad) + faceBAvg;
                 rec.BIntegralBeamAveragedRad = 0.5 * rec.BIntegralPulseAveragedRad;   // Gaussian beam: int I^2 dA / int I dA = I0 / 2
             }
+            // a carried THz field crosses an element that does not propagate it (a carrier-resolved one has taken it in PropagateField)
+            if (st.Thz != null && !(el.Nonlinear?.CarrierResolved ?? false)) st.Thz.Apply(el.Thz, rec, own.FrameDelayS, res.Warnings);
             st.ZSnap?.Finish(rec, pulse); st.ZSnap = null;
             if (tail != null && !ReferenceEquals(pulse.Grid, tail.Main))
             {
@@ -1285,7 +1302,7 @@ namespace UltrafastEngine.Engine
         private static bool HoldsSecondHarmonic(FrequencyGrid g) =>
             g.SecondBandFromRad > 0 && g.OmegaAbsolute[g.N - 1] > g.SecondBandFromRad && Math.Abs(g.OmegaCenter / g.DOmega - Math.Round(g.OmegaCenter / g.DOmega)) < 1e-6;
 
-        private static PulseField PropagateField(CompiledRun cr, PulseField p, NonlinearSegment seg, double arrival, double tauEl, string id, StepStatistics stats, ElementRecord rec, Action<double> prog, ZSnapshotSink zs = null)
+        private static PulseField PropagateField(CompiledRun cr, PulseField p, NonlinearSegment seg, double arrival, double tauEl, string id, StepStatistics stats, ElementRecord rec, Action<double> prog, ZSnapshotSink zs = null, ThzLedger thz = null, ThzAction thzAction = null)
         {
             var g = p.Grid; int n = g.N;
             double harmonic = cr.Run.Physics.FieldHarmonic;
@@ -1319,12 +1336,27 @@ namespace UltrafastEngine.Engine
             }
             // WP X2: a cubic-anisotropic (m3m) Kerr medium runs both components (the XPW starts from zero y); everything else stays scalar (x)
             // a plasma with a y component in the pulse also runs the vector form (ionisation follows |E|^2 = e_x^2 + e_y^2, circular light included)
-            bool vector = seg.Medium.HasCubicAnisotropy || (FieldProblem.UsesVectorForPlasma(seg.Medium) && p.Ay.Any(c => c != Complex.Zero));
+            bool vector = seg.Medium.HasCubicAnisotropy || (FieldProblem.UsesVectorForPlasma(seg.Medium) && (p.Ay.Any(c => c != Complex.Zero) || (thz != null && thz.Active && thz.HasY)));
             var prob = new FieldProblem(map, seg.Medium, seg.Beam, seg.LengthM, phX, ampX, arrival, tauEl, id, phYp, ampYp, vector) { N0 = seg.Material.IndexAt(g.ReportOmega) };   // the index at the pulse carrier, where the responses are evaluated
             int nf = map.Field.N;
             prob.LowFrequencyScale = LowFrequencyScale(seg, map.Field, prob.N0);
             var e0 = map.ToField(p.Ax);
-            if (vector) e0 = e0.Concat(map.ToField(p.Ay)).ToArray();
+            double split = seg.ThzSplitRad;
+            // the first field bin that belongs to the envelope band (or to the light above the split)
+            int jLo = Math.Max(nf / 2, map.FieldIndex(0));
+            if (split > 0) while (jLo < nf && map.Field.OmegaAbsolute[jLo] < split) jLo++;
+            var thzIn = thz?.Enter(thzAction, rec, map.Field, jLo, vector);
+            if (thzIn != null)
+            {
+                for (int j = 0; j < nf; j++) e0[j] += thzIn.Value.X[j];
+                if (split <= 0) rec.Notes.Add("carried THz: this element has no THz split, so its nonlinear drive takes the index at the carrier for the THz too (set thzSplitHz)");
+            }
+            if (vector)
+            {
+                var e0y = map.ToField(p.Ay);
+                if (thzIn != null) for (int j = 0; j < nf; j++) e0y[j] += thzIn.Value.Y[j];
+                e0 = e0.Concat(e0y).ToArray();
+            }
             stats.Representation = "carrier-resolved field (" + nf + " points, x" + map.Oversample + (vector ? ", x and y" : "") + ")";
             rec.Values["fieldSamplesPerCycle"] = 2 * Math.PI / (g.ReportOmega * map.Field.DTime);   // WP fix-8a: read by the birth-phase warning
             if (vector) rec.Notes.Add(seg.Medium.HasCubicAnisotropy ? "vector (x, y) carrier-resolved propagation (cubic Kerr anisotropy: the orthogonal wave, XPW, needs the y component)" : "vector (x, y) carrier-resolved propagation (the plasma follows |E|^2 = Ex^2 + Ey^2 of the two components)");
@@ -1333,7 +1365,7 @@ namespace UltrafastEngine.Engine
             else zs?.Attach(stats, (z, s) => (map.ToEnvelope(NoSlip(z, s)), null));
             var stepper = cr.Run.Stepper;
             // the step control measures its error against the whole field, so it does not see the weak THz wave: with a split, at least 100 steps
-            if (seg.ThzSplitRad > 0 && seg.LengthM > 0) stepper = stepper.WithMaxStep(seg.LengthM / 100);
+            if ((seg.ThzSplitRad > 0 || thzIn != null) && seg.LengthM > 0) stepper = stepper.WithMaxStep(seg.LengthM / 100);
             var eAll = Steppers.Propagate(prob, e0, stepper, stats, prog);
             // the low-frequency (THz) field as it leaves, in the retarded frame of the group delay: a copy before the carrier slip is taken out
             // (the slip is a constant phase of the optical waves, not of a wave generated far below them)
@@ -1351,7 +1383,6 @@ namespace UltrafastEngine.Engine
             }
             fieldE = fieldE / map.Field.N * map.Field.DTime;
             var ax = map.ToEnvelope(e1);
-            double split = seg.ThzSplitRad;
             void ClearBelowSplit(Complex[] a) { if (split > 0) for (int i = 0; i < a.Length; i++) if (g.OmegaAbsolute[i] < split) a[i] = Complex.Zero; }
             ClearBelowSplit(ax);
             // y component: propagated with x (vector), else linear only
@@ -1367,8 +1398,7 @@ namespace UltrafastEngine.Engine
             var q = p.WithSpectrum(ax, ay);
             double inBand = EnergyNormalization.ComputeEnergyJFromFreqDomain(ax, vector ? ay : new Complex[n], g);
             // WP P11: light below the band's lower edge (one-cycle broadening, difference frequencies) is not a harmonic: book it apart
-            double below = 0; int jLo = Math.Max(half, map.FieldIndex(0));
-            if (split > 0) while (jLo < nf && map.Field.OmegaAbsolute[jLo] < split) jLo++;
+            double below = 0;
             for (int j = half; j < Math.Min(jLo, e1.Length); j++)
             {
                 below += (j == half ? 1 : 2) * (e1[j].Real * e1[j].Real + e1[j].Imaginary * e1[j].Imaginary);
@@ -1376,10 +1406,14 @@ namespace UltrafastEngine.Engine
             }
             below = below / map.Field.N * map.Field.DTime;
             double outOfBand = fieldE - inBand - below;
+            // carried on (physics.carryThz): the ledger books it instead of "low frequencies (out of band)"
+            bool carried = thz != null && (split > 0 || thzIn != null);
+            double thzInside = carried ? thz.Exit(thzAction, rec, seg, map.Field, eLow, vector, jLo) : 0;
             if (below > 1e-12 * fieldE)
             {
-                AddLoss(rec, "low frequencies (out of band)", below);
-                rec.Notes.Add(string.Format(CultureInfo.InvariantCulture, split > 0 ? "{0:G3} J below the low-frequency limit (under {1:G4} um) recorded as the low-frequency output and not tracked further" : "{0:G3} J generated below the envelope band (under {1:G4} um) and not tracked further",
+                if (!carried) AddLoss(rec, "low frequencies (out of band)", below);
+                else if (below - thzInside > 1e-12 * fieldE) AddLoss(rec, "low frequencies (out of band)", below - thzInside);   // zero frequency is not carried
+                rec.Notes.Add(string.Format(CultureInfo.InvariantCulture, split > 0 && carried ? "{0:G3} J below the low-frequency limit (under {1:G4} um) recorded as the low-frequency output and carried to the later elements" : split > 0 ? "{0:G3} J below the low-frequency limit (under {1:G4} um) recorded as the low-frequency output and not tracked further" : "{0:G3} J generated below the envelope band (under {1:G4} um) and not tracked further",
                     below, 2 * Math.PI * PhysicalConstants.SpeedOfLightMPerS / map.Field.OmegaAbsolute[jLo] * 1e6));
             }
             // with a split the THz output is recorded even when it is too weak to matter in the energy budget

@@ -2632,6 +2632,9 @@
         "params": {
           "description": "Free parameters (expressions, user elements)"
         },
+        "thz": {
+          "description": "With physics.carryThz, how this element treats the carried THz: \"block\", \"pass\" (it travels with the pulse, e.g. a metal mirror), {\"powerTransmission\": T, \"phaseRad\": phi} or {\"filter\": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."
+        },
         "comment": {
           "description": "Free text."
         },
@@ -2857,6 +2860,9 @@
         },
         "params": {
           "description": "Free parameters (expressions, user elements)"
+        },
+        "thz": {
+          "description": "With physics.carryThz, how this element treats the carried THz: \"block\", \"pass\" (it travels with the pulse, e.g. a metal mirror), {\"powerTransmission\": T, \"phaseRad\": phi} or {\"filter\": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."
         },
         "comment": {
           "description": "Free text."
@@ -3098,6 +3104,9 @@
         "params": {
           "description": "Free parameters (expressions, user elements)"
         },
+        "thz": {
+          "description": "With physics.carryThz, how this element treats the carried THz: \"block\", \"pass\" (it travels with the pulse, e.g. a metal mirror), {\"powerTransmission\": T, \"phaseRad\": phi} or {\"filter\": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."
+        },
         "comment": {
           "description": "Free text."
         },
@@ -3314,6 +3323,9 @@
         },
         "params": {
           "description": "Free parameters (expressions, user elements)"
+        },
+        "thz": {
+          "description": "With physics.carryThz, how this element treats the carried THz: \"block\", \"pass\" (it travels with the pulse, e.g. a metal mirror), {\"powerTransmission\": T, \"phaseRad\": phi} or {\"filter\": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."
         },
         "comment": {
           "description": "Free text."
@@ -3915,6 +3927,9 @@
         "params": {
           "description": "Free parameters (expressions, user elements)"
         },
+        "thz": {
+          "description": "With physics.carryThz, how this element treats the carried THz: \"block\", \"pass\" (it travels with the pulse, e.g. a metal mirror), {\"powerTransmission\": T, \"phaseRad\": phi} or {\"filter\": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."
+        },
         "comment": {
           "description": "Free text."
         },
@@ -4301,6 +4316,9 @@
         "params": {
           "description": "Free parameters (expressions, user elements)"
         },
+        "thz": {
+          "description": "With physics.carryThz, how this element treats the carried THz: \"block\", \"pass\" (it travels with the pulse, e.g. a metal mirror), {\"powerTransmission\": T, \"phaseRad\": phi} or {\"filter\": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."
+        },
         "comment": {
           "description": "Free text."
         },
@@ -4554,6 +4572,9 @@
         },
         "params": {
           "description": "Free parameters (expressions, user elements)"
+        },
+        "thz": {
+          "description": "With physics.carryThz, how this element treats the carried THz: \"block\", \"pass\" (it travels with the pulse, e.g. a metal mirror), {\"powerTransmission\": T, \"phaseRad\": phi} or {\"filter\": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."
         },
         "comment": {
           "description": "Free text."
@@ -5023,6 +5044,9 @@
         "params": {
           "description": "Free parameters (expressions, user elements)"
         },
+        "thz": {
+          "description": "With physics.carryThz, how this element treats the carried THz: \"block\", \"pass\" (it travels with the pulse, e.g. a metal mirror), {\"powerTransmission\": T, \"phaseRad\": phi} or {\"filter\": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."
+        },
         "comment": {
           "description": "Free text."
         },
@@ -5220,6 +5244,9 @@
         },
         "params": {
           "description": "Free parameters (expressions, user elements)"
+        },
+        "thz": {
+          "description": "With physics.carryThz, how this element treats the carried THz: \"block\", \"pass\" (it travels with the pulse, e.g. a metal mirror), {\"powerTransmission\": T, \"phaseRad\": phi} or {\"filter\": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."
         },
         "comment": {
           "description": "Free text."
@@ -5466,6 +5493,9 @@
         "params": {
           "description": "Free parameters (expressions, user elements)"
         },
+        "thz": {
+          "description": "With physics.carryThz, how this element treats the carried THz: \"block\", \"pass\" (it travels with the pulse, e.g. a metal mirror), {\"powerTransmission\": T, \"phaseRad\": phi} or {\"filter\": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."
+        },
         "comment": {
           "description": "Free text."
         },
@@ -5637,6 +5667,9 @@
         },
         "params": {
           "description": "Free parameters (expressions, user elements)"
+        },
+        "thz": {
+          "description": "With physics.carryThz, how this element treats the carried THz: \"block\", \"pass\" (it travels with the pulse, e.g. a metal mirror), {\"powerTransmission\": T, \"phaseRad\": phi} or {\"filter\": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."
         },
         "comment": {
           "description": "Free text."
@@ -5847,6 +5880,9 @@
         },
         "params": {
           "description": "Free parameters (expressions, user elements)"
+        },
+        "thz": {
+          "description": "With physics.carryThz, how this element treats the carried THz: \"block\", \"pass\" (it travels with the pulse, e.g. a metal mirror), {\"powerTransmission\": T, \"phaseRad\": phi} or {\"filter\": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."
         },
         "comment": {
           "description": "Free text."
@@ -6095,6 +6131,9 @@
         },
         "params": {
           "description": "Free parameters (expressions, user elements)"
+        },
+        "thz": {
+          "description": "With physics.carryThz, how this element treats the carried THz: \"block\", \"pass\" (it travels with the pulse, e.g. a metal mirror), {\"powerTransmission\": T, \"phaseRad\": phi} or {\"filter\": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."
         },
         "comment": {
           "description": "Free text."
@@ -6452,6 +6491,9 @@
         },
         "params": {
           "description": "Free parameters (expressions, user elements)"
+        },
+        "thz": {
+          "description": "With physics.carryThz, how this element treats the carried THz: \"block\", \"pass\" (it travels with the pulse, e.g. a metal mirror), {\"powerTransmission\": T, \"phaseRad\": phi} or {\"filter\": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."
         },
         "comment": {
           "description": "Free text."
@@ -7281,6 +7323,9 @@
         "params": {
           "description": "Free parameters (expressions, user elements)"
         },
+        "thz": {
+          "description": "With physics.carryThz, how this element treats the carried THz: \"block\", \"pass\" (it travels with the pulse, e.g. a metal mirror), {\"powerTransmission\": T, \"phaseRad\": phi} or {\"filter\": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."
+        },
         "comment": {
           "description": "Free text."
         },
@@ -7478,6 +7523,9 @@
         },
         "params": {
           "description": "Free parameters (expressions, user elements)"
+        },
+        "thz": {
+          "description": "With physics.carryThz, how this element treats the carried THz: \"block\", \"pass\" (it travels with the pulse, e.g. a metal mirror), {\"powerTransmission\": T, \"phaseRad\": phi} or {\"filter\": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."
         },
         "comment": {
           "description": "Free text."
@@ -7805,6 +7853,9 @@
         },
         "params": {
           "description": "Free parameters (expressions, user elements)"
+        },
+        "thz": {
+          "description": "With physics.carryThz, how this element treats the carried THz: \"block\", \"pass\" (it travels with the pulse, e.g. a metal mirror), {\"powerTransmission\": T, \"phaseRad\": phi} or {\"filter\": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."
         },
         "comment": {
           "description": "Free text."
@@ -8176,6 +8227,9 @@
         },
         "params": {
           "description": "Free parameters (expressions, user elements)"
+        },
+        "thz": {
+          "description": "With physics.carryThz, how this element treats the carried THz: \"block\", \"pass\" (it travels with the pulse, e.g. a metal mirror), {\"powerTransmission\": T, \"phaseRad\": phi} or {\"filter\": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."
         },
         "comment": {
           "description": "Free text."
@@ -8741,6 +8795,9 @@
         "params": {
           "description": "Free parameters (expressions, user elements)"
         },
+        "thz": {
+          "description": "With physics.carryThz, how this element treats the carried THz: \"block\", \"pass\" (it travels with the pulse, e.g. a metal mirror), {\"powerTransmission\": T, \"phaseRad\": phi} or {\"filter\": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."
+        },
         "comment": {
           "description": "Free text."
         },
@@ -8919,6 +8976,9 @@
         },
         "params": {
           "description": "Free parameters (expressions, user elements)"
+        },
+        "thz": {
+          "description": "With physics.carryThz, how this element treats the carried THz: \"block\", \"pass\" (it travels with the pulse, e.g. a metal mirror), {\"powerTransmission\": T, \"phaseRad\": phi} or {\"filter\": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."
         },
         "comment": {
           "description": "Free text."
@@ -9387,6 +9447,9 @@
         "params": {
           "description": "Free parameters (expressions, user elements)"
         },
+        "thz": {
+          "description": "With physics.carryThz, how this element treats the carried THz: \"block\", \"pass\" (it travels with the pulse, e.g. a metal mirror), {\"powerTransmission\": T, \"phaseRad\": phi} or {\"filter\": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."
+        },
         "comment": {
           "description": "Free text."
         },
@@ -9610,6 +9673,9 @@
         "params": {
           "description": "Free parameters (expressions, user elements)"
         },
+        "thz": {
+          "description": "With physics.carryThz, how this element treats the carried THz: \"block\", \"pass\" (it travels with the pulse, e.g. a metal mirror), {\"powerTransmission\": T, \"phaseRad\": phi} or {\"filter\": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."
+        },
         "comment": {
           "description": "Free text."
         },
@@ -9806,6 +9872,9 @@
         },
         "params": {
           "description": "Free parameters (expressions, user elements)"
+        },
+        "thz": {
+          "description": "With physics.carryThz, how this element treats the carried THz: \"block\", \"pass\" (it travels with the pulse, e.g. a metal mirror), {\"powerTransmission\": T, \"phaseRad\": phi} or {\"filter\": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."
         },
         "comment": {
           "description": "Free text."
@@ -10006,6 +10075,9 @@
         },
         "params": {
           "description": "Free parameters (expressions, user elements)"
+        },
+        "thz": {
+          "description": "With physics.carryThz, how this element treats the carried THz: \"block\", \"pass\" (it travels with the pulse, e.g. a metal mirror), {\"powerTransmission\": T, \"phaseRad\": phi} or {\"filter\": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."
         },
         "comment": {
           "description": "Free text."
@@ -10276,6 +10348,9 @@
         },
         "params": {
           "description": "Free parameters (expressions, user elements)"
+        },
+        "thz": {
+          "description": "With physics.carryThz, how this element treats the carried THz: \"block\", \"pass\" (it travels with the pulse, e.g. a metal mirror), {\"powerTransmission\": T, \"phaseRad\": phi} or {\"filter\": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."
         },
         "comment": {
           "description": "Free text."
@@ -10743,6 +10818,9 @@
         "params": {
           "description": "Free parameters (expressions, user elements)"
         },
+        "thz": {
+          "description": "With physics.carryThz, how this element treats the carried THz: \"block\", \"pass\" (it travels with the pulse, e.g. a metal mirror), {\"powerTransmission\": T, \"phaseRad\": phi} or {\"filter\": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."
+        },
         "comment": {
           "description": "Free text."
         },
@@ -11023,6 +11101,9 @@
         },
         "params": {
           "description": "Free parameters (expressions, user elements)"
+        },
+        "thz": {
+          "description": "With physics.carryThz, how this element treats the carried THz: \"block\", \"pass\" (it travels with the pulse, e.g. a metal mirror), {\"powerTransmission\": T, \"phaseRad\": phi} or {\"filter\": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."
         },
         "comment": {
           "description": "Free text."
@@ -11505,6 +11586,9 @@
         "params": {
           "description": "Free parameters (expressions, user elements)"
         },
+        "thz": {
+          "description": "With physics.carryThz, how this element treats the carried THz: \"block\", \"pass\" (it travels with the pulse, e.g. a metal mirror), {\"powerTransmission\": T, \"phaseRad\": phi} or {\"filter\": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."
+        },
         "comment": {
           "description": "Free text."
         },
@@ -11759,6 +11843,9 @@
         },
         "params": {
           "description": "Free parameters (expressions, user elements)"
+        },
+        "thz": {
+          "description": "With physics.carryThz, how this element treats the carried THz: \"block\", \"pass\" (it travels with the pulse, e.g. a metal mirror), {\"powerTransmission\": T, \"phaseRad\": phi} or {\"filter\": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."
         },
         "comment": {
           "description": "Free text."
@@ -12241,6 +12328,9 @@
         "params": {
           "description": "Free parameters (expressions, user elements)"
         },
+        "thz": {
+          "description": "With physics.carryThz, how this element treats the carried THz: \"block\", \"pass\" (it travels with the pulse, e.g. a metal mirror), {\"powerTransmission\": T, \"phaseRad\": phi} or {\"filter\": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."
+        },
         "comment": {
           "description": "Free text."
         },
@@ -12427,6 +12517,9 @@
         },
         "params": {
           "description": "Free parameters (expressions, user elements)"
+        },
+        "thz": {
+          "description": "With physics.carryThz, how this element treats the carried THz: \"block\", \"pass\" (it travels with the pulse, e.g. a metal mirror), {\"powerTransmission\": T, \"phaseRad\": phi} or {\"filter\": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."
         },
         "comment": {
           "description": "Free text."
@@ -12649,6 +12742,9 @@
         "params": {
           "description": "Free parameters (expressions, user elements)"
         },
+        "thz": {
+          "description": "With physics.carryThz, how this element treats the carried THz: \"block\", \"pass\" (it travels with the pulse, e.g. a metal mirror), {\"powerTransmission\": T, \"phaseRad\": phi} or {\"filter\": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."
+        },
         "comment": {
           "description": "Free text."
         },
@@ -12840,6 +12936,9 @@
         "params": {
           "description": "Free parameters (expressions, user elements)"
         },
+        "thz": {
+          "description": "With physics.carryThz, how this element treats the carried THz: \"block\", \"pass\" (it travels with the pulse, e.g. a metal mirror), {\"powerTransmission\": T, \"phaseRad\": phi} or {\"filter\": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."
+        },
         "comment": {
           "description": "Free text."
         },
@@ -12987,6 +13086,9 @@
         },
         "params": {
           "description": "Free parameters (expressions, user elements)"
+        },
+        "thz": {
+          "description": "With physics.carryThz, how this element treats the carried THz: \"block\", \"pass\" (it travels with the pulse, e.g. a metal mirror), {\"powerTransmission\": T, \"phaseRad\": phi} or {\"filter\": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."
         },
         "comment": {
           "description": "Free text."
@@ -13157,6 +13259,9 @@
         "params": {
           "description": "Free parameters (expressions, user elements)"
         },
+        "thz": {
+          "description": "With physics.carryThz, how this element treats the carried THz: \"block\", \"pass\" (it travels with the pulse, e.g. a metal mirror), {\"powerTransmission\": T, \"phaseRad\": phi} or {\"filter\": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."
+        },
         "comment": {
           "description": "Free text."
         },
@@ -13312,6 +13417,9 @@
         },
         "params": {
           "description": "Free parameters (expressions, user elements)"
+        },
+        "thz": {
+          "description": "With physics.carryThz, how this element treats the carried THz: \"block\", \"pass\" (it travels with the pulse, e.g. a metal mirror), {\"powerTransmission\": T, \"phaseRad\": phi} or {\"filter\": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."
         },
         "comment": {
           "description": "Free text."
@@ -13549,6 +13657,9 @@
         },
         "params": {
           "description": "Free parameters (expressions, user elements)"
+        },
+        "thz": {
+          "description": "With physics.carryThz, how this element treats the carried THz: \"block\", \"pass\" (it travels with the pulse, e.g. a metal mirror), {\"powerTransmission\": T, \"phaseRad\": phi} or {\"filter\": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."
         },
         "comment": {
           "description": "Free text."
@@ -13823,6 +13934,9 @@
         "params": {
           "description": "Free parameters (expressions, user elements)"
         },
+        "thz": {
+          "description": "With physics.carryThz, how this element treats the carried THz: \"block\", \"pass\" (it travels with the pulse, e.g. a metal mirror), {\"powerTransmission\": T, \"phaseRad\": phi} or {\"filter\": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."
+        },
         "comment": {
           "description": "Free text."
         },
@@ -14040,6 +14154,9 @@
         },
         "params": {
           "description": "Free parameters (expressions, user elements)"
+        },
+        "thz": {
+          "description": "With physics.carryThz, how this element treats the carried THz: \"block\", \"pass\" (it travels with the pulse, e.g. a metal mirror), {\"powerTransmission\": T, \"phaseRad\": phi} or {\"filter\": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."
         },
         "comment": {
           "description": "Free text."
@@ -14485,6 +14602,9 @@
         },
         "params": {
           "description": "Free parameters (expressions, user elements)"
+        },
+        "thz": {
+          "description": "With physics.carryThz, how this element treats the carried THz: \"block\", \"pass\" (it travels with the pulse, e.g. a metal mirror), {\"powerTransmission\": T, \"phaseRad\": phi} or {\"filter\": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."
         },
         "comment": {
           "description": "Free text."
@@ -15747,6 +15867,9 @@
         "params": {
           "description": "Free parameters (expressions, user elements)"
         },
+        "thz": {
+          "description": "With physics.carryThz, how this element treats the carried THz: \"block\", \"pass\" (it travels with the pulse, e.g. a metal mirror), {\"powerTransmission\": T, \"phaseRad\": phi} or {\"filter\": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."
+        },
         "comment": {
           "description": "Free text."
         },
@@ -15920,6 +16043,9 @@
             }
           ],
           "description": "Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, superGaussian, table)."
+        },
+        "thz": {
+          "description": "With physics.carryThz, how this element treats the carried THz: \"block\", \"pass\" (it travels with the pulse, e.g. a metal mirror), {\"powerTransmission\": T, \"phaseRad\": phi} or {\"filter\": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."
         },
         "comment": {
           "description": "Free text."
@@ -16133,6 +16259,9 @@
         },
         "params": {
           "description": "Free parameters (expressions, user elements)"
+        },
+        "thz": {
+          "description": "With physics.carryThz, how this element treats the carried THz: \"block\", \"pass\" (it travels with the pulse, e.g. a metal mirror), {\"powerTransmission\": T, \"phaseRad\": phi} or {\"filter\": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."
         },
         "comment": {
           "description": "Free text."
@@ -16383,6 +16512,9 @@
         },
         "params": {
           "description": "Free parameters (expressions, user elements)"
+        },
+        "thz": {
+          "description": "With physics.carryThz, how this element treats the carried THz: \"block\", \"pass\" (it travels with the pulse, e.g. a metal mirror), {\"powerTransmission\": T, \"phaseRad\": phi} or {\"filter\": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."
         },
         "comment": {
           "description": "Free text."

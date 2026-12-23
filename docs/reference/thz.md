@@ -15,7 +15,8 @@ Set the THz split frequency to choose the limit yourself:
 | `crossoverHz` of a `split` index | material | sets the split for elements in that material |
 
 The record holds everything below the higher of the split and the lower edge of the envelope band. It is booked as the
-loss `low frequencies (out of band)`, and later elements do not propagate it. The element record holds:
+loss `low frequencies (out of band)`, and later elements do not propagate it unless you
+[carry it](#carrying-the-thz-to-later-elements). The element record holds:
 
 | entry | content |
 |---|---|
@@ -166,6 +167,61 @@ It needs carrier-resolved propagation. The walk-off between the pump and the THz
 real interaction length is about the beam width divided by `sin γ`, so keep `lengthM` below it. The grating and imaging
 optics that make the tilt are not modelled.
 
+## Carrying the THz to later elements
+
+With `physics.carryThz: true` (off by default) the THz field made by a carrier-resolved element with a split travels on
+behind the pulse, in the frame of the optical group delay. It is 1-D: a plane wave with no diffraction.
+
+```json
+"physics": {"fieldMode": "carrier", "thzSplitHz": 1e13, "carryThz": true}
+```
+
+Python: `physics(thz_split_hz=1e13, carry_thz=True)`; an element's `thz` key is passed as `thz=`.
+
+What each later element does to it:
+
+| element | action on the carried THz |
+|---|---|
+| carrier-resolved element | takes it into its field and propagates it with the pulse, with its own index below the split; they interact |
+| `bulk`, `gap`, `plate`, `window` with a `split`, `lorentzOscillators`, `thzCatalogue` or `constant` index | linear: `exp(i W n(W) L / c - i W tau)`, `n` complex, `tau` the group delay of the element's optical frame |
+| a gas (air included) | as above with one real index, that of the gas model at the long-wavelength end of its data; THz molecular lines are not modelled |
+| the same element in envelope propagation | linear only: the THz does not interact with the pulse there (the run notes it) |
+| `probe` | unchanged |
+| everything else (mirrors, coatings, gratings, lenses, crystals, fibres, gain, splitters) | blocked, with a note |
+
+The element key `thz` overrides the table for an element that does not propagate the THz itself:
+
+| `thz` | effect |
+|---|---|
+| `"block"` | the THz stops |
+| `"pass"` | unchanged: it travels with the pulse (a metal mirror) |
+| `{"powerTransmission": T, "phaseRad": phi}` | `S` times `sqrt(T) exp(i phi)` |
+| `{"filter": <filter model>}` | a [filter model](models.md) evaluated at the THz frequencies; a `table` filter must cover them |
+
+**Faces.** Bare `"fresnel"` faces act on the THz at normal incidence against an index of 1, without multiple
+reflections: through both faces the field is multiplied by `4 n / (1 + n)^2`. Elements without `faces` have none, as
+for the pulse. Coatings and tilted faces have no THz description: a linear element with them blocks the THz, a
+carrier-resolved one lets it cross unchanged (a note says so).
+
+**Results.** Every element that the THz reaches has these entries:
+
+| entry | content |
+|---|---|
+| `el_<id>_thzFrequencyHz`, `el_<id>_thzSpectrum` | the carried spectrum behind the element, as `lowFrequencySpectrum` (zero at zero frequency) |
+| `el_<id>_thzTimeS`, `el_<id>_thzField` | its field `e(t)` (sqrt(W)) |
+| `thzEnergyInJ`, `thzEnergyOutJ`, `thzPeakFieldVPerM` | element values; the peak field takes the effective area of the generating element |
+
+`summary.json` gives `totals.thzEnergyJ` and `totals.thzPeakFieldVPerM` when a THz field is left behind the last
+element. In the loss table an element books `THz brought in (carried)` (negative), its THz losses
+(`THz Fresnel reflection`, `THz absorption`, `THz blocked (no THz description)`, `THz transmission (thz key)`) and
+`THz output (carried)`, so input minus output is still the sum of the losses. The generating element books
+`THz output (carried)` in place of `low frequencies (out of band)`.
+
+A y component needs a later element that runs vector fields. The carried field must lie below the envelope band of
+every carrier-resolved element it enters (set `thzSplitHz` on it). Spatial (`transverse`) elements refuse
+`carryThz`; branched systems do not carry it. A run warns where an element is longer than the Rayleigh range
+`pi w^2 f / c` of the THz beam, since diffraction is not modelled.
+
 ## Step length
 
 The step control measures its error against the whole field and does not see a weak THz wave. An element with a THz
@@ -175,7 +231,7 @@ split therefore takes at least 100 steps. Where the THz phase mismatch turns thr
 ## Limits
 
 * 1-D carrier-resolved model only. The spatial models are envelope models.
-* The THz field is not propagated past the element that makes it, and the field at exactly zero frequency is not
-  radiated.
+* Without `physics.carryThz` the THz field is not propagated past the element that makes it. The field at exactly zero
+  frequency is not radiated.
 * The nonlinear drive below the split uses the real part of the index (the imaginary part acts in the linear
   propagation only).

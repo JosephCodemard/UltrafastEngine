@@ -146,6 +146,7 @@ error, and `tail` carries the satellites on a second, long, linear grid instead 
 | `fieldHarmonic` | 3 | highest harmonic the carrier-resolved grid holds |
 | `absoluteIndex` | true | add air dispersion to air paths quoted relative to air |
 | `thzSplitHz` | 0 (off) | THz split frequency of carrier-resolved propagation ([THz](thz.md)) |
+| `carryThz` | false | carry the THz field to the later elements ([THz](thz.md#carrying-the-thz-to-later-elements)) |
 | `polarization` | `jones` | or `scalar` (s/p averaged) |
 | `losses` | true | `false` removes flat loss terms (quick "what if lossless") |
 | `angleResolvedCoatings` | true | coatings and interfaces act on a carried transverse profile with r(ω, k) ([Coatings](coatings.md#angle-dependence-on-a-transverse-profile)) |

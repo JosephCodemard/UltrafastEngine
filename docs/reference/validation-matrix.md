@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1899 tests** in 215 classes. **1528** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **46** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1907 tests** in 216 classes. **1534** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **46** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -203,6 +203,7 @@ Every C# test of the engine: **1899 tests** in 215 classes. **1528** of them che
 | [Photo-ionisation and plasma](#staterateoverridetests) | `StateRateOverrideTests` | 11 | 11 |
 | [Study grid union and point cache](#studycachetests) | `StudyCacheTests` | 3 | 0 |
 | [Studies: optimize pin (bit for bit)](#studyoptimizepintests) | `StudyOptimizePinTests` | 1 | 1 |
+| [Nonlinear propagation](#thzcarrytests) | `ThzCarryTests` | 8 | 6 |
 | [Material catalogue: values pinned, provenance, user catalogues](#thzcataloguetests) | `ThzCatalogueTests` | 5 | 3 |
 | [Nonlinear propagation](#thzdispersiontests) | `ThzDispersionTests` | 2 | 2 |
 | [Nonlinear propagation](#thzinfrastructuretests) | `ThzInfrastructureTests` | 5 | 5 |
@@ -3339,6 +3340,21 @@ Studies: optimize pin (bit for bit).
 | test | reference | tolerance |
 |---|---|---|
 | `Pin_OptimizeStudy_NelderMeadRowsAndOptimum` | rows and optimum recorded before Nelder-Mead moved into the core optimiser library | bit for bit |
+
+## ThzCarryTests
+
+Nonlinear propagation.
+
+| test | reference | tolerance |
+|---|---|---|
+| `CarryOff_IsBitIdentical_AndTheOpticalFieldIsUntouched` | design: physics.carryThz false is the default, and a crystal followed by vacuum gives the same optical field with the THz carried or not | bit identical |
+| `Errors_NameTheCauseAndTheFix` | -- | -- |
+| `FresnelFaces_BookWhatTheyTake` | Fresnel at normal incidence against n = 1, both faces, no multiple reflections: field factor t12 t21 = 4 n / (1 + n)^2 and the slab's exp(-alpha L) | 1e-12 |
+| `Ledger_Closes` | energy bookkeeping: input - output = the sum of the booked losses, element by element and over the run, with the THz carried through air and a slab into a mirror without a THz description | 1e-12 of the input energy |
+| `NothingToCarry_AndTheKeyWithoutTheSwitch_AreNoted` | -- | -- |
+| `SecondChi2Element_ElectroOpticPhase` | electro-optic phase of a velocity-matched THz field in a second chi(2) plate (first order): dphi(t) = 2 (w0 / c) kappa L e_THz(t), kappa = d_eff / (n sqrt(n c eps0 A)) | 1e-3 of the peak phase (second order in L) |
+| `Slab_IsTheLinearFilter` | linear propagation through GaP (catalogue Lorentz index) in the frame of the optical group delay: S_out = S_in exp(i W n(W) L / c - i W tau), tau = L n_g / c with n_g = 3 of the optical index | 1e-12 |
+| `VacuumGap_LeavesTheThzUnchanged` | a vacuum gap in the retarded frame: H = exp(i W (L / c - tau_frame)) with tau_frame = L / c | 1e-15 in \|H\|; the phase of H 1e-12 rad; tau_frame = L / c to 1e-11 (finite-difference frame delay) |
 
 ## ThzCatalogueTests
 

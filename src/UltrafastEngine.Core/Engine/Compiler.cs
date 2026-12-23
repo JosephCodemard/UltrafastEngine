@@ -79,6 +79,10 @@ namespace UltrafastEngine.Engine
         /// adjustments such as a gain scaled to a target output, and reports that need the actual pulse).</summary>
         public Action<Pulses.PulseField, ElementRecord> Prepare { get; set; }
         public SurfaceInfo Surface { get; set; }
+        /// <summary>The material of a bulk-kind element, after overrides and the environment (null for other elements).</summary>
+        public Material ThzMaterial { get; set; }
+        /// <summary>What the element does to a carried THz field (physics.carryThz; Engine/ThzLedger.cs), or null.</summary>
+        public ThzAction Thz { get; set; }
         /// <summary>Elements that are more than linear terms + a nonlinear segment (spatial, crystal, user, lens...).</summary>
         public IActiveElement Active { get; set; }
         public bool Probe { get; set; }
@@ -534,6 +538,8 @@ namespace UltrafastEngine.Engine
                     c.Out.Warnings.Add("Element '" + ce.Id + "': carrier-resolved propagation is scalar (x); the y component is propagated linearly only" + (why2 != null ? " (the plasma could use both components, but " + why2 + "; use linear polarisation along x, physics.fieldMode \"envelope\", or remove that term)" : "") + ".");
                 }
             }
+
+            CompileThz(c);
 
             foreach (var r in c.Ov.Rules.Where(r => !c.Used.Contains(r) && string.Equals(r.Property, "population", StringComparison.OrdinalIgnoreCase)))
                 throw new ModelException("Override " + r.Target + " / population (" + r.Origin + ") matched no element that takes a population: a population acts in bulk elements (plates, windows, rods, gaps; the 1-D and spatial models) and, with \"layer\", in the layers of a mirror or an interface in reflection (carriers.model \"level1.5\"); crystals, fibres, gain media and coatings in transmission do not take populations in this version. Check the target and, for a layer, the element and \"face\".");
@@ -1848,6 +1854,7 @@ namespace UltrafastEngine.Engine
             ce.LengthM = Num(c, e, "lengthM", double.NaN, out var lenSrc);
             if (double.IsNaN(ce.LengthM) || ce.LengthM < 0) throw new JsonException("needs a non-negative \"lengthM\".");
             var tvi = BindElementMaterial(c, e, ce, ref m);
+            ce.ThzMaterial = m;
             ce.InsideMaterial = m;
 
             var background = new List<LinearTerm>();
