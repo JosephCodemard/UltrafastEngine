@@ -1829,7 +1829,7 @@ namespace UltrafastEngine.Engine
         private static double ThzSplitRad(Ctx c, SystemElement e, Material m)
         {
             if (m.Index is SplitIndex s) return s.CrossoverRad;
-            double hz = e.Json.Has("thzSplitHz") ? e.Json.GetDouble("thzSplitHz", 0) : c.Run.Physics.ThzSplitHz;
+            double hz = Num(c, e, "thzSplitHz", c.Run.Physics.ThzSplitHz);
             if (!(hz >= 0)) throw new ModelException("element '" + e.Id + "': thzSplitHz must be >= 0 (Hz).");
             return 2 * Math.PI * hz;
         }

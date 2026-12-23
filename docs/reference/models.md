@@ -229,12 +229,12 @@ The table lists the properties; a rule on a name that is not in it is an error t
 | `kerrAzimuthDeg` | bulk, faradayRotator, gap, ... (6 types) | deg | no | replace, add, transform |
 | `kerrSaturationIntensityWPerM2` | bulk, faradayRotator, gap, ... (6 types) | W/m^2 | no | replace, add, transform |
 | `leakGddFs2` | leakMirror | fs^2 | no | replace, add, transform |
-| `lengthM` | bulk, crystal, delay, ... (8 types) | m | no | replace, add, transform |
+| `lengthM` | bidirectional, bulk, crystal, ... (9 types) | m | no | replace, add, transform |
 | `linesPerM` | grating, gratingPair, interface, mirror | 1/m | no | replace, add, transform |
 | `linesPerMm` | grating, gratingPair, interface, mirror | 1/mm | no | replace, add, transform |
 | `lossPerRoundTrip` | oscillator | - | no | replace, add, transform |
 | `modeFieldDiameterM` | `fiber` | m | no | replace, add, transform |
-| `n2` | bulk, crystal, faradayRotator, ... (8 types) | m^2/W | no | replace, add, transform |
+| `n2` | bidirectional, bulk, crystal, ... (9 types) | m^2/W | no | replace, add, transform |
 | `n4M4PerW2` | bulk, faradayRotator, gap, ... (6 types) | m^4/W^2 | no | replace, add, transform |
 | `n6M6PerW3` | bulk, faradayRotator, gap, ... (6 types) | m^6/W^3 | no | replace, add, transform |
 | `offsetXM` | delay, modulator | m | no | replace, add, transform |
@@ -251,6 +251,7 @@ The table lists the properties; a rule on a name that is not in it is an error t
 | `planeOfIncidenceDeg` | beamSplitter, chirpedMirror, dichroic, ... (11 types) | deg | no | replace, add, transform |
 | `plateThicknessM` | waveplate | m | no | replace, add, transform |
 | `polarizationAxisDeg` | crystal | deg | no | replace, add, transform |
+| `pulseFrontTiltDeg` | bulk, gap | deg | no | replace, add, transform |
 | `quantisationLevels` | modulator | - | yes | replace, add, transform |
 | `radiusM` | aperture, wavefront | m | no | replace, add, transform |
 | `radiusOfCurvatureM` | grating, interface, mirror | m | no | replace, add, transform |
@@ -282,6 +283,7 @@ The table lists the properties; a rule on a name that is not in it is an error t
 | `spmRadPerW` | oscillator | rad/W | no | replace, add, transform |
 | `temperatureC` | crystal | degC | no | replace, add, transform |
 | `thicknessM` | lens, ndFilter, plate, ... (6 types) | m | no | replace, add, transform |
+| `thzSplitHz` | bulk, gap | Hz | no | replace, add, transform |
 | `tiltXRad` | delay | rad | no | replace, add, transform |
 | `tiltYRad` | delay | rad | no | replace, add, transform |
 | `todFs3` | chirpedMirror, dispersion, oscillator | fs^3 | no | replace, add, transform |
@@ -294,6 +296,7 @@ The table lists the properties; a rule on a name that is not in it is an error t
 | `verdetRadPerTM` | faradayRotator | rad/(T m) | no | replace, add, transform |
 | `wedgeDeg` | bulk, crystal, faradayRotator, ... (7 types) | deg | no | replace, add, transform |
 | `widthM` | mask | m | no | replace, add, transform |
+| `zNodes` | bidirectional | - | yes | replace, add, transform |
 | `zeroOrderLeak` | modulator | - | no | replace, add, transform |
 | `ionization.bandGapEv` | `ionization` (solids) | eV | no | replace, add, transform |
 | `ionization.collisionTimeS` | `ionization` | s | no | replace, add, transform |

@@ -347,8 +347,11 @@ namespace UltrafastEngine.Physics
                     double aval = _p.Avalanche ? _sigma * I / _uMean * r : 0;
                     if (AvalancheDrudeWPerM3 != null) AvalancheDrudeWPerM3[i] = aval * _uMean;
                     rho[i] = r; lossWPerM3[i] = loss;
-                    double pair = Recombination(r, _hole >= 0 ? rh : r + rn);
-                    drho = gen + aval - pair;
+                    // term by term, so the density stays bit-identical to the loop this path replaced (RateSystemTests)
+                    double pos = _hole >= 0 ? rh : r + rn;
+                    double linear = double.IsInfinity(_p.RecombinationTimeS) ? 0 : r / _p.RecombinationTimeS, pairwise = _p.RecombinationBetaM3PerS * r * pos;
+                    double pair = linear + pairwise;
+                    drho = gen + aval - linear - pairwise;
                     if (_hole >= 0) { if (Extras?.RhoHole != null) Extras.RhoHole[i] = rh; rh = Math.Max(0, rh + (gen + aval - pair - Loss(rh, _p.HoleTrappingTimeS)) * dt); }
                 }
                 else
