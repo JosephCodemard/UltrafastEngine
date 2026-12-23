@@ -10,6 +10,7 @@
 // Main type:
 //   sealed class PopulationStore
 //     void Join(string key, double lengthM, string[] states)        checks that the members of a scope fit together (ModelException)
+//     void Tie(string populationLabel, string plasmaKey)            one plasma group per label of a coupled population
 //     bool TryTable(string key, (double, double) point, out zeta, out y, out tEndS)   false before the first pass
 //     static double Interpolate(double[] zeta, double[][] y, double[] tEndS, double at, double[] state)
 //     void Set(string key, (double, double) point, double[] zeta, double[][] y, double[] tEndS)
@@ -33,6 +34,16 @@ namespace UltrafastEngine.Physics
         }
 
         private readonly Dictionary<string, Scope> _scopes = new Dictionary<string, Scope>(StringComparer.Ordinal);
+
+        private readonly Dictionary<string, string> _ties = new Dictionary<string, string>(StringComparer.Ordinal);
+
+        /// <summary>A coupled population is kept with its plasma: elements that give it one label must give their plasma one too.</summary>
+        internal void Tie(string populationLabel, string plasmaKey)
+        {
+            if (!_ties.TryGetValue(populationLabel, out var key)) _ties[populationLabel] = plasmaKey;
+            else if (key != plasmaKey)
+                throw new ModelException("persist scope \"label:" + populationLabel + "\": the elements that share this coupled population keep their plasma under different ionization.persist labels. A coupled population is kept with its plasma: give them one persist.label, or the populations different labels.");
+        }
 
         /// <summary>Declares that a population of an element of length <paramref name="lengthM"/> belongs to <paramref name="key"/>.</summary>
         public void Join(string key, double lengthM, string[] states)

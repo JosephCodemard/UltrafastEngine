@@ -1148,7 +1148,8 @@ def population_preset(preset: str, *, label: Optional[str] = None, persist: Any 
     """A built-in population model (docs/reference/ionization.md#population-presets) for ``override(target, "population", model=...)``:
     "excitedState", "trap" or "saturableAbsorber". Keyword arguments are the preset's params in the engine's names, e.g.
     ``population_preset("saturableAbsorber", densityM3=1e23, sigmaGsM2=4e-20, tauS=3e-9)``. ``label`` names the population in the
-    energy ledger; ``persist`` (True or ``{"scope": "label", "darkTimeS": 1e-8}``) keeps the states between passes."""
+    energy ledger; ``persist`` (True or ``{"scope": "label", "darkTimeS": 1e-8}``) keeps the states between passes
+    (a population coupled to the plasma, such as ``trap``, needs ``ionization.persist`` with the same scope)."""
     return _clean({"preset": preset, "params": dict(params), "label": label, "persist": persist})
 
 

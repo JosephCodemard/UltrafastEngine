@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1884 tests** in 213 classes. **1515** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **46** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1890 tests** in 214 classes. **1521** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **46** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -64,6 +64,7 @@ Every C# test of the engine: **1884 tests** in 213 classes. **1515** of them che
 | [Components: beam tracking, ND filters, plates and ghosts, polarisers, Faraday rotators, waveplates, chirped mirrors, aberrations, pedestals](#componenttests) | `ComponentTests` | 26 | 20 |
 | [CPU FFTs and compute back-ends](#computetests) | `ComputeTests` | 5 | 1 |
 | [Core sweep: element keys that override the material's must be read from the element itself](#coresweeptests) | `CoreSweepTests` | 5 | 5 |
+| [Photo-ionisation and plasma](#coupledpersisttests) | `CoupledPersistTests` | 6 | 6 |
 | [Crystal chains and phase-matching limits: SHG to THG, length against bandwidth](#crystalchaintests) | `CrystalChainTests` | 16 | 16 |
 | [χ(2) crystals: SHG, OPA, QPM, cascading, phase matching, aux beams](#crystalfwmtests) | `CrystalFwmTests` | 7 | 7 |
 | [χ(2) crystals: spatial walk-off](#crystalwalkofftests) | `CrystalWalkOffTests` | 1 | 1 |
@@ -1159,6 +1160,19 @@ Core sweep: element keys that override the material's must be read from the elem
 | `BulkElement_RamanModelAndFractionOnTheElement_EqualThoseOnTheMaterial` | identity: a key on the element gives the same run as the same key on the material | 1e-12 |
 | `Crystal_LossBudget_ClosesPerElement_AfterTheOutputIsResampled` | energy conservation: input - output = sum of the booked losses, exactly, for a crystal whose output is resampled onto the downstream grid | 1e-9 of the input |
 | `ThinFilmPolarizer_BandPosition_IsADeclaredKey` | consistency: every key the compiler reads for a thin-film polariser is declared (strict mode would reject it) | exact |
+
+## CoupledPersistTests
+
+Photo-ionisation and plasma.
+
+| test | reference | tolerance |
+|---|---|---|
+| `DarkGap_IsTheClosedFormOfTheTwoStateDecay` | carriers and traps with the light off: d(rho, T)/dt = M (rho, T), M = [[-1/tau_t - 1/tau_rec, 1/tau_r], [1/tau_t, -1/tau_r - 1/tau_s]], solved by its eigenvalues; electrons held Q = Q0 - integral of the rate added to rho, so rho + Q + (integral of rho/tau_rec) is constant and the depletion follows rho + Q | 1e-8 |
+| `Errors` | a plasma and its coupled populations persist together: one without the other, different scopes or dark times, diffusion and two plasma groups for one population are refused | exact |
+| `StiffTrapAndRelease_ConservesElectrons` | trapping in 1 ps and release in 1 us over a 1 us gap: rho + T = N is constant, rho = N b/(a + b) + (rho0 - N b/(a + b)) exp(-(a + b) t); no recombination, so no ion returns to a neutral | 1e-8 (closed form), 1e-12 (electron count) |
+| `Trapping_LeavesTheTemperature` | an electron taken by a trap carries its (3/2) kB Te: with trapping the temperature still follows Te = TL + (T0 - TL) exp(-t/tau) over the gap | 1e-8 |
+| `TwoPasses_AreOneLongWindow` | identity: a dark gap is the rate equations with the light off, so two windows with a gap of M samples are one window of both pulses with M dark samples between (photo-ionisation with depletion, trap filling to a limit, release and slow decay; no recombination, which returns neutrals only over a gap) | 1e-7 of the peak |
+| `TwoPlates_CarryPlasmaAndTraps` | two plates sharing plasma and traps with no dark time: the second starts with the trapped electrons the first ended with (release in 1 s); without persist both are fresh | 1e-6 |
 
 ## CrystalChainTests
 

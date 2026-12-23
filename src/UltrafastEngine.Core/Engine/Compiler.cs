@@ -867,6 +867,27 @@ namespace UltrafastEngine.Engine
         /// type), its material or global, as state-dependent rates of the plasma <paramref name="pr"/> (Physics/UserPlasmaRates.cs): per property the
         /// winning replace rule (highest source, the later one on a tie), then the add and transform rules in order. Each rule warns once ("User
         /// override active") and is recorded in the provenance; the element runs on the CPU (a note names the hook).</summary>
+        /// <summary>A plasma and the populations coupled to it persist together or not at all: one without the other would break the count of
+        /// electrons between the gas and the states. Their scope and dark time are the plasma's.</summary>
+        private static void CheckCoupledPersist(SystemElement e, PlasmaPersistence plasma, List<PopulationResponse> coupled)
+        {
+            foreach (var p in coupled)
+            {
+                var m = p.Model;
+                string who = "element " + e.Id + ": population " + m.Label + " (couplesTo plasma)";
+                if (plasma == null)
+                {
+                    if (m.Persist) throw new ModelException(who + " has \"persist\" but the plasma does not: the electron density would reset while the states persist. Add ionization.persist with the same scope, or remove persist.");
+                    continue;
+                }
+                if (!m.Persist) throw new ModelException(who + " does not persist but ionization.persist keeps the plasma: the density would persist while the states reset. Give the population \"persist\" with the same scope, or remove ionization.persist.");
+                if (m.PersistByLabel != plasma.ByLabel) throw new ModelException(who + ": persist.scope must be the scope of ionization.persist (\"" + (plasma.ByLabel ? "label" : "element") + "\"): the states are kept with the plasma.");
+                if (!double.IsNaN(m.DarkTimeS) && m.DarkTimeS != plasma.DarkTimeS) throw new ModelException(who + ": persist.darkTimeS differs from ionization.persist.darkTimeS; the states and the plasma cross one dark gap. Give the same value, or leave the population's out.");
+                if (plasma.DiffusionM2PerS > 0) throw new ModelException(who + ": ionization.diffusionM2PerS cannot be used with it (the states do not move, so diffusing electrons and ions would separate from the electrons the states hold). Remove diffusionM2PerS or couplesTo.");
+                if (m.ReadsSignals) throw new ModelException(who + " reads signals: ionization.persist cannot evaluate it over the dark gap (a signal is known in the time window only). Remove persist, or write the rates without signals.");
+            }
+        }
+
         private static void ApplyStateRateRules(Ctx c, SystemElement e, Material m, PlasmaResponse pr, CompiledElement ce)
         {
             string Fingerprint(string name)
@@ -1990,10 +2011,9 @@ namespace UltrafastEngine.Engine
                 if (pr.Integrator == RateIntegrator.Exponential && pr.Hooks != null && !pr.Hooks.IsEmpty)
                     throw new ModelException("element " + e.Id + ": ionization.integrator \"exponential\" takes the built-in avalanche and recombination only, but user recombination / avalanche rules apply (" + pr.Hooks.Description + "); use \"rk4\"");
                 ApplyPlasmaIndexRules(c, e, m, pr, ce);
+                CheckCoupledPersist(e, pr.Persistence, coupledPops);
                 if (pr.Persistence != null)
                 {
-                    if (coupledPops.Count > 0)
-                        throw new ModelException("element " + e.Id + ": ionization.persist is not available with a population coupled to the plasma (the density would persist while the states reset). Remove persist or couplesTo.");
                     if (pr.Hooks?.ReadsSignals != null)
                         throw new ModelException("element " + e.Id + ": ionization.persist cannot evaluate a user rate that reads signals over the dark gap (a signal is known in the time window only). Remove persist, or write the rate without signals.");
                 }

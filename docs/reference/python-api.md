@@ -575,7 +575,7 @@ One override rule (docs/reference/models.md#overrides). ``target``: "material:NA
 
 ### `population_preset(preset: str, *, label: Optional[str] = None, persist: Any = None, **params) -> dict`
 
-A built-in population model (docs/reference/ionization.md#population-presets) for ``override(target, "population", model=...)``: "excitedState", "trap" or "saturableAbsorber". Keyword arguments are the preset's params in the engine's names, e.g. ``population_preset("saturableAbsorber", densityM3=1e23, sigmaGsM2=4e-20, tauS=3e-9)``. ``label`` names the population in the energy ledger; ``persist`` (True or ``{"scope": "label", "darkTimeS": 1e-8}``) keeps the states between passes.
+A built-in population model (docs/reference/ionization.md#population-presets) for ``override(target, "population", model=...)``: "excitedState", "trap" or "saturableAbsorber". Keyword arguments are the preset's params in the engine's names, e.g. ``population_preset("saturableAbsorber", densityM3=1e23, sigmaGsM2=4e-20, tauS=3e-9)``. ``label`` names the population in the energy ledger; ``persist`` (True or ``{"scope": "label", "darkTimeS": 1e-8}``) keeps the states between passes (a population coupled to the plasma, such as ``trap``, needs ``ionization.persist`` with the same scope).
 
 ### `signal(value: Any = None, *, times_s: Optional[Sequence[float]] = None, values: Optional[Sequence[float]] = None, outside: Optional[str] = None, period_s: Optional[float] = None, expr: Optional[str] = None, function: Optional[str] = None, params: Optional[Mapping[str, float]] = None, time: Optional[str] = None, per_pass: Optional[Sequence[float]] = None, by_element: Optional[Mapping[str, float]] = None, default: Optional[float] = None) -> 'T.Signal'`
 

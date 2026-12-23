@@ -135,6 +135,8 @@ namespace UltrafastEngine.Physics
         // populations coupled to this plasma (null when there are none): states after rho and the depletion states
         private readonly PopulationRun[] _pops;
         private readonly int _popStates;
+        // persisting coupled populations: the index in y of the electrons they hold (-1: none)
+        private readonly int _held = -1;
         /// <summary>The histories of the coupled populations after <see cref="Rk4"/> (null without populations).</summary>
         public PopulationHistory[] Populations { get; private set; }
         // index of the negative-ion state in y (-1: none), and its peak
@@ -165,10 +167,13 @@ namespace UltrafastEngine.Physics
         private void Keep(double rho, double negative, double hole, double energy, double[] ionised, int off)
         {
             if (_p.Persistence == null) return;
-            EndState = new double[PlasmaPersistence.Depletion + _k];
+            EndState = new double[PlasmaPersistence.Depletion + _k + (_held >= 0 ? 1 + _popStates : 0)];
             EndState[PlasmaPersistence.Electrons] = rho; EndState[PlasmaPersistence.Negative] = negative;
             EndState[PlasmaPersistence.Holes] = hole; EndState[PlasmaPersistence.Energy] = energy;
             Array.Copy(ionised, off, EndState, PlasmaPersistence.Depletion, _k);
+            if (_held < 0) return;
+            EndState[PlasmaPersistence.Depletion + _k] = ionised[_held];
+            Array.Copy(ionised, 1 + _k + ExtraStates, EndState, PlasmaPersistence.Depletion + _k + 1, _popStates);
         }
 
         public PlasmaRates(PlasmaResponse p, ResponseContext ctx)
@@ -204,6 +209,7 @@ namespace UltrafastEngine.Physics
                 int first = 1 + _k + ExtraStates, off = first;
                 for (int q = 0; q < _pops.Length; q++) { _pops[q] = p.Populations[q].NewRun(ctx, off); off += _pops[q].StateCount; }
                 _popStates = off - first;
+                if (p.Persistence != null) _held = off;
             }
         }
 
@@ -235,7 +241,7 @@ namespace UltrafastEngine.Physics
         private double RateAt(int k, int i, double s, double I, double iInst) => _user != null && _user[k] != null ? Drive(_user[k], i, s)
             : _oriented[k] && Drive(_ctx.Field, i, s) < 0 ? _p.Channels[k].Rate.StaticRate(-Field(iInst)) : Rate(k, I, iInst);
 
-        public int StateCount => 1 + _k + ExtraStates + _popStates;
+        public int StateCount => 1 + _k + ExtraStates + _popStates + (_held >= 0 ? 1 : 0);
         private int ExtraStates => (_neg >= 0 || _hole >= 0 ? 1 : 0) + (_u >= 0 ? 2 : 0);
 
         private double Field(double iInst) => Math.Sqrt(Math.Max(0, iInst) / (_n0 * _c * PlasmaResponse.RateConstants.Eps0FPerM));
@@ -441,6 +447,11 @@ namespace UltrafastEngine.Physics
             if (_pops != null)
             {
                 foreach (var r in _pops) Array.Copy(r.Model.InitialM3, 0, y, r.Offset, r.StateCount);
+                if (_held >= 0 && Carried != null)
+                {
+                    y[_held] = Carried[PlasmaPersistence.Depletion + K];
+                    Array.Copy(Carried, PlasmaPersistence.Depletion + K + 1, y, 1 + K + ExtraStates, _popStates);
+                }
                 gIon = new double[n]; gAval = new double[n];
             }
             double peak = y[0];
@@ -527,6 +538,9 @@ namespace UltrafastEngine.Physics
             }
             double add = 0;
             if (_pops != null) foreach (var p in _pops) add += p.Derivative(i, s, y, p.Offset, r, gen, aval, dy);
+            // an electron a population takes carries its (3/2) kB Te with it; one it gives back arrives at the birth temperature
+            if (_u >= 0 && add != 0) dy[_u] += 1.5 * KB * (add < 0 ? te : _p.ElectronTemperature.BirthTemperatureK) * add;
+            if (_held >= 0) dy[_held] = -add;
             dy[0] = gen + aval - lost + add;
         }
 

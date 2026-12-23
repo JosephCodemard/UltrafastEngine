@@ -346,7 +346,9 @@ T_e = max(T_L, 2u / (3 k_B ρ)).
 This is the electron equation of the two-temperature model (Anisimov, Kapeliovich and Perel'man, Sov. Phys. JETP 39, 375
 (1974)) without transport or lattice heating. P_IB = 2 k0 Im(Δn_e(ω0)) I is the inverse-bremsstrahlung power at the
 carrier, U A the energy the avalanche takes from the gas, and L the rate at which electrons are lost. Photo-ionised
-electrons are born at `birthTemperatureK` (default T_L; their excess energy is not added).
+electrons are born at `birthTemperatureK` (default T_L; their excess energy is not added). An electron that a
+[coupled population](#user-populations) takes out of the gas carries its (3/2) k_B T_e with it, and one the population
+gives back arrives at `birthTemperatureK` (only the net rate the population adds to `rho` is known to the engine).
 
 ```jsonc
 "ionization": { "electronTemperature": { "electronPhononTimeS": 3e-13 }, "frequencyResolved": false }
@@ -415,9 +417,27 @@ heating of the gas are not modelled.
 
 The record gives `initialElectronDensityM3`, the largest density at the start of the pass. The energy ledger of a pass
 covers its window only. A plasma that persists is never skipped as negligible, runs on the CPU and acts in bulk elements
-only. It is refused with a population coupled to the plasma, user rules that read signals, crystals, coating layers,
-oscillator and resonator models, and `label` groups whose elements differ in `lengthM`, gas species or transverse grid.
-Study points do not share it, and a study runs every point in full. The depth is counted from each element's entrance.
+only. It is refused with user rules that read signals, crystals, coating layers, oscillator and resonator models, and
+`label` groups whose elements differ in `lengthM`, gas species, coupled states or transverse grid. Study points do not share
+it, and a study runs every point in full. The depth is counted from each element's entrance.
+
+**With coupled populations.** A plasma and the [populations coupled to it](#user-populations) (`couplesTo: "plasma"`, the
+`trap` preset for one) persist together: give the population `persist` with the same `scope` as `ionization.persist` (and no
+`darkTimeS` of its own, or the same one). The states are then kept with the plasma, grouped as the plasma is (by
+`ionization.persist.label` for scope `"label"`), and over the gap the electrons, negative ions, holes, electron temperature
+and states are integrated as one system: a state's rate under `rho` returns electrons to the gas or takes them out, and the
+rates see I = 0, `G_ion` = 0 and `G_aval` = 0. Trapping in picoseconds with release in microseconds is stiff, so this
+system uses an extrapolated linearly implicit Euler method (step tolerance 10⁻¹⁰), which keeps the number of electrons to
+rounding.
+
+The engine counts the electrons the states hold (the time integral of minus their rate under `rho`). Their ions stay
+ionised: the positive charge is the free electrons plus negative ions plus held electrons (the holes, with `holes`), and
+only recombination returns ions to neutrals. An electron that a state loses without giving it back to `rho` (the trap
+preset's `tauSlowS`) stays counted as held. The `recombination` laws see the positive charge as they do inside the window,
+`rho + rho_neg` (or `rho_h`), without the held electrons' ions.
+
+Refused: one of the two without the other, a different `scope` or `darkTimeS`, `diffusionM2PerS` (the states do not move),
+population rates that read signals, and a history callback.
 
 ### User ionisation rate
 
@@ -682,7 +702,8 @@ electrons out of the plasma is
 ```
 
 A [user plasma index](#user-plasma-index) reads the states of a coupled population by name. `couplesTo` on an element
-without photo-ionisation is an error.
+without photo-ionisation is an error. To keep a coupled population between passes, keep the plasma too
+([plasma between passes](#plasma-between-passes-decay-and-diffusion)).
 
 **History callback.** `{"kind": "callback", "name": "pop", "states": {...}}` hands the work to a registered function
 (Python `Run.population`, C `uf_register_population_callback` with `uf_population_ctx`, C# `ModelRegistry.RegisterPopulationFunction`).
@@ -776,11 +797,10 @@ This preset is the absorber **resolved in the medium**. For a thin SESAM or a lu
 The fused-silica catalogue gives an unverified self-trapped exciton trapping time of about 150 fs
 (`selfTrappedExciton.trappingTimeS`).
 
-**Electron and hole densities, a hot-electron temperature.** Built-in separate electron and hole densities and a
-hot-electron temperature are planned before the 1.0.0 release ([roadmap](../roadmap.md#version-100-current)). Until
-then they can be modelled with a coupled population and a plasma index, for example a hole density that follows the
-electrons with its own trapping, and an electron temperature Te (in K) heated by the Drude absorption and cooled by the
-lattice, whose collision rate enters the index:
+**Electron and hole densities, a hot-electron temperature.** Both are built in ([electrons and holes](#electrons-and-holes),
+[hot-electron temperature](#hot-electron-temperature)). For another law they can be written as a coupled population and a
+plasma index, for example a hole density that follows the electrons with its own trapping, and an electron temperature Te
+(in K) heated by the Drude absorption and cooled by the lattice, whose collision rate enters the index:
 
 ```jsonc
 "overrides": [
@@ -831,8 +851,9 @@ the largest. The energy that leaves the states in the dark gap is not booked: th
 `populationEmittedAfterWindowJ` counts emission after the window, part of which a later pass may emit inside its window.
 
 Without `darkTimeS` the run stops when the windows of two passes overlap in lab time: set `darkTimeS` or shorten the window.
-`persist` is refused with `couplesTo: "plasma"`, a history callback, a population in a coating layer, an oscillator or
-resonator model, and a `label` group whose elements differ in `lengthM`, states or transverse grid. The depth is counted from
+A population with `couplesTo: "plasma"` persists only together with the plasma
+([plasma between passes](#plasma-between-passes-decay-and-diffusion)). `persist` is refused with a history callback, a
+population in a coating layer, an oscillator or resonator model, and a `label` group whose elements differ in `lengthM`, states or transverse grid. The depth is counted from
 each element's entrance: a later element of a `label` group is taken to be crossed in the same direction as the first.
 
 ### In χ(2) crystals
@@ -893,6 +914,9 @@ focused; for paraxial beams it agrees with the envelope model.
   two-species Drude filter, envelope, carrier-resolved and radial (1e-8); trapping of electrons alone (1e-8).
 * `HotElectronTests`: constant heating and an avalanche taking half of it, against closed forms (1e-8); electron energy
   plus lattice heat equals the field's loss (1e-9); a collision-rate rule equals a changed collision time.
+* `CoupledPersistTests`: carriers and traps over the dark gap against the two-state closed form, also with trapping a
+  million times faster than release (1e-8) and the electron count (1e-12); two windows with a gap equal one long window
+  (1e-7); the electron temperature with trapping; two plates; refusals.
 * `PlasmaPersistTests`: a Gaussian column after the gap against the heat kernel, radial and cartesian (1e-6 of the
   peak), and the 1-D column factor (1e-14); Bernoulli recombination, attachment, ion-ion recombination and electron
   cooling over the gap (1e-8); decay with diffusion against a method-of-lines integration (3e-6); two plates sharing a
@@ -968,8 +992,8 @@ focused; for paraxial beams it agrees with the envelope model.
   (`electronDensityM3`) is counted once; the Drude response is applied at each field's carrier, not frequency by
   frequency; the plasma is made by the pulse as it is at each z (no memory between steps), as in bulk elements. A 1-D
   or spatial crystal with a plasma runs on a GPU in double precision, also under `mixed` (a note says so).
-* Populations start from `initialM3` at every pass unless they [persist](#populations-that-persist-between-passes) (not
-  with a population coupled to the plasma); fluorescence is booked as energy only, not propagated as a beam; populations run on the CPU and act in bulk
+* Populations start from `initialM3` at every pass unless they [persist](#populations-that-persist-between-passes) (a
+  population coupled to the plasma only together with the plasma); fluorescence is booked as energy only, not propagated as a beam; populations run on the CPU and act in bulk
   elements only (coating layers and crystals keep their built-in carriers). Their RK4 interpolates the intensity
   linearly between samples, so a rate driven by a short pulse is second order in the sample spacing; a rate with a
   closed form in t (or a slowly varying drive) is integrated to the RK4 accuracy.

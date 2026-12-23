@@ -165,7 +165,6 @@ namespace UltrafastEngine.Tests
             }
             void Create(JsonObject model) => PopulationModel.Create(OverrideRule.FromJson(Rule("element:a", model), ModelSource.RunOverride, "test"), ModelRegistry.CreateDefault(), null);
             var states = O("X", 0.0);
-            Fails(() => Create(O("states", states, "rates", O("X", "rho"), "couplesTo", "plasma", "persist", true)), "persist", "couplesTo");
             var reg = ModelRegistry.CreateDefault();
             reg.RegisterPopulationFunction("cb", call => { });
             Fails(() => PopulationModel.Create(OverrideRule.FromJson(Rule("element:a", O("kind", "callback", "name", "cb", "states", states, "persist", true)), ModelSource.RunOverride, "test"), reg, null), "persist", "callback");

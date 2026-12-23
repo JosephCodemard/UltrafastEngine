@@ -5,12 +5,16 @@
 //
 // Stored state per point and depth: [0] electrons rho, [1] negative ions rho_neg, [2] holes rho_h, [3] electron energy density u, [4] the
 // square of the 1/e radius of the 1-D plasma column w^2 (m^2), [5 + k] the density ionised by channel k. All but w^2 are densities and diffuse.
-// (States of populations coupled to the plasma are not carried; they would be appended after the channels.)
+// With persisting populations coupled to the plasma (couplesTo) the channels are followed by [5 + K] the electrons those states hold (net of
+// what they gave back; the time integral of minus their rate added to rho) and then their states. The positive ions are then rho + rho_neg +
+// held (rho_h with holes), so trapping does not return an ion to the neutrals. The states do not move, so diffusion is refused with them.
 //
 // Dark gap: Strang splitting, half a decay step, a diffusion step, half a decay step. Diffusion is the exact heat kernel: the transverse grid's
 // own transform times exp(-D k^2 h) (spatial models), or for a Gaussian column n(r) = n0 exp(-r^2 / w^2) the on-axis factor w^2 / (w^2 + 4 D h)
 // with w^2 -> w^2 + 4 D h (1-D). With both decay and diffusion the number of splitting steps doubles until the densities change by less than
-// SplitTolerance. The decay is classical RK4 with rate x step <= 0.02; the electron temperature relaxes exactly as exp(-t / tau_eph).
+// SplitTolerance. The decay is classical RK4 with rate x step <= 0.02; the electron temperature relaxes exactly as exp(-t / tau_eph). With
+// coupled populations the electrons, ions, held electrons, temperature and states are one system, integrated by an extrapolated linearly
+// implicit Euler method (Numerics/ExtrapolatedEuler.cs), because trapping and release differ by many orders of magnitude.
 // The ions that recombine become neutrals again: each depletion is scaled by the share of the positive charge that survives.
 //
 // Main type:
@@ -110,8 +114,10 @@ namespace UltrafastEngine.Physics
         private readonly Dictionary<(double, double), Dictionary<double, (long Order, double[] Y, double TEnd)>> _ends = new Dictionary<(double, double), Dictionary<double, (long, double[], double)>>();
         private long _order;
         private double _length;
-        private int _channels;
+        private int _channels, _extra;
         private string _warning;
+        /// <summary>The length of one stored state.</summary>
+        private int Size => Depletion + _channels + _extra;
 
         /// <summary>The largest electron density carried into the current pass (the prepared density on the first).</summary>
         internal double PeakInitialM3 { get; private set; }
@@ -122,7 +128,11 @@ namespace UltrafastEngine.Physics
         {
             _store = store; _elementId = elementId; _length = lengthM; _channels = p.Channels.Count;
             _key = ByLabel ? "plasma-label:" + Label : "plasma-element:" + elementId;
-            store.Join(_key, lengthM, new[] { "rho", "rho_neg", "rho_hole", "u", "w2" }.Concat(p.Channels.Select(c => "ionised " + c.Name)).ToArray());
+            var names = new[] { "rho", "rho_neg", "rho_hole", "u", "w2" }.Concat(p.Channels.Select(c => "ionised " + c.Name));
+            _extra = p.Populations.Count == 0 ? 0 : 1 + p.Populations.Sum(q => q.Model.StateNames.Length);
+            if (_extra > 0) names = names.Concat(new[] { "held electrons" }).Concat(p.Populations.SelectMany(q => q.Model.StateNames.Select(s => q.Model.Label + ":" + s)));
+            if (ByLabel) foreach (var q in p.Populations) store.Tie(q.Model.Label, _key);
+            store.Join(_key, lengthM, names.ToArray());
         }
 
         /// <summary>Before a pass: takes the stored table of this scope over the dark gap. <paramref name="basis"/> is the transverse grid of a
@@ -146,7 +156,7 @@ namespace UltrafastEngine.Physics
                 y[m] = new double[zeta.Length][];
                 for (int k = 0; k < zeta.Length; k++)
                 {
-                    y[m][k] = new double[Depletion + _channels];
+                    y[m][k] = new double[Size];
                     PopulationStore.Interpolate(z, table, end, zeta[k], y[m][k]);
                 }
             }
@@ -159,7 +169,7 @@ namespace UltrafastEngine.Physics
                     throw new ModelException(string.Format(CultureInfo.InvariantCulture, "ionization.persist: the passes of element {0} overlap in lab time (gap {1:G4} s): the window is longer than the time between passes. Set persist.darkTimeS to the time between the passes, or shorten the window.", _elementId, gap));
                 gap = Math.Max(0, gap);
             }
-            if (gap > 0) y = Evolve(p, basis, y, tEnd, t[t.Length - 1], gap, omega0);
+            if (gap > 0) y = Evolve(p, basis, y, zeta, points, tEnd, t[t.Length - 1], gap, omega0);
             var times = tEnd;
             for (int m = 0; m < points.Length; m++)
             {
@@ -172,7 +182,7 @@ namespace UltrafastEngine.Physics
         internal double[] Initial(ResponseContext ctx)
         {
             if (!_start.TryGetValue((ctx.X, ctx.Y), out var t)) return null;
-            var y = new double[Depletion + _channels];
+            var y = new double[Size];
             double zeta = ctx.ElementLength > 0 ? Math.Max(0, Math.Min(1, ctx.Z / ctx.ElementLength)) : 0;
             PopulationStore.Interpolate(t.Zeta, t.Y, t.TEnd, zeta, y);
             return y;
@@ -204,9 +214,10 @@ namespace UltrafastEngine.Physics
 
         // ---- the dark gap ------------------------------------------------------------------------------------------------------------
 
-        private double[][][] Evolve(PlasmaResponse p, ITransverseBasis basis, double[][][] start, double[] tEnd, double windowEnd, double gap, double omega0)
+        private double[][][] Evolve(PlasmaResponse p, ITransverseBasis basis, double[][][] start, double[] zeta, (double, double)[] points, double[] tEnd, double windowEnd, double gap, double omega0)
         {
             var dark = new Dark(p, omega0, windowEnd);
+            var depth = zeta.Select(z => z * _length).ToArray();
             double d = DiffusionM2PerS;
             if (basis != null && d > 0 && Math.Sqrt(4 * d * gap) > 0.25 * basis.Extent)
                 _warning = string.Format(CultureInfo.InvariantCulture, "element {0}: the diffusion length sqrt(4 D t) = {1:G3} m over the dark gap is not small against the transverse grid ({2:G3} m): the density that reaches the edge is lost (radial) or wraps round (cartesian). Enlarge the grid.", _elementId, Math.Sqrt(4 * d * gap), basis.Extent);
@@ -217,10 +228,10 @@ namespace UltrafastEngine.Physics
                 for (int j = 0; j < splits; j++)
                 {
                     double from = j * h;
-                    if (d == 0) { Decay(y, dark, tEnd, from, h); continue; }
-                    Decay(y, dark, tEnd, from, 0.5 * h);
+                    if (d == 0) { Decay(y, dark, depth, points, tEnd, from, h); continue; }
+                    Decay(y, dark, depth, points, tEnd, from, 0.5 * h);
                     Diffuse(p, basis, y, d, h);
-                    Decay(y, dark, tEnd, from + 0.5 * h, 0.5 * h);
+                    Decay(y, dark, depth, points, tEnd, from + 0.5 * h, 0.5 * h);
                 }
                 return y;
             }
@@ -248,10 +259,12 @@ namespace UltrafastEngine.Physics
             }
         }
 
-        private static void Decay(double[][][] y, Dark dark, double[] tEnd, double from, double h)
+        private static void Decay(double[][][] y, Dark dark, double[] depth, (double, double)[] points, double[] tEnd, double from, double h)
         {
             for (int m = 0; m < y.Length; m++)
-                for (int k = 0; k < y[m].Length; k++) dark.Advance(y[m][k], tEnd[k], from, h);
+                for (int k = 0; k < y[m].Length; k++)
+                    if (dark.Coupled) dark.AdvanceCoupled(y[m][k], tEnd[k], from, h, points[m].Item1, points[m].Item2, depth[k]);
+                    else dark.Advance(y[m][k], tEnd[k], from, h);
         }
 
         private void Diffuse(PlasmaResponse p, ITransverseBasis basis, double[][][] y, double d, double h)
@@ -296,14 +309,25 @@ namespace UltrafastEngine.Physics
             private readonly double[] _t = new double[2], _tLab = new double[2];
             private readonly double _windowEnd;
             private readonly bool _readsTime;
+            private readonly PopulationRun[] _pops;
+            private readonly int _popStates;
+
+            public bool Coupled => _pops != null;
 
             public Dark(PlasmaResponse p, double omega0, double windowEnd)
             {
                 _p = p; _windowEnd = windowEnd;
+                if (p.Populations.Count > 0)
+                {
+                    var dummy = new ResponseContext { T = new double[2], TLab = new double[2], Intensity = new double[2], Omega0 = omega0, N0 = p.N0 };
+                    _pops = p.Populations.Select(q => q.NewRun(dummy, 0)).ToArray();
+                    _popStates = _pops.Sum(q => q.StateCount);
+                    _readsTime = p.Populations.Any(q => q.Model.AllExpressions().Any(e => e != null && (e.UsedVariables.Contains("t") || e.UsedVariables.Contains("t_lab"))));
+                }
                 if (p.Hooks == null || p.Hooks.IsEmpty) return;
                 var ctx = new ResponseContext { T = _t, TLab = _tLab, Intensity = new double[2], Omega0 = omega0, N0 = p.N0 };
                 _hooks = p.Hooks.NewEvaluator(p, ctx, p.N0, p.AvalancheCrossSection(omega0, p.N0), p.MeanEnergyJ);
-                _readsTime = p.Hooks.Recombination.Concat(p.Hooks.CollisionRate).Any(r => r.Expr != null && (r.Expr.UsedVariables.Contains("t") || r.Expr.UsedVariables.Contains("t_lab")));
+                _readsTime |= p.Hooks.Recombination.Concat(p.Hooks.CollisionRate).Any(r => r.Expr != null && (r.Expr.UsedVariables.Contains("t") || r.Expr.UsedVariables.Contains("t_lab")));
             }
 
             private static double Loss(double r, double tau) => double.IsInfinity(tau) ? 0 : r / tau;
@@ -324,6 +348,57 @@ namespace UltrafastEngine.Physics
                 dy[0] = -pair - _p.AttachmentRatePerS * r - (_p.Holes ? Loss(r, _p.ElectronTrappingTimeS) : 0);
                 dy[1] = _p.AttachmentRatePerS * r - _p.IonIonRecombinationM3PerS * rn * (r + rn);
                 dy[2] = _p.Holes ? -pair - Loss(y[2], _p.HoleTrappingTimeS) : 0;
+            }
+
+            /// <summary><see cref="Advance"/> with coupled populations: electrons, negative ions, holes, held electrons, the electrons' excess
+            /// temperature and the states as one stiff system. A state's rate added to rho moves electrons between the gas and the states; an
+            /// electron a state takes carries its (3/2) k_B Te with it, one it gives back arrives at the birth temperature.</summary>
+            public void AdvanceCoupled(double[] state, double tEnd, double from, double h, double x, double yPos, double z)
+            {
+                const int Held = 3;
+                var t = _p.ElectronTemperature;
+                int theta = t != null ? 4 : -1, first = t != null ? 5 : 4, channels = _p.Channels.Count;
+                var v = new double[first + _popStates];
+                v[0] = state[Electrons]; v[1] = state[Negative]; v[2] = _p.Holes ? state[Holes] : 0; v[Held] = state[Depletion + channels];
+                Array.Copy(state, Depletion + channels + 1, v, first, _popStates);
+                double tl = t?.LatticeTemperatureK ?? 0;
+                if (theta >= 0) v[theta] = v[0] > 0 ? Math.Max(0, state[Energy] / (1.5 * KB * v[0]) - tl) : 0;
+                double pos0 = _p.Holes ? v[2] : v[0] + v[1] + v[Held];
+                double nLeft = 0;
+                for (int k = 0; k < channels; k++) if (_p.Channels[k].Parent < 0) nLeft += Math.Max(0, _p.Channels[k].DensityM3 - state[Depletion + k]);
+
+                void Rate(double s, double[] a, double[] da)
+                {
+                    double r = a[0], rn = a[1], te = theta >= 0 ? tl + a[theta] : 0;
+                    double pair = Pair(s, tEnd, a, nLeft, te);
+                    double add = 0;
+                    for (int i = 0, off = first; i < _pops.Length; off += _pops[i].StateCount, i++)
+                        add += _pops[i].DarkDerivative(a, off, r, _windowEnd + s, tEnd + s, x, yPos, z, da);
+                    da[0] = -pair - _p.AttachmentRatePerS * r - (_p.Holes ? Loss(r, _p.ElectronTrappingTimeS) : 0) + add;
+                    da[1] = _p.AttachmentRatePerS * r - _p.IonIonRecombinationM3PerS * rn * (r + rn);
+                    da[2] = _p.Holes ? -pair - Loss(a[2], _p.HoleTrappingTimeS) : 0;
+                    da[Held] = -add;
+                    if (theta >= 0)
+                    {
+                        double released = Math.Max(0, add);
+                        da[theta] = -a[theta] / t.ElectronPhononTimeS - (released > 0 ? released / Math.Max(r, Floor) * (a[theta] - (t.BirthTemperatureK - tl)) : 0);
+                    }
+                }
+
+                var floor = new double[v.Length];
+                double scale = 0;
+                for (int q = 0; q < v.Length; q++) if (q != theta) scale = Math.Max(scale, Math.Abs(v[q]));
+                for (int q = 0; q < v.Length; q++) floor[q] = Math.Max(Floor, 1e-12 * scale);
+                if (theta >= 0) floor[theta] = Math.Max(tl, v[theta]);
+                if (!ExtrapolatedEuler.Integrate(Rate, v, from, from + h, _readsTime ? h / 100 : double.PositiveInfinity, floor,
+                    a => { for (int q = 0; q < 3; q++) a[q] = Math.Max(0, a[q]); }, (int)MaxSteps))
+                    throw new ModelException("ionization.persist: the decay of the plasma and its coupled populations over the dark gap needs more than " + MaxSteps + " steps (rates that oscillate or jump). Shorten persist.darkTimeS or simplify the rates.");
+                double pos1 = _p.Holes ? v[2] : v[0] + v[1] + v[Held];
+                // every ion that recombines is a neutral again; an ion whose electron a state holds stays ionised
+                if (pos0 > 0 && pos1 < pos0) for (int k = 0; k < channels; k++) state[Depletion + k] *= Math.Max(0, pos1) / pos0;
+                state[Electrons] = v[0]; state[Negative] = v[1]; state[Holes] = v[2]; state[Depletion + channels] = v[Held];
+                Array.Copy(v, first, state, Depletion + channels + 1, _popStates);
+                if (theta >= 0) state[Energy] = 1.5 * KB * v[0] * (tl + v[theta]);
             }
 
             /// <summary>Advances one stored state over [from, from + h] seconds after the end of the window that left it.</summary>

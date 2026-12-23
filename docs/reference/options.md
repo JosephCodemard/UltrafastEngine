@@ -3649,7 +3649,7 @@ User rate equations with named states (densities, 1/m^3) in a bulk element, inte
 | `absorbedPower` | string |  |  | Power taken from the field (W/m^3), an expression; applied as dk = P / (2 k0 I) |
 | `emission` | object |  |  | Re-emitted (fluorescence) power, booked only: {"STATE": {"rate": "photons 1/(m^3 s)", "photonEnergyJ": "J"}} |
 | `label` | string |  | the state names joined with + | Name of the population in the energy ledger ("population LABEL: absorbed") and the record's values |
-| `persist` | any |  |  | Keep the states between passes: true (scope element) or {"scope": "element" \| "label", "darkTimeS": s}; each later pass starts from the states the previous one left, relaxed with the light off over the lab time between them (or darkTimeS). Not with couplesTo plasma, a history callback, coating layers or an oscillator model |
+| `persist` | any |  |  | Keep the states between passes: true (scope element) or {"scope": "element" \| "label", "darkTimeS": s}; each later pass starts from the states the previous one left, relaxed with the light off over the lab time between them (or darkTimeS). With couplesTo plasma it needs ionization.persist of the same scope on the element. Not with a history callback, coating layers or an oscillator model |
 | `params` | object |  |  | Named numbers the expressions read |
 
 ### recombination / `expression`

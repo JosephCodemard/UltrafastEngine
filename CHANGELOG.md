@@ -6,8 +6,13 @@
 - Added: the `bidirectional` element: forward and backward waves in one medium, with reflecting end faces, a uniform Bragg grating and a counter-propagating pulse, `output` transmitted or reflected; Python `bidirectional()` ([Backward waves](docs/reference/bidirectional.md)). One dimension, one polarisation, instantaneous Kerr, no group-velocity dispersion; CPU only.
 - Tests: `BidirectionalTests`.
 
+**Traps that persist**
+- Added: a plasma and the populations coupled to it (`couplesTo: "plasma"`, for example the `trap` preset) now persist together between passes: the states decay, release and trap electrons over the dark gap, with the number of electrons conserved ([Ionisation](docs/reference/ionization.md#plasma-between-passes-decay-and-diffusion)). Not with diffusion.
+- Fixed: with an electron temperature, the electrons a coupled population takes or gives back now take or bring their thermal energy (they left it behind, so trapping raised the temperature of the rest).
+- Tests: `CoupledPersistTests`.
+
 **Plasma between passes**
-- Added: `ionization.persist` (`true`, or `{"scope": "element" | "label", "label": name, "darkTimeS": s}`): each later pass starts, at every depth and transverse point, from the plasma the previous pass left, decayed with the light off over the lab time between them; `ionization.diffusionM2PerS` and `diffusionColumnRadiusM` add ambipolar diffusion over that gap; `values.initialElectronDensityM3` ([Ionisation](docs/reference/ionization.md#plasma-between-passes-decay-and-diffusion)). CPU only; bulk elements only; not with populations coupled to the plasma.
+- Added: `ionization.persist` (`true`, or `{"scope": "element" | "label", "label": name, "darkTimeS": s}`): each later pass starts, at every depth and transverse point, from the plasma the previous pass left, decayed with the light off over the lab time between them; `ionization.diffusionM2PerS` and `diffusionColumnRadiusM` add ambipolar diffusion over that gap; `values.initialElectronDensityM3` ([Ionisation](docs/reference/ionization.md#plasma-between-passes-decay-and-diffusion)). CPU only; bulk elements only.
 - Tests: `PlasmaPersistTests`.
 
 **THz groundwork**
@@ -53,7 +58,7 @@
 - Tests: `HigherOrderKerrTests` (9 new), `GpuTests.HigherOrderKerr_RunsOnTheCpuWithANote`.
 
 **Population states that persist between passes**
-- Added: `persist` on a population model (`true`, or `{"scope": "element" | "label", "darkTimeS": s}`): each later pass starts, at every depth and transverse point, from the states the previous pass left, relaxed with the light off over the lab time between them ([Ionisation](docs/reference/ionization.md#populations-that-persist-between-passes)). `ultrafast.build.population_preset(..., persist=...)`; the record gives `populationInitialM3.NAME`. Refused with `couplesTo: "plasma"`, history callbacks, coating layers and oscillator models.
+- Added: `persist` on a population model (`true`, or `{"scope": "element" | "label", "darkTimeS": s}`): each later pass starts, at every depth and transverse point, from the states the previous pass left, relaxed with the light off over the lab time between them ([Ionisation](docs/reference/ionization.md#populations-that-persist-between-passes)). `ultrafast.build.population_preset(..., persist=...)`; the record gives `populationInitialM3.NAME`. Refused with history callbacks, coating layers and oscillator models.
 - Fixed: an element run several times in a loop reported the population values of its first run only; energies now add up, the final densities are the last run's and the peaks the largest.
 - Tests: `PopulationPersistTests` (8 new).
 

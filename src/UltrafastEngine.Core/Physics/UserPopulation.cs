@@ -182,8 +182,6 @@ namespace UltrafastEngine.Physics
             m.Label = j.GetString("label", null) ?? (kind == "callback" ? j.GetString("name", "callback") : string.Join("+", names));
             m.Variables = VariablesFor(names, m.CouplesToPlasma);
             ParsePersist(m, j, origin);
-            if (m.Persist && m.CouplesToPlasma)
-                throw new ModelException(origin + ": persist is not available for a population with couplesTo plasma (the electron density would reset while the states persist). Remove persist or couplesTo.");
             if (m.Persist && kind == "callback")
                 throw new ModelException(origin + ": persist is not available for a history callback population (the engine cannot relax its states between passes). Write the population as rate equations, or remove persist.");
             var signals = reg.Signals ?? SignalSet.Empty;
@@ -315,6 +313,7 @@ namespace UltrafastEngine.Physics
         private readonly ScalarScratch[] _scr;
         private readonly double[] _v;
         private readonly int _S, _iRho, _iGIon, _iGAval, _iI, _iInst, _iE, _iF, _iT, _iTLab;
+        private readonly int _iX, _iY, _iZ;
         private readonly double[] _inst, _e, _f, _tl;
         private readonly double _k0;
         // program slots in AllExpressions order
@@ -369,6 +368,7 @@ namespace UltrafastEngine.Physics
                     case "z": _v[q] = ctx.Z; break;
                 }
             }
+            _iX = Array.IndexOf(vars, "x"); _iY = Array.IndexOf(vars, "y"); _iZ = Array.IndexOf(vars, "z");
             var exprs = _m.AllExpressions().ToArray();
             _prog = new ScalarProgram[exprs.Length]; _scr = new ScalarScratch[exprs.Length];
             for (int k = 0; k < exprs.Length; k++)
@@ -457,6 +457,22 @@ namespace UltrafastEngine.Physics
             double a0 = Derivative(i, 0, y, off, rho, 0, 0, _dyScratch), a1 = Derivative(i, 0, y, off, rho + d, 0, 0, _dyScratch);
             double b = Math.Abs(a1 - a0) / d;
             return double.IsNaN(b) || double.IsInfinity(b) ? 0 : b;
+        }
+
+        /// <summary>The rates with the light off at time <paramref name="tS"/> and position (x, y, z), from the states y[off ..] and the electron
+        /// density <paramref name="rho"/>, into dy[off ..]; returns the rate added to d rho / dt (the plasma over a dark gap).</summary>
+        public double DarkDerivative(double[] y, int off, double rho, double tS, double tLabS, double x, double yPos, double z, double[] dy)
+        {
+            int last = _ctx.N - 1;
+            Fill(last, 0, y, off, rho, 0, 0, true);
+            if (_iF >= 0) _v[_iF] = 0;
+            if (_iT >= 0) _v[_iT] = tS;
+            if (_iTLab >= 0) _v[_iTLab] = tLabS;
+            if (_iX >= 0) _v[_iX] = x;
+            if (_iY >= 0) _v[_iY] = yPos;
+            if (_iZ >= 0) _v[_iZ] = z;
+            for (int q = 0; q < _S; q++) dy[off + q] = Eval(q, "the rate of " + _m.StateNames[q] + " with the light off", last);
+            return _m.RhoRate != null ? Eval(_pRho, "the rate added to rho with the light off", last) : 0;
         }
 
         private double[] DarkRates(double[] y, double tS, double tLabS)
@@ -741,7 +757,7 @@ namespace UltrafastEngine.Physics
         /// <summary>Connects a persisting population of element <paramref name="elementId"/> to the store of the execution before it runs.</summary>
         internal void Attach(PopulationStore store, string elementId, double lengthM)
         {
-            if (!Model.Persist) return;
+            if (!Model.Persist || Model.CouplesToPlasma) return;   // a coupled one is kept with its plasma (Physics/PlasmaPersist.cs)
             Store = store;
             StoreKey = Model.PersistByLabel ? "label:" + Model.Label : "element:" + elementId + "|" + Model.Label;
             store.Join(StoreKey, lengthM, Model.StateNames);
@@ -827,10 +843,12 @@ namespace UltrafastEngine.Physics
                 if (!_points.TryGetValue(key, out var p)) _points[key] = p = new PointTally();
                 p.Abs += w * h.AbsorbedJPerM3; p.Em += w * h.EmittedJPerM3; p.Stored += w * h.StoredChangeJPerM3; p.After += w * h.AfterWindowJPerM3; p.Initial += w * h.InitialStoredJPerM3; p.Count++;
                 p.AlongZ.Add((ctx.Z, w * h.AbsorbedJPerM3));
+                if (Model.Persist && n > 0)
+                    for (int q = 0; q < h.States.Length; q++) if (h.States[q][0] > _start[q]) _start[q] = h.States[q][0];
                 if (Store != null && Model.Persist && n > 0)
                 {
                     var end = new double[h.States.Length];
-                    for (int q = 0; q < end.Length; q++) { end[q] = h.States[q][n - 1]; if (h.States[q][0] > _start[q]) _start[q] = h.States[q][0]; }
+                    for (int q = 0; q < end.Length; q++) end[q] = h.States[q][n - 1];
                     if (!_ends.TryGetValue((ctx.X, ctx.Y), out var at)) _ends[(ctx.X, ctx.Y)] = at = new Dictionary<double, (long, double[], double)>();
                     at[ctx.Z] = (++_order, end, ctx.T[n - 1] + ctx.TArrival);
                     _lengthSeen = ctx.ElementLength;
