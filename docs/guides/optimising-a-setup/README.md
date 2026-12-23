@@ -106,9 +106,9 @@ python show.py
 ```
 
 ```
-pressure 1.96 bar, compressor GDD -1021 fs^2
-peak 3.616 GW, B = 8.99 rad, feasible: True
-151 evaluations, stop: converged
+pressure 1.96 bar, compressor GDD -1017 fs^2
+peak 3.616 GW, B = 9.00 rad, feasible: True
+132 evaluations, stop: converged
 ```
 
 The B-integral bound decides the pressure: the peak power keeps rising with pressure, so the optimum sits on the constraint. The GDD then has one best value. A grid scan of 341 points around the answer
@@ -144,9 +144,9 @@ python optimise.py
 ```
 
 ```
-pressure 1.96 bar, compressor GDD -1021 fs^2
-peak 3.616 GW, B = 8.99 rad, feasible: True
-151 evaluations, stop: converged
+pressure 1.96 bar, compressor GDD -1017 fs^2
+peak 3.616 GW, B = 9.00 rad, feasible: True
+132 evaluations, stop: converged
 10 fs^2 off in the compressor costs 0.0003 GW
 ```
 
@@ -185,10 +185,10 @@ python callback.py
 ```
 
 ```
-pressure 1.96 bar, compressor GDD -1070 fs^2, merit -2.273, B = 9.00 rad
+pressure 1.96 bar, compressor GDD -1075 fs^2, merit -2.273, B = 9.00 rad
 ```
 
-The pressure stays on the constraint. The compressor moves by about 50 fs², from 3.614 to 3.609 GW of peak power, and the ratio rises from 0.626 to 0.630: the two goals nearly agree for this cell. A callback term needs
+The pressure stays on the constraint. The compressor moves by about 60 fs², from 3.614 to 3.606 GW of peak power, and the ratio rises from 0.625 to 0.630: the two goals nearly agree for this cell. A callback term needs
 Python (or C#, or the C API); a study file run from the command line uses `expr` terms instead ([Merit functions](../../reference/optimisation.md#merit-functions)).
 
 ## Your own solver instead of a built-in one
@@ -293,18 +293,20 @@ python compare.py    # optional: 15 to 30 minutes
 | method | evaluations | within 0.5 % | pressure (bar) | GDD (fs²) | peak (GW) | B (rad) | stop |
 |---|---|---|---|---|---|---|---|
 | pattern_search (yours) | 69 | 54 | 1.957 | -1023 | 3.611 | 8.98 | finished |
-| nelderMead | 300 | 62 | 1.962 | -1024 | 3.617 | 9.00 | maxEvaluations |
-| multistart | 314 | 98 | 1.960 | -1062 | 3.610 | 8.99 | maxEvaluations |
-| bayesian | 300 | 161 | 1.959 | -1020 | 3.613 | 8.98 | maxEvaluations |
-| lbfgsb | 303 | 294 | 1.955 | -1032 | 3.608 | 8.97 | maxEvaluations |
+| nelderMead | 300 | 62 | 1.962 | -1019 | 3.617 | 9.00 | maxEvaluations |
+| bayesian | 281 | 92 | 1.962 | -1021 | 3.617 | 9.00 | converged |
+| lbfgsb | 303 | 171 | 1.961 | -1022 | 3.616 | 9.00 | maxEvaluations |
+| cmaes | 301 | 225 | 1.954 | -1062 | 3.603 | 8.96 | converged |
 | de | 300 | 300 | 1.950 | -1077 | 3.596 | 8.95 | maxEvaluations |
 | EvolutionStrategy (yours) | 304 | - | 1.906 | -1109 | 3.541 | 8.74 | maxEvaluations |
-| cmaes | 302 | - | 1.880 | -1026 | 3.511 | 8.62 | maxEvaluations |
+| multistart | 320 | - | 1.752 | -1000 | 3.301 | 8.03 | maxEvaluations |
 
 * With two parameters and a smooth merit, the local solvers are enough. The global solvers (`cmaes`, `de`) spend their budget exploring; use them when a scan shows several maxima.
 * "maxEvaluations" does not mean a wrong answer: the constraint is handled by rounds of the solver on an augmented Lagrangian, which keep refining after the optimum is found. Read the value and the constraint.
-* Time goes by runs, not by solver. One point takes about 0.5 s on one thread (Apple M3). `nelderMead` and `bayesian` ask one point at a time; `cmaes`, `de`, `multistart` and the pattern search ask batches, which
-  `parallel` runs together and finish 300 evaluations two to four times sooner. Wall times on a busy machine vary by a factor of two, so the table counts runs.
+* It can mean one: `multistart` ends 9 % short here, well inside the constraint. With a constraint each round gets about a quarter of the remaining budget, which is too little for its eight local searches. With
+  `max_evaluations=1200` it reaches 3.616 GW. Give `multistart` several times the budget of a local solver.
+* Time goes by runs, not by solver. One point takes about 0.5 to 0.9 s on one thread (Apple M3). `nelderMead` and `bayesian` ask one point at a time; `cmaes` and `de` ask batches, which
+  `parallel` runs together and finish 300 evaluations about two and a half times sooner. Wall times on a busy machine vary by a factor of two, so the table counts runs.
 
 ## Explore in quick, confirm in full
 
