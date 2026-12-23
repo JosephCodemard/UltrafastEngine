@@ -22,6 +22,8 @@ namespace UltrafastEngine.Engine
     public sealed class StudyEvaluator
     {
         private readonly StudyContext _ctx;
+        /// <summary>The registry the caller gave (null: none); an open session is dropped with it.</summary>
+        internal ModelRegistry Registry { get; }
         private readonly StudyObjective _objective;
         private readonly object _lock = new object();
         private int _notes;
@@ -30,8 +32,16 @@ namespace UltrafastEngine.Engine
         {
             if (spec.Mode != "optimize") throw new JsonException("evaluate takes an optimize study (mode \"" + spec.Mode + "\")");
             if (spec.Parameters.Count == 0) throw new JsonException("evaluate needs at least one parameter");
+            Registry = registry;
             _ctx = new StudyContext(system, run, spec, registry);
             _objective = new StudyObjective(_ctx);
+        }
+
+        private static (double Lo, double Hi) Range(StudyParameter p)
+        {
+            if (p.Values != null && p.Values.Length > 0) return (p.Values.Min(), p.Values.Max());
+            double a = p.FromUnit(0), b = p.FromUnit(1);
+            return (Math.Min(a, b), Math.Max(a, b));
         }
 
         private void CheckPoint(double[] x)
@@ -40,7 +50,7 @@ namespace UltrafastEngine.Engine
             if (x.Length != ps.Count) throw new JsonException("evaluate: a point has " + x.Length + " values for " + ps.Count + " parameters");
             for (int k = 0; k < x.Length; k++)
             {
-                double a = ps[k].FromUnit(0), b = ps[k].FromUnit(1), lo = Math.Min(a, b), hi = Math.Max(a, b), slack = 1e-9 * (hi - lo);
+                var (lo, hi) = Range(ps[k]); double slack = 1e-9 * (hi - lo);
                 if (!(x[k] >= lo - slack && x[k] <= hi + slack))
                     throw new JsonException(string.Format(CultureInfo.InvariantCulture, "evaluate: {0} = {1:G9} lies outside its range {2:G9} ... {3:G9} (the grid is frozen for that range)", ps[k].Name, x[k], lo, hi));
             }
@@ -85,8 +95,8 @@ namespace UltrafastEngine.Engine
                 }
                 var ps = spec.Parameters;
                 return new JsonObject().Set("format", "ultrafast-evaluate-result").Set("parameters", JsonValue.FromArray(_ctx.Result.ParameterNames))
-                    .Set("x0", JsonValue.FromArray(_ctx.NominalValues)).Set("lower", JsonValue.FromArray(ps.Select(p => Math.Min(p.FromUnit(0), p.FromUnit(1))).ToArray()))
-                    .Set("upper", JsonValue.FromArray(ps.Select(p => Math.Max(p.FromUnit(0), p.FromUnit(1))).ToArray())).Set("terms", terms).Set("constraints", cons).Set("results", results);
+                    .Set("x0", JsonValue.FromArray(_ctx.NominalValues)).Set("lower", JsonValue.FromArray(ps.Select(p => Range(p).Lo).ToArray()))
+                    .Set("upper", JsonValue.FromArray(ps.Select(p => Range(p).Hi).ToArray())).Set("terms", terms).Set("constraints", cons).Set("results", results);
             }
         }
 

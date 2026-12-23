@@ -1,0 +1,14 @@
+{
+  "format": "ultrafast-study",
+  "system": "cell.ufs", "run": "run.json",
+  "mode": "optimize",
+  "parallel": 8,
+  "parameters": [
+    { "path": "system/materials/argon/gas/pressureBar", "min": 0.5, "max": 3.0, "nominal": 1.0 },
+    { "path": "element:compressor/gddS2", "min": -2000e-30, "max": 0.0, "nominal": -500e-30 }
+  ],
+  "merit": [ { "output": "pulse:end/peakPowerW", "goal": "max", "scale": 1e9 } ],
+  "constraints": [ { "output": "summary:totals/bIntegralRad", "max": 9.0 } ],
+  "outputs": ["pulse:end/fwhmS"],
+  "optimiser": { "method": "nelderMead", "maxEvaluations": 150 }
+}

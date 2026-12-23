@@ -1,10 +1,10 @@
 # Optimisation
 
-The engine has one optimiser library, used by optimize studies, by the fitting plugin's estimators and from C#. It holds seven solvers
+The engine has one optimiser library, used by `optimize` studies, by the fitting plugin's estimators and from C#. It holds seven solvers
 behind one ask / tell interface: the solver asks for a batch of points, the caller evaluates the whole batch (in parallel, as a device
 ensemble, through the caches) and tells the results back. This page says which solver to choose, what each costs, how constraints,
-determinism and checkpoints work, and how to call the library from C#. To optimise a simulated setup, write an optimize
-[study](studies.md#optimiser).
+determinism and checkpoints work, and how to call the library from C#. To optimise a simulated setup, write an `optimize`
+[study](studies.md#optimiser); [Optimising a setup](../guides/optimising-a-setup/README.md) is a worked example.
 
 ## Choosing a solver
 
@@ -16,7 +16,7 @@ determinism and checkpoints work, and how to call the library from C#. To optimi
 | `cmaes` | global, evolution strategy | several minima, noisy objectives, more than 15 parameters | one population (4 + 3 ln n) per generation, often thousands of runs |
 | `de` | global, differential evolution (jDE) | several minima, rugged objectives; handles constraints natively | one population (10 n, 20 to 200) per generation |
 | `multistart` | global, a local solver from several starts | listing the distinct minima, not only the best | the local solver's cost times `starts` |
-| `bayesian` | global, Gaussian-process surrogate | very expensive runs and a budget of a few dozen | one run per step plus the surrogate fit (grows as the cube of the points) |
+| `bayesian` | global, Gaussian-process surrogate | costly runs and a budget of a few dozen | one run per step plus the surrogate fit (grows as the cube of the points) |
 
 Every solver works on the box of the parameters. In a study the box is the parameter ranges scaled to [0, 1] (log and logit parameters on
 their scale), so the settings that are fractions (`sigma0`, `fdStep`) are fractions of each range.
@@ -63,7 +63,7 @@ there is none, the point of least violation, with a warning. In a study, list th
 
 ## Merit functions
 
-An optimize [study](studies.md#optimiser) minimises either one `objective` or a list `merit` of terms (not both). The merit is the sum
+An `optimize` [study](studies.md#optimiser) minimises either one `objective` or a list `merit` of terms (not both). The merit is the sum
 over the terms of
 
 | goal | contribution of a value y |
@@ -169,7 +169,7 @@ print(r.x, r.stop_reason, r.evaluations)
 
 | `method` | who drives | notes |
 |---|---|---|
-| a solver name (default `"nelderMead"`) | the engine | the same rows as an optimize study; `tolerance`, `stall` and `optimiser={...}` (the other keys of the [optimiser block](studies.md#optimiser)) apply |
+| a solver name (default `"nelderMead"`) | the engine | the same rows as an `optimize` study; `tolerance`, `stall` and `optimiser={...}` (the other keys of the [optimiser block](studies.md#optimiser)) apply |
 | a callable `minimize(f, x0, bounds)` | Python | `f(x)` takes one point (or a 2-D array of points, evaluated as one batch); the return value of `minimize` is not used |
 | an object with `ask()` and `tell(points, values)` (`ultrafast.optim.Optimiser`) | Python | optional `start(x0, bounds)`; an empty `ask()` or `done` ends the search |
 
@@ -182,7 +182,10 @@ engine's solvers: the same seed gives the same history; an external optimiser ha
 (`stop_reason` `"stopped"`). This differs from `Run.execute`, where returning `True` cancels.
 
 A `callback` of a merit term or constraint may be the Python function itself, or a name given in `functions={...}`;
-`uf.study(..., functions={...})` accepts the same.
+`uf.study(..., functions={...})` accepts the same. A callback must return a
+number. A checkpoint resumed by a study with callbacks warns, because an edited callback cannot be detected: delete
+the checkpoint file after changing one. Python user elements of the system are passed as `elements={name: f}` to
+`uf.optimize`, `uf.study` and `uf.estimate_memory`.
 
 ```python
 def width_fs(base, width):
@@ -201,7 +204,7 @@ both search the ranges scaled to [0, 1]. Neither is installed with UltrafastEngi
 ## Evaluate
 
 The `evaluate` command gives the merit at points the caller chooses, for an optimiser in another process or language. It takes the
-`system`, the `run`, a `study` object with the keys of an optimize study (without `optimiser`) and `points`, a list of points with one
+`system`, the `run`, a `study` object with the keys of an `optimize` study (without `optimiser`) and `points`, a list of points with one
 value per parameter in the parameter's own unit:
 
 ```jsonc
@@ -253,7 +256,7 @@ global minimum. Differential evolution converges slowly on the narrow Rosenbrock
 
 ## Speed
 
-An optimize study hands every batch of solver points to the study runner at once. The points of a batch run in parallel (`parallel`,
+An `optimize` study hands every batch of solver points to the study runner at once. The points of a batch run in parallel (`parallel`,
 capped by `compute.threads` and `compute.memoryLimitBytes`) or as one device ensemble with a GPU back-end, and every point goes through the
 study caches ([Parameter studies](studies.md#speed)):
 
@@ -378,7 +381,7 @@ retrieval keep their own Levenberg-Marquardt loops.
 
 * `OptimisationTests`: each solver on Rosenbrock (2-D, 10-D), Rastrigin 5-D, Himmelblau (multistart finds all four minima), a noisy
   sphere, Branin-Hoo, Rosen-Suzuki and the disc-constrained Rosenbrock against their published optima; the same history with 1 and 8
-  threads; checkpoint, kill and resume equal to an uninterrupted run; the optimize study with every solver against B = gamma P L, and its
+  threads; checkpoint, kill and resume equal to an uninterrupted run; the `optimize` study with every solver against B = gamma P L, and its
   checkpoint resume.
 * `OptimisationMeritTests`: a grating pair's separation that removes an input chirp agrees with Treacy's GDD to 0.1 %; an argon pressure
   for a target B-integral agrees with k0 n2 I0 L to 1e-3; weighted sums, constraints, expression equal to callback, `objective` equal to
@@ -390,7 +393,7 @@ retrieval keep their own Levenberg-Marquardt loops.
   cache runs no simulation and gives the same rows (`nelderMead`, `cmaes`, `lbfgsb`); with the variable on the last element every point
   starts there; `parallel` 1 and 4 give the same study for `cmaes`, `de`, `lbfgsb`, `multistart` and `bayesian`; a warm start from a `study.json` or a checkpoint
   starts at the earlier optimum.
-* `StudyOptimizePinTests`: the optimize study's default Nelder-Mead gives the rows and optimum it gave before the library existed, bit
+* `StudyOptimizePinTests`: the `optimize` study's default Nelder-Mead gives the rows and optimum it gave before the library existed, bit
   for bit.
 * `FittingEstimatorPinTests`: the fitting estimators give the results (values, cost histories, iterations, simulation counts) they gave
   before their solvers moved into the library, bit for bit.

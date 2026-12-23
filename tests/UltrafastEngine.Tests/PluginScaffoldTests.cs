@@ -164,13 +164,13 @@ namespace UltrafastEngine.Tests
         {
             var root = SchemaTests.RepoRoot();
             if (root == null) Assert.Skip("repository not found");
-            var guides = Path.Combine(root, "docs", "plugins", "guides");
+            var guides = new[] { Path.Combine(root, "docs", "guides"), Path.Combine(root, "docs", "plugins", "guides") };
             var tmp = TempFolder();
             try
             {
                 PluginScaffold.Create("my-attenuator", tmp);
                 int shown = 0;
-                foreach (var page in Directory.GetDirectories(guides).Select(d => Path.Combine(d, "README.md")).Where(File.Exists))
+                foreach (var page in guides.SelectMany(Directory.GetDirectories).Select(d => Path.Combine(d, "README.md")).Where(File.Exists))
                 {
                     // "<!-- file: x -->" (next to the page) or "<!-- scaffold: x -->" (written by "plugins new my-attenuator"), then a fence
                     var text = File.ReadAllText(page).Replace("\r\n", "\n");

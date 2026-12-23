@@ -207,7 +207,12 @@ namespace UltrafastEngine.Engine
                 throw new JsonException("merit: no model function named \"" + q.Callback + "\" is registered" +
                     (_registry.CallbackNames.Any() ? " (registered: " + string.Join(", ", _registry.CallbackNames) + ")" : " (none are)"));
             ModelFunctions.CheckFlags(q.Callback, flags, ModelCategory.Merit, "merit");
-            return (row, named) => ModelFunctions.Invoke(fn, flags, ModelCategory.Merit, OverrideMode.Replace, 1, null, null, Bind(row, named), q.Params, "", _registry.SignalValues).OutRe[0];
+            return (row, named) =>
+            {
+                double v = ModelFunctions.Invoke(fn, flags, ModelCategory.Merit, OverrideMode.Replace, 1, null, null, Bind(row, named), q.Params, "", _registry.SignalValues).OutRe[0];
+                if (ModelFunctions.IsNoValue(v)) throw new UserCallbackException("merit callback \"" + q.Callback + "\" returned no value: return a number (is a return statement missing?)");
+                return v;
+            };
         }
 
         /// <summary>The values of the terms and of the constrained quantities for one row of outputs.</summary>

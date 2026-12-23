@@ -104,6 +104,10 @@ namespace UltrafastEngine.Plugins
         /// declares its parameters for the schema, validation and reference docs.</summary>
         public void RegisterElement(string type, ElementCompiler compiler, Schema.ComponentSpec spec = null)
         {
+            if (PluginManager.ElementOwners.TryGetValue(type, out var owner) && !string.Equals(owner, Plugin.Id, StringComparison.OrdinalIgnoreCase))
+                PluginManager.ElementConflicts[type] = "element type \"" + type + "\" is registered by two plugins (" + owner + " and " + Plugin.Id + "); " + Plugin.Id
+                    + ", loaded last, is used. Remove one of the two or rename its element type.";
+            PluginManager.ElementOwners[type] = Plugin.Id;
             PluginManager.ElementCompilers[type] = compiler;
             if (spec != null) Schema.OptionRegistry.Add(spec.WithOrigin(Plugin.Id));
         }
@@ -187,6 +191,8 @@ namespace UltrafastEngine.Plugins
         private static readonly HashSet<string> _ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         internal static readonly Dictionary<string, ElementCompiler> ElementCompilers = new Dictionary<string, ElementCompiler>(StringComparer.OrdinalIgnoreCase);
+        internal static readonly Dictionary<string, string> ElementOwners = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        internal static readonly Dictionary<string, string> ElementConflicts = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         internal static readonly List<IInstrumentHook> InstrumentHooks = new List<IInstrumentHook>();
         internal static readonly List<IRunMode> RunModes = new List<IRunMode>();
         internal static readonly List<IResultExtension> ResultExtensions = new List<IResultExtension>();

@@ -55,7 +55,7 @@ UNIT_EXCEPTIONS = {
     "tolerance", "tol", "relTol", "absTol", "rtol", "atol", "threshold", "weight", "scale", "factor", "gain", "power", "polarization",
     "ellipticity", "azimuth", "wave", "size", "nx", "ny", "nt", "nz", "points", "gridPoints", "maxSteps", "nSteps", "numPoints", "bins",
     "pulses", "shots", "iterations", "maxIterations", "population", "generations", "topN", "top", "limit", "width", "height", "dpi",
-    "fps", "column", "row", "line", "level", "priority", "mode", "modeIndex", "harmonic", "charge", "rank", "dimension", "dim",
+    "fps", "column", "row", "line", "level", "maxEvaluations", "maxSeconds", "nominal", "priority", "mode", "modeIndex", "harmonic", "charge", "rank", "dimension", "dim",
     "levels", "parallel", "device", "threads", "regularization", "smoothness", "modes", "max", "min", "noiseFloor", "outputCoupler", "repeat", "repeats", "count1", "number", "num", "pass", "passes", "bounces", "nBounces", "nPasses", "rep",
 }
 

@@ -74,6 +74,7 @@ class ElementCtx(ctypes.Structure):
         ("ax_re", c_double_p), ("ax_im", c_double_p), ("ay_re", c_double_p), ("ay_im", c_double_p),
         ("arrival", ctypes.c_double),
         ("element_id", ctypes.c_char_p), ("params_json", ctypes.c_char_p),
+        ("is_probe", ctypes.c_int32),
     ]
 
 

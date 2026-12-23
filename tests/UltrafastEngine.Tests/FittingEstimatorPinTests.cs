@@ -7,6 +7,7 @@
 // form, an exponential-decay curve fit) and two real spectral-filter fits.
 //   FittingEstimatorPinTests   Pin_* tests; Fingerprint(EstimatorResult, evaluations) -> FNV-1a 64 hex string
 using System;
+using System.Runtime.InteropServices;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -77,8 +78,15 @@ namespace UltrafastEngine.Tests
             return (p, count);
         }
 
+        private static void SkipElsewhere()
+        {
+            if (!(RuntimeInformation.IsOSPlatform(OSPlatform.OSX) && RuntimeInformation.ProcessArchitecture == Architecture.Arm64))
+                Assert.Skip("the bit fingerprints were recorded on macOS arm64; other platforms round differently");
+        }
+
         private static void Pin(string label, string expected, FitProblem p, int[] count, IEstimator e, JsonObject o)
         {
+            SkipElsewhere();
             var r = e.Estimate(p, o);
             string fp = Fingerprint(r, count[0]);
             Console.WriteLine("PIN " + label + " " + fp + " " + Describe(r, count[0]));
@@ -159,6 +167,7 @@ namespace UltrafastEngine.Tests
         [Test(Category = "fitting", Reference = "real spectral-filter fits recorded before the solvers moved into the core", Tolerance = "bit for bit")]
         public void Pin_RealFits_LevenbergMarquardtAndCmaEs()
         {
+            SkipElsewhere();
             foreach (var (label, expected, fit) in new[]
             {
                 ("real lm", "e6bb3c2f6fb6ba74", O("estimator", "levenbergMarquardt")),

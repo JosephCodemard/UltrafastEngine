@@ -349,3 +349,43 @@ def test_population_history_callback_equals_the_expressions():
     plain = output_field(uf.run(system(0.0), spec()))
     assert np.max(np.abs(a1 - plain)) / np.max(np.abs(plain)) > 1e-3     # the population changes the field
     assert np.max(np.abs(a1 - a2)) / np.max(np.abs(a1)) < 1e-9
+
+
+def _user_system():
+    return b.system("u", [{"id": "u", "type": "user", "callback": "@half"}])
+
+
+def _half(ctx):
+    return ctx.ax * np.sqrt(0.5), ctx.ay
+
+
+def test_user_elements_reach_study_optimize_and_estimate_memory():
+    var = [{"path": "element:u/lengthM", "min": 0.0, "max": 0.001}]
+    r = uf.study(_user_system(), spec(), var, ["pulse:end/energyJ"], samples=2, sampling="random", elements={"half": _half})
+    assert r["rows"]
+    best = uf.optimize(_user_system(), spec(), var, "pulse:end/energyJ", max_evaluations=4, sensitivity=False, elements={"half": _half})
+    assert best.f > 0
+    assert uf.estimate_memory(_user_system(), spec(), elements={"half": _half})["totalBytes"] > 0
+
+
+def test_merit_callback_without_return_is_an_error():
+    var = [{"path": "element:u/lengthM", "min": 0.0, "max": 0.001}]
+
+    def merit(base, energy):
+        energy * 2.0
+
+    with pytest.raises(uf.UltrafastError, match="returned no value"):
+        uf.optimize(_user_system(), spec(), var, [{"callback": merit, "vars": {"energy": "pulse:end/energyJ"}}],
+                    max_evaluations=3, elements={"half": _half})
+
+
+def test_user_element_probe_call_is_flagged():
+    probes = []
+
+    def late(ctx):
+        probes.append(ctx.is_probe)
+        return ctx.ax * np.exp(1j * (ctx.omega - ctx.omega0) * 0.5e-12), ctx.ay
+
+    result = uf.run(_user_system(), spec(), elements={"half": late})
+    assert probes == [False, True]
+    assert "is_probe" in str(result.summary)

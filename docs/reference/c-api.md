@@ -69,7 +69,9 @@ The header names these types `uf_time_response_fn`, `uf_index_fn`, `uf_filter_fn
 `element_id`, and (at the end of the struct) `x`, `y` (m) and `spatial` (1 on spatial grids). Output arrays arrive zeroed.
 
 `uf_element_ctx` carries `n`, `omega` (absolute, ascending), `t`, `omega0`, `dt`, the writable spectra
-`ax_re`, `ax_im`, `ay_re`, `ay_im`, `arrival`, `element_id`, `params_json`.
+`ax_re`, `ax_im`, `ay_re`, `ay_im`, `arrival`, `element_id`, `params_json`, `is_probe`.
+
+`is_probe` is 1 in a second, diagnostic call of an element callback ([The second call of a user element](custom-limits.md#the-second-call-of-a-user-element)).
 
 ### Model functions
 
@@ -132,7 +134,7 @@ The phase-matching calculator is a plain function: `uf_crystal_phase_match(const
 (free the result with `uf_free`); request and result as in [Crystals](crystals.md#phase-matching-calculator). `uf_pulse_calc(request_json, &result_json)` is the same for the [pulse calculator](pulse-calculator.md) (`op`: `shapes`, `limit`, `analyze`, `measure`).
 
 `uf_run_command(uf_run* r, const char* request_json, char** result_json)` is `uf_command` (below) with the model functions
-registered on `r`: the `callback` terms of an optimize study and of [`evaluate`](optimisation.md#evaluate). The request names its own
+registered on `r`: the `callback` terms of an `optimize` study and of [`evaluate`](optimisation.md#evaluate). The request names its own
 system and run. A callback that returns non-zero ends the command with `UF_E_CALLBACK`.
 
 Studies, retrieval and the material library go through one JSON entry point,

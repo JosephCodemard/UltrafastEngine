@@ -137,15 +137,21 @@ class MemoryWarning(UserWarning):
     """A run, scan or fit is estimated to need more than 80 % of the free memory (docs/reference/memory.md)."""
 
 
-def estimate_memory(system: Any, run_spec: Any) -> dict:
+def estimate_memory(system: Any, run_spec: Any,
+                    elements: Optional[Mapping[str, Callable[..., Any]]] = None) -> dict:
     """Memory one run of ``system`` with ``run_spec`` is estimated to hold, without running it (docs/reference/memory.md).
 
     The engine compiles the run and counts what it keeps: the pulse after every element, the transverse profiles (``outputs.keepProfiles``),
     the solver's working arrays and the delayed-light tail. Returns ``{"totalBytes", "estimate": {"pulseBytes", "profileBytes",
     "workspaceBytes", "tailBytes", "instrumentBytes", ...}, "summary": str, "availableBytes" (-1: unknown), "limitBytes"
     (``compute.memoryLimitBytes``, 0: none), "exceedsLimit": bool, "warning": str (empty: none)}``. The figure is a planning estimate
-    (in the tests: between a tenth of and all of what a finished run retains); a scan or fit holds one such run per parallel worker."""
-    return command({"command": "memory", "system": _as_source(system), "run": _as_source(run_spec)})
+    (in the tests: between a tenth of and all of what a finished run retains); a scan or fit holds one such run per parallel worker.
+    ``elements``: {"name": f(ctx)} user elements of the system (as :meth:`Run.element`)."""
+    req = {"command": "memory", "system": _as_source(system), "run": _as_source(run_spec)}
+    if not elements:
+        return command(req)
+    with _command_run(req["system"], req["run"], {}, elements) as carrier:
+        return carrier._command(req)
 
 
 def _preflight(system: Any, run_spec: Any, memory: str, copies: int = 1) -> None:
@@ -176,6 +182,7 @@ def _preflight(system: Any, run_spec: Any, memory: str, copies: int = 1) -> None
 def study(system: Any, run_spec: Any, parameters: "Sequence[T.StudyParameter]" = (), outputs: Sequence[str] = (),
           mode: Literal["scan", "optimize", "sensitivity", "coherence"] = "scan",
           output: Optional[PathLike] = None, functions: Optional[Mapping[str, Callable[..., Any]]] = None,
+          elements: Optional[Mapping[str, Callable[..., Any]]] = None,
           **options: "Unpack[T.StudyOptions]") -> dict:
     """Parameter study (docs/reference/studies.md): ``mode`` "scan" (``sampling`` grid | random | lhs | sobol,
     ``samples``), "optimize" (``objective={"output": ..., "goal": "min" | "max" | "target", "target": ...}``) or
@@ -188,16 +195,17 @@ def study(system: Any, run_spec: Any, parameters: "Sequence[T.StudyParameter]" =
 
     ``functions``: {"name": f(base, **context)} model functions (as :meth:`Run.function`), for ``callback`` terms of ``merit`` and
     ``constraints`` and for "@name" models of the system or run; a term's ``callback`` may also be the function itself. An exception
-    raised by one ends the study and is raised here. To optimise from Python see :func:`ultrafast.optimize`."""
+    raised by one ends the study and is raised here. ``elements``: {"name": f(ctx)} user elements (as :meth:`Run.element`).
+    To optimise from Python see :func:`ultrafast.optimize`."""
     req: Dict[str, Any] = {"command": "study", "system": _as_source(system), "run": _as_source(run_spec),
                            "parameters": list(parameters), "outputs": list(outputs), "mode": mode}
     req.update(options)
     if output is not None:
         req["output"] = os.path.abspath(os.fspath(output))
     registered = _lift_callbacks(req, functions)
-    if not registered:
+    if not registered and not elements:
         return command(req)
-    with _command_run(req["system"], req["run"], registered) as carrier:
+    with _command_run(req["system"], req["run"], registered, elements) as carrier:
         return carrier._command(req)
 
 
@@ -224,11 +232,14 @@ def _lift_callbacks(keys: Dict[str, Any], functions: Optional[Mapping[str, Calla
     return registered
 
 
-def _command_run(system: Any, run_spec: Any, functions: Mapping[str, Callable[..., Any]]) -> "Run":
-    """A run whose only purpose is to carry model functions into a JSON command (``uf_run_command``)."""
+def _command_run(system: Any, run_spec: Any, functions: Mapping[str, Callable[..., Any]],
+                 elements: Optional[Mapping[str, Callable[..., Any]]] = None) -> "Run":
+    """A run whose only purpose is to carry model functions and user elements into a JSON command (``uf_run_command``)."""
     carrier = Run(System.load(system), run_spec)
     for name, fn in functions.items():
         carrier.function(name, fn)
+    for name, fn in (elements or {}).items():
+        carrier.element(name, fn)
     return carrier
 
 
@@ -465,9 +476,13 @@ class ElementContext:
     ``element_id``, ``params`` (dict from the element's "params"), and the main beam's spectrum ``ax`` / ``ay``
     (complex NumPy copies; sqrt(W) per bin). Return ``(ax, ay)`` (or just ``ax``) from the callback, or call
     ``set(ax, ay)``; returning None leaves the beam unchanged. ``time_x()`` gives the temporal envelope.
+
+    ``is_probe`` is True in the second, diagnostic call the engine makes when the callback changes the group delay (a grid eight
+    times finer about the spectral peak, to find a delay that wraps round the window). The result of the run does not use it,
+    so a callback that keeps state, counts calls or records data must leave it unchanged then.
     """
 
-    __slots__ = ("n", "omega", "t", "omega0", "dt", "arrival", "element_id", "params", "ax", "ay", "_c")
+    __slots__ = ("n", "omega", "t", "omega0", "dt", "arrival", "element_id", "params", "ax", "ay", "is_probe", "_c")
 
     def __init__(self, c: N.ElementCtx):
         n = c.n
@@ -477,6 +492,7 @@ class ElementContext:
         self.omega, self.t = arr(c.omega).copy(), arr(c.t).copy()
         self.omega0, self.dt, self.arrival = c.omega0, c.dt, c.arrival
         self.element_id = c.element_id.decode() if c.element_id else ""
+        self.is_probe = bool(c.is_probe)
         self.params = json.loads(c.params_json.decode()) if c.params_json else {}
         self.ax = arr(c.ax_re) + 1j * arr(c.ax_im)
         self.ay = arr(c.ay_re) + 1j * arr(c.ay_im)

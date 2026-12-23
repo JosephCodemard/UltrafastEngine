@@ -98,6 +98,7 @@ typedef struct uf_element_ctx {
     double        arrival;           /* lab arrival time of the frame at the element (s)          */
     const char*   element_id;
     const char*   params_json;       /* the element's "params" object as JSON ("{}" if none)       */
+    int32_t       is_probe;          /* 1 in the extra diagnostic call (finer grid, looks for a wrapped delay): keep no state from it */
 } uf_element_ctx;
 
 /* user element: transform the main beam's spectrum in place */

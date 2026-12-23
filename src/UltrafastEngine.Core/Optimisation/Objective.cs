@@ -69,6 +69,8 @@ namespace UltrafastEngine.Optimisation
         private readonly Func<double[], EvalResult> _f;
         public int Parallel { get; set; } = 1;
         public CancellationToken Cancel { get; set; }
+        /// <summary>True: an exception from the function reaches the caller instead of failing the point.</summary>
+        internal bool Propagate;
 
         public DelegateObjective(Func<double[], EvalResult> f, int parallel = 1) { _f = f ?? throw new ArgumentNullException(nameof(f)); Parallel = Math.Max(1, parallel); }
         public DelegateObjective(Func<double[], double> f, int parallel = 1) : this(x => new EvalResult(f(x)), parallel) { }
@@ -82,7 +84,7 @@ namespace UltrafastEngine.Optimisation
         private EvalResult Safe(double[] x)
         {
             try { return _f(x) ?? EvalResult.Failed("the objective returned no result"); }
-            catch (Exception ex) when (!(ex is OperationCanceledException)) { return EvalResult.Failed(ex.Message); }
+            catch (Exception ex) when (!(Propagate || ex is OperationCanceledException)) { return EvalResult.Failed(ex.Message); }
         }
     }
 

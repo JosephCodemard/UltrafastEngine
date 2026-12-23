@@ -70,7 +70,9 @@ namespace UltrafastEngine.Optimisation
                     return t;
                 }
                 var inner = _factory();
-                var lb = B.HasEvaluationLimit ? new Budget { MaxEvaluations = Math.Max(1, B.MaxEvaluations - Evaluations) } : Budget.Unlimited;
+                // share what is left over the rounds still expected (about four), so that the multipliers get updated
+                int left = B.HasEvaluationLimit ? Math.Max(1, B.MaxEvaluations - Evaluations) : 0;
+                var lb = B.HasEvaluationLimit ? new Budget { MaxEvaluations = _penalty ? left : Math.Min(left, Math.Max(2 * (P.N + 1), left / Math.Max(2, 4 - round))) } : Budget.Unlimited;
                 var ls = S.Clone(); ls.ConstraintMode = ConstraintMode.Auto;
                 inner.Start(P.With(x), ls, lb);
                 foreach (var b in Run(inner, Transform)) yield return b;

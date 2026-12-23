@@ -14,6 +14,7 @@ exclude_docs: |
   # generated run output (validation reports etc.), not pages
   examples/**/results*/
   plugins/guides/**/results-plugin/
+  guides/**/results-plugin/
 hooks:
   - build/mkdocs_hooks.py          # commit and build time in the footer
 theme:
@@ -33,6 +34,7 @@ nav:
       - Install and build: install.md
       - Getting started: getting-started.md
       - Concepts: concepts.md
+      - Optimising a setup: guides/optimising-a-setup/README.md
       - Capabilities and limits: capabilities.md
       - Roadmap: roadmap.md
   - Tutorials:

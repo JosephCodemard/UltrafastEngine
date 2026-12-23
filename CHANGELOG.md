@@ -2,6 +2,14 @@
 
 ## 1.0.0 (2026-12-04)
 
+**Fixes to optimisation, user elements and plugins**
+- Changed: a `user` element callback that changes the group delay is called a second time, on a finer grid, to warn about a delay that
+  wraps round the time window. `is_probe` (`IsProbe` in C#) is true in that call: a callback that keeps state must skip it.
+- Fixed: a checkpoint resumed by a study with callbacks now warns that edited callback code cannot be detected; a merit callback that returns no value is an error (it read as 0); `lbfgsb` no longer reports convergence when its finite-difference probes fail; the augmented Lagrangian shares the evaluation budget over its rounds; a callback's exception is no longer rewrapped by ensembles; `evaluate` takes the range of a `values` parameter from its smallest and largest value; checkpoint files are replaced in one step; `Studies.NelderMead` passes exceptions of the function on again; `Optimisers.Minimise(problem, null)` works with constraints; releasing a run drops its open `evaluate` sessions.
+- Added: `elements=` on `uf.study`, `uf.optimize` and `uf.estimate_memory` for Python user elements.
+- Added: a warning when a `user` element delays the pulse by more than half the time window (it then wraps; to check, the callback is called once more on a finer frequency grid when it changes the group delay), and when two plugins register one element type. No result changes.
+- Tests: `ReviewFixTests` (10 new), two more in `test_callbacks.py`; the bit-for-bit pins run on macOS arm64 only.
+
 **Writing your own elements and plugins**
 - Added: `ultrafast plugins new <name>` writes a C# plugin folder that builds, loads and checks itself; `PluginHarness` (load, run, unknown keys, energy balance) for plugin checks without a test framework.
 - Added: four guides ([Python user element](docs/plugins/guides/python-user-element/README.md), [material from a formula or table](docs/plugins/guides/model-from-data/README.md), [C# plugin element](docs/plugins/guides/csharp-element/README.md), [sharing a plugin](docs/plugins/guides/sharing/README.md)), run by `build/example_check.py`, and [What a custom element cannot do](docs/reference/custom-limits.md).
@@ -16,6 +24,7 @@
 - Changed: the fitting plugin's `levenbergMarquardt`, `cmaes` and `bayesian` estimators run the core solvers; their options and results are unchanged (bit for bit).
 - Fixed: the error for an unknown study mode now lists `coherence`.
 - Added: optimisation speed. A study point whose values are bit-identical to one already run is not run again (its outputs are reused; off with callbacks); `analysis.cache` reports points, simulated runs, repeated points, point-cache reads and the prefix-cache restart, and optimize studies report `analysis.batches`. `optimiser.warmStart` starts from an earlier `study.json` optimum or a checkpoint's best point; `ultrafast.optimize(..., x0=...)` does the same from Python. Benchmark script `python/tools/bench_optimise.py` and measured tables in [Optimisation](docs/reference/optimisation.md#speed) (Apple M3: prefix cache x3.5, a rerun with the point cache runs nothing, `parallel` 8 x3.2 for CMA-ES; Nelder-Mead and Bayesian optimisation ask one point at a time). No result changes.
+- Added: the guide [Optimising a setup](docs/guides/optimising-a-setup/README.md) (an argon multipass cell and compressor from the command line and Python, a Python merit term, your own solver, a measured solver comparison).
 - Tests: `OptimisationTests` (15 new), `FittingEstimatorPinTests` (5 new), `StudyOptimizePinTests` (1 new), `OptimisationMeritTests` (11 new), `OptimisationSpeedTests` (5 new), `test_optimise.py` (22 new).
 
 **Ghost overlap: shift and defocus together**

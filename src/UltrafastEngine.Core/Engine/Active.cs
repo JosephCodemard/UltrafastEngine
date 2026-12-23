@@ -100,6 +100,10 @@ namespace UltrafastEngine.Engine
         public double ArrivalS { get; set; }
         public string ElementId { get; set; }
         public string ParamsJson { get; set; }
+        /// <summary>True in the second, diagnostic call the engine makes when the callback changes the group delay: the grid is eight times
+        /// finer about the spectral peak (the time window eight times longer) and the returned field is only used to look for a wrapped
+        /// delay. A callback that keeps state, counts calls or records data must leave it unchanged when this is true.</summary>
+        public bool IsProbe { get; set; }
         public int N => Omega?.Length ?? 0;
     }
 
@@ -130,7 +134,67 @@ namespace UltrafastEngine.Engine
             if (ax.Concat(ay).Any(z => double.IsNaN(z.Real) || double.IsNaN(z.Imaginary)))
                 throw new InvalidOperationException("user element '" + ctx.Element.Id + "' returned NaN values");
             ctx.Energy("user", e0 - q.TotalEnergyJ());
+            CheckDelay(ctx, p, c, ax, ay);
             return q;
+        }
+
+        /// <summary>A delay outside the time window wraps, and on the run's own frequency samples it cannot be told from a shorter one.
+        /// When the callback changes the group delay, it is called once more on a grid eight times finer about the spectral peak (window
+        /// eight times longer); a delay beyond half the run's window is reported. The result of the run is not changed.</summary>
+        private void CheckDelay(ActiveContext ctx, PulseField p, UserElementContext first, Complex[] ax, Complex[] ay)
+        {
+            int n = p.Grid.N;
+            if (ctx.Record == null || n < 16) return;
+            double dt = p.Grid.DTime, window = n * dt, dw = 2 * Math.PI / window;
+            double Power(Complex[] a) => a.Sum(z => z.Real * z.Real + z.Imaginary * z.Imaginary);
+            bool useY = Power(p.Ay) > Power(p.Ax);
+            var input = useY ? p.Ay : p.Ax;
+            // group delay of the transfer function H = out / in: A(t) = sum A(W) exp(-i W t), so a delay tau is exp(+i W tau)
+            double Delay(Complex[] a, Complex[] o, double step)
+            {
+                Complex sum = Complex.Zero; Complex last = Complex.Zero;
+                for (int i = 0; i < a.Length; i++)
+                {
+                    var h = o[i] * Complex.Conjugate(a[i]);
+                    sum += h * Complex.Conjugate(last); last = h;
+                }
+                return sum.Magnitude > 0 ? sum.Phase / step : 0;
+            }
+            if (Math.Abs(Delay(input, useY ? ay : ax, dw)) <= 2 * dt) return;
+
+            int peak = 0;
+            for (int i = 1; i < n; i++) if (input[i].Magnitude > input[peak].Magnitude) peak = i;
+            var w = p.Grid.OmegaAbsolute;
+            var fine = new double[n]; var re = new[] { new double[n], new double[n] }; var im = new[] { new double[n], new double[n] };
+            for (int i = 0; i < n; i++)
+            {
+                double at = Math.Max(0, Math.Min(n - 1, peak + (i - n / 2) / 8.0));
+                int k = Math.Min(n - 2, (int)Math.Floor(at)); double u = at - k;
+                fine[i] = w[peak] + (i - n / 2) * dw / 8;
+                var x = p.Ax[k] * (1 - u) + p.Ax[k + 1] * u; var y = p.Ay[k] * (1 - u) + p.Ay[k + 1] * u;
+                re[0][i] = x.Real; im[0][i] = x.Imaginary; re[1][i] = y.Real; im[1][i] = y.Imaginary;
+            }
+            var probe = new UserElementContext
+            {
+                Omega = fine, T = p.Grid.Time.Select(t => 8 * t).ToArray(), Omega0 = first.Omega0, DtS = 8 * dt,
+                AxRe = (double[])re[0].Clone(), AxIm = (double[])im[0].Clone(), AyRe = (double[])re[1].Clone(), AyIm = (double[])im[1].Clone(),
+                ArrivalS = first.ArrivalS, ElementId = first.ElementId, ParamsJson = first.ParamsJson, IsProbe = true
+            };
+            _cb(probe);
+            string called = "the user callback @" + _name + " changes the group delay, so it was called a second time on a finer frequency grid to look for a delay that wraps round the time window (ctx.IsProbe / ctx.is_probe is true in that call); the result is not changed";
+            if (!ctx.Record.Notes.Contains(called)) ctx.Record.Notes.Add(called);
+            int c = useY ? 1 : 0;
+            var before = new Complex[n]; var after = new Complex[n];
+            for (int i = 0; i < n; i++)
+            {
+                before[i] = new Complex(re[c][i], im[c][i]);
+                after[i] = useY ? new Complex(probe.AyRe[i], probe.AyIm[i]) : new Complex(probe.AxRe[i], probe.AxIm[i]);
+            }
+            double tau = Delay(before, after, dw / 8);
+            if (!(Math.Abs(tau) > window / 2)) return;
+            string msg = string.Format(CultureInfo.InvariantCulture, "the user callback @{0} delays the pulse by about {1:G3} ps, more than half the {2:G3} ps time window, so it has wrapped round to the wrong time; set grid.windowS to at least {3:G3} (seconds)",
+                _name, tau * 1e12, window * 1e12, 2.5 * Math.Abs(tau));
+            if (!ctx.Record.TermWarnings.Contains(msg)) { ctx.Record.TermWarnings.Add(msg); ctx.Record.Notes.Add(msg); }
         }
     }
 

@@ -28,7 +28,7 @@ namespace UltrafastEngine
                 case "study": return Study(request, baseDirectory, registry);
                 case "evaluate": return Evaluate(request, baseDirectory, registry);
                 case "retrieve": return Retrieve(request, baseDirectory);
-                case "memory": return Memory(request, baseDirectory);
+                case "memory": return Memory(request, baseDirectory, registry);
                 case "cellmode": return Lasers.CellModeSolver.Solve(request);
                 case "materials.list": return MaterialsList();
                 case "materials.show": return MaterialsShow(request.GetRequiredString("name", "materials.show"), baseDirectory);
@@ -112,7 +112,7 @@ namespace UltrafastEngine
         /// {"estimate": {totalBytes, pulseBytes, profileBytes, workspaceBytes, tailBytes, ...}, "summary": "...", "availableBytes",
         /// "limitBytes", "exceedsLimit", "warning"}. The run is compiled (not executed); compute.memoryLimitBytes is reported, not enforced.
         /// </summary>
-        public static JsonObject Memory(JsonObject r, string baseDirectory)
+        public static JsonObject Memory(JsonObject r, string baseDirectory, ModelRegistry registry = null)
         {
             var sv = r["system"] ?? throw new JsonException("memory: \"system\" (file or object) is required");
             var rv = r["run"] ?? throw new JsonException("memory: \"run\" (file or object) is required");
@@ -122,7 +122,7 @@ namespace UltrafastEngine
             else run = RunSpec.FromJson(rv.AsObject(), baseDirectory);
             long limit = run.MemoryLimitBytes;
             run.MemoryLimitBytes = 0;   // report, do not refuse
-            var cr = Compiler.Compile(sys, run);
+            var cr = Compiler.Compile(sys, run, registry);
             var m = cr.Memory;
             string msg = m.Check(limit, out bool isError);
             return new JsonObject().Set("estimate", m.ToJson()).Set("summary", m.Summary()).Set("totalBytes", (double)m.TotalBytes)
@@ -205,13 +205,24 @@ namespace UltrafastEngine
         {
             if (registry == null || !registry.TryGetFunction(name, out var fn, out var flags))
                 throw new JsonException("progressCallback: no model function named \"" + name + "\" is registered");
-            return (n, f, x) => ModelFunctions.Invoke(fn, flags, ModelCategory.Merit, OverrideMode.Replace, 1, null, null,
-                new Dictionary<string, double[]> { ["evaluations"] = new double[] { n }, ["f"] = new[] { f }, ["x"] = x }, null, "", registry.SignalValues).OutRe[0] != 0;
+            return (n, f, x) =>
+            {
+                double v = ModelFunctions.Invoke(fn, flags, ModelCategory.Merit, OverrideMode.Replace, 1, null, null,
+                    new Dictionary<string, double[]> { ["evaluations"] = new double[] { n }, ["f"] = new[] { f }, ["x"] = x }, null, "", registry.SignalValues).OutRe[0];
+                return v != 0 && !ModelFunctions.IsNoValue(v);   // no value stops, as 0 does
+            };
         }
 
         // ------------------------------------------------------------------------------------------ evaluate
 
         private static readonly ConcurrentDictionary<string, StudyEvaluator> Sessions = new ConcurrentDictionary<string, StudyEvaluator>();
+
+        /// <summary>Drop the evaluate sessions opened with <paramref name="registry"/> (the C API calls this when a run is released, so that
+        /// no session keeps callbacks of a released run).</summary>
+        public static void DropSessions(ModelRegistry registry)
+        {
+            foreach (var kv in Sessions) if (registry != null && ReferenceEquals(kv.Value.Registry, registry)) Sessions.TryRemove(kv.Key, out _);
+        }
 
         /// <summary>{"command": "evaluate", "system", "run", "study": {the keys of an optimize study}, "points": [[v1, ...], ...]}: the merit,
         /// the constraints and the outputs at the given points (parameter values in their own units), for an optimiser outside the engine

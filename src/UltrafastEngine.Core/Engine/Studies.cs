@@ -724,7 +724,7 @@ namespace UltrafastEngine.Engine
         public static (double[] Best, double Value, int Evaluations) NelderMead(Func<double[], double> f, double[] x0, int maxEval, double tol)
         {
             int n = x0.Length;
-            var prob = new Optimisation.Problem { N = n, Lower = new double[n], Upper = Enumerable.Repeat(1.0, n).ToArray(), X0 = (double[])x0.Clone(), Objective = new Optimisation.DelegateObjective(f) };
+            var prob = new Optimisation.Problem { N = n, Lower = new double[n], Upper = Enumerable.Repeat(1.0, n).ToArray(), X0 = (double[])x0.Clone(), Objective = new Optimisation.DelegateObjective(f) { Propagate = true } };
             var r = Optimisation.Optimisers.Minimise(prob, new Optimisation.NelderMeadOptimiser(), new Optimisation.OptimiserSettings { Tolerance = tol }, new Optimisation.Budget { MaxEvaluations = maxEval });
             return (r.X, r.F, r.Evaluations);
         }

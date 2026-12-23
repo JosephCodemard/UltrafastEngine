@@ -6,7 +6,7 @@
     python3 build/example_check.py --against HEAD~1      # also run the engine of a git ref and diff every number of every summary.json
     python3 build/example_check.py --against path/to/ultrafast.dll --report report.json
 
-For every docs/examples/<Group>/<name>/README.md, docs/tutorials/NN-*.md and docs/plugins/guides/<name>/README.md:
+For every docs/examples/<Group>/<name>/README.md, docs/tutorials/NN-*.md, docs/guides/<name>/README.md and docs/plugins/guides/<name>/README.md:
 
 1. **Commands.** Every line of the README's ```bash blocks is run as written, in the example's folder (or at the repository root
    when the line names a path under docs/examples/ or python/), with ULTRAFAST_STRICT_OPTIONS=1. ``ultrafast`` is the CLI built in
@@ -313,12 +313,12 @@ def main():
             continue
         m = re.search(r"Files: `docs/examples/([\w.-]+/[\w.-]+)/", open(os.path.join(tut, f), encoding="utf-8").read())
         pages.append(("tutorials/" + f[:-3], os.path.join(EXAMPLES, m.group(1)) if m else os.path.join(tut, "files"), os.path.join(tut, f)))
-    # the plugin guides (selector "guides" or a folder name); their output goes to results-plugin/ next to the page
-    guides = os.path.join(ROOT, "docs", "plugins", "guides")
-    for n in sorted(os.listdir(guides)):
-        d = os.path.join(guides, n)
-        if os.path.isfile(os.path.join(d, "README.md")):
-            pages.append(("guides/" + n, d, os.path.join(d, "README.md")))
+    # the guides and plugin guides (selector "guides" or a folder name); their output goes to results-plugin/ next to the page
+    for guides in (os.path.join(ROOT, "docs", "guides"), os.path.join(ROOT, "docs", "plugins", "guides")):
+        for n in sorted(os.listdir(guides)):
+            d = os.path.join(guides, n)
+            if os.path.isfile(os.path.join(d, "README.md")):
+                pages.append(("guides/" + n, d, os.path.join(d, "README.md")))
     if args.only:
         # a selector is a group ("Nonlinear"), a name ("shg-lbo"), "Group/name", a tutorial, or an old number ("08", "26")
         old_numbers = old_number_table()

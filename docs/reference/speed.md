@@ -157,7 +157,7 @@ reports the speed-up; it times only devices that pass the self-test (on a Mac: n
 Parameter studies freeze the grid, cache the unchanged prefix of the system, skip instruments no output reads and run
 points in parallel batches ([Parameter studies](studies.md)). With a GPU back-end the points of a batch run as one device
 ensemble ([below](#device-ensembles-for-studies)); `"parallel"` then only matters for elements that cannot join it.
-Optimize studies hand each batch of solver points to the same runner; what that gains per solver, the prefix and point caches and
+Studies in `optimize` mode hand each batch of solver points to the same runner; what that gains per solver, the prefix and point caches and
 the repeated-point reuse are measured in [Optimisation](optimisation.md#speed).
 Fits batch the same way: the conditions of one evaluation and the points of a Jacobian or population share device launches (`fit.batch`), and a content-keyed cache answers repeated evaluations (`fit.warmStart`); see [Faster fits](../plugins/fitting.md#faster-fits-batching-and-the-warm-start-cache).
 

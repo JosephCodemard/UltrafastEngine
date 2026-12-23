@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1755 tests** in 195 classes. **1404** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **46** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1764 tests** in 196 classes. **1405** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **46** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -169,6 +169,7 @@ Every C# test of the engine: **1755 tests** in 195 classes. **1404** of them che
 | [Instrument axes, resolution and measured-data resolution](#resolutiontests) | `ResolutionTests` | 7 | 1 |
 | [Resource limits (threads, memory, GPU caps)](#resourcelimittests) | `ResourceLimitTests` | 7 | 7 |
 | [Pulse retrieval (FROG, d-scan)](#retrievaltests) | `RetrievalTests` | 3 | 3 |
+| [Studies and optimisation: review regressions](#reviewfixtests) | `ReviewFixTests` | 9 | 1 |
 | [Regressions from the review: M^2, second moments, packets at ports, steady-state loops](#reviewregressiontests) | `ReviewRegressionTests` | 8 | 8 |
 | [Identical elements (sameAs) with transverse models](#sameastests) | `SameAsTests` | 1 | 1 |
 | [Schemas, validation and migrations](#schematests) | `SchemaTests` | 10 | 1 |
@@ -2809,6 +2810,22 @@ Pulse retrieval (FROG, d-scan).
 | `DScan_RecoversPhaseAndFeedsARun` | known spectral phase | 5 %, 6 % |
 | `Frog_PcgpaAndEpieRecoverAChirpedPulse` | known chirped pulse | 3 %, 5 % |
 | `Frog_Pcgpa_OnASimulatedTraceOffItsCentroid_ConvergesBelowTheTolerance` | a simulated SHG-FROG trace is exactly the trace of the simulated pulse: PCGPA reaches the error floor of rounding | FROG error 1e-7; FWHM 3 % |
+
+## ReviewFixTests
+
+Studies and optimisation: review regressions.
+
+| test | reference | tolerance |
+|---|---|---|
+| `CallbackException_SurvivesEnsembles_AndNelderMeadPropagates` | -- | -- |
+| `Checkpoint_ResumedWithACallback_Warns` | -- | -- |
+| `Constraints_ShareTheBudget_AndTheDefaultMethodIsAccepted` | -- | -- |
+| `Evaluate_RangeOfUnorderedValues_AndSessionsDropWithTheirRegistry` | -- | -- |
+| `Lbfgsb_FailedProbes_DoNotReportConvergence` | -- | -- |
+| `MeritCallbackWithoutAValue_IsAnError` | -- | -- |
+| `TwoPlugins_OneElementType_Warns` | -- | -- |
+| `UserElementDelay_OutsideTheWindow_Warns` | a delay tau is the spectral phase (omega - omega0) tau; beyond half the window it wraps | -- |
+| `UserElementDelay_ProbeCall_IsFlaggedAndNoted` | -- | -- |
 
 ## ReviewRegressionTests
 

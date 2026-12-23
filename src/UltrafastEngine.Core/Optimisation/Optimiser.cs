@@ -339,7 +339,7 @@ namespace UltrafastEngine.Optimisation
                 if (!native)
                 {
                     if (settings.ConstraintMode == ConstraintMode.FeasibilityFirst) throw new ArgumentException("constraint mode feasibilityFirst needs the de solver (" + opt.Name + " does not support it); use augmentedLagrangian or penalty");
-                    string m = method;
+                    string m = method ?? "nelderMead";
                     opt = new ConstrainedOptimiser(() => Create(m), settings.ConstraintMode == ConstraintMode.Penalty);
                 }
             }
@@ -448,8 +448,8 @@ namespace UltrafastEngine.Optimisation
             if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
             string tmp = path + "." + Guid.NewGuid().ToString("N").Substring(0, 8) + ".tmp";
             File.WriteAllText(tmp, text);
-            if (File.Exists(path)) File.Delete(path);
-            File.Move(tmp, path);
+            if (File.Exists(path)) File.Replace(tmp, path, null);   // one step: the old file stays until the new one is in place
+            else File.Move(tmp, path);
         }
 
         /// <summary>A saved optimiser state (checkpoint file), or null when the file does not exist.</summary>

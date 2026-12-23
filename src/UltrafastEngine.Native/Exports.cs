@@ -42,6 +42,7 @@ namespace UltrafastEngine.Native
         public double* AxRe, AxIm, AyRe, AyIm;
         public double Arrival;
         public byte* ElementId, ParamsJson;
+        public int IsProbe;
     }
 
     /// <summary>Layout-compatible with uf_model_ctx in include/ultrafast.h (fields are only ever appended).</summary>
@@ -183,7 +184,13 @@ namespace UltrafastEngine.Native
         public static void Free(IntPtr p) { if (p != IntPtr.Zero) Marshal.FreeCoTaskMem(p); }
 
         [UnmanagedCallersOnly(EntryPoint = "uf_release", CallConvs = new[] { typeof(CallConvCdecl) })]
-        public static void Release(IntPtr h) { if (h != IntPtr.Zero) GCHandle.FromIntPtr(h).Free(); }
+        public static void Release(IntPtr h)
+        {
+            if (h == IntPtr.Zero) return;
+            var g = GCHandle.FromIntPtr(h);
+            if (g.Target is NativeRun r) UltrafastEngine.Commands.DropSessions(r.Registry);
+            g.Free();
+        }
 
         [UnmanagedCallersOnly(EntryPoint = "uf_capabilities", CallConvs = new[] { typeof(CallConvCdecl) })]
         public static int Capabilities(byte** json)
@@ -585,7 +592,7 @@ namespace UltrafastEngine.Native
                     fixed (double* w = ctx.Omega, t = ctx.T, xr = ctx.AxRe, xi = ctx.AxIm, yr = ctx.AyRe, yi = ctx.AyIm)
                     fixed (byte* pid = id, ppj = pj)
                     {
-                        var c = new UfElementCtx { N = ctx.N, Omega = w, T = t, Omega0 = ctx.Omega0, Dt = ctx.DtS, AxRe = xr, AxIm = xi, AyRe = yr, AyIm = yi, Arrival = ctx.ArrivalS, ElementId = pid, ParamsJson = ppj };
+                        var c = new UfElementCtx { N = ctx.N, Omega = w, T = t, Omega0 = ctx.Omega0, Dt = ctx.DtS, AxRe = xr, AxIm = xi, AyRe = yr, AyIm = yi, Arrival = ctx.ArrivalS, ElementId = pid, ParamsJson = ppj, IsProbe = ctx.IsProbe ? 1 : 0 };
                         Check(f(user, &c), n);
                     }
                 }));

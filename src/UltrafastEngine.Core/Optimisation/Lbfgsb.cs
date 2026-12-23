@@ -55,6 +55,7 @@ namespace UltrafastEngine.Optimisation
                 }
                 return pts;
             }
+            bool lost = false;   // a gradient component with no finite probe pair
             double[] Gradient(double f0)
             {
                 var g = new double[n];
@@ -62,10 +63,16 @@ namespace UltrafastEngine.Optimisation
                 {
                     double f1 = Results[2 * i].Value, f2 = Results[2 * i + 1].Value;
                     g[i] = kinds[i] == 0 ? (f1 - f2) / (2 * h[i]) : kinds[i] == 1 ? (-3 * f0 + 4 * f1 - f2) / (2 * h[i]) : (3 * f0 - 4 * f1 + f2) / (2 * h[i]);
+                    if (Finite(f1) && Finite(f2)) continue;
+                    // one probe failed: the one-sided difference of the other
+                    if (Finite(f1)) g[i] = (kinds[i] == 2 ? f0 - f1 : f1 - f0) / h[i];
+                    else if (Finite(f2) && kinds[i] == 0) g[i] = (f0 - f2) / h[i];
+                    else { g[i] = 0; lost = true; }
                 }
                 return g;
             }
 
+            bool Finite(double v) => !double.IsNaN(v) && !double.IsInfinity(v);
             var z0 = Proj(Enumerable.Range(0, n).Select(i => P.X0[i] / w[i]).ToArray());
             var zc = z0;
             yield return One(X(zc));
@@ -90,6 +97,11 @@ namespace UltrafastEngine.Optimisation
                     bool atLo = zc[i] <= lz[i] + eps && g[i] > 0, atHi = zc[i] >= uz[i] - eps && g[i] < 0;
                     free[i] = !(atLo || atHi);
                     if (free[i]) pg = Math.Max(pg, Math.Abs(g[i]));
+                }
+                if (lost)
+                {
+                    Report.Warnings.Add("L-BFGS-B: the finite-difference probes of a variable failed, so there is no gradient; check the points next to the reported one");
+                    Report.StopReason = StopReasons.NoProgress; break;
                 }
                 if (double.IsNaN(pg0)) pg0 = pg;
                 if (pg <= 1e-9 * pg0 || pg == 0) { Report.Converged = true; Report.Notes.Add("L-BFGS-B: the projected gradient fell below 1e-9 of its first value"); break; }

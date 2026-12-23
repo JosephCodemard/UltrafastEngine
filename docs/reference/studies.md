@@ -90,7 +90,7 @@ An unknown `mode` is an error: `study mode must be scan, optimize, sensitivity o
 
 ### Optimiser
 
-The `optimiser` block of an optimize study chooses the solver and its budget. Every key is optional; without the block the study runs
+The `optimiser` block of an `optimize` study chooses the solver and its budget. Every key is optional; without the block the study runs
 Nelder-Mead with the objective's `maxEvaluations` and `tolerance`, exactly as before. The solvers, what they cost and when to use each
 are in [Optimisation](optimisation.md).
 

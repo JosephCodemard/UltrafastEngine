@@ -48,6 +48,9 @@ A complete example with a programmable pulse shaper is [`GettingStarted/user-ele
 Callbacks for a time response go through `uf.run(..., callbacks={name: fn})`. Those for a refractive index, filter or beam need the `Run` object: `run = uf.Run(system, spec)`, then
 `run.index("flat", lambda omega: np.full_like(omega, 1.5))`, then `run.execute()`, and the system refers to the index as `"@flat"` (for example `b.override("material:FusedSilica", "index", model="@flat")`) ([Python](python.md)).
 
+If your callback changes the group delay, the engine calls it **a second time** with `ctx.is_probe` True (C#: `ctx.IsProbe`).
+A callback that counts calls, keeps state or records data must skip that call ([details](custom-limits.md#the-second-call-of-a-user-element)).
+
 Limits: the callback runs on the CPU, also when a GPU back-end is selected, and it only sees the main beam. The engine does not know the element's physics, so it cannot
 report its group delay or loss budget as it does for built-in elements: reported dispersion is what you compute yourself.
 

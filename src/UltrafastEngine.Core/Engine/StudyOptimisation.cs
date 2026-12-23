@@ -131,7 +131,15 @@ namespace UltrafastEngine.Engine
                 catch (Exception ex) when (ex is IOException || ex is JsonException) { res.Notes.Add("optimiser checkpoint " + os.Checkpoint + " could not be read (" + ex.Message + "): starting afresh"); }
                 if (saved != null)
                 {
-                    if (saved.GetString("key", null) == options.Key) options.Resume = saved;
+                    if (saved.GetString("key", null) == options.Key)
+                    {
+                        options.Resume = saved;
+                        // the key holds a callback's name only: its code cannot be compared ("_uf_" names are the engine's own)
+                        var cbs = spec.Merit.Select(t => t.Callback).Concat(spec.Constraints.Select(c => c.Callback)).Concat(ctx.Registry.CallbackNames)
+                            .Where(n => n != null && !n.StartsWith("_uf_", StringComparison.Ordinal)).Distinct().ToList();
+                        if (cbs.Count > 0) res.Notes.Add("optimiser warning: checkpoint " + os.Checkpoint + " is resumed with callbacks (" + string.Join(", ", cbs)
+                            + "); the engine cannot tell whether their code changed, so saved values are replayed. If a callback was edited, delete the checkpoint file and run again.");
+                    }
                     else res.Notes.Add("optimiser checkpoint " + os.Checkpoint + " belongs to another study (inputs or settings changed): starting afresh and overwriting it");
                 }
                 options.OnBatch = (pts, r, replayed) =>

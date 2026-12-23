@@ -1276,7 +1276,11 @@ namespace UltrafastEngine.Engine
                     Lasers.ResonatorCompiler.Compile(Services(c), e, ce);
                     break;
                 default:
-                    if (Plugins.PluginManager.TryGetElementCompiler(e.Type, out var pc)) { pc(Services(c), e, ce); break; }
+                    if (Plugins.PluginManager.TryGetElementCompiler(e.Type, out var pc))
+                    {
+                        if (Plugins.PluginManager.ElementConflicts.TryGetValue(e.Type, out var clash) && !c.Out.Warnings.Contains(clash)) c.Out.Warnings.Add(clash);
+                        pc(Services(c), e, ce); break;
+                    }
                     if (string.Equals(e.Type, "transform", StringComparison.OrdinalIgnoreCase))
                         throw new JsonException("element '" + e.Id + "' is a \"transform\", which needs the fitting plugin; " + Plugins.PluginManager.MissingPluginHint("fitting") + ".");
                     throw new JsonException(UnknownElementMessage(e.Type, e.Id));

@@ -91,7 +91,7 @@ namespace UltrafastEngine.Numerics
             }
             foreach (var t in ts) t.Start();
             foreach (var t in ts) t.Join();
-            if (first != null) throw first is OperationCanceledException ? first : new InvalidOperationException(first.Message, first);
+            if (first != null) throw first is OperationCanceledException || first is Models.UserCallbackException ? first : new InvalidOperationException(first.Message, first);
             return gate;
         }
 

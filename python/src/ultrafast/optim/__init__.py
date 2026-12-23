@@ -131,12 +131,13 @@ class _Study:
     """The study keys of one optimisation and the carrier of its Python functions."""
 
     def __init__(self, system: Any, run_spec: Any, keys: Dict[str, Any], fidelity: Optional[str],
-                 functions: Dict[str, Callable[..., Any]]):
+                 functions: Dict[str, Callable[..., Any]], elements: Optional[Mapping[str, Callable[..., Any]]] = None):
         self.head: Dict[str, Any] = {"system": _core._as_source(system), "run": _core._as_source(run_spec)}
         if fidelity is not None:
             self.head["fidelity"] = fidelity
         self.keys = keys
-        self.carrier = _core._command_run(self.head["system"], self.head["run"], functions) if functions else None
+        self.carrier = (_core._command_run(self.head["system"], self.head["run"], functions, elements)
+                        if functions or elements else None)
 
     def command(self, request: Mapping[str, Any]) -> dict:
         return self.carrier._command(request) if self.carrier is not None else _core.command(request)
@@ -301,6 +302,7 @@ def optimize(system: Any, run: Any, variables: "Sequence[T.StudyParameter]",
              optimiser: "Optional[T.StudyOptimiser]" = None, outputs: Sequence[str] = (),
              functions: Optional[Mapping[str, Callable[..., Any]]] = None,
              progress: Optional[Callable[[Progress], Optional[bool]]] = None,
+             elements: Optional[Mapping[str, Callable[..., Any]]] = None,
              sensitivity: bool = True, sensitivity_step: float = 1e-3,
              **options: "Unpack[T.StudyOptions]") -> OptimiseResult:
     """Find the parameter values that minimise a merit function (docs/reference/optimisation.md#from-python).
@@ -308,7 +310,7 @@ def optimize(system: Any, run: Any, variables: "Sequence[T.StudyParameter]",
     ``variables``: :func:`ultrafast.build.variable` entries (the start is each one's ``nominal``). ``merit``: an output name (minimised),
     a :func:`ultrafast.build.merit_term` or a list of them, or a function f(base, **context); ``constraints``:
     :func:`ultrafast.build.constraint` entries. A term's ``callback`` may be a Python function or a name in ``functions``; an exception it
-    raises ends the optimisation and is raised here.
+    raises ends the optimisation and is raised here. ``elements``: {"name": f(ctx)} user elements (as ``Run.element``).
 
     ``method``: the name of an engine solver; a callable ``minimize(f, x0, bounds)``; or an :class:`Optimiser` (``ask`` / ``tell``).
     ``max_evaluations`` and ``max_seconds`` bound every method (the last batch or iteration finishes). ``tolerance``, ``stall`` and
@@ -352,7 +354,7 @@ def optimize(system: Any, run: Any, variables: "Sequence[T.StudyParameter]",
             return 1.0 if _continue(progress, Progress(int(evaluations[0]), float(f[0]), dict(zip(names, map(float, x))))) else 0.0
 
         registered["_uf_progress"] = _uf_progress
-    study = _Study(system, run, keys, fidelity, registered)
+    study = _Study(system, run, keys, fidelity, registered, elements)
     session: Optional[_Session] = None
     try:
         if named:

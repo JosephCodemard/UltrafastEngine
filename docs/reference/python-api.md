@@ -64,11 +64,11 @@ Process-wide defaults: the back-end of runs whose spec has no ``compute.backend`
 A run, scan or fit is estimated to need more than 80 % of the free memory (docs/reference/memory.md).
 
 
-### `estimate_memory(system: Any, run_spec: Any) -> dict`
+### `estimate_memory(system: Any, run_spec: Any, elements: Optional[Mapping[str, Callable[..., Any]]] = None) -> dict`
 
 Memory one run of ``system`` with ``run_spec`` is estimated to hold, without running it (docs/reference/memory.md).
 
-### `study(system: Any, run_spec: Any, parameters: 'Sequence[T.StudyParameter]' = (), outputs: Sequence[str] = (), mode: Literal['scan', 'optimize', 'sensitivity', 'coherence'] = 'scan', output: Optional[PathLike] = None, functions: Optional[Mapping[str, Callable[..., Any]]] = None, **options) -> dict`
+### `study(system: Any, run_spec: Any, parameters: 'Sequence[T.StudyParameter]' = (), outputs: Sequence[str] = (), mode: Literal['scan', 'optimize', 'sensitivity', 'coherence'] = 'scan', output: Optional[PathLike] = None, functions: Optional[Mapping[str, Callable[..., Any]]] = None, elements: Optional[Mapping[str, Callable[..., Any]]] = None, **options) -> dict`
 
 Parameter study (docs/reference/studies.md): ``mode`` "scan" (``sampling`` grid | random | lhs | sobol, ``samples``), "optimize" (``objective={"output": ..., "goal": "min" | "max" | "target", "target": ...}``) or "sensitivity" (``sensitivity={"method": "local" | "sobol"}``) or "coherence" (``coherence={"trials": 10, "at": "end"}``: repeated runs with independent quantum noise, result in ``analysis["coherence"]``). Parameters are ``{"path": "element:ID/key", "min", "max"}``; outputs are names like ``"pulse:end/fwhmS"``, ``"record:plate/BIntegralRad"``, ``"instrument:ac/fwhmS"``. Returns the study result (rows, analysis); ``output`` also writes study.json / study.csv. The keyword options are the other keys of a study (``T.StudyOptions``, from schemas/study.schema.json); a key the engine does not know is an error under ``ULTRAFAST_STRICT_OPTIONS=1`` and a note in the result otherwise.
 
@@ -1379,7 +1379,7 @@ The result of :func:`optimize`. ``x`` maps each variable (its name, by default t
 
 * `plot(ax: Any = None) -> Any` -- Merit of every evaluation and the best so far (matplotlib); returns the axes.
 
-### `optimize(system: Any, run: Any, variables: 'Sequence[T.StudyParameter]', merit: 'Union[str, Callable[..., Any], T.StudyMeritTerm, Sequence[T.StudyMeritTerm]]', *, constraints: 'Optional[Sequence[T.StudyConstraint]]' = None, method: Union[Method, Minimiser, Optimiser] = 'nelderMead', max_evaluations: int = 200, max_seconds: Optional[float] = None, tolerance: Optional[float] = None, stall: Optional[int] = None, seed: Optional[int] = None, parallel: Optional[int] = None, x0: 'Optional[Union[OptimiseResult, Mapping[str, float], Sequence[float]]]' = None, optimiser: 'Optional[T.StudyOptimiser]' = None, outputs: Sequence[str] = (), functions: Optional[Mapping[str, Callable[..., Any]]] = None, progress: Optional[Callable[[Progress], Optional[bool]]] = None, sensitivity: bool = True, sensitivity_step: float = 0.001, **options) -> OptimiseResult`
+### `optimize(system: Any, run: Any, variables: 'Sequence[T.StudyParameter]', merit: 'Union[str, Callable[..., Any], T.StudyMeritTerm, Sequence[T.StudyMeritTerm]]', *, constraints: 'Optional[Sequence[T.StudyConstraint]]' = None, method: Union[Method, Minimiser, Optimiser] = 'nelderMead', max_evaluations: int = 200, max_seconds: Optional[float] = None, tolerance: Optional[float] = None, stall: Optional[int] = None, seed: Optional[int] = None, parallel: Optional[int] = None, x0: 'Optional[Union[OptimiseResult, Mapping[str, float], Sequence[float]]]' = None, optimiser: 'Optional[T.StudyOptimiser]' = None, outputs: Sequence[str] = (), functions: Optional[Mapping[str, Callable[..., Any]]] = None, progress: Optional[Callable[[Progress], Optional[bool]]] = None, elements: Optional[Mapping[str, Callable[..., Any]]] = None, sensitivity: bool = True, sensitivity_step: float = 0.001, **options) -> OptimiseResult`
 
 Find the parameter values that minimise a merit function (docs/reference/optimisation.md#from-python).
 

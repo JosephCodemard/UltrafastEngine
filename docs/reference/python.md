@@ -79,7 +79,8 @@ functions: `uf.run(..., fields={"name": lambda x, y, z: ...})` or `Run.field("na
 `execute()`.
 
 `ElementContext` fields: `omega` (absolute, ascending), `t`, `omega0`, `dt`, `arrival`, `element_id`, `params`
-(the element's `params` dict), `ax`, `ay` (complex spectra, copies), `set(ax, ay)`, `time_x()`.
+(the element's `params` dict), `ax`, `ay` (complex spectra, copies), `set(ax, ay)`, `time_x()`, and `is_probe` (True in the
+[second, diagnostic call](custom-limits.md#the-second-call-of-a-user-element): keep no state from it).
 
 ## Package structure
 

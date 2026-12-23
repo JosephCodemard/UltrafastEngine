@@ -21,8 +21,24 @@ A change below 1e-12 of the energy that entered the element is not booked.
 The engine does not know what a `user` element does to the phase. Its entry in `summary.json` has zero delay and dispersion, the system dispersion leaves it out, and the grid planner, which sizes
 the time window before the run, does not see it. There is no callback to the planner.
 
-A delay or a strong chirp that your function adds can therefore wrap round the window **without a warning**. For example, a delay of 5 ps on a 100 fs pulse in an automatically sized window of 4.27 ps
-comes out at 0.73 ps. Set `grid.windowS` in the run spec to a window that holds the pulse after the element (here `"grid": { "windowS": 20e-12 }`), and check `edgeEnergyFraction` of the output.
+A delay or a strong chirp that your function adds can therefore wrap round the window. For example, a delay of 5 ps on a 100 fs pulse in an automatically sized window of 4.27 ps
+comes out at 0.73 ps. The run **warns** when the group delay at the spectral peak is more than half the window; it does not check a strong chirp. Set `grid.windowS` in the run
+spec to a window that holds the pulse after the element (here `"grid": { "windowS": 20e-12 }`), and check `edgeEnergyFraction` of the output.
+
+<a id="the-second-call-of-a-user-element"></a>
+**The second call of a user element.** On the run's own frequency samples a wrapped delay cannot be told from a shorter one. So when the callback changes the group delay by
+more than two time steps, the engine calls it once more, on a grid eight times finer about the spectral peak (a time window eight times longer). The result of the run does not
+use that call, and the element's notes say that it happened. In it `ctx.is_probe` (Python), `ctx.IsProbe` (C#) or `ctx->is_probe` (C) is true:
+
+* a callback that keeps state, counts calls, draws random numbers or records data must leave these unchanged;
+* a callback that holds its own array on the run's frequency grid must evaluate it at `ctx.omega` instead, or the check is not meaningful.
+
+```python
+def shaper(ctx):
+    if not ctx.is_probe:
+        history.append(ctx.ax.copy())      # record real calls only
+    return ctx.ax * transfer(ctx.omega), ctx.ay * transfer(ctx.omega)
+```
 
 A C# plugin element can tell the planner:
 
