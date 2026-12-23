@@ -90,6 +90,31 @@ The grid holds `(h - 1) w0` plus twice the second colour's -40 dB half-width aro
 and a fixed grid that is too coarse is an error. The pulse energy is given as `energyJ` (or average power with the
 repetition rate), not as a peak power. Python: `pulse(..., second_colour={"energyFraction": 0.1})`.
 
+## Two-colour plasma THz
+
+A two-colour pulse in a gas with `ionization` radiates a low-frequency current: electrons are freed at times set by
+the sum of the two fields and keep a drift velocity that depends on the relative phase (the photocurrent mechanism).
+No separate switch is needed. In the carrier-resolved model the frequency-resolved Drude term
+(`ionization.frequencyResolved`, on by default) is exactly the plasma current `J`, with
+`dJ/dt = (e^2 / m*) rho E - J / tau_c`, entering the field equation as `-J / (2 eps0 c n)` at every frequency. With
+`frequencyResolved: false` the term acts at the carrier value and the low-frequency output is wrong; the run says so.
+
+```json
+"pulse": {"centerWavelengthM": 8e-7, "durationFwhmS": 4e-14, "energyJ": 6.4e-4,
+          "secondColour": {"energyFraction": 0.1, "relativePhaseRad": 1.5708}},
+"physics": {"fieldHarmonic": 12, "fieldMode": "carrier", "thzSplitHz": 1e14}
+```
+
+The plasma also acts on the THz field it makes: below the plasma frequency (about 22 THz at 6e24 m^-3) a slab of a
+micrometre already changes the output strongly, and the engine includes it in the forward direction. The THz that a
+plasma would reflect backwards is not modelled. The ionisation-energy loss enters as an absorption at the carrier
+frequency, not as a current of its own; it is a small fraction of the Drude current. Raise `physics.fieldHarmonic` to
+12 or more so that the electrons' birth times are resolved (the run warns).
+
+Without collisions and depletion the low-frequency field reverses in time with the relative phase `phi`
+(`phi` to `-phi`), and at `phi = 0` it is even in time with no net current; its spectrum then vanishes only towards
+zero frequency.
+
 ## Limits
 
 * 1-D carrier-resolved model only. The spatial models are envelope models.

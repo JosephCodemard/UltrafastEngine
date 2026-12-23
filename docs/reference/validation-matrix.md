@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1858 tests** in 209 classes. **1492** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **46** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1862 tests** in 210 classes. **1496** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **46** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -163,6 +163,7 @@ Every C# test of the engine: **1858 tests** in 209 classes. **1492** of them che
 | [Photo-ionisation and plasma](#plasmaenergybookingtests) | `PlasmaEnergyBookingTests` | 2 | 2 |
 | [Photo-ionisation and plasma](#plasmaindexoverridetests) | `PlasmaIndexOverrideTests` | 9 | 9 |
 | [Plasma integrators](#plasmaintegratortests) | `PlasmaIntegratorTests` | 4 | 4 |
+| [Photo-ionisation and plasma](#plasmathztests) | `PlasmaThzTests` | 4 | 4 |
 | [Plugin authoring guide](#pluginauthoringtests) | `PluginAuthoringTests` | 6 | 2 |
 | [Plugin scaffold and guides](#pluginscaffoldtests) | `PluginScaffoldTests` | 7 | 2 |
 | [Plugins: registration, installation, versions, cameras](#plugintests) | `PluginTests` | 8 | 2 |
@@ -2743,6 +2744,17 @@ Plasma integrators.
 | `Exponential_InverseBremsstrahlung_HasNoHalfStepLagOnTheDefaultGrid` | inverse bremsstrahlung sigma int rho I dt per electron (Couairon & Mysyrowicz, Phys. Rep. 441, 47 (2007), eq. 15), integrated on a 0.01 fs Euler step | exponential 2 % on the default 2.5 fs grid; forward Euler 8 % low |
 | `Exponential_Parse_NamesTheIntegrator` | the exponential step is in the device plasma kernels (the euler step too); rk4 stays on the CPU | exact |
 | `Exponential_Recombination_FollowsTheClosedFormsAtACoarseStep` | first-order recombination rho0 exp(-t / tau); two-body rho0 / (1 + beta rho0 t) | 1e-6 at steps of tau (first order) and t1 / 4 (two-body) |
+
+## PlasmaThzTests
+
+Photo-ionisation and plasma.
+
+| test | reference | tolerance |
+|---|---|---|
+| `CarrierValueDrudeTerm_IsNotTheCurrent_AndSaysSo` | the carrier-value Drude term (frequencyResolved false) is not the plasma current: far less low-frequency light, and the run says so | a factor 10 at least |
+| `PreparedPlasma_CurrentEqualsTheDrudeFilterDownToTerahertz` | plasma current of prepared electrons: output = input x exp(i (w/c) dn(w) L), dn(w) = -w_p^2 / (2 n0 w (w + i nu)), for every frequency of a single-cycle pulse from a few THz to 100 THz | 1e-8 of the spectrum's peak (solver tolerance 1e-11) |
+| `ThinSlab_LowFrequencyFieldIsTheCurrentSource` | thin slab: e_low(w) = i (w/c) F[dn(t) e(t)] L of the input field, the Drude part with its spectral factor w0 (w0 + i nu) / (w (w + i nu)) (the plasma current -J / (2 eps0 c n)) and the ionisation-loss current as an absorption at the carrier | 1e-3 of the energy and of the field at the low-frequency peak (second order in L: the plasma acts on the THz field it radiates, so L is kept at 0.1 nm) |
+| `TwoColour_PhaseSymmetries` | time reversal of the two-colour field, e(t; -phi) = e(-t; phi): without collisions the low-frequency field reverses in time with phi, so E(w; -phi) = conj E(w; phi), and at phi = 0 it is even in time (E(w) real) and vanishes as w goes to 0 | 1e-9 of the peak of the low-frequency spectrum |
 
 ## PluginAuthoringTests
 

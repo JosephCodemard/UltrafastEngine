@@ -905,8 +905,9 @@ focused; for paraxial beams it agrees with the envelope model.
 * MO-ADK is a tunnel rate only. Stages, MO-ADK and the Yudin-Ivanov shape run on the CPU, and act in bulk elements only
   (crystals refuse `stages` and `subCycle`). The electrons' excess energy at birth in
   the multiphoton regime is not included.
-* A density that changes within a cycle (the carrier-resolved ionisation steps) is resolved in the rate, not in the
-  Drude response.
+* With `frequencyResolved: false` a density that changes within a cycle (the carrier-resolved ionisation steps) is
+  resolved in the rate, not in the Drude response. With `true` (the default) the carrier-resolved Drude term is the
+  plasma current, steps included ([THz](thz.md#two-colour-plasma-thz)).
 * Carrier-resolved propagation with ionisation runs on the CPU. Spatial bulk elements with ionisation run on a GPU in
   double precision (not on a single-precision-only device); more than one plasma response in one element stays on the CPU.
 * In χ(2) crystals: multiphoton steps that mix colours (one photon of each field) are not included, so the plasma is a

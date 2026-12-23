@@ -7,7 +7,8 @@
 - Added: two-colour input (`pulse.secondColour`), index models `lorentzOscillators` and `split` ([THz](docs/reference/thz.md)).
 - Fixed: below the THz split the nonlinear drive uses the index at that frequency (it used the index at the carrier, too strong by n(THz)/n0 in a medium such as lithium niobate). Nothing changes without a split.
 - Added: THz material dispersion in carrier-resolved runs: a THz band with its own index (`lorentzOscillators`, `split`); optical rectification follows the phase mismatch. No THz material data ships.
-- Tests: `ThzInfrastructureTests`, `ThzDispersionTests`.
+- Added: two-colour plasma THz: the two-colour input with a gas and `ionization` gives the THz output of the plasma current ([THz](docs/reference/thz.md#two-colour-plasma-thz)).
+- Tests: `ThzInfrastructureTests`, `ThzDispersionTests`, `PlasmaThzTests`.
 
 **Review fixes: four-wave mixing and persisting populations**
 - Fixed: a four-wave-mixing process between crystal fields is now kept or left out with all its outputs together (one output could be kept while its partners were dropped, creating photons); without self-steepening the docs say what is conserved. The step cap for these terms is now included in the `maxSteps` note.

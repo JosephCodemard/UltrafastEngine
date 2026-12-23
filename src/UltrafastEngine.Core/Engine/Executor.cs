@@ -1352,9 +1352,10 @@ namespace UltrafastEngine.Engine
                 AddLoss(rec, "low frequencies (out of band)", below);
                 rec.Notes.Add(string.Format(CultureInfo.InvariantCulture, split > 0 ? "{0:G3} J below the low-frequency limit (under {1:G4} um) recorded as the low-frequency output and not tracked further" : "{0:G3} J generated below the envelope band (under {1:G4} um) and not tracked further",
                     below, 2 * Math.PI * PhysicalConstants.SpeedOfLightMPerS / map.Field.OmegaAbsolute[jLo] * 1e6));
-                RecordLowFrequency(rec, seg, map.Field, eLow, vector, jLo, below);
             }
-            else if (split <= 0 && seg.Medium.ExtraResponses.Any(r => r is PlasmaResponse) && map.Field.OmegaAbsolute[jLo] < 0.1 * w0 && cr.Run.Pulse.SecondColour != null)
+            // with a split the THz output is recorded even when it is too weak to matter in the energy budget
+            if (split > 0 || below > 1e-12 * fieldE) RecordLowFrequency(rec, seg, map.Field, eLow, vector, jLo, below);
+            if (split <= 0 && below <= 1e-12 * fieldE && seg.Medium.ExtraResponses.Any(r => r is PlasmaResponse) && map.Field.OmegaAbsolute[jLo] < 0.1 * w0 && cr.Run.Pulse.SecondColour != null)
                 rec.Notes.Add("two-colour plasma: the envelope band reaches down to " + (map.Field.OmegaAbsolute[jLo] / (2 * Math.PI) * 1e-12).ToString("G3", CultureInfo.InvariantCulture) + " THz, so no low-frequency (THz) output is recorded; set physics.thzSplitHz (or thzSplitHz on the element) to record it");
             if (rec.Values.ContainsKey("lowFrequencyEnergyJ") && seg.Medium.ExtraResponses.Any(r => r is PlasmaResponse pr && !pr.FrequencyResolved))
                 rec.Notes.Add("plasma THz needs ionization.frequencyResolved true: the carrier-value Drude term is not the plasma current, so the low-frequency output is wrong");
