@@ -2,6 +2,9 @@
 
 ## 1.0.0 (2026-12-04)
 
+**Cross-phase modulation in 1-D crystals**
+- Fixed: the 1-D crystal model used twice the mode area for cross-phase modulation between two fields, so it was half of the bulk and spatial-model value (XPM equal to SPM for one polarisation instead of twice it). The area is now π (w_a² + w_b²)/4; self-phase modulation is unchanged. Results of 1-D crystal runs with χ(3) and two or more strong fields change ([Crystals](docs/reference/crystals.md)).
+
 **n2 across the spectrum**
 - Added: `n2Spectrum` on materials and elements (`table`, `expression`, `twoBand`: the Sheik-Bahae two-band dispersion), in a photon-number-conserving separable form, in the 1-D, carrier-resolved and spatial (envelope equation) models ([Nonlinear physics](docs/reference/nonlinear.md#n2-across-the-spectrum)). Python: `material(..., n2_spectrum=...)`, `n2_spectrum_table`, `n2_spectrum_two_band`, `n2_spectrum_expression`. CPU only; refused with `uppe`, `longitudinal`, cubic anisotropy on a grid and a saturating Kerr law.
 - Tests: `KerrSpectrumTests` (12 new).

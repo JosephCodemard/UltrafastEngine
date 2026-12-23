@@ -35,7 +35,7 @@ the input of [the OPCPA example](../nopcpa-bbo/README.md).
     ```
 
     ```
-    energy 0.0002101 J (T = 52.52 %), FWHM 808.5 fs (TL 777.8 fs), peak 2.48E+08 W, B = 0.0584 rad
+    energy 0.0002101 J (T = 52.52 %), FWHM 808.5 fs (TL 776.6 fs), peak 2.48E+08 W, B = 0.0789 rad
     energy 0.0001896 J (T = 47.40 %), FWHM 808.9 fs (TL 784.1 fs), peak 2.233E+08 W, B = 0.0526 rad
     ```
 
@@ -85,7 +85,7 @@ the input of [the OPCPA example](../nopcpa-bbo/README.md).
     ```
 
     ```
-    energy 0.0002101 J (T = 52.52 %), FWHM 808.5 fs (TL 777.8 fs), peak 2.48E+08 W, B = 0.0584 rad
+    energy 0.0002101 J (T = 52.52 %), FWHM 808.5 fs (TL 776.6 fs), peak 2.48E+08 W, B = 0.0789 rad
       1-D: phi = 13.8 deg, deff = 0.82 pm/V, efficiency 52.5 %, 210.1 uJ of 515 nm, 190 uJ of fundamental left
       acceptance: 0.985 deg (angle), 15.3 nm (wavelength)
     energy 0.0001896 J (T = 47.40 %), FWHM 808.9 fs (TL 784.1 fs), peak 2.233E+08 W, B = 0.0526 rad

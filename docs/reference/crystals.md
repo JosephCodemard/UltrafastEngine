@@ -206,7 +206,11 @@ L_j(ω) = i [kz_j(ω) − kz_j(ω_j) − (ω − ω_j)/v_ref] − α_j(ω)/2   (
   frequency dependence of the phase mismatch (acceptance bandwidths) all follow from kz(ω).
 * The ω factors are applied per frequency (self-steepening of the χ(2) terms) when `physics.selfSteepening` is on.
 * χ(3): SPM and XPM of all fields with the crystal's n2 (`"n2"` overrides it). `"chi3": false` switches it off, and so
-  does `physics.nonlinear: false` in the run spec.
+  does `physics.nonlinear: false` in the run spec. In the 1-D model each field is a Gaussian mode of 1/e² radius w, and
+  one rule gives every χ(3) coefficient: 1/A = 2 ∫ u_a u_b u_c u_d dA, with u_j the mode normalised to ∫u_j² dA = 1.
+  Self-phase therefore uses the area π w²/2 (the on-axis value) and cross-phase between fields a and b uses
+  π (w_a² + w_b²)/4, times 2 for the same polarisation and 2/3 for orthogonal ones. For equal radii this is the bulk
+  vector Kerr effect with the same beam.
 * These equations conserve photon numbers exactly; `values.manleyRoweResidual` reports the spectrally resolved
   photon bookkeeping (below 1e-9 in the collinear OPA test).
 * **Noise seeding**: `"seedNoise": true` adds one photon per mode (random phase, `noiseSeed`, default 12345) to the

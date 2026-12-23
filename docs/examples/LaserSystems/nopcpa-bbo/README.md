@@ -1,6 +1,6 @@
 # Non-collinear OPCPA in BBO
 
-A 15 fs, 50 nJ seed at 800 nm, stretched to about 0.6 ps, is amplified in 2 mm of BBO at the magic non-collinear angle (2.56°) pumped by the 515 nm second harmonic of the SHG example: it leaves with 43.7 µJ (gain 874, a 224 nm phase-matching bandwidth) and compresses to 24.0 fs, at its transform limit.
+A 15 fs, 50 nJ seed at 800 nm, stretched to about 0.6 ps, is amplified in 2 mm of BBO at the magic non-collinear angle (2.56°) pumped by the 515 nm second harmonic of the SHG example: it leaves with 43.7 µJ (gain 875, a 224 nm phase-matching bandwidth) and compresses to 24.0 fs, at its transform limit.
 
 Non-collinear optical parametric chirped-pulse amplification (OPCPA). A chirped seed and a pump of matching duration
 meet in BBO. At the "magic" angle between pump and signal the idler's group velocity projected on the signal direction equals the signal's,
@@ -36,7 +36,7 @@ the pump is read from `../shg-lbo/results`.
     ```
 
     ```
-    energy 4.371E-05 J (gain x874.2), FWHM 389 fs (TL 23.7 fs), peak 1.076E+08 W, B = 0.286 rad
+    energy 4.373E-05 J (gain x874.6), FWHM 389.1 fs (TL 23.69 fs), peak 1.076E+08 W, B = 0.294 rad
     ```
 
 === "Python"
@@ -74,8 +74,8 @@ the pump is read from `../shg-lbo/results`.
     ```
 
     ```
-    energy 4.371E-05 J (T = 87,416.80 %), FWHM 389 fs (TL 23.7 fs), peak 1.076E+08 W, B = 0.286 rad
-      signal 43.7 uJ (gain 874), idler 23.9 uJ, efficiency 20.8 %, Manley-Rowe residual -8e-09
+    energy 4.373E-05 J (T = 87,457.53 %), FWHM 389.1 fs (TL 23.69 fs), peak 1.076E+08 W, B = 0.294 rad
+      signal 43.7 uJ (gain 875), idler 24.0 uJ, efficiency 20.8 %, Manley-Rowe residual -8e-09
       magic angle 2.56 deg, signal cut 22.0 deg, gain bandwidth 224 nm, best delay -0.1 ps, compressed 24.0 fs
     ```
 
@@ -84,7 +84,7 @@ the pump is read from `../shg-lbo/results`.
 * **Set-up.** `"process": "opa"`, main beam = the signal (the run's pulse), aux beam = the pump. The idler is generated.
   `"noncollinearDeg": "magic"` solves for the pump-signal angle at which the idler's group velocity projected on the signal direction
   equals the signal's (2.56°); `"cut": "auto"` then phase-matches at the nominal wavelengths (signal at 22.0° to the optic axis).
-* **Gain.** The 50 nJ seed leaves with 43.7 µJ (gain 874; 20.8 % of the energy in, the rest is the idler, 23.9 µJ, and the unconverted
+* **Gain.** The 50 nJ seed leaves with 43.7 µJ (gain 875; 20.8 % of the energy in, the rest is the idler, 24.0 µJ, and the unconverted
   pump). `manleyRoweResidual` is the photon bookkeeping (-8e-9).
 * **Bandwidth.** `gain_bandwidth` is the low-gain phase-matching curve against signal wavelength: 224 nm FWHM for 2 mm, the reason for the
   non-collinear geometry (collinear would give about 20 nm) and far wider than the seed (15 fs corresponds to roughly 60 nm). Even so, the

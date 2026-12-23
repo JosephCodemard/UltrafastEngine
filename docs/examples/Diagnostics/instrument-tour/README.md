@@ -25,7 +25,7 @@ Run it in the example folder. The two tabs run the same simulation; the Python t
     ```
 
     ```
-      energy 3.489E-06 J (gain x69.78), FWHM 47.41 fs (TL 28.45 fs), peak 7.075E+07 W, B = 0.273 rad
+      energy 3.490E-06 J (gain x69.81), FWHM 47.43 fs (TL 28.38 fs), peak 7.074E+07 W, B = 0.276 rad
     ```
 
 === "Python"
@@ -100,7 +100,7 @@ Run it in the example folder. The two tabs run the same simulation; the Python t
     ```
 
     ```
-      energy 3.489E-06 J (gain x69.78), FWHM 47.41 fs (TL 28.45 fs), peak 7.075E+07 W, B = 0.273 rad
+      energy 3.490E-06 J (gain x69.81), FWHM 47.43 fs (TL 28.38 fs), peak 7.074E+07 W, B = 0.276 rad
     input spectrum 31.4 nm FWHM, IAC 8.0:1
     plate: w = 200 um, M2 = 1.000, R = 20.8 m, far field 637 um; after the air w = 434 um
     pinhole 2.0 %, FWHM 31.5 nm; fibre 7.4 %, centroid 799.80 nm; slit 11.9 %, AC FWHM 68 fs

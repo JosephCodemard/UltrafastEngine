@@ -31,11 +31,11 @@ Run it in the example folder. The two tabs run the same simulation and print the
     ```
 
     ```
-    energy 1.412E-05 J (T = 23.53 %), FWHM 152.8 fs (TL 75.78 fs), peak 1.017E+08 W, B = 0.859 rad
+    energy 1.411E-05 J (T = 23.52 %), FWHM 152.9 fs (TL 75.61 fs), peak 1.015E+08 W, B = 0.897 rad
     cut 21.96 deg; pump 4.00 deg outside, 2.42 deg inside the crystal; idler 6.82 deg inside
     leaving at 0.00 deg (signal), 4.00 deg (pump), 11.28 deg (idler)
     transverse momentum balance 0.0e+00
-    signal 14.12 uJ from a 10 nJ seed; idler 7.81 uJ; Manley-Rowe residual -2e-08
+    signal 14.11 uJ from a 10 nJ seed; idler 7.80 uJ; Manley-Rowe residual -2e-08
     ```
 
 === "Python"
@@ -70,11 +70,11 @@ Run it in the example folder. The two tabs run the same simulation and print the
     ```
 
     ```
-    energy 1.412E-05 J (T = 23.53 %), FWHM 152.8 fs (TL 75.78 fs), peak 1.017E+08 W, B = 0.859 rad
+    energy 1.411E-05 J (T = 23.52 %), FWHM 152.9 fs (TL 75.61 fs), peak 1.015E+08 W, B = 0.897 rad
     cut 21.96 deg; pump 4.00 deg outside, 2.42 deg inside the crystal; idler 6.82 deg inside
     leaving at 0.00 deg (signal), 4.00 deg (pump), 11.28 deg (idler)
     transverse momentum balance 0.0e+00
-    signal 14.12 uJ from a 10 nJ seed; idler 7.81 uJ; Manley-Rowe residual -2e-08
+    signal 14.11 uJ from a 10 nJ seed; idler 7.80 uJ; Manley-Rowe residual -2e-08
     ```
 
 ## What you get

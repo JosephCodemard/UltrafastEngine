@@ -182,16 +182,21 @@ namespace UltrafastEngine.Crystals
                 }
                 Array.Copy(rate, 0, LinearRate, j * _M * _n, rate.Length);
             }
-            // 1-D chi(3): SPM area pi w^2/2, XPM overlap pi (wj^2 + wk^2)/2 with factor 2 (same role) or 2/3 (orthogonal)
+            // 1-D chi(3): one area for every monomial A_a A_b A_c* of the modes u_a u_b u_c u_d, 1/A = 2 int u_a u_b u_c u_d dA
+            // (SPM pi w^2/2, XPM of a by b pi (wa^2 + wb^2)/4), times the vector factor 2 (same role) or 2/3 (orthogonal)
             _xpmArea = new double[_K, _K]; _xpmFactor = new double[_K, _K];
             for (int a = 0; a < _K; a++)
                 for (int b = 0; b < _K; b++)
                 {
-                    double wa = fields[a].RadiusM, wb = fields[b].RadiusM;
-                    _xpmArea[a, b] = a == b ? Math.PI * wa * wa / 2 : Math.PI * (wa * wa + wb * wb) / 2;
+                    _xpmArea[a, b] = ModeArea(fields[a].RadiusM, fields[b].RadiusM, fields[b].RadiusM, fields[a].RadiusM);
                     _xpmFactor[a, b] = a == b ? 1.0 : (fields[a].Role == fields[b].Role ? 2.0 : 2.0 / 3.0);
                 }
         }
+
+        /// <summary>A_abcd (m^2) of four normalised Gaussian modes with 1/e^2 radii w: 1/A = 2 int u_a u_b u_c u_d dA,
+        /// u = sqrt(2 / (pi w^2)) exp(-r^2 / w^2), so A = pi wa wb wc wd (sum of 1/w^2) / 8.</summary>
+        private static double ModeArea(double wa, double wb, double wc, double wd) =>
+            Math.PI * wa * wb * wc * wd * (1 / (wa * wa) + 1 / (wb * wb) + 1 / (wc * wc) + 1 / (wd * wd)) / 8;
 
         private static double InterpIndex(FrequencyGrid g, double[] n, double w)
         {

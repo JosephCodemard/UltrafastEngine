@@ -130,12 +130,17 @@ namespace UltrafastEngine.Tests
         private static JsonObject Inert() => O("name", "inert", "no", O("kind", "constant", "value", 1.7), "ne", O("kind", "constant", "value", 1.7), "deffPmPerV", 1e-9, "n2", 0.0);
 
         /// <summary>Phase (rad) of the named output field at t = 0 of a crystal with chi(3) only: signal main at 1550 nm, pump aux at 1030 nm, both 1 ps, 100 um radius.</summary>
-        private static double CrystalPhase(string type, string output, double signalJ, double pumpJ, double n2, double lengthM)
+        private static double CrystalPhase(string type, string output, double signalJ, double pumpJ, double n2, double lengthM, double pumpRadiusM = 0)
         {
             double w = 100e-6;
-            var aux = A(O("role", "pump", "pulse", Gauss(1030e-9, 1e-12, pumpJ), "beam", O("kind", "gaussian", "radiusM", w), "delayS", 0.0));
+            var aux = A(O("role", "pump", "pulse", Gauss(1030e-9, 1e-12, pumpJ), "beam", O("kind", "gaussian", "radiusM", pumpRadiusM > 0 ? pumpRadiusM : w), "delayS", 0.0));
             var el = O("id", "x", "type", "crystal", "crystal", Inert(), "lengthM", lengthM, "cut", O("thetaDeg", 90, "phiDeg", 0),
                 "interaction", O("process", "opa", "type", type), "overlap", O("model", "planeWave", "radiusM", w), "chi3", true, "n2", n2, "aux", aux, "output", output);
+            if (pumpRadiusM > 0)   // unequal radii: each field its own mode area (planeWave gives all fields one radius)
+            {
+                el.Set("overlap", O("model", "gaussian"));
+                el.Set("beam", O("kind", "constant", "areaM2", Math.PI * w * w / 2));
+            }
             var r = Go(Sys(el), Spec(Gauss(1550e-9, 1e-12, signalJ), O("physics", O("selfSteepening", false))));
             var t = r.Output.TemporalAx(); var ty = r.Output.TemporalAy(); var tt = r.Output.Grid.Time;
             int k = Enumerable.Range(0, t.Length).OrderBy(i => Math.Abs(tt[i])).First();
@@ -147,7 +152,7 @@ namespace UltrafastEngine.Tests
         /// <summary>Peak power of a Gaussian pulse of FWHM fwhm and energy e.</summary>
         private static double GaussPeakW(double e, double fwhm) => e * Math.Sqrt(4 * Math.Log(2) / Math.PI) / fwhm;
 
-        [Test(Reference = "plane-wave chi(3): phi_a = (omega_a / c) n2 L [P_a / (pi w^2 / 2) + f P_b / (pi w^2)] at the common peak, f = 2 for fields of one polarisation (Agrawal, Nonlinear Fiber Optics, XPM factor 2) and 2/3 for orthogonal ones (isotropic chi(3))", Tolerance = "1e-3 of each phase (undepleted, dispersion-free, equal radii)")]
+        [Test(Reference = "chi(3) of Gaussian modes: phi_a = (omega_a / c) n2 L [P_a / (pi w_a^2 / 2) + f P_b / (pi (w_a^2 + w_b^2) / 4)] at the common peak (1/A = 2 int u_a^2 u_b^2 dA; equal radii: the bulk vector Kerr with both intensities P / (pi w^2 / 2)), f = 2 for fields of one polarisation (Agrawal, Nonlinear Fiber Optics, XPM factor 2) and 2/3 for orthogonal ones (isotropic chi(3))", Tolerance = "1e-3 of each phase (undepleted, dispersion-free, equal radii and w_pump = 2 w_signal)")]
         public void Crystal_Chi3_SelfAndCrossPhaseOfTwoCarriers_FollowTheFactorTwoAndTwoThirds()
         {
             double w = 100e-6, T = 1e-12, L = 5e-3, n2 = 4e-19, eS = 1e-6, eP = 2e-6, tiny = 1e-15;
@@ -159,7 +164,7 @@ namespace UltrafastEngine.Tests
                 double spm = Wrap(CrystalPhase(type, "signal", eS, tiny, n2, L) - baseS);
                 double both = Wrap(CrystalPhase(type, "signal", eS, eP, n2, L) - baseS);
                 double spmExpected = kS * n2 * L * pS / area;
-                double xpmExpected = kS * n2 * L * f * pP / (2 * area);
+                double xpmExpected = kS * n2 * L * f * pP / area;
                 Assert.Greater(spmExpected, 0.05, "measurable SPM phase");
                 Assert.Close(spmExpected, spm, 1e-3, 0, "signal self-phase, type " + type);
                 Assert.Close(xpmExpected, both - spm, 1e-3, 0, "signal cross-phase from the pump, factor " + f + ", type " + type);
@@ -167,11 +172,18 @@ namespace UltrafastEngine.Tests
                 double spmP = Wrap(CrystalPhase(type, "pump", tiny, eP, n2, L) - baseP);
                 double bothP = Wrap(CrystalPhase(type, "pump", eS, eP, n2, L) - baseP);
                 Assert.Close(kP * n2 * L * pP / area, spmP, 1e-3, 0, "pump self-phase, type " + type);
-                Assert.Close(kP * n2 * L * f * pS / (2 * area), bothP - spmP, 1e-3, 0, "pump cross-phase from the signal, factor " + f + ", type " + type);
+                Assert.Close(kP * n2 * L * f * pS / area, bothP - spmP, 1e-3, 0, "pump cross-phase from the signal, factor " + f + ", type " + type);
             }
+            // w_pump = 2 w_signal: each self-phase keeps its own pi w^2 / 2, the cross-phase uses pi (w_a^2 + w_b^2) / 4
+            double cross = Math.PI * 5 * w * w / 4;
+            double b0 = CrystalPhase("0", "signal", tiny, tiny, n2, L, 2 * w);
+            double spm2 = Wrap(CrystalPhase("0", "signal", eS, tiny, n2, L, 2 * w) - b0);
+            double both2 = Wrap(CrystalPhase("0", "signal", eS, eP, n2, L, 2 * w) - b0);
+            Assert.Close(kS * n2 * L * pS / area, spm2, 1e-3, 0, "signal self-phase with a wider pump");
+            Assert.Close(kS * n2 * L * 2 * pP / cross, both2 - spm2, 1e-3, 0, "signal cross-phase, radii w and 2w");
         }
 
-        // ------------------------------------------------------------------------------------- T4 higher-order Kerr as a user time response
+// ------------------------------------------------------------------------------------- T4 higher-order Kerr as a user time response
 
         private static double HigherKerrPhase(double n2, string expr, double energyJ, double areaM2, double lengthM)
         {

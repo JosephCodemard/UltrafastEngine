@@ -1,6 +1,6 @@
 # Mid-IR difference-frequency generation in MgO:PPLN
 
-A 1064 nm pump (1 µJ, 1 ps) and a 1550 nm signal (10 nJ) generate 212 nJ of 3.39 µm idler in 5 mm of periodically poled MgO:LiNbO3 (type 0, d33, QPM period 30.6 µm), with 68 % of the pump depleted.
+A 1064 nm pump (1 µJ, 1 ps) and a 1550 nm signal (10 nJ) generate 212 nJ of 3.39 µm idler in 5 mm of periodically poled MgO:LiNbO3 (type 0, d33, QPM period 30.6 µm), with 67 % of the pump depleted.
 
 Difference-frequency generation turns a strong near-infrared pump and a weak signal into a mid-infrared idler: the photon
 energies satisfy 1/λ_idler = 1/λ_pump − 1/λ_signal, which gives 3.39 µm for 1064 nm and 1550 nm. Quasi-phase-matching (QPM) in a poled
@@ -32,7 +32,7 @@ Run it in the example folder. The two tabs run the same simulation and print the
     ```
 
     ```
-    energy 2.121E-07 J (gain x21.21), FWHM 879.2 fs (TL 98.85 fs), peak 2.86E+05 W, B = 0.176 rad
+    energy 2.118E-07 J (gain x21.18), FWHM 878.4 fs (TL 98.77 fs), peak 2.864E+05 W, B = 0.269 rad
     ```
 
 === "Python"
@@ -70,8 +70,8 @@ Run it in the example folder. The two tabs run the same simulation and print the
     ```
 
     ```
-    energy 2.121E-07 J (T = 2,120.22 %), FWHM 879.2 fs (TL 98.85 fs), peak 2.86E+05 W, B = 0.176 rad
-      QPM period 30.6 um, deff 15.9 pm/V, idler 3.39 um 212 nJ, pump left 325 nJ (68 % depleted)
+    energy 2.118E-07 J (T = 2,118.17 %), FWHM 878.4 fs (TL 98.77 fs), peak 2.864E+05 W, B = 0.269 rad
+      QPM period 30.6 um, deff 15.9 pm/V, idler 3.39 um 212 nJ, pump left 325 nJ (67 % depleted)
       acceptance: period 0.17 um, temperature 52 K (FWHM)
     ```
 
@@ -80,13 +80,13 @@ Run it in the example folder. The two tabs run the same simulation and print the
 * The QPM period is solved for the nominal wavelengths (30.6 µm at 24.5 °C) unless `"periodM"` is given. `"model": "averaged"`
   (default) uses deff × 2/π with the grating phase; `"domains"` flips the sign of d domain by domain (the integrator lands on every
   domain wall): slower, and it captures the higher QPM orders.
-* The pump is 68 % depleted. Back-conversion with group-velocity mismatch carves sharp features into all three pulses and broadens
+* The pump is 67 % depleted. Back-conversion with group-velocity mismatch carves sharp features into all three pulses and broadens
   their spectra, so the crystal is given `"spectralMargin": 5` (internal window 5 times the input bandwidth instead of 2.5 times). If a
   crystal's spectra reach the edge of its internal window, the engine absorbs that part, books it as "numerical" in the energy budget
   and warns once it exceeds 0.1 %: the cue to raise the margin. The idler pulse has two peaks (FWHM 879 fs spanning both), a
   consequence of the group-velocity walk-off; the warning of the run says so.
 * Instruments: `period_tuning` (QPM period acceptance, 0.17 µm FWHM), `temperature_tuning` (the MgO:LN Sellmeier is temperature
-  dependent: 52 K FWHM here), `conversion`. The "gain x21.2" (2,120 %) is energy out over energy in of the main beam: the idler (212 nJ) is
+  dependent: 52 K FWHM here), `conversion`. The "gain x21.2" (2,118 %) is energy out over energy in of the main beam: the idler (212 nJ) is
   made mostly from the pump, not from the 10 nJ signal.
 
 **Cross-check against pyNLO.** `compare_pynlo.py` runs the same DFG in pyNLO and in the engine (with pyNLO's plane-wave coupling and
