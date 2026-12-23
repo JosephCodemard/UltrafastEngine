@@ -7,6 +7,18 @@ the B-integral the engine reports, the Kerr lens of a 1-D beam, the carrier-reso
 Conventions are those of [Concepts](../concepts.md#the-pulse): E(t) = Re{A(t) exp(−iω0t)}, intensity I = |A|²/A_eff,
 the co-moving frame.
 
+Related terms and models have pages of their own:
+
+* absorbers, [populations](ionization.md#user-populations) and plasma, also when they
+  [persist between passes](ionization.md#populations-that-persist-between-passes):
+  [saturable and reverse-saturable absorbers](ionization.md#saturable-and-reverse-saturable-absorbers),
+  [ions that ionise again](ionization.md#ions-that-ionise-again),
+  [attachment](ionization.md#attachment-and-negative-ions), [electrons and holes](ionization.md#electrons-and-holes) and the
+  [hot-electron temperature](ionization.md#hot-electron-temperature);
+* [four-wave mixing between the fields of a crystal](crystals.md#four-wave-mixing-between-the-fields);
+* [THz generation and dispersion](thz.md), with the carrier-resolved model;
+* [backward waves](bidirectional.md): reflecting faces, Bragg gratings and counter-propagating pulses.
+
 ## Keys
 
 The keys that matter; every key with its default is in the [option reference](options.md).

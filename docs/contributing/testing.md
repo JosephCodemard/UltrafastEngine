@@ -309,8 +309,8 @@ The last recorded runs, which the README badges follow:
 
 | check | result |
 |---|---|
-| C# tests (`--slow`, net10.0) | 1926 passed, 0 failed, 2 skipped (two HITRAN checks that need ULTRAFAST_HITRAN_BENCH or ULTRAFAST_HITRAN_VALIDATE_DIR); net48 on Mono is run in CI only; the count is the last full run, 1707, plus 219 tests added after it and run filtered |
-| Python tests (`python/tests`, with pyNLO) | 882 passed, 0 failed, 11 skipped (878 passed in the full run; its 2 failures, an ungrouped builder and a wording lint hit, passed on re-run after the fix; skips include the Windows-only install check and the native-library check); 27 tests added after it (`test_optimise.py`, `test_structure.py`, `test_callbacks.py`, `test_active.py`) were run filtered |
+| C# tests (`--slow`, net10.0) | 1932 passed, 0 failed, 2 skipped (two HITRAN checks that need ULTRAFAST_HITRAN_BENCH or ULTRAFAST_HITRAN_VALIDATE_DIR); net48 on Mono is run in CI only; the count is the last full run, 1707, plus 225 tests added after it and run filtered or in the not-slow run |
+| Python tests (`python/tests`, with pyNLO) | 912 passed, 0 failed, 11 skipped; the count is the last full run, 882 (878 in the run itself; its 2 failures, an ungrouped builder and a wording lint hit, passed on re-run after the fix), plus 30 tests added after it; the skips include the Windows-only install check and the native-library check. The last run without the pyNLO and LightPipes cross-checks: 869 passed, 15 skipped |
 | component checks (`tests/components/`) | 1695 of 1695 |
 | paper replications (`docs/papers/`) | 12 paper folders, each with its `paper.json` and comparison |
 | platforms | macOS arm64 (Apple M3, OpenCL and Metal devices), Windows with an NVIDIA RTX 3060 Ti (CUDA and OpenCL), Linux CI (PoCL) |

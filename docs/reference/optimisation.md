@@ -81,7 +81,7 @@ Each term takes its value from exactly one of:
 |---|---|
 | `output` | any [study output](studies.md#outputs): `pulse:`, `record:`, `instrument:`, `energy:`, `comparison:` or `summary:` |
 | `compare` | `"instrument/chi2"` or `"instrument/rms"`: the distance to the instrument's [measured data](measured-data.md) (the output `comparison:instrument/chi2`) |
-| `expr` | an expression (the syntax of [model expressions](models.md#expressions)) over the names of `vars` and of earlier terms |
+| `expr` | an expression (the syntax of [model expressions](models.md#expression-variables)) over the names of `vars` and of earlier terms |
 | `callback` | a model function `f(base, **context)` registered with the engine's model registry |
 
 `vars` maps names to outputs, `params` gives constants, and `name` lets later terms read a value. A term of weight 0 only names a value.

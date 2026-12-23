@@ -29,7 +29,7 @@
 - Tests: `ThzCatalogueTests`.
 
 **Backward waves**
-- Added: the `bidirectional` element: forward and backward waves in one medium, with reflecting end faces, a uniform Bragg grating and a counter-propagating pulse, `output` transmitted or reflected; Python `bidirectional()` ([Backward waves](docs/reference/bidirectional.md)). One dimension, one polarisation, instantaneous Kerr, no group-velocity dispersion; CPU only.
+- Added: the `bidirectional` element: forward and backward waves in one medium, with reflecting end faces, a uniform Bragg grating and a counter-propagating pulse, `output` transmitted or reflected; Python `bidirectional()` ([Backward waves](docs/reference/bidirectional.md)). One dimension, one polarisation, instantaneous Kerr, group velocity only unless `dispersion` is `"full"` (below); CPU only.
 - Tests: `BidirectionalTests`.
 
 **Chirped and apodised gratings**
@@ -55,7 +55,7 @@
 - Added: a record of the low-frequency (THz) output of carrier-resolved elements (`el_<id>_lowFrequency*`, `lowFrequencyEnergyJ`, `lowFrequencyPeakFieldVPerM`), with a chosen split (`physics.thzSplitHz`, `thzSplitHz` on bulk elements).
 - Added: two-colour input (`pulse.secondColour`), index models `lorentzOscillators` and `split` ([THz](docs/reference/thz.md)).
 - Fixed: below the THz split the nonlinear drive uses the index at that frequency (it used the index at the carrier, too strong by n(THz)/n0 in a medium such as lithium niobate). Nothing changes without a split.
-- Added: THz material dispersion in carrier-resolved runs: a THz band with its own index (`lorentzOscillators`, `split`); optical rectification follows the phase mismatch. No THz material data ships.
+- Added: THz material dispersion in carrier-resolved runs: a THz band with its own index (`lorentzOscillators`, `split`); optical rectification follows the phase mismatch.
 - Added: two-colour plasma THz: the two-colour input with a gas and `ionization` gives the THz output of the plasma current ([THz](docs/reference/thz.md#two-colour-plasma-thz)).
 - Added: tilted-pulse-front THz generation in one dimension, `pulseFrontTiltDeg` on a bulk element with a `chi2` response ([THz](docs/reference/thz.md#tilted-pulse-front)).
 - Changed: an element with a THz split takes at least 100 steps (the step control does not see a weak THz wave).

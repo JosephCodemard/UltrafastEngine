@@ -40,6 +40,18 @@ dn_x = n2[(1−fR)(I_x + ⅔ I_y) + fR(h_a ∗ I + h_b ∗ I_x)] (+ user Δn). y
 steppers in `EnvelopeStepper.cs`. Any change to these operators must be mirrored there, or `DeviceSpec()` must
 return null for the new feature; `GpuTests` (PoCL without a GPU) check device = CPU to 1e-9.
 
+## Other terms and models (detail in the reference pages)
+
+* Kerr extras (`nonlinear.md`): n4 I² + n6 I³ and n2 I/(1 + I/Isat), circular factors 2/5 and 8/35; `n2Spectrum` is separable and
+  photon-number conserving (cross-phase = geometric mean). CPU only.
+* Crystals (`crystals.md`): every chi(3) term uses one mode overlap (XPM area π(w_a² + w_b²)/4); four-wave mixing is kept or
+  dropped per process with all its outputs.
+* Plasma and populations (`ionization.md`): absorbers are populations; `persist` keeps states and plasma over the dark gap (electrons
+  conserved); charge stages, MO-ADK, attachment, electrons and holes, hot-electron temperature.
+* THz (`thz.md`): carrier-resolved; the state is the real field referred to n0 at every frequency, so the power of a bin below the
+  split is |e|² n(ω)/n0 and its nonlinear drive takes n0/n(ω).
+* Backward waves (`bidirectional.md`): 1-D envelope, instantaneous Kerr; `dispersion: "full"` is a split-step boundary-value solver.
+
 ## Grids and satellites (Engine/GridPlanner.cs, Compiler.SatelliteRoom)
 
 * Window holds the pulse after every element + group-delay spread + satellites; dt resolves the spectrum × margin

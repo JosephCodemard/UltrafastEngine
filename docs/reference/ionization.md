@@ -174,7 +174,7 @@ and acts as a free-electron (Drude) index, frequency by frequency. At the carrie
 
 and across the spectrum of the pulse Δn(ω) = −ρ e² / (2 n₀ ε₀ m_e ω (ω + iν)), ν = 1/τ_c (Couairon & Mysyrowicz, Phys. Rep.
 441, 47 (2007)), the first-order expansion in the density. The propagators apply it as a spectral operator,
-dA/dz(ω) += i (ω/c) R(ω) FFT[Δn_ω₀(t) A(t)](ω), with R(ω) = ω₀ (ω₀ + iν) / (ω (ω + iν)) (R = 1 at the carrier, 0 at
+dA/dz(ω) += i (ω/c) R(ω) FFT[Δn_ω₀(t) A(t)] (ω), with R(ω) = ω₀ (ω₀ + iν) / (ω (ω + iν)) (R = 1 at the carrier, 0 at
 ω ≤ 0). The blue-shifted leading edge of a broad pulse then sees less plasma than the carrier does, and the electrons
 born in the field take the drift energy they gain from it (see **Birth phase** below; in the loss budget as part of the
 absorption). The operator is the same in the envelope, the carrier-resolved and the spatial models. It treats the
