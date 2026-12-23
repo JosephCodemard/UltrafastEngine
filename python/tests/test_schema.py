@@ -38,6 +38,18 @@ def _validator(fmt):
     return jsonschema.Draft7Validator(json.loads(SCHEMAS[fmt].read_text()))
 
 
+# Plugin guides whose element type exists only once the guide's plugin is installed, so the committed schema cannot list it.
+# Only that type name, in that file, is accepted; every other error in these files still fails.
+PLUGIN_GUIDE_ELEMENTS = {"docs/plugins/guides/csharp-element/system.ufs": "myAttenuator",
+                         "docs/plugins/guides/sharing/system.ufs": "sharedAttenuator"}
+
+
+def _is_plugin_type_error(error, document, plugin_type):
+    path = list(error.absolute_path)
+    return (len(path) == 3 and path[0] == "elements" and path[2] == "type" and error.validator == "enum"
+            and document["elements"][path[1]]["type"] == plugin_type)
+
+
 def test_every_example_file_is_valid():
     n = 0
     for f in list((REPO / "docs").rglob("*.ufs")) + list((REPO / "docs").rglob("*.json")):
@@ -49,7 +61,9 @@ def test_every_example_file_is_valid():
         if fmt not in SCHEMAS:
             continue
         n += 1
-        errors = [f"{list(e.absolute_path)}: {e.message[:120]}" for e in _validator(fmt).iter_errors(d)]
+        plugin_type = PLUGIN_GUIDE_ELEMENTS.get(f.relative_to(REPO).as_posix())
+        errors = [f"{list(e.absolute_path)}: {e.message[:120]}" for e in _validator(fmt).iter_errors(d)
+                  if not (plugin_type and _is_plugin_type_error(e, d, plugin_type))]
         assert not errors, f"{f}: {errors[:3]}"
     assert n > 30
 
