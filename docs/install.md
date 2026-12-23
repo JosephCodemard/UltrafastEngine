@@ -63,6 +63,12 @@ ultrafast-mcp --help                                   # the MCP server for agen
 | `gpu`, `cuda`, `opencl` or `metal` | gpu | the `cuda`, `opencl` and `metal` compute back-ends (each of the four names installs all three) | a GPU driver ([graphics cards](#graphics-cards-the-gpu-plugin)) |
 | `zemax` | zemax | `zemax-build`, `zemax-replay`, `zemax-demo` (no OpticStudio extension) | OpticStudio for real exports; the ZOS-API is never shipped |
 
+!!! note "Apple Accelerate and Intel MKL need no extra"
+    There is no `[accelerate]` or `[mkl]` extra. **Apple Accelerate is used by default** on macOS for the CPU FFT (it is part of the
+    system; .NET 10 engine). On Windows and Linux the engine uses FFTW when it finds it, else its built-in FFT. **Intel MKL is not yet
+    used automatically:** set `ULTRAFAST_FFTW_LIBRARY=mkl_rt` to use it for the FFT. Version 1.1.0 will use MKL by default when it
+    is installed. `ultrafast devices` shows which library is in use ([speed](reference/speed.md#what-runs-where)).
+
 Change the set with another `pip install "ultrafast-engine[...]"` (it adds) or `pip uninstall ultrafast-engine-hitran` (it removes one).
 Each plugin is a wheel of its own (`ultrafast-engine-<id>`, at exactly the engine's version); you never type those names.
 A missing plugin is named in the error, with the line that installs it:

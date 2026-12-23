@@ -96,3 +96,4 @@ to 135).
 | PC5 | 12-23 | 1.1.0 adds Intel oneMKL and the NVIDIA wheels behind the `cuda` extra, developed and verified on the Windows machine (NVIDIA GPU, Intel CPU). | it needs that hardware |
 | PC6 | 12-23 | One `gpu` plugin. The extras `cuda`, `opencl` and `metal` all install it. There is no `accelerate` or `mkl` extra: maths libraries of the CPU are not plugins. | one kernel source; nothing to install for a library the system provides |
 | PC7 | 12-23 | The CPU maths libraries sit behind one interface in the core (FFT, matrix product, vector maths) with a built-in and an Accelerate implementation in 1.0.0 and oneMKL in 1.1.0. Accelerate and oneMKL run in FP64 only. | the CPU parts of a GPU run use them too, so they are not a compute back-end |
+| PC8 | 12-23 | Accelerate (and oneMKL from 1.1.0) are used by default when present (`auto`), and the user is told so in the install guide and by `ultrafast devices`. | a user must know which library computed |

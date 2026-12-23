@@ -64,7 +64,7 @@ The optimisation library of 1.0.0 grows to include:
 Developed and verified on a Windows computer with an NVIDIA GPU and an Intel CPU.
 
 * `pip install "ultrafast-engine[cuda]"` also brings NVIDIA's CUDA compiler, FFT and BLAS wheels, so no CUDA toolkit is needed.
-* Intel oneMKL on the CPU, in double precision: FFT, matrix products and vector maths, used when it is installed. It is not an extra.
+* Intel oneMKL on the CPU, in double precision: FFT, matrix products and vector maths, used by default when it is installed (as Apple Accelerate is on a Mac). It is not an extra, and `ultrafast devices` and the install page say which library is in use.
 * Wider (AVX2) CPU kernels on x86-64, if a measurement shows a gain.
 * Every device path, including those added in 1.0.0, checked on NVIDIA hardware.
 * Performance work on CUDA, with benchmarks on a data-centre GPU at the full double-precision rate, and device timings of the
