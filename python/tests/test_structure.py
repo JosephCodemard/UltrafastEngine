@@ -72,7 +72,7 @@ def test_every_builder_is_grouped_or_listed_as_build_only():
     import ultrafast.components as c, ultrafast.instruments as ins, ultrafast.sources as s, ultrafast.system as sy
     grouped = set(c.__all__) | set(ins.__all__) | set(s.__all__) | set(sy.__all__)
     build_only = {"run_spec", "physics", "grid", "tail_grid", "compute", "sampling", "save", "override", "population_preset", "signal", "environment", "air", "transverse",
-                  "environment_region", "material", "sellmeier", "gas", "coating_gdd", "coating_quarter_wave", "coating_layer", "coating_stack", "coating_ar", "coating_ideal", "coating_gdd_ripple", "coating_nonlinear", "coating_carriers",
+                  "environment_region", "material", "sellmeier", "gas", "n2_spectrum_table", "n2_spectrum_two_band", "n2_spectrum_expression", "coating_gdd", "coating_quarter_wave", "coating_layer", "coating_stack", "coating_ar", "coating_ideal", "coating_gdd_ripple", "coating_nonlinear", "coating_carriers",
                   "coating_efficiency", "coating_table", "face", "faces", "coherence", "pedestal_decomposition", "delay_uniform", "delay_exponential",
                   "delay_table", "delayed_scatter", "variable", "merit_term", "constraint"}
     public = [n for n in dir(b) if not n.startswith("_") and callable(getattr(b, n)) and getattr(getattr(b, n), "__module__", "") == b.__name__]

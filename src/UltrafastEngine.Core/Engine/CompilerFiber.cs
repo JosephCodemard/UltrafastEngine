@@ -155,7 +155,7 @@ namespace UltrafastEngine.Engine
                 // ionisation model reads; the electronic Kerr response of a gas has no vibrational Raman part (raman "none" by default)
                 // "raman": false switches off every delayed response, the rotational one included (as on any other element)
                 bool ramanOff = e.Json.TryGet("raman", out var rOff) && rOff.Kind == JsonKind.Bool && !rOff.AsBool();
-                mat.N4 = fill.N4; mat.N6 = fill.N6; mat.KerrSaturationIntensityWPerM2 = fill.KerrSaturationIntensityWPerM2;
+                mat.N4 = fill.N4; mat.N6 = fill.N6; mat.KerrSaturationIntensityWPerM2 = fill.KerrSaturationIntensityWPerM2; mat.N2Spectrum = fill.N2Spectrum;
                 mat.IsGas = true; mat.Rotational = ramanOff ? null : fill.Rotational; mat.GasSpecies = fill.GasSpecies; mat.GasPressureBar = fill.GasPressureBar; mat.GasTemperatureK = fill.GasTemperatureK; mat.GasDensityRatio = fill.GasDensityRatio; mat.GasDensityModel = fill.GasDensityModel;
                 foreach (var kv in fill.Used) mat.Used[kv.Key] = kv.Value;
                 if (!e.Json.Has("gamma") && !e.Json.Has("n2") && fill.Provenance.TryGetValue("n2", out var pn2)) mat.Provenance["n2"] = pn2;

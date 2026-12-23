@@ -1498,6 +1498,7 @@ Keys of elements that propagate nonlinearly in a material.
 | `n4M4PerW2` | number | m^4/W^2 | the material's (0) | Fifth-order index coefficient, index change n4 I^2 (overrides the material's; docs/reference/nonlinear.md#higher-order-and-saturating-kerr) |
 | `n6M6PerW3` | number | m^6/W^3 | the material's (0) | Seventh-order index coefficient, index change n6 I^3 (overrides the material's) |
 | `kerrSaturationIntensityWPerM2` | number | W/m^2 | the material's (none) | Saturation intensity of the instantaneous Kerr term, n2 I / (1 + I/Isat) (overrides the material's); not together with n4 or n6 |
+| `n2Spectrum` | model (n2Spectrum) |  |  | n2 across the spectrum, as a shape about the carrier (overrides the material's; docs/reference/nonlinear.md#n2-across-the-spectrum) |
 | `kerrAnisotropy` | number |  | the material's (BaF2 -1.2, others 0) | Cubic anisotropy sigma = (chi1111 - 3 chi1122) / chi1111 of the electronic Kerr response (overrides the material's); n2 is then the value for light along [100] |
 | `kerrCutAxis` | number or array |  | [0, 0, 1] | Propagation direction in crystal coordinates [h, k, l] of a cubic crystal with kerrAnisotropy != 0 ([001] cut, [011] holographic cut, ...) |
 | `kerrAzimuthDeg` | number | deg | 0 | Angle of the lab x axis from the in-plane reference axis (the projection of [100], or of [010] for a [100] cut) about the propagation direction |
@@ -2511,6 +2512,7 @@ A material (docs/reference/materials.md).
 | `n4M4PerW2` | number | m^4/W^2 | 0 | Fifth-order index coefficient: the index change also holds n4 I^2 (docs/reference/nonlinear.md#higher-order-and-saturating-kerr) |
 | `n6M6PerW3` | number | m^6/W^3 | 0 | Seventh-order index coefficient: the index change also holds n6 I^3 |
 | `kerrSaturationIntensityWPerM2` | number | W/m^2 | none | Saturation intensity of the instantaneous Kerr term, n2 I / (1 + I/Isat); not together with n4 or n6 |
+| `n2Spectrum` | model (n2Spectrum) |  |  | n2 across the spectrum, as a shape about the carrier (docs/reference/nonlinear.md#n2-across-the-spectrum) |
 | `kerrAnisotropy` | number |  | 0 | Cubic anisotropy sigma = (chi1111 - 3 chi1122) / chi1111 of the electronic Kerr response (docs/reference/nonlinear.md#cubic-anisotropy-xpw) |
 | `raman` | model (delayedResponse) |  |  | Raman response |
 | `ramanFraction` | number |  |  | Raman fraction fR |
@@ -3476,6 +3478,31 @@ W(I) on intensity nodes, linear in ln W against ln I between them (a power law i
 |---|---|---|---|---|
 | `intensityWPerM2` | number or array | W/m^2 |  | Cycle-averaged intensities, increasing **Required.** |
 | `ratePerS` | number or array | 1/s |  | Rates at the nodes **Required.** |
+
+### n2Spectrum / `expression`
+
+n2 as an expression of lambda (m) and omega (rad/s), up to one common factor: the value at the carrier is the element's n2. More: [nonlinear.md#n2-across-the-spectrum](nonlinear.md#n2-across-the-spectrum)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `expr` | string |  |  | Expression in lambda (m), omega (rad/s) and the entries of params **Required.** |
+
+### n2Spectrum / `table`
+
+n2 against wavelength, linear in frequency between the points and constant beyond the ends. Only the shape is used: the value at the carrier is the element's n2. More: [nonlinear.md#n2-across-the-spectrum](nonlinear.md#n2-across-the-spectrum)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `wavelengthsM` | number or array | m |  | Vacuum wavelengths |
+| `n2M2PerW` | number or array | m^2/W |  | n2 at each wavelength |
+
+### n2Spectrum / `twoBand`
+
+The two-band dispersion of a solid (Sheik-Bahae, Hagan and Van Stryland 1990): n2 proportional to G2(hbar omega / Eg). Refraction only. More: [nonlinear.md#n2-across-the-spectrum](nonlinear.md#n2-across-the-spectrum)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `bandGapEv` | number | eV |  | Band gap Eg **Required.** |
 
 ### plasmaIndex / `callback`
 

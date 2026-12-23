@@ -335,6 +335,8 @@ class BulkElement(TypedDict, total=False):
     """Seventh-order index coefficient, index change n6 I^3 (overrides the material's) [m^6/W^3] Default: the material's (0)."""
     kerrSaturationIntensityWPerM2: float
     """Saturation intensity of the instantaneous Kerr term, n2 I / (1 + I/Isat) (overrides the material's); not together with n4 or n6 [W/m^2] Default: the material's (none)."""
+    n2Spectrum: Union[float, str, Dict[str, Any], List[Any]]
+    """n2 across the spectrum, as a shape about the carrier (overrides the material's; docs/reference/nonlinear.md#n2-across-the-spectrum) A model: a number, a name / "@callback" / expression string, or an object with "kind" (expression, table, twoBand)."""
     kerrAnisotropy: float
     """Cubic anisotropy sigma = (chi1111 - 3 chi1122) / chi1111 of the electronic Kerr response (overrides the material's); n2 is then the value for light along [100] Default: the material's (BaF2 -1.2, others 0)."""
     kerrCutAxis: Union[float, List[float]]
@@ -889,6 +891,8 @@ class FaradayRotatorElement(TypedDict, total=False):
     """Seventh-order index coefficient, index change n6 I^3 (overrides the material's) [m^6/W^3] Default: the material's (0)."""
     kerrSaturationIntensityWPerM2: float
     """Saturation intensity of the instantaneous Kerr term, n2 I / (1 + I/Isat) (overrides the material's); not together with n4 or n6 [W/m^2] Default: the material's (none)."""
+    n2Spectrum: Union[float, str, Dict[str, Any], List[Any]]
+    """n2 across the spectrum, as a shape about the carrier (overrides the material's; docs/reference/nonlinear.md#n2-across-the-spectrum) A model: a number, a name / "@callback" / expression string, or an object with "kind" (expression, table, twoBand)."""
     kerrAnisotropy: float
     """Cubic anisotropy sigma = (chi1111 - 3 chi1122) / chi1111 of the electronic Kerr response (overrides the material's); n2 is then the value for light along [100] Default: the material's (BaF2 -1.2, others 0)."""
     kerrCutAxis: Union[float, List[float]]
@@ -1203,6 +1207,8 @@ class GapElement(TypedDict, total=False):
     """Seventh-order index coefficient, index change n6 I^3 (overrides the material's) [m^6/W^3] Default: the material's (0)."""
     kerrSaturationIntensityWPerM2: float
     """Saturation intensity of the instantaneous Kerr term, n2 I / (1 + I/Isat) (overrides the material's); not together with n4 or n6 [W/m^2] Default: the material's (none)."""
+    n2Spectrum: Union[float, str, Dict[str, Any], List[Any]]
+    """n2 across the spectrum, as a shape about the carrier (overrides the material's; docs/reference/nonlinear.md#n2-across-the-spectrum) A model: a number, a name / "@callback" / expression string, or an object with "kind" (expression, table, twoBand)."""
     kerrAnisotropy: float
     """Cubic anisotropy sigma = (chi1111 - 3 chi1122) / chi1111 of the electronic Kerr response (overrides the material's); n2 is then the value for light along [100] Default: the material's (BaF2 -1.2, others 0)."""
     kerrCutAxis: Union[float, List[float]]
@@ -1997,6 +2003,8 @@ class NdFilterElement(TypedDict, total=False):
     """Seventh-order index coefficient, index change n6 I^3 (overrides the material's) [m^6/W^3] Default: the material's (0)."""
     kerrSaturationIntensityWPerM2: float
     """Saturation intensity of the instantaneous Kerr term, n2 I / (1 + I/Isat) (overrides the material's); not together with n4 or n6 [W/m^2] Default: the material's (none)."""
+    n2Spectrum: Union[float, str, Dict[str, Any], List[Any]]
+    """n2 across the spectrum, as a shape about the carrier (overrides the material's; docs/reference/nonlinear.md#n2-across-the-spectrum) A model: a number, a name / "@callback" / expression string, or an object with "kind" (expression, table, twoBand)."""
     kerrAnisotropy: float
     """Cubic anisotropy sigma = (chi1111 - 3 chi1122) / chi1111 of the electronic Kerr response (overrides the material's); n2 is then the value for light along [100] Default: the material's (BaF2 -1.2, others 0)."""
     kerrCutAxis: Union[float, List[float]]
@@ -2197,6 +2205,8 @@ class PlateElement(TypedDict, total=False):
     """Seventh-order index coefficient, index change n6 I^3 (overrides the material's) [m^6/W^3] Default: the material's (0)."""
     kerrSaturationIntensityWPerM2: float
     """Saturation intensity of the instantaneous Kerr term, n2 I / (1 + I/Isat) (overrides the material's); not together with n4 or n6 [W/m^2] Default: the material's (none)."""
+    n2Spectrum: Union[float, str, Dict[str, Any], List[Any]]
+    """n2 across the spectrum, as a shape about the carrier (overrides the material's; docs/reference/nonlinear.md#n2-across-the-spectrum) A model: a number, a name / "@callback" / expression string, or an object with "kind" (expression, table, twoBand)."""
     kerrAnisotropy: float
     """Cubic anisotropy sigma = (chi1111 - 3 chi1122) / chi1111 of the electronic Kerr response (overrides the material's); n2 is then the value for light along [100] Default: the material's (BaF2 -1.2, others 0)."""
     kerrCutAxis: Union[float, List[float]]
@@ -2835,6 +2845,8 @@ class ThinFilmPolarizerElement(TypedDict, total=False):
     """Seventh-order index coefficient, index change n6 I^3 (overrides the material's) [m^6/W^3] Default: the material's (0)."""
     kerrSaturationIntensityWPerM2: float
     """Saturation intensity of the instantaneous Kerr term, n2 I / (1 + I/Isat) (overrides the material's); not together with n4 or n6 [W/m^2] Default: the material's (none)."""
+    n2Spectrum: Union[float, str, Dict[str, Any], List[Any]]
+    """n2 across the spectrum, as a shape about the carrier (overrides the material's; docs/reference/nonlinear.md#n2-across-the-spectrum) A model: a number, a name / "@callback" / expression string, or an object with "kind" (expression, table, twoBand)."""
     kerrAnisotropy: float
     """Cubic anisotropy sigma = (chi1111 - 3 chi1122) / chi1111 of the electronic Kerr response (overrides the material's); n2 is then the value for light along [100] Default: the material's (BaF2 -1.2, others 0)."""
     kerrCutAxis: Union[float, List[float]]

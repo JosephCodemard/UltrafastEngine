@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1791 tests** in 199 classes. **1430** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **46** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1803 tests** in 200 classes. **1442** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **46** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -118,6 +118,7 @@ Every C# test of the engine: **1791 tests** in 199 classes. **1430** of them che
 | [Photo-ionisation and plasma](#ionizationrateoverridetests) | `IonizationRateOverrideTests` | 18 | 18 |
 | [Photo-ionisation and plasma](#ionizationtests) | `IonizationTests` | 17 | 15 |
 | [Kerr lens of the 1-D beam](#kerrlenstests) | `KerrLensTests` | 15 | 15 |
+| [Nonlinear propagation](#kerrspectrumtests) | `KerrSpectrumTests` | 12 | 12 |
 | [Lasers: Haus master equation, absorbers, cavities, apertures, carrier-resolved χ(2)](#lasertests) | `LaserTests` | 12 | 7 |
 | [Overrides: coating layers (index, extinction, n2) in the transfer matrix](#layeroverridetests) | `LayerOverrideTests` | 9 | 5 |
 | [Overrides: time-dependent coating layers, ramps and the nonlinear key](#layerrampreferencetests) | `LayerRampReferenceTests` | 2 | 2 |
@@ -2052,6 +2053,25 @@ Kerr lens of the 1-D beam.
 | `OwnBeamEqualToTracked_CarriesAsWithout` | an element's own beam equal to the tracked beam: the ray-matrix path gives the carried q and Gouy phase of the Ermakov path | 1e-9 |
 | `OwnBeam_ThinElement_IsAThinKerrLensOnTheArrivingBeam` | thin Kerr lens of the own beam on the arriving beam: change of the wavefront curvature 1/R against free propagation = -1/f, 1/f = c n2 L I0 / (n w_own^2), I0 = 2 P / (pi w_own^2) | 1e-3 (O(L / zR)) |
 | `PulseWeightedPower_IsBelowThePeakAndEqualsItForAFlatPulse` | weighted power sum(P^2)/sum(P) <= peak power | exact |
+
+## KerrSpectrumTests
+
+Nonlinear propagation.
+
+| test | reference | tolerance |
+|---|---|---|
+| `CarrierResolved_Operator_MatchesTheEnvelope` | identity: the carrier-resolved fundamental of a tone equals the envelope rate (weighted n2 and unweighted n4) | 1e-12 (rounding) |
+| `ConstantSpectrum_IsBitForBitTheMaterialN2` | identity: a flat spectrum gives q = 1 | 1e-15 |
+| `Device_RefusesWithAReason` | the device refusal | -- |
+| `Energy_IsConserved_WithoutSteepening` | without self-steepening the weighted operator conserves the energy sum \|A(w)\|^2 | 1e-6 (the stepper tolerance) |
+| `Errors_AreRefused` | refusals: a coating weight, uppe, a saturating law, a zero at the carrier, a malformed table | -- |
+| `Operator_NarrowBandAtAnyBin_GetsN2OfThatFrequency` | one bin at omega_j: rate = i (omega_j / c) n2(omega_j) \|A\|^2 A (with self-steepening; k0 without), since q^4 = n2(omega_j) / n2(omega0); n4 is not weighted | 1e-12 (one bin: rounding only) |
+| `Operator_TwoTones_CrossPhaseIsTheGeometricMean` | weak probe at omega_p beside a pump at omega_s: rate_p = i k n2(omega0) [q_p^4 \|A_p\|^2 + 2 q_p^2 q_s^2 \|A_s\|^2] A_p, cross-phase 2 sqrt(n2_p n2_s) I_s | 1e-12 (exact bins; the mixing tone lands on another bin) |
+| `PhotonNumber_IsConserved_WithSteepening` | d/dz sum \|A(w)\|^2 / w = 2 Re sum i B* F[\|B\|^2 B] / c = 0 with B = q A and self-steepening | 1e-6 (the stepper tolerance, as for the frequency-dependent effective area) |
+| `Run_ChirpedPulse_PhaseFollowsTheInstantaneousFrequency` | linearly chirped pulse in a medium without dispersion: phi(t) = k0 L n2 I(t) (omega(t) / omega0)^4 for n2 proportional to omega^4, omega(t) the instantaneous frequency of the input | 1e-5 (adiabatic limit: corrections of order 1 / (GDD omega0^2) for a chirp of 2e4 fs^2) |
+| `Run_TwoCarriers_PhaseFollowsTheSpectrum` | flat top at two carriers, n2 = the table value at each: phi = (omega0 / c) L n2(lambda) I; a table that differs from n2 at the carrier warns | 1e-5 (second-order variation of n2 over a 1 ps pulse's band, about 1e-6) |
+| `Spatial_Operator_MatchesThe1D` | identity: every transverse point of the spatial operator is the 1-D operator with area 1 m^2 | 1e-10 (Hankel round trip) |
+| `TwoBand_G2SeriesAndRatio` | Sheik-Bahae, Hagan and Van Stryland, PRL 65, 96 (1990), eq. 6; the series of 2 (1 - 2x)^(3/2) gives G2 64 = 7/8 + (9/8) x + (99/64) x^2 + ... | 1e-10 (series), 1e-7 (series against the closed form), 1e-14 (the model) |
 
 ## LaserTests
 

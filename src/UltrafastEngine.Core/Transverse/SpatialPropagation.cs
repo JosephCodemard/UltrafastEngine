@@ -56,6 +56,12 @@ namespace UltrafastEngine.Transverse
         private readonly double[] _kGrid;  // k = n(w) w / c per bin (longitudinal only)
         private readonly int[] _nonPositive;   // grid bins at omega <= 0: the drive is kept off them (WP fix-8a, as EnvelopeProblem since WP P11)
 
+        // n2Spectrum: q(omega) per bin (the chi(3) group is evaluated from q E and its rate multiplied by q); with terms outside that group, two
+        // problems whose rates add (as EnvelopeProblem)
+        private readonly double[] _kerrQ;
+        private readonly SpatialEnvelopeProblem _chi3, _rest;
+        private bool _kerrQChecked;
+
         public SpatialEnvelopeProblem(FrequencyGrid grid, ITransverseBasis basis, NonlinearMedium medium, double lengthM, double[] ph1D, double[] amp1D,
             Func<double, double> indexAt, bool paraxial, double tArrivalAtStart, double elementCarrierGroupDelay, string elementId, SpatialProperties props = null,
             bool vector = false, double[] ph1DY = null, double[] amp1DY = null, bool uppe = false, bool longitudinal = false)
@@ -72,6 +78,18 @@ namespace UltrafastEngine.Transverse
                 throw new InvalidOperationException("Element '" + elementId + "': the vibrational (Q-branch) Raman response of a gas is scalar: it is not defined for two polarisation components. Use a linearly polarised pulse (transverse.polarization \"scalar\") or switch it off (vibrationalRaman: false).");
             if (medium?.SpectralWeight != null)
                 throw new InvalidOperationException("a spectral weight of the nonlinear rate (a coating Kerr path) is defined for the 1-D envelope problem only, not on a transverse grid");
+            if (medium != null && medium.HasKerrSpectrum && (uppe || longitudinal || medium.HasCubicAnisotropy))
+                throw new InvalidOperationException("Element '" + elementId + "': n2Spectrum on a transverse grid takes the envelope equation only: transverse.equation \"uppe\", transverse.longitudinal and a cubic Kerr anisotropy are not available with it. Remove that key or n2Spectrum.");
+            if (medium != null && medium.HasKerrSpectrum)
+            {
+                if (medium.HasUnweightedTerms)
+                {
+                    var scaleOnly = props?.N2Scale == null ? null : new SpatialProperties { N2Scale = props.N2Scale };
+                    _chi3 = new SpatialEnvelopeProblem(grid, basis, medium.WeightedGroup(), lengthM, ph1D, amp1D, indexAt, paraxial, tArrivalAtStart, elementCarrierGroupDelay, elementId, scaleOnly, vector, ph1DY, amp1DY);
+                    _rest = new SpatialEnvelopeProblem(grid, basis, medium.UnweightedGroup(), lengthM, ph1D, amp1D, indexAt, paraxial, tArrivalAtStart, elementCarrierGroupDelay, elementId, props, vector, ph1DY, amp1DY);
+                }
+                else _kerrQ = medium.KerrSpectrumWeights(grid.OmegaAbsolute);
+            }
             Vector = vector;
             _props = props != null && props.Any ? props : null;
             _g = grid; _b = basis; _m = medium; LengthM = lengthM; _id = elementId;
@@ -267,6 +285,7 @@ namespace UltrafastEngine.Transverse
             get
             {
                 if (!Active) return "linear element";
+                if (_m != null && _m.HasKerrSpectrum) return Physics.EnvelopeProblem.KerrSpectrumDeviceReason;
                 if (_m != null && _m.HasHigherOrderKerr) return Physics.EnvelopeProblem.HigherOrderDeviceReason;
                 if (_long) return "the longitudinal field (transverse.longitudinal), which the device kernels do not have; the CPU runs the element with the same physics";
                 if (_props != null)
@@ -345,6 +364,21 @@ namespace UltrafastEngine.Transverse
         {
             int n = _g.N, M = _b.M;
             if (!Active) { Array.Clear(rate, 0, rate.Length); return 0; }
+            if (_chi3 != null)
+            {
+                double b = _chi3.Nonlinear(state, z, rate);
+                var other = new Complex[rate.Length];
+                b += _rest.Nonlinear(state, z, other);
+                for (int i = 0; i < rate.Length; i++) rate[i] += other[i];
+                StaticPhaseRate = _rest.StaticPhaseRate;
+                return b;
+            }
+            var kq = _kerrQ;
+            if (kq != null && !_kerrQChecked)
+            {
+                var en = Physics.EnvelopeProblem.BinEnergy(state, n);   // unweighted over the transverse modes
+                NonlinearMedium.CheckKerrSpectrumSupport(kq, _g.OmegaAbsolute, en); _kerrQChecked = true;
+            }
             var data = new Complex[_block]; Array.Copy(state, 0, data, 0, _block);
             _b.ToSpace(data, n);
             Complex[] dataY = null;
@@ -405,9 +439,10 @@ namespace UltrafastEngine.Transverse
                     return;
                 }
                 var e = (Complex[])ef.Clone();
+                if (kq != null) for (int i = 0; i < n; i++) e[i] *= kq[i];
                 SpectralTransform.FreqToTimeInPlace(e);
                 Complex[] ey = null;
-                if (Vector) { ey = (Complex[])efy.Clone(); SpectralTransform.FreqToTimeInPlace(ey); }
+                if (Vector) { ey = (Complex[])efy.Clone(); if (kq != null) for (int i = 0; i < n; i++) ey[i] *= kq[i]; SpectralTransform.FreqToTimeInPlace(ey); }
                 if (_long)
                 {
                     // full-vector isotropic electronic Kerr: N_j = i k0 n2 [ (2/3) (E.E*) E_j + (1/3) (E.E) E_j* ], E.E* = |Ex|^2 + |Ey|^2 + |Ez|^2
@@ -541,6 +576,8 @@ namespace UltrafastEngine.Transverse
                 Complex[] nfy = null; if (Vector) { nfy = nty; SpectralTransform.TimeToFreqInPlace(nfy); }
                 if (_m.EnableSelfSteepening)
                     for (int i = 0; i < n; i++) { double f = _g.OmegaAbsolute[i] / _g.ReportOmega; nf[i] *= f; if (Vector) nfy[i] *= f; }
+                if (kq != null)
+                    for (int i = 0; i < n; i++) { nf[i] *= kq[i]; if (Vector) nfy[i] *= kq[i]; }
                 if (disp != null)
                 {
                     Physics.DispersiveResponses.AddRate(disp, e, _g.OmegaAbsolute, nf, 0, 0, double.PositiveInfinity);

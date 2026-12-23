@@ -23,6 +23,79 @@ namespace UltrafastEngine.Physics
         /// intensity is C(omega) = r^(-1/4) A(omega) and the rate is multiplied by r^(-1/4) again (docs/reference/fibers.md#frequency-dependent-effective-area).
         /// Null: a constant area (the area of the beam model alone).</summary>
         public Func<double, double> AreaRatio { get; set; }
+        /// <summary>n2 across the spectrum as the ratio n2(omega) / n2(omega0) at the absolute angular frequency omega (rad/s), omega0 the
+        /// element's carrier; null: constant. Applied to the chi(3) group (Kerr, Raman, cubic anisotropy, rotational Raman) in the form of
+        /// <see cref="AreaRatio"/>: the group is evaluated from B = q A and its rate multiplied by q, q = ratio^(1/4), which keeps the photon number
+        /// with self-steepening and the energy without it (docs/reference/nonlinear.md#n2-across-the-spectrum). Where the ratio is not positive q = 0.</summary>
+        public Func<double, double> KerrSpectrum { get; set; }
+        /// <summary>The lowest and highest angular frequency of an n2 table (rad/s), for the run notes; NaN for other spectra.</summary>
+        public double KerrSpectrumTableMin { get; set; } = double.NaN;
+        public double KerrSpectrumTableMax { get; set; } = double.NaN;
+        /// <summary>True when the chi(3) group is weighted by <see cref="KerrSpectrum"/>.</summary>
+        public bool HasKerrSpectrum => KerrSpectrum != null && !ReplaceKerr && (N2 != 0 || Rotational != null);
+        /// <summary>True when the medium also holds terms that the spectral weight does not act on (n4, n6, user and plasma responses).</summary>
+        internal bool HasUnweightedTerms => ExtraResponses.Count > 0 || (!ReplaceKerr && (N4 != 0 || N6 != 0));
+
+        /// <summary>The chi(3) group alone (Kerr, Raman, cubic anisotropy, rotational Raman), with the spectral shape.</summary>
+        internal NonlinearMedium WeightedGroup()
+        {
+            var m = Copy();
+            m.N4 = 0; m.N6 = 0; m.ExtraResponses.Clear();
+            return m;
+        }
+
+        /// <summary>The terms outside the chi(3) group: n4, n6 and the extra responses, without the spectral shape.</summary>
+        internal NonlinearMedium UnweightedGroup()
+        {
+            var m = Copy();
+            m.KerrSpectrum = null; m.N2 = 0; m.Raman = null; m.Rotational = null; m.KerrAnisotropy = 0;
+            return m;
+        }
+
+        /// <summary>The weights q(omega) = (n2(omega) / n2(omega0))^(1/4) at the given absolute angular frequencies (0 where the ratio is not
+        /// positive; at omega = 0 the value of the lowest positive frequency).</summary>
+        internal double[] KerrSpectrumWeights(double[] omegaAbsolute)
+        {
+            double lowest = double.PositiveInfinity;
+            foreach (double w in omegaAbsolute) if (Math.Abs(w) > 0 && Math.Abs(w) < lowest) lowest = Math.Abs(w);
+            var q = new double[omegaAbsolute.Length];
+            for (int i = 0; i < q.Length; i++)
+            {
+                double w = Math.Abs(omegaAbsolute[i]);
+                double r = KerrSpectrum(w > 0 ? w : lowest);
+                if (double.IsNaN(r) || double.IsInfinity(r)) throw new InvalidOperationException("n2Spectrum gives " + r + " at omega = " + w + " rad/s; it must be finite over the frequency grid");
+                q[i] = r > 0 ? Math.Pow(r, 0.25) : 0.0;
+            }
+            return q;
+        }
+
+        /// <summary>Refuses a spectrum with more than 1e-6 of its energy where n2 changes sign (q = 0 at omega &gt; 0): the
+        /// photon-number-conserving form needs one sign over the pulse spectrum. <paramref name="energy"/>: |A|^2 per bin.</summary>
+        internal static void CheckKerrSpectrumSupport(double[] q, double[] omegaAbsolute, double[] energy)
+        {
+            double all = 0, bad = 0, lo = double.PositiveInfinity, hi = 0;
+            for (int i = 0; i < q.Length; i++)
+            {
+                all += energy[i];
+                if (q[i] > 0 || !(omegaAbsolute[i] > 0)) continue;
+                bad += energy[i];
+                if (energy[i] > 0) { lo = Math.Min(lo, omegaAbsolute[i]); hi = Math.Max(hi, omegaAbsolute[i]); }
+            }
+            if (!(all > 0) || bad <= 1e-6 * all) return;
+            double c = 2 * Math.PI * PhysicalConstants.SpeedOfLightMPerS;
+            throw new InvalidOperationException(string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                "the n2 spectrum changes sign at lambda = {0:G4} to {1:G4} m, inside the pulse spectrum ({2:G3} of the energy); the photon-number-conserving form needs one sign over the pulse spectrum", c / hi, c / lo, bad / all));
+        }
+
+        private NonlinearMedium Copy()
+        {
+            var m = new NonlinearMedium { N2 = N2, RamanFraction = RamanFraction, Raman = Raman, EnableRaman = EnableRaman, EnableSelfSteepening = EnableSelfSteepening,
+                AreaRatio = AreaRatio, ShockTimeS = ShockTimeS, SpectralWeight = SpectralWeight, ReplaceKerr = ReplaceKerr, Rotational = Rotational, KerrAnisotropy = KerrAnisotropy, CubicAxes = CubicAxes,
+                N4 = N4, N6 = N6, KerrSaturationIntensityWPerM2 = KerrSaturationIntensityWPerM2, KerrSpectrum = KerrSpectrum };
+            m.ExtraResponses.AddRange(ExtraResponses);
+            return m;
+        }
+
         /// <summary>User-set shock time tau (s): the self-steepening factor is 1 + tau (omega - omega0) instead of omega / omega0. NaN (default): 1 / omega0.</summary>
         public double ShockTimeS { get; set; } = double.NaN;
         /// <summary>WP K8a: a real spectral weight g(omega) of the Kerr term at the absolute angular frequency omega (rad/s): the frequency-dependent Kerr
@@ -117,10 +190,8 @@ namespace UltrafastEngine.Physics
         /// <summary>A copy of this medium without one of its extra responses (the executor drops a negligible plasma term).</summary>
         public NonlinearMedium WithoutResponse(ITimeDomainResponse response)
         {
-            var m = new NonlinearMedium { N2 = N2, RamanFraction = RamanFraction, Raman = Raman, EnableRaman = EnableRaman, EnableSelfSteepening = EnableSelfSteepening,
-                AreaRatio = AreaRatio, ShockTimeS = ShockTimeS, SpectralWeight = SpectralWeight, ReplaceKerr = ReplaceKerr, Rotational = Rotational, KerrAnisotropy = KerrAnisotropy, CubicAxes = CubicAxes,
-                N4 = N4, N6 = N6, KerrSaturationIntensityWPerM2 = KerrSaturationIntensityWPerM2 };
-            m.ExtraResponses.AddRange(ExtraResponses.Where(r => !ReferenceEquals(r, response)));
+            var m = Copy();
+            m.ExtraResponses.RemoveAll(r => ReferenceEquals(r, response));
             return m;
         }
     }
@@ -272,6 +343,12 @@ namespace UltrafastEngine.Physics
         private readonly Models.SignalSet _signals;
         /// <summary>Laegsgaard area weights w(omega) = [A_eff(omega0) / A_eff(omega)]^(1/4) per frequency bin, or null (constant area).</summary>
         private readonly double[] _areaW;
+        /// <summary>With <see cref="NonlinearMedium.KerrSpectrum"/> and terms it does not act on: the chi(3) group (weighted by q) and the rest, as two
+        /// problems whose rates add; null otherwise (the weight q is then part of <see cref="_areaW"/>).</summary>
+        private readonly EnvelopeProblem _chi3, _rest;
+        /// <summary>q(omega) of the n2 spectrum, checked against the pulse spectrum at the first evaluation; null without one.</summary>
+        private readonly double[] _kerrQ;
+        private bool _kerrQChecked;
         /// <summary>WP K8a: the spectral weight g(omega) of the rate per frequency bin (0 at omega &lt;= 0), or null.</summary>
         private readonly double[] _specW;
         /// <summary>WP P11: indices of the bins at absolute omega &lt;= 0, where the nonlinear drive is set to zero (the
@@ -310,6 +387,22 @@ namespace UltrafastEngine.Physics
             _tLab = new double[n];
             _signals = Models.SignalSet.ForResponses(medium.ExtraResponses, grid.Time, _tArrival0, _tArrival0 + _tauElement);
             _areaW = AreaWeights(medium.AreaRatio, grid.OmegaAbsolute);
+            if (medium.HasKerrSpectrum)
+            {
+                if (medium.SpectralWeight != null) throw new InvalidOperationException("n2Spectrum does not combine with the spectral weight of a coating Kerr path");
+                if (medium.HasUnweightedTerms)
+                {
+                    _chi3 = new EnvelopeProblem(grid, medium.WeightedGroup(), beam, lengthM, phX, ampX, phY, ampY, scalar, tArrivalAtStart, elementCarrierGroupDelay, elementId);
+                    _rest = new EnvelopeProblem(grid, medium.UnweightedGroup(), beam, lengthM, phX, ampX, phY, ampY, scalar, tArrivalAtStart, elementCarrierGroupDelay, elementId);
+                }
+                else
+                {
+                    _kerrQ = medium.KerrSpectrumWeights(grid.OmegaAbsolute);
+                    var w = (double[])_kerrQ.Clone();
+                    if (_areaW != null) for (int i = 0; i < w.Length; i++) w[i] *= _areaW[i];
+                    _areaW = w;
+                }
+            }
             _nonPositive = NonPositiveIndices(grid.OmegaAbsolute);
             _specW = SpectralWeights(medium, grid.OmegaAbsolute);
             // two polarisations (WP B1): the isotropic instantaneous Kerr term is multiplication by a Hermitian 2x2 matrix in time, so (G M + M G) / 2 stays
@@ -521,12 +614,16 @@ namespace UltrafastEngine.Physics
         /// <summary>The device reason of a medium with n4, n6 or a saturating Kerr law (the kernels hold n2 only).</summary>
         internal const string HigherOrderDeviceReason = "higher-order Kerr (n4, n6 or a saturating Kerr law)";
 
+        /// <summary>The device reason of a medium with an n2 spectrum.</summary>
+        internal const string KerrSpectrumDeviceReason = "a frequency-dependent n2 (n2Spectrum)";
+
         /// <summary>Why <see cref="DeviceSpec"/> returns null (null when it does not).</summary>
         public string DeviceUnsupportedReason
         {
             get
             {
                 if (_m.AreaRatio != null) return "a frequency-dependent effective area (fiber effectiveArea)";
+                if (_m.HasKerrSpectrum) return KerrSpectrumDeviceReason;
                 if (_m.HasHigherOrderKerr) return HigherOrderDeviceReason;
                 if (_specW != null && (!_scalar || _m.EffectiveRamanFraction > 0 || _m.HasCubicAnisotropy)) return "a frequency-dependent Kerr coefficient (coating) with two polarisations or a Raman response";
                 if (_m.Rotational != null && (_m.Rotational as IPaddedKernelResponse)?.PaddedKernelSpectrum(_g.N, _g.DTime) == null) return "a rotational response without a padded kernel";
@@ -544,7 +641,7 @@ namespace UltrafastEngine.Physics
         /// responses, a rotational response without a padded kernel).</summary>
         public EnvelopeDeviceSpec DeviceSpec()
         {
-            if (_m.AreaRatio != null || _m.HasHigherOrderKerr) return null;
+            if (_m.AreaRatio != null || _m.HasHigherOrderKerr || _m.HasKerrSpectrum) return null;
             if (_specW != null && (!_scalar || _m.EffectiveRamanFraction > 0 || _m.HasCubicAnisotropy)) return null;
             Complex[] rot = null;
             if (_m.Rotational != null)
@@ -781,8 +878,26 @@ namespace UltrafastEngine.Physics
             }
         }
 
+        /// <summary>The energy per frequency bin of the states (both polarisations), for the n2-spectrum sign check.</summary>
+        internal static double[] BinEnergy(Complex[] state, int n)
+        {
+            var e = new double[n];
+            for (int i = 0; i < state.Length; i++) e[i % n] += state[i].Real * state[i].Real + state[i].Imaginary * state[i].Imaginary;
+            return e;
+        }
+
         public double Nonlinear(Complex[] state, double z, Complex[] rate)
         {
+            if (_chi3 != null)
+            {
+                double b = _chi3.Nonlinear(state, z, rate);
+                var other = new Complex[rate.Length];
+                b += _rest.Nonlinear(state, z, other);
+                for (int i = 0; i < rate.Length; i++) rate[i] += other[i];
+                LastMeanToPeak = Math.Abs(_m.N2) > 0 ? _chi3.LastMeanToPeak : _rest.LastMeanToPeak;
+                return b;
+            }
+            if (_kerrQ != null && !_kerrQChecked) { NonlinearMedium.CheckKerrSpectrumSupport(_kerrQ, _g.OmegaAbsolute, BinEnergy(state, _g.N)); _kerrQChecked = true; }
             if (FastPath || _specW != null) return NonlinearFast(state, z, rate);   // a spectral weight implies a Kerr (+ Raman) medium: the fast path's arithmetic
             int n = _g.N;
             double aeff = AreaAt(z);
@@ -1059,7 +1174,16 @@ namespace UltrafastEngine.Physics
     {
         public Models.SignalSet SampledSignals => _signals;
         /// <summary>Index at the carrier (handed to responses, e.g. chi(2)).</summary>
-        public double N0 { get; set; } = double.NaN;
+        public double N0
+        {
+            get => _n0;
+            set { _n0 = value; if (_chi3 != null) { _chi3.N0 = value; _rest.N0 = value; } }
+        }
+        private double _n0 = double.NaN;
+        // n2Spectrum with terms outside the chi(3) group: two problems whose rates add (as EnvelopeProblem); else q is part of _areaW
+        private readonly FieldProblem _chi3, _rest;
+        private readonly double[] _kerrQ;
+        private bool _kerrQChecked;
         private bool _dealias => _m.ExtraResponses.Any(r => r is Chi2Response);
         private readonly FieldGridMapping _map;
         private readonly NonlinearMedium _m;
@@ -1098,6 +1222,21 @@ namespace UltrafastEngine.Physics
             _signals = Models.SignalSet.ForResponses(medium.ExtraResponses, g.Time, _tArrival0, _tArrival0 + _tauElement);
             if (medium.SpectralWeight != null) throw new InvalidOperationException("a spectral weight of the nonlinear rate (a coating Kerr path) is defined for the 1-D envelope problem only, not the carrier-resolved one");
             _areaW = medium.AreaRatio == null ? null : EnvelopeProblem.AreaWeights(medium.AreaRatio, g.OmegaAbsolute.Select(Math.Abs).ToArray());
+            if (medium.HasKerrSpectrum)
+            {
+                if (medium.HasUnweightedTerms)
+                {
+                    _chi3 = new FieldProblem(map, medium.WeightedGroup(), beam, lengthM, phPos, ampPos, tArrivalAtStart, elementCarrierGroupDelay, elementId, phY, ampY, vector);
+                    _rest = new FieldProblem(map, medium.UnweightedGroup(), beam, lengthM, phPos, ampPos, tArrivalAtStart, elementCarrierGroupDelay, elementId, phY, ampY, vector);
+                }
+                else
+                {
+                    _kerrQ = medium.KerrSpectrumWeights(g.OmegaAbsolute);
+                    var w = (double[])_kerrQ.Clone();
+                    if (_areaW != null) for (int i = 0; i < w.Length; i++) w[i] *= _areaW[i];
+                    _areaW = w;
+                }
+            }
             Length = vector ? 2 * nf : nf;
             LinearRate = new Complex[Length];
             for (int k = 0; k < phPos.Length; k++)
@@ -1154,6 +1293,21 @@ namespace UltrafastEngine.Physics
 
         public double Nonlinear(Complex[] state, double z, Complex[] rate)
         {
+            if (_chi3 != null)
+            {
+                double b = _chi3.Nonlinear(state, z, rate);
+                var other = new Complex[rate.Length];
+                b += _rest.Nonlinear(state, z, other);
+                for (int i = 0; i < rate.Length; i++) rate[i] += other[i];
+                return b;
+            }
+            if (_kerrQ != null && !_kerrQChecked)
+            {
+                var g0 = _map.Field;
+                var en = EnvelopeProblem.BinEnergy(state, g0.N);
+                for (int j = 0; j <= g0.N / 2; j++) en[j] = 0;   // the propagated (positive) frequencies only
+                NonlinearMedium.CheckKerrSpectrumSupport(_kerrQ, g0.OmegaAbsolute, en); _kerrQChecked = true;
+            }
             if (_vector) return NonlinearVector(state, z, rate);
             var g = _map.Field;
             int nf = g.N;

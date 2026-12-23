@@ -144,7 +144,7 @@ every nonlinear element. They are a list under `"overrides"` in the system file 
   (default), `add` or `transform`: see [Modes](#modes).
 * **Element properties.** The keys an element's compiler reads through the override lookup: the numeric keys
   (`lengthM`, `aoiDeg`, `n2`, `semiDiameterM`, `focalLengthM`, `thicknessM`, ...), `material`, `beam`, `coating`,
-  `raman`, `selfSteepening`, `timeResponse`, `filter`, `enabled`, `nonlinear`, `replaceKerr`, `transverse`,
+  `raman`, `n2Spectrum`, `selfSteepening`, `timeResponse`, `filter`, `enabled`, `nonlinear`, `replaceKerr`, `transverse`,
   `ionization`, `ionizationRate` (a plasma channel's rate, with `channel`: [User ionisation rate](ionization.md#user-ionisation-rate)),
   `recombination` (alias `trapping`) and `avalanche` (the density-dependent terms of the plasma:
   [User recombination and avalanche rates](ionization.md#user-recombination-and-avalanche-rates)), `plasmaIndex` (the
@@ -153,7 +153,7 @@ every nonlinear element. They are a list under `"overrides"` in the system file 
   and `dispersionSource` (`auto`, `data` or `material`). A rule on a key that the element does not read
   this way matches nothing, and says so.
 * **Material properties.** `index`, `n2`, `kerrAnisotropy`, `raman` (with `fR` inside), `ramanFraction`,
-  `rotationalRaman`, `attenuation`, `lidt`.
+  `rotationalRaman`, `attenuation`, `lidt`, `n4M4PerW2`, `n6M6PerW3`, `kerrSaturationIntensityWPerM2`, `n2Spectrum`.
 * **Priority** (highest first): run-spec override > system-file override > data the system file carries for that
   element (for example traced group delay) > material default > engine default. Between two rules of the same source
   the later one wins. A material `index` override makes bulk elements of that material use the material model instead

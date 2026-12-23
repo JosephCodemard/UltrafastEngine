@@ -2,6 +2,10 @@
 
 ## 1.0.0 (2026-12-04)
 
+**n2 across the spectrum**
+- Added: `n2Spectrum` on materials and elements (`table`, `expression`, `twoBand`: the Sheik-Bahae two-band dispersion), in a photon-number-conserving separable form, in the 1-D, carrier-resolved and spatial (envelope equation) models ([Nonlinear physics](docs/reference/nonlinear.md#n2-across-the-spectrum)). Python: `material(..., n2_spectrum=...)`, `n2_spectrum_table`, `n2_spectrum_two_band`, `n2_spectrum_expression`. CPU only; refused with `uppe`, `longitudinal`, cubic anisotropy on a grid and a saturating Kerr law.
+- Tests: `KerrSpectrumTests` (12 new).
+
 **Built-in higher-order and saturating Kerr**
 - Added: `n4M4PerW2`, `n6M6PerW3` (index change n4 I² + n6 I³) and `kerrSaturationIntensityWPerM2` (n2 I / (1 + I/Isat)) on materials and elements, in the 1-D, carrier-resolved and spatial models, with the circular-light factors 2/5 and 8/35 and the terms in the B-integral ([Nonlinear physics](docs/reference/nonlinear.md#higher-order-and-saturating-kerr)). Python: `material(..., n4_m4_per_w2=..., n6_m6_per_w3=..., kerr_saturation_intensity_w_per_m2=...)`. CPU only.
 - Tests: `HigherOrderKerrTests` (9 new), `GpuTests.HigherOrderKerr_RunsOnTheCpuWithANote`.

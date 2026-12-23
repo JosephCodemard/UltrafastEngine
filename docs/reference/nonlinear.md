@@ -13,8 +13,8 @@ The keys that matter; every key with its default is in the [option reference](op
 
 | where | keys |
 |---|---|
-| material ([`material`](options.md#material)) | `n2` (m²/W), `n4M4PerW2`, `n6M6PerW3`, `kerrSaturationIntensityWPerM2`, `raman` (a delayed-response model, below), `ramanFraction`, `kerrAnisotropy` |
-| element ([`nonlinearMedium`](options.md#nonlinearmedium)) | `nonlinear`, `n2`, `n4M4PerW2`, `n6M6PerW3`, `kerrSaturationIntensityWPerM2` and `kerrAnisotropy` (override the material's), `raman`, `fR`, `selfSteepening`, `kerrLens`, `kerrLensModel`, `kerrCutAxis`, `kerrAzimuthDeg`, `timeResponse`, `replaceKerr`, `beam` |
+| material ([`material`](options.md#material)) | `n2` (m²/W), `n4M4PerW2`, `n6M6PerW3`, `kerrSaturationIntensityWPerM2`, `n2Spectrum`, `raman` (a delayed-response model, below), `ramanFraction`, `kerrAnisotropy` |
+| element ([`nonlinearMedium`](options.md#nonlinearmedium)) | `nonlinear`, `n2`, `n4M4PerW2`, `n6M6PerW3`, `kerrSaturationIntensityWPerM2`, `n2Spectrum` and `kerrAnisotropy` (override the material's), `raman`, `fR`, `selfSteepening`, `kerrLens`, `kerrLensModel`, `kerrCutAxis`, `kerrAzimuthDeg`, `timeResponse`, `replaceKerr`, `beam` |
 | run spec [`physics`](options.md#physics) | `nonlinear`, `selfSteepening`, `raman`, `fieldMode` (`auto`, `envelope`, `carrier`), `fieldHarmonic` (default 3), `polarization` (`jones`, `scalar`) |
 | run spec [`stepper`](options.md#stepper) | `method` (`adaptive`, `rk4ip`), `tolerance` (1e-6), `maxPhasePerStepRad` (0.01), `maxAreaChangePerStep` (0.05), `minStepM`, `maxStepM`, `maxSteps`, `steps` |
 
@@ -354,6 +354,54 @@ intensity in W/m²:
 ```
 
 A user response follows the intensity at each instant, is not part of the reported B-integral and forces the general solver path.
+
+## n2 across the spectrum
+
+`n2Spectrum`, on a material or on an element (which wins), makes n2 vary with frequency. It sets the **shape** only: the value at the
+element's carrier ω0 is the element's `n2`, and the propagation uses the ratio n2(ω) / n2(ω0).
+
+| kind | keys | n2(ω) |
+|---|---|---|
+| `table` | `wavelengthsM`, `n2M2PerW` | linear in frequency between the points, constant beyond the ends; a warning when the table's value at the carrier differs from `n2` by more than 1e-3 |
+| `expression` | `expr`, `params` | an expression of `lambda` (m) and `omega` (rad/s), up to a common factor |
+| `twoBand` | `bandGapEv` | the two-band dispersion of a solid, G2(ħω / Eg) |
+
+```json
+{ "id": "glass", "type": "bulk", "material": "FusedSilica", "lengthM": 0.002,
+  "n2Spectrum": { "kind": "twoBand", "bandGapEv": 9.0 }, "beam": { "kind": "constant", "radiusM": 1e-4 } }
+```
+
+In Python: `material(..., n2_spectrum=...)` or `bulk(..., n2Spectrum=...)` with `n2_spectrum_table`, `n2_spectrum_two_band` or
+`n2_spectrum_expression` from `ultrafast.build`. A run override with `property: "n2Spectrum"` replaces the model.
+
+The model is separable, χ(3)(ω; ω1, ω2, −ω3) ∝ q(ω) q(ω1) q(ω2) q(ω3) with q(ω) = (n2(ω) / n2(ω0))^(1/4). The χ(3) group (Kerr,
+Raman, cubic anisotropy, rotational Raman) is evaluated from B(ω) = q(ω) A(ω) and its rate is multiplied by q(ω), the form of the
+[frequency-dependent effective area](fibers.md#frequency-dependent-effective-area). It follows that
+
+* with self-steepening the photon number is conserved exactly, and without it the energy;
+* a narrow band at ω gets self-phase modulation with n2(ω);
+* a weak probe at ω_p beside a pump at ω_s gets the cross-phase 2 √(n2(ω_p) n2(ω_s)) I_s, the geometric mean. That is a statement of this
+  model, not of a measured χ(3).
+
+n4, n6, plasma, populations and user responses are not weighted. The reported B-integral takes n2 at the carrier times the intensity of
+the weighted field B, and the grid planner and `kerrLens` use n2 at the carrier. The number of frequencies that n2 is evaluated at is the
+grid's, so no resampling is involved.
+
+n2 must keep one sign over the pulse spectrum: where the ratio is zero or negative the χ(3) terms do not drive that frequency (a note),
+and a pulse with more than 1e-6 of its energy there is an error that names the wavelength range.
+
+**Two-band dispersion.** `twoBand` follows eq. (6) of M. Sheik-Bahae, D. J. Hagan and E. W. Van Stryland, Phys. Rev. Lett. 65, 96 (1990),
+with x = ħω / Eg:
+
+G2(x) = [−2 + 6x − 3x² − x³ − ¾x⁴ − ¾x⁵ + 2(1 − 2x)^(3/2) Θ(1 − 2x)] / (64 x⁶),
+
+with G2(0) = 7/512 and a change of sign near x = 0.7. The two ¾ coefficients are garbled in the scan that was read and were fixed by the
+requirement that G2 stays finite at x → 0. Only the refraction is used: the two-photon absorption that the same model implies above
+x = 0.5 is not added (give it as a `twoPhotonAbsorption` time response).
+
+On transverse grids `n2Spectrum` works with the envelope equation; `transverse.equation: "uppe"`, `transverse.longitudinal` and a cubic
+Kerr anisotropy are refused with it. It does not combine with a saturating Kerr law. The device back-ends do not hold it: the element
+runs on the CPU, with a note.
 
 ## Carrier-resolved field model
 

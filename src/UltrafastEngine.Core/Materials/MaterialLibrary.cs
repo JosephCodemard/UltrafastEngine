@@ -276,6 +276,11 @@ namespace UltrafastEngine.Materials
             Higher("n4M4PerW2", "m^4/W^2", v => m.N4 = v);
             Higher("n6M6PerW3", "m^6/W^3", v => m.N6 = v);
             Higher("kerrSaturationIntensityWPerM2", "W/m^2", v => m.KerrSaturationIntensityWPerM2 = v);
+            if (o.TryGet("n2Spectrum", out var ns) && !ns.IsNull)
+            {
+                m.N2Spectrum = reg.Create<IKerrSpectrum>("n2Spectrum", ModelSpec.FromJson(ns, source, origin + ".n2Spectrum"));
+                m.Provenance["n2Spectrum"] = (m.N2Spectrum.Description, source, origin);
+            }
             if (o.Has("n2")) { m.Used.Remove("n2"); m.N2 = o.GetDouble("n2", 0); m.Provenance["n2"] = (m.N2.ToString("G4", System.Globalization.CultureInfo.InvariantCulture) + " m^2/W", source, origin); }
             if (o.TryGet("rotationalRaman", out var rr) && !rr.IsNull)
             {

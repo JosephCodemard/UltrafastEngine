@@ -207,6 +207,7 @@ The sections above describe the main flow. These tables name the remaining files
 | `Gain/FiberRateEquations.cs` | saturated rate-equation gain of a doped fibre with forward and backward ASE |
 | `Lasers/Absorbers.cs` | saturable absorbers acting on the main beam in the time domain |
 | `Materials/Material.cs` | `Material`: index, n2, Raman, damage threshold and the quantities used |
+| `Materials/KerrSpectrum.cs` | `n2Spectrum`: `IKerrSpectrum` with `TableKerrSpectrum`, `ExpressionKerrSpectrum`, `TwoBandKerrSpectrum` (G2 dispersion); the weights are applied in `Physics/Nonlinear.cs` and `Transverse/SpatialPropagation.cs` |
 | `Materials/MaterialLibrary.cs` | the built-in materials and the resolver for material definitions and overrides |
 | `Materials/IndexModels.cs` | helpers shared by the index models |
 | `Materials/RamanModels.cs` | the Raman response models (Lin and Agrawal fused silica, Blow-Wood, tables) |

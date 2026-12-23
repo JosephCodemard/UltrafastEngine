@@ -511,6 +511,7 @@ namespace UltrafastEngine.Engine
                     throw new ModelException("element '" + ce.Id + "': carrier-resolved propagation in a cubic-anisotropic Kerr medium (XPW) is vector and takes the Kerr and Raman responses only, plus the built-in plasma; "
                         + "this element has " + vwhy + " (" + string.Join(", ", ce.Nonlinear.Medium.ExtraResponses.Select(r => r.Description).Concat(ce.Nonlinear.Medium.Rotational != null ? new[] { "rotational Raman" } : new string[0]))
                         + "). Use physics.fieldMode \"envelope\", remove that response, or remove kerrAnisotropy.");
+                if (ce.Nonlinear.Medium.HasKerrSpectrum) ReportKerrSpectrumRange(c, ce, ce.Nonlinear.Medium);
                 if (ce.Nonlinear.CarrierResolved && !ce.Nonlinear.Medium.ReplaceKerr && (ce.Nonlinear.Medium.N4 != 0 || ce.Nonlinear.Medium.N6 != 0))
                 {
                     int need = ce.Nonlinear.Medium.N6 != 0 ? 7 : 5;
@@ -1682,6 +1683,39 @@ namespace UltrafastEngine.Engine
                     + ") and a saturating one (kerrSaturationIntensityWPerM2 " + sat.ToString("G4", CultureInfo.InvariantCulture) + "); choose one law (set the other's keys to 0 or leave them out)");
         }
 
+        /// <summary>The n2 spectrum (element &gt; override &gt; material): only its shape is used, as the ratio to the value at the element's carrier,
+        /// where n2 is the element's resolved value. A table in m^2/W that differs from it there by more than 1e-3 gives a warning.</summary>
+        private static void ApplyKerrSpectrum(Ctx c, SystemElement e, Material m, NonlinearMedium med)
+        {
+            var spec = Model(c, e, "n2Spectrum", out var src);
+            IKerrSpectrum s = spec != null ? c.Reg.Create<IKerrSpectrum>("n2Spectrum", spec) : m.N2Spectrum;
+            if (s == null) return;
+            double w0 = c.Omega0, v0 = s.Value(w0);
+            if (!(v0 > 0 || v0 < 0) || double.IsInfinity(v0))
+                throw new ModelException("element '" + e.Id + "': n2Spectrum (" + s.Description + ") gives " + v0.ToString("G4", CultureInfo.InvariantCulture) + " at the carrier; it must be a finite non-zero number there, as the spectrum is used relative to it");
+            if (med.HasKerrSaturation)
+                throw new ModelException("element '" + e.Id + "': n2Spectrum does not combine with kerrSaturationIntensityWPerM2; remove one of them");
+            med.KerrSpectrum = w => s.Value(w) / v0;
+            if (s is TableKerrSpectrum table) { med.KerrSpectrumTableMin = table.OmegaMin; med.KerrSpectrumTableMax = table.OmegaMax; }
+            c.Out.Provenance.Record("element:" + e.Id, "n2Spectrum", s.Description, spec != null ? src : ModelSource.MaterialDefault, spec != null ? spec.Origin : "material " + m.Name);
+            if (s.IsAbsolute && Math.Abs(v0 - med.N2) > 1e-3 * Math.Abs(med.N2))
+                c.Out.Warnings.Add(string.Format(CultureInfo.InvariantCulture, "Element '{0}': the n2Spectrum table gives {1:G4} m^2/W at the carrier but the element's n2 is {2:G4} m^2/W; the run uses n2 at the carrier and the table's shape. Set n2 to the table value to use the table's magnitude.", e.Id, v0, med.N2));
+        }
+
+        /// <summary>Notes on an n2 spectrum that the grid shows: frequencies where n2 changes sign (no chi(3) drive there) and a table that ends
+        /// inside the input spectrum (down to 1e-4 of its peak).</summary>
+        private static void ReportKerrSpectrumRange(Ctx c, CompiledElement ce, NonlinearMedium med)
+        {
+            var input = c.Out.Input; var w = input.Grid.OmegaAbsolute;
+            if (w.Any(x => x > 0 && !(med.KerrSpectrum(x) > 0)))
+                ce.Notes.Add("n2Spectrum: n2 changes sign inside the frequency grid; the chi(3) terms do not drive those frequencies");
+            if (double.IsNaN(med.KerrSpectrumTableMin)) return;
+            var p = input.SpectralIntensity();
+            double peak = p.Max();
+            if (Enumerable.Range(0, w.Length).Any(i => p[i] > 1e-4 * peak && (w[i] < med.KerrSpectrumTableMin || w[i] > med.KerrSpectrumTableMax)))
+                ce.Notes.Add("n2Spectrum: the input spectrum reaches past the ends of the table; n2 is held constant there");
+        }
+
         /// <summary>Lists, in the provenance and the run notes, the catalogue values of the material that a nonlinear element really used
         /// (a value the run spec or the system file overrides is not listed).</summary>
         private static void ReportNonlinearCatalogue(Ctx c, SystemElement e, Material m, NonlinearMedium med, bool n2Overridden, bool kerrOverridden, bool ramanOverridden)
@@ -1809,6 +1843,7 @@ namespace UltrafastEngine.Engine
             if (!fibreN2) med.N2 = ResolveScalar(c, e, "n2", med.N2, ref n2Src, out n2How);
             c.Out.Provenance.Record("element:" + e.Id, "n2", med.N2.ToString("G4", CultureInfo.InvariantCulture) + " m^2/W" + (n2How != null ? " (" + n2How + ")" : ""), n2Src, n2r?.Origin ?? (n2InElement ? "element " + e.Id : "material " + m.Name));
             ApplyHigherOrderKerr(c, e, m, med);
+            ApplyKerrSpectrum(c, e, m, med);
             // cubic anisotropy of the electronic Kerr response: element > override > material; orientation from the element
             var kar = Find(c, e, "kerrAnisotropy");
             med.KerrAnisotropy = kar != null ? kar.RawValue.AsDouble() : e.Json.Has("kerrAnisotropy") ? e.Json.GetDouble("kerrAnisotropy", 0) : m.KerrAnisotropy;

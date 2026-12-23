@@ -57,6 +57,8 @@ namespace UltrafastEngine.Materials
         /// <summary>Higher-order Kerr coefficients n4 (m^4/W^2) and n6 (m^6/W^3): Delta n also holds n4 I^2 + n6 I^3. 0: none (no catalogue values).</summary>
         public double N4 { get; set; }
         public double N6 { get; set; }
+        /// <summary>The shape of n2 across the spectrum (null: constant); the value at the carrier stays <see cref="N2"/>.</summary>
+        public IKerrSpectrum N2Spectrum { get; set; }
         /// <summary>Saturation intensity (W/m^2) of the instantaneous Kerr term; NaN: none.</summary>
         public double KerrSaturationIntensityWPerM2 { get; set; } = double.NaN;
         /// <summary>Delayed (Raman) fraction f_R of the Kerr response.</summary>
@@ -111,7 +113,7 @@ namespace UltrafastEngine.Materials
         {
             var copy = new Material
             {
-                Name = Name, Index = Index, IndexReference = IndexReference, Attenuation = Attenuation, N2 = N2, KerrAnisotropy = KerrAnisotropy, N4 = N4, N6 = N6, KerrSaturationIntensityWPerM2 = KerrSaturationIntensityWPerM2,
+                Name = Name, Index = Index, IndexReference = IndexReference, Attenuation = Attenuation, N2 = N2, KerrAnisotropy = KerrAnisotropy, N4 = N4, N6 = N6, KerrSaturationIntensityWPerM2 = KerrSaturationIntensityWPerM2, N2Spectrum = N2Spectrum,
                 RamanFraction = RamanFraction, Raman = Raman, Lidt = Lidt, IsGas = IsGas, Notes = Notes,
                 Rotational = Rotational, GasSpecies = GasSpecies, GasMixture = GasMixture, GasPressureBar = GasPressureBar, GasTemperatureK = GasTemperatureK, Ionization = Ionization,
                 GasDensityRatio = GasDensityRatio, GasDensityModel = GasDensityModel

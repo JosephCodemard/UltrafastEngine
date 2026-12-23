@@ -52,7 +52,7 @@ namespace UltrafastEngine.Models
         /// <summary>The signal values model functions receive (null when there are none).</summary>
         internal IReadOnlyDictionary<string, double[]> SignalValues => Signals.Count > 0 ? Signals.ReferenceValues : null;
 
-        public static readonly string[] Categories = { "index", "attenuation", "timeResponse", "filter", "beam", "delayedResponse", "aperture", "field" };
+        public static readonly string[] Categories = { "index", "attenuation", "timeResponse", "filter", "beam", "delayedResponse", "aperture", "field", "n2Spectrum" };
 
         public void Register<T>(string category, string kind, Func<ModelSpec, ModelRegistry, T> factory) where T : class
         {
@@ -256,6 +256,11 @@ namespace UltrafastEngine.Models
             r.Register<IAttenuation>("attenuation", "callback", (s, reg) => reg.TryGetFunction(s.Json.GetString("name"), out var fn, out var fl)
                 ? new FunctionAttenuationModel(s.Json.GetString("name"), Checked(fn, fl, s, ModelCategory.Attenuation), fl, s.Params(), reg.SignalValues)
                 : (IAttenuation)new FunctionAttenuation(new CallbackIndex(s.Json.GetString("name"), reg.GetCallback<IndexCallback>(s.Json.GetString("name"), s.Origin))));
+
+            // ---- n2 across the spectrum (Materials/KerrSpectrum.cs)
+            r.Register<IKerrSpectrum>("n2Spectrum", "table", (s, _) => new TableKerrSpectrum(s.Json.GetDoubleArray("wavelengthsM"), s.Json.GetDoubleArray("n2M2PerW")));
+            r.Register<IKerrSpectrum>("n2Spectrum", "expression", (s, _) => new ExpressionKerrSpectrum(s.Json.GetRequiredString("expr", s.Origin), s.Params()));
+            r.Register<IKerrSpectrum>("n2Spectrum", "twoBand", (s, _) => new TwoBandKerrSpectrum(s.GetRequired("bandGapEv")));
 
             // ---- delayed (Raman) response
             r.Register<IDelayedResponse>("delayedResponse", "none", (s, _) => null);

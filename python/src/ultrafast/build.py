@@ -825,12 +825,29 @@ def sampled_beam(z_m: Sequence[float], radius_m: Sequence[float]) -> dict:
 def material(index: Any = None, n2: Optional[float] = None, base: Optional[str] = None, raman: Any = None,
              attenuation: Any = None, gas: Optional[Mapping[str, Any]] = None, index_reference: Optional[str] = None,
              n4_m4_per_w2: Optional[float] = None, n6_m6_per_w3: Optional[float] = None,
-             kerr_saturation_intensity_w_per_m2: Optional[float] = None, **extra) -> dict:
+             kerr_saturation_intensity_w_per_m2: Optional[float] = None, n2_spectrum: Optional[Mapping[str, Any]] = None, **extra) -> dict:
     """A material block. ``n4_m4_per_w2`` and ``n6_m6_per_w3`` add n4 I^2 + n6 I^3 to the Kerr index change;
-    ``kerr_saturation_intensity_w_per_m2`` saturates the instantaneous Kerr term, n2 I / (1 + I/Isat), and excludes them."""
+    ``kerr_saturation_intensity_w_per_m2`` saturates the instantaneous Kerr term, n2 I / (1 + I/Isat), and excludes them. ``n2_spectrum``: how n2 varies across the spectrum
+    (:func:`n2_spectrum_table`, :func:`n2_spectrum_two_band` or :func:`n2_spectrum_expression`)."""
     return _clean({"base": base, "index": index, "indexReference": index_reference, "n2": n2, "raman": raman,
-                   "n4M4PerW2": n4_m4_per_w2, "n6M6PerW3": n6_m6_per_w3, "kerrSaturationIntensityWPerM2": kerr_saturation_intensity_w_per_m2,
+                   "n4M4PerW2": n4_m4_per_w2, "n6M6PerW3": n6_m6_per_w3, "kerrSaturationIntensityWPerM2": kerr_saturation_intensity_w_per_m2, "n2Spectrum": n2_spectrum,
                    "attenuation": attenuation, "gas": gas, **extra})
+
+
+def n2_spectrum_table(wavelengths_m: Sequence[float], n2_m2_per_w: Sequence[float]) -> dict:
+    """An ``n2Spectrum`` from a table of n2 (m^2/W) against vacuum wavelength (linear in frequency, constant beyond the ends). Only the
+    shape is used: the value at the carrier is the element's n2."""
+    return {"kind": "table", "wavelengthsM": [float(x) for x in wavelengths_m], "n2M2PerW": [float(x) for x in n2_m2_per_w]}
+
+
+def n2_spectrum_two_band(band_gap_ev: float) -> dict:
+    """An ``n2Spectrum`` with the two-band dispersion of a solid of band gap ``band_gap_ev`` (Sheik-Bahae, Hagan and Van Stryland 1990)."""
+    return {"kind": "twoBand", "bandGapEv": float(band_gap_ev)}
+
+
+def n2_spectrum_expression(expr: str, params: Optional[Mapping[str, float]] = None) -> dict:
+    """An ``n2Spectrum`` from an expression of ``lambda`` (m) and ``omega`` (rad/s), used relative to its value at the carrier."""
+    return _clean({"kind": "expression", "expr": expr, "params": None if params is None else dict(params)})
 
 
 def sellmeier(B: Sequence[float], C: Sequence[float]) -> dict:

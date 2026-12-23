@@ -410,6 +410,13 @@ namespace UltrafastEngine.Schema
                 .Str("expr", "Expression in t (s) and the entries of params", null, true).Num("fR", "", "Raman (delayed) fraction of n2").Num("anisotropicFraction", "", AF, "0"));
             add(new ComponentSpec("model:delayedResponse", "callback", "Delayed response h(t) from a registered callback, normalised to unit integral on the grid and forced causal.").DocAt(R).Open()
                 .Str("name", "Registered callback name", null, true).Num("fR", "", "Raman (delayed) fraction of n2").Num("anisotropicFraction", "", AF, "0"));
+            const string NS = "reference/nonlinear.md#n2-across-the-spectrum";
+            add(new ComponentSpec("model:n2Spectrum", "table", "n2 against wavelength, linear in frequency between the points and constant beyond the ends. Only the shape is used: the value at the carrier is the element's n2.").DocAt(NS)
+                .Arr("wavelengthsM", "m", "Vacuum wavelengths").Arr("n2M2PerW", "m^2/W", "n2 at each wavelength"));
+            add(new ComponentSpec("model:n2Spectrum", "expression", "n2 as an expression of lambda (m) and omega (rad/s), up to one common factor: the value at the carrier is the element's n2.").DocAt(NS).Open()
+                .Str("expr", "Expression in lambda (m), omega (rad/s) and the entries of params", null, true));
+            add(new ComponentSpec("model:n2Spectrum", "twoBand", "The two-band dispersion of a solid (Sheik-Bahae, Hagan and Van Stryland 1990): n2 proportional to G2(hbar omega / Eg). Refraction only.").DocAt(NS)
+                .Num("bandGapEv", "eV", "Band gap Eg", required: true));
             // ionisation rate kinds (Physics/UserIonizationRate.cs): override property ionizationRate
             const string IR = "reference/ionization.md#user-ionisation-rate";
             const string IRV = "I (W/m^2, cycle-averaged), I_inst (W/m^2), E (V/m, carrier-resolved only, else NaN), omega0 (rad/s), lambda0 (m), n0, t, t_lab (s), x, y, z (m), base (1/s, the built-in rate; add and transform), signals and the entries of params";
