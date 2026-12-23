@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1773 tests** in 197 classes. **1413** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **46** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1781 tests** in 198 classes. **1420** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **46** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -159,6 +159,7 @@ Every C# test of the engine: **1773 tests** in 197 classes. **1413** of them che
 | [Plugin scaffold and guides](#pluginscaffoldtests) | `PluginScaffoldTests` | 7 | 2 |
 | [Plugins: registration, installation, versions, cameras](#plugintests) | `PluginTests` | 8 | 2 |
 | [Polarisation: waveplates, Brewster windows, basis transport](#polarizationtests) | `PolarizationTests` | 4 | 3 |
+| [Photo-ionisation and plasma](#populationpersisttests) | `PopulationPersistTests` | 8 | 7 |
 | [Photo-ionisation and plasma](#populationtests) | `PopulationTests` | 13 | 13 |
 | [Transverse profile between its stored frequencies](#profilespectralinterpolationtests) | `ProfileSpectralInterpolationTests` | 4 | 4 |
 | [Nonlinear envelope propagation](#propagationtests) | `PropagationTests` | 11 | 7 |
@@ -2665,6 +2666,21 @@ Polarisation: waveplates, Brewster windows, basis transport.
 | `BrewsterWindow_TransmitsPOnly` | Fresnel equations at Brewster's angle | 1e-10, 1e-09 |
 | `CircularLight_ReflectedAtAnAngle_BecomesElliptical_AsFresnelSays` | Fresnel equations (Born & Wolf 1.5): r_s = (cos i - n cos t)/(cos i + n cos t), r_p = (n cos i - cos t)/(n cos i + cos t); circular light reflected keeps the 90 deg phase but its amplitudes become \|r_p\|, \|r_s\|: \|S3\| = 2\|r_s r_p\|/(r_s^2 + r_p^2), \|S1\| = \|r_s^2 - r_p^2\|/(r_s^2 + r_p^2) | 1e-9 |
 | `Waveplates_RotateAndCirculariseAsExpected` | Jones calculus | 1e-09, 1e-06, 0.1 % |
+
+## PopulationPersistTests
+
+Photo-ionisation and plasma.
+
+| test | reference | tolerance |
+|---|---|---|
+| `Default_ResetsEveryPass` | without persist every pass starts from initialM3: the second plate is a fresh Frantz-Nodvik absorber, and persist false is the same run bit for bit | 1e-5 (Frantz-Nodvik), exact |
+| `Errors` | -- | -- |
+| `LinearDecay_TwoPlatesInALabelGroup_GeometricCarryOver` | linear decay carried between two plates of one medium with a fixed dark gap: X_end,B = X_gen + X_end,A exp(-(darkTime + window) / tau), X_gen from the generation integral of the input | 1e-8 |
+| `NonLinearDarkDecay_MatchesTheClosedForm` | dark gap with a nonlinear decay dX/dt = -X/tau - k X^2 (relaxed by RK4): X(t) = X0 exp(-t/tau) / (1 + k tau X0 (1 - exp(-t/tau))) | 1e-7 (about 100 RK4 sub-steps with rate x step <= 0.05) |
+| `Radial_LinearDecay_CarriesOverAtEveryPoint` | the linear carry-over at every point of a radial grid: X_end,B = X_end,A (1 + exp(-(darkTime + window) / tau)) on the axis (the field is not depleted and does not diffract over 100 um) | 1e-8 |
+| `RingDownLoop_SteadyStateIsTheGeometricSum` | ring-down loop with a plate and a partial mirror: X_k = g_k + X_(k-1) exp(-T_rt / tau), T_rt = delay + n L / c, g_k from the energy into pass k; the record of a looped element holds the final density of the last pass | 1e-8 |
+| `SlowAbsorber_TwoPasses_EqualFrantzNodvikOfTheSummedFluence` | slow absorber with no recovery passed twice (same medium, same depth): Phi1(z) + Phi2(z) obeys the single-pulse equation, so E1out + E2out = A F_s ln[1 + T0 (exp((E1in + E2in)/(A F_s)) - 1)] | 1e-5 |
+| `Study_PointsDoNotShareTheStore` | identity: a study with a persisting population gives the same numbers in parallel as one point at a time, with the prefix cache off | 1e-15 |
 
 ## PopulationTests
 

@@ -211,6 +211,8 @@ namespace UltrafastEngine.Physics
         public double[] SnapshotZ { get; set; }
         /// <summary>Called as (index into <see cref="SnapshotZ"/>, z, state copy).</summary>
         public Action<int, double, Complex[]> OnSnapshot { get; set; }
+        /// <summary>Optional (CPU steppers): when set, the positions (m) of the accepted step ends are appended.</summary>
+        public List<double> AcceptedZ { get; set; }
     }
 
     // ============================================================================== envelope problem
@@ -1468,6 +1470,7 @@ namespace UltrafastEngine.Physics
                 Mul(half, beta, beta);
                 for (int i = 0; i < n; i++) a[i] = beta[i] + h / 6.0 * k4[i];
                 k = new Complex[n];
+                stats.AcceptedZ?.Add(z + h);
                 stats.Accepted++; open0 = pk; open0R = pk * rk; openM = 0.5 * (pk2 + pk3); openMR = 0.5 * (pk2 * rk2 + pk3 * rk3);   // closed by the next start
                 stats.MinStepM = Math.Min(stats.MinStepM, h); stats.MaxStepM = Math.Max(stats.MaxStepM, h);
                 if (nSnap > 0 && (s + 1) % perSnap == 0) { int ks = (s + 1) / perSnap - 1; stats.OnSnapshot(ks, stats.SnapshotZ[ks], (Complex[])a.Clone()); }
@@ -1572,6 +1575,7 @@ namespace UltrafastEngine.Physics
                     stats.BIntegralRad += BIntegralStep(pk, pkM, pk5, h);
                     stats.BIntegralPulseAveragedRad += BIntegralStep(pk * rk, pkMR, pk5 * rk5, h);
                     stats.MinStepM = Math.Min(stats.MinStepM, h); stats.MaxStepM = Math.Max(stats.MaxStepM, h);
+                    stats.AcceptedZ?.Add(zEnd);
                     z += h; pk = pk5; rk = rk5;
                     { var t = a; a = a4; a4 = t; t = kN; kN = k5; k5 = t; }   // a <- a4, kN <- k5 (buffers swapped, not copied)
                     if (onWall && z < L * (1 - 1e-12)) { pk = p.Nonlinear(a, z + 1e-9 * h, kN); rk = MeanToPeak(p); } // the other side of the wall

@@ -41,7 +41,7 @@ The items below are part of 1.0.0 and are not in the engine yet.
 * **Nonlinear optics:** bulk saturable and reverse-saturable absorbers, resolved along z; built-in higher-order Kerr kinds (n4, n6 and
   saturating); an n2 that varies across the spectrum; χ(3) four-wave mixing between crystal fields; multi-stage and molecular ionisation
   (MO-ADK, Yudin-Ivanov), including ions that ionise again; plasma attachment and diffusion; electron and hole densities as separate
-  states, and a hot-electron temperature, with their own Drude terms; population states that persist between passes of the same element.
+  states, and a hot-electron temperature, with their own Drude terms.
 * **THz generation:** tilted pulse front, two-colour plasma THz and THz material dispersion.
 * **Backward waves:** a bidirectional solver for backward waves and reflections inside nonlinear media. It ships in 1.0.0 only if it
   passes its analytic tests; otherwise it moves to 1.1.0.

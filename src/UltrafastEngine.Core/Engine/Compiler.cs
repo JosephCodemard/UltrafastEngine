@@ -960,7 +960,9 @@ namespace UltrafastEngine.Engine
                 WarnModifier(c, r, "element " + e.Id, model.Description);
                 c.Out.Provenance.Record("element:" + e.Id, prop, model.Description, r.Source, r.Origin);
                 ce.Notes.Add(prop + " " + model.Label + ": " + (model.IsCallback ? "the history callback computes the states (one call per evaluation; the element is not cached)" : "the states are integrated with classical RK4 (sub-steps with rate x step <= "
-                    + RateSystem.MaxRateStep.ToString(CultureInfo.InvariantCulture) + ", the intensity interpolated linearly between samples)") + " from initialM3 at the start of the time window at every pass; " + resp.DeviceReason);
+                    + RateSystem.MaxRateStep.ToString(CultureInfo.InvariantCulture) + ", the intensity interpolated linearly between samples)") + (model.Persist
+                    ? " from initialM3 on the first pass and from the states the previous pass left, relaxed with the light off, on later passes; "
+                    : " from initialM3 at the start of the time window at every pass; ") + resp.DeviceReason);
             }
             return list;
         }

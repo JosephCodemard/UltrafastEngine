@@ -283,6 +283,7 @@ namespace UltrafastEngine.Engine
             foreach (var r in rules)
             {
                 var model = PopulationModel.Create(r, c.Reg, Fingerprint);
+                if (model.Persist) throw new ModelException(model.Origin + ": persist is not available for a population in a coating layer (its states reset at every reflection). Remove persist, or put the population on a bulk element.");
                 if (model.CouplesToPlasma && !hasCarriers)
                     throw new ModelException(model.Origin + ": population \"" + model.Label + "\" couples to the plasma (\"couplesTo\": \"plasma\") but " + where + " has no free carriers to couple to. Add \"carriers\" (material, order, sigmaK, ...) to the coating's nonlinear block, or remove couplesTo (the population then runs on the local intensity alone).");
                 if (!labels.Add(model.Label)) throw new ModelException(model.Origin + ": " + where + " already has a population labelled \"" + model.Label + "\"; give each population its own \"label\".");

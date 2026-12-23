@@ -113,8 +113,11 @@ namespace UltrafastEngine.Engine
         /// </summary>
         public static RunResult RunElements(CompiledRun parent, IEnumerable<CompiledElement> elements, PulseField input, CancellationToken cancel = default)
         {
+            var list = elements.ToList();
+            if (list.Any(x => x.Enabled && PopulationResponse.Persisting(MediumOf(x))))
+                throw new Models.ModelException("persist is not available for a population inside an oscillator or resonator model (each round trip is its own execution, so the states would reset). Use a ringDown loop in the system, or remove persist.");
             var sub = new CompiledRun { System = parent.System, Run = parent.Run, Registry = parent.Registry, Grid = input.Grid, Input = input, GridPlan = parent.GridPlan, RequestedOmega0 = parent.RequestedOmega0 };
-            sub.Elements.AddRange(elements);
+            sub.Elements.AddRange(list);
             return Execute(sub, null, cancel, false);
         }
 
@@ -161,14 +164,17 @@ namespace UltrafastEngine.Engine
             // the carried Kerr-lensed beam (CarriedBeam.cs) is not kept in the records: a run with a kerrLens element in the prefix runs in full
             bool lensInPrefix = resumeBase != null && cr.Elements.Take(Math.Min(resumeIndex, count)).Any(x => x.Enabled && (x.Nonlinear?.KerrLens != null || x.FaceSegments.Any(f => f.Segment.Thermal != null)) && x.BeamOut != null);
             if (lensInPrefix) res.Notes.Add("prefix cache: not used, a kerrLens element or a heated mirror before the changed one carries its run-time beam on");
-            if (resumeBase != null && resumeIndex > 0 && !lensInPrefix && cr.Graph?.IsBranched != true && resumeBase.Output.Grid.N == cr.Grid.N && Math.Abs(resumeBase.Output.Grid.DTime - cr.Grid.DTime) < 1e-12 * cr.Grid.DTime)
+            bool persisting = HasPersistingPopulation(cr);
+            if (persisting && cr.GraphCache != null) { cr.GraphCache = null; res.Notes.Add("node cache: not used, a population persists between passes"); }
+            if (persisting && resumeBase != null && resumeIndex > 0) res.Notes.Add("prefix cache: not used, a population persists between passes");
+            if (!persisting && resumeBase != null && resumeIndex > 0 && !lensInPrefix && cr.Graph?.IsBranched != true && resumeBase.Output.Grid.N == cr.Grid.N && Math.Abs(resumeBase.Output.Grid.DTime - cr.Grid.DTime) < 1e-12 * cr.Grid.DTime)
             {
                 first = Math.Min(resumeIndex, count);
                 foreach (var rr in resumeBase.Records.Where(x => x.Index < first)) { res.Records.Add(rr); res.At[rr.Id] = resumeBase.At[rr.Id]; path.ArrivalS = rr.ArrivalS; path.CumulativeLengthM = rr.CumulativeLengthM; path.CumulativeBIntegralRad = rr.CumulativeBIntegralRad; path.System = rr.System; pulse = resumeBase.At[rr.Id]; }
                 foreach (var sn in resumeBase.Snapshots.Where(x => res.At.ContainsKey(x.Id) && x.Id != "end")) res.Snapshots.Add(sn);
                 res.Notes.Add("prefix cache: elements before #" + first + " reused from the nominal run");
             }
-            var st = new ExecutionState { Cr = cr, Res = res, Tail = tail, TailKeys = tailKeys, SnapPoints = snapPoints, AxisOf = AxisOf, Progress = progress, Cancel = cancel, Count = count };
+            var st = new ExecutionState { Populations = new PopulationStore(), Cr = cr, Res = res, Tail = tail, TailKeys = tailKeys, SnapPoints = snapPoints, AxisOf = AxisOf, Progress = progress, Cancel = cancel, Count = count };
             // the elements reused from the nominal run count as passes (index overrides that read pass)
             for (int ei = 0; ei < first; ei++) { var ic = cr.Elements[ei].IndexContext; if (ic != null && cr.Elements[ei].Enabled) { st.Passes.TryGetValue(ic.PassKey, out int p0); st.Passes[ic.PassKey] = p0 + 1; } }
             bool branched = cr.Graph?.IsBranched == true;
@@ -245,7 +251,15 @@ namespace UltrafastEngine.Engine
             public Dictionary<string, int> Passes = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
             /// <summary>outputs.zSnapshots: the sink of the nonlinear element being run (set by PropagateEnvelope / PropagateField, finished after the element).</summary>
             public ZSnapshotSink ZSnap;
+            /// <summary>The states of persisting populations between the passes of this execution (Physics/PopulationStore.cs).</summary>
+            public PopulationStore Populations;
         }
+
+        /// <summary>The nonlinear medium of an element (1-D or spatial), or null.</summary>
+        private static NonlinearMedium MediumOf(CompiledElement el) => el.Nonlinear?.Medium ?? (el.Active as Transverse.SpatialBulkElement)?.Medium;
+
+        /// <summary>True when a population of an enabled element of the run persists between passes.</summary>
+        internal static bool HasPersistingPopulation(CompiledRun cr) => cr.Elements.Any(x => x.Enabled && PopulationResponse.Persisting(MediumOf(x)));
 
         /// <summary>Element ids whose output profile is read after the run: where an instrument is, the element before each (instruments that look
         /// at an element's input) and the last element. Probes take 1-D snapshots only and do not need the profile.</summary>
@@ -287,6 +301,7 @@ namespace UltrafastEngine.Engine
                 st.Passes[ic.PassKey] = pass + 1;
                 rec.Values["indexPass"] = pass;
             }
+            foreach (var pop in PopulationResponse.In(MediumOf(el))) pop.Attach(st.Populations, el.Id, el.LengthM);
             var own = new DispersionPoint();
             double omegaIn = pulse.Grid.CarrierOmega;
             // the Kerr-lensed beam carried from an earlier kerrLens element (null: the compile-time tracked beam holds); CarriedBeam.cs
@@ -532,6 +547,7 @@ namespace UltrafastEngine.Engine
                     if (why != null) { string w = "Element '" + el.Id + "' (time-varying index): " + why + "."; if (!res.Warnings.Contains(w)) res.Warnings.Add(w); }
                 }
                 var stats = new StepStatistics();
+                if (PopulationResponse.Persisting(seg.Medium)) stats.AcceptedZ = new List<double> { 0.0 };
                 double lowFraction = double.NaN, inputNonPositive = 0;
                 var pulseBefore = pulse;
                 double tauEl = seg.Background.Sum(b => b.GroupDelayAt(grid.FrameOmega));
@@ -541,6 +557,7 @@ namespace UltrafastEngine.Engine
                 pulse = seg.CarrierResolved
                     ? PropagateField(cr, pulse, seg, arrival, tauEl, el.Id, stats, rec, prog, zs)
                     : PropagateEnvelope(cr, pulse, seg, AxisOf(grid), arrival, tauEl, el.Id, stats, prog, out lowFraction, out inputNonPositive, zs);
+                foreach (var pop in PopulationResponse.In(seg.Medium)) pop.Freeze(stats.AcceptedZ);
                 if (inputNonPositive > 0) AddLoss(rec, "spectrum at non-positive frequency", inputNonPositive);   // input light at omega <= 0 that the medium blocks (no index there)
                 if (seg.CarrierResolved) WarnCoarseBirthPhase(res, el.Id, seg, rec);
                 if (seg.CarrierResolved && !seg.Medium.EnableSelfSteepening && 3 * LowestLitOmega(pulseBefore) < pulseBefore.Grid.OmegaCenter + pulseBefore.Grid.N / 2 * pulseBefore.Grid.DOmega)

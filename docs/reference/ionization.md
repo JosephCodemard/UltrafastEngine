@@ -406,7 +406,7 @@ uncached. Each rule gives one `User override active` warning, the provenance lis
 
 The override property `population` adds named states, densities N_s in 1/m³, to a bulk element (1-D and spatial models)
 with rate equations you write: dN_s/dt = `rates[s]` (1/(m³ s)). The states start from `initialM3` at the start of the
-time window, at every pass through the element (no memory between passes in this version), and are integrated at every
+time window, at every pass through the element (unless they [persist](#populations-that-persist-between-passes)), and are integrated at every
 point and propagation step with classical RK4 (sub-steps with rate × step ≤ 0.05, the intensity interpolated linearly
 between samples). They act on the field at the carrier:
 
@@ -439,6 +439,7 @@ so the field loses `absorbedPower` + 2 k0 `indexIm` I per volume (W/m³). `emiss
 | `absorbedPower` | the power the states take from the field (W/m³), applied as dk = P / (2 k0 I) |
 | `emission` | `{"STATE": {"rate": ..., "photonEnergyJ": ...}}`: re-emitted photons (1/(m³ s)) and their energy (J), booked only |
 | `label` | the population's name in the energy ledger and the record's values (default: the state names joined with +) |
+| `persist` | keep the states between passes: `true` or `{"scope": ..., "darkTimeS": ...}` ([below](#populations-that-persist-between-passes)); default `false` |
 | `params` | named numbers the expressions read |
 
 | variables (units) |
@@ -509,7 +510,7 @@ crystal or a fibre is an error.
 #### Population presets
 
 A model `{"preset": NAME, "params": {...}, "label": ...}` stands for a fixed set of states, rates and read-outs, written out
-as the expressions below (the preset equals the written-out model to rounding). It takes no other key.
+as the expressions below (the preset equals the written-out model to rounding). Beside these it takes only `persist`.
 
 | preset | params | states and rates |
 |---|---|---|
@@ -577,6 +578,42 @@ lattice, whose collision rate enters the index:
                "exprIm": "rho/(2*n0*rho_c)*(nu*Te/300/omega0)/(1 + (nu*Te/300)^2/omega0^2)" } }
 ]
 ```
+
+### Populations that persist between passes
+
+By default the states start from `initialM3` at every pass. With `persist` a population keeps its states from one pass to the
+next, for incubation, saturation that builds up over the passes of a multipass cell, or a ring-down loop.
+
+```jsonc
+"overrides": [
+  { "target": "material:dye", "property": "population", "mode": "add",
+    "model": { "preset": "excitedState", "label": "es", "persist": { "scope": "label", "darkTimeS": 1e-8 },
+               "params": { "order": 2, "betaK": 2e-18, "tauRadS": 1e-6 } } }
+]
+```
+
+| `persist` | meaning |
+|---|---|
+| `false` | the default: every pass starts from `initialM3` |
+| `true` | the same as `{"scope": "element"}` |
+| `scope` | `"element"`: the passes through the same element (round trips of a loop). `"label"`: every element whose population has this label, for plates of one medium written as separate elements (one rule on `material:X`) |
+| `darkTimeS` | a fixed dark gap between passes (s). Left out: the gap is the lab time between the end of the previous window and the start of this one, at the same depth. For a pulse train at a repetition rate f use 1/f minus the window |
+
+Each pass starts, at every depth and transverse point, from the states the previous pass left at the end of its window,
+relaxed with the light off over the gap. In the dark `I`, `I_inst`, `E` and `F` are 0. A plain linear decay dN/dt = −N/τ is
+exact; other rates are integrated with RK4. The states are stored against the depth z / L at the end of each accepted
+propagation step and interpolated (cubic) in between. A pass starts afresh at every execution: study points, threads and
+modes share nothing, and a study with a persisting population runs every point in full (no prefix or node cache).
+
+The record gives `populationInitialM3.NAME`, the largest density at the start of a pass. For an element that runs several
+times (a loop), the energies add up, `populationFinalM3` is that of the last run, and the peak and initial densities are
+the largest. The energy that leaves the states in the dark gap is not booked: the ledger of a pass covers its window only.
+`populationEmittedAfterWindowJ` counts emission after the window, part of which a later pass may emit inside its window.
+
+Without `darkTimeS` the run stops when the windows of two passes overlap in lab time: set `darkTimeS` or shorten the window.
+`persist` is refused with `couplesTo: "plasma"`, a history callback, a population in a coating layer, an oscillator or
+resonator model, and a `label` group whose elements differ in `lengthM`, states or transverse grid. The depth is counted from
+each element's entrance: a later element of a `label` group is taken to be crossed in the same direction as the first.
 
 ### In χ(2) crystals
 
@@ -686,8 +723,8 @@ focused; for paraxial beams it agrees with the envelope model.
   (`electronDensityM3`) is counted once; the Drude response is applied at each field's carrier, not frequency by
   frequency; the plasma is made by the pulse as it is at each z (no memory between steps), as in bulk elements. A 1-D
   or spatial crystal with a plasma runs on a GPU in double precision, also under `mixed` (a note says so).
-* Populations start from `initialM3` at every pass (no incubation or memory between passes of a multipass cell: planned
-  before the 1.0.0 release); fluorescence is booked as energy only, not propagated as a beam; populations run on the CPU and act in bulk
+* Populations start from `initialM3` at every pass unless they [persist](#populations-that-persist-between-passes) (not
+  with a population coupled to the plasma); fluorescence is booked as energy only, not propagated as a beam; populations run on the CPU and act in bulk
   elements only (coating layers and crystals keep their built-in carriers). Their RK4 interpolates the intensity
   linearly between samples, so a rate driven by a short pulse is second order in the sample spacing; a rate with a
   closed form in t (or a slowly varying drive) is integrated to the RK4 accuracy.

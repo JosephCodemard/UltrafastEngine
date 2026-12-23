@@ -448,7 +448,7 @@ namespace UltrafastEngine.Schema
             // populations (Physics/UserPopulation.cs): override property population
             const string PO = "reference/ionization.md#user-populations";
             const string POV = "the state names, rho, G_ion and G_aval (1/m^3, 1/(m^3 s); with couplesTo plasma), I, I_inst (W/m^2), E (V/m, carrier-resolved only), F (J/m^2, running fluence), t, t_lab (s), omega0 (rad/s), k0 (1/m), n0, x, y, z (m), signals and the entries of params";
-            add(new ComponentSpec("model:population", "rateEquations", "User rate equations with named states (densities, 1/m^3) in a bulk element, integrated with classical RK4 from initialM3 at the start of the time window at every pass; expressions in " + POV + ". The kind may be left out when \"states\" is given. The element runs on the CPU.").DocAt(PO)
+            add(new ComponentSpec("model:population", "rateEquations", "User rate equations with named states (densities, 1/m^3) in a bulk element, integrated with classical RK4 from initialM3 at the start of the time window at every pass (unless persist is set); expressions in " + POV + ". The kind may be left out when \"states\" is given. The element runs on the CPU.").DocAt(PO)
                 .Str("preset", "A built-in population (excitedState, trap or saturableAbsorber) written out from the numbers in params, instead of states and rates; it takes only params and label beside it")
                 .Free("states", ParamType.Object, "The states: {\"NAME\": {\"initialM3\": 0, \"energyJ\": \"...\"}} (initial density 1/m^3; energy per particle J, a constant expression in omega0, k0, n0 and params, for the stored energy of the ledger) or {\"NAME\": number}")
                 .Free("rates", ParamType.Object, "dN/dt of each state (1/(m^3 s)) as expressions; with couplesTo plasma the key \"rho\" adds to the electron density's rate")
@@ -458,6 +458,7 @@ namespace UltrafastEngine.Schema
                 .Str("absorbedPower", "Power taken from the field (W/m^3), an expression; applied as dk = P / (2 k0 I)")
                 .Free("emission", ParamType.Object, "Re-emitted (fluorescence) power, booked only: {\"STATE\": {\"rate\": \"photons 1/(m^3 s)\", \"photonEnergyJ\": \"J\"}}")
                 .Str("label", "Name of the population in the energy ledger (\"population LABEL: absorbed\") and the record's values", "the state names joined with +")
+                .Free("persist", ParamType.Any, "Keep the states between passes: true (scope element) or {\"scope\": \"element\" | \"label\", \"darkTimeS\": s}; each later pass starts from the states the previous one left, relaxed with the light off over the lab time between them (or darkTimeS). Not with couplesTo plasma, a history callback, coating layers or an oscillator model")
                 .Free("params", ParamType.Object, "Named numbers the expressions read"));
             add(new ComponentSpec("model:population", "callback", "A population history callback (C#: ModelRegistry.RegisterPopulationFunction; Python: Run.population; C: uf_register_population_callback): one call per evaluation gets the drive arrays and writes the whole histories (states, dn, dk, absorbed and emitted power). The element runs on the CPU and is not cached.").DocAt(PO)
                 .Str("name", "Registered history callback name", null, true)

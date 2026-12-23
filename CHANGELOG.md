@@ -2,6 +2,11 @@
 
 ## 1.0.0 (2026-12-04)
 
+**Population states that persist between passes**
+- Added: `persist` on a population model (`true`, or `{"scope": "element" | "label", "darkTimeS": s}`): each later pass starts, at every depth and transverse point, from the states the previous pass left, relaxed with the light off over the lab time between them ([Ionisation](docs/reference/ionization.md#populations-that-persist-between-passes)). `ultrafast.build.population_preset(..., persist=...)`; the record gives `populationInitialM3.NAME`. Refused with `couplesTo: "plasma"`, history callbacks, coating layers and oscillator models.
+- Fixed: an element run several times in a loop reported the population values of its first run only; energies now add up, the final densities are the last run's and the peaks the largest.
+- Tests: `PopulationPersistTests` (8 new).
+
 **Bulk saturable and reverse-saturable absorbers**
 - Added: the population preset `saturableAbsorber` (`sigmaGsM2`, `densityM3` or `alpha0PerM`, `sigmaEsM2`, `sigmaSeM2`, `tauS`), an absorber resolved along a bulk element and across the beam, saturable or reverse-saturable, in the 1-D, carrier-resolved and spatial models ([Ionisation](docs/reference/ionization.md#saturable-and-reverse-saturable-absorbers)). Python: `ultrafast.build.population_preset(...)`. CPU only, as every population.
 - Tests: `SaturableAbsorberTests` (9 new): fast absorbers against the implicit closed forms, slow absorbers against Frantz-Nodvik and the excited-state-absorption fluence equation.

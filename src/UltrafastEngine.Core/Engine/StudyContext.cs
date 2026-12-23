@@ -119,6 +119,11 @@ namespace UltrafastEngine.Engine
             }
             _pointCache = spec.CacheDir != null && !callbacks.Any;
             _repeatCache = !callbacks.Any;
+            if (Executor.HasPersistingPopulation(nominal.Compiled) && (first > 0 || cache != null))
+            {
+                first = 0; cache = null;
+                res.Notes.Add("node cache and prefix cache off: a population persists between passes, so every point runs the whole system");
+            }
             if (first > 0) res.Notes.Add("prefix cache: every point restarts at element #" + first + " (" + system.Elements[first].Id + ")");
             _cache = cache; _nominal = nominal; _first = first;
             _ensemble = Studies.EnsembleSize(spec, r0);

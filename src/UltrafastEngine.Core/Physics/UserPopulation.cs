@@ -4,7 +4,8 @@
 // An override rule {"target": "element:ID", "property": "population", "model": {...}} adds a set of named state densities N_s (1/m^3) to a
 // bulk element (1-D and spatial models, CPU). The states follow rate equations dN_s/dt = rates[s] (1/(m^3 s)), integrated with classical
 // RK4 (RateSystem.Rk4Interval: sub-steps with rate x step <= 0.05, the drive interpolated linearly between samples) along the time axis at
-// every point and propagation step, from "initialM3" at the start of the time window (the states reset at every pass). The states act on
+// every point and propagation step, from "initialM3" at the start of the time window (the states reset at every pass, unless "persist" carries them
+// over to the next pass after a dark gap: Physics/PopulationStore.cs). The states act on
 // the field through
 //   dn = index, dk = indexIm + absorbedPower / (2 k0 I)      (dimensionless, at the carrier; dk > 0 absorbs; an instantaneous index in
 //                                                            carrier-resolved mode)
@@ -36,6 +37,7 @@
 //     PopulationHistory Histories(ResponseContext ctx)            one evaluation, alone (uncoupled)
 //     static IReadOnlyList<PopulationResponse> In(NonlinearMedium m); static void ResetAll(NonlinearMedium m)
 //     static double Book(NonlinearMedium m, double lostJ, double lengthM, bool othersTakeEnergy, Action<string, double> energy, values, notes)
+//     void Freeze(acceptedZ); static bool Persisting(NonlinearMedium m)   persisting states go to the store of the execution (PopulationStore.cs)
 //     static double IntegrateAlongZ(samples (z, f), double lengthM)   the population's estimate over z (composite Simpson, positive weights)
 //   sealed class PopulationHistory                                states, dn, dk, loss and emitted power at the samples, the tallies of one evaluation
 //   sealed class PopulationRun (internal)                         per evaluation (one worker): Derivative / RateBound / Finish
@@ -93,6 +95,11 @@ namespace UltrafastEngine.Physics
         public string Origin { get; private set; }
         public string Description { get; private set; }
         public bool CouplesToPlasma { get; private set; }
+        /// <summary>"persist": the states carry over to the next pass of the same scope ("element" or "label").</summary>
+        public bool Persist { get; private set; }
+        public bool PersistByLabel { get; private set; }
+        /// <summary>persist.darkTimeS: a fixed dark gap between passes (s); NaN: from the lab times of the passes.</summary>
+        public double DarkTimeS { get; private set; } = double.NaN;
         public bool IsCallback => Fn != null;
         public string[] StateNames { get; private set; }
         public double[] InitialM3 { get; private set; }
@@ -174,6 +181,11 @@ namespace UltrafastEngine.Physics
             m.StateNames = names.ToArray(); m.InitialM3 = init.ToArray();
             m.Label = j.GetString("label", null) ?? (kind == "callback" ? j.GetString("name", "callback") : string.Join("+", names));
             m.Variables = VariablesFor(names, m.CouplesToPlasma);
+            ParsePersist(m, j, origin);
+            if (m.Persist && m.CouplesToPlasma)
+                throw new ModelException(origin + ": persist is not available for a population with couplesTo plasma (the electron density would reset while the states persist). Remove persist or couplesTo.");
+            if (m.Persist && kind == "callback")
+                throw new ModelException(origin + ": persist is not available for a history callback population (the engine cannot relax its states between passes). Write the population as rate equations, or remove persist.");
             var signals = reg.Signals ?? SignalSet.Empty;
             m.Signals = signals;
             string vars = string.Join(", ", m.Variables);
@@ -227,7 +239,7 @@ namespace UltrafastEngine.Physics
                         m.EmissionRate[s] = Comp("emission." + kv.Key + ".rate", Text(o["rate"]));
                         m.EmissionEnergy[s] = Comp("emission." + kv.Key + ".photonEnergyJ", Text(o["photonEnergyJ"]));
                     }
-                var known = new HashSet<string>(new[] { "kind", "states", "rates", "couplesTo", "index", "indexIm", "absorbedPower", "emission", "params", "label" }, StringComparer.Ordinal);
+                var known = new HashSet<string>(new[] { "kind", "persist", "states", "rates", "couplesTo", "index", "indexIm", "absorbedPower", "emission", "params", "label" }, StringComparer.Ordinal);
                 foreach (var kv in j) if (!known.Contains(kv.Key)) throw new ModelException(origin + ": a population has no key \"" + kv.Key + "\" (keys: " + string.Join(", ", known.Where(k => k != "kind")) + ").");
                 sb.Append(": rates ").Append(string.Join(", ", ro.Select(kv => kv.Key + " = \"" + Text(kv.Value) + "\"")));
                 if (m.Index != null) sb.Append("; index \"" + m.Index.Text + "\"");
@@ -239,11 +251,34 @@ namespace UltrafastEngine.Physics
             }
             for (int s = 0; s < names.Count; s++) if (m.StateEnergy[s] != null) sb.Append("; energyJ " + names[s] + " \"" + m.StateEnergy[s].Text + "\"");
             if (m.CouplesToPlasma) sb.Append("; couples to the plasma");
+            if (m.Persist) sb.Append("; persists between passes (scope " + (m.PersistByLabel ? "label" : "element") + (double.IsNaN(m.DarkTimeS) ? "" : ", dark time " + m.DarkTimeS.ToString("R", CultureInfo.InvariantCulture) + " s") + ")");
             if (p0.Count > 0) sb.Append(" [params " + string.Join(",", p0.OrderBy(kv => kv.Key, StringComparer.Ordinal).Select(kv => kv.Key + "=" + kv.Value.ToString("R", CultureInfo.InvariantCulture))) + "]");
             var used = m.IsCallback ? new List<string>() : m.AllExpressions().Where(e => e != null).SelectMany(e => e.UsedSignals).Distinct().OrderBy(x => x, StringComparer.Ordinal).ToList();
             if (used.Count > 0) sb.Append(" [signals " + string.Join("; ", used.Select(n => signalFingerprint?.Invoke(n) ?? n)) + "]");
             m.Description = sb.ToString();
             return m;
+        }
+
+        private static void ParsePersist(PopulationModel m, Serialization.JsonObject j, string origin)
+        {
+            if (!j.Has("persist") || j["persist"].IsNull) return;
+            var v = j["persist"];
+            if (v.Kind == Serialization.JsonKind.Bool) { m.Persist = v.AsBool(); return; }
+            if (v.Kind != Serialization.JsonKind.Object)
+                throw new ModelException(origin + ": persist takes true, false or {\"scope\": \"element\" | \"label\", \"darkTimeS\": seconds}.");
+            var o = v.AsObject();
+            foreach (var kv in o) if (kv.Key != "scope" && kv.Key != "darkTimeS") throw new ModelException(origin + ": persist has no key \"" + kv.Key + "\" (keys: scope, darkTimeS).");
+            string scope = o.GetString("scope", "element");
+            if (!string.Equals(scope, "element", StringComparison.OrdinalIgnoreCase) && !string.Equals(scope, "label", StringComparison.OrdinalIgnoreCase))
+                throw new ModelException(origin + ": persist.scope takes \"element\" or \"label\"; got \"" + scope + "\".");
+            m.Persist = true;
+            m.PersistByLabel = string.Equals(scope, "label", StringComparison.OrdinalIgnoreCase);
+            if (o.Has("darkTimeS"))
+            {
+                double d = o.GetDouble("darkTimeS", double.NaN);
+                if (!(d >= 0) || double.IsInfinity(d)) throw new ModelException(origin + ": persist.darkTimeS must be a finite number >= 0 (s).");
+                m.DarkTimeS = d;
+            }
         }
 
         private static string Text(Serialization.JsonValue v) => v.Kind == Serialization.JsonKind.Number ? v.AsDouble().ToString("R", CultureInfo.InvariantCulture) : v.Kind == Serialization.JsonKind.String ? v.AsString()
@@ -424,11 +459,100 @@ namespace UltrafastEngine.Physics
             return double.IsNaN(b) || double.IsInfinity(b) ? 0 : b;
         }
 
+        private double[] DarkRates(double[] y, double tS, double tLabS)
+        {
+            int last = _ctx.N - 1;
+            Fill(last, 0, y, 0, 0, 0, 0, true);
+            if (_iF >= 0) _v[_iF] = 0;
+            if (_iT >= 0) _v[_iT] = tS;
+            if (_iTLab >= 0) _v[_iTLab] = tLabS;
+            var f = new double[_S];
+            for (int q = 0; q < _S; q++) f[q] = Eval(q, "the rate of " + _m.StateNames[q] + " with the light off", last);
+            return f;
+        }
+
+        /// <summary>Advances the states <paramref name="y"/> over <paramref name="gapS"/> seconds with the light off, from the end of the previous
+        /// window at lab time <paramref name="tEndS"/>. Diagonal linear rates (dN_s/dt = -g_s N_s) are exact; others use classical RK4.</summary>
+        private void Relax(double[] y, double tEndS, double gapS)
+        {
+            if (!(gapS > 0)) return;
+            double t0 = _ctx.T[_ctx.N - 1];
+            var probe = new double[_S];
+            for (int q = 0; q < _S; q++) probe[q] = y[q] != 0 ? y[q] : 1e18;
+            var f = DarkRates(probe, t0, tEndS);
+            var later = DarkRates(probe, t0 + gapS, tEndS + gapS);
+            var zero = DarkRates(new double[_S], t0, tEndS);
+            bool linear = true;
+            for (int q = 0; q < _S && linear; q++)
+            {
+                if (zero[q] != 0 || Math.Abs(later[q] - f[q]) > 1e-9 * Math.Abs(f[q])) linear = false;
+                var half = (double[])probe.Clone(); half[q] *= 0.5;
+                var fh = DarkRates(half, t0, tEndS);
+                for (int p = 0; p < _S && linear; p++)
+                    if (Math.Abs(fh[p] - (p == q ? 0.5 : 1.0) * f[p]) > 1e-9 * Math.Abs(f[p])) linear = false;
+            }
+            if (linear)
+            {
+                for (int q = 0; q < _S; q++) y[q] *= Math.Exp(f[q] / probe[q] * gapS);
+                return;
+            }
+            double s = 0; long steps = 0;
+            var tmp = new double[_S];
+            while (s < gapS)
+            {
+                // the step keeps (fastest rate) x h within the engine's limit; at least 100 steps over the gap for rates that read the time
+                double bound = 0;
+                var f0 = DarkRates(y, t0 + s, tEndS + s);
+                for (int q = 0; q < _S; q++)
+                {
+                    var yd = (double[])y.Clone(); double d = Math.Max(Math.Abs(y[q]) * 1e-6, 1.0); yd[q] += d;
+                    bound += Math.Abs(DarkRates(yd, t0 + s, tEndS + s)[q] - f0[q]) / d;
+                }
+                double h = gapS / 100;
+                if (bound * h > RateSystem.MaxRateStep) h = RateSystem.MaxRateStep / bound;
+                h = Math.Min(h, gapS - s);
+                for (int q = 0; q < _S; q++) tmp[q] = y[q] + 0.5 * h * f0[q];
+                var k2 = DarkRates(tmp, t0 + s + 0.5 * h, tEndS + s + 0.5 * h);
+                for (int q = 0; q < _S; q++) tmp[q] = y[q] + 0.5 * h * k2[q];
+                var k3 = DarkRates(tmp, t0 + s + 0.5 * h, tEndS + s + 0.5 * h);
+                for (int q = 0; q < _S; q++) tmp[q] = y[q] + h * k3[q];
+                var k4 = DarkRates(tmp, t0 + s + h, tEndS + s + h);
+                for (int q = 0; q < _S; q++) y[q] += h / 6 * (f0[q] + 2 * k2[q] + 2 * k3[q] + k4[q]);
+                s += h;
+                if (++steps > MaxDarkSteps)
+                    throw new ModelException(_m.Origin + ": relaxing the states over the dark gap of " + gapS.ToString("G4", CultureInfo.InvariantCulture) + " s needs more than " + MaxDarkSteps + " RK4 steps (rates that are not a plain linear decay, far faster than the gap). Make the rates a linear decay dN/dt = -N/tau, or shorten persist.darkTimeS.");
+            }
+            _owner.CountSteps(steps);
+        }
+
+        private const long MaxDarkSteps = 1000000;
+
+        /// <summary>The states at the start of the window: initialM3, or what the previous pass of this scope left, relaxed over the dark gap.</summary>
+        private double[] StartStates()
+        {
+            var y = (double[])_m.InitialM3.Clone();
+            var store = _owner.Store;
+            if (!_m.Persist || store == null) return y;
+            var stored = new double[_S];
+            if (!store.TryState(_owner.StoreKey, (_ctx.X, _ctx.Y), _owner.Zeta(_ctx), stored, out double tEnd)) return y;
+            double gap = _m.DarkTimeS;
+            if (double.IsNaN(gap))
+            {
+                gap = _ctx.T[0] + _ctx.TArrival - tEnd;
+                double window = _ctx.T[_ctx.N - 1] - _ctx.T[0];
+                if (gap < -1e-9 * window)
+                    throw new ModelException(string.Format(CultureInfo.InvariantCulture, "{0}: the passes of element {1} overlap in lab time (gap {2:G4} s at z = {3:G4} m): the window is longer than the time between passes. Set persist.darkTimeS to the time between the passes, or shorten the window.", _m.Origin, _ctx.ElementId, gap, _ctx.Z));
+                gap = Math.Max(0, gap);
+            }
+            Relax(stored, tEnd, gap);
+            return stored;
+        }
+
         /// <summary>Integrates the states alone (no plasma) with classical RK4 between the samples and records them.</summary>
         public void IntegrateAlone()
         {
             int n = _ctx.N;
-            var y = (double[])_m.InitialM3.Clone();
+            var y = StartStates();
             var w = new RateScratch(_S);
             for (int i = 0; i < n; i++)
             {
@@ -504,7 +628,7 @@ namespace UltrafastEngine.Physics
             h.AbsorbedJPerM3 = Trapezoid(h.LossWPerM3, dt);
             h.EmittedJPerM3 = Trapezoid(h.EmittedWPerM3, dt);
             double e0s = 0, e1s = 0;
-            for (int q = 0; q < _S; q++) { e0s += stateEnergy[q] * _m.InitialM3[q]; e1s += stateEnergy[q] * States[q][n - 1]; }
+            for (int q = 0; q < _S; q++) { e0s += stateEnergy[q] * (_m.Persist ? States[q][0] : _m.InitialM3[q]); e1s += stateEnergy[q] * States[q][n - 1]; }
             h.InitialStoredJPerM3 = e0s; h.StoredChangeJPerM3 = e1s - e0s;
             _owner.Tally(_ctx, h);
             return h;
@@ -586,9 +710,62 @@ namespace UltrafastEngine.Physics
         }
         private readonly object _lock = new object();
         private readonly SortedDictionary<(double, double), PointTally> _points = new SortedDictionary<(double, double), PointTally>();
-        private double[] _peak, _final;
+        private double[] _peak, _final, _start;
+        // persisting populations: the states at the window end of the evaluations of this pass, per point and depth position (the last one wins)
+        private readonly Dictionary<(double, double), Dictionary<double, (long Order, double[] Y, double TEnd)>> _ends = new Dictionary<(double, double), Dictionary<double, (long, double[], double)>>();
+        private long _order; private double _lengthSeen;
         private double _sampleSteps, _dark; private double _darkT;
         private readonly HashSet<string> _nonLinear = new HashSet<string>(StringComparer.Ordinal);
+
+        /// <summary>The store of this execution (null when the states reset at every pass) and the scope key of a persisting population.</summary>
+        internal PopulationStore Store { get; private set; }
+        internal string StoreKey { get; private set; }
+
+        /// <summary>Connects a persisting population of element <paramref name="elementId"/> to the store of the execution before it runs.</summary>
+        internal void Attach(PopulationStore store, string elementId, double lengthM)
+        {
+            if (!Model.Persist) return;
+            Store = store;
+            StoreKey = Model.PersistByLabel ? "label:" + Model.Label : "element:" + elementId + "|" + Model.Label;
+            store.Join(StoreKey, lengthM, Model.StateNames);
+        }
+
+        internal double Zeta(ResponseContext ctx) => ctx.ElementLength > 0 ? Math.Max(0, Math.Min(1, ctx.Z / ctx.ElementLength)) : 0;
+
+        internal void CountSteps(long steps) { lock (_lock) _sampleSteps += steps; }
+
+        /// <summary>At the end of a pass: the states at the window end of the accepted step positions (metres) become the store's table of each
+        /// point, for the next pass of this scope (<paramref name="acceptedZ"/> empty: every evaluated position).</summary>
+        internal void Freeze(IReadOnlyList<double> acceptedZ)
+        {
+            lock (_lock)
+            {
+                if (Store == null || !Model.Persist) return;
+                double length = _lengthSeen;
+                foreach (var point in _ends)
+                {
+                    var zs = point.Value.Keys.OrderBy(z => z).ToArray();
+                    var chosen = new SortedDictionary<double, (long Order, double[] Y, double TEnd)>();
+                    if (acceptedZ != null && acceptedZ.Count > 1)
+                    {
+                        double eps = 1e-9 * length;
+                        foreach (var z in acceptedZ)
+                        {
+                            int i = Array.BinarySearch(zs, z - eps); if (i < 0) i = ~i;
+                            (long Order, double[] Y, double TEnd) best = (-1, null, 0);
+                            for (; i < zs.Length && zs[i] <= z + eps; i++) if (point.Value[zs[i]].Order > best.Order) best = point.Value[zs[i]];
+                            if (best.Y != null) chosen[length > 0 ? Math.Min(1, z / length) : 0] = best;
+                        }
+                    }
+                    if (chosen.Count == 0) foreach (var z in zs) chosen[length > 0 ? Math.Min(1, z / length) : 0] = point.Value[z];
+                    Store.Set(StoreKey, point.Key, chosen.Keys.ToArray(), chosen.Values.Select(v => v.Y).ToArray(), chosen.Values.Select(v => v.TEnd).ToArray());
+                }
+                _ends.Clear();
+            }
+        }
+
+        /// <summary>True when a population of <paramref name="m"/> persists between passes.</summary>
+        public static bool Persisting(NonlinearMedium m) => m != null && In(m).Any(p => p.Model.Persist);
 
         public PopulationResponse(PopulationModel model, double n0)
         {
@@ -633,6 +810,14 @@ namespace UltrafastEngine.Physics
                 if (!_points.TryGetValue(key, out var p)) _points[key] = p = new PointTally();
                 p.Abs += w * h.AbsorbedJPerM3; p.Em += w * h.EmittedJPerM3; p.Stored += w * h.StoredChangeJPerM3; p.After += w * h.AfterWindowJPerM3; p.Initial += w * h.InitialStoredJPerM3; p.Count++;
                 p.AlongZ.Add((ctx.Z, w * h.AbsorbedJPerM3));
+                if (Store != null && Model.Persist && n > 0)
+                {
+                    var end = new double[h.States.Length];
+                    for (int q = 0; q < end.Length; q++) { end[q] = h.States[q][n - 1]; if (h.States[q][0] > _start[q]) _start[q] = h.States[q][0]; }
+                    if (!_ends.TryGetValue((ctx.X, ctx.Y), out var at)) _ends[(ctx.X, ctx.Y)] = at = new Dictionary<double, (long, double[], double)>();
+                    at[ctx.Z] = (++_order, end, ctx.T[n - 1] + ctx.TArrival);
+                    _lengthSeen = ctx.ElementLength;
+                }
                 for (int q = 0; q < h.States.Length; q++)
                 {
                     var a = h.States[q];
@@ -650,8 +835,8 @@ namespace UltrafastEngine.Physics
         {
             lock (_lock)
             {
-                _points.Clear(); _peak = new double[Model.StateNames.Length]; _final = new double[Model.StateNames.Length];
-                for (int q = 0; q < _peak.Length; q++) { _peak[q] = double.NegativeInfinity; _final[q] = double.NegativeInfinity; }
+                _points.Clear(); _ends.Clear(); _start = new double[Model.StateNames.Length]; _peak = new double[Model.StateNames.Length]; _final = new double[Model.StateNames.Length];
+                for (int q = 0; q < _peak.Length; q++) { _peak[q] = double.NegativeInfinity; _final[q] = double.NegativeInfinity; _start[q] = double.NegativeInfinity; }
                 _sampleSteps = 0; _dark = 0; _darkT = 0; _nonLinear.Clear();
             }
         }
@@ -733,6 +918,7 @@ namespace UltrafastEngine.Physics
                     if (double.IsNegativeInfinity(_peak[q])) continue;
                     values["populationPeakM3." + Model.StateNames[q]] = _peak[q];
                     values["populationFinalM3." + Model.StateNames[q]] = _final[q];
+                    if (!double.IsNegativeInfinity(_start[q])) values["populationInitialM3." + Model.StateNames[q]] = _start[q];
                 }
             }
         }

@@ -382,7 +382,22 @@ namespace UltrafastEngine.Engine
             res.Records.RemoveAt(res.Records.Count - 1);
             first.EnergyInJ += rec.EnergyInJ; first.EnergyOutJ += rec.EnergyOutJ;
             foreach (var kv in rec.LossJ) AddLoss(first, kv.Key, kv.Value);
+            MergePopulationValues(first.Values, rec.Values);
             first.Values["runs"] = (first.Values.TryGetValue("runs", out double runs) ? runs : 1) + 1;
+        }
+
+        /// <summary>The population values of a later run of an element (Physics/UserPopulation.cs): energies add up, the final densities are the last
+        /// run's, the peak and initial densities the largest.</summary>
+        private static void MergePopulationValues(IDictionary<string, double> first, IDictionary<string, double> later)
+        {
+            foreach (var kv in later)
+            {
+                if (!kv.Key.StartsWith("population", StringComparison.Ordinal)) continue;
+                if (!first.TryGetValue(kv.Key, out double v)) first[kv.Key] = kv.Value;
+                else if (kv.Key.StartsWith("populationFinalM3.", StringComparison.Ordinal)) first[kv.Key] = kv.Value;
+                else if (kv.Key.StartsWith("populationPeakM3.", StringComparison.Ordinal) || kv.Key.StartsWith("populationInitialM3.", StringComparison.Ordinal)) first[kv.Key] = Math.Max(v, kv.Value);
+                else first[kv.Key] = v + kv.Value;
+            }
         }
 
         private static void Deliver(GraphRun run, ExecutionState st, string id, string port, PulseField pulse, PathLedger path)

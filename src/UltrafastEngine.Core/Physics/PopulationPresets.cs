@@ -47,8 +47,15 @@ namespace UltrafastEngine.Physics
             var po = model.GetObject("params");
             if (po != null) foreach (var kv in po) p[kv.Key] = kv.Value.AsDouble();
             foreach (var kv in model)
-                if (kv.Key != "preset" && kv.Key != "params" && kv.Key != "label" && kv.Key != "kind")
-                    throw new ModelException(origin + ": a preset population takes \"preset\", \"params\" and \"label\"; \"" + kv.Key + "\" belongs to a population written out as rate equations.");
+                if (kv.Key != "preset" && kv.Key != "params" && kv.Key != "label" && kv.Key != "kind" && kv.Key != "persist")
+                    throw new ModelException(origin + ": a preset population takes \"preset\", \"params\", \"label\" and \"persist\"; \"" + kv.Key + "\" belongs to a population written out as rate equations.");
+            var expanded = Named(model, p, name, origin);
+            if (model.Has("persist")) expanded.Set("persist", model["persist"]);
+            return expanded;
+        }
+
+        private static JsonObject Named(JsonObject model, Dictionary<string, double> p, string name, string origin)
+        {
             switch ((name ?? "").ToLowerInvariant())
             {
                 case "excitedstate": return ExcitedState(model, p, origin);
