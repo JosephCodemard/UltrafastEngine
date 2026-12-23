@@ -515,6 +515,42 @@ as the expressions below (the preset equals the written-out model to rounding). 
 |---|---|---|
 | `excitedState` | `order` K, `betaK` (W/m³ per (W/m²)^K), `tauRadS`, optional `tauNonRadS`, `sigmaEsaM2`, `emissionWavelengthM` | X' = βK I^K / (K ħω0) − X/τrad − X/τnr; absorbed power βK I^K; excited-state absorption Δk = σesa X / (2 k0); emission X/τrad × h c / λem |
 | `trap` | `tauTrapS`, optional `tMaxM3`, `tauReleaseS`, `tauSlowS`, `sigmaTM2`, `aTM3` | T' = ρ/τtrap (1 − T/Tmax) − T/τrel − T/τslow, ρ' = −ρ/τtrap (1 − T/Tmax) + T/τrel; couples to the plasma; Δk = σT T / (2 k0), Δn = aT T |
+| `saturableAbsorber` | `sigmaGsM2`, one of `densityM3` or `alpha0PerM`, optional `sigmaEsM2`, `sigmaSeM2`, `tauS` | [saturable and reverse-saturable absorbers](#saturable-and-reverse-saturable-absorbers) |
+
+##### Saturable and reverse-saturable absorbers
+
+The preset `saturableAbsorber` is a bulk absorber that is resolved along the element and across the beam: a dye cell, a doped
+crystal, a saturable filter or an optical limiter. One state X is the excited density (1/m³); the ground-state density is N_t − X.
+
+dX/dt = [σgs (N_t − X) − σse X] I / (ħω0) − X/τ,  absorbed power = [σgs (N_t − X) − σse X + σes X] I
+
+| param | meaning (SI) |
+|---|---|
+| `sigmaGsM2` | ground-state absorption cross-section (m², > 0) |
+| `densityM3`, `alpha0PerM` | the absorber density N_t (1/m³) or the small-signal absorption α0 = σgs N_t (1/m); give one |
+| `sigmaEsM2` | excited-state absorption cross-section (default 0). The excited molecule absorbs and relaxes back to X at once: X is unchanged and the photon becomes heat. With σes > σgs the absorber is reverse-saturable (an optical limiter) |
+| `sigmaSeM2` | stimulated-emission cross-section from X (default 0, as for a dye or a four-level absorber; σse = σgs is a two-level system) |
+| `tauS` | recovery time (s). Left out: no recovery inside the time window |
+
+The saturation intensity of the steady state (σse = 0) is I_s = ħω0 / ((σgs + σse) τ), and the saturation fluence of the slow
+absorber F_s = ħω0 / (σgs + σse). For σes = σse = 0 a slow absorber follows Frantz and Nodvik (1963),
+T = (F_s/F_in) ln[1 + T0 (e^(F_in/F_s) − 1)] with T0 = e^(−α0 L). Each state stores ħω0, so for τ = ∞ every absorbed photon
+is stored until the window ends.
+
+```python
+from ultrafast import build as b
+
+dye = b.population_preset("saturableAbsorber", alpha0PerM=700, sigmaGsM2=4e-20, sigmaEsM2=2e-19, tauS=3e-9)
+run_spec_part = {"overrides": [b.override("element:cell", "population", dye, mode="add")]}
+```
+
+**Accuracy.** The states are integrated from the intensity interpolated linearly between the time samples, so the result
+converges at second order in the sample spacing. For a slow absorber driven by a 100 fs pulse (F_in = 3 F_s) the
+transmission is 2 × 10⁻⁴ high at 16 samples per FWHM (dt = 3.9 fs) and 10⁻⁶ high at 400 samples per FWHM. For a sharper
+energy balance, raise the number of samples (`grid.n`, or a narrower window).
+
+This preset is the absorber **resolved in the medium**. For a thin SESAM or a lumped fast absorber in an oscillator use the
+[`saturableAbsorber` element](oscillators.md#saturable-absorbers).
 
 The fused-silica catalogue gives an unverified self-trapped exciton trapping time of about 150 fs
 (`selfTrappedExciton.trappingTimeS`).

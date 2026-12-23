@@ -1,7 +1,7 @@
 // PopulationPresets.cs -- named population models that are written out as ordinary rate equations
 // (docs/reference/ionization.md#population-presets, docs/reference/coatings.md#populations-in-coating-layers).
 //
-// A population model {"preset": "excitedState" | "trap", "params": {...}, "label": ...} stands for a fixed set of states, rates and read-outs of the
+// A population model {"preset": "excitedState" | "trap" | "saturableAbsorber", "params": {...}, "label": ...} stands for a fixed set of states, rates and read-outs of the
 // population engine (Physics/UserPopulation.cs); PopulationPresets.Expand returns the same model written as expressions, so a preset and its written-out
 // form give the same numbers exactly (the state histories to rounding, tests: CoatingPopulationTests).
 //
@@ -15,6 +15,11 @@
 //                          absorption, optional), aTM3 (index change per trapped state, dn = aT T, optional)
 //                  d rho/dt += -rho/tau_trap (1 - T/T_max) + T/tau_release;  dT/dt = rho/tau_trap (1 - T/T_max) - T/tau_release - T/tau_slow;
 //                  Im dn = sigma_T T / (2 k0)
+//   saturableAbsorber  a bulk saturable (or, with sigma_es > sigma_gs, reverse-saturable) absorber, resolved along z and across the beam
+//                  params: densityM3 (N_t) or alpha0PerM (N_t = alpha0 / sigma_gs), sigmaGsM2, sigmaEsM2 (optional), sigmaSeM2 (optional),
+//                          tauS (optional: recovery time; none = no recovery inside the window)
+//                  dX/dt = (sigma_gs (N_t - X) - sigma_se X) I / (hbar omega0) - X / tau;
+//                  absorbedPower = (sigma_gs (N_t - X) - sigma_se X + sigma_es X) I;  stored energy per state: hbar omega0.
 //
 // Main type:
 //   static class PopulationPresets
@@ -31,7 +36,7 @@ namespace UltrafastEngine.Physics
 {
     public static class PopulationPresets
     {
-        public static readonly string[] Names = { "excitedState", "trap" };
+        public static readonly string[] Names = { "excitedState", "trap", "saturableAbsorber" };
 
         private static string N(double v) => v.ToString("R", CultureInfo.InvariantCulture);
 
@@ -48,6 +53,7 @@ namespace UltrafastEngine.Physics
             {
                 case "excitedstate": return ExcitedState(model, p, origin);
                 case "trap": return Trap(model, p, origin);
+                case "saturableabsorber": return SaturableAbsorber(model, p, origin);
                 default: throw new ModelException(origin + ": unknown population preset \"" + name + "\" (presets: " + string.Join(", ", Names) + ").");
             }
         }
@@ -95,6 +101,32 @@ namespace UltrafastEngine.Physics
             if (lamEm > 0 && !double.IsInfinity(tauRad))
                 o.Set("emission", new JsonObject().Set("X", new JsonObject().Set("rate", "X/" + N(tauRad)).Set("photonEnergyJ", "h*c/" + N(lamEm))));
             o.Set("label", model.GetString("label", "excitedState"));
+            return o;
+        }
+
+        private static JsonObject SaturableAbsorber(JsonObject model, Dictionary<string, double> p, string origin)
+        {
+            const string S = "saturableAbsorber";
+            Only(p, origin, S, "densityM3", "alpha0PerM", "sigmaGsM2", "sigmaEsM2", "sigmaSeM2", "tauS");
+            double sgs = Need(p, "sigmaGsM2", origin, S, "the ground-state absorption cross-section, m^2");
+            if (!(sgs > 0)) throw new ModelException(origin + ": params.sigmaGsM2 must be > 0.");
+            double ses = Opt(p, "sigmaEsM2", 0, origin), sse = Opt(p, "sigmaSeM2", 0, origin), tau = Opt(p, "tauS", double.PositiveInfinity, origin);
+            if (!(ses >= 0) || double.IsInfinity(ses)) throw new ModelException(origin + ": params.sigmaEsM2 must be a finite number >= 0.");
+            if (!(sse >= 0) || double.IsInfinity(sse)) throw new ModelException(origin + ": params.sigmaSeM2 must be a finite number >= 0.");
+            if (!(tau > 0)) throw new ModelException(origin + ": params.tauS must be > 0 (leave it out for no recovery inside the window).");
+            bool hasN = p.ContainsKey("densityM3"), hasA = p.ContainsKey("alpha0PerM");
+            if (hasN == hasA) throw new ModelException(origin + ": preset saturableAbsorber needs exactly one of params.densityM3 (absorbers per m^3) and params.alpha0PerM (small-signal absorption, 1/m).");
+            string key = hasN ? "densityM3" : "alpha0PerM";
+            double given = Need(p, key, origin, S, "");
+            if (!(given > 0)) throw new ModelException(origin + ": params." + key + " must be > 0.");
+            string nt = N(hasN ? given : given / sgs), ground = N(sgs) + "*(" + nt + " - X)", emission = N(sse) + "*X";
+            var rate = new StringBuilder("(" + ground + " - " + emission + ")*I/(hbar*omega0)");
+            if (!double.IsInfinity(tau)) rate.Append(" - X/" + N(tau));
+            var o = new JsonObject().Set("kind", "rateEquations")
+                .Set("states", new JsonObject().Set("X", new JsonObject().Set("initialM3", 0.0).Set("energyJ", "hbar*omega0")))
+                .Set("rates", new JsonObject().Set("X", rate.ToString()))
+                .Set("absorbedPower", "(" + ground + " - " + emission + " + " + N(ses) + "*X)*I");
+            o.Set("label", model.GetString("label", S));
             return o;
         }
 

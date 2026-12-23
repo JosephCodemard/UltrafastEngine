@@ -2,6 +2,10 @@
 
 ## 1.0.0 (2026-12-04)
 
+**Bulk saturable and reverse-saturable absorbers**
+- Added: the population preset `saturableAbsorber` (`sigmaGsM2`, `densityM3` or `alpha0PerM`, `sigmaEsM2`, `sigmaSeM2`, `tauS`), an absorber resolved along a bulk element and across the beam, saturable or reverse-saturable, in the 1-D, carrier-resolved and spatial models ([Ionisation](docs/reference/ionization.md#saturable-and-reverse-saturable-absorbers)). Python: `ultrafast.build.population_preset(...)`. CPU only, as every population.
+- Tests: `SaturableAbsorberTests` (9 new): fast absorbers against the implicit closed forms, slow absorbers against Frantz-Nodvik and the excited-state-absorption fluence equation.
+
 **Fixes to optimisation, user elements and plugins**
 - Changed: a `user` element callback that changes the group delay is called a second time, on a finer grid, to warn about a delay that
   wraps round the time window. `is_probe` (`IsProbe` in C#) is true in that call: a callback that keeps state must skip it.

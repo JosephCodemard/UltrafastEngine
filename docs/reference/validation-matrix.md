@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1764 tests** in 196 classes. **1405** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **46** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1773 tests** in 197 classes. **1413** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **46** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -172,6 +172,7 @@ Every C# test of the engine: **1764 tests** in 196 classes. **1405** of them che
 | [Studies and optimisation: review regressions](#reviewfixtests) | `ReviewFixTests` | 9 | 1 |
 | [Regressions from the review: M^2, second moments, packets at ports, steady-state loops](#reviewregressiontests) | `ReviewRegressionTests` | 8 | 8 |
 | [Identical elements (sameAs) with transverse models](#sameastests) | `SameAsTests` | 1 | 1 |
+| [Photo-ionisation and plasma](#saturableabsorbertests) | `SaturableAbsorberTests` | 9 | 8 |
 | [Schemas, validation and migrations](#schematests) | `SchemaTests` | 10 | 1 |
 | [High harmonics (SFA)](#sfatests) | `SfaTests` | 13 | 13 |
 | [Overrides: signals (named functions of time in expressions and model functions)](#signaltests) | `SignalTests` | 10 | 10 |
@@ -2849,6 +2850,22 @@ Identical elements (sameAs) with transverse models.
 | test | reference | tolerance |
 |---|---|---|
 | `Radial_ThroughFortySixSameAsPasses_EqualsExplicitPasses_AndTheEnergyCloses` | sameAs copies equal explicitly written passes (same compiled physics); loss budget: input - output = sum of booked losses | 1e-12 (field), 1e-9 (energy closure) |
+
+## SaturableAbsorberTests
+
+Photo-ionisation and plasma.
+
+| test | reference | tolerance |
+|---|---|---|
+| `CarrierResolved_SlowAbsorber_MatchesFrantzNodvik` | slow saturable absorber, carrier-resolved model: the same Frantz-Nodvik transmission | 1e-4 (transmission) |
+| `FastAbsorber_ThickSample_MatchesTheImplicitClosedForm` | fast saturable absorber, steady state (Siegman, Lasers, ch. 7), integrated through the sample: ln(s_out/s_in) + (s_out - s_in) = -alpha0 L, s = I/I_s, I_s = hbar omega0 / (sigma tau), at every time sample (10 ps pulse, tau 10 fs, alpha0 L = 2) | 1e-4 (transmitted energy) |
+| `FastReverseSaturableAbsorber_MatchesTheImplicitClosedForm` | fast reverse-saturable absorber (sigma_es = 5 sigma_gs): alpha = alpha0 (1 + b s)/(1 + s), so ln(s_out/s_in) + ((1-b)/b) ln((1 + b s_out)/(1 + b s_in)) = -alpha0 L | 1e-4 (transmitted energy) |
+| `Ledger_SlowAbsorber_StoresEveryAbsorbedPhoton` | energy ledger of a slow absorber (sigma_es = sigma_se = 0, no recovery): every absorbed photon is stored | 1e-11 of the input (ledger), 1e-6 of the absorbed energy (heat) |
+| `Preset_EqualsTheWrittenOutRates` | the preset against its rate equations written out by hand (two-level absorber with excited-state absorption and stimulated emission) | 1e-15 (field) |
+| `Preset_Errors` | -- | -- |
+| `SlowAbsorber_MatchesFrantzNodvik` | slow saturable absorber (no recovery), Frantz-Nodvik (J. Appl. Phys. 34, 2346, 1963) with absorption: T = (F_s/F_in) ln[1 + T0 (exp(F_in/F_s) - 1)], F_s = hbar omega0 / sigma_gs, T0 = exp(-alpha0 L) | 1e-5 (transmission); 2e-6 between stepper tolerances 1e-6 and 1e-8 |
+| `SlowAbsorber_Radial_MatchesFrantzNodvikOverTheBeam` (slow) | slow absorber over a Gaussian beam (w = 1 mm, z_R/L > 1e4): E_out = integral 2 pi r F_out(F_in(r)) dr with the Frantz-Nodvik law at every radius | 1e-4 (transmission) |
+| `SlowReverseSaturableAbsorber_MatchesTheFluenceOde` | slow reverse-saturable absorber (sigma_es = 5 sigma_gs): exact reduction of the rate and propagation equations to dPhi/dz = -N_t [sigma_es Phi + (1 - sigma_es/sigma_gs)(1 - exp(-sigma_gs Phi))] for the photon fluence Phi, integrated by RK4 in 1e4 steps | 1e-5 (transmission) |
 
 ## SchemaTests
 

@@ -3512,6 +3512,7 @@ User rate equations with named states (densities, 1/m^3) in a bulk element, inte
 
 | key | type | unit | default | meaning |
 |---|---|---|---|---|
+| `preset` | string |  |  | A built-in population (excitedState, trap or saturableAbsorber) written out from the numbers in params, instead of states and rates; it takes only params and label beside it |
 | `states` | object |  |  | The states: {"NAME": {"initialM3": 0, "energyJ": "..."}} (initial density 1/m^3; energy per particle J, a constant expression in omega0, k0, n0 and params, for the stored energy of the ledger) or {"NAME": number} |
 | `rates` | object |  |  | dN/dt of each state (1/(m^3 s)) as expressions; with couplesTo plasma the key "rho" adds to the electron density's rate |
 | `couplesTo` | `"plasma"` |  |  | Integrate the states with the element's photo-ionisation density (rho, G_ion, G_aval readable; rates.rho writes; the plasma then runs rk4; the plasmaIndex hook reads the states) |

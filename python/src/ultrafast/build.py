@@ -1090,6 +1090,14 @@ def override(target: str, prop: str, model: Any = None, value: Any = None, mode:
     return d
 
 
+def population_preset(preset: str, *, label: Optional[str] = None, **params) -> dict:
+    """A built-in population model (docs/reference/ionization.md#population-presets) for ``override(target, "population", model=...)``:
+    "excitedState", "trap" or "saturableAbsorber". Keyword arguments are the preset's params in the engine's names, e.g.
+    ``population_preset("saturableAbsorber", densityM3=1e23, sigmaGsM2=4e-20, tauS=3e-9)``. ``label`` names the population in the
+    energy ledger."""
+    return _clean({"preset": preset, "params": dict(params), "label": label})
+
+
 def signal(value: Any = None, *, times_s: Optional[Sequence[float]] = None, values: Optional[Sequence[float]] = None,
            outside: Optional[str] = None, period_s: Optional[float] = None, expr: Optional[str] = None, function: Optional[str] = None,
            params: Optional[Mapping[str, float]] = None, time: Optional[str] = None, per_pass: Optional[Sequence[float]] = None,
