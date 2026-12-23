@@ -337,6 +337,7 @@ namespace UltrafastEngine.Physics
         {
             get
             {
+                if (HasIons) return "plasma attachment / ion-ion recombination, which the device plasma kernel does not have; the CPU runs the element";
                 if (HasStages) return "multi-stage ionisation (ionization.stages > 1), which the device plasma kernel does not have; the CPU runs the element";
                 if (Channels.Any(ch => ch.Rate is MoAdkRate)) return "the moadk rate, which the device plasma kernel does not tabulate yet; the CPU runs the element";
                 if (Channels.Any(ch => ch.Rate is YudinIvanovRate)) return "ionization.subCycle \"yudinIvanov\", which the device plasma kernel does not have; the CPU runs the element";
@@ -360,6 +361,15 @@ namespace UltrafastEngine.Physics
         public double RecombinationTimeS { get; set; } = double.PositiveInfinity;
         public double RecombinationBetaM3PerS { get; set; }
         public bool Avalanche { get; set; } = true;
+        /// <summary>Electron attachment rate eta (1/s, key ionization.attachmentRatePerS): d rho / dt -= eta rho, into negative ions.</summary>
+        public double AttachmentRatePerS { get; set; }
+        /// <summary>Ion-ion recombination coefficient beta_np (m^3/s, key ionization.ionIonRecombinationM3PerS).</summary>
+        public double IonIonRecombinationM3PerS { get; set; }
+        /// <summary>Negative ions present before the pulse (1/m^3, key ionization.negativeIonDensityM3).</summary>
+        public double InitialNegativeIonDensityM3 { get; set; }
+        /// <summary>True when the rate equations carry a negative-ion state (any of the three keys above).</summary>
+        public bool HasIons => AttachmentRatePerS > 0 || IonIonRecombinationM3PerS > 0 || InitialNegativeIonDensityM3 > 0;
+        private double _peakNegative;
         public bool Absorption { get; set; } = true;
         public double N0 { get; set; } = 1.0;
         /// <summary>Mass of the free carriers in the Drude term, relative to the electron mass m_e (default 1, the convention of Couairon &amp;
@@ -440,7 +450,7 @@ namespace UltrafastEngine.Physics
             {
                 _unpaidShare = _unpaidT = _unpaidI = 0;
                 _avalancheExcess = _excessT = _excessRho = _excessI = 0; _excessAfterIndex = false;
-                _peakRho = 0; _peakStage = null; _moadkPeakI = 0;
+                _peakRho = 0; _peakStage = null; _moadkPeakI = 0; _peakNegative = 0;
             }
         }
 
@@ -466,6 +476,7 @@ namespace UltrafastEngine.Physics
                     for (int k = 0; k < Channels.Count; k++)
                         if (_peakStage != null && Channels[k].DensityM3 > 0) values["peakStageFraction." + Channels[k].Name] = _peakStage[k] / Channels[k].DensityM3;
             }
+            if (HasIons) lock (_lock) values["peakNegativeIonDensityM3"] = _peakNegative;
             foreach (var p in Populations) p.Report(values);
         }
 
@@ -509,6 +520,7 @@ namespace UltrafastEngine.Physics
             lock (_lock)
             {
                 if (peak > _peakRho) _peakRho = peak;
+                if (rates.PeakNegativeIonM3 > _peakNegative) _peakNegative = rates.PeakNegativeIonM3;
                 if (HasStages)
                 {
                     if (_peakStage == null) _peakStage = new double[Channels.Count];
@@ -811,7 +823,19 @@ namespace UltrafastEngine.Physics
                 r.RecombinationTimeS = spec.GetDouble("recombinationTimeS", double.PositiveInfinity);
             }
             else r.ConfigureSolid(m.Name, m.Ionization ?? SolidIonizationData.For(m.Name), omega0, n0, spec, model);
+            r.AttachmentRatePerS = NonNegative(spec, "attachmentRatePerS");
+            r.IonIonRecombinationM3PerS = NonNegative(spec, "ionIonRecombinationM3PerS");
+            r.InitialNegativeIonDensityM3 = NonNegative(spec, "negativeIonDensityM3");
+            if (r.HasIons && r.Integrator == RateIntegrator.Exponential)
+                throw new Serialization.JsonException("ionization attachment and ion-ion recombination integrate with \"euler\" or \"rk4\"; the exponential integrator relaxes the electrons alone");
             return r;
+        }
+
+        private static double NonNegative(Serialization.JsonObject spec, string key)
+        {
+            double v = spec.GetDouble(key, 0);
+            if (!(v >= 0) || double.IsInfinity(v)) throw new Serialization.JsonException("ionization." + key + " must be a finite number >= 0; got " + v.ToString("R", CultureInfo.InvariantCulture));
+            return v;
         }
 
         private static int Photons(double ionizationEv, double omega0) => (int)Math.Ceiling(ionizationEv * Au.Ev / (Au.Hbar * omega0));
@@ -886,7 +910,7 @@ namespace UltrafastEngine.Physics
         }
 
         /// <summary>Keys that the chi(2) crystals' own plasma does not integrate.</summary>
-        private static readonly string[] BulkOnlyKeys = { "stages", "subCycle" };
+        private static readonly string[] BulkOnlyKeys = { "stages", "subCycle", "attachmentRatePerS", "ionIonRecombinationM3PerS", "negativeIonDensityM3" };
 
         private void ConfigureSolid(string name, SolidIonizationData d, double omega0, double n0, Serialization.JsonObject spec, string model)
         {

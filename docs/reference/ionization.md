@@ -27,6 +27,7 @@ the run:
 | `collisionTimeS`, `recombinationTimeS`, `recombinationBetaM3PerS` | electron collision time, recombination (trapping) time, two-body recombination |
 | `avalanche` | impact ionisation; default on for solids, and on for a gas only when `collisionTimeS` is given |
 | `absorption` | `false` removes every energy loss of the plasma: the inverse-bremsstrahlung absorption and the ionisation energy (default `true`) |
+| `attachmentRatePerS`, `ionIonRecombinationM3PerS`, `negativeIonDensityM3` | attachment of electrons to molecules, recombination of the negative ions, negative ions present before the pulse ([attachment](#attachment-and-negative-ions)) |
 | `electronDensityM3` | a plasma present before the pulse (a prepared plasma or a discharge); it decays with the recombination time |
 | `frequencyResolved` | apply the Drude index at every frequency of the pulse (default `true`) or at the carrier only |
 | `skipNegligible` | leave out an element's plasma term when a bound shows it negligible (default `true`, 1-D elements) |
@@ -289,6 +290,29 @@ the depletion of the pulse along the cell, because the record reports the peak (
 slices see less light and make fewer electrons. The shortfall is proportional to the cell length and vanishes for a thin
 cell; it is not a booking error.
 
+### Attachment and negative ions
+
+Electrons also attach to electronegative molecules (O₂ in air). With `attachmentRatePerS` (η),
+`ionIonRecombinationM3PerS` (β_np) or `negativeIonDensityM3` set, the engine carries the negative-ion density ρ₋ with the
+electrons. The positive ions follow from charge neutrality, ρ₊ = ρ + ρ₋:
+
+dρ/dt = ionisation + avalanche − η ρ − β_ep ρ ρ₊ − ρ/τ_rec,  dρ₋/dt = η ρ − β_np ρ₋ ρ₊.
+
+β_ep is `recombinationBetaM3PerS`; without negative ions ρ₊ = ρ and the equations are those above. The form is that of
+Zhao, Diels, Wang and Elizondo, IEEE J. Quantum Electron. 31, 599 (1995), as quoted in arXiv:2006.11526, eq. (4). That
+source gives for air at 1 atm η = 2.5 × 10⁷ s⁻¹ and β_ep = β_np = 2.2 × 10⁻¹³ m³/s. Treat them as approximate values:
+attachment depends on the pressure and on the electron temperature. None is a default. Within a window of 1 to 100 ps
+η t stays below 0.003 at this value; the term matters for long windows and delayed pulses.
+
+Negative ions get no Drude term (a mass of 32 u or more makes it below 2 × 10⁻⁵ of the electrons'), and attachment gives
+the electron affinity to the gas, not to the field, so the energy ledger does not change. The run reports
+`peakNegativeIonDensityM3`; user `recombination` rules read `rho_neg` and `rho_pos`. These terms run on the CPU with the
+`euler` or `rk4` integrator, in bulk elements.
+
+```jsonc
+"ionization": { "attachmentRatePerS": 2.5e7, "recombinationBetaM3PerS": 2.2e-13, "ionIonRecombinationM3PerS": 2.2e-13 }
+```
+
 ### User ionisation rate
 
 An override rule with `"property": "ionizationRate"` changes the rate W (1/s per neutral) of a plasma channel in a bulk
@@ -397,7 +421,7 @@ rule with the highest source first, then the `add` and `transform` rules.
 
 | property | variables (units) |
 |---|---|
-| `recombination` | `rho` (1/m³), `rho_n_left` (the neutrals left over all channels, 1/m³), `I` (cycle-averaged intensity, W/m²), `t`, `t_lab` (s), `omega0` (rad/s), `lambda0` (m), `n0` |
+| `recombination` | `rho` (1/m³), `rho_n_left` (the neutrals left over all channels, 1/m³), `rho_neg`, `rho_pos` (negative and positive ions, 1/m³; 0 and `rho` without [attachment](#attachment-and-negative-ions)), `I` (cycle-averaged intensity, W/m²), `t`, `t_lab` (s), `omega0` (rad/s), `lambda0` (m), `n0` |
 | `avalanche` | `rho` (1/m³), `I` (W/m²), `sigma` (the built-in avalanche cross-section, m²), `U` (mean ionisation energy, J), `n0`, `omega0` (rad/s), `lambda0` (m), `tau_c` (collision time, s), `t`, `t_lab` (s) |
 
 Both also read the run's [signals](models.md#signals), the entries of `params` and, in `add` and `transform` mode, `base`.
@@ -759,6 +783,9 @@ focused; for paraxial beams it agrees with the envelope model.
 * `MultiStageIonizationTests`: two constant rates against the Bateman chain (1e-8); He⁺ ADK against the hydrogenic scaling
   4 Z⁵/F e^(−2Z³/3F) (1e-6); a 10 nm argon cell takes Ip₁ D₁ + Ip₂ D₂ from the pulse (1e-3); stage 1 alone is
   bit-identical; the catalogue potentials; the on-axis density of a radial run against a 1-D run (1 %); the refusals.
+* `PlasmaAttachmentTests`: attachment alone decays as e^(−ηt) with ρ + ρ₋ constant (1e-8, 1e-12); ion-ion recombination is
+  the Bernoulli decay (1e-8); constant generation with attachment against its closed form (1e-8); off is bit-identical;
+  a hand-written `beta * rho * rho_pos` rule equals the built-in term (1e-12).
 * `MoAdkTests`: the hydrogen limit 4/F e^(−2/3F) (1e-12); one l = 0 or l = 1 term equals the engine's ADK (1e-12);
   Wigner d against its closed forms; the catalogue coefficients against the published table; the density of a run against
   ρ_n (1 − e^(−∫W dt)) (1 %).

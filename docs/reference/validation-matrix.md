@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1833 tests** in 204 classes. **1470** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **46** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1839 tests** in 205 classes. **1475** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **46** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -156,6 +156,7 @@ Every C# test of the engine: **1833 tests** in 204 classes. **1470** of them che
 | [Overrides: modes add and transform on index and attenuation](#overridemodetests) | `OverrideModeTests` | 9 | 6 |
 | [Pedestal decomposition](#pedestaldecompositiontests) | `PedestalDecompositionTests` | 9 | 9 |
 | [Physics review 2026-10-30: dispersed rays in glass, reversed cavity passes, stress depolarisation, mode truncation](#physicsreviewtests) | `PhysicsReviewTests` | 9 | 5 |
+| [Photo-ionisation and plasma](#plasmaattachmenttests) | `PlasmaAttachmentTests` | 6 | 5 |
 | [Photo-ionisation and plasma](#plasmablueshiftandhelicityfwmtests) | `PlasmaBlueshiftAndHelicityFwmTests` | 3 | 3 |
 | [Photo-ionisation and plasma](#plasmaenergybookingtests) | `PlasmaEnergyBookingTests` | 2 | 2 |
 | [Photo-ionisation and plasma](#plasmaindexoverridetests) | `PlasmaIndexOverrideTests` | 9 | 9 |
@@ -2653,6 +2654,19 @@ Physics review 2026-10-30: dispersed rays in glass, reversed cavity passes, stre
 | `ProfileMode_APrismTiltsTheProfile_ByItsExitAngle` | Snell's law at both faces, exit-angle dispersion by finite difference | 1 % |
 | `ProfileMode_WithoutACarriedProfile_Warns` | -- | -- |
 | `StressDepolarization_DependsOnTheBeam` | gaussian average: D = x^2 / (1 + x^2) / 4, x = C w^2 / (2 r0^2); filled rod (1 - sin C / C) / 4 (Koechner) | 1e-6 |
+
+## PlasmaAttachmentTests
+
+Photo-ionisation and plasma.
+
+| test | reference | tolerance |
+|---|---|---|
+| `AttachmentOnly_ExponentialDecay_AndChargeIsConserved` | attachment alone: rho = rho0 e^-eta t, rho_neg = rho0 (1 - e^-eta t), so rho + rho_neg = rho0 (charge is conserved: rho_pos = rho0) | 1e-8; the sum 1e-12 |
+| `ConstantGeneration_RelaxesTo_GOverEta` | constant generation G with attachment: rho = (G/eta)(1 - e^-eta t) | 1e-8 |
+| `IonIonRecombination_IsTheBernoulliDecay` | ion-ion recombination alone with rho_pos = rho_neg: rho_neg = rho_neg0 / (1 + beta rho_neg0 t) | 1e-8 |
+| `Off_IsBitIdentical` | regression: zero attachment, ion-ion recombination and negative ions are the model without the keys | bit identical |
+| `Refusals_ExponentialCrystalAndNegativeValues_AndTheDevice` | -- | -- |
+| `UserRecombination_ReadsTheIonDensities` | user recombination rules read rho_neg and rho_pos: "beta * rho * rho_pos" written by hand is the built-in term | 1e-12 |
 
 ## PlasmaBlueshiftAndHelicityFwmTests
 

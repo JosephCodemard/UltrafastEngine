@@ -20,7 +20,7 @@
 //                                       the Drude heating, for the warning
 //
 // Variables (units): recombination rho (1/m^3), rho_n_left (1/m^3, neutrals left over all channels), I (W/m^2, cycle-averaged), t, t_lab
-// (s), omega0 (rad/s), lambda0 (m), n0; avalanche rho, I, sigma (m^2, the built-in avalanche cross-section), U (J, the mean ionisation
+// (s), omega0 (rad/s), lambda0 (m), n0, rho_neg, rho_pos (1/m^3, negative and positive ions: 0 and rho without attachment); avalanche rho, I, sigma (m^2, the built-in avalanche cross-section), U (J, the mean ionisation
 // energy), n0, omega0, lambda0, tau_c (s, collision time), t, t_lab; base (1/(m^3 s), the value before the rule) in add and transform
 // mode; signals and params. The output is a rate density in 1/(m^3 s): recombination a loss, avalanche a generation.
 using System;
@@ -162,7 +162,7 @@ namespace UltrafastEngine.Physics
         private sealed class Slot
         {
             public StateRateRule Rule; public ScalarProgram Program; public ScalarScratch Scratch; public double[] Values;
-            public int Rho = -1, I = -1, T = -1, TLab = -1, NLeft = -1, Base = -1;
+            public int Rho = -1, I = -1, T = -1, TLab = -1, NLeft = -1, Base = -1, Neg = -1, Pos = -1;
         }
 
         private readonly Slot[] _rec, _aval;
@@ -212,6 +212,8 @@ namespace UltrafastEngine.Physics
                     case "t": s.T = q; break;
                     case "t_lab": s.TLab = q; break;
                     case "rho_n_left": s.NLeft = q; break;
+                    case "rho_neg": s.Neg = q; break;
+                    case "rho_pos": s.Pos = q; break;
                     case "base": s.Base = q; break;
                     default: s.Values[q] = consts.TryGetValue(names[q], out var v) ? v : double.NaN; break;
                 }
@@ -221,12 +223,14 @@ namespace UltrafastEngine.Physics
 
         private static double Interp(double[] a, int i, double s) => a == null ? 0 : i + 1 < a.Length && s > 0 ? a[i] + s * (a[i + 1] - a[i]) : a[i];
 
-        private double Eval(Slot sl, int i, double s, double rho, double I, double nLeft, double b)
+        private double Eval(Slot sl, int i, double s, double rho, double I, double nLeft, double b, double rhoNeg = 0)
         {
             var v = sl.Values;
             if (sl.Rho >= 0) v[sl.Rho] = rho;
             if (sl.I >= 0) v[sl.I] = I;
             if (sl.NLeft >= 0) v[sl.NLeft] = nLeft;
+            if (sl.Neg >= 0) v[sl.Neg] = rhoNeg;
+            if (sl.Pos >= 0) v[sl.Pos] = rho + rhoNeg;
             if (sl.Base >= 0) v[sl.Base] = b;
             if (sl.T >= 0 || sl.TLab >= 0)
             {
@@ -241,17 +245,19 @@ namespace UltrafastEngine.Physics
             return r;
         }
 
-        /// <summary>The recombination (trapping) loss rate (1/(m^3 s)) at sample i + s: the built-in rho / tau_rec + beta rho^2, then the rules in order.</summary>
-        public double Recombination(int i, double s, double rho, double I, double nLeft)
+        /// <summary>The recombination (trapping) loss rate (1/(m^3 s)) at sample i + s: the built-in rho / tau_rec + beta rho rho_pos (rho_pos = rho +
+        /// rhoNeg), then the rules in order. Attachment is not part of it.</summary>
+        public double Recombination(int i, double s, double rho, double I, double nLeft, double rhoNeg = 0)
         {
-            double v = _replaceRec ? 0 : (double.IsInfinity(_p.RecombinationTimeS) ? 0 : rho / _p.RecombinationTimeS) + _p.RecombinationBetaM3PerS * rho * rho;
+            double pos = rho + rhoNeg;
+            double v = _replaceRec ? 0 : (double.IsInfinity(_p.RecombinationTimeS) ? 0 : rho / _p.RecombinationTimeS) + _p.RecombinationBetaM3PerS * rho * pos;
             foreach (var sl in _rec)
             {
                 double u;
                 switch (sl.Rule.RuleForm)
                 {
-                    case StateRateRule.Form.LinearQuadratic: u = (double.IsInfinity(sl.Rule.TauS) ? 0 : rho / sl.Rule.TauS) + sl.Rule.BetaM3PerS * rho * rho; break;
-                    default: u = Eval(sl, i, s, rho, I, nLeft, v); break;
+                    case StateRateRule.Form.LinearQuadratic: u = (double.IsInfinity(sl.Rule.TauS) ? 0 : rho / sl.Rule.TauS) + sl.Rule.BetaM3PerS * rho * pos; break;
+                    default: u = Eval(sl, i, s, rho, I, nLeft, v, rhoNeg); break;
                 }
                 v = sl.Rule.Mode == OverrideMode.Add ? v + u : u;
             }
@@ -285,11 +291,11 @@ namespace UltrafastEngine.Physics
         }
 
         /// <summary>A bound (1/s) of |d(A - R)/d rho| at sample i + s around rho (a difference quotient), for the RK4 sub-step count.</summary>
-        public double RhoRateBound(int i, double s, double rho, double I, double nLeft)
+        public double RhoRateBound(int i, double s, double rho, double I, double nLeft, double rhoNeg = 0)
         {
             double d = Math.Max(Math.Abs(rho) * 1e-6, 1.0);
-            double f0 = Avalanche(i, s, rho, I, false, out _) - Recombination(i, s, rho, I, nLeft);
-            double f1 = Avalanche(i, s, rho + d, I, false, out _) - Recombination(i, s, rho + d, I, nLeft);
+            double f0 = Avalanche(i, s, rho, I, false, out _) - Recombination(i, s, rho, I, nLeft, rhoNeg);
+            double f1 = Avalanche(i, s, rho + d, I, false, out _) - Recombination(i, s, rho + d, I, nLeft, rhoNeg);
             double b = Math.Abs(f1 - f0) / d;
             return double.IsNaN(b) ? 0 : b;
         }

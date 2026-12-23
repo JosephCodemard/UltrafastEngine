@@ -2,6 +2,10 @@
 
 ## 1.0.0 (2026-12-04)
 
+**Attachment and negative ions in the plasma**
+- Added: `ionization.attachmentRatePerS`, `ionIonRecombinationM3PerS` and `negativeIonDensityM3`: the plasma carries the negative-ion density, `values.peakNegativeIonDensityM3`; user `recombination` rules read `rho_neg` and `rho_pos` ([Ionisation](docs/reference/ionization.md#attachment-and-negative-ions)). CPU only; bulk elements only.
+- Tests: `PlasmaAttachmentTests`.
+
 **Multi-stage and molecular ionisation**
 - Added: `ionization.stages` (ions of He, Ne, Ar, Kr, Xe that ionise again, NIST potentials; `peakMeanChargeState`, `peakStageFraction.<channel>`), the molecular tunnel rate `model: "moadk"` for N2, O2, CO2 and user coefficients (`moadkCoefficients`, `alignment`, `occupancy`), and `subCycle: "yudinIvanov"`, the non-adiabatic birth shape of `ppt` channels ([Ionisation](docs/reference/ionization.md#ions-that-ionise-again)). `sigmaK` may be an array, one value per stage. CPU only; bulk elements only.
 - Tests: `MultiStageIonizationTests`, `MoAdkTests`, `YudinIvanovTests`.

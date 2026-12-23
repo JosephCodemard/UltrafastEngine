@@ -38,7 +38,7 @@ interfaces, and never required by the core. Dates are not promised; order is.
 
 The items below are part of 1.0.0 and are not in the engine yet.
 
-* **Nonlinear optics:** plasma attachment and diffusion; electron and hole densities as separate states, and a hot-electron
+* **Nonlinear optics:** plasma diffusion and decay between passes; electron and hole densities as separate states, and a hot-electron
   temperature, with their own Drude terms.
 * **THz generation:** tilted pulse front, two-colour plasma THz and THz material dispersion.
 * **Backward waves:** a bidirectional solver for backward waves and reflections inside nonlinear media. It ships in 1.0.0 only if it

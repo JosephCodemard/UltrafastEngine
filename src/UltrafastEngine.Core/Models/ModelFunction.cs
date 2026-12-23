@@ -164,7 +164,7 @@ namespace UltrafastEngine.Models
                 case ModelCategory.DelayedResponse:
                 case ModelCategory.Signal: return new[] { "t" };
                 case ModelCategory.IonizationRate: return new[] { "I", "I_inst", "E", "omega0", "lambda0", "n0", "t", "t_lab", "x", "y", "z" };
-                case ModelCategory.Recombination: return new[] { "rho", "rho_n_left", "I", "t", "t_lab", "omega0", "lambda0", "n0" };
+                case ModelCategory.Recombination: return new[] { "rho", "rho_n_left", "I", "t", "t_lab", "omega0", "lambda0", "n0", "rho_neg", "rho_pos" };
                 case ModelCategory.Avalanche: return new[] { "rho", "I", "sigma", "U", "n0", "omega0", "lambda0", "tau_c", "t", "t_lab" };
                 case ModelCategory.PlasmaIndex: return new[] { "rho", "rho_c", "n0", "omega0", "lambda0", "tau_c", "nu", "I", "t", "t_lab" };
                 case ModelCategory.Population: return new[] { "rho", "G_ion", "G_aval", "I", "I_inst", "E", "F", "t", "t_lab", "omega0", "k0", "n0", "x", "y", "z" };

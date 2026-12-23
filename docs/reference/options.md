@@ -2487,6 +2487,9 @@ Photo-ionisation and plasma (docs/reference/ionization.md).
 | `recombinationTimeS` | number | s |  | Recombination / trapping time |
 | `recombinationBetaM3PerS` | number | m^3/s |  | Two-body recombination |
 | `electronDensityM3` | number | 1/m^3 | 0 | Free-electron density present before the pulse (a prepared plasma) |
+| `attachmentRatePerS` | number | 1/s | 0 | Electron attachment rate eta: electrons become negative ions (air at 1 bar: 2.5e7) |
+| `ionIonRecombinationM3PerS` | number | m^3/s | 0 | Recombination of negative with positive ions |
+| `negativeIonDensityM3` | number | 1/m^3 | 0 | Negative ions present before the pulse |
 | `skipNegligible` | boolean |  | true | Leave the plasma term out of an element when a conservative bound (rates at 4 x the entry peak intensity over 4 x the effective pulse duration, avalanche included) keeps its Drude phase below 1e-6 rad and its absorbed energy below 1e-9 of the pulse; the element note gives the density bound. 1-D elements only; never with a prepared plasma |
 | `frequencyResolved` | boolean |  | true | Apply the Drude index at every frequency of the pulse (1/(omega (omega + i nu))); false: at the carrier only |
 | `avalanche` | boolean |  | true for solids; false for gases, unless collisionTimeS is given, which switches it on | Avalanche (impact) ionisation |
