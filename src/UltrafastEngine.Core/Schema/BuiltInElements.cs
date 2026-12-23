@@ -28,6 +28,7 @@ namespace UltrafastEngine.Schema
                     .Str("material", "Material name (the file's materials or a built-in)", t == "gap" ? "Air" : null, required: t == "bulk")
                     .Num("lengthM", "m", "Length", required: true)
                     .Num("thzSplitHz", "Hz", "THz split frequency of this element's carrier-resolved propagation (docs/reference/thz.md); overrides physics.thzSplitHz", "physics.thzSplitHz")
+                    .Num("pulseFrontTiltDeg", "deg", "Tilted-pulse-front THz generation in the 1-D reduced model (docs/reference/thz.md#tilted-pulse-front): lengthM is along the THz direction; needs a chi2 timeResponse; the split defaults to half the carrier frequency", "0")
                     .Arr("groupDelayS", "s", "Traced group delay (used instead of the material index unless overridden)")
                     .Arr("groupDelayYS", "s", "Traced group delay of y")
                     .Arr("transmission", "", "Per-wavelength internal transmission (else the material's attenuation)")

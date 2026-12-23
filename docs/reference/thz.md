@@ -115,6 +115,34 @@ Without collisions and depletion the low-frequency field reverses in time with t
 (`phi` to `-phi`), and at `phi = 0` it is even in time with no net current; its spectrum then vanishes only towards
 zero frequency.
 
+## Tilted pulse front
+
+`pulseFrontTiltDeg` (the tilt angle γ, on a `bulk` element with a `chi2` time response) models optical rectification
+with a tilted-pulse-front pump in one dimension, after Ravi et al., arXiv:1406.1439. The element's `lengthM` is the
+distance along the THz direction. Above the THz split (half the carrier frequency unless an index crossover or
+`thzSplitHz` sets it) the wave number of the pump is
+
+`k(w) = w n(w) / (c cos γ) - (n_g^2 tan^2 γ / (w0 c n(w0))) (w - w0)^2 / 2`,
+
+with `w0` the carrier and `n_g` its group index; the second term is the angular dispersion of the tilted front. Around
+the m-th harmonic it is centred on `m w0` and divided by `m`. Below the split the THz has `k = W n(W) / c`, so it is
+phase matched at `n(W) cos γ = n_g`.
+
+```json
+{"id": "crystal", "type": "bulk", "material": "lnb", "lengthM": 2e-3, "pulseFrontTiltDeg": 63,
+ "beam": {"kind": "constant", "areaM2": 1e-5}, "timeResponse": {"kind": "chi2", "deffPmPerV": 168}}
+```
+
+It needs carrier-resolved propagation. The walk-off between the pump and the THz across the beam is not modelled: the
+real interaction length is about the beam width divided by `sin γ`, so keep `lengthM` below it. The grating and imaging
+optics that make the tilt are not modelled.
+
+## Step length
+
+The step control measures its error against the whole field and does not see a weak THz wave. An element with a THz
+split therefore takes at least 100 steps. Where the THz phase mismatch turns through many cycles along the element, set
+`stepper.maxStepM` in the run spec.
+
 ## Limits
 
 * 1-D carrier-resolved model only. The spatial models are envelope models.

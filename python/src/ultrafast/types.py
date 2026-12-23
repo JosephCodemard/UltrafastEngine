@@ -307,6 +307,8 @@ class BulkElement(TypedDict, total=False):
     """Length [m]"""
     thzSplitHz: float
     """THz split frequency of this element's carrier-resolved propagation (docs/reference/thz.md); overrides physics.thzSplitHz [Hz] Default: physics.thzSplitHz."""
+    pulseFrontTiltDeg: float
+    """Tilted-pulse-front THz generation in the 1-D reduced model (docs/reference/thz.md#tilted-pulse-front): lengthM is along the THz direction; needs a chi2 timeResponse; the split defaults to half the carrier frequency [deg] Default: 0."""
     groupDelayS: Union[float, List[float]]
     """Traced group delay (used instead of the material index unless overridden) [s]"""
     groupDelayYS: Union[float, List[float]]
@@ -1187,6 +1189,8 @@ class GapElement(TypedDict, total=False):
     """Length [m]"""
     thzSplitHz: float
     """THz split frequency of this element's carrier-resolved propagation (docs/reference/thz.md); overrides physics.thzSplitHz [Hz] Default: physics.thzSplitHz."""
+    pulseFrontTiltDeg: float
+    """Tilted-pulse-front THz generation in the 1-D reduced model (docs/reference/thz.md#tilted-pulse-front): lengthM is along the THz direction; needs a chi2 timeResponse; the split defaults to half the carrier frequency [deg] Default: 0."""
     groupDelayS: Union[float, List[float]]
     """Traced group delay (used instead of the material index unless overridden) [s]"""
     groupDelayYS: Union[float, List[float]]

@@ -1305,7 +1305,10 @@ namespace UltrafastEngine.Engine
             Complex[] NoSlip(double z, Complex[] s) { if (slipRad == 0) return s; var q = (Complex[])s.Clone(); RemoveSlip(q, nf, slipRad * z / seg.LengthM); return q; }   // the slip builds up linearly along the element
             if (vector) zs?.Attach(stats, (z, s) => { var q = NoSlip(z, s); return (map.ToEnvelope(q.Take(nf).ToArray()), map.ToEnvelope(q.Skip(nf).ToArray())); });
             else zs?.Attach(stats, (z, s) => (map.ToEnvelope(NoSlip(z, s)), null));
-            var eAll = Steppers.Propagate(prob, e0, cr.Run.Stepper, stats, prog);
+            var stepper = cr.Run.Stepper;
+            // the step control measures its error against the whole field, so it does not see the weak THz wave: with a split, at least 100 steps
+            if (seg.ThzSplitRad > 0 && seg.LengthM > 0) stepper = stepper.WithMaxStep(seg.LengthM / 100);
+            var eAll = Steppers.Propagate(prob, e0, stepper, stats, prog);
             // the low-frequency (THz) field as it leaves, in the retarded frame of the group delay: a copy before the carrier slip is taken out
             // (the slip is a constant phase of the optical waves, not of a wave generated far below them)
             var eLow = (Complex[])eAll.Clone();

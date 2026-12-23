@@ -287,6 +287,7 @@ Also accepts: `nonlinearMedium` (see *Common key groups*).
 | `material` | string |  |  | Material name (the file's materials or a built-in) **Required.** |
 | `lengthM` | number | m |  | Length **Required.** |
 | `thzSplitHz` | number | Hz | physics.thzSplitHz | THz split frequency of this element's carrier-resolved propagation (docs/reference/thz.md); overrides physics.thzSplitHz |
+| `pulseFrontTiltDeg` | number | deg | 0 | Tilted-pulse-front THz generation in the 1-D reduced model (docs/reference/thz.md#tilted-pulse-front): lengthM is along the THz direction; needs a chi2 timeResponse; the split defaults to half the carrier frequency |
 | `groupDelayS` | number or array | s |  | Traced group delay (used instead of the material index unless overridden) |
 | `groupDelayYS` | number or array | s |  | Traced group delay of y |
 | `transmission` | number or array |  |  | Per-wavelength internal transmission (else the material's attenuation) |
@@ -535,6 +536,7 @@ Also accepts: `nonlinearMedium` (see *Common key groups*).
 | `material` | string |  | Air | Material name (the file's materials or a built-in) |
 | `lengthM` | number | m |  | Length **Required.** |
 | `thzSplitHz` | number | Hz | physics.thzSplitHz | THz split frequency of this element's carrier-resolved propagation (docs/reference/thz.md); overrides physics.thzSplitHz |
+| `pulseFrontTiltDeg` | number | deg | 0 | Tilted-pulse-front THz generation in the 1-D reduced model (docs/reference/thz.md#tilted-pulse-front): lengthM is along the THz direction; needs a chi2 timeResponse; the split defaults to half the carrier frequency |
 | `groupDelayS` | number or array | s |  | Traced group delay (used instead of the material index unless overridden) |
 | `groupDelayYS` | number or array | s |  | Traced group delay of y |
 | `transmission` | number or array |  |  | Per-wavelength internal transmission (else the material's attenuation) |

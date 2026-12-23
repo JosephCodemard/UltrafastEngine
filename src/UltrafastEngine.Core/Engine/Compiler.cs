@@ -26,6 +26,8 @@ namespace UltrafastEngine.Engine
         /// <summary>THz split (rad/s) of carrier-resolved propagation: the low-frequency record lies below it and the nonlinear drive there uses
         /// the index at that frequency (docs/reference/thz.md); 0: off.</summary>
         public double ThzSplitRad { get; set; }
+        /// <summary>The element has a tilted pulse front (pulseFrontTiltDeg &gt; 0): carrier-resolved propagation only.</summary>
+        public bool TiltedPulseFront { get; set; }
         /// <summary>Kerr lens of the 1-D beam: null (off), "peak" or "pulseWeighted" (<see cref="KerrLens"/>); <see cref="KerrLensModel"/> is "secondMoment" or "paraxial".</summary>
         public string KerrLens { get; set; }
         public string KerrLensModel { get; set; } = "secondMoment";
@@ -35,7 +37,7 @@ namespace UltrafastEngine.Engine
         public double TrackedIndex { get; set; } = 1.0;
         private NonlinearSegment Copy(NonlinearMedium medium, IBeamModel beam, IEnumerable<LinearTerm> background)
         {
-            var s = new NonlinearSegment { Medium = medium, Beam = beam, LengthM = LengthM, Material = Material, CarrierResolved = CarrierResolved, KerrLens = KerrLens, KerrLensModel = KerrLensModel, BeamFromTracking = BeamFromTracking, TrackedIndex = TrackedIndex, ThzSplitRad = ThzSplitRad };
+            var s = new NonlinearSegment { Medium = medium, Beam = beam, LengthM = LengthM, Material = Material, CarrierResolved = CarrierResolved, KerrLens = KerrLens, KerrLensModel = KerrLensModel, BeamFromTracking = BeamFromTracking, TrackedIndex = TrackedIndex, ThzSplitRad = ThzSplitRad, TiltedPulseFront = TiltedPulseFront };
             s.Background.AddRange(background);
             return s;
         }
@@ -515,6 +517,8 @@ namespace UltrafastEngine.Engine
                         + "this element has " + vwhy + " (" + string.Join(", ", ce.Nonlinear.Medium.ExtraResponses.Select(r => r.Description).Concat(ce.Nonlinear.Medium.Rotational != null ? new[] { "rotational Raman" } : new string[0]))
                         + "). Use physics.fieldMode \"envelope\", remove that response, or remove kerrAnisotropy.");
                 if (ce.Nonlinear.Medium.HasKerrSpectrum) ReportKerrSpectrumRange(c, ce, ce.Nonlinear.Medium);
+                if (!ce.Nonlinear.CarrierResolved && ce.Nonlinear.TiltedPulseFront)
+                    throw new ModelException("element '" + ce.Id + "': pulseFrontTiltDeg needs carrier-resolved propagation (physics.fieldMode \"carrier\" or \"auto\"); the envelope model has no THz.");
                 if (!ce.Nonlinear.CarrierResolved && ce.Nonlinear.ThzSplitRad > 0)
                     c.Out.Notes.Add("element " + ce.Id + ": the THz split acts in carrier-resolved propagation only (physics.fieldMode \"carrier\"); the envelope model has no THz output");
                 if (ce.Nonlinear.CarrierResolved && !ce.Nonlinear.Medium.ReplaceKerr && (ce.Nonlinear.Medium.N4 != 0 || ce.Nonlinear.Medium.N6 != 0))
@@ -1844,6 +1848,16 @@ namespace UltrafastEngine.Engine
                     gd != null ? idxSrc : ModelSource.MaterialDefault, gd != null ? "material index overridden -> traced data ignored" : "material");
                 if (m.Used.TryGetValue("index", out var indexQ)) c.Out.Provenance.UseCatalogue("element:" + e.Id, "index", indexQ, m.Name, c.Out.Notes);
             }
+            double tiltDeg = Num(c, e, "pulseFrontTiltDeg", 0);
+            if (!(tiltDeg >= 0 && tiltDeg < 89)) throw new ModelException("element '" + e.Id + "': pulseFrontTiltDeg must lie between 0 and 89 degrees.");
+            double tiltSplit = ThzSplitRad(c, e, m);
+            if (tiltDeg > 0)
+            {
+                if (tiltSplit <= 0) tiltSplit = 0.5 * c.Omega0;
+                var tilt = new TiltedPulseFrontTerm(m, ce.LengthM, tiltDeg * Math.PI / 180, c.Omega0, tiltSplit);
+                background.Add(tilt);
+                c.Out.Provenance.Record("element:" + e.Id, "pulseFrontTiltDeg", tilt.Description + "; lengthM is along the THz direction", ModelSource.SystemData, "system file");
+            }
             var tr = c.Sys.PerWavelength(e, "transmission");
             if (tr != null) background.Add(MakeLoss(tr.Value.Omega, tr.Value.Values, "absorption", ce.Label + " internal transmission"));
             else if (m.Attenuation != null) background.Add(new AttenuationTerm(m.Attenuation, ce.LengthM, m.Name));
@@ -1986,6 +2000,8 @@ namespace UltrafastEngine.Engine
             foreach (var p in populations.Where(p => !p.Model.CouplesToPlasma)) med.ExtraResponses.Add(p);
 
             bool wantNl = c.Run.Physics.Nonlinear && Bool(c, e, "nonlinear", !isGap) && med.IsActive && ce.LengthM > 0; // gaps are linear unless asked
+            if (tiltDeg > 0 && !(wantNl && med.ExtraResponses.Any(r => r is Chi2Response)))
+                throw new ModelException("element '" + e.Id + "': pulseFrontTiltDeg models THz generation by optical rectification and needs a chi2 time response (\"timeResponse\": {\"kind\": \"chi2\", \"deffPmPerV\": ...}) on a nonlinear bulk element.");
             // a time-varying index needs a segment: added to the element's responses (after a replace-mode timeResponse rule, which it
             // survives), or, where the element is linear (physics.nonlinear false, nonlinear false, nothing nonlinear), alone with Kerr off
             bool tviOnly = false;
@@ -2010,6 +2026,8 @@ namespace UltrafastEngine.Engine
                 throw new ModelException("element '" + e.Id + "': the cubic Kerr anisotropy (kerrAnisotropy " + med.KerrAnisotropy.ToString("G4", CultureInfo.InvariantCulture) + ") generates the orthogonal polarisation (XPW), which transverse.polarization \"scalar\" would drop; use \"auto\" or \"vector\", or set kerrAnisotropy 0");
             if (tv.IsSpatial && wantNl && med.HasCubicAnisotropy && tv.Polarization == "auto")
                 ce.Notes.Add("cubic Kerr anisotropy: the transverse grid holds both polarisations (vector), as the cross-polarised wave needs them");
+            if (tiltDeg > 0 && tv.IsSpatial)
+                throw new ModelException("element '" + e.Id + "': pulseFrontTiltDeg is a 1-D model; remove \"transverse\" (the walk-off of the THz across the beam is not modelled).");
             if (tv.IsSpatial)
             {
                 var sb = new Transverse.SpatialBulkElement { Spec = tv, Medium = wantNl ? med : null, Material = m, LengthM = ce.LengthM, Properties = props };
@@ -2070,7 +2088,8 @@ namespace UltrafastEngine.Engine
             if (wantNl)
             {
                 var seg = new NonlinearSegment { Medium = med, Beam = beam, LengthM = ce.LengthM, Material = m, BeamFromTracking = beamTracked, TrackedIndex = m.IndexAt(c.Omega0) };
-                seg.ThzSplitRad = ThzSplitRad(c, e, m);
+                seg.ThzSplitRad = tiltDeg > 0 ? tiltSplit : ThzSplitRad(c, e, m);
+                seg.TiltedPulseFront = tiltDeg > 0;
                 string lensMode = Str(c, e, "kerrLens", "off");
                 if (lensMode != "off")
                 {

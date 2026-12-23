@@ -1580,6 +1580,14 @@ namespace UltrafastEngine.Physics
         public int MaxSteps { get; set; } = 2_000_000;
         /// <summary>Fixed method: optional explicit step count (0 = choose automatically).</summary>
         public int FixedSteps { get; set; }
+
+        /// <summary>A copy whose largest step is at most <paramref name="maxStepM"/>.</summary>
+        public StepperSettings WithMaxStep(double maxStepM)
+        {
+            var c = (StepperSettings)MemberwiseClone();
+            c.MaxStepM = Math.Min(MaxStepM, maxStepM);
+            return c;
+        }
     }
 
     /// <summary>Interaction-picture Runge-Kutta integrators (Hult 2007; Balac &amp; Mahe 2013).</summary>

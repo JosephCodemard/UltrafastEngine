@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1862 tests** in 210 classes. **1496** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **46** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1867 tests** in 211 classes. **1501** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **46** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -203,6 +203,7 @@ Every C# test of the engine: **1862 tests** in 210 classes. **1496** of them che
 | [Nonlinear propagation](#thzdispersiontests) | `ThzDispersionTests` | 2 | 2 |
 | [Nonlinear propagation](#thzinfrastructuretests) | `ThzInfrastructureTests` | 5 | 5 |
 | [Coherent tile source: N sub-beams with piston, tilt and delay; combined far field, grating lobes, phase and delay errors](#tilesourcetests) | `TileSourceTests` | 11 | 11 |
+| [Nonlinear propagation](#tiltedpulsefronttests) | `TiltedPulseFrontTests` | 5 | 5 |
 | [Overrides: time, pass and element in the index (time-varying index)](#timevaryingindextests) | `TimeVaryingIndexTests` | 14 | 13 |
 | [Cross-correlator (TOCC)](#toccinstrumenttests) | `ToccInstrumentTests` | 11 | 10 |
 | [Fitting plugin: transforms in the native library and in multipass cells](#transformspeedtests) | `TransformSpeedTests` | 4 | 4 |
@@ -3325,6 +3326,18 @@ Coherent tile source: N sub-beams with piston, tilt and delay; combined far fiel
 | `TiltedTile_FocusesAtFocalLengthTimesAngle` | a tile tilted by theta (tileTiltXRad) focuses at F theta (Goodman, Fourier optics ch. 5) | 1 % |
 | `TophatTile_HasTheSlitFarField` | a tophat tile on a line grid is a slit of width 2a: its far field is sinc^2 with the first zero at F lambda / (2 a) (Fraunhofer, Goodman sec. 4.4); a = 8.5 grid steps so that the slit holds exactly 17 samples | 1 grid step of the focal plane |
 | `UnequalAmplitudes_CostTheCombiningEfficiency` | two in-phase tiles with amplitudes a_1, a_2 (unit total energy): the on-axis far-field peak scales as \|a_1 + a_2\|^2 / (a_1^2 + a_2^2); [1, 0.5] gives 0.9 of the equal-amplitude peak | 1 % |
+
+## TiltedPulseFrontTests
+
+Nonlinear propagation.
+
+| test | reference | tolerance |
+|---|---|---|
+| `AngularDispersionGdd_EqualsTheTrackedBeamValue` | beam tracking (Treacy-tested): a beam with angular dispersion d theta / dw = -(n_g / n) tan g / w0 through L has GDD -k0 n (d theta / dw)^2 L | 1e-8 (finite differences of the ray bundle) |
+| `GroupDelayAndGdd_AreTheTiltedModel` | Ravi et al., arXiv:1406.1439, eq. (1): pump group delay L n_g / (c cos g), GDD L (beta2 / cos g - n_g^2 tan^2 g / (w0 c n0)) | delay 1e-9, GDD 1e-6 |
+| `OpticalRectification_PhaseMatchesAtCosGammaEqualsNgOverNThz` | Ravi et al., arXiv:1406.1439: phase matching at n_THz cos g = n_g; e(W) = e_pm (n0 / n_T) (exp(i dk L) - 1) / (i dk L), dk = W (n_T - n_o / cos g) / c | 1e-3 of the peak of the phase-matched spectrum |
+| `TiltWithoutChi2OrInTheEnvelopeModel_IsAnError` | a tilted pulse front without a chi(2) response, or in the envelope model, is refused | -- |
+| `ZeroTilt_IsTheUntiltedElement` | pulseFrontTiltDeg 0 is the element without the key | bit-identical |
 
 ## TimeVaryingIndexTests
 

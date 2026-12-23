@@ -419,7 +419,7 @@ namespace UltrafastEngine.Physics
         public double CriticalDensityM3(double omega) => Au.Eps0 * Au.Me * DrudeMassRatio * omega * omega / (Au.E * Au.E);
         /// <summary>Free-electron density present before the pulse (a prepared plasma, a discharge), 1/m^3.</summary>
         public double InitialDensityM3 { get; set; }
-        /// <summary>True (default): the Drude index is applied at every frequency of the pulse, Δn(ω) ∝ 1/(ω (ω + iν)) (<see cref="Spectral"/>);
+        /// <summary>True (default): the Drude index is applied at every frequency of the pulse, Δn(ω) ∝ 1/(ω (ω + iν)) (<see cref="Spectral(double, double)"/>);
         /// false: at the carrier frequency only.</summary>
         public bool FrequencyResolved { get; set; } = true;
         /// <summary>True (default, key <c>ionization.skipNegligible</c>): the executor leaves the plasma term out of an element when

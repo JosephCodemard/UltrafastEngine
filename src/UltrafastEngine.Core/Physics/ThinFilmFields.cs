@@ -712,7 +712,7 @@ namespace UltrafastEngine.Physics
     /// rho_j(t) and the ionisation power; the index change is the Drude index (core <see cref="PlasmaResponse.Drude"/>, inverse bremsstrahlung included) and
     /// the ionisation loss. Read-out at every frequency with the field of that frequency:
     /// dA(omega) = (i / (2 c n0 cos theta0)) sum_j W_j sum_c s_c E_c(z_j, omega) [omega R_D(omega) F[d eps_D,j e_c,j] + omega_c F[d eps_ion,j e_c,j]],
-    /// with R_D = <see cref="PlasmaResponse.Spectral"/> of the layer's own plasma (electrons born at rest, d J / dt = eps0 omega_p^2 E - nu J; each layer its
+    /// with R_D = <see cref="PlasmaResponse.Spectral(double, double)"/> of the layer's own plasma (electrons born at rest, d J / dt = eps0 omega_p^2 E - nu J; each layer its
     /// collision time) or 1 / omega x omega_c (Drude at the carrier, <c>frequencyResolved</c> false), the ionisation loss a real current J = alpha E
     /// (P = J / (-i omega), so a flat weight omega_c), s_x = +1, s_z = -1. The density at sample i is the mean of the rate equation's values before and after
     /// the step (second order in time: the forward-Euler value alone lags by half a step, about half an optical period on an envelope grid).

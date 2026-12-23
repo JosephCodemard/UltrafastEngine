@@ -145,12 +145,14 @@ def system(name: str, elements: Sequence[Mapping[str, Any]], materials: Optional
 
 
 def bulk(id: str, material: str, length_m: float, beam: Optional[Mapping[str, Any]] = None, nonlinear: Optional[bool] = None, *,
-         faces: Any = None, wedge_deg: Optional[float] = None, **extra) -> "T.BulkElement":
+         faces: Any = None, wedge_deg: Optional[float] = None, thz_split_hz: Optional[float] = None,
+         pulse_front_tilt_deg: Optional[float] = None, **extra) -> "T.BulkElement":
     """A piece of material of length ``length_m`` (with tilted faces: the carrier's path inside). ``faces``: its two end faces (:func:`faces`,
     ``"fresnel"`` or a coating name); without ``faces`` the element has no surfaces (no reflection loss). ``wedge_deg``: the wedge between
-    the faces (back tilt - front tilt), which deviates the beam (summary value ``faceDeviationRad``)."""
+    the faces (back tilt - front tilt), which deviates the beam (summary value ``faceDeviationRad``). ``thz_split_hz``: the THz split
+    frequency of the element; ``pulse_front_tilt_deg``: tilted-pulse-front THz generation in the 1-D reduced model (docs/reference/thz.md)."""
     return _clean({"id": id, "type": "bulk", "material": material, "lengthM": length_m, "beam": beam, "nonlinear": nonlinear, "faces": faces,
-                   "wedgeDeg": wedge_deg, **extra})
+                   "wedgeDeg": wedge_deg, "thzSplitHz": thz_split_hz, "pulseFrontTiltDeg": pulse_front_tilt_deg, **extra})
 
 
 def face(coating: Any = None, *, fresnel: Optional[bool] = None, tilt_deg: Any = None, radius_of_curvature_m: Optional[float] = None,

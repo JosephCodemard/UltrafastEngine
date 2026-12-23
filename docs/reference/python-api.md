@@ -220,9 +220,9 @@ A pure delay on a stage: a time, or a path in vacuum. Tilts and offsets misalign
 
 A system file. ``substrates`` defines mirror substrates by name (see :func:`substrate`); ``environment`` is the lab air (:func:`environment`); ``signals`` names functions of time that expressions read (:func:`signal`; a run-spec signal of the same name replaces one given here).
 
-### `bulk(id: str, material: str, length_m: float, beam: Optional[Mapping[str, Any]] = None, nonlinear: Optional[bool] = None, *, faces: Any = None, wedge_deg: Optional[float] = None, **extra) -> 'T.BulkElement'`
+### `bulk(id: str, material: str, length_m: float, beam: Optional[Mapping[str, Any]] = None, nonlinear: Optional[bool] = None, *, faces: Any = None, wedge_deg: Optional[float] = None, thz_split_hz: Optional[float] = None, pulse_front_tilt_deg: Optional[float] = None, **extra) -> 'T.BulkElement'`
 
-A piece of material of length ``length_m`` (with tilted faces: the carrier's path inside). ``faces``: its two end faces (:func:`faces`, ``"fresnel"`` or a coating name); without ``faces`` the element has no surfaces (no reflection loss). ``wedge_deg``: the wedge between the faces (back tilt - front tilt), which deviates the beam (summary value ``faceDeviationRad``).
+A piece of material of length ``length_m`` (with tilted faces: the carrier's path inside). ``faces``: its two end faces (:func:`faces`, ``"fresnel"`` or a coating name); without ``faces`` the element has no surfaces (no reflection loss). ``wedge_deg``: the wedge between the faces (back tilt - front tilt), which deviates the beam (summary value ``faceDeviationRad``). ``thz_split_hz``: the THz split frequency of the element; ``pulse_front_tilt_deg``: tilted-pulse-front THz generation in the 1-D reduced model (docs/reference/thz.md).
 
 ### `face(coating: Any = None, *, fresnel: Optional[bool] = None, tilt_deg: Any = None, radius_of_curvature_m: Optional[float] = None, radius_of_curvature_x_m: Optional[float] = None, radius_of_curvature_y_m: Optional[float] = None, conic_constant: Optional[float] = None) -> 'T.Face'`
 

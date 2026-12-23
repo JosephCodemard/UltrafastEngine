@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
@@ -87,6 +88,44 @@ namespace UltrafastEngine.Physics
         public virtual bool TrySplitNarrow(out LinearTerm smooth, out LinearTerm narrowHalf) { smooth = narrowHalf = null; return false; }
 
         internal static double SafeAmp(double a) => double.IsNaN(a) || a < 0 ? 0.0 : a;
+    }
+
+    // =========================================================================================== tilted pulse front
+
+    /// <summary>The optical pump of a tilted-pulse-front THz source in the 1-D reduced model (Ravi et al., arXiv:1406.1439, eq. (1)),
+    /// with z along the THz direction: added to the material dispersion of a bulk element it makes the wave number above the split
+    /// k = w n(w) / (c cos g) - 1/2 (n_g^2 tan^2 g / (w0 c n0)) (w - w0)^2 (the second term is the angular dispersion of the tilted
+    /// front, negative). Around the m-th harmonic (m w0) the second term is centred on m w0 and divided by m, so that harmonic generation
+    /// sees the same tilted front. Below the split (the THz) it adds nothing.</summary>
+    public sealed class TiltedPulseFrontTerm : PhaseTerm
+    {
+        private readonly Material _m;
+        private readonly double _length, _split, _w0, _stretch, _gdd;
+        public TiltedPulseFrontTerm(Material m, double lengthM, double tiltRad, double omega0, double splitRad)
+        {
+            _m = m; _length = lengthM; _split = splitRad; _w0 = omega0;
+            _stretch = 1 / Math.Cos(tiltRad) - 1;
+            double ng = m.GroupIndexAt(omega0), n0 = m.IndexAt(omega0), t = Math.Tan(tiltRad);
+            _gdd = -ng * ng * t * t / (omega0 * PhysicalConstants.SpeedOfLightMPerS * n0) * lengthM;
+            TiltDeg = tiltRad * 180 / Math.PI;
+        }
+        public double TiltDeg { get; }
+        /// <summary>The group-delay dispersion (s^2) of the angular dispersion over the element.</summary>
+        public double AngularDispersionGddS2 => _gdd;
+        public override string Description => "tilted pulse front " + TiltDeg.ToString("G4", CultureInfo.InvariantCulture) + " deg (angular-dispersion GDD " + (_gdd * 1e30).ToString("G4", CultureInfo.InvariantCulture) + " fs^2)";
+
+        protected override void Phase(double[] omega, double[] phiOut)
+        {
+            var n = new double[omega.Length];
+            _m.Index.Evaluate(omega, n);
+            for (int i = 0; i < omega.Length; i++)
+            {
+                double w = omega[i];
+                // the m-th harmonic band: the transverse wave vectors of the pump add, so its angular dispersion is about m w0, over m times the wave number
+                double m = Math.Max(1, Math.Round(w / _w0)), d = w - m * _w0;
+                phiOut[i] = w >= _split ? w * n[i] * _length / PhysicalConstants.SpeedOfLightMPerS * _stretch + 0.5 * _gdd / m * d * d : 0;
+            }
+        }
     }
 
     // =========================================================================================== PhaseTerm
