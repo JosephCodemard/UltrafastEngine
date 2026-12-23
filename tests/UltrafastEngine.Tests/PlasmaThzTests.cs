@@ -124,7 +124,8 @@ namespace UltrafastEngine.Tests
                 double w = 2 * Math.PI * f[k];
                 var spectral = w0 * new Complex(w0, nu) / (w * new Complex(w, nu));
                 var rate = Complex.ImaginaryOne * (w / C) * (spectral * fd[nf / 2 + k] + Complex.ImaginaryOne * fl[nf / 2 + k]);
-                expected[k] = rate * (n0 / index[k]) * L * map.Field.DTime;
+                // the drive of the field referred to n0 takes n0 / n; the record is power in the medium, a further sqrt(n / n0)
+                expected[k] = rate * Math.Sqrt(n0 / index[k]) * L * map.Field.DTime;
             }
             double eg = 0, ee = 0; int top = 1;
             for (int k = 1; k < f.Length; k++)

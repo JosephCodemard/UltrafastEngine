@@ -91,12 +91,13 @@ namespace UltrafastEngine.Tests
         [Test(Reference = "energy conservation: electron energy at the end + heat given to the lattice - energy at the start = what the field lost", Tolerance = "1e-9 relative")]
         public void EnergyCloses()
         {
-            // the two electron energies are integrals over z assembled from the propagation steps, so the cell is short (0.05 % absorbed):
-            // at 0.5 % absorbed in 11 steps that quadrature is good to 1.1e-9 of the absorbed energy
+            // the two electron energies are integrals over z assembled from the propagation steps, so the cell is short (it absorbs 0.05 %;
+            // a cell that absorbs ten times more, 0.5 % in 11 steps, closes to only 1.1e-9 of the absorbed energy)
             var r = Cell(Hot(), lenM: 2e-6);
             var v = r.Records[0].Values;
             double lost = r.Input.TotalEnergyJ() - r.Output.TotalEnergyJ(), u0 = 1.5 * KB * TL * Rho0 * 1e-7 * 2e-6;
-            Assert.Greater(lost / r.Input.TotalEnergyJ(), 1e-6, "a measurable absorption");
+            Assert.Greater(lost / r.Input.TotalEnergyJ(), 2e-4, "the absorption this case is sized for (about 0.05 %)");
+            Assert.Less(lost / r.Input.TotalEnergyJ(), 1e-3, "and no more");
             Assert.Close(lost, v["electronEnergyEndJ"] + v["electronHeatJ"] - u0, 1e-9, 0, "energy");
             Assert.Greater(v["peakElectronTemperatureK"], TL + 50, "heated");
         }

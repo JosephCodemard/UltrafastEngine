@@ -54,7 +54,7 @@ namespace UltrafastEngine.Tests
             Assert.Greater(Math.Abs(slope) + Math.Abs(ym), 0.0, "frame");
         }
 
-        [Test(Reference = "optical rectification with a phase mismatch and dispersion: e_low(W) = e_pm(W) (n0 / n_T) (exp(i dk L) - 1) / (i dk L), dk = W (n_T - n_o) / c, e_pm = -(kappa L / c) dP/dt", Tolerance = "1e-3 of the peak of the spectrum (the second-order error of the phase-matched gate at this length)")]
+        [Test(Reference = "optical rectification with a phase mismatch and dispersion: e_low(W) = e_pm(W) sqrt(n0 / n_T) (exp(i dk L) - 1) / (i dk L), dk = W (n_T - n_o) / c, e_pm = -(kappa L / c) dP/dt; the record is power in the medium: the source i W P / (2 eps0 c n_T) gives the field, |S|^2 = n_T c eps0 A |E|^2 the power", Tolerance = "1e-3 of the peak of the spectrum (the second-order error of the phase-matched gate at this length)")]
         public void OpticalRectification_WithThzDispersion_FollowsTheMismatchFactor()
         {
             double T = 1e-12, E = 2e-6, area = 1e-10, L = 1e-3, d = 2.0, no = 2.0, nT = 2.2, lam = 1.03e-6;
@@ -76,7 +76,8 @@ namespace UltrafastEngine.Tests
                 double w = 2 * Math.PI * f[k], dk = w * (nT - no) / C;
                 Complex pm = Complex.ImaginaryOne * w * kappa * L / C * energy * Math.Exp(-0.5 * w * w * sigma * sigma);
                 Complex mismatch = k == 0 ? 1 : (Complex.Exp(Complex.ImaginaryOne * dk * L) - 1) / (Complex.ImaginaryOne * dk * L);
-                expected[k] = pm * (no / nT) * mismatch;
+                // E_T = i W P_NL / (2 eps0 c n_T) per length with P_NL = 2 d I / (n0 c); S = E_T sqrt(n_T c eps0 A) = pm sqrt(n0 / n_T)
+                expected[k] = pm * Math.Sqrt(no / nT) * mismatch;
                 peak = Math.Max(peak, expected[k].Magnitude);
             }
             double worst = 0;

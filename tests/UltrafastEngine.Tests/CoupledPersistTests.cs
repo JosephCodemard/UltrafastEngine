@@ -42,7 +42,7 @@ namespace UltrafastEngine.Tests
             return p.Persistence.Initial(new ResponseContext { ElementLength = L });
         }
 
-        [Test(Reference = "carriers and traps with the light off: d(rho, T)/dt = M (rho, T), M = [[-1/tau_t - 1/tau_rec, 1/tau_r], [1/tau_t, -1/tau_r - 1/tau_s]], solved by its eigenvalues; electrons held Q = Q0 - integral of the rate added to rho, so rho + Q + (integral of rho/tau_rec) is constant and the depletion follows rho + Q", Tolerance = "1e-8")]
+        [Test(Reference = "carriers and traps with the light off: d(rho, T)/dt = M (rho, T), M = [[-1/tau_t - 1/tau_rec, 1/tau_r], [1/tau_t, -1/tau_r - 1/tau_s]], solved by its eigenvalues; the electrons held are those in the traps (an electron lost by the slow decay has recombined at the trap), so the ions left are rho + T: recombination and the slow decay return ions to neutrals", Tolerance = "1e-8")]
         public void DarkGap_IsTheClosedFormOfTheTwoStateDecay()
         {
             double a = 1 / 3e-12, b = 1 / 7e-12, c = 1 / 11e-12, d = 1 / 20e-12, t = 5e-12, r0 = 2e24, s0 = 5e23;
@@ -55,11 +55,12 @@ namespace UltrafastEngine.Tests
             double r = (e1 * ((m11 - l2) * r0 + m12 * s0) - e2 * ((m11 - l1) * r0 + m12 * s0)) / (l1 - l2);
             double s = (e1 * (m21 * r0 + (m22 - l2) * s0) - e2 * (m21 * r0 + (m22 - l1) * s0)) / (l1 - l2);
             double recombined = c * (m22 * (r - r0) - m12 * (s - s0)) / det;   // c integral rho = c [M^-1 (y - y0)]_rho
-            double held = s0 + r0 - r - recombined;
+            double taken = s0 + r0 - r - recombined;   // minus the integral of the rate added to rho: more than the trapped by the slow decay
             Assert.Close(r, got[Rho], 1e-8, 0, "electrons");
             Assert.Close(s, got[Trapped], 1e-8, 0, "trapped");
-            Assert.Close(held, got[Held], 1e-8, 0, "held: more than the trapped, the slow decay gives no electron back");
-            Assert.Close(r0 + s0 - recombined, got[Depl], 1e-8, 0, "only recombination returns ions to neutrals");
+            Assert.Greater(taken, 1.01 * s, "the slow decay matters in this case");
+            Assert.Close(s, got[Held], 1e-8, 0, "held: the trapped electrons; those lost by the slow decay have recombined");
+            Assert.Close(r + s, got[Depl], 1e-8, 0, "ions left: free plus trapped electrons");
         }
 
         [Test(Reference = "trapping in 1 ps and release in 1 us over a 1 us gap: rho + T = N is constant, rho = N b/(a + b) + (rho0 - N b/(a + b)) exp(-(a + b) t); no recombination, so no ion returns to a neutral", Tolerance = "1e-8 (closed form), 1e-12 (electron count)")]
@@ -74,12 +75,12 @@ namespace UltrafastEngine.Tests
             Assert.Close(r0, got[Depl], 1e-12, 0, "ions");
         }
 
-        [Test(Reference = "identity: a dark gap is the rate equations with the light off, so two windows with a gap of M samples are one window of both pulses with M dark samples between (photo-ionisation with depletion, trap filling to a limit, release and slow decay; no recombination, which returns neutrals only over a gap)", Tolerance = "1e-7 of the peak")]
+        [Test(Reference = "identity: a dark gap is the rate equations with the light off, so two windows with a gap of M samples are one window of both pulses with M dark samples between (photo-ionisation with depletion, trap filling to a limit and release; no recombination and no slow decay, which return neutrals only over a gap)", Tolerance = "1e-7 of the peak")]
         public void TwoPasses_AreOneLongWindow()
         {
             const int n = 401, m = 600;
             double dt = 2.5e-15, i0 = 1e16;
-            var trap = Trap(O("tauTrapS", 200e-15, "tMaxM3", 3e25, "tauReleaseS", 900e-15, "tauSlowS", 3e-12));
+            var trap = Trap(O("tauTrapS", 200e-15, "tMaxM3", 3e25, "tauReleaseS", 900e-15));
             double Pulse(int i) => i <= n / 4 || i >= 3 * n / 4 ? 0 : i0 * Math.Pow(Math.Sin(Math.PI * (i - n / 4) / (3 * n / 4 - n / 4)), 2);
             ResponseContext Ctx(int count, Func<int, double> intensity) => new ResponseContext
             {

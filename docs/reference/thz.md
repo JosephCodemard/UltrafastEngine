@@ -21,23 +21,30 @@ loss `low frequencies (out of band)`, and later elements do not propagate it unl
 | entry | content |
 |---|---|
 | `el_<id>_lowFrequencyFrequencyHz` | frequency axis (Hz), from 0 |
-| `el_<id>_lowFrequencySpectrum` | Fourier transform of the field `e(t)`, real and imaginary parts (sqrt(W) s) |
-| `el_<id>_lowFrequencyTimeS`, `el_<id>_lowFrequencyField` | the field `e(t)` (sqrt(W)) on a coarse time axis |
+| `el_<id>_lowFrequencySpectrum` | Fourier transform of the wave `e(t)`, real and imaginary parts (sqrt(W) s) |
+| `el_<id>_lowFrequencyTimeS`, `el_<id>_lowFrequencyField` | the wave `e(t)` (sqrt(W)) on a coarse time axis |
 | `lowFrequencyEnergyJ` | energy of the record (J) |
-| `lowFrequencyPeakFieldVPerM` | largest field, `max |e| / sqrt(n c eps0 A_eff)` (V/m), `n` at the spectral peak |
+| `lowFrequencyPeakFieldVPerM` | largest electric field (V/m) inside the element at its end |
 
-`e(t)` is the engine's real field in sqrt(W): the mean of `e^2` is the power. Its energy is the sum of
-`|S|^2 df` over the frequency axis, with every frequency except 0 counted twice. Times are in the retarded frame of the
+The record is taken inside the element, at its end. `|S|^2` is power in the medium: at each frequency
+`S = E(omega) sqrt(n(omega) c eps0 A_eff)`, with `E` the electric field and `n` the element's index at that frequency. The
+energy is the sum of `|S|^2 df` over the frequency axis, with every frequency except 0 counted twice. Where `n` changes
+over the band, `e(t)` is not proportional to the electric field, so the peak field in V/m is computed from the field
+itself, not from `e(t)`. Times are in the retarded frame of the
 optical group delay. A two-colour plasma run whose envelope band reaches zero frequency records nothing until a split is
 set (the run says so).
 
 ## The nonlinear drive below the split
 
-The exact source of the unidirectional field equation is `i omega P(omega) / (2 eps0 c n(omega))`. The nonlinear
-responses give an index change referred to the index `n0` at the carrier, so the drive of a frequency far below the
+The exact source of the unidirectional field equation is `i omega P(omega) / (2 eps0 c n(omega))`. Inside a
+carrier-resolved element the engine propagates the real field referred to the index `n0` at the carrier: the state is
+`e(omega) = E(omega) sqrt(n0 c eps0 A_eff)` at every frequency, so the nonlinear polarisation follows from it without a
+correction. The nonlinear responses give an index change referred to `n0`, so the drive of a frequency far below the
 carrier would be wrong by `n0 / n(omega)` (about 2 for lithium niobate, near 1 in gases). Below the split the engine
 multiplies every nonlinear rate by `n0 / n(omega)`, with `n` the real linear index of the element, and uses `omega`
-(not the carrier) as the drive frequency. Nothing changes above the split, and nothing changes without one.
+(not the carrier) as the drive frequency. The power of a bin below the split is then `|e|^2 n(omega) / n0`: the energy
+budget, the low-frequency record and the carried THz field all use it. Nothing changes above the split, and nothing
+changes without one (there the drive and the power both take `n0`).
 
 ## Index models
 
@@ -155,7 +162,9 @@ distance along the THz direction. Above the THz split (half the carrier frequenc
 `k(w) = w n(w) / (c cos γ) - (n_g^2 tan^2 γ / (w0 c n(w0))) (w - w0)^2 / 2`,
 
 with `w0` the carrier and `n_g` its group index; the second term is the angular dispersion of the tilted front. Around
-the m-th harmonic it is centred on `m w0` and divided by `m`. Below the split the THz has `k = W n(W) / c`, so it is
+the m-th harmonic it is centred on `m w0` and divided by `m`; a frequency belongs to the nearest harmonic, and from
+`(m + 1/2) w0` up to the next. The angular-dispersion term jumps at those half-way frequencies, and the run warns when
+light lies within 5 % of the carrier of one. Below the split the THz has `k = W n(W) / c`, so it is
 phase matched at `n(W) cos γ = n_g`.
 
 ```json
@@ -208,8 +217,8 @@ carrier-resolved one lets it cross unchanged (a note says so).
 | entry | content |
 |---|---|
 | `el_<id>_thzFrequencyHz`, `el_<id>_thzSpectrum` | the carried spectrum behind the element, as `lowFrequencySpectrum` (zero at zero frequency) |
-| `el_<id>_thzTimeS`, `el_<id>_thzField` | its field `e(t)` (sqrt(W)) |
-| `thzEnergyInJ`, `thzEnergyOutJ`, `thzPeakFieldVPerM` | element values; the peak field takes the effective area of the generating element |
+| `el_<id>_thzTimeS`, `el_<id>_thzField` | its wave `e(t)` (sqrt(W)), the transform of `thzSpectrum` |
+| `thzEnergyInJ`, `thzEnergyOutJ`, `thzPeakFieldVPerM` | element values; the peak field (V/m) converts each frequency with the index of the medium the THz is in, `E = S / sqrt(n c eps0 A_eff)`, and takes the effective area of the generating element |
 
 `summary.json` gives `totals.thzEnergyJ` and `totals.thzPeakFieldVPerM` when a THz field is left behind the last
 element. In the loss table an element books `THz brought in (carried)` (negative), its THz losses

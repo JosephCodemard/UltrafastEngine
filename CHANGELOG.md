@@ -2,6 +2,14 @@
 
 ## 1.0.0 (2026-12-04)
 
+**THz normalisation, plasma columns, Yudin-Ivanov checks**
+- Fixed: the THz field of a carrier-resolved element with a THz split is now converted consistently. The engine propagates the field referred to the carrier index n0, so the power of a frequency below the split is |e|^2 n(omega) / n0: the low-frequency record (`lowFrequencySpectrum`, `lowFrequencyEnergyJ`), the energy budget and the carried THz field use it, and `lowFrequencyPeakFieldVPerM` / `thzPeakFieldVPerM` convert each frequency with its own index. Results change where the THz index differs from the optical one: the THz energy grows by n_T / n0 (about 2.3 for lithium niobate, 9 % for GaP) and the peak field by its square root; without a split the reported peak field now takes n0, as the propagation does.
+- Fixed: a later pass of a 1-D plasma column with diffusion merges the carried, widened column and the newly born electrons by number per length (it kept the carried width for all of them).
+- Fixed: electrons that a coupled population loses without returning them to the plasma (the trap preset's `tauSlowS`) give their ions back to the neutrals over a dark gap (those ions stayed ionised for ever).
+- Changed: `ionization.subCycle: "yudinIvanov"` refuses an elliptical pulse or a pulse with a second colour or a harmonic at the element's entrance (the phase it reads holds for one linearly polarised colour only).
+- Changed: the tilted pulse front assigns a frequency half-way between harmonics to the upper band (it rounded half to even) and warns when light lies near such a frequency, where its angular-dispersion term jumps.
+- Tests: `ThzInfrastructureTests`, `ThzDispersionTests`, `TiltedPulseFrontTests`, `PlasmaThzTests`, `PlasmaPersistTests`, `CoupledPersistTests`, `YudinIvanovTests`, `HotElectronTests`.
+
 **THz carried to later elements**
 - Added: `physics.carryThz` (off by default, results unchanged): the THz field made by a carrier-resolved element travels on behind the pulse through bulk media, gaps, gases and faces, interacts in later carrier-resolved elements, and follows the element key `thz` elsewhere; 1-D ([THz](docs/reference/thz.md#carrying-the-thz-to-later-elements)). Python `physics(carry_thz=True)`.
 - Tests: `ThzCarryTests`.

@@ -1,8 +1,12 @@
 // YudinIvanovTests.cs -- the Yudin-Ivanov sub-cycle birth shape of a PPT channel (ionization.subCycle; Physics/TunnelRates.cs).
 // Reference: Yudin and Ivanov, Phys. Rev. A 64, 013409 (2001), eq. 1-2 as quoted in arXiv:2103.03091; only the exponents are used.
 using System;
+using System.Linq;
+using UltrafastEngine.Engine;
+using UltrafastEngine.Models;
 using UltrafastEngine.Physics;
 using UltrafastEngine.Results;
+using UltrafastEngine.Serialization;
 using UltrafastEngine.Systems;
 using static UltrafastEngine.Tests.U;
 
@@ -76,18 +80,94 @@ namespace UltrafastEngine.Tests
             Assert.Close((4.5 - p) / 2, d, 0.01, 0, "next-order difference (f_YI - f_qs) / x^2");
         }
 
-        private static RunResult Cell(bool carrier, string subCycle, double cep = 0)
+        private static RunResult Cell(bool carrier, string subCycle, double cep = 0, JsonObject ionMore = null, JsonValue polarization = null, JsonObject secondColour = null)
+        {
+            var (sys, run) = CellSpec(carrier, subCycle, cep, ionMore, polarization, secondColour);
+            return Simulation.Run(sys, run);
+        }
+
+        private static (SystemDescription, Specs.RunSpec) CellSpec(bool carrier, string subCycle, double cep = 0, JsonObject ionMore = null, JsonValue polarization = null, JsonObject secondColour = null)
         {
             var o = O("format", "ultrafast-system", "version", 2, "name", "cell", "materials", O("gas", O("gas", O("species", "Ar", "pressureBar", 1.0), "n2", 0.0)));
             var ion = O("model", "ppt", "avalanche", false, "recombinationTimeS", 1e30, "skipNegligible", false, "collisionTimeS", 1e-3);
             if (subCycle != null) ion.Set("subCycle", subCycle);
+            if (ionMore != null) foreach (var kv in ionMore) ion.Set(kv.Key, kv.Value);
             o.Set("elements", A(O("id", "cell", "type", "bulk", "material", "gas", "lengthM", 2e-8, "beam", O("kind", "constant", "areaM2", 1e-7), "ionization", ion)));
             var run = O("format", "ultrafast-run", "version", 2, "physics", carrier ? O("selfSteepening", false, "fieldMode", "carrier", "fieldHarmonic", 24) : O("selfSteepening", false), "stepper", O("tolerance", 1e-10));
             // 1e14 W/cm^2 peak in 1e-7 m^2
             var pulse = Gauss(800e-9, 30e-15, 1e18 * 1e-7 * 30e-15 / Math.Sqrt(4 * Math.Log(2) / Math.PI));
             pulse.Set("cepRad", cep);
+            if (polarization != null) pulse.Set("polarization", polarization);
+            if (secondColour != null) pulse.Set("secondColour", secondColour);
             run.Set("pulse", pulse);
-            return Simulation.Run(SystemDescription.FromJson(o), Specs.RunSpec.FromJson(run));
+            return (SystemDescription.FromJson(o), Specs.RunSpec.FromJson(run));
+        }
+
+        // Inside one optical cycle: the density the plasma integrates from a prescribed linearly polarised field (256 samples per cycle,
+        // rk4) against a fine quadrature of W_PPT(I) S(b(I), sin^2(w t)), where the field is sqrt(2 I) cos(w t). The births then peak at the
+        // field crests and dip at the zero crossings by exp(-b); a phase-blind rate (S = 1) or the shape a quarter cycle off (cos^2 for sin^2)
+        // gives increments that differ from these by tens of per cent.
+        [Test(Reference = "direct quadrature of d rho/dt = W_PPT(I) S(b(I), sin^2 phi) (N - rho), E = sqrt(2 I) cos phi, phi = w t, over each sample interval of the central cycles (Simpson, 32 points)", Tolerance = "1e-3 of the largest increment")]
+        public void CarrierResolved_BirthsWithinACycleFollowThePhaseShape()
+        {
+            var (sys, run) = CellSpec(true, "yudinIvanov", 0, O("integrator", "rk4"));
+            var compiled = Compiler.Compile(sys, run);
+            var seg = compiled.Elements[0].Nonlinear;
+            var plasma = (PlasmaResponse)seg.Medium.ExtraResponses.Single(x => x is PlasmaResponse);
+            var yi = (YudinIvanovRate)plasma.Channels.Single().Rate;
+            double w0 = W(800e-9), tau = 30e-15, i0 = 1e18, area = 1e-7, nN = plasma.Channels[0].DensityM3, dt = 2 * Math.PI / w0 / 256;
+            int n = 2 * (int)Math.Round(40e-15 / dt) + 1;
+            var t = Enumerable.Range(0, n).Select(i => (i - n / 2) * dt).ToArray();
+            double Env(double x) => i0 * Math.Exp(-4 * Math.Log(2) * x * x / (tau * tau));
+            var I = t.Select(Env).ToArray();
+            var inst = t.Select(x => 2 * Env(x) * Math.Cos(w0 * x) * Math.Cos(w0 * x)).ToArray();
+            var ctx = new ResponseContext
+            {
+                T = t, TLab = t, ElementLength = 2e-8, Intensity = I, InstantIntensity = inst, Field = t.Select((x, i) => Math.Sign(Math.Cos(w0 * x)) * Math.Sqrt(inst[i] * area)).ToArray(),
+                Omega0 = w0, CarrierResolved = true, EffectiveAreaM2 = area, ElementId = "cell", N0 = seg.Material.IndexAt(w0)
+            };
+            var rho = new double[n];
+            plasma.History(ctx, rho, new double[n], null, new double[n]);
+            double Rate(double x, Func<double, double> sin2) => yi.Rate(Env(x)) * YudinIvanovRate.Shape(yi.B(Env(x)), sin2(x));
+            double Integral(double a, double b, Func<double, double> sin2)
+            {
+                const int m = 32; double h = (b - a) / m, sum = Rate(a, sin2) + Rate(b, sin2);
+                for (int j = 1; j < m; j++) sum += (j % 2 == 1 ? 4 : 2) * Rate(a + j * h, sin2);
+                return sum * h / 3;
+            }
+            Func<double, double> sinSq = x => Math.Sin(w0 * x) * Math.Sin(w0 * x), cosSq = x => Math.Cos(w0 * x) * Math.Cos(w0 * x);
+            // the cumulative integral from the start, so that the depletion N - rho is exact
+            double cum = 0, cumCos = 0, worst = 0, peak = 0, low = double.MaxValue, worstCos = 0, worstFlat = 0;
+            int from = n / 2 - 256, to = n / 2 + 256;
+            for (int i = 0; i + 1 < n && i < to; i++)
+            {
+                double c0 = cum, cc0 = cumCos;
+                cum += Integral(t[i], t[i + 1], sinSq); cumCos += Integral(t[i], t[i + 1], cosSq);
+                if (i < from) continue;
+                double want = nN * (Math.Exp(-c0) - Math.Exp(-cum)), got = rho[i + 1] - rho[i];
+                double cosAlt = nN * (Math.Exp(-cc0) - Math.Exp(-cumCos));
+                double plainAlt = nN * Math.Exp(-c0) * yi.Rate(Env(t[i] + 0.5 * dt)) * dt;   // S = 1
+                peak = Math.Max(peak, want); low = Math.Min(low, want);
+                worst = Math.Max(worst, Math.Abs(got - want));
+                worstCos = Math.Max(worstCos, Math.Abs(cosAlt - want)); worstFlat = Math.Max(worstFlat, Math.Abs(plainAlt - want));
+            }
+            Console.WriteLine($"    b at the peak {yi.B(i0):G4}; increments vary by {peak / low:G4} within a cycle; engine {worst / peak:E2}, S = 1 {worstFlat / peak:E2}, cos^2 {worstCos / peak:E2} of the largest");
+            Assert.Greater(peak / low, 3.0, "the births depend on the phase");
+            Assert.Greater(worstFlat / peak, 0.1, "a phase-blind rate would fail this gate");
+            Assert.Greater(worstCos / peak, 0.1, "the shape a quarter cycle off would fail this gate");
+            Assert.Less(worst / peak, 1e-3, "increments of the density within the central cycles");
+        }
+
+        [Test(Reference = "the Yudin-Ivanov phase is read from E^2 = 2 <E^2> cos^2 phi, which holds for a linearly polarised field of one colour only: circular light and a second colour are refused with the cause and the fix", Tolerance = "exact")]
+        public void EllipticalOrTwoColourPulse_IsRefused()
+        {
+            string Message(Action a) { try { a(); } catch (ModelException e) { return e.Message; } return ""; }
+            var circ = Message(() => Cell(true, "yudinIvanov", 0, null, "rcp"));
+            Assert.True(circ.Contains("elliptical") && circ.Contains("quasiStatic"), "circular: " + circ);
+            var two = Message(() => Cell(true, "yudinIvanov", 0, null, null, O("energyFraction", 0.1)));
+            Assert.True(two.Contains("one colour") && two.Contains("quasiStatic"), "two colours: " + two);
+            Assert.Greater(Cell(true, "yudinIvanov", 0, null, "45").Records[0].Values["peakElectronDensityM3"], 0.0, "linear at 45 degrees runs");
+            Assert.Greater(Cell(true, "quasiStatic", 0, null, "rcp").Records[0].Values["peakElectronDensityM3"], 0.0, "quasi-static with circular light runs");
         }
 
         [Test(Reference = "direct quadrature of W(t) = W_PPT(I(t)) S(b(I(t)), sin^2(w t + CEP)) over the analytic Gaussian pulse, n (1 - exp(-int W dt)); S averages to 1 over a cycle", Tolerance = "1e-3")]

@@ -122,6 +122,10 @@ multiphoton limit it becomes uniform.
 * Envelope and spatial models: the shape changes the drift energy of the electrons only, f = 1 − I₁(b/2)/I₀(b/2)
   (see [the birth phase](#plasma)); the density is unchanged.
 * Carrier-resolved model: the rate at each sample is W_PPT(I(t)) S(φ(t)) with sin²φ read from the field.
+  The phase comes from E² = 2⟨E²⟩ cos²φ, which holds for a linearly polarised field of one colour (at any azimuth).
+  A pulse entering the element elliptically or circularly polarised (|S₃|/S₀ above 1 %), or with more than 10⁻³ of its
+  energy outside 0.5 to 1.5 times the carrier (a second colour, a harmonic), is refused; use `quasiStatic` there. Harmonics
+  generated inside the element are not checked.
 
 In a carrier-resolved run the density is not exactly that of the envelope model. The PPT rate jumps where a multiphoton
 channel closes, so the product with the phase shape does not average out along the pulse: for argon at 800 nm,
@@ -423,6 +427,9 @@ ions, holes, the electron energy and the density ionised by each channel. Over t
 * **Diffusion.** Every density, the energy included, diffuses with the one D. With `transverse` this is the exact heat
   kernel exp(−D k² t) on the element's own grid (radial or cartesian). In 1-D the on-axis density falls by
   w² / (w² + 4Dt) and w² grows by 4Dt; the column stays Gaussian by assumption, which recombination does not strictly keep.
+  A later pass adds electrons in a column of the given radius w₀ to a carried column that has widened: the two become
+  the one Gaussian with their summed on-axis density and their summed number per length,
+  w² = (ρ_c w_c² + ρ_b w₀²) / (ρ_c + ρ_b), with ρ_c the carried density that survives the window and ρ_b the density born in it.
 * **Both together** are split (half a decay step, a diffusion step, half a decay step), and the number of steps is doubled
   until no density changes by more than 10⁻⁶ of the largest one.
 
@@ -447,8 +454,10 @@ rounding.
 
 The engine counts the electrons the states hold (the time integral of minus their rate under `rho`). Their ions stay
 ionised: the positive charge is the free electrons plus negative ions plus held electrons (the holes, with `holes`), and
-only recombination returns ions to neutrals. An electron that a state loses without giving it back to `rho` (the trap
-preset's `tauSlowS`) stays counted as held. The `recombination` laws see the positive charge as they do inside the window,
+recombination returns ions to neutrals. An electron that a state loses without giving it back to `rho` (the trap
+preset's `tauSlowS`) has recombined at the trap: over a dark gap the held electrons are capped by the sum of the states,
+and the ions of the electrons above that cap become neutrals again. Inside a window, as for recombination, the neutrals
+are not returned. The `recombination` laws see the positive charge as they do inside the window,
 `rho + rho_neg` (or `rho_h`), without the held electrons' ions.
 
 Refused: one of the two without the other, a different `scope` or `darkTimeS`, `diffusionM2PerS` (the states do not move),

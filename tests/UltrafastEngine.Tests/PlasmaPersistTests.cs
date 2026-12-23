@@ -72,6 +72,31 @@ namespace UltrafastEngine.Tests
             Assert.Close(wide, got[W2], 1e-14, 0, "column radius squared");
         }
 
+        [Test(Reference = "two Gaussian columns (carried rho_c with w_c^2, born rho_b with w_0^2) as the one Gaussian of the same on-axis density and number per length: w^2 = (rho_c w_c^2 + rho_b w_0^2) / (rho_c + rho_b); the next gap then lowers the on-axis density by w^2 / (w^2 + 4 D t)", Tolerance = "1e-13")]
+        public void SecondPassColumn_CombinesCarriedAndNewElectronsByNumberPerLength()
+        {
+            double rho0 = 1e22, w = 1e-4, d = 1e-2, dt = 1e-6, born = 3e22;
+            var p = Plasma(O("diffusionM2PerS", d, "diffusionColumnRadiusM", w), dt);
+            var store = new PopulationStore();
+            p.Persistence.Attach(store, "x", 1e-3, p);
+            store.Set("plasma-element:x", (0.0, 0.0), new[] { 0.0 }, new[] { State(rho0, w2: w * w) }, new[] { 0.0 });
+            p.Persistence.BeginPass(p, null, T, 0, W(800e-9));
+            var ctx = new ResponseContext { T = T, TArrival = 0, ElementLength = 1e-3, Z = 0 };
+            var initial = p.Persistence.Initial(ctx);
+            double wc2 = w * w + 4 * d * dt, rc = rho0 * w * w / wc2;
+            Assert.Close(wc2, initial[W2], 1e-14, 0, "the carried column has widened");
+            var end = (double[])initial.Clone(); end[Rho] = rc + born; end[Depl] = end[Rho];
+            p.Persistence.Record(ctx, initial, end);
+            double want = (rc * wc2 + born * w * w) / (rc + born);
+            Assert.Close(want, end[W2], 1e-13, 0, "combined column radius squared");
+            Assert.Less(end[W2], wc2, "narrower than the carried column");
+            p.Persistence.Freeze(new[] { 0.0 });
+            p.Persistence.BeginPass(p, null, T, 0, W(800e-9));
+            var next = p.Persistence.Initial(ctx);
+            Assert.Close((rc + born) * want / (want + 4 * d * dt), next[Rho], 1e-13, 0, "on-axis density after the next gap");
+            Assert.Close(rc * wc2 + born * w * w, next[Rho] * next[W2], 1e-13, 0, "electrons per length conserved");
+        }
+
         [Test(Reference = "dark decay: recombination rho0/(1 + beta rho0 t) (positive ions = electrons), the depletion follows the surviving ions; attachment rho0 e^-eta t with rho + rho_neg constant; ion-ion rho_neg0/(1 + beta rho_neg0 t); electron temperature T_L + (T0 - T_L) e^-t/tau", Tolerance = "1e-8")]
         public void PureDecay_OverTheGap()
         {

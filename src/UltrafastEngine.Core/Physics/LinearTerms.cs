@@ -110,6 +110,9 @@ namespace UltrafastEngine.Physics
             TiltDeg = tiltRad * 180 / Math.PI;
         }
         public double TiltDeg { get; }
+        /// <summary>The harmonic band m &gt;= 1 a frequency belongs to: the nearest multiple of the carrier, a half-way frequency (m + 1/2) w0
+        /// going up. The angular-dispersion term changes from one band to the next there (a jump; the run warns when light is near it).</summary>
+        public static double HarmonicOrder(double omega, double omega0) => Math.Max(1, Math.Floor(omega / omega0 + 0.5));
         /// <summary>The group-delay dispersion (s^2) of the angular dispersion over the element.</summary>
         public double AngularDispersionGddS2 => _gdd;
         public override string Description => "tilted pulse front " + TiltDeg.ToString("G4", CultureInfo.InvariantCulture) + " deg (angular-dispersion GDD " + (_gdd * 1e30).ToString("G4", CultureInfo.InvariantCulture) + " fs^2)";
@@ -122,7 +125,7 @@ namespace UltrafastEngine.Physics
             {
                 double w = omega[i];
                 // the m-th harmonic band: the transverse wave vectors of the pump add, so its angular dispersion is about m w0, over m times the wave number
-                double m = Math.Max(1, Math.Round(w / _w0)), d = w - m * _w0;
+                double m = HarmonicOrder(w, _w0), d = w - m * _w0;
                 phiOut[i] = w >= _split ? w * n[i] * _length / PhysicalConstants.SpeedOfLightMPerS * _stretch + 0.5 * _gdd / m * d * d : 0;
             }
         }

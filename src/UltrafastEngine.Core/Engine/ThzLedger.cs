@@ -5,6 +5,9 @@
 // no zero frequency). Every field grid of a run has the envelope's time window, so bin N_field / 2 + k is Omega_k = k domega in
 // every carrier-resolved element. A carrier-resolved element takes the field into its own grid (Enter, Inject, Exit); any other
 // element acts on it through the action the compiler gave it (Apply: a medium, faces, a stated transmission, or block).
+// |S|^2 is power in the medium the field is in. A carrier-resolved element's state is the real field referred to the carrier index
+// n0 (E = e / sqrt(n0 c eps0 A_eff) at every frequency), so Enter multiplies by sqrt(n0 / n(Omega)) and Exit by its inverse, where
+// the element has a THz split (its drive then takes n0 / n(Omega)); without a split both take n0 and the factor is 1.
 // Each element books what happens to the THz in its loss table, so input - output = sum of the losses still holds:
 // "THz brought in (carried)" (negative) + the THz losses + "THz output (carried)" = 0 for a linear element.
 //
@@ -12,8 +15,9 @@
 //   ThzAction   what an element does to a carried THz field (decided at compile time, CompilerThz.cs)
 //   ThzLedger   Active, EnergyJ, HasY
 //               void Apply(ThzAction, ElementRecord, frameDelayS, List<string> warnings)     linear elements
-//               void Enter(ThzAction, ElementRecord, grid, jLo, vector)  -> Complex[] per bin for the element's field
-//               void Exit(ThzAction, ElementRecord, NonlinearSegment, grid, exit field, jLo, vector)
+//               void Enter(ThzAction, ElementRecord, grid, jLo, vector, low)  -> Complex[] per bin for the element's field
+//               void Exit(ThzAction, ElementRecord, NonlinearSegment, grid, exit field, jLo, vector, low)
+//               (low: the element's drive factor n0 / n(Omega) per field bin, or null)
 //
 // Reference: docs/reference/thz.md#carrying-the-thz-to-later-elements.
 using System;
@@ -212,7 +216,7 @@ namespace UltrafastEngine.Engine
 
         /// <summary>Before a carrier-resolved element: the entry face, and the checks that the carried field fits its grid. Returns the
         /// spectrum of each component in the element's field bins (null when nothing is carried).</summary>
-        public (Complex[] X, Complex[] Y)? Enter(ThzAction a, ElementRecord rec, FrequencyGrid field, int jLo, bool vector)
+        public (Complex[] X, Complex[] Y)? Enter(ThzAction a, ElementRecord rec, FrequencyGrid field, int jLo, bool vector, double[] low = null)
         {
             if (!Active) return null;
             double ein = EnergyJ;
@@ -239,15 +243,16 @@ namespace UltrafastEngine.Engine
             var x = new Complex[field.N]; var y = vector ? new Complex[field.N] : null;
             for (int k = 1; k < _x.Length && half + k < jLo; k++)
             {
-                x[half + k] = _x[k] / field.DTime; x[half - k] = Complex.Conjugate(x[half + k]);
-                if (y != null && _y != null) { y[half + k] = _y[k] / field.DTime; y[half - k] = Complex.Conjugate(y[half + k]); }
+                double toField = low != null && low[half + k] > 0 ? Math.Sqrt(low[half + k]) : 1.0;   // power in the medium -> field referred to n0
+                x[half + k] = _x[k] * toField / field.DTime; x[half - k] = Complex.Conjugate(x[half + k]);
+                if (y != null && _y != null) { y[half + k] = _y[k] * toField / field.DTime; y[half - k] = Complex.Conjugate(y[half + k]); }
             }
             return (x, y);
         }
 
         /// <summary>After a carrier-resolved element: the field below the split (bins N/2 + 1 up to jLo) becomes the carried one, through the
         /// exit face. Returns its energy inside the element.</summary>
-        public double Exit(ThzAction a, ElementRecord rec, NonlinearSegment seg, FrequencyGrid field, Complex[] state, bool vector, int jLo)
+        public double Exit(ThzAction a, ElementRecord rec, NonlinearSegment seg, FrequencyGrid field, Complex[] state, bool vector, int jLo, double[] low = null)
         {
             int nf = field.N, half = nf / 2, m = jLo - half;
             if (m <= 1) { Clear(); rec.Values["thzEnergyOutJ"] = 0; return 0; }
@@ -255,8 +260,9 @@ namespace UltrafastEngine.Engine
             _x = new Complex[m]; _y = vector ? new Complex[m] : null;
             for (int k = 1; k < m; k++)
             {
-                _x[k] = state[half + k] * field.DTime;
-                if (_y != null) _y[k] = state[nf + half + k] * field.DTime;
+                double toPower = low != null && low[half + k] > 0 ? 1.0 / Math.Sqrt(low[half + k]) : 1.0;   // field referred to n0 -> power in the medium
+                _x[k] = state[half + k] * toPower * field.DTime;
+                if (_y != null) _y[k] = state[nf + half + k] * toPower * field.DTime;
             }
             _areaM2 = seg.Beam.EffectiveArea(seg.LengthM);
             _radiusM = seg.Beam.RadiusX(seg.LengthM);
@@ -271,30 +277,34 @@ namespace UltrafastEngine.Engine
             return inside;
         }
 
-        /// <summary>Peak field (V/m) of the carried field with the generating element's effective area and the index of the medium it is in.</summary>
+        /// <summary>Peak field (V/m) of the carried field with the generating element's effective area and the index n(Omega) of the medium it is
+        /// in, taken per frequency: E(Omega) = S(Omega) / sqrt(n(Omega) c eps0 A_eff).</summary>
         public double PeakFieldVPerM(out double[] time, out double[] ex, out double[] ey)
         {
             int nf = _grid.N, half = nf / 2, m = _x.Length;
-            double peak = 0, atPeak = 0, wPeak = 0;
+            double peak = 0;
+            var toField = new double[m];
+            double norm = PhysicalConstants.SpeedOfLightMPerS * PlasmaResponse.RateConstants.Eps0FPerM * _areaM2;
+            for (int k = 1; k < m; k++) { double nk = _index(k * _grid.DOmega); toField[k] = nk > 0 ? 1.0 / Math.Sqrt(nk * norm) : 0; }
             int step = Math.Max(1, (int)Math.Floor(Math.PI / (2 * Math.Max((m - 1) * _grid.DOmega, _grid.DOmega) * _grid.DTime)));
             time = new double[(nf + step - 1) / step];
             ex = new double[time.Length]; ey = _y == null ? null : new double[time.Length];
             foreach (var (s, outv) in new[] { (_x, ex), (_y, ey) })
             {
                 if (s == null) continue;
-                var full = new Complex[nf];
+                var full = new Complex[nf]; var volts = new Complex[nf];
                 for (int k = 1; k < m; k++)
                 {
                     full[half + k] = s[k] / _grid.DTime; full[half - k] = Complex.Conjugate(full[half + k]);
-                    if (s[k].Magnitude > atPeak) { atPeak = s[k].Magnitude; wPeak = k * _grid.DOmega; }
+                    volts[half + k] = full[half + k] * toField[k]; volts[half - k] = Complex.Conjugate(volts[half + k]);
                 }
                 var t = SpectralTransform.FreqToTime(full);
-                for (int i = 0; i < nf; i++) peak = Math.Max(peak, Math.Abs(t[i].Real));
+                var tv = SpectralTransform.FreqToTime(volts);
+                for (int i = 0; i < nf; i++) peak = Math.Max(peak, Math.Abs(tv[i].Real));
                 for (int k = 0; k < time.Length; k++) outv[k] = t[k * step].Real;
             }
             for (int k = 0; k < time.Length; k++) time[k] = _grid.Time[k * step];
-            if (!(wPeak > 0)) return 0;
-            return peak / Math.Sqrt(_index(wPeak) * PhysicalConstants.SpeedOfLightMPerS * PlasmaResponse.RateConstants.Eps0FPerM * _areaM2);
+            return peak;
         }
 
         /// <summary>The carried field as it leaves the element, on the element's record.</summary>
@@ -314,7 +324,7 @@ namespace UltrafastEngine.Engine
             double peak = PeakFieldVPerM(out var time, out var ex, out var ey);
             rec.Values["thzPeakFieldVPerM"] = peak;
             rec.AddArray("thzTimeS", time, "s", "time axis of the carried THz field (retarded frame of the optical group delay)");
-            rec.AddArray("thzField", ex, "sqrt(W)", "carried THz field e(t); V/m = e / sqrt(n c eps0 A_eff) with the generating element's A_eff");
+            rec.AddArray("thzField", ex, "sqrt(W)", "carried THz field e(t) (the transform of thzSpectrum); V/m = e / sqrt(n c eps0 A_eff) with the generating element's A_eff where the index n of the medium it is in is flat over the THz band (in air after an exit face)");
             if (ey != null) rec.AddArray("thzFieldY", ey, "sqrt(W)", "carried THz field e(t), y component");
         }
     }

@@ -7,7 +7,9 @@
 // square of the 1/e radius of the 1-D plasma column w^2 (m^2), [5 + k] the density ionised by channel k. All but w^2 are densities and diffuse.
 // With persisting populations coupled to the plasma (couplesTo) the channels are followed by [5 + K] the electrons those states hold (net of
 // what they gave back; the time integral of minus their rate added to rho) and then their states. The positive ions are then rho + rho_neg +
-// held (rho_h with holes), so trapping does not return an ion to the neutrals. The states do not move, so diffusion is refused with them.
+// held (rho_h with holes), so trapping does not return an ion to the neutrals. Over a dark gap the held electrons are capped by the sum of
+// the states: an electron that leaves them without returning to rho (a trap's slow decay) has recombined, and its ion is a neutral again.
+// The states do not move, so diffusion is refused with them.
 //
 // Dark gap: Strang splitting, half a decay step, a diffusion step, half a decay step. Diffusion is the exact heat kernel: the transverse grid's
 // own transform times exp(-D k^2 h) (spatial models), or for a Gaussian column n(r) = n0 exp(-r^2 / w^2) the on-axis factor w^2 / (w^2 + 4 D h)
@@ -189,16 +191,27 @@ namespace UltrafastEngine.Physics
         }
 
         /// <summary>Keeps the state at the window end of one evaluation (the last one at a depth wins). <paramref name="initial"/> carries the
-        /// column radius of a 1-D element on.</summary>
+        /// column radius of a 1-D element on: see <see cref="CombinedColumn"/>.</summary>
         internal void Record(ResponseContext ctx, double[] initial, double[] end)
         {
             if (_store == null || ctx.N == 0) return;
-            end[Column] = initial != null ? initial[Column] : double.IsNaN(ColumnRadiusM) ? 0 : ColumnRadiusM * ColumnRadiusM;
+            end[Column] = CombinedColumn(initial, end, double.IsNaN(ColumnRadiusM) ? 0 : ColumnRadiusM * ColumnRadiusM);
             lock (_lock)
             {
                 if (!_ends.TryGetValue((ctx.X, ctx.Y), out var at)) _ends[(ctx.X, ctx.Y)] = at = new Dictionary<double, (long, double[], double)>();
                 at[ctx.Z] = (++_order, end, ctx.T[ctx.N - 1] + ctx.TArrival);
             }
+        }
+
+        /// <summary>The squared 1/e radius of a 1-D column at the window end. The electrons carried in (on-axis density rho_c, radius w_c^2,
+        /// widened by diffusion) and those born in this window (rho_b, the column radius w_0^2 given) are two Gaussian columns; the one Gaussian
+        /// with their summed on-axis density and their summed number per length has w^2 = (rho_c w_c^2 + rho_b w_0^2) / (rho_c + rho_b).
+        /// rho_c is the carried density that survives (at most the end density), rho_b what the window added.</summary>
+        internal static double CombinedColumn(double[] initial, double[] end, double w0Sq)
+        {
+            if (initial == null) return w0Sq;
+            double carried = Math.Max(0, Math.Min(initial[Electrons], end[Electrons])), born = Math.Max(0, end[Electrons] - initial[Electrons]);
+            return carried + born > 0 ? (carried * initial[Column] + born * w0Sq) / (carried + born) : initial[Column];
         }
 
         /// <summary>At the end of a pass: the states at the accepted step positions become the store's table for the next pass of this scope.</summary>
@@ -393,6 +406,11 @@ namespace UltrafastEngine.Physics
                 if (!ExtrapolatedEuler.Integrate(Rate, v, from, from + h, _readsTime ? h / 100 : double.PositiveInfinity, floor,
                     a => { for (int q = 0; q < 3; q++) a[q] = Math.Max(0, a[q]); }, (int)MaxSteps))
                     throw new ModelException("ionization.persist: the decay of the plasma and its coupled populations over the dark gap needs more than " + MaxSteps + " steps (rates that oscillate or jump). Shorten persist.darkTimeS or simplify the rates.");
+                // An electron that leaves the states without returning to rho (a trap's slow decay) has recombined with its ion: the
+                // electrons held cannot exceed what the states hold, and the ions of the rest are neutrals again (with holes the holes count).
+                double inStates = 0;
+                for (int q = first; q < v.Length; q++) inStates += Math.Max(0, v[q]);
+                v[Held] = Math.Max(0, Math.Min(v[Held], inStates));
                 double pos1 = _p.Holes ? v[2] : v[0] + v[1] + v[Held];
                 // every ion that recombines is a neutral again; an ion whose electron a state holds stays ionised
                 if (pos0 > 0 && pos1 < pos0) for (int k = 0; k < channels; k++) state[Depletion + k] *= Math.Max(0, pos1) / pos0;

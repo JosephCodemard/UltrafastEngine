@@ -105,6 +105,62 @@ namespace UltrafastEngine.Tests
             for (int i = 3; i < 5; i++) Assert.Equal(1.5, n[i], "above");
         }
 
+        // Optical rectification derived from Maxwell's equations, in SI units, without the engine's normalisation: a chi(2) plate whose THz
+        // index (4.0) is twice its optical index (about 2.0), Fresnel faces. Inside: P_NL(t) = eps0 chi2 <E^2> = eps0 2 d |A|^2 / 2 with
+        // |A|^2 = 2 I / (n0 c eps0), so P_NL = 2 d I / (n0 c); the unidirectional equation dE/dz = i W P_NL / (2 eps0 c n_T) in the frame
+        // of the optical group index n_g gives E_T(W) = i W P_NL(W) / (2 eps0 c n_T) (exp(i dk L) - 1) / (i dk), dk = W (n_T - n_g) / c.
+        // Energy inside: 2 sum n_T c eps0 A |E_T|^2 df; field in V/m from the inverse transform. The exit face multiplies E_T by
+        // 2 n_T / (1 + n_T) and the energy in air is 2 sum c eps0 A |E|^2 df. The optical intensity inside is the input's times the entry
+        // transmission 4 n0 / (1 + n0)^2. The optical index is a weak Sellmeier term so that the second harmonic is not phase matched.
+        [Test(Reference = "optical rectification from the unidirectional Maxwell equation in SI units (source i W P / (2 eps0 c n(W)), P = 2 d I / (n0 c)) with the Fresnel faces, n_T = 4 against n0 = 2: field in V/m and energy in J inside and in air", Tolerance = "1e-3")]
+        public void OpticalRectification_FieldAndEnergyInSiUnits_WithATHzIndexUnlikeTheOptical()
+        {
+            const double nT = 4.0, B = 3.0, Cs = 0.01, L = 0.5e-3, area = 1e-10, d = 2e-12, T = 300e-15, eps0 = 8.8541878128e-12;
+            var index = O("kind", "split", "crossoverHz", 30e12, "below", O("kind", "constant", "value", nT), "above", O("kind", "sellmeier", "B", new[] { B }, "C", new[] { Cs }));
+            var o = O("format", "ultrafast-system", "version", 2, "name", "or", "materials", O("m", O("index", index, "n2", 0.0)));
+            o.Set("elements", A(O("id", "x", "type", "bulk", "material", "m", "lengthM", L, "beam", O("kind", "constant", "areaM2", area), "faces", "fresnel",
+                "timeResponse", O("kind", "chi2", "deffPmPerV", d * 1e12))));
+            var r = Go(SystemDescription.FromJson(o), Spec(Gauss(1.03e-6, T, 2e-9), O("physics", O("fieldMode", "carrier", "raman", false, "selfSteepening", true, "thzSplitHz", 10e12, "carryThz", true),
+                "grid", O("n", 4096, "windowS", 20e-12), "compute", O("backend", "cpu"))));
+            var rec = r.Records[0];
+            // the optical index and group index from the Sellmeier formula (lambda in um)
+            double lum = 2 * Math.PI * C / r.Input.Grid.ReportOmega * 1e6, l2 = lum * lum;
+            double n0 = Math.Sqrt(1 + B * l2 / (l2 - Cs)), ng = n0 + l2 * B * Cs / (n0 * (l2 - Cs) * (l2 - Cs));
+            double tOpt = 4 * n0 / ((1 + n0) * (1 + n0)), energy = r.Input.TotalEnergyJ(), sigma = T / (2 * Math.Sqrt(2 * Math.Log(2)));
+            var f = rec.Arrays.First(a => a.Name.EndsWith("lowFrequencyFrequencyHz", StringComparison.Ordinal)).Data;
+            var s = rec.Arrays.First(a => a.Name.EndsWith("lowFrequencySpectrum", StringComparison.Ordinal)).Data;
+            var field = new Complex[f.Length];   // E_T(W) inside, V/m s
+            double inside = 0, df = f[1] - f[0], peakS = 0, worst = 0;
+            for (int k = 1; k < f.Length; k++)
+            {
+                double w = 2 * Math.PI * f[k], dk = w * (nT - ng) / C;
+                Complex pnl = 2 * d * (tOpt * energy * Math.Exp(-0.5 * w * w * sigma * sigma) / area) / (n0 * C);   // P_NL(W), C s / m^2
+                field[k] = Complex.ImaginaryOne * w / (2 * eps0 * C * nT) * pnl * (Complex.Exp(Complex.ImaginaryOne * dk * L) - 1) / (Complex.ImaginaryOne * dk);
+                inside += 2 * nT * C * eps0 * area * field[k].Magnitude * field[k].Magnitude * df;
+                peakS = Math.Max(peakS, field[k].Magnitude);
+            }
+            for (int k = 1; k < f.Length; k++)
+                worst = Math.Max(worst, (new Complex(s[2 * k], s[2 * k + 1]) - field[k] * Math.Sqrt(nT * C * eps0 * area)).Magnitude / (peakS * Math.Sqrt(nT * C * eps0 * area)));
+            double PeakVPerM(double factor)
+            {
+                double pk = 0;
+                for (double t = -10e-12; t < 10e-12; t += 5e-15)
+                {
+                    double e = 0;
+                    for (int k = 1; k < f.Length; k++) e += 2 * df * (factor * field[k] * Complex.Exp(new Complex(0, -2 * Math.PI * f[k] * t))).Real;
+                    pk = Math.Max(pk, Math.Abs(e));
+                }
+                return pk;
+            }
+            Assert.Greater(inside, 1e-19, "the plate rectifies");
+            Assert.Less(worst, 1e-3, "spectrum (power in the medium) bin by bin");
+            Assert.Close(inside, rec.Values["lowFrequencyEnergyJ"], 1e-3, 0, "energy inside (J)");
+            Assert.Close(PeakVPerM(1), rec.Values["lowFrequencyPeakFieldVPerM"], 1e-3, 0, "peak field inside (V/m)");
+            double tT = 2 * nT / (1 + nT);
+            Assert.Close(inside * tT * tT / nT, r.ThzEnergyJ, 1e-3, 0, "energy in air behind the exit face (J)");
+            Assert.Close(PeakVPerM(tT), r.ThzPeakFieldVPerM, 1e-3, 0, "peak field in air (V/m)");
+        }
+
         [Test(Reference = "no THz split: a split below the envelope band leaves a constant-index run bit for bit as it was; a zero split is the default", Tolerance = "bit identical")]
         public void ThzSplitOff_IsBitIdentical()
         {

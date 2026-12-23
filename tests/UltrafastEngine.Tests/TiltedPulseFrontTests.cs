@@ -125,7 +125,7 @@ namespace UltrafastEngine.Tests
             }
         }
 
-        [Test(Reference = "Ravi et al., arXiv:1406.1439: phase matching at n_THz cos g = n_g; e(W) = e_pm (n0 / n_T) (exp(i dk L) - 1) / (i dk L), dk = W (n_T - n_o / cos g) / c", Tolerance = "1e-3 of the peak of the phase-matched spectrum")]
+        [Test(Reference = "Ravi et al., arXiv:1406.1439: phase matching at n_THz cos g = n_g; e(W) = e_pm sqrt(n0 / n_T) (exp(i dk L) - 1) / (i dk L), dk = W (n_T - n_o / cos g) / c", Tolerance = "1e-3 of the peak of the phase-matched spectrum")]
         public void OpticalRectification_PhaseMatchesAtCosGammaEqualsNgOverNThz()
         {
             // weak pump: with a constant optical index the second harmonic is phase matched too and depletes it (5 % at 2 uJ)
@@ -144,7 +144,7 @@ namespace UltrafastEngine.Tests
                 for (int k = 1; k < f.Length && f[k] < 1e12; k++)
                 {
                     double w = 2 * Math.PI * f[k], dk = w * (nT - no / Math.Cos(tilt * Math.PI / 180)) / C;
-                    Complex pm = Complex.ImaginaryOne * w * kappa * L / C * energy * Math.Exp(-0.5 * w * w * sigma * sigma) * (no / nT);
+                    Complex pm = Complex.ImaginaryOne * w * kappa * L / C * energy * Math.Exp(-0.5 * w * w * sigma * sigma) * Math.Sqrt(no / nT);   // the record is power in the medium (n_T)
                     Complex mismatch = Math.Abs(dk * L) < 1e-9 ? 1 : (Complex.Exp(Complex.ImaginaryOne * dk * L) - 1) / (Complex.ImaginaryOne * dk * L);
                     peak = Math.Max(peak, pm.Magnitude);
                     worst = Math.Max(worst, (new Complex(s[2 * k], s[2 * k + 1]) - pm * mismatch).Magnitude);
