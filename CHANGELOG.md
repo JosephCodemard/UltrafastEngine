@@ -7,6 +7,10 @@
 - Changed: on macOS a 1-D transform of 65536 points or more uses the multi-threaded managed FFT (`auto` was up to 1.5 times slower than `managed` there); batched read-outs transform their rows in parallel; the cartesian 2-D transform gathers eight samples at a time. Results agree with the earlier ones to rounding.
 - Tests: `CpuMathTests`.
 
+**Higher-order Kerr and spectral weights on a device**
+- New: the GPU back-ends run `n4M4PerW2`, `n6M6PerW3`, `kerrSaturationIntensityWPerM2`, `n2Spectrum` and a fibre `effectiveArea` table (1-D and spatial; double, `mixed` and `single`); these elements ran on the CPU. `n2Spectrum` with terms it does not act on (n4, n6, user or plasma responses) still does. Checked on PoCL and an Apple GPU; not verified on CUDA hardware.
+- Tests: `GpuTests`.
+
 **Device plasma**
 - Fixed: a χ(2) crystal with `ionization.integrator: "rk4"` ran on a GPU with the forward-Euler density step (4.7 % off the CPU in output energy in the case tested). It now runs on the CPU with a note that names the key.
 - Changed: `backend: "auto"` keeps a 1-D envelope element or 1-D χ(2) crystal with a plasma on the CPU (the density history is one sequential scan, about 22 times slower on a GPU work item than on a CPU core). An explicit back-end still runs it on the device.

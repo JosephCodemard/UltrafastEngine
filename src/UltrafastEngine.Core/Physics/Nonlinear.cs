@@ -611,20 +611,16 @@ namespace UltrafastEngine.Physics
         /// <summary>Process-wide switch for the in-place fast path (tests compare it with the general path).</summary>
         public static bool UseFastPath = true;
 
-        /// <summary>The device reason of a medium with n4, n6 or a saturating Kerr law (the kernels hold n2 only).</summary>
-        internal const string HigherOrderDeviceReason = "higher-order Kerr (n4, n6 or a saturating Kerr law)";
-
-        /// <summary>The device reason of a medium with an n2 spectrum.</summary>
-        internal const string KerrSpectrumDeviceReason = "a frequency-dependent n2 (n2Spectrum)";
+        /// <summary>The device reason of a medium with an n2 spectrum and terms the spectrum does not act on (two weighted problems on the CPU;
+        /// a spectrum on the chi(3) group alone runs on a device).</summary>
+        internal const string KerrSpectrumDeviceReason = "n2Spectrum together with responses it does not act on (n4, n6, user or plasma responses)";
 
         /// <summary>Why <see cref="DeviceSpec"/> returns null (null when it does not).</summary>
         public string DeviceUnsupportedReason
         {
             get
             {
-                if (_m.AreaRatio != null) return "a frequency-dependent effective area (fiber effectiveArea)";
-                if (_m.HasKerrSpectrum) return KerrSpectrumDeviceReason;
-                if (_m.HasHigherOrderKerr) return HigherOrderDeviceReason;
+                if (_chi3 != null) return KerrSpectrumDeviceReason;
                 if (_specW != null && (!_scalar || _m.EffectiveRamanFraction > 0 || _m.HasCubicAnisotropy)) return "a frequency-dependent Kerr coefficient (coating) with two polarisations or a Raman response";
                 if (_m.Rotational != null && (_m.Rotational as IPaddedKernelResponse)?.PaddedKernelSpectrum(_g.N, _g.DTime) == null) return "a rotational response without a padded kernel";
                 if (_m.ExtraResponses.OfType<PlasmaResponse>().Count() > 1) return "more than one plasma response";
@@ -641,7 +637,7 @@ namespace UltrafastEngine.Physics
         /// responses, a rotational response without a padded kernel).</summary>
         public EnvelopeDeviceSpec DeviceSpec()
         {
-            if (_m.AreaRatio != null || _m.HasHigherOrderKerr || _m.HasKerrSpectrum) return null;
+            if (_chi3 != null) return null;
             if (_specW != null && (!_scalar || _m.EffectiveRamanFraction > 0 || _m.HasCubicAnisotropy)) return null;
             Complex[] rot = null;
             if (_m.Rotational != null)
@@ -666,9 +662,35 @@ namespace UltrafastEngine.Physics
                 SelfSteepening = _m.EnableSelfSteepening, OmegaOffset = _g.OmegaOffsetFromReport(),
                 OmegaCenter = double.IsNaN(_m.ShockTimeS) ? _g.ReportOmega : 1.0 / _m.ShockTimeS,   // the device factor is 1 + OmegaOffset / OmegaCenter
                 DTime = _g.DTime, LinearRate = LinearRate, LengthM = LengthM, AreaAt = AreaAt,
+                N4 = _m.ReplaceKerr ? 0 : _m.N4, N6 = _m.ReplaceKerr ? 0 : _m.N6,
+                KerrSaturationIntensityWPerM2 = _m.HasHigherOrderKerr ? _m.KerrSaturationIntensityWPerM2 : double.NaN,
+                AreaWeight = _areaW == null ? null : (double[])_areaW.Clone(), CheckInitialState = CheckInitialState, EntryPeakIntensityWPerM2 = EntryPeakIntensity,
                 PositiveMask = PositiveMask(), KerrWeight = _specW == null ? null : (double[])_specW.Clone(),
                 CubicAnisotropy = _m.HasCubicAnisotropy && !_scalar ? _m.KerrAnisotropy : 0.0, CubicAxes = _m.HasCubicAnisotropy && !_scalar ? FlatAxes(_m.CubicAxes) : null
             };
+        }
+
+        /// <summary>The n2-spectrum sign check of the first CPU evaluation, for a device (which does not call <see cref="Nonlinear"/>).</summary>
+        private void CheckInitialState(Complex[] state)
+        {
+            if (_kerrQ == null || _kerrQChecked) return;
+            NonlinearMedium.CheckKerrSpectrumSupport(_kerrQ, _g.OmegaAbsolute, BinEnergy(state, _g.N)); _kerrQChecked = true;
+        }
+
+        /// <summary>The peak of |A|^2 / A_eff (W/m^2) of a state (centred spectra, weighted as the operator weights it): the scale a
+        /// single-precision device kernel divides the intensity by before squaring and cubing it (float overflows at I^3 above 7e12 W/m^2).</summary>
+        private double EntryPeakIntensity(Complex[] state)
+        {
+            int n = _g.N;
+            var sum = new double[n];
+            for (int off = 0; off < state.Length; off += n)
+            {
+                var a = new Complex[n]; Array.Copy(state, off, a, 0, n);
+                if (_areaW != null) for (int i = 0; i < n; i++) a[i] *= _areaW[i];
+                SpectralTransform.FreqToTimeInPlace(a);
+                for (int i = 0; i < n; i++) sum[i] += a[i].Real * a[i].Real + a[i].Imaginary * a[i].Imaginary;
+            }
+            return sum.Max() / AreaAt(0);
         }
 
         /// <summary>The cubic axes [axis, 0/1] as a flat array (ux0, uy0, ux1, uy1, ux2, uy2) for a device.</summary>
@@ -1055,6 +1077,18 @@ namespace UltrafastEngine.Physics
         /// the device adds <see cref="EnvelopeProblem.AddCubicTerm"/> with k = k0 n2 (1 - fR) sigma / Aeff and scales the isotropic share by 1 - sigma.</summary>
         public double CubicAnisotropy;
         public double[] CubicAxes;
+        /// <summary>Higher-order Kerr (docs/reference/nonlinear.md#higher-order-and-saturating-kerr): n4 (m^4/W^2) and n6 (m^6/W^3), and the
+        /// saturation intensity (W/m^2) of the instantaneous electronic n2 term (NaN: none).</summary>
+        public double N4, N6, KerrSaturationIntensityWPerM2 = double.NaN;
+        /// <summary>True when n4, n6 or a saturating law is present.</summary>
+        public bool HasHigherOrderKerr => N4 != 0 || N6 != 0 || !double.IsNaN(KerrSaturationIntensityWPerM2);
+        /// <summary>The weight per frequency bin (centred order) of the Laegsgaard effective area and / or n2Spectrum, applied to the field the operator
+        /// reads and again to its rate (every term, including the frequency-resolved ones), or null.</summary>
+        public double[] AreaWeight;
+        /// <summary>Called once with the initial state (centred spectra) before the device runs; throws for a state the CPU path would refuse.</summary>
+        public Action<Complex[]> CheckInitialState;
+        /// <summary>The peak intensity (W/m^2) of a state, the scale of the single-precision higher-order terms.</summary>
+        public Func<Complex[], double> EntryPeakIntensityWPerM2;
         public Complex[] RamanKernelFreq, RamanAnisoFreq, LinearRate;
         /// <summary>Orientational (gas rotational Raman) response: the padded kernel spectrum of
         /// <see cref="IPaddedKernelResponse"/> (length <see cref="AnisotropicKernels.PaddedLength"/>(N)), or null.</summary>

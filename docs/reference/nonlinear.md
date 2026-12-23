@@ -412,7 +412,8 @@ requirement that G2 stays finite at x → 0. Only the refraction is used: the tw
 x = 0.5 is not added (give it as a `twoPhotonAbsorption` time response).
 
 On transverse grids `n2Spectrum` works with the envelope equation; `transverse.equation: "uppe"`, `transverse.longitudinal` and a cubic
-Kerr anisotropy are refused with it. It does not combine with a saturating Kerr law. The device back-ends do not hold it: the element
+Kerr anisotropy are refused with it. It does not combine with a saturating Kerr law. The device back-ends run it (checked on PoCL and an
+Apple GPU, not on CUDA hardware) unless the element also has terms the spectrum does not act on (n4, n6, user or plasma responses): then it
 runs on the CPU, with a note.
 
 ## Carrier-resolved field model

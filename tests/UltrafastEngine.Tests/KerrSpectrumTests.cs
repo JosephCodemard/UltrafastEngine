@@ -298,15 +298,18 @@ namespace UltrafastEngine.Tests
             }
         }
 
-        [Test(Category = "validation", Reference = "the device refusal")]
-        public void Device_RefusesWithAReason()
+        [Test(Category = "validation", Reference = "device spec contract: the weight q reaches the device; with terms it does not act on the element is refused with the reason")]
+        public void DeviceSpec_CarriesTheWeight_AndRefusesUnweightedTerms()
         {
             var g = Grid(); int n = g.N;
             var ph = new double[n]; var amp = Enumerable.Repeat(1.0, n).ToArray();
             var env = new EnvelopeProblem(g, Medium(Ratio(g), true), Unit, L, ph, amp, null, null, true, 0, 0, "t");
             var sp = new SpatialEnvelopeProblem(g, new RadialBasis(16, 1e-3), Medium(Ratio(g), true), L, ph, amp, _ => 1.45, true, 0, 0, "t");
-            Assert.True(env.DeviceSpec() == null && env.DeviceUnsupportedReason.Contains("n2Spectrum"), "1-D: " + env.DeviceUnsupportedReason);
-            Assert.True(sp.DeviceSpec() == null && sp.DeviceUnsupportedReason.Contains("n2Spectrum"), "spatial: " + sp.DeviceUnsupportedReason);
+            Assert.True(env.DeviceSpec()?.AreaWeight != null && sp.DeviceSpec()?.SpectrumWeight != null, "the weight is in the device form: " + env.DeviceUnsupportedReason + " / " + sp.DeviceUnsupportedReason);
+            env = new EnvelopeProblem(g, Medium(Ratio(g), true, -2e-37), Unit, L, ph, amp, null, null, true, 0, 0, "t");
+            sp = new SpatialEnvelopeProblem(g, new RadialBasis(16, 1e-3), Medium(Ratio(g), true, -2e-37), L, ph, amp, _ => 1.45, true, 0, 0, "t");
+            Assert.True(env.DeviceSpec() == null && env.DeviceUnsupportedReason.Contains("n2Spectrum together with"), "1-D: " + env.DeviceUnsupportedReason);
+            Assert.True(sp.DeviceSpec() == null && sp.DeviceUnsupportedReason.Contains("n2Spectrum together with"), "spatial: " + sp.DeviceUnsupportedReason);
         }
 
         [Test(Category = "validation", Reference = "refusals: a coating weight, uppe, a saturating law, a zero at the carrier, a malformed table")]

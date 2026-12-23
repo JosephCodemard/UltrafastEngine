@@ -206,18 +206,19 @@ namespace UltrafastEngine.Tests
             Assert.Greater(red0 - red, 25e-9, "a larger shock time slows the soliton self-frequency shift here");
         }
 
-        /// <summary>The area table runs only on the CPU (the device problem has no Laegsgaard weights); the shock time reaches the device
+        /// <summary>The area table reaches the device as its Laegsgaard weights; the shock time reaches the device
         /// as OmegaCenter = 1/tau of its factor 1 + OmegaOffset / OmegaCenter.</summary>
         [Test(Reference = "device spec contract (plugins/gpu: factor 1 + OmegaOffset / OmegaCenter)")]
-        public void DeviceSpec_RejectsTheAreaTable_AndCarriesTheShockTime()
+        public void DeviceSpec_CarriesTheAreaWeights_AndTheShockTime()
         {
             var g = FrequencyGrid.Create(256, 2e-15, W(Lam));
             var ph = new double[256]; var amp = Enumerable.Repeat(1.0, 256).ToArray();
             var beam = new ConstantBeam { Wx = 1e-5, Wy = 1e-5, Area = 1e-10 };
             var m = new NonlinearMedium { N2 = 2.6e-20, AreaRatio = w => 1 + 1e-16 * (w - W(Lam)) };
             var p = new EnvelopeProblem(g, m, beam, 1, ph, amp, null, null, true, 0, 0, "f");
-            Assert.True(p.DeviceSpec() == null, "an area table has no device spec");
-            Assert.True(p.DeviceUnsupportedReason.Contains("effective area"), "the reason names it: " + p.DeviceUnsupportedReason);
+            var weights = p.DeviceSpec()?.AreaWeight;
+            Assert.True(weights != null && p.DeviceUnsupportedReason == null, "the weights are in the device form: " + p.DeviceUnsupportedReason);
+            Assert.Close(Math.Pow(1 + 1e-16 * g.OmegaOffset[0], -0.25), weights[0], 1e-12, 0, "r^(-1/4) at the lowest bin");
             var m2 = new NonlinearMedium { N2 = 2.6e-20, ShockTimeS = 0.56e-15 };
             var s = new EnvelopeProblem(g, m2, beam, 1, ph, amp, null, null, true, 0, 0, "f").DeviceSpec();
             Assert.Close(1 / 0.56e-15, s.OmegaCenter, 1e-15, 0, "OmegaCenter = 1/tau");

@@ -380,9 +380,10 @@ KERNEL void UF(uf_env_raman_mul)(G cplx* C, G const cplx* K, G const cplx* Kb, i
 KERNEL void UF(uf_env_kerr)(G const cplx* T, G const cplx* C, int n, int scalar, int raman, real invA, real k0, real n2,
                         real fR, real dt, real cc, G cplx* R, G real* P, G real* D, G real* part, int po,
                         G const cplx* Q, int rot, int m, G const cplx* U, int user, G const cplx* Dd, int disp,
-                        real sg, real kc, G const real* cu)
+                        real sg, real kc, G const real* cu, real invSat, real h4, real h6, real invI)
 {
     real el = (RL(1.0) - fR) * (RL(1.0) - sg);   /* isotropic share of the electronic Kerr response */
+    int higher = h4 != RL(0.0) || h6 != RL(0.0);
     LOC real sm[256];
     real pm = RL(0.0);
     int h = n >> 1;
@@ -398,9 +399,14 @@ KERNEL void UF(uf_env_kerr)(G const cplx* T, G const cplx* C, int n, int scalar,
             ry = fR * (iso + C[3 * n + i].x * dt);
             rxy = C[4 * n + i].x * dt;
         }
-        real dnx = n2 * (el * (ix + RL(2.0) / RL(3.0) * iy) + rx);
-        real dny = n2 * (el * (iy + RL(2.0) / RL(3.0) * ix) + ry);
+        /* saturation 1 / (1 + I / I_sat) of the instantaneous electronic term (invSat = 1 / I_sat, 0: none) */
+        real sat = invSat != RL(0.0) ? RL(1.0) / (RL(1.0) + (ix + iy) * invSat) : RL(1.0);
+        real dnx = n2 * (el * sat * (ix + RL(2.0) / RL(3.0) * iy) + rx);
+        real dny = n2 * (el * sat * (iy + RL(2.0) / RL(3.0) * ix) + ry);
         real qxy = RL(0.0);
+        /* n4 I^2 + n6 I^3 of the scalar field: h4 = n4 Iref^2, h6 = n6 Iref^3, invI = 1 / Iref (Iref 1 in double; in single precision the
+           entry peak intensity, so that no power of I overflows) */
+        if (higher && scalar) { real x = (ix + iy) * invI; dnx += x * x * (h4 + h6 * x); }
         if (rot != 0) {
             int c = i + h; if (c >= n) c -= n;
             dnx += Q[c].x;
@@ -414,8 +420,18 @@ KERNEL void UF(uf_env_kerr)(G const cplx* T, G const cplx* C, int n, int scalar,
         if (!scalar) {
             ny = user ? cmul(C2(-k0 * ui, k0 * dny), ay) : cimul(ay, k0 * dny);
             if (cc != RL(0.0)) {
-                nx = cadd(nx, cimul(cmul(cmul(ay, ay), cconj(ax)), k0 * cc));
-                ny = cadd(ny, cimul(cmul(cmul(ax, ax), cconj(ay)), k0 * cc));
+                nx = cadd(nx, cimul(cmul(cmul(ay, ay), cconj(ax)), k0 * cc * sat));
+                ny = cadd(ny, cimul(cmul(cmul(ax, ax), cconj(ay)), k0 * cc * sat));
+            }
+            if (higher) {
+                /* EnvelopeProblem.AddHigherOrder: rate = i k0 (alpha A + beta A*), P = (A . A) on the intensity normalisation */
+                real x = (ix + iy) * invI, sc4 = invA * invI;
+                cplx p = C2((ax.x * ax.x - ax.y * ax.y + ay.x * ay.x - ay.y * ay.y) * sc4, (RL(2.0) * (ax.x * ax.y + ay.x * ay.y)) * sc4);
+                real p2 = cabs2(p), x2 = x * x;
+                real alpha = h4 * (RL(4.0) * x2 + RL(2.0) * p2) / RL(10.0) + h6 * (RL(8.0) * x2 * x + RL(12.0) * x * p2) / RL(35.0);
+                cplx beta = csc(p, h4 * RL(4.0) * x / RL(10.0) + h6 * (RL(12.0) * x2 + RL(3.0) * p2) / RL(35.0));
+                nx = cadd(nx, cimul(cadd(csc(ax, alpha), cmul(beta, cconj(ax))), k0));
+                ny = cadd(ny, cimul(cadd(csc(ay, alpha), cmul(beta, cconj(ay))), k0));
             }
             if (rot == 2) {
                 nx = cadd(nx, cimul(ay, k0 * qxy));
@@ -430,7 +446,7 @@ KERNEL void UF(uf_env_kerr)(G const cplx* T, G const cplx* C, int n, int scalar,
                 for (int a = 0; a < 3; a++) {
                     real ux = cu[2 * a], uy = cu[2 * a + 1];
                     cplx ca = C2(ux * ax.x + uy * ay.x, ux * ax.y + uy * ay.y);
-                    cplx t = cimul(ca, kc * cabs2(ca));
+                    cplx t = cimul(ca, kc * sat * cabs2(ca));
                     nx = cadd(nx, C2(ux * t.x, ux * t.y));
                     ny = cadd(ny, C2(uy * t.x, uy * t.y));
                 }
@@ -602,8 +618,10 @@ KERNEL void UF(uf_sp_raman_mul)(G cplx* C, G const cplx* K, G const cplx* Kb, in
    t(x, y) / d between curved faces); the user and plasma responses are not scaled, as on the CPU. */
 KERNEL void UF(uf_sp_kerr)(G const cplx* T, G const cplx* C, int block, int vector, int raman, real k0, real n2, real fR, real dt,
                        real cc, G cplx* R, G real* P, G real* D, G const cplx* Q, int rot, int m, int n, int M,
-                       G const cplx* U, int user, real sg, real kc, G const real* cu, G const cplx* Dd, int disp, G const real* ns, int hasNs)
+                       G const cplx* U, int user, real sg, real kc, G const real* cu, G const cplx* Dd, int disp, G const real* ns, int hasNs,
+                       real invSat, real h4, real h6, real invI)
 {
+    int higher = h4 != RL(0.0) || h6 != RL(0.0);
     int h = n >> 1;
     real el = (RL(1.0) - fR) * (RL(1.0) - sg);   /* isotropic share of the electronic Kerr response (sg = cubic anisotropy sigma) */
     for (int i = GID; i < block; i += GSZ) {
@@ -619,9 +637,11 @@ KERNEL void UF(uf_sp_kerr)(G const cplx* T, G const cplx* C, int block, int vect
             rxy = C[4 * block + i].x * dt;
         }
         real sc = hasNs ? ns[i / n] : RL(1.0);   /* per-point n2 scale (1 without position-dependent properties) */
-        real dnx = sc * n2 * (el * (ix + (vector ? RL(2.0) / RL(3.0) * iy : RL(0.0))) + rx);
-        real dny = vector ? sc * n2 * (el * (iy + RL(2.0) / RL(3.0) * ix) + ry) : RL(0.0);
+        real sat = invSat != RL(0.0) ? RL(1.0) / (RL(1.0) + (ix + iy) * invSat) : RL(1.0);   /* as uf_env_kerr */
+        real dnx = sc * n2 * (el * sat * (ix + (vector ? RL(2.0) / RL(3.0) * iy : RL(0.0))) + rx);
+        real dny = vector ? sc * n2 * (el * sat * (iy + RL(2.0) / RL(3.0) * ix) + ry) : RL(0.0);
         real qxy = RL(0.0);
+        if (higher && !vector) { real x = ix * invI; dnx += sc * x * x * (h4 + h6 * x); }
         if (rot != 0) {
             int r = i / n, t = i - r * n, c = t + h; if (c >= n) c -= n;
             int q = r * m + c, total = M * m;
@@ -635,8 +655,18 @@ KERNEL void UF(uf_sp_kerr)(G const cplx* T, G const cplx* C, int block, int vect
         if (vector) {
             ny = user ? cmul(C2(-k0 * ui, k0 * dny), ay) : cimul(ay, k0 * dny);
             if (cc != RL(0.0)) {
-                nx = cadd(nx, cimul(cmul(cmul(ay, ay), cconj(ax)), k0 * sc * cc));
-                ny = cadd(ny, cimul(cmul(cmul(ax, ax), cconj(ay)), k0 * sc * cc));
+                nx = cadd(nx, cimul(cmul(cmul(ay, ay), cconj(ax)), k0 * sc * cc * sat));
+                ny = cadd(ny, cimul(cmul(cmul(ax, ax), cconj(ay)), k0 * sc * cc * sat));
+            }
+            if (higher) {
+                /* as uf_env_kerr, intensities |E|^2, scaled by the point's n2 scale */
+                real x = (ix + iy) * invI;
+                cplx p = C2((ax.x * ax.x - ax.y * ax.y + ay.x * ay.x - ay.y * ay.y) * invI, (RL(2.0) * (ax.x * ax.y + ay.x * ay.y)) * invI);
+                real p2 = cabs2(p), x2 = x * x;
+                real alpha = sc * (h4 * (RL(4.0) * x2 + RL(2.0) * p2) / RL(10.0) + h6 * (RL(8.0) * x2 * x + RL(12.0) * x * p2) / RL(35.0));
+                cplx beta = csc(p, sc * (h4 * RL(4.0) * x / RL(10.0) + h6 * (RL(12.0) * x2 + RL(3.0) * p2) / RL(35.0)));
+                nx = cadd(nx, cimul(cadd(csc(ax, alpha), cmul(beta, cconj(ax))), k0));
+                ny = cadd(ny, cimul(cadd(csc(ay, alpha), cmul(beta, cconj(ay))), k0));
             }
             if (rot == 2) {
                 nx = cadd(nx, cimul(ay, k0 * qxy));
@@ -651,7 +681,7 @@ KERNEL void UF(uf_sp_kerr)(G const cplx* T, G const cplx* C, int block, int vect
                 for (int a = 0; a < 3; a++) {
                     real ux = cu[2 * a], uy = cu[2 * a + 1];
                     cplx ca = C2(ux * ax.x + uy * ay.x, ux * ax.y + uy * ay.y);
-                    cplx t = cimul(ca, sc * kc * cabs2(ca));
+                    cplx t = cimul(ca, sc * kc * sat * cabs2(ca));
                     nx = cadd(nx, C2(ux * t.x, ux * t.y));
                     ny = cadd(ny, C2(uy * t.x, uy * t.y));
                 }

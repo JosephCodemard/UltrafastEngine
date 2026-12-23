@@ -102,8 +102,8 @@ weights w(ω) stay, because they belong to the mode, not to the self-steepening.
 can reach zero when τ > 1/ω0 (at ω = ω0 − 1/τ). It is a first-order model: keep the spectrum well inside that frequency.
 
 **Where they run.** Both act on the 1-D envelope and carrier-resolved field paths (the carrier-resolved path uses
-ω0 (1 + τ (ω − ω0)), clamped at 0 below ω0 − 1/τ, in place of ω). The GPU plugin takes `shockTimeS`. An `effectiveArea` table keeps the element on the
-CPU (the note says why). With a `transverse` (spatial) model, the mode is the propagated field itself, so either key is
+ω0 (1 + τ (ω − ω0)), clamped at 0 below ω0 − 1/τ, in place of ω). The GPU plugin takes `shockTimeS` and an `effectiveArea` table (the table is
+checked on PoCL and an Apple GPU, not on CUDA hardware). With a `transverse` (spatial) model, the mode is the propagated field itself, so either key is
 an error there.
 
 ### Hollow capillary

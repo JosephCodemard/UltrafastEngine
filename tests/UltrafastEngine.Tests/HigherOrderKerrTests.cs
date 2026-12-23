@@ -277,8 +277,9 @@ namespace UltrafastEngine.Tests
             var ph = new double[n]; var amp = Enumerable.Repeat(1.0, n).ToArray();
             var env = new EnvelopeProblem(grid, Medium(N4v, 0, double.NaN), new ConstantBeam { Wx = 1, Wy = 1, Area = 1 }, L, ph, amp, null, null, true, 0, 0, "t");
             var sp = new SpatialEnvelopeProblem(grid, new RadialBasis(16, 1e-3), Medium(0, 0, 1e17), L, ph, amp, _ => 1.45, true, 0, 0, "t");
-            Assert.True(env.DeviceSpec() == null && env.DeviceUnsupportedReason.Contains("higher-order Kerr"), "1-D: " + env.DeviceUnsupportedReason);
-            Assert.True(sp.DeviceSpec() == null && sp.DeviceUnsupportedReason.Contains("higher-order Kerr"), "spatial: " + sp.DeviceUnsupportedReason);
+            // a device back-end carries n4 and the saturating law (GpuTests.HigherOrderKerr_OnTheDevice_MatchesTheCpu)
+            Assert.True(env.DeviceSpec()?.N4 == N4v && env.DeviceUnsupportedReason == null, "1-D: " + env.DeviceUnsupportedReason);
+            Assert.True(sp.DeviceSpec()?.KerrSaturationIntensityWPerM2 == 1e17 && sp.DeviceUnsupportedReason == null, "spatial: " + sp.DeviceUnsupportedReason);
         }
     }
 }

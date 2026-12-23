@@ -130,6 +130,9 @@ namespace UltrafastEngine.Plugins.Gpu
         private readonly PlasmaDeviceSpec _pl;
         private readonly GpuBuffer _plI, _plW, _plTab, _plPrm, _plDens, _plEnergy, _plIon, _plPeak, _plLnF, _plDef, _plD, _plP, _plS;
         private readonly double _plDt;
+        private readonly GpuBuffer _Wi;             // SpatialDeviceSpec.SpectrumWeight on the field, operator precision, or null (the rate's is in _F)
+        private readonly double _invSat;            // 1 / I_sat (0: no saturation)
+        private double _invI = 1, _h4, _h6;         // the scaled higher-order coefficients (Prepare)
 
         /// <summary>Whether <paramref name="p"/> can run in reduced (mixed or single) precision: not with orientational or user responses, a plasma or a
         /// cubic Kerr anisotropy (their kernels exist in double only), and with power-of-two sizes (the built-in FFT, also across a cartesian grid).</summary>
@@ -163,12 +166,16 @@ namespace UltrafastEngine.Plugins.Gpu
                 _Kb = Buf(_n * (long)ob); S.WriteComplex(_Kb, Natural(_raman == 2 ? p.RamanAnisoFreq : p.RamanKernelFreq, 1), _op);
             }
             else { _K = _Cr; _Kb = _Cr; }
-            if (p.SelfSteepening || p.PositiveMask != null)   // the positive-frequency equation (WP fix-8a): no drive at omega <= 0, as the CPU
+            _invSat = double.IsNaN(p.KerrSaturationIntensityWPerM2) ? 0 : 1.0 / p.KerrSaturationIntensityWPerM2;
+            _h4 = p.N4; _h6 = p.N6;
+            var q = p.SpectrumWeight == null ? null : Natural(p.SpectrumWeight);
+            if (q != null) { _Wi = Buf(_n * 8L); S.WriteReal(_Wi, q, _op); }
+            if (p.SelfSteepening || p.PositiveMask != null || q != null)   // the positive-frequency equation (WP fix-8a): no drive at omega <= 0, as the CPU
             {
                 var f = new double[_n];
                 var om = Natural(p.OmegaOffset);
                 var pm = p.PositiveMask == null ? null : Natural(p.PositiveMask);
-                for (int i = 0; i < _n; i++) f[i] = (p.SelfSteepening ? 1.0 + om[i] / p.OmegaCenter : 1.0) * (pm == null ? 1.0 : pm[i]);
+                for (int i = 0; i < _n; i++) f[i] = (p.SelfSteepening ? 1.0 + om[i] / p.OmegaCenter : 1.0) * (pm == null ? 1.0 : pm[i]) * (q == null ? 1.0 : q[i]);
                 _F = Buf(_n * 8L); S.WriteReal(_F, f, _op);   // applied in the operator, before the transverse transform back
             }
             if (p.RotationalKernelFreq != null)
@@ -238,13 +245,25 @@ namespace UltrafastEngine.Plugins.Gpu
                        + (p.Plasma.DriftLnF != null ? 8L * (p.Plasma.DriftLnF.Length + K * block) : 0)
                        + (p.Plasma.FrequencyResolved ? 16L * (block + len + p.N) : 0);
             }
-            return 16L * (len * 17 + nsig * block * 2 + rot + user) + 8L * (3 * block + (long)p.M * p.M + user + 4L * p.M + p.N) + plasma;
+            return 16L * (len * 17 + nsig * block * 2 + rot + user) + 8L * (3 * block + (long)p.M * p.M + user + 4L * p.M + p.N) + plasma + (p.SpectrumWeight != null ? 8L * p.N : 0);
+        }
+
+        protected override void Prepare(Complex[] a0)
+        {
+            _p.CheckInitialState?.Invoke(a0);
+            if (_op && (_p.N4 != 0 || _p.N6 != 0))   // as EnvelopeStepper.Prepare
+            {
+                double i = _p.EntryPeakIntensityWPerM2(a0);
+                if (!(i > 0) || double.IsInfinity(i)) i = 1;
+                _invI = 1.0 / i; _h4 = _p.N4 * i * i; _h6 = _p.N6 * i * i * i;
+            }
         }
 
         protected override double Nonlinear(GpuBuffer state, double z, GpuBuffer rate, bool wantPeak)
         {
             if (_op) return NonlinearReduced(state, rate, wantPeak);
             _tr.ToSpace(state, _X);
+            if (_Wi != null) S.Launch("uf_scale_real", GLen, _X, _Wi, _n, Len);
             _fftRows.Transform(_X, -1, true);                                   // E(x, t)
             if (_raman > 0)
             {
@@ -288,7 +307,7 @@ namespace UltrafastEngine.Plugins.Gpu
             S.Launch("uf_sp_kerr", C.Groups(_block), _X, _Cr, _block, _p.Vector ? 1 : 0, _raman, _p.K0, _p.N2, _p.RamanFraction, _p.DTime, cc, _Y, _P, _D,
                 _Q, _rot, _m, _n, _M, _U, _user != null || _pl != null ? 1 : 0,
                 _p.CubicAnisotropy, _p.Vector && _p.CubicAnisotropy != 0 ? _p.K0 * _p.N2 * (1 - _p.RamanFraction) * _p.CubicAnisotropy : 0.0, _Cu,
-                disp ? _plD : _U, disp ? 1 : 0, _Ns, _p.PointN2Scale != null ? 1 : 0);
+                disp ? _plD : _U, disp ? 1 : 0, _Ns, _p.PointN2Scale != null ? 1 : 0, _invSat, _h4, _h6, _invI);
             if (wantPeak) S.Launch("uf_rowpeak", Math.Min(_M, C.MaxGroups), _P, _D, _n, _M, Part);
             _fftRows.Transform(_Y, +1, false);
             if (_F != null) S.Launch("uf_scale_real", GLen, _Y, _F, _n, Len);
@@ -316,6 +335,7 @@ namespace UltrafastEngine.Plugins.Gpu
             GpuBuffer src = state, Rt = rate;
             if (_mixed) { S.Launch("uf_d2f", GLen, state, _Sf, Len); src = _Sf; Rt = _Rf; }
             _tr.ToSpace(src, _X);
+            if (_Wi != null) S.Launch("uf_scale_real" + f, GLen, _X, _Wi, _n, Len);
             _fftRows.Transform(_X, -1, true);                                   // E(x, t)
             if (_raman > 0)
             {
@@ -326,7 +346,7 @@ namespace UltrafastEngine.Plugins.Gpu
             }
             double cc = _p.Vector ? _p.N2 * (1 - _p.RamanFraction) / 3.0 : 0.0;
             S.Launch("uf_sp_kerr" + f, C.Groups(_block), _X, _Cr, _block, _p.Vector ? 1 : 0, _raman, (float)_p.K0, (float)_p.N2, (float)_p.RamanFraction, (float)_p.DTime, (float)cc, _Y, _P, _D,
-                _Cr, 0, 1, _n, _M, _Cr, 0, 0f, 0f, _Cr, _Cr, 0, _Ns, _p.PointN2Scale != null ? 1 : 0);
+                _Cr, 0, 1, _n, _M, _Cr, 0, 0f, 0f, _Cr, _Cr, 0, _Ns, _p.PointN2Scale != null ? 1 : 0, (float)_invSat, (float)_h4, (float)_h6, (float)_invI);
             if (wantPeak) S.Launch("uf_rowpeak" + f, Math.Min(_M, C.MaxGroups), _P, _D, _n, _M, _PartOp);
             _fftRows.Transform(_Y, +1, false);
             if (_F != null) S.Launch("uf_scale_real" + f, GLen, _Y, _F, _n, Len);

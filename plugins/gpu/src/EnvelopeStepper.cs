@@ -97,6 +97,8 @@ namespace UltrafastEngine.Plugins.Gpu
         {
             if (withError) S.ReadReal(Part, PartHost, 0, 2 * GLen, Single, 0);
         }
+        /// <summary>Called once with the initial state (centred spectra) before the first operator evaluation.</summary>
+        protected virtual void Prepare(Complex[] a0) { }
         /// <summary>The first breakpoint strictly after z (QPM domain walls; <see cref="IBreakpoints"/>), or +infinity.</summary>
         protected virtual double NextBreakpoint(double z) => double.PositiveInfinity;
 
@@ -157,6 +159,7 @@ namespace UltrafastEngine.Plugins.Gpu
 
         public Complex[] Propagate(Complex[] a0, StepperSettings st, StepStatistics stats, Action<double> progress)
         {
+            Prepare(a0);
             Complex[] r;
             if (string.Equals(st.Method, "rk4ip", StringComparison.OrdinalIgnoreCase) || string.Equals(st.Method, "fixed", StringComparison.OrdinalIgnoreCase))
                 r = Fixed(a0, st, stats, progress);
@@ -322,6 +325,9 @@ namespace UltrafastEngine.Plugins.Gpu
         private readonly double _dtResp, _lambda0;
         private readonly double _cc0;
         private readonly GpuBuffer _Cu;             // the cubic axes (6 doubles) when the element has a cubic Kerr anisotropy (WP X3)
+        private readonly GpuBuffer _Wi, _Wo;        // AreaWeight in the operator's precision (input) and in the state's (rate), or null
+        private readonly double _invSat;            // 1 / I_sat (0: no saturation)
+        private double _invI = 1, _h4, _h6;         // the scaled higher-order coefficients (Prepare)
 
         /// <summary>Whether <paramref name="p"/> can run in reduced (mixed or single) precision: not with orientational, user or
         /// plasma responses or a cubic Kerr anisotropy (their kernels exist in double only), and on a power-of-two grid (the built-in FFT).</summary>
@@ -416,6 +422,14 @@ namespace UltrafastEngine.Plugins.Gpu
                 }
             }
             _gN = C.Groups(_n);
+            _invSat = double.IsNaN(p.KerrSaturationIntensityWPerM2) ? 0 : 1.0 / p.KerrSaturationIntensityWPerM2;
+            _h4 = p.N4; _h6 = p.N6;
+            if (p.AreaWeight != null)
+            {
+                var w = Natural(p.AreaWeight);
+                _Wo = Buf(_n * 8L); S.WriteReal(_Wo, w, Single);
+                if (_op == Single) _Wi = _Wo; else { _Wi = Buf(_n * 8L); S.WriteReal(_Wi, w, _op); }
+            }
             if (_mixed) { _Tf = Buf(Len * 8L); _Rf = Buf(Len * 8L); _PartOp = Buf(PartHost.Length * 8L); }   // float partials apart from the double ones
             else _PartOp = Part;
             _cc0 = p.N2 * (1 - p.RamanFraction) * (1 - p.CubicAnisotropy) / 3.0;
@@ -437,11 +451,23 @@ namespace UltrafastEngine.Plugins.Gpu
                        + (p.Plasma.DriftLnF != null ? 8L * (p.Plasma.DriftLnF.Length + (long)K * p.N) : 0)
                        + (p.Plasma.FrequencyResolved ? 16L * (2L * p.N + len) : 0);
             }
-            long weight = p.KerrWeight != null ? 8L * p.N + 32L * len : 0;
+            long weight = (p.KerrWeight != null ? 8L * p.N + 32L * len : 0) + (p.AreaWeight != null ? 16L * p.N : 0);
             return 16L * (len * 15 + nsig * p.N * 2 + 2 * p.N + rot) + 8L * 3 * p.N + 8L * user + (user > 0 ? 16L * p.N : 0) + plasma + weight;
         }
 
         protected override double AreaAt(double z) => _p.AreaAt(z);
+
+        protected override void Prepare(Complex[] a0)
+        {
+            _p.CheckInitialState?.Invoke(a0);
+            // single-precision operator: the powers of I are taken of I / Iref, Iref the entry peak (float overflows at I^3 above 7e12 W/m^2)
+            if (_op && (_p.N4 != 0 || _p.N6 != 0))
+            {
+                double i = _p.EntryPeakIntensityWPerM2(a0);
+                if (!(i > 0) || double.IsInfinity(i)) i = 1;
+                _invI = 1.0 / i; _h4 = _p.N4 * i * i; _h6 = _p.N6 * i * i * i;
+            }
+        }
 
         /// <summary>True when this stepper evaluates the nonlinear operator in single precision with the state in double (mixed).</summary>
         public bool Mixed => _mixed;
@@ -456,6 +482,7 @@ namespace UltrafastEngine.Plugins.Gpu
             GpuBuffer T, Rt;
             if (_mixed) { S.Launch("uf_d2f", GLen, state, _Tf, Len); T = _Tf; Rt = _Rf; }
             else { S.Copy(state, 0, _T, 0, 8L * Len); T = _T; Rt = rate; }
+            if (_Wi != null) S.Launch("uf_scale_real" + f, GLen, T, _Wi, _n, Len);   // the pseudo-field C (Laegsgaard)
             _fftOp.Transform(T, -1, true);                         // A(t)
             if (_raman > 0)
             {
@@ -465,12 +492,13 @@ namespace UltrafastEngine.Plugins.Gpu
                 _fftRaman.Transform(_C, -1, true);
             }
             S.Launch("uf_env_kerr" + f, _gN, T, _C, _n, _p.Scalar ? 1 : 0, _raman, (float)invA, (float)_p.K0, (float)_p.N2, (float)_p.RamanFraction, (float)_p.DTime,
-                (float)(_cc0 / aeff), Rt, _P, _D, _PartOp, po, _C, 0, 1, _C, 0, _C, 0, 0f, 0f, _C);
+                (float)(_cc0 / aeff), Rt, _P, _D, _PartOp, po, _C, 0, 1, _C, 0, _C, 0, 0f, 0f, _C, (float)_invSat, (float)_h4, (float)_h6, (float)_invI);
             if (wantPeak) S.Launch("uf_peak" + f, _gN, _P, _D, _n, _PartOp, po, _gN, po + _gN);
             if (wantPeak) S.Launch("uf_pmean" + f, _gN, _P, _D, _n, _PartOp, po, _gN, po + 2 * _gN);   // sum P and sum P D: the pulse-averaged B
             _fftOp.Transform(Rt, +1, false);
             if (_mixed) S.Launch("uf_f2d", GLen, _Rf, rate, Len);
             if (_F != null) S.Launch(K("uf_scale_real"), GLen, rate, _F, _n, Len);
+            if (_Wo != null) S.Launch(K("uf_scale_real"), GLen, rate, _Wo, _n, Len);
             if (!wantPeak || !read) return double.NaN;
             return PeakAndMean(po);
         }
@@ -500,6 +528,7 @@ namespace UltrafastEngine.Plugins.Gpu
             if (_op) return NonlinearReduced(state, z, rate, wantPeak, po, read);
             double aeff = _p.AreaAt(z), invA = 1.0 / aeff;
             S.Copy(state, 0, _T, 0, 16L * Len);
+            if (_Wi != null) S.Launch("uf_scale_real", GLen, _T, _Wi, _n, Len);   // the pseudo-field C (Laegsgaard)
             _fftState.Transform(_T, -1, true);                      // A(t)
             if (_raman > 0)
             {
@@ -542,7 +571,8 @@ namespace UltrafastEngine.Plugins.Gpu
             bool anyU = _user != null || _pl != null;
             S.Launch("uf_env_kerr", _gN, _T, _C, _n, _p.Scalar ? 1 : 0, _raman, invA, _p.K0, _p.N2, _p.RamanFraction, _p.DTime,
                 _cc0 / aeff, rate, _P, _D, Part, po, _Q, _rot, _m, _U, anyU ? 1 : 0, disp ? _plD : _U, disp ? 1 : 0,
-                _p.CubicAnisotropy, _p.CubicAnisotropy != 0 && !_p.Scalar ? _p.K0 * _p.N2 * (1 - _p.RamanFraction) * _p.CubicAnisotropy / aeff : 0.0, _Cu);
+                _p.CubicAnisotropy, _p.CubicAnisotropy != 0 && !_p.Scalar ? _p.K0 * _p.N2 * (1 - _p.RamanFraction) * _p.CubicAnisotropy / aeff : 0.0, _Cu,
+                _invSat, _h4, _h6, _invI);
             if (wantPeak) S.Launch("uf_peak", _gN, _P, _D, _n, Part, po, _gN, po + _gN);
             if (wantPeak) S.Launch("uf_pmean", _gN, _P, _D, _n, Part, po, _gN, po + 2 * _gN);   // sum P and sum P D: the pulse-averaged B
             if (_G != null) S.Launch("uf_scale", GLen, rate, 0.5, Len);   // WP K8a: (G M + M G) / 2, the first half under g
@@ -565,6 +595,7 @@ namespace UltrafastEngine.Plugins.Gpu
                 _fftState.Transform(_plP, +1, false);
                 S.Launch("uf_plasma_dadd", GLen, rate, _plP, _plS, _n, Len);
             }
+            if (_Wo != null) S.Launch("uf_scale_real", GLen, rate, _Wo, _n, Len);   // the output weight, on every term
             if (!wantPeak || !read) return double.NaN;
             return PeakAndMean(po);
         }

@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1945 tests** in 220 classes. **1562** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **51** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1947 tests** in 220 classes. **1562** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **53** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -110,7 +110,7 @@ Every C# test of the engine: **1945 tests** in 220 classes. **1562** of them che
 | [Components: beam tracking, ND filters, plates and ghosts, polarisers, Faraday rotators, waveplates, chirped mirrors, aberrations, pedestals](#ghostdefocustests) | `GhostDefocusTests` | 6 | 6 |
 | [Memory safety: GPU](#gpumemorytests) | `GpuMemoryTests` | 5 | 5 |
 | [GPU back-ends: rate-equation gain against the CPU](#gpurateequationtests) | `GpuRateEquationTests` | 6 | 6 |
-| [GPU back-ends (CUDA / OpenCL) against the CPU](#gputests) | `GpuTests` | 62 | 57 |
+| [GPU back-ends (CUDA / OpenCL) against the CPU](#gputests) | `GpuTests` | 64 | 59 |
 | [Transverse grid boundary check and adaptive widening](#gridboundarytests) | `GridBoundaryTests` | 3 | 3 |
 | [Grid, carrier and solver accuracy](#gridsolvertests) | `GridSolverTests` | 13 | 13 |
 | [Grid planner: B-integral estimate reuses the group delays](#groupdelayplanningtests) | `GroupDelayPlanningTests` | 3 | 1 |
@@ -1517,7 +1517,7 @@ Fibres: frequency-dependent effective area and shock time.
 | `CarrierResolvedShockDelay_ApproachesTheEnvelopeWithAMismatchedThirdHarmonic` | limit: a phase-mismatched third harmonic (quadratic-phase medium, dk = 2 b2 w0^2) leaves the envelope model's shock delay, with the shortfall 0.50 gamma P0 / dk (measured coefficient, not derived) | delay ratio 1 - c gamma P0 / dk with c = 0.50 +- 10 %, at three mismatches a factor 5 and 4 apart |
 | `CarrierResolvedShockDelay_FollowsTheCharacteristicsSolution` | exact characteristics solution E(z, t0 + 3 alpha z E0^2) = E0 of the dispersionless, instantaneous-Kerr carrier-resolved model (alpha = 4 gamma / 3 w0 from the envelope limit), fundamental by analytic-signal filtering | carrier-resolved centroid delay within 2e-3 of the characteristics solution at 0.005 to 0.03 z_s (before the carrier shock at 0.035 z_s) |
 | `ConstantAreaTable_AndShockTimeOneOverOmega0_EqualTheDefault` | identity: A_eff(w) = const and tau = 1/w0 are the default model | 1e-12, 1e-10 |
-| `DeviceSpec_RejectsTheAreaTable_AndCarriesTheShockTime` | device spec contract (plugins/gpu: factor 1 + OmegaOffset / OmegaCenter) | -- |
+| `DeviceSpec_CarriesTheAreaWeights_AndTheShockTime` | device spec contract (plugins/gpu: factor 1 + OmegaOffset / OmegaCenter) | -- |
 | `DudleyBenchmark_WithItsPublishedShockTime_PutsTheDispersiveWaveAtTheResonance` | Dudley, Genty & Coen, Rev. Mod. Phys. 78, 1135 (2006), Fig. 3: N = 8.7, tau_shock = 0.56 fs; dispersive-wave phase matching | 1 % (N), 2 % (dispersive wave) |
 | `LinearAreaSlope_ShiftsTheSteepeningTime_ByOneThirdOfTheSlope` | first-order expansion of the Laegsgaard (2007) form: tau_eff = 1/w0 - (dlnA_eff/dw)/3 (derived in docs/reference/fibers.md) | 1 % |
 | `PhotonNumber_IsConserved_WithAStronglyVaryingEffectiveArea` | Laegsgaard, Opt. Express 15, 16110 (2007): photon-number-conserving pseudo-field form | 1e-6 |
@@ -1918,8 +1918,10 @@ GPU back-ends (CUDA / OpenCL) against the CPU.
 | `GpuMemoryLimit_OverLimit_IsAPureComparison` | pure function: a problem above compute.gpuMemoryLimitBytes is named, one at or below it, or with no limit, is not | exact |
 | `GpuMemoryLimit_UnderAuto_WhyNotNamesTheCap_SoTheElementRunsOnTheCpu` | compute.gpuMemoryLimitBytes under auto: the back-end's WhyNot (which auto asks) names the cap when the element would exceed it, with no cap or a large one it accepts; runs on a fake device, no GPU needed | exact |
 | `GpuUtilisation_StretchesTheWallTime_ByTheStatedFactor` | compute.gpuUtilisation u: after busy time t the device rests t (1/u - 1), so rest / busy = 1/u - 1 and the wall time grows accordingly | rest/busy within 1e-6 of 1/u - 1; wall time 1.5x to 8x for u = 0.25 |
-| `HigherOrderKerr_RunsOnTheCpuWithANote` | a device run of a medium the kernels do not hold falls back to the CPU result and says why | -- |
+| `HigherOrderKerr_OnTheDevice_MatchesTheCpu` | cross-check: the CPU solver (n4, n6, saturating Kerr, their sum; scalar and elliptical; 1-D, radial and cartesian; with a cubic anisotropy under saturation and a per-point n2 scale). CUDA unverified | 1e-09 |
+| `HigherOrderKerr_SinglePrecision_MeetsTheFp32Criteria` | acceptance of single precision (energy 1e-6, spectrum L1 1e-4, B 1e-3 against the double CPU run) for n4, n6, saturating Kerr, n2Spectrum and effectiveArea at intensities whose cube overflows float; CUDA unverified | 1e-6, 1e-4, 1e-3 |
 | `IcdFiles_NameTheVendorLibraries` | the OpenCL ICD convention: a vendors/*.icd file holds the path of the vendor library | exact |
+| `KerrSpectrumAndEffectiveArea_OnTheDevice_MatchTheCpu` | cross-check: the CPU solver (fibre effectiveArea table; n2Spectrum 1-D, radial and cartesian, scalar and elliptical). CUDA unverified | 1e-09 |
 | `LinearTransformBetweenPlates_KeepsThePlatesOnTheDevice` | a linear transform (fitting plugin) between Kerr plates is a spectral multiply between the device runs, not a reason for the CPU fall-back; the result equals the CPU run | 1e-9 |
 | `MacOs_ListsTheAppleGpuAsSinglePrecision_AndPoclAsUsable` | G0: on macOS both Apple's OpenCL.framework and the .icd vendor libraries (Homebrew PoCL) are enumerated | -- |
 | `MixedPrecision_IsRefusedForHighDynamicRangeInstruments_AndIgnoredOnTheCpu` | -- | -- |
@@ -2217,7 +2219,7 @@ Nonlinear propagation.
 |---|---|---|
 | `CarrierResolved_Operator_MatchesTheEnvelope` | identity: the carrier-resolved fundamental of a tone equals the envelope rate (weighted n2 and unweighted n4) | 1e-12 (rounding) |
 | `ConstantSpectrum_IsBitForBitTheMaterialN2` | identity: a flat spectrum gives q = 1 | 1e-15 |
-| `Device_RefusesWithAReason` | the device refusal | -- |
+| `DeviceSpec_CarriesTheWeight_AndRefusesUnweightedTerms` | device spec contract: the weight q reaches the device; with terms it does not act on the element is refused with the reason | -- |
 | `Energy_IsConserved_WithoutSteepening` | without self-steepening the weighted operator conserves the energy sum \|A(w)\|^2 | 1e-6 (the stepper tolerance) |
 | `Errors_AreRefused` | refusals: a coating weight, uppe, a saturating law, a zero at the carrier, a malformed table | -- |
 | `Operator_NarrowBandAtAnyBin_GetsN2OfThatFrequency` | one bin at omega_j: rate = i (omega_j / c) n2(omega_j) \|A\|^2 A (with self-steepening; k0 without), since q^4 = n2(omega_j) / n2(omega0); n4 is not weighted | 1e-12 (one bin: rounding only) |

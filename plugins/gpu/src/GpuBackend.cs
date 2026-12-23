@@ -271,7 +271,7 @@ namespace UltrafastEngine.Plugins.Gpu
             if (!(p is EnvelopeProblem ep) || WhyNot(p) != null || ComputeBackends.Settings.Reduced) return null;   // ensembles run in double only
             if (string.Equals(st.Method, "rk4ip", StringComparison.OrdinalIgnoreCase) || string.Equals(st.Method, "fixed", StringComparison.OrdinalIgnoreCase)) return null;
             var s = ep.DeviceSpec();
-            if (s == null || s.Responses != null || s.Plasma != null || s.CubicAnisotropy != 0 || s.KerrWeight != null) return null;   // the ensemble kernel has no cubic term (WP X3) and no Kerr spectral weight (WP K8a)
+            if (s == null || s.Responses != null || s.Plasma != null || s.CubicAnisotropy != 0 || s.KerrWeight != null || s.AreaWeight != null || s.HasHigherOrderKerr) return null;   // the ensemble kernel has no cubic, higher-order or weighted term
             bool raman = s.RamanKernelFreq != null && s.RamanFraction > 0 && s.N2 != 0;
             var inv = CultureInfo.InvariantCulture;
             return string.Join("|", Name, string.Join(",", SelectDevices(IsAuto)), s.N.ToString(inv), s.Scalar ? "s" : "v", raman ? "R" + Hash(s.RamanKernelFreq) + Hash(s.RamanAnisoFreq) : "-",

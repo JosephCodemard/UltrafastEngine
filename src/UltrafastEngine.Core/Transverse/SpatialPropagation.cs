@@ -285,8 +285,7 @@ namespace UltrafastEngine.Transverse
             get
             {
                 if (!Active) return "linear element";
-                if (_m != null && _m.HasKerrSpectrum) return Physics.EnvelopeProblem.KerrSpectrumDeviceReason;
-                if (_m != null && _m.HasHigherOrderKerr) return Physics.EnvelopeProblem.HigherOrderDeviceReason;
+                if (_chi3 != null) return Physics.EnvelopeProblem.KerrSpectrumDeviceReason;
                 if (_long) return "the longitudinal field (transverse.longitudinal), which the device kernels do not have; the CPU runs the element with the same physics";
                 if (_props != null)
                 {
@@ -333,12 +332,43 @@ namespace UltrafastEngine.Transverse
                 PointX = _b.X, PointY = _b.Y, PointWeights = _b.Weights,
                 RamanKernelFreq = kerr && fR > 0 ? _ramanKernelFreq : null, RamanAnisoFreq = kerr && fR > 0 && Vector ? _ramanAnisoFreq : null,
                 SelfSteepening = _m.EnableSelfSteepening, OmegaOffset = _g.OmegaOffsetFromReport(), OmegaCenter = _g.ReportOmega, DTime = _g.DTime,
-                LinearRate = LinearRate, LengthM = LengthM, Uppe = _uppe, PointN2Scale = _n2Static
+                LinearRate = LinearRate, LengthM = LengthM, Uppe = _uppe, PointN2Scale = _n2Static,
+                N4 = _m.ReplaceKerr ? 0 : _m.N4, N6 = _m.ReplaceKerr ? 0 : _m.N6,
+                KerrSaturationIntensityWPerM2 = _m.HasHigherOrderKerr ? _m.KerrSaturationIntensityWPerM2 : double.NaN,
+                SpectrumWeight = _kerrQ == null ? null : (double[])_kerrQ.Clone(), CheckInitialState = CheckInitialState, EntryPeakIntensityWPerM2 = EntryPeakIntensity
             };
             if (kerr && Vector && _m.HasCubicAnisotropy) { spec.CubicAnisotropy = _m.KerrAnisotropy; spec.CubicAxes = Physics.EnvelopeProblem.FlatAxes(_m.CubicAxes); }
             if (_b is RadialBasis rb) { spec.Matrix = rb.Matrix; spec.Scale = rb.Scale; }
             else { var cb = (CartesianBasis)_b; spec.Cartesian = true; spec.Nx = cb.Nx; spec.Ny = cb.Ny; }
             return spec;
+        }
+
+        /// <summary>The n2-spectrum sign check of the first CPU evaluation, for a device (which does not call <see cref="Nonlinear"/>).</summary>
+        private void CheckInitialState(Complex[] state)
+        {
+            if (_kerrQ == null || _kerrQChecked) return;
+            NonlinearMedium.CheckKerrSpectrumSupport(_kerrQ, _g.OmegaAbsolute, Physics.EnvelopeProblem.BinEnergy(state, _g.N)); _kerrQChecked = true;
+        }
+
+        /// <summary>The peak of |E|^2 (W/m^2) over transverse points and time of a state (wavevector, centred spectra): the scale a
+        /// single-precision device kernel divides the intensity by (see <see cref="Physics.EnvelopeDeviceSpec.EntryPeakIntensityWPerM2"/>).</summary>
+        private double EntryPeakIntensity(Complex[] state)
+        {
+            int n = _g.N, M = _b.M;
+            var sum = new double[_block];
+            for (int off = 0; off < state.Length; off += _block)
+            {
+                var d = new Complex[_block]; Array.Copy(state, off, d, 0, _block);
+                _b.ToSpace(d, n);
+                for (int m = 0; m < M; m++)
+                {
+                    var a = new Complex[n]; Array.Copy(d, m * n, a, 0, n);
+                    if (_kerrQ != null) for (int i = 0; i < n; i++) a[i] *= _kerrQ[i];
+                    SpectralTransform.FreqToTimeInPlace(a);
+                    for (int i = 0; i < n; i++) sum[m * n + i] += a[i].Real * a[i].Real + a[i].Imaginary * a[i].Imaginary;
+                }
+            }
+            return sum.Max();
         }
 
         /// <summary>1 at omega &gt; 0, 0 at omega &lt;= 0 (centred order), or null when the grid has no bin at omega &lt;= 0: the device keeps the drive
@@ -652,6 +682,13 @@ namespace UltrafastEngine.Transverse
         /// device adds the delta_ijkl term with k = k0 n2 (1 - fR) sigma (m/W) and scales the isotropic electronic share by 1 - sigma.</summary>
         public double CubicAnisotropy;
         public double[] CubicAxes;
+        /// <summary>Higher-order and saturating Kerr, and the initial-state hooks, as <see cref="Physics.EnvelopeDeviceSpec"/>.</summary>
+        public double N4, N6, KerrSaturationIntensityWPerM2 = double.NaN;
+        public bool HasHigherOrderKerr => N4 != 0 || N6 != 0 || !double.IsNaN(KerrSaturationIntensityWPerM2);
+        /// <summary>The n2Spectrum weight q(omega) per frequency bin (centred order) on the field the operator reads and on its rate, or null.</summary>
+        public double[] SpectrumWeight;
+        public Action<Complex[]> CheckInitialState;
+        public Func<Complex[], double> EntryPeakIntensityWPerM2;
         /// <summary>Photo-ionisation and plasma (WP MB4): the one <see cref="Physics.PlasmaResponse"/> of the element in device form, run with one
         /// density history per transverse point (intensity |E|^2, as <see cref="SpatialEnvelopeProblem.Nonlinear"/>), or null.</summary>
         public Physics.PlasmaDeviceSpec Plasma;

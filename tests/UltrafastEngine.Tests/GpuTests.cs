@@ -71,20 +71,150 @@ namespace UltrafastEngine.Tests
             Assert.Less(Diff(plain, Run(false, O("backend", "cpu"))), 1e-9, "device against CPU");
         }
 
-        [Test(Category = "validation", Reference = "a device run of a medium the kernels do not hold falls back to the CPU result and says why")]
-        public void HigherOrderKerr_RunsOnTheCpuWithANote()
+        /// <summary>A 0.2 mm plate with extra element keys, 1-D (constant area), radial or cartesian, Kerr + Raman + self-steepening of fused silica.
+        /// The peak intensity is 5e16 to 1e17 W/m^2, so I^3 is far above the single-precision range.</summary>
+        private static RunResult KerrPlate(JsonObject compute, JsonObject keys, string model, bool vector, bool rk4 = false, string material = "FusedSilica")
         {
-            var dev = Device();
-            RunResult Run(JsonObject compute)
+            var el = O("id", "plate", "type", "bulk", "material", material, "lengthM", 2e-4,
+                "beam", model == "1d" ? O("kind", "constant", "areaM2", 1e-8) : O("kind", "gaussian", "w0M", 60e-6));
+            if (keys != null) foreach (var kv in keys) el.Set(kv.Key, kv.Value);
+            if (model == "radial") el.Set("transverse", O("model", "radial", "points", 24, "radiusM", 240e-6));
+            if (model == "cartesian") el.Set("transverse", O("model", "cartesian", "nx", 16, "ny", 16, "halfWidthM", 240e-6));
+            var sys = Systems.SystemDescription.FromJson(O("format", "ultrafast-system", "version", 2, "name", "kerrplate", "elements", A(el)));
+            var pulse = O("shape", "gaussian", "centerWavelengthM", 800e-9, "durationFwhmS", 100e-15, "energyJ", model == "1d" ? 1e-4 : 3e-5);
+            pulse.Set("polarization", vector ? (JsonValue)O("angleDeg", 30.0, "ellipticity", 0.3) : "x");
+            var run = O("format", "ultrafast-run", "version", 2, "pulse", pulse, "grid", O("auto", false, "n", 512, "windowS", 1.5e-12), "compute", compute);
+            if (rk4) run.Set("stepper", O("method", "rk4ip"));
+            return Simulation.Run(sys, Specs.RunSpec.FromJson(run));
+        }
+
+        private static readonly (string name, Func<JsonObject> keys)[] HigherOrderCases =
+        {
+            ("n4", () => O("n4M4PerW2", -2e-37)),
+            ("n6", () => O("n6M6PerW3", 6e-54)),
+            ("n4 + n6", () => O("n4M4PerW2", -2e-37, "n6M6PerW3", 6e-54)),
+            ("saturating", () => O("kerrSaturationIntensityWPerM2", 1e17)),
+        };
+
+        private static double ProfileDiff(RunResult c, RunResult d)
+        {
+            if (c.Output.Profile == null) return 0;
+            var pc = c.Output.Profile.Data; var pd = d.Output.Profile.Data;
+            double e = 0, m = 0;
+            for (int i = 0; i < pc.Length; i++) { e = Math.Max(e, (pc[i] - pd[i]).Magnitude); m = Math.Max(m, pc[i].Magnitude); }
+            return e / m;
+        }
+
+        private static void SameOnDevice(GpuBackend b, Func<JsonObject, RunResult> run, string what, double sensitivityOf = 0, RunResult without = null)
+        {
+            var c = run(O("backend", "cpu")); var d = run(On(b));
+            Assert.True(OnDevice(d), what + ": ran on the device: " + Notes(d));
+            double diff = Diff(d, c);
+            Console.WriteLine("    " + b.Name + " " + what + ": B " + c.Records[0].BIntegralRad.ToString("F3") + " rad, device vs CPU " + diff.ToString("E2"));
+            Assert.Greater(c.Records[0].BIntegralRad, 0.3, what + ": real nonlinearity");
+            if (without != null) Assert.Greater(Diff(without, c), sensitivityOf, what + ": the term changes the result, so the comparison can tell");
+            Assert.Less(diff, 1e-9, what + ": output field");
+            Assert.Less(ProfileDiff(c, d), 1e-9, what + ": transverse profile");
+            Assert.Close(c.Records[0].BIntegralRad, d.Records[0].BIntegralRad, 1e-9, 0, what + ": B-integral");
+            Assert.Equal(c.Records[0].Steps.Accepted, d.Records[0].Steps.Accepted, what + ": same steps");
+        }
+
+        [Test(Category = "gpu", Reference = "cross-check: the CPU solver (n4, n6, saturating Kerr, their sum; scalar and elliptical; 1-D, radial and cartesian; with a cubic anisotropy under saturation and a per-point n2 scale). CUDA unverified", Tolerance = "1e-09")]
+        public void HigherOrderKerr_OnTheDevice_MatchesTheCpu()
+        {
+            foreach (var b in AllDevices())
             {
-                var o = O("format", "ultrafast-system", "version", 2, "name", "hk", "materials", O("m", FlatMaterial(3e-20, 1.45)));
-                o.Set("elements", A(O("id", "plate", "type", "bulk", "material", "m", "lengthM", 1e-4, "n4M4PerW2", -2e-37, "beam", O("kind", "constant", "areaM2", 1e-8))));
-                return Go(Systems.SystemDescription.FromJson(o), Spec(Gauss(800e-9, 100e-15, 1e-4), O("compute", compute)));
+                foreach (var model in new[] { "1d", "radial", "cartesian" })
+                    foreach (var vector in new[] { false, true })
+                    {
+                        var plain = KerrPlate(O("backend", "cpu"), null, model, vector);
+                        foreach (var (name, keys) in HigherOrderCases)
+                            SameOnDevice(b, co => KerrPlate(co, keys(), model, vector), model + (vector ? " vector " : " scalar ") + name, 1e-3, plain);
+                        if (vector)
+                            SameOnDevice(b, co => KerrPlate(co, O("kerrSaturationIntensityWPerM2", 1e17, "kerrAnisotropy", -1.2, "kerrCutAxis", A(0.0, 1.0, 1.0), "kerrAzimuthDeg", 17.0), model, true),
+                                model + " vector saturating, cubic anisotropy", 1e-3, plain);
+                    }
+                SameOnDevice(b, co => KerrPlate(co, O("n4M4PerW2", -2e-37), "1d", false, rk4: true), "1d n4 fixed rk4ip");
+                foreach (var vector in new[] { false, true })
+                    SameOnDevice(b, co => CurvedPlate("radial", 512, 32, co, vector, elementKeys: O("n4M4PerW2", -2e-37)), "radial n4 with a per-point n2 scale" + (vector ? " vector" : ""));
             }
-            var cpu = Run(O("backend", "cpu")); var d = Run(On(dev));
-            Assert.Less(Diff(d, cpu), 1e-15, "same result as the CPU");
-            var text = Notes(d) + " | " + string.Join(" | ", d.Records.SelectMany(x => x.Notes)) + " | " + string.Join(" | ", d.Warnings);
-            Assert.True(text.Contains("higher-order Kerr"), text);
+        }
+
+        /// <summary>A plate with a frequency-dependent n2 (factor 2 from 650 to 1100 nm), 1-D, radial or cartesian.</summary>
+        private static JsonObject N2Table() => O("kind", "table", "wavelengthsM", new[] { 500e-9, 650e-9, 800e-9, 1100e-9, 1600e-9 }, "n2M2PerW", new[] { 4.5e-20, 3.6e-20, 2.6e-20, 1.8e-20, 1.2e-20 });
+
+        /// <summary>A silica fibre whose effective area follows a table (Laegsgaard weights), Raman and self-steepening.</summary>
+        private static RunResult AreaFibre(JsonObject compute, bool table = true)
+        {
+            var el = O("id", "f", "type", "fiber", "lengthM", 0.1, "betasPsKm", new[] { -20.0, 0.1 }, "n2", 2.6e-20, "raman", "silica");
+            if (table) el.Set("effectiveArea", O("wavelengthsM", new[] { 1000e-9, 1300e-9, 1550e-9, 1800e-9, 2500e-9 }, "areasM2", new[] { 25e-12, 36e-12, 50e-12, 66e-12, 120e-12 }));
+            else el.Set("effectiveAreaM2", 50e-12);
+            var sys = Systems.SystemDescription.FromJson(O("format", "ultrafast-system", "version", 2, "name", "f", "elements", A(el)));
+            var run = O("format", "ultrafast-run", "version", 2, "pulse", O("shape", "sech2", "centerWavelengthM", 1550e-9, "durationFwhmS", 100e-15, "peakPowerW", 5000.0),
+                "grid", O("auto", false, "n", 4096, "windowS", 10e-12), "compute", compute);
+            return Simulation.Run(sys, Specs.RunSpec.FromJson(run));
+        }
+
+        [Test(Category = "gpu", Reference = "cross-check: the CPU solver (fibre effectiveArea table; n2Spectrum 1-D, radial and cartesian, scalar and elliptical). CUDA unverified", Tolerance = "1e-09")]
+        public void KerrSpectrumAndEffectiveArea_OnTheDevice_MatchTheCpu()
+        {
+            foreach (var b in AllDevices())
+            {
+                SameOnDevice(b, co => AreaFibre(co), "fibre effectiveArea", 1e-3, AreaFibre(O("backend", "cpu"), false));
+                foreach (var model in new[] { "1d", "radial", "cartesian" })
+                    foreach (var vector in new[] { false, true })
+                        SameOnDevice(b, co => KerrPlate(co, O("n2Spectrum", N2Table()), model, vector), model + (vector ? " vector" : " scalar") + " n2Spectrum", 1e-4,
+                            KerrPlate(O("backend", "cpu"), null, model, vector));
+                // a term the spectrum does not act on stays on the CPU, with the reason
+                var d = KerrPlate(On(b), O("n2Spectrum", N2Table(), "n4M4PerW2", -2e-37), "1d", false);
+                Assert.True(!OnDevice(d) && Notes(d).Contains("n2Spectrum together with responses"), b.Name + ": " + Notes(d));
+                // a spectrum that changes sign inside the pulse spectrum is refused on a device as on the CPU
+                var sign = O("kind", "table", "wavelengthsM", new[] { 650e-9, 800e-9, 810e-9, 1100e-9 }, "n2M2PerW", new[] { 3.6e-20, 2.6e-20, -2.6e-20, -2.6e-20 });
+                foreach (var co in new[] { O("backend", "cpu"), On(b) })
+                {
+                    string msg = "";
+                    try { KerrPlate(co, O("n2Spectrum", (JsonObject)JsonValue.Parse(sign.ToJson(false))), "1d", false); } catch (Exception ex) { msg = ex.ToString(); }
+                    Assert.True(msg.Contains("changes sign"), b.Name + ": sign change refused: " + msg);
+                }
+            }
+        }
+
+        /// <summary><see cref="SingleDevices"/> and the Metal devices.</summary>
+        private static (GpuBackend b, int device)[] SingleDevicesAndMetal()
+        {
+            var l = SingleDevices().ToList();
+            var m = GpuPlugin.Metal;
+            if (m.Unavailable == null) foreach (var d in m.Devices) if (m.SingleCapable(d.Index)) l.Add((m, d.Index));
+            return l.ToArray();
+        }
+
+        private static void MeetsFp32(Func<JsonObject, RunResult> run, string what, System.Collections.Generic.List<string> failures)
+        {
+            var dbl = run(O("backend", "cpu"));
+            foreach (var (b, dev) in SingleDevicesAndMetal())
+            {
+                var one = run(On(b, O("precision", "single", "device", dev)));
+                string label = b.Name + " #" + dev + " " + what;
+                Assert.True(OnDevice(one) && Notes(one).Contains(GpuBackend.SingleNote), label + ": on the device in single precision: " + Notes(one));
+                var (e, l1, di, _) = Fp32Metrics(dbl, one);
+                double bd = dbl.Records.Sum(x => x.BIntegralRad), bs = one.Records.Sum(x => x.BIntegralRad);
+                Console.WriteLine(string.Format(System.Globalization.CultureInfo.InvariantCulture, "    {0}: energy {1:E2}, spectrum L1 {2:E2}, max |dI| / peak {3:E2}, B {4:F4} / {5:F4} rad", label, e, l1, di, bs, bd));
+                if (!(e < 1e-6 && l1 < 1e-4 && Math.Abs(bs - bd) <= 1e-3 * bd)) failures.Add(label + ": energy " + e.ToString("E2") + ", L1 " + l1.ToString("E2") + ", B " + bs + " / " + bd);
+            }
+        }
+
+        [Test(Category = "gpu", Reference = "acceptance of single precision (energy 1e-6, spectrum L1 1e-4, B 1e-3 against the double CPU run) for n4, n6, saturating Kerr, n2Spectrum and effectiveArea at intensities whose cube overflows float; CUDA unverified", Tolerance = "1e-6, 1e-4, 1e-3")]
+        public void HigherOrderKerr_SinglePrecision_MeetsTheFp32Criteria()
+        {
+            var failures = new System.Collections.Generic.List<string>();
+            foreach (var (model, vector) in new[] { ("1d", false), ("1d", true), ("radial", false), ("cartesian", true) })
+            {
+                foreach (var (name, keys) in HigherOrderCases)
+                    MeetsFp32(co => KerrPlate(co, keys(), model, vector), model + (vector ? " vector " : " scalar ") + name, failures);
+                MeetsFp32(co => KerrPlate(co, O("n2Spectrum", N2Table()), model, vector), model + (vector ? " vector" : " scalar") + " n2Spectrum", failures);
+            }
+            MeetsFp32(co => AreaFibre(co), "fibre effectiveArea", failures);
+            Assert.True(failures.Count == 0, string.Join("; ", failures));
         }
 
         /// <summary>True when an element ran on the device to the end (a device failure falls back to the CPU with a "failed" note).</summary>
@@ -895,10 +1025,11 @@ namespace UltrafastEngine.Tests
         /// <summary>The self-test plate (Kerr + Raman, self-steepening; radial or cartesian) with a curved front face of radius <paramref name="frontR"/>:
         /// the front face is a sag phase screen applied on the host before the propagation, and the glass thickness t(x, y) / d scales n2 at every
         /// grid point (SpatialProperties.N2Scale, static: SpatialDeviceSpec.PointN2Scale on a device). <paramref name="transverse"/>: extra keys.</summary>
-        internal static RunResult CurvedPlate(string kind, int n, int tr, JsonObject compute, bool vector = false, JsonObject transverse = null, double frontR = 5e-3)
+        internal static RunResult CurvedPlate(string kind, int n, int tr, JsonObject compute, bool vector = false, JsonObject transverse = null, double frontR = 5e-3, JsonObject elementKeys = null)
         {
             var (sys, run) = GpuSelfTest.ProblemJson(kind, n, tr, compute);
             var el = (JsonObject)sys.GetArray("elements")[0];
+            if (elementKeys != null) foreach (var kv in elementKeys) el.Set(kv.Key, kv.Value);
             el.Set("faces", O("front", O("radiusOfCurvatureM", frontR, "fresnel", false), "back", O("fresnel", false)));
             if (transverse != null) foreach (var kv in transverse) el.GetObject("transverse").Set(kv.Key, kv.Value);
             if (vector) run.GetObject("pulse").Set("polarization", O("angleDeg", 10.0, "ellipticity", 0.4));
