@@ -5010,7 +5010,7 @@
         },
         "fourWaveMixing": {
           "type": "boolean",
-          "description": "Include chi(3) four-wave mixing between the crystal's fields (collinear beams only; CPU only when terms exist) Default: true."
+          "description": "Include chi(3) four-wave mixing between the crystal's fields (collinear beams only) Default: true."
         },
         "n2": {
           "type": "number",

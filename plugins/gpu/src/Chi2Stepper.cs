@@ -5,11 +5,14 @@
 // transverse transform (DeviceTransverse), then the same pointwise operator on every transverse point (area 1: local intensity), and
 // back. The plasma term (Crystals.Chi2PlasmaDeviceSpec): the rate of every field in closed form, the density history of each field and
 // transverse point by one work-item per point, the Drude index and the loss on every field at its own carrier (kernels
-// uf_chi2_plasma_*; double only). compute.precision mixed / single: the operator (and with single the state and the linear step) from
+// uf_chi2_plasma_*; double only). Four-wave mixing between the fields (Chi2DeviceSpec.Fwm): kernel uf_chi2_fwm, eight terms per
+// launch, their phase factors computed on the host at each z and passed as arguments. compute.precision mixed / single: the operator (and with single the state and the linear step) from
 // the single-precision program (DevicePrecision); with a plasma the element runs in double.
 //
 // Classes: Chi2Stepper (MemoryNeeded(spec), SupportsReduced(spec), Precision)
 using System;
+using System.Collections.Generic;
+using System.Numerics;
 using UltrafastEngine.Crystals;
 using UltrafastEngine.Numerics;
 
@@ -29,6 +32,9 @@ namespace UltrafastEngine.Plugins.Gpu
         private readonly Chi2PlasmaDeviceSpec _pl;
         private readonly GpuBuffer _plPrm, _plI, _plW, _plIt, _plRho, _plLoss, _plPeak, _plPart;
         private readonly double[] _plPartHost;
+        // four-wave mixing: five integers per term and the carrier rows e^{-i offset t}
+        private const int FwmPerLaunch = 8;
+        private readonly GpuBuffer _fwmPrm, _fwmCar;
 
         /// <summary>True when the operator runs in single precision with the state in double (compute.precision mixed).</summary>
         public bool Mixed => _mixed;
@@ -83,6 +89,41 @@ namespace UltrafastEngine.Plugins.Gpu
                 _plPartHost = new double[_gN];
                 _plPart = Buf(8L * _gN);
             }
+            if (p.Fwm != null)
+            {
+                var rows = new List<Complex[]>();
+                var prm = new double[5 * p.Fwm.Length];
+                for (int t = 0; t < p.Fwm.Length; t++)
+                {
+                    var w = p.Fwm[t];
+                    int row = -1;
+                    if (w.Carrier != null) { row = rows.FindIndex(r => ReferenceEquals(r, w.Carrier)); if (row < 0) { row = rows.Count; rows.Add(w.Carrier); } }
+                    prm[5 * t] = w.A; prm[5 * t + 1] = w.B; prm[5 * t + 2] = w.C; prm[5 * t + 3] = w.D; prm[5 * t + 4] = row;
+                }
+                _fwmPrm = Buf(8L * prm.Length); S.WriteReal(_fwmPrm, prm, _op);
+                var car = new Complex[Math.Max(1, rows.Count) * _n];
+                for (int r = 0; r < rows.Count; r++) Array.Copy(Natural(rows[r], 1), 0, car, r * _n, _n);
+                _fwmCar = Buf(16L * car.Length); S.WriteComplex(_fwmCar, car, _op);
+            }
+        }
+
+        /// <summary>Adds the four-wave terms at z to <paramref name="rate"/> (in time), from the fields <paramref name="T"/> (in time).</summary>
+        private void FourWave(GpuBuffer T, GpuBuffer rate, double z)
+        {
+            for (int first = 0; first < _p.Fwm.Length; first += FwmPerLaunch)
+            {
+                int count = Math.Min(FwmPerLaunch, _p.Fwm.Length - first);
+                var g = new double[2 * FwmPerLaunch];
+                for (int k = 0; k < count; k++)
+                {
+                    var w = _p.Fwm[first + k];
+                    var v = Complex.ImaginaryOne * w.Coefficient * Complex.FromPolarCoordinates(1, w.PhasePerM * z);
+                    g[2 * k] = v.Real; g[2 * k + 1] = v.Imaginary;
+                }
+                KArg R(int i) => KArg.Real(g[i], _op);
+                S.Launch(_op ? "uf_chi2_fwm" + Kernels.SingleSuffix : "uf_chi2_fwm", _gN, T, _fwmPrm, _fwmCar, _n, _block, first, count,
+                    R(0), R(1), R(2), R(3), R(4), R(5), R(6), R(7), R(8), R(9), R(10), R(11), R(12), R(13), R(14), R(15), rate);
+            }
         }
 
         public static long MemoryNeeded(Chi2DeviceSpec p)
@@ -90,7 +131,8 @@ namespace UltrafastEngine.Plugins.Gpu
             long block = (long)p.N * p.M, len = block * p.K;
             return 16L * len * 16 + 8L * len
                 + (p.Spatial ? 16L * len + DeviceTransverse.MemoryNeeded(p.N, p.M, p.K, p.Cartesian) : 0)
-                + (p.Plasma != null ? 8L * (2L * len + 3L * block + p.Plasma.Parameters.Length + p.M + block) : 0);   // block bounds the work groups of the per-group peaks
+                + (p.Plasma != null ? 8L * (2L * len + 3L * block + p.Plasma.Parameters.Length + p.M + block) : 0)
+                + (p.Fwm != null ? p.Fwm.Length * (40L + 16L * p.N) : 0);   // block bounds the work groups of the per-group peaks
         }
 
         protected override double NextBreakpoint(double z) => _p.NextBreakpoint(z);
@@ -108,6 +150,7 @@ namespace UltrafastEngine.Plugins.Gpu
                 _fftOp.Transform(T, -1, true);
                 S.Launch("uf_chi2" + Kernels.SingleSuffix, _gN, T, _block, _K, _p.Shg ? 1 : 0, (float)g0, (float)ep.Real, (float)ep.Imaginary, (float)_p.Omega0[0], (float)_p.Omega0[1], (float)w2,
                     (float)_p.N2, (float)_ka[0], (float)_ka[1], (float)_ka[2], _xf, _xa, Rt, _PartOp, 0);
+                if (_fwmPrm != null) FourWave(T, Rt, z);
                 _fftOp.Transform(Rt, +1, false);
                 if (sp) _tr.ToK(Rt, _mixed ? _Rf : rate);
                 if (_mixed) S.Launch("uf_f2d", GLen, _Rf, rate, Len);
@@ -126,6 +169,7 @@ namespace UltrafastEngine.Plugins.Gpu
                     S.Launch("uf_chi2_plasma_scan", C.Groups(_M), _plI, _plW, _n, _M, _K, _plPrm, _pl.DtS, _plRho, _plLoss, _plPeak, _pl.Exponential ? 1 : 0);
                     S.Launch("uf_chi2_plasma_add", _gN, _T, _block, _K, _plPrm, _pl.Absorption ? 1 : 0, _plRho, _plLoss, _plIt, Rt, _plPart);
                 }
+                if (_fwmPrm != null) FourWave(_T, Rt, z);
                 _fft.Transform(Rt, +1, false);
                 if (sp) _tr.ToK(Rt, rate);
             }

@@ -244,7 +244,7 @@ modelled fields (third-harmonic-like and rectified ones, which the envelope mode
   `replace` override.
 * Non-collinear and crossing beams leave the terms out (their transverse mismatch has no place in these equations),
   with a note.
-* A crystal with terms runs on the CPU; a device back-end falls back with a note.
+* A device back-end runs the terms too (checked on PoCL and an Apple GPU, not on CUDA hardware).
 * The step is limited to 0.5 rad of the mismatch of every term, so a birefringent crystal with type-II terms takes more
   steps than without them.
 * The terms exchange photons between the fields, so `values.manleyRoweResidual`, which compares waves 1 and 2 as the

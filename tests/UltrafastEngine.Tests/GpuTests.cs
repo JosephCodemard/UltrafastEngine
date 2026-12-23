@@ -6,6 +6,7 @@ using UltrafastEngine.Engine;
 using System.Numerics;
 using System.Threading.Tasks;
 using UltrafastEngine.Numerics;
+using UltrafastEngine.Physics;
 using UltrafastEngine.Plugins.Gpu;
 using UltrafastEngine.Results;
 using UltrafastEngine.Serialization;
@@ -56,19 +57,111 @@ namespace UltrafastEngine.Tests
             return e / m;
         }
 
-        [Test(Category = "validation", Reference = "a device run of a crystal with four-wave mixing between its fields falls back to the CPU result and says why; without it the device runs", Tolerance = "1e-15 (fallback), 1e-09 (device)")]
-        public void Fwm_Device_FallsBackWithANote()
+        /// <summary>A BBO type-II SHG crystal (the coherent term of the two fundamentals), 1-D, radial or cartesian.</summary>
+        private static RunResult FwmCrystal(JsonObject compute, string model, bool fwm = true, bool rk4 = false)
         {
-            var dev = Device();
-            RunResult Run(bool fwm, JsonObject compute) => Go(Sys(O("id", "x", "type", "crystal", "crystal", "BBO", "lengthM", 5e-4, "interaction", O("process", "shg", "type", "II"),
-                "beam", O("kind", "gaussian", "w0M", 100e-6), "output", "sh", "fourWaveMixing", fwm)), Spec(Gauss(1030e-9, 200e-15, 20e-6), O("compute", compute)));
-            var cpu = Run(true, O("backend", "cpu")); var d = Run(true, On(dev));
-            Assert.Less(Diff(d, cpu), 1e-15, "same result as the CPU");
-            var text = Notes(d) + " | " + string.Join(" | ", d.Records.SelectMany(x => x.Notes)) + " | " + string.Join(" | ", d.Warnings);
-            Assert.True(text.Contains("four-wave mixing between crystal fields"), text);
-            var plain = Run(false, On(dev));
-            Assert.True(OnDevice(plain), "without four-wave mixing the device runs: " + Notes(plain));
-            Assert.Less(Diff(plain, Run(false, O("backend", "cpu"))), 1e-9, "device against CPU");
+            // the step cap of the four-wave mismatch gives hundreds of steps: a short crystal and a small grid on the transverse models
+            var el = O("id", "x", "type", "crystal", "crystal", "BBO", "lengthM", model == "1d" ? 2e-4 : 5e-5, "interaction", O("process", "shg", "type", "II"),
+                "beam", O("kind", "gaussian", "w0M", 100e-6), "output", "sh", "fourWaveMixing", fwm);
+            if (model == "radial") el.Set("transverse", O("model", "radial", "points", 12, "radiusM", 400e-6));
+            if (model == "cartesian") el.Set("transverse", O("model", "cartesian", "nx", 8, "ny", 8, "halfWidthM", 400e-6));
+            var extra = O("compute", compute, "grid", O("auto", false, "n", 1024, "windowS", 4e-12));
+            if (rk4) extra.Set("stepper", O("method", "rk4ip"));
+            return Go(Sys(el), Spec(Gauss(1030e-9, 200e-15, 200e-6), extra));
+        }
+
+        /// <summary>Three fields with chi(3) alone and frequency offsets (carrier phases): a near-degenerate pair with unequal radii, or an orthogonal
+        /// pair far from the third field (as CrystalFwmTests).</summary>
+        private static (Crystals.Chi2Problem p, Complex[] state, Crystals.Chi2Field[] f) FwmProblem(bool largeOffsets, bool steep, Transverse.ITransverseBasis basis, bool close = false)
+        {
+            const int n = CrystalFwmTests.N;
+            double dw = CrystalFwmTests.Dw, w0 = CrystalFwmTests.W0, delta = 6 * dw, L = 1e-3;
+            Crystals.Chi2Field[] f;
+            if (largeOffsets)
+            {
+                double W(double ratio) => Math.Round(1.25 * ratio * w0 / dw) * dw;
+                f = new[] { CrystalFwmTests.Field("fast", W(1.0) + 3 * dw, 1.7, 70e-6), CrystalFwmTests.Field("slow", W(1.2), 1.7, 110e-6), CrystalFwmTests.Field("slow", W(0.8), 1.7, 150e-6) };
+            }
+            else if (close) f = new[] { CrystalFwmTests.Field("slow", w0, 1.7, 100e-6), CrystalFwmTests.Field("slow", w0, 1.7, 120e-6), CrystalFwmTests.Field("fast", w0, 1.69998, 90e-6) };   // one carrier (ties go to both fields): more than eight terms, two launches on a device
+            else f = new[] { CrystalFwmTests.Field("slow", w0 + delta, 1.7, 100e-6), CrystalFwmTests.Field("fast", w0 - delta, 1.69998, 150e-6), CrystalFwmTests.Field("slow", 2 * w0, 1.7, 70e-6) };
+            var p = new Crystals.Chi2Problem(f, false, 0, 1, 0, L, basis, null, null, CrystalFwmTests.N2, steep, 1.7 / CrystalFwmTests.C, true, double.PositiveInfinity, true);
+            int m = basis?.M ?? 1;
+            double area = Math.PI * 100e-6 * 100e-6 / 2, power = 0.5 / (w0 / CrystalFwmTests.C * CrystalFwmTests.N2 / area * L);
+            var state = new Complex[3 * m * n];
+            for (int j = 0; j < 3; j++)
+            {
+                var g = f[j].Grid; double amp = Math.Sqrt(power * (j == 0 ? 1 : j == 1 ? 0.6 : 0.2)) / (basis == null ? 1 : Math.Sqrt(area));
+                var row = CrystalFwmTests.Spectrum(i => amp * Math.Exp(-Math.Pow(g.Time[i] / 60e-15, 2)) * Complex.FromPolarCoordinates(1, 0.7 * j));
+                var block = new Complex[m * n];
+                for (int q = 0; q < m; q++)
+                {
+                    double shape = basis == null ? 1 : Math.Exp(-basis.X[q] * basis.X[q] / (150e-6 * 150e-6));
+                    for (int i = 0; i < n; i++) block[q * n + i] = row[i] * shape;
+                }
+                basis?.ToK(block, n);
+                Array.Copy(block, 0, state, j * m * n, m * n);
+            }
+            return (p, state, f);
+        }
+
+        [Test(Category = "gpu", Reference = "cross-check: the CPU solver (Chi2Problem.AddFourWave: type-II SHG runs, 1-D, radial and cartesian; near-degenerate fields and large carrier offsets with self-steepening, state of all fields, steps and total photon number); photon number conserved where the model conserves it. CUDA unverified", Tolerance = "1e-09")]
+        public void Chi2Fwm_OnTheDevice_MatchesTheCpu()
+        {
+            foreach (var b in AllDevices())
+            {
+                foreach (var model in new[] { "1d", "radial", "cartesian" })
+                    foreach (bool rk4 in new[] { false, true })
+                    {
+                        var without = FwmCrystal(O("backend", "cpu"), model, false, rk4);
+                        var c = FwmCrystal(O("backend", "cpu"), model, true, rk4); var d = FwmCrystal(On(b), model, true, rk4);
+                        string what = b.Name + " type-II SHG " + model + (rk4 ? " rk4ip" : "");
+                        Assert.True(OnDevice(d), what + ": ran on the device: " + Notes(d));
+                        Assert.True(c.Records[0].Values["fwmTerms"] > 0, what + ": four-wave terms");
+                        Assert.Greater(Diff(without, c), 1e-4, what + ": the terms change the result, so the comparison can tell");
+                        double diff = Diff(d, c);
+                        Console.WriteLine("    " + what + ": " + c.Records[0].Values["fwmTerms"] + " terms, device vs CPU " + diff.ToString("E2") + ", steps " + c.Records[0].Steps.Accepted);
+                        Assert.Less(diff, 1e-9, what + ": output field");
+                        Assert.Less(ProfileDiff(c, d), 1e-9, what + ": transverse profile");
+                        Assert.Close(c.Output.TotalEnergyJ(), d.Output.TotalEnergyJ(), 1e-9, 0, what + ": energy");
+                        Assert.Equal(c.Records[0].Steps.Accepted, d.Records[0].Steps.Accepted, what + ": same steps");
+                    }
+                foreach (var (large, steep, basis, close) in new (bool, bool, Transverse.ITransverseBasis, bool)[] { (false, true, null, false), (false, false, null, false), (true, true, null, false), (false, true, new Transverse.RadialBasis(12, 500e-6), false), (false, true, null, true) })
+                {
+                    var (p, state, f) = FwmProblem(large, steep, basis, close);
+                    string what = b.Name + (large ? " large offsets" : close ? " three fields at one carrier" : " near-degenerate") + (steep ? "" : " no steepening") + (basis == null ? "" : " radial");
+                    Assert.True(p.FourWaveTerms > (close ? 8 : 0), what + ": terms " + p.FourWaveTerms);
+                    var st = new StepperSettings { Method = "adaptive", Tolerance = 1e-9 };
+                    var sc = new StepStatistics(); var cpu = Steppers.PropagateCpu(p, state, st, sc, null);
+                    var spec = p.DeviceSpec();
+                    Assert.True(spec != null && (close || spec.Fwm.Any(w => w.Carrier != null)), what + ": a device form with carrier phases: " + p.DeviceUnsupportedReason);
+                    var sd = new StepStatistics(); Complex[] dev;
+                    using (var stp = new Chi2Stepper(GpuBackend.StreamFor(b.Context(b.Devices.First(x => x.Usable).Index)), spec)) dev = stp.Propagate(state, st, sd, null);
+                    double e = 0, m = 0;
+                    for (int i = 0; i < cpu.Length; i++) { e = Math.Max(e, (dev[i] - cpu[i]).Magnitude); m = Math.Max(m, cpu[i].Magnitude); }
+                    int n = CrystalFwmTests.N, rows = basis?.M ?? 1;
+                    double Photons(Complex[] a)
+                    {
+                        double s = 0;
+                        for (int j = 0; j < 3; j++) for (int q = 0; q < rows; q++) for (int i = 0; i < n; i++)
+                        { var v = a[(j * rows + q) * n + i]; s += (v.Real * v.Real + v.Imaginary * v.Imaginary) / (steep ? f[j].Grid.OmegaAbsolute[i] : f[j].Omega0); }
+                        return s;
+                    }
+                    double drift = Photons(dev) / Photons(state) - 1, driftCpu = Photons(cpu) / Photons(state) - 1;
+                    Console.WriteLine("    " + what + ": " + p.FourWaveTerms + " terms, device vs CPU " + (e / m).ToString("E2") + ", photon number drift " + drift.ToString("E2") + " (CPU " + driftCpu.ToString("E2") + "), steps " + sc.Accepted);
+                    Assert.Less(e / m, 1e-9, what + ": all fields");
+                    Assert.Equal(sc.Accepted, sd.Accepted, what + ": same steps");
+                    Assert.Less(Math.Abs(drift - driftCpu), 1e-9, what + ": photon number as the CPU");
+                }
+            }
+        }
+
+        [Test(Category = "gpu", Reference = "acceptance of single precision (energy 1e-6, spectrum L1 1e-4 against the double CPU run) for type-II SHG with its four-wave terms, 1-D and radial; CUDA unverified", Tolerance = "1e-6, 1e-4")]
+        public void Chi2Fwm_SinglePrecision_MeetsTheFp32Criteria()
+        {
+            var failures = new System.Collections.Generic.List<string>();
+            foreach (var model in new[] { "1d", "radial", "cartesian" })
+                MeetsFp32(co => FwmCrystal(co, model), "type-II SHG with FWM " + model, failures);
+            Assert.True(failures.Count == 0, string.Join("; ", failures));
         }
 
         /// <summary>A 0.2 mm plate with extra element keys, 1-D (constant area), radial or cartesian, Kerr + Raman + self-steepening of fused silica.

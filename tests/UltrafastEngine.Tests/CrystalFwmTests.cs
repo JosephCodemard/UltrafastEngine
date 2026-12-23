@@ -18,13 +18,13 @@ namespace UltrafastEngine.Tests
     [TestArea("χ(2) crystals: SHG, OPA, QPM, cascading, phase matching, aux beams")]
     public class CrystalFwmTests
     {
-        private const double C = 299792458.0, N2 = 4e-19, Radius = 100e-6, Dt = 2e-15;
-        private const int N = 256;
-        private static readonly double Dw = 2 * Math.PI / (N * Dt);
-        private static readonly double W0 = Math.Round(1.8e15 / Dw) * Dw;
+        internal const double C = 299792458.0, N2 = 4e-19, Radius = 100e-6, Dt = 2e-15;
+        internal const int N = 256;
+        internal static readonly double Dw = 2 * Math.PI / (N * Dt);
+        internal static readonly double W0 = Math.Round(1.8e15 / Dw) * Dw;
 
         /// <summary>A field with a constant index on its own grid (carrier a whole number of bins).</summary>
-        private static Chi2Field Field(string role, double omega0, double index, double radiusM = Radius)
+        internal static Chi2Field Field(string role, double omega0, double index, double radiusM = Radius)
         {
             var g = FrequencyGrid.Create(N, Dt, omega0);
             var kz = g.OmegaAbsolute.Select(w => index * w / C).ToArray();
@@ -39,7 +39,7 @@ namespace UltrafastEngine.Tests
             var r = new Complex[state.Length]; p.Nonlinear(state, z, r); return r;
         }
 
-        private static Complex[] Spectrum(Func<int, Complex> time)
+        internal static Complex[] Spectrum(Func<int, Complex> time)
         {
             var a = new Complex[N];
             for (int i = 0; i < N; i++) a[i] = time(i);

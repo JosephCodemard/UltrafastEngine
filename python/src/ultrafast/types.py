@@ -595,7 +595,7 @@ class CrystalElement(TypedDict, total=False):
     chi3: bool
     """Include the crystal's chi(3) (self- and cross-phase modulation, four-wave mixing) Default: true."""
     fourWaveMixing: bool
-    """Include chi(3) four-wave mixing between the crystal's fields (collinear beams only; CPU only when terms exist) Default: true."""
+    """Include chi(3) four-wave mixing between the crystal's fields (collinear beams only) Default: true."""
     n2: float
     """n2 of the crystal [m^2/W]"""
     seedNoise: bool

@@ -3,11 +3,11 @@
 // spatial on a radial or cartesian basis: the same pointwise operator per transverse point with area 1, WP G7).
 //
 // The chi(3) terms are the isotropic vector Kerr effect of the fields split by polarisation: self- and cross-phase modulation and the
-// phase-sensitive monomials A_a A_b conj(A_c) (four-wave mixing between fields, Chi2FourWave.cs), CPU only.
+// phase-sensitive monomials A_a A_b conj(A_c) (four-wave mixing between fields, Chi2FourWave.cs); a device gets them as a term list.
 //
 // Classes: Chi2Problem (IPropagationProblem: Nonlinear(state, z, rate), CouplingAt(z), DeviceSpec(), DeviceUnsupportedReason, Plasmas,
 //   FourWaveTerms, FourWaveDropped, FourWaveMaxMismatchPerM),
-//   Chi2Field (one field), Chi2DeviceSpec (the model for a device), Chi2PlasmaDeviceSpec (its plasma term: per-field rate parameters,
+//   Chi2Field (one field), Chi2DeviceSpec (the model for a device), Chi2FourWaveDeviceTerm (one four-wave term of it), Chi2PlasmaDeviceSpec (its plasma term: per-field rate parameters,
 //   density-history constants, Drude coefficients)
 using System;
 using System.Collections.Generic;
@@ -44,6 +44,19 @@ namespace UltrafastEngine.Crystals
         public Func<double, double> NextBreakpoint;
         /// <summary>Photo-ionisation and plasma (<see cref="Chi2Problem.Plasmas"/>), or null.</summary>
         public Chi2PlasmaDeviceSpec Plasma;
+        /// <summary>The four-wave-mixing terms between the fields (Chi2FourWave.cs), in the order the CPU adds them, or null.</summary>
+        public Chi2FourWaveDeviceTerm[] Fwm;
+    }
+
+    /// <summary>One four-wave-mixing term for a device: rate of field <see cref="D"/> += i <see cref="Coefficient"/> e^{i <see cref="PhasePerM"/> z}
+    /// <see cref="Carrier"/> A_A A_B conj(A_C) at every time sample and transverse point. The host evaluates the phase factor at each z, as the
+    /// CPU does.</summary>
+    public sealed class Chi2FourWaveDeviceTerm
+    {
+        public int A, B, C, D;
+        public double Coefficient, PhasePerM;
+        /// <summary>e^{-i offset t} in the engine's centred time order, or null without a frequency offset (shared between terms).</summary>
+        public Complex[] Carrier;
     }
 
     /// <summary>
@@ -224,7 +237,6 @@ namespace UltrafastEngine.Crystals
 
         /// <summary>Why <see cref="DeviceSpec"/> is null (null when it is not).</summary>
         public string DeviceUnsupportedReason => _b != null && !(_b is RadialBasis) && !(_b is CartesianBasis) ? "a spatial chi(2) model on a " + _b.Kind + " basis"
-            : _fwm.Length > 0 ? "four-wave mixing between crystal fields (set fourWaveMixing: false for the device path)"
             : _n % 2 != 0 ? "an odd grid size" : (_K != 2 && _K != 3 ? "an unusual field count" : PlasmaUnsupportedReason);
 
         private string PlasmaUnsupportedReason
@@ -301,7 +313,8 @@ namespace UltrafastEngine.Crystals
             {
                 N = _n, K = _K, Shg = _shg, Omega0 = _f.Select(f => f.Omega0).ToArray(), N2 = _n2, XpmFactor = xf, XpmArea = xa, Steepening = steep,
                 LinearRate = LinearRate, LengthM = LengthM, CouplingAt = CouplingAt, NextBreakpoint = NextBreakpoint, Plasma = PlasmaDeviceSpec(),
-                M = _M, Spatial = _b != null
+                M = _M, Spatial = _b != null,
+                Fwm = _fwm.Length == 0 ? null : _fwm.Select(w => new Chi2FourWaveDeviceTerm { A = w.A, B = w.B, C = w.C, D = w.D, Coefficient = w.Coefficient, PhasePerM = w.PhasePerM, Carrier = w.Carrier }).ToArray()
             };
             if (_b is RadialBasis rb) { spec.Matrix = rb.Matrix; spec.Scale = rb.Scale; }
             else if (_b is CartesianBasis cb) { spec.Cartesian = true; spec.Nx = cb.Nx; spec.Ny = cb.Ny; }

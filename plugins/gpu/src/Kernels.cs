@@ -560,6 +560,28 @@ KERNEL void UF(uf_chi2)(G const cplx* T, int n, int K, int shg, real g0, real ep
     if (LID == 0) part[po + GRP] = sm[0];
 }
 
+/* Four-wave mixing between the fields (Crystals/Chi2FourWave.cs, AddFourWave), up to 8 terms per launch, added to R after uf_chi2:
+   R[D] += (g car A) (B C*), g = i coefficient e^{i dphi z} evaluated by the host for this z (g0 .. g7), car = e^{-i offset t}.
+   T, R: field j at j block (block = M n; natural time order). prm: 5 integers per term (A, B, C, D, carrier row or -1), stored as
+   reals; car: carrier rows of n samples. */
+KERNEL void UF(uf_chi2_fwm)(G const cplx* T, G const real* prm, G const cplx* car, int n, int block, int first, int count,
+                        real g0r, real g0i, real g1r, real g1i, real g2r, real g2i, real g3r, real g3i,
+                        real g4r, real g4i, real g5r, real g5i, real g6r, real g6i, real g7r, real g7i, G cplx* R)
+{
+    cplx g[8];
+    g[0] = C2(g0r, g0i); g[1] = C2(g1r, g1i); g[2] = C2(g2r, g2i); g[3] = C2(g3r, g3i);
+    g[4] = C2(g4r, g4i); g[5] = C2(g5r, g5i); g[6] = C2(g6r, g6i); g[7] = C2(g7r, g7i);
+    for (int i = GID; i < block; i += GSZ) {
+        for (int k = 0; k < count; k++) {
+            int o = 5 * (first + k);
+            int a = (int)prm[o], b = (int)prm[o + 1], c = (int)prm[o + 2], d = (int)prm[o + 3], e = (int)prm[o + 4];
+            cplx x = cmul(g[k], T[a * block + i]);
+            if (e >= 0) x = cmul(x, car[e * n + i % n]);
+            R[d * block + i] = cadd(R[d * block + i], cmul(x, cmul(T[b * block + i], cconj(T[c * block + i]))));
+        }
+    }
+}
+
 /* a[i] *= f[i mod flen] */
 KERNEL void UF(uf_scale_real_mod)(G cplx* a, G const real* f, int flen, int len)
 {

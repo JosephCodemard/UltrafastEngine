@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1947 tests** in 220 classes. **1562** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **53** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1948 tests** in 220 classes. **1562** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **54** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -110,7 +110,7 @@ Every C# test of the engine: **1947 tests** in 220 classes. **1562** of them che
 | [Components: beam tracking, ND filters, plates and ghosts, polarisers, Faraday rotators, waveplates, chirped mirrors, aberrations, pedestals](#ghostdefocustests) | `GhostDefocusTests` | 6 | 6 |
 | [Memory safety: GPU](#gpumemorytests) | `GpuMemoryTests` | 5 | 5 |
 | [GPU back-ends: rate-equation gain against the CPU](#gpurateequationtests) | `GpuRateEquationTests` | 6 | 6 |
-| [GPU back-ends (CUDA / OpenCL) against the CPU](#gputests) | `GpuTests` | 64 | 59 |
+| [GPU back-ends (CUDA / OpenCL) against the CPU](#gputests) | `GpuTests` | 65 | 60 |
 | [Transverse grid boundary check and adaptive widening](#gridboundarytests) | `GridBoundaryTests` | 3 | 3 |
 | [Grid, carrier and solver accuracy](#gridsolvertests) | `GridSolverTests` | 13 | 13 |
 | [Grid planner: B-integral estimate reuses the group delays](#groupdelayplanningtests) | `GroupDelayPlanningTests` | 3 | 1 |
@@ -1887,6 +1887,8 @@ GPU back-ends (CUDA / OpenCL) against the CPU.
 | `BIntegral_PulseAndBeamAveraged_OnTheDevice_MatchTheCpu` | cross-check: the CPU stepper's power-weighted B (sum P dn / sum P per step, uf_pmean on the device) | 1e-5 (same scheme; the adaptive step sequence may differ by a step or two between device and host reductions, which moves the sums at the 1e-6 level) |
 | `CallbackResponses_StayOnTheCpu_WithTheReason` | -- | -- |
 | `Chi2CoupledWaves_ShgQpmAndOpa_MatchTheCpu` | cross-check: the CPU solver (Crystals.Chi2Problem.Nonlinear, Steppers.AdaptiveErk43Ip with domain walls) | 1e-09 |
+| `Chi2Fwm_OnTheDevice_MatchesTheCpu` | cross-check: the CPU solver (Chi2Problem.AddFourWave: type-II SHG runs, 1-D, radial and cartesian; near-degenerate fields and large carrier offsets with self-steepening, state of all fields, steps and total photon number); photon number conserved where the model conserves it. CUDA unverified | 1e-09 |
+| `Chi2Fwm_SinglePrecision_MeetsTheFp32Criteria` | acceptance of single precision (energy 1e-6, spectrum L1 1e-4 against the double CPU run) for type-II SHG with its four-wave terms, 1-D and radial; CUDA unverified | 1e-6, 1e-4 |
 | `Chi2Plasma_IonisationDrudeAndLossInCrystals_MatchTheCpu` | cross-check: the CPU solver (Crystals.Chi2Problem.Nonlinear with PlasmaResponse.History) on the 1-D runs of Chi2IonizationTests; the device evaluates the MPI and Keldysh rates in closed form | 1e-09 |
 | `Chi2Plasma_Rk4Integrator_RunsOnTheCpuWithANote` | definition: the device kernels hold the Euler and exponential density steps only, so a chi(2) crystal with ionization.integrator "rk4" runs on the CPU under a device back-end, with a note that names the key, and gives the CPU rk4 result; the rk4 result differs from the Euler one by more than 1 % in energy, so a device that silently took the Euler step is caught | bit-identical |
 | `Chi2Plasma_RunsInDoubleUnderReducedPrecision` | the precision rule: a crystal with a plasma runs in double under compute.precision mixed (its kernels exist in double only) | 1e-09 |
@@ -1909,7 +1911,6 @@ GPU back-ends (CUDA / OpenCL) against the CPU.
 | `FakeFp32OnlyDevice_IsTakenOnlyForSingleRuns_AlsoUnderAuto` | G2: an FP32-only device is taken only with compute.precision single (also under auto); a double run says why it does not use it | -- |
 | `Fft_BuiltInAndVendor_MatchTheManagedFft` | cross-check: the managed CPU FFT | -- |
 | `Fft_SinglePrecision_UsesTheVendorPlanWhereThereIsOne_AndIsAsAccurateAsTheBuiltInKernels` | cuFFT C2C plan for single and mixed precision, cross-check against the double-precision FFT of the same (float-rounded) input | 5e-6 (float rounding) |
-| `Fwm_Device_FallsBackWithANote` | a device run of a crystal with four-wave mixing between its fields falls back to the CPU result and says why; without it the device runs | 1e-15 (fallback), 1e-09 (device) |
 | `GasRotationalRaman_ScalarAndVector_MatchTheCpu` | cross-check: the CPU solver (RotationalRamanResponse.Convolve, EnvelopeProblem.Nonlinear) | 1e-09 |
 | `GasRotationalRaman_Spatial_RadialAndCartesian_MatchTheCpu` | cross-check: the CPU solver (SpatialEnvelopeProblem.Nonlinear with the orientational response) | 1e-09 |
 | `GasVibrationalRaman_MatchesTheCpu` | cross-check: the CPU solver with the gas vibrational Raman line (H2 Q-branch, 124.6 THz, damped oscillator added to the rotational kernel); the line is a real term (switching it off moves the field by far more than the tolerance) and the device carries it | 1e-09 |

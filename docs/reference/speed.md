@@ -176,7 +176,8 @@ is 2 to 4 batched FFTs plus 3 to 5 element-wise kernels, so a step costs about 5
 Higher-order Kerr, `n2Spectrum` and `effectiveArea` cost the device about what the plain Kerr term does. Measured on an Apple M3 with
 `precision: "single"` against the CPU in double (whole run): a fibre with an `effectiveArea` table at N = 65536, 2.23 s on the CPU,
 0.73 s with OpenCL, 0.56 s with Metal; a plate with n4 at N = 65536, 5.4 s, 1.7 s and 1.3 s; a radial plate with n4 (160 points x 2048),
-10.7 s, 5.6 s and 5.6 s. Not measured on CUDA hardware.
+10.7 s, 5.6 s and 5.6 s. A BBO type-II SHG crystal with its four-wave-mixing terms (3 fields x 8192, 2 mm): 10.5 s on the CPU, 3.0 s with OpenCL, 5.4 s with
+Metal. Not measured on CUDA hardware.
 
 The speed-up depends on the GPU's double-precision throughput: data-centre GPUs (A100, H100, ...) run double precision at
 1/2 of single precision, consumer GPUs (GeForce) at 1/32 to 1/64. The engine computes in double precision unless
