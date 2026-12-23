@@ -6,10 +6,11 @@
 - Added: the `bidirectional` element: forward and backward waves in one medium, with reflecting end faces, a uniform Bragg grating and a counter-propagating pulse, `output` transmitted or reflected; Python `bidirectional()` ([Backward waves](docs/reference/bidirectional.md)). One dimension, one polarisation, instantaneous Kerr, no group-velocity dispersion; CPU only.
 - Tests: `BidirectionalTests`.
 
-**Traps that persist**
+**Traps that persist, and heating by the avalanche**
 - Added: a plasma and the populations coupled to it (`couplesTo: "plasma"`, for example the `trap` preset) now persist together between passes: the states decay, release and trap electrons over the dark gap, with the number of electrons conserved ([Ionisation](docs/reference/ionization.md#plasma-between-passes-decay-and-diffusion)). Not with diffusion.
+- Added: `ionization.electronTemperature.avalancheHeatFraction` (a number in [0, 1), or `"ladder"` = 1 - ln 2): the share of the built-in avalanche's absorbed power that heats the electrons. Default 0, results unchanged.
 - Fixed: with an electron temperature, the electrons a coupled population takes or gives back now take or bring their thermal energy (they left it behind, so trapping raised the temperature of the rest).
-- Tests: `CoupledPersistTests`.
+- Tests: `CoupledPersistTests`, `HotElectronTests`.
 
 **Plasma between passes**
 - Added: `ionization.persist` (`true`, or `{"scope": "element" | "label", "label": name, "darkTimeS": s}`): each later pass starts, at every depth and transverse point, from the plasma the previous pass left, decayed with the light off over the lab time between them; `ionization.diffusionM2PerS` and `diffusionColumnRadiusM` add ambipolar diffusion over that gap; `values.initialElectronDensityM3` ([Ionisation](docs/reference/ionization.md#plasma-between-passes-decay-and-diffusion)). CPU only; bulk elements only.

@@ -863,10 +863,6 @@ namespace UltrafastEngine.Engine
             }
         }
 
-        /// <summary>The rules on properties "recombination" (alias "trapping") and "avalanche" that address element <paramref name="e"/> (by id or
-        /// type), its material or global, as state-dependent rates of the plasma <paramref name="pr"/> (Physics/UserPlasmaRates.cs): per property the
-        /// winning replace rule (highest source, the later one on a tie), then the add and transform rules in order. Each rule warns once ("User
-        /// override active") and is recorded in the provenance; the element runs on the CPU (a note names the hook).</summary>
         /// <summary>A plasma and the populations coupled to it persist together or not at all: one without the other would break the count of
         /// electrons between the gas and the states. Their scope and dark time are the plasma's.</summary>
         private static void CheckCoupledPersist(SystemElement e, PlasmaPersistence plasma, List<PopulationResponse> coupled)
@@ -888,6 +884,10 @@ namespace UltrafastEngine.Engine
             }
         }
 
+        /// <summary>The rules on properties "recombination" (alias "trapping") and "avalanche" that address element <paramref name="e"/> (by id or
+        /// type), its material or global, as state-dependent rates of the plasma <paramref name="pr"/> (Physics/UserPlasmaRates.cs): per property the
+        /// winning replace rule (highest source, the later one on a tie), then the add and transform rules in order. Each rule warns once ("User
+        /// override active") and is recorded in the provenance; the element runs on the CPU (a note names the hook).</summary>
         private static void ApplyStateRateRules(Ctx c, SystemElement e, Material m, PlasmaResponse pr, CompiledElement ce)
         {
             string Fingerprint(string name)
@@ -914,6 +914,8 @@ namespace UltrafastEngine.Engine
                 var list = kind == StateRateKind.Recombination ? hooks.Recombination : kind == StateRateKind.CollisionRate ? hooks.CollisionRate : hooks.Avalanche;
                 if (kind == StateRateKind.CollisionRate && pr.ElectronTemperature == null)
                     throw new ModelException("element " + e.Id + ": a collisionRate rule needs ionization.electronTemperature on the element");
+                if (kind == StateRateKind.Avalanche && pr.ElectronTemperature?.AvalancheHeatFraction > 0)
+                    throw new ModelException("element " + e.Id + ": avalancheHeatFraction acts on the built-in avalanche; user avalanche rules choose their energy with energyFrom. Remove avalancheHeatFraction or the avalanche rule.");
                 if (kind == StateRateKind.CollisionRate && pr.FrequencyResolved)
                     throw new ModelException("element " + e.Id + ": a collision rate that changes in time acts at the carrier: set ionization.frequencyResolved false");
                 string builtIn = kind == StateRateKind.Recombination

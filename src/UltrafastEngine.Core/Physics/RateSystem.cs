@@ -145,6 +145,8 @@ namespace UltrafastEngine.Physics
         public double PeakHoleM3 { get; private set; }
         // indices of the hole, electron-energy and lattice-heat states in y (-1: none)
         private readonly int _hole, _u;
+        // the share of the built-in avalanche's inverse-bremsstrahlung power that ionises (1 unless avalancheHeatFraction > 0)
+        private readonly double _avalancheShare = 1;
         private const double KB = 1.380649e-23;
         /// <summary>Optional outputs, one value per sample (hole density, electron temperature, collision rate), and the end values of u and h.</summary>
         public PlasmaExtras Extras { get; set; }
@@ -186,6 +188,7 @@ namespace UltrafastEngine.Physics
             _neg = p.HasIons ? 1 + _k : -1;
             _hole = p.Holes ? 1 + _k : -1;   // never with ions (refused)
             _u = p.ElectronTemperature != null ? 1 + _k + (_neg >= 0 || _hole >= 0 ? 1 : 0) : -1;
+            _avalancheShare = p.ElectronTemperature != null ? 1 - p.ElectronTemperature.AvalancheHeatFraction : 1;
             _quasiStatic = new bool[_k]; _yi = new YudinIvanovRate[_k]; _oriented = new bool[_k];
             // carrier-resolved: quasi-static rate at the instantaneous field |E| = sqrt(I_inst / (n0 c eps0))
             for (int k = 0; k < _k; k++)
@@ -468,7 +471,9 @@ namespace UltrafastEngine.Physics
                 }
                 double te = 0, nu = 1 / _p.CollisionTimeS;
                 if (_u >= 0) nu = Electrons(i, 0, y[0], I, y[_u], out te);
-                double aval = _p.Avalanche ? _sigma * I / _uMean * y[0] : 0, drudePart = aval;
+                double aval = _p.Avalanche ? _sigma * I / _uMean * y[0] : 0;
+                if (_avalancheShare != 1) aval *= _avalancheShare;
+                double drudePart = aval;
                 if (Extras != null)
                 {
                     if (Extras.RhoHole != null) Extras.RhoHole[i] = _hole >= 0 ? y[_hole] : 0;
@@ -520,6 +525,7 @@ namespace UltrafastEngine.Physics
             }
             double fieldPart = 0;
             double aval = _hooks == null ? (_p.Avalanche ? sigma * I / _uMean * r : 0) : _hooks.Avalanche(i, s, r, I, false, out fieldPart);
+            if (_avalancheShare != 1 && _hooks == null) aval *= _avalancheShare;
             double rec = _hooks == null ? Recombination(r, pos) : _hooks.Recombination(i, s, r, I, _hooks.NeedsNeutralsLeft ? NeutralsLeft(y, 1) : 0, rn, _hole >= 0 ? pos : double.NaN);
             // lost: electrons per second and volume (pair recombination, trapping of the electron alone, attachment)
             double lost = rec;

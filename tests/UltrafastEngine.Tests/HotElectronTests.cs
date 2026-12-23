@@ -111,6 +111,79 @@ namespace UltrafastEngine.Tests
             Assert.Close(b.Records[0].Values["electronEnergyEndJ"], a.Records[0].Values["electronEnergyEndJ"], 1e-10, 0, "energy");
         }
 
+        /// <summary>Prepared plasma, built-in avalanche with heating share <paramref name="share"/>, constant intensity, no losses, starting at
+        /// electron energy density <paramref name="u0"/>.</summary>
+        private static (double[] rho, PlasmaExtras extras, PlasmaResponse p) Ladder(double share, double u0)
+        {
+            var p = new PlasmaResponse { InitialDensityM3 = Rho0, CollisionTimeS = TauC, Avalanche = true, Integrator = RateIntegrator.Rk4, ElectronTemperature = new ElectronTemperatureModel(1e30, TL, TL, share) };
+            p.Channels.Add(new PlasmaResponse.Channel { Name = "solid", Rate = new MpiRate(0, 6, 9.0), DensityM3 = 2e28 });
+            var t = new double[M]; var I = new double[M];
+            for (int i = 0; i < M; i++) { t[i] = i * Window / (M - 1); I[i] = I0; }
+            var rho = new double[M]; var extras = new PlasmaExtras { Te = new double[M] };
+            var carried = new double[] { Rho0, 0, 0, u0, 0, 0 };
+            new PlasmaRates(p, new ResponseContext { T = t, Intensity = I, Omega0 = W(800e-9), N0 = 1 }) { Extras = extras, Carried = carried }.Rk4(rho, new double[M], null, null);
+            return (rho, extras, p);
+        }
+
+        [Test(Reference = "built-in avalanche that keeps the share eta of P_IB = sigma I rho as heat: a = (1 - eta) sigma I / U, rho = rho0 e^(a t), u = u0 + eta sigma I rho0 (e^(a t) - 1) / a", Tolerance = "1e-8")]
+        public void HeatShare_ConstantDrive_IsTheClosedForm()
+        {
+            double eta = 0.25, u0 = 1.5 * KB * TL * Rho0;
+            var (rho, x, p) = Ladder(eta, u0);
+            double sigma = p.AvalancheCrossSection(W(800e-9), 1), a = (1 - eta) * sigma * I0 / p.MeanEnergyJ, grow = Math.Exp(a * Window);
+            Assert.Greater(a * Window, 0.01, "the density grows");
+            Assert.Close(Rho0 * grow, rho[M - 1], 1e-8, 0, "density");
+            Assert.Close(u0 + eta * sigma * I0 * Rho0 * (grow - 1) / a, x.EnergyEndJPerM3, 1e-8, 0, "electron energy");
+        }
+
+        [Test(Reference = "flux-doubling ladder (derived): every electron gains energy at sigma I and on reaching U gives two at zero; the steady distribution is f ~ exp(-e ln2 / U), mean energy U (1/ln 2 - 1), rate ln 2 sigma I / U, heating share 1 - ln 2", Tolerance = "1e-8")]
+        public void Ladder_SteadyMeanEnergy()
+        {
+            double eta = ElectronTemperatureModel.LadderHeatFraction, U = Prepared(true).MeanEnergyJ, mean = U * (1 / Math.Log(2) - 1);
+            var (rho, x, p) = Ladder(eta, Rho0 * mean);
+            double a = Math.Log(2) * p.AvalancheCrossSection(W(800e-9), 1) * I0 / U;
+            Assert.Close(1 - Math.Log(2), eta, 1e-15, 0, "share");
+            Assert.Close(Rho0 * Math.Exp(a * Window), rho[M - 1], 1e-8, 0, "rate ln 2 sigma I / U");
+            foreach (int i in new[] { 0, M / 3, M / 2, M - 1 }) Assert.Close(2 * mean / (3 * KB), x.Te[i], 1e-8, 0, "Te stays at " + i);
+        }
+
+        [Test(Reference = "energy closure with a heating share: the ionisation takes (1 - eta) of the absorbed light, so electron energy at the end + heat - energy at the start = eta x (what the field lost)", Tolerance = "1e-9 relative")]
+        public void HeatShare_EnergyCloses()
+        {
+            var hot = O("electronTemperature", O("electronPhononTimeS", 50e-15, "avalancheHeatFraction", 0.3), "avalanche", true);
+            var r = Cell(hot, lenM: 2e-6);
+            var v = r.Records[0].Values;
+            double lost = r.Input.TotalEnergyJ() - r.Output.TotalEnergyJ(), u0 = 1.5 * KB * TL * Rho0 * 1e-7 * 2e-6;
+            Assert.Greater(lost / r.Input.TotalEnergyJ(), 1e-6, "a measurable absorption");
+            Assert.Close(0.3 * lost, v["electronEnergyEndJ"] + v["electronHeatJ"] - u0, 1e-9, 0, "energy");
+            Assert.Close(0.3, v["avalancheHeatFraction"], 0, 0, "reported");
+        }
+
+        [Test(Reference = "regression: avalancheHeatFraction 0 is the run without the key; errors for a share outside [0, 1) and with a user avalanche rule", Tolerance = "bit identical")]
+        public void HeatShare_Zero_IsBitIdentical_AndErrors()
+        {
+            JsonObject With(JsonValue share)
+            {
+                var t = O("electronPhononTimeS", TauEph);
+                if (share != null) t.Set("avalancheHeatFraction", share);
+                return O("electronTemperature", t, "avalanche", true);
+            }
+            var a = Cell(With(null)); var b = Cell(With(0.0));
+            for (int i = 0; i < a.Output.Grid.N; i++) Assert.True(a.Output.Ax[i] == b.Output.Ax[i], "field at " + i);
+            Assert.True(!b.Records[0].Values.ContainsKey("avalancheHeatFraction"), "not reported at 0");
+            void Refused(Action run, string word)
+            {
+                try { run(); }
+                catch (Exception ex) { Assert.True(ex.Message.Contains(word), "message names " + word + ": " + ex.Message); return; }
+                Assert.True(false, "refused: " + word);
+            }
+            Refused(() => Cell(With(1.0)), "[0, 1)");
+            Refused(() => Cell(With(-0.1)), "[0, 1)");
+            Refused(() => Cell(With("half")), "ladder");
+            var rule = O("target", "element:cell", "property", "avalanche", "mode", "replace", "model", "0.5 * sigma * I / U * rho");
+            Refused(() => Cell(With("ladder"), rule), "avalancheHeatFraction acts on the built-in avalanche");
+        }
+
         [Test(Reference = "regression: electronTemperature false is the model without the key", Tolerance = "bit identical")]
         public void Off_IsBitIdentical()
         {

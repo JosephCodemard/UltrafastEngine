@@ -303,8 +303,13 @@ namespace UltrafastEngine.Physics
         public double ElectronPhononTimeS { get; }
         public double LatticeTemperatureK { get; }
         public double BirthTemperatureK { get; }
-        public ElectronTemperatureModel(double electronPhononTimeS, double latticeTemperatureK = 293.15, double birthTemperatureK = double.NaN)
+        /// <summary>The share eta of the built-in avalanche's inverse-bremsstrahlung power that heats the electrons; the rest ionises.</summary>
+        public double AvalancheHeatFraction { get; }
+        /// <summary>eta = 1 - ln 2: electrons that all gain energy at one rate and, on reaching U, give two at zero energy (the "ladder").</summary>
+        public static readonly double LadderHeatFraction = 1 - Math.Log(2);
+        public ElectronTemperatureModel(double electronPhononTimeS, double latticeTemperatureK = 293.15, double birthTemperatureK = double.NaN, double avalancheHeatFraction = 0)
         {
+            AvalancheHeatFraction = avalancheHeatFraction;
             ElectronPhononTimeS = electronPhononTimeS; LatticeTemperatureK = latticeTemperatureK;
             BirthTemperatureK = double.IsNaN(birthTemperatureK) ? latticeTemperatureK : birthTemperatureK;
         }
@@ -528,6 +533,7 @@ namespace UltrafastEngine.Physics
                     values["peakElectronTemperatureK"] = _peakTe;
                     values["electronHeatJ"] = _hot.Values.Sum(p => PopulationResponse.IntegrateAlongZ(p.Heat, p.Length));
                     values["electronEnergyEndJ"] = _hot.Values.Sum(p => PopulationResponse.IntegrateAlongZ(p.End, p.Length));
+                    if (ElectronTemperature.AvalancheHeatFraction > 0) values["avalancheHeatFraction"] = ElectronTemperature.AvalancheHeatFraction;
                 }
             foreach (var p in Populations) p.Report(values);
         }
@@ -978,11 +984,19 @@ namespace UltrafastEngine.Physics
             if (t.Kind != Serialization.JsonKind.Object) throw new Serialization.JsonException(where + " is false or an object with electronPhononTimeS");
             var o = t.AsObject();
             foreach (var kv in o)
-                if (kv.Key != "electronPhononTimeS" && kv.Key != "latticeTemperatureK" && kv.Key != "birthTemperatureK")
-                    throw new Serialization.JsonException(where + ": unknown key \"" + kv.Key + "\" (electronPhononTimeS, latticeTemperatureK, birthTemperatureK)");
+                if (kv.Key != "electronPhononTimeS" && kv.Key != "latticeTemperatureK" && kv.Key != "birthTemperatureK" && kv.Key != "avalancheHeatFraction")
+                    throw new Serialization.JsonException(where + ": unknown key \"" + kv.Key + "\" (electronPhononTimeS, latticeTemperatureK, birthTemperatureK, avalancheHeatFraction)");
             if (!o.Has("electronPhononTimeS")) throw new Serialization.JsonException(where + " needs electronPhononTimeS (the electron-phonon energy relaxation time) from a source");
             double lattice = Positive(o, where, "latticeTemperatureK", 293.15);
-            r.ElectronTemperature = new ElectronTemperatureModel(Positive(o, where, "electronPhononTimeS", 1), lattice, Positive(o, where, "birthTemperatureK", lattice));
+            double heat = 0;
+            if (o.Has("avalancheHeatFraction"))
+            {
+                var v = o["avalancheHeatFraction"];
+                if (v.Kind == Serialization.JsonKind.String && v.AsString() == "ladder") heat = ElectronTemperatureModel.LadderHeatFraction;
+                else if (v.Kind == Serialization.JsonKind.Number && v.AsDouble() >= 0 && v.AsDouble() < 1) heat = v.AsDouble();
+                else throw new Serialization.JsonException(where + ".avalancheHeatFraction is the share of the inverse-bremsstrahlung power that heats the electrons, in [0, 1), or \"ladder\" (1 - ln 2); got " + v.ToJson(false));
+            }
+            r.ElectronTemperature = new ElectronTemperatureModel(Positive(o, where, "electronPhononTimeS", 1), lattice, Positive(o, where, "birthTemperatureK", lattice), heat);
             string integ = spec.GetString("integrator", null);
             if (integ != null && RateSystem.Parse(integ) != RateIntegrator.Rk4) throw new Serialization.JsonException(where + " integrates with \"rk4\"");
             if (integ != null) return null;

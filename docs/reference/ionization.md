@@ -359,8 +359,23 @@ gives back arrives at `birthTemperatureK` (only the net rate the population adds
 (the energy given to the lattice). The two energies are integrals over the propagation steps: they close against the
 field's loss to about 1 part in 10⁹ at 0.5 % absorption.
 
-The built-in avalanche takes all of the inverse-bremsstrahlung power, U A = P_IB, so with it on the electrons are not
-heated. For heating, set `avalanche` false, or give a user `avalanche` rule that takes less than the whole power.
+**Built-in avalanche and heating.** By default the built-in avalanche takes all of the inverse-bremsstrahlung power,
+U A = P_IB, so with it on the electrons are not heated. `avalancheHeatFraction` (η, a number in [0, 1), default 0) leaves
+a share of that power in the electron gas: the avalanche rate becomes A = (1 − η) σ I ρ / U, and the heating term of du/dt
+becomes η P_IB. Energy closes exactly: U A + η P_IB = P_IB.
+
+`"ladder"` sets η = 1 − ln 2 = 0.3069, a value derived from a simple picture and not taken from a measurement. Suppose every
+electron gains energy at the same rate σ I, and on reaching U it ionises, leaving two electrons at zero energy. The growing
+steady distribution on [0, U] is then f(ε) ∝ exp(−ε ln 2 / U), the number of electrons grows at ln 2 σ I / U, and their mean
+energy is U (1/ln 2 − 1) = 0.4427 U. The share of the absorbed power that stays in the gas is 1 − ln 2.
+
+```jsonc
+"ionization": { "electronTemperature": { "electronPhononTimeS": 3e-13, "avalancheHeatFraction": "ladder" }, "frequencyResolved": false }
+```
+
+The run reports `avalancheHeatFraction` when it is above 0. It acts on the built-in avalanche only: with a user `avalanche`
+rule it is an error (a rule chooses its energy with `energyFrom`; one that takes less than the whole power leaves the rest
+as heat). With `avalanche` false all of P_IB heats the electrons.
 
 The temperature acts on the light only through rules you write. `avalanche`, `recombination` and `plasmaIndex`
 expressions read `Te` (K). A `collisionRate` rule replaces the electrons' collision rate ν = 1/τ_c by an expression in
@@ -913,7 +928,8 @@ focused; for paraxial beams it agrees with the envelope model.
 * `ElectronHoleDrudeTests`: equal collision times equal the reduced-mass term (1e-12); prepared densities against the
   two-species Drude filter, envelope, carrier-resolved and radial (1e-8); trapping of electrons alone (1e-8).
 * `HotElectronTests`: constant heating and an avalanche taking half of it, against closed forms (1e-8); electron energy
-  plus lattice heat equals the field's loss (1e-9); a collision-rate rule equals a changed collision time.
+  plus lattice heat equals the field's loss (1e-9); a collision-rate rule equals a changed collision time; the avalanche
+  heating share against its closed form and the ladder's steady mean energy (1e-8), and its energy closure (1e-9).
 * `CoupledPersistTests`: carriers and traps over the dark gap against the two-state closed form, also with trapping a
   million times faster than release (1e-8) and the electron count (1e-12); two windows with a gap equal one long window
   (1e-7); the electron temperature with trapping; two plates; refusals.

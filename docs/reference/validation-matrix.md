@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1890 tests** in 214 classes. **1521** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **46** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1894 tests** in 214 classes. **1525** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **46** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -115,7 +115,7 @@ Every C# test of the engine: **1890 tests** in 214 classes. **1521** of them che
 | [HITRAN plugin: speed and caching of the line sum](#hitranspeedtests) | `HitranSpeedTests` | 8 | 1 |
 | [HITRAN plugin: line shapes, files, partition sums, absorption in air](#hitrantests) | `HitranTests` | 18 | 10 |
 | [Fibres: hollow-capillary gas waveguide (Marcatili-Schmeltzer)](#hollowcapillarytests) | `HollowCapillaryTests` | 8 | 8 |
-| [Photo-ionisation and plasma](#hotelectrontests) | `HotElectronTests` | 6 | 5 |
+| [Photo-ionisation and plasma](#hotelectrontests) | `HotElectronTests` | 10 | 9 |
 | [Component sheet: instruments and chi(2) crystals at 515 nm / 1030 nm / 2 um](#instrumentcrystalcomponenttests) | `InstrumentCrystalComponentTests` | 4 | 4 |
 | [Instrument device models: resolution, acceptance, detectors, filters](#instrumentdevicetests) | `InstrumentDeviceTests` | 8 | 3 |
 | [Instrument fixes: band edges, IAC peak, cross-correlator resolution and arms](#instrumentfixestests) | `InstrumentFixesTests` | 5 | 5 |
@@ -2014,6 +2014,10 @@ Photo-ionisation and plasma.
 | `ConstantHeating_RelaxesToTheClosedForm` | constant inverse-bremsstrahlung heating P and relaxation: Te(t) = TL + (2 P tau / (3 rho kB)) (1 - e^-t/tau) | 1e-8 |
 | `EnergyCloses` | energy conservation: electron energy at the end + heat given to the lattice - energy at the start = what the field lost | 1e-9 relative |
 | `Errors_FrequencyResolvedCollisionRate_Euler_CrystalTeAndDevice` | -- | -- |
+| `HeatShare_ConstantDrive_IsTheClosedForm` | built-in avalanche that keeps the share eta of P_IB = sigma I rho as heat: a = (1 - eta) sigma I / U, rho = rho0 e^(a t), u = u0 + eta sigma I rho0 (e^(a t) - 1) / a | 1e-8 |
+| `HeatShare_EnergyCloses` | energy closure with a heating share: the ionisation takes (1 - eta) of the absorbed light, so electron energy at the end + heat - energy at the start = eta x (what the field lost) | 1e-9 relative |
+| `HeatShare_Zero_IsBitIdentical_AndErrors` | regression: avalancheHeatFraction 0 is the run without the key; errors for a share outside [0, 1) and with a user avalanche rule | bit identical |
+| `Ladder_SteadyMeanEnergy` | flux-doubling ladder (derived): every electron gains energy at sigma I and on reaching U gives two at zero; the steady distribution is f ~ exp(-e ln2 / U), mean energy U (1/ln 2 - 1), rate ln 2 sigma I / U, heating share 1 - ln 2 | 1e-8 |
 | `Off_IsBitIdentical` | regression: electronTemperature false is the model without the key | bit identical |
 
 ## InstrumentCrystalComponentTests
