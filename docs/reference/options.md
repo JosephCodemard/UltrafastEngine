@@ -279,7 +279,7 @@ Also accepts: `elementCommon` (see *Common key groups*).
 
 ### `bidirectional`
 
-Forward and backward waves inside a medium (1-D envelope, group velocity only, instantaneous Kerr): reflecting end faces, a Bragg grating, a counter-propagating pulse. More: [bidirectional.md](bidirectional.md)
+Forward and backward waves inside a medium (1-D envelope, instantaneous Kerr): reflecting end faces, a Bragg grating, a counter-propagating pulse. More: [bidirectional.md](bidirectional.md)
 
 | key | type | unit | default | meaning |
 |---|---|---|---|---|
@@ -295,6 +295,8 @@ Forward and backward waves inside a medium (1-D envelope, group velocity only, i
 | `grating` | object (`bidirectionalGrating`) |  |  | Sinusoidal Bragg grating n(z) = n + dn(z) cos theta(z): uniform, chirped, apodised |
 | `counterPulse` | object (`pulse`) |  |  | A pulse entering the back face (run-spec pulse keys); delayS: its peak enters that long after the main pulse's peak enters the front face |
 | `output` | `"transmitted"` \| `"reflected"` |  | transmitted | Port that continues |
+| `dispersion` | `"none"` \| `"full"` |  | none | none: group velocity only (time-domain solver); full: the material index at every frequency (frequency-domain split-step solver) |
+| `zNodes` | integer |  | from the nonlinear, dispersion and coupling lengths | Nodes of the dispersive solver, even (dispersion "full" only) |
 
 ### `bulk` (also `medium`)
 

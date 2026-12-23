@@ -2,8 +2,8 @@
 
 Every other propagation model in the engine carries light one way. The `bidirectional` element carries a forward and a backward wave
 together inside one medium, so it covers reflections at the two faces (a Fabry-Perot cavity), a Bragg grating, and two pulses that cross
-each other. It is a restricted model: **one dimension, one polarisation, group velocity only (no group-velocity dispersion) and an
-instantaneous Kerr response.**
+each other. It is a restricted model: **one dimension, one polarisation and an instantaneous Kerr response.** It has two solvers: the
+default keeps the group velocity only, and [`"dispersion": "full"`](#dispersion) takes the material's index at every frequency.
 
 ```json
 {"id": "etalon", "type": "bidirectional", "material": "glass", "lengthM": 3e-3,
@@ -36,7 +36,7 @@ The field is \(E = \mathrm{Re}\{A_f e^{i(k_0 z - \omega_0 t)} + A_b e^{i(-k_0 z 
 (-\partial_z + v^{-1}\partial_t) A_b = i\gamma\,(|A_b|^2 + 2|A_f|^2) A_b + i\kappa\, e^{+2 i \delta z} A_f
 \]
 
-The index \(n\) and the group index \(n_g\) are the material's at the carrier. \(A_\mathrm{eff}\) is the beam's effective area at the entrance and is
+These equations are those of the default, `"dispersion": "none"`. The index \(n\) and the group index \(n_g\) are the material's at the carrier. \(A_\mathrm{eff}\) is the beam's effective area at the entrance and is
 constant along the element.
 
 **Faces.** For light inside, a face has the amplitude reflectance \(r = (n - n_\mathrm{out})/(n + n_\mathrm{out})\), with \(n_\mathrm{out}\) the index of
@@ -65,6 +65,50 @@ given at the front face, and with `output: "reflected"` the element adds no leng
 | `counterPulse` | a [pulse](run-spec.md#pulse) on the same carrier that enters the back face; its `delayS` is the time its peak enters, after the main pulse's peak enters the front face |
 | `output` | `"transmitted"` (default) or `"reflected"`: the port that continues to the next element |
 | `raman` | must be `false` for a material that has a Raman response |
+| `dispersion` | `"none"` (default): group velocity only; `"full"`: [the material index at every frequency](#dispersion) |
+| `zNodes` | nodes of the dispersive solver, even (default from the run); only with `"full"` |
+
+## Dispersion
+
+With `"dispersion": "full"` the element takes the wavenumber \(k(\omega) = n(\omega)\,\omega/c\) of the material at every frequency of the grid,
+so group-velocity dispersion and all higher orders are included, and the Fresnel reflectance of a face is \(r(\omega)\) (explicit
+reflectances stay constant). With \(D = k(\omega) - k_0\):
+
+\[
+\partial_z F = i D F + i\kappa\, e^{-i\varphi(z)} B + \mathcal{F}\{i\gamma (|a_f|^2 + 2|a_b|^2) a_f\}
+\]
+
+\[
+-\partial_z B = i D B + i\kappa\, e^{+i\varphi(z)} F + \mathcal{F}\{i\gamma (|a_b|^2 + 2|a_f|^2) a_b\}
+\]
+
+where \(F, B\) are the spectra and \(a_f, a_b\) the pulses of the two waves. \(k_0\) is \(k\) at the grid's centre frequency, so the carrier
+phase removed from the transmitted pulse is the same as a `bulk` element's.
+
+**Method.** The medium is cut into `zNodes` segments. Each segment is linear and solved exactly, frequency by frequency, as a
+scattering matrix (a grating whose period or strength changes is built from short uniform sections). The Kerr effect is a phase step on
+both waves at the planes between segments. Because the backward wave depends on what lies ahead, the two-point problem is solved by
+sweeping backwards and forwards until the fields stop changing (\(10^{-12}\)). The result from `zNodes` and from half as many is combined
+(Richardson extrapolation, fourth order in the node spacing); `dispersiveSolverError` is the estimate of the error of the finer of the
+two, relative to the peak output field, and a warning follows above \(10^{-4}\). Without Kerr one solve is exact. The default node count
+resolves the nonlinear length, the dispersion lengths, the pulse length where there is a backward wave, and the grating.
+
+**Where it stops.** When the nonlinear phase is large in a high-finesse cavity or a strong grating (nonlinear phase times finesse of
+order one, gap solitons, bistability) the sweeps do not converge, and the element refuses with a message. Use `"none"` there.
+
+**The time window is periodic** for this solver: light that wraps round also meets the other pulses nonlinearly. A warning says when
+light is at the edges of the window.
+
+**Memory** is about \(80 (M + 1) N\) bytes for \(M\) segments and \(N\) frequencies, plus \(64 M N\) for a chirped or apodised grating; above
+2 GiB the element refuses.
+
+The record holds `referenceWavenumberPerM` (\(k_0\)), `groupVelocityMPerS` (\(v\)), `zNodes`, `iterations` and
+`dispersiveSolverError`; `cells` and `timeSteps` belong to the other solver.
+
+```python
+el = b.bidirectional("fbg", "FusedSilica", 2e-3, raman=False, dispersion="full", output="reflected",
+                     grating=b.bidirectional_grating(1e-4, bragg_wavelength_m=1030e-9, chirp_m_per_m=1e-4))
+```
 
 ## Chirped and apodised gratings
 
@@ -124,7 +168,7 @@ The element refuses, by name: Raman, photo-ionisation and plasma, \(\chi^{(2)}\)
 higher-order or saturating Kerr, an n2 spectrum, cubic anisotropy, a y component of the pulse, transverse (spatial) models and carried
 profiles, carrier-resolved propagation and continuous-wave sources. Self-steepening is not applied.
 
-**Group-velocity dispersion is not included.** A warning says when the dispersion length \(T_0^2/|\beta_2|\) of the transform-limited input is
+**The default solver has no group-velocity dispersion** (set `"dispersion": "full"` for it). A warning says when the dispersion length \(T_0^2/|\beta_2|\) of the transform-limited input is
 shorter than ten times the element's length. Many round trips make the path longer than the element, so judge a high-finesse cavity by the
 whole path. Layered interiors, discrete phase shifts in a grating and a changing mean index are not modelled.
 
@@ -134,4 +178,7 @@ whole path. Layered interiors, discrete phase shifts in a grating and a changing
 Fresnel echo train (\(10^{-9}\)), the coupled-mode reflectance of a uniform Bragg grating (\(10^{-5}\)), the cross-phase modulation of
 counter-propagating pulses, \(\gamma v E\) (\(10^{-6}\)), the bulk element in the one-way limit (\(10^{-6}\)) and energy conservation (\(10^{-9}\)).
 `ChirpedGratingTests` compares a chirped, apodised grating with a fine piecewise-uniform transfer matrix and with the Landau-Zener
-reflectance.
+reflectance, and checks the group-delay dispersion of a chirped grating (\(10^{-3}\)), the Landau-Zener value (\(10^{-6}\)) and the
+Born reflectance of a weak Gaussian grating (\(2 \times 10^{-4}\)) with the dispersive solver. `BidirectionalDispersionTests` checks that
+solver against the Airy function and coupled-mode theory with the material's index, a bulk element, the fundamental soliton, fourth-order
+convergence, the other solver and energy conservation.

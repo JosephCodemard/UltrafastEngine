@@ -3867,7 +3867,7 @@
     },
     "element.bidirectional": {
       "type": "object",
-      "description": "Forward and backward waves inside a medium (1-D envelope, group velocity only, instantaneous Kerr): reflecting end faces, a Bragg grating, a counter-propagating pulse. (docs/reference/bidirectional.md)",
+      "description": "Forward and backward waves inside a medium (1-D envelope, instantaneous Kerr): reflecting end faces, a Bragg grating, a counter-propagating pulse. (docs/reference/bidirectional.md)",
       "properties": {
         "material": {
           "type": "string",
@@ -3931,6 +3931,15 @@
           "type": "string",
           "enum": ["transmitted", "reflected"],
           "description": "Port that continues Default: transmitted."
+        },
+        "dispersion": {
+          "type": "string",
+          "enum": ["none", "full"],
+          "description": "none: group velocity only (time-domain solver); full: the material index at every frequency (frequency-domain split-step solver) Default: none."
+        },
+        "zNodes": {
+          "type": "integer",
+          "description": "Nodes of the dispersive solver, even (dispersion \"full\" only) Default: from the nonlinear, dispersion and coupling lengths."
         },
         "id": {
           "type": "string",

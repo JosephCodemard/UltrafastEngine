@@ -146,3 +146,12 @@ def test_bidirectional_chirped_grating_builder_reflects():
     assert values["transmittedEnergyJ"] + values["reflectedEnergyJ"] == pytest.approx(1e-9, rel=1e-9)
     assert values["reflectedEnergyJ"] > 1e-11
     assert not any("unknown" in w for w in result.summary.get("warnings", []))
+
+
+def test_bidirectional_dispersive_solver_records_its_nodes():
+    el = b.bidirectional("x", "FusedSilica", 1e-3, raman=False, dispersion="full", z_nodes=8, front_reflectance=0.3, back_reflectance=0.3,
+                         beam={"kind": "constant", "areaM2": 1e-8})
+    run = b.run_spec(b.pulse(1030e-9, 100e-15, 1e-9), grid={"n": 8192, "windowS": 100e-12, "auto": False})
+    values = uf.run(b.system("s", [el]), run).summary["elements"][0]["values"]
+    assert values["zNodes"] == 8
+    assert values["transmittedEnergyJ"] + values["reflectedEnergyJ"] == pytest.approx(1e-9, rel=1e-9)

@@ -191,6 +191,7 @@ The sections above describe the main flow. These tables name the remaining files
 | file | what it does |
 |---|---|
 | `Engine/CompilerFiberTaper.cs` | the `taper` block of a fibre: core radius and gas pressure that change along z |
+| `Engine/BidirectionalSpectral.cs` | `SpectralBidirectional`: the dispersive solver of the `bidirectional` element (split-step segments, scattering matrices, boundary-value sweeps) |
 | `Engine/BraggProfile.cs` | `BraggGratingSpec`, `BraggProfile`: period and coupling of a chirped or apodised grating along the `bidirectional` element |
 | `Engine/CompilerBidirectional.cs` | compiles the `bidirectional` element and refuses what its model does not hold |
 | `Engine/CompilerModulator.cs` | compiles the `modulator` element into a `ModulatorElement` |

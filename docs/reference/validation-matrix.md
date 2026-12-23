@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1911 tests** in 217 classes. **1536** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **46** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1926 tests** in 218 classes. **1548** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **46** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -14,6 +14,7 @@ Every C# test of the engine: **1911 tests** in 217 classes. **1536** of them che
 | [Beam sources and masks: Hermite-Gauss, Laguerre-Gauss, Bessel, Airy, measured near fields, axicon, zone plate, vortex, slits](#beamsourcetests) | `BeamSourceTests` | 17 | 16 |
 | [Gaussian beam tracking: thermal lenses and spatio-temporal couplings](#beamtrackingtests) | `BeamTrackingTests` | 17 | 16 |
 | [Coatings](#berremantests) | `BerremanTests` | 4 | 4 |
+| [Nonlinear propagation](#bidirectionaldispersiontests) | `BidirectionalDispersionTests` | 11 | 8 |
 | [Nonlinear propagation](#bidirectionaltests) | `BidirectionalTests` | 9 | 7 |
 | [Photo-ionisation and plasma](#birthphasetests) | `BirthPhaseTests` | 7 | 7 |
 | [Branched systems: splitter family, Gouy and crystal phases, mode overlap, profiles meeting, crystal ports](#branchedelementstests) | `BranchedElementsTests` | 13 | 9 |
@@ -30,7 +31,7 @@ Every C# test of the engine: **1911 tests** in 217 classes. **1536** of them che
 | [Multi-pass cell modes (Kerr-matched Herriott and quasi-concentric cells)](#cellmodetests) | `CellModeTests` | 14 | 14 |
 | [Ionisation in chi(2) crystals](#chi2ionizationtests) | `Chi2IonizationTests` | 7 | 7 |
 | [χ(2) crystals: SHG, OPA, QPM, cascading, phase matching, aux beams](#chi2tests) | `Chi2Tests` | 16 | 8 |
-| [Nonlinear propagation](#chirpedgratingtests) | `ChirpedGratingTests` | 4 | 2 |
+| [Nonlinear propagation](#chirpedgratingtests) | `ChirpedGratingTests` | 8 | 6 |
 | [Retrieval from the command line](#cliretrievetests) | `CliRetrieveTests` | 4 | 4 |
 | [Coatings: angle-resolved r(omega, k) on the transverse profile](#coatingangleresolvedtests) | `CoatingAngleResolvedTests` | 12 | 12 |
 | [Coatings plugin: substrate and calculators](#coatingcalculatortests) | `CoatingCalculatorTests` | 10 | 10 |
@@ -367,6 +368,24 @@ Coatings.
 | `LosslessHermitianTensor_AtFortyFiveDegrees_ConservesEnergy` | Energy conservation of a lossless (Hermitian permittivity) film stack | 1e-12 |
 | `UniaxialHalfSpace_AxisAlongTheNormal_GivesTheAnalyticRp` | Boundary conditions of a uniaxial half-space, optic axis along the normal: Y_p = n_o n_e / sqrt(n_e^2 - xi^2) | 1e-12 |
 
+## BidirectionalDispersionTests
+
+Nonlinear propagation.
+
+| test | reference | tolerance |
+|---|---|---|
+| `DispersionNone_Off_IsBitIdentical` | -- | -- |
+| `Dispersion_Errors` | -- | -- |
+| `Dispersive_CounterPropagatingXpm_IsGammaVTimesTheEnergy` | Counter-propagating cross-phase modulation without dispersion: phase = gamma v E_counter | 1e-6 |
+| `Dispersive_Energy_InputPlusCounterEqualsTransmittedPlusReflected` | Energy conservation of the lossless coupled-mode equations; the loss budget closes | 1e-8; ledger 1e-12 |
+| `Dispersive_FabryPerot_IsTheAiryFunctionOfTheMaterialIndex` | Airy function of a lossless Fabry-Perot with the material index at every frequency | 1e-10 |
+| `Dispersive_ForwardOnly_EqualsTheBulkElement` | Without backward waves the equations are the dispersive nonlinear Schroedinger equation of a bulk element | 1e-6 of the peak field |
+| `Dispersive_FundamentalSoliton_KeepsItsShape` | Fundamental soliton of the nonlinear Schroedinger equation: A(L) = A(0) exp(i L / (2 L_D)) | 1e-6 of the peak field |
+| `Dispersive_NoDispersionLimit_AgreesWithTheTimeDomainSolver` | The two solvers of the same equations without dispersion | 2e-5 of the input peak field (second-order grating splitting of the time-domain solver) |
+| `Dispersive_NodeHalving_ConvergesAtFourthOrder` | Richardson-extrapolated Strang splitting is fourth order: halving the node spacing divides the soliton error by 16 | ratio 12 to 20 |
+| `Dispersive_StrongNonlinearResonance_IsRefusedByName` | -- | -- |
+| `Dispersive_UniformGrating_IsTheCoupledModeResultWithTheExactDetuning` | Coupled-mode theory of a uniform Bragg grating (Kogelnik and Shank 1972) with the detuning k(w) - pi / period of the material | 1e-10 absolute |
+
 ## BidirectionalTests
 
 Nonlinear propagation.
@@ -628,8 +647,12 @@ Nonlinear propagation.
 
 | test | reference | tolerance |
 |---|---|---|
+| `ApodisedGrating_WeakGaussian_IsTheBornApproximation` | First Born approximation of a weak Gaussian-apodised grating: R = I^2 exp(-sigma^2 w^2 / (2 ln 2)), I = integral of kappa | 2e-4 relative |
 | `ChirpedGrating_Errors` | -- | -- |
+| `ChirpedGrating_GroupDelayDispersionIsTwoOverVSquaredQ` | Stationary phase of a chirped grating: GDD = 2 / (v^2 q), negative for a positive chirp (Ouellette, Opt. Lett. 12, 847 (1987)) | 1e-3 |
+| `ChirpedGrating_ReflectanceIsTheLandauZenerValue` | Landau-Zener reflectance of a linear chirp, R = 1 - exp(-pi kappa^2 / \|q\|) (Landau 1932, Zener 1932) | 1e-6 absolute |
 | `ChirpedGrating_TimeDomainSolver_MatchesTheTransferMatrix` | Piecewise-uniform transfer matrix (method of Yamada and Sakuda, Appl. Opt. 26, 3474 (1987)) and the Landau-Zener reflectance 1 - exp(-pi kappa^2 / \|q\|) of a linear chirp, q taken where each frequency is resonant | reflectance 1e-6, field 1e-4; 2e-4 to Landau-Zener |
+| `ChirpedGrating_WithMaterialDispersion_AddsBeta2L` | Stationary phase of a chirped grating in a dispersive medium: GDD = 2 / (v_g^2 q) + beta2 L | 1e-3 |
 | `Grating_ChirpOff_IsBitIdentical` | -- | -- |
 | `TabulatedProfiles_EqualTheirAnalyticForms` | Coupled-mode reflectance: a tabulated Bragg wavelength that is constant is the uniform grating; a table that is linear is the linear chirp | 1e-9 |
 

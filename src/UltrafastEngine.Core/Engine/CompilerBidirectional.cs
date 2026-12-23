@@ -18,7 +18,7 @@ namespace UltrafastEngine.Engine
 {
     public static partial class Compiler
     {
-        private static readonly string[] BidirectionalOwnKeys = { "medium", "frontReflectance", "backReflectance", "grating", "counterPulse", "output" };
+        private static readonly string[] BidirectionalOwnKeys = { "medium", "frontReflectance", "backReflectance", "grating", "counterPulse", "output", "dispersion", "zNodes" };
 
         private static readonly string[] GratingKeys = { "periodM", "braggWavelengthM", "indexModulation", "chirpMPerM", "apodization", "braggWavelengthProfile" };
 
@@ -149,6 +149,25 @@ namespace UltrafastEngine.Engine
             string output = Str(c, e, "output", "transmitted");
             if (output != "transmitted" && output != "reflected") throw new JsonException("element '" + e.Id + "': output must be \"transmitted\" or \"reflected\".");
             el.ReflectedOutput = output == "reflected";
+
+            string dispersion = Str(c, e, "dispersion", "none");
+            if (dispersion != "none" && dispersion != "full") throw new JsonException("element '" + e.Id + "': dispersion must be \"none\" or \"full\".");
+            el.Dispersive = dispersion == "full";
+            if (e.Json.Has("zNodes"))
+            {
+                double z = Num(c, e, "zNodes", 0);
+                if (!el.Dispersive) throw Refuse("takes zNodes only with dispersion \"full\"; remove \"zNodes\".");
+                if (!(z >= 2 && z <= 1e8 && z == Math.Floor(z) && z % 2 == 0)) throw Refuse("needs an even zNodes of 2 or more.");
+                el.ZNodes = (int)z;
+            }
+            if (el.Dispersive)
+            {
+                el.IndexArray = m.Index.Evaluate;
+                if (m.Index is Models.ISmoothIndex si) el.SmoothIndex = w => { var v = new double[1]; si.Smooth.Evaluate(new[] { w }, v); return v[0]; };
+                el.OutsideIndexAt = outside.IndexAt;
+                // the planner sizes the window for the stretching by the medium's own dispersion
+                ce.ProgrammedGddS2 = Math.Abs(BidirectionalElement.Beta2(el.SmoothIndex ?? el.Index, c.Omega0) * el.LengthM);
+            }
 
             ce.LengthM = el.ReflectedOutput ? 0 : el.LengthM;
             ce.InsideMaterial = m;

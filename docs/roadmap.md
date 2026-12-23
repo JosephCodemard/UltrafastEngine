@@ -16,7 +16,7 @@ interfaces, and never required by the core. Dates are not promised; order is.
   time signal. Signals are named functions of time (constant, table, expression, callback) that expressions and model functions read. The
   refractive index can vary with time.
 * **Backward waves:** the `bidirectional` element: reflecting faces, a Bragg grating (uniform, chirped or apodised) and a counter-propagating pulse in one dimension,
-  with group velocity only and instantaneous Kerr ([Backward waves](reference/bidirectional.md)).
+  with the material's full dispersion or the group velocity only, and instantaneous Kerr ([Backward waves](reference/bidirectional.md)).
 * **Optimisation library:** several solvers, merit functions and constraints, and a Python user solver.
 * **Nonlinear gas physics:** vibrational Raman scattering of molecular gases with density-dependent dephasing; plasma in the vector,
   carrier-resolved model for circular and elliptical drivers; accurate plasma and avalanche integration; quantum-noise seeding where it
@@ -72,7 +72,7 @@ The optimisation library of 1.0.0 grows to include:
 
 **Propagation**
 
-* **Backward waves beyond the first version:** group-velocity and higher dispersion, Raman, plasma, χ(2), self-steepening, vector,
+* **Backward waves beyond the first version:** dispersion in strongly nonlinear resonances, Raman, plasma, χ(2), self-steepening, vector,
   spatial and carrier-resolved propagation in the [bidirectional element](reference/bidirectional.md), layered interiors, and grating
   phase shifts or a changing mean index.
 * Cross-beam energy transfer (two-beam coupling). Two crossing beams exchange energy through a grating or an ion-acoustic wave, and the

@@ -91,6 +91,112 @@ namespace UltrafastEngine.Tests
             Assert.Less(worstLz, 2e-4, "|r|^2 against Landau-Zener");
         }
 
+        private static double Silica(double omega) => UltrafastEngine.Materials.MaterialLibrary.BuiltIn("FusedSilica").IndexAt(omega);
+
+        private static JsonObject Full(JsonObject element) { element.Set("dispersion", "full"); return element; }
+
+        [Test(Reference = "Landau-Zener reflectance of a linear chirp, R = 1 - exp(-pi kappa^2 / |q|) (Landau 1932, Zener 1932)", Tolerance = "1e-6 absolute")]
+        public void ChirpedGrating_ReflectanceIsTheLandauZenerValue()
+        {
+            // |delta| / kappa = 120 at the ends. The formula is asymptotic; with a linear period its own correction is below 1e-6 here.
+            const double L = 1.2e-3, q = 4e9;
+            var r = Run(Full(Element(L, O("braggWavelengthM", Lambda, "indexModulation", Math.Sqrt(0.1 * q) * Lambda / Math.PI, "chirpMPerM", Chirp(q),
+                "apodization", O("kind", "raisedCosine", "flatFraction", 0.5)))), Gauss(Lambda, 100e-15, 1e-9), 1024, 20e-12);
+            var g = r.Output.Grid;
+            int i = g.CarrierIndex;
+            // q(w) = q (w / carrier)^2 at the frequency of the bin, which is not exactly the carrier on a snapped grid
+            Assert.Close(1 - Math.Exp(-0.1 * Math.PI * Math.Pow(g.ReportOmega / g.OmegaAbsolute[i], 2)), Sq(r.Output.Ax[i] / r.Input.Ax[i]), 0, 1e-6, "reflectance at the carrier");
+        }
+
+        /// <summary>Group-delay dispersion of the reflected pulse at the carrier: a polynomial fit of the reflection phase over the central
+        /// quarter of the swept band (fourth order, since the exact stationary-phase GDD of a linear period varies as 1 / w^2).</summary>
+        private static double ReflectionGdd(RunResult r, double delayS, double sweptRadPerS)
+        {
+            var g = r.Output.Grid;
+            double half = sweptRadPerS / 4, last = 0, turns = 0;
+            var x = new List<double>(); var y = new List<double>();
+            for (int i = 0; i < g.N; i++)
+            {
+                double w = g.OmegaAbsolute[i] - g.ReportOmega;
+                if (Math.Abs(w) > half) continue;
+                double phase = (r.Output.Ax[i] / r.Input.Ax[i] * Complex.FromPolarCoordinates(1, -w * delayS)).Phase;
+                if (x.Count > 0) turns -= 2 * Math.PI * Math.Round((phase - last) / (2 * Math.PI));
+                last = phase;
+                x.Add(w / half); y.Add(phase + turns);
+            }
+            const int m = 5;
+            var a = new double[m, m + 1];
+            for (int k = 0; k < x.Count; k++)
+                for (int i = 0; i < m; i++)
+                {
+                    for (int j = 0; j < m; j++) a[i, j] += Math.Pow(x[k], i + j);
+                    a[i, m] += Math.Pow(x[k], i) * y[k];
+                }
+            for (int i = 0; i < m; i++)
+                for (int k = 0; k < m; k++)
+                {
+                    if (k == i) continue;
+                    double f = a[k, i] / a[i, i];
+                    for (int j = i; j <= m; j++) a[k, j] -= f * a[i, j];
+                }
+            return 2 * a[2, m] / a[2, 2] / (half * half);
+        }
+
+        private static RunResult Compressor(string material, double chirp, double length, double kappa)
+        {
+            var e = Full(Element(length, O("braggWavelengthM", Lambda, "indexModulation", kappa * Lambda / Math.PI, "chirpMPerM", chirp,
+                "apodization", O("kind", "raisedCosine", "flatFraction", 0.5))));
+            e.Set("material", material); e.Set("nonlinear", false);
+            return Run(e, Gauss(Lambda, 10e-15, 1e-9), 16384, 32e-12);
+        }
+
+        [Test(Reference = "Stationary phase of a chirped grating: GDD = 2 / (v^2 q), negative for a positive chirp (Ouellette, Opt. Lett. 12, 847 (1987))", Tolerance = "1e-3")]
+        public void ChirpedGrating_GroupDelayDispersionIsTwoOverVSquaredQ()
+        {
+            const double L = 2e-3, q = 4e9;
+            foreach (int sign in new[] { 1, -1 })
+            {
+                var r = Compressor("flat", sign * Chirp(q), L, Math.Sqrt(q));
+                double expected = -sign * 2 / (V * V * q);
+                Assert.Close(expected, ReflectionGdd(r, L / V, q * L / 2 * V), 1e-3, 0, "GDD, chirp sign " + sign);
+            }
+        }
+
+        [Test(Reference = "Stationary phase of a chirped grating in a dispersive medium: GDD = 2 / (v_g^2 q) + beta2 L", Tolerance = "1e-3")]
+        public void ChirpedGrating_WithMaterialDispersion_AddsBeta2L()
+        {
+            const double L = 2e-3, q = 4e9;
+            double w0 = W(Lambda), n = Silica(w0), h = w0 * 1e-3;
+            double K(double w) => Silica(w) * w / C;
+            double v = 12 * h / (K(w0 - 2 * h) - 8 * K(w0 - h) + 8 * K(w0 + h) - K(w0 + 2 * h));
+            double beta2 = (-K(w0 - 2 * h) + 16 * K(w0 - h) - 30 * K(w0) + 16 * K(w0 + h) - K(w0 + 2 * h)) / (12 * h * h);
+            var r = Compressor("FusedSilica", q * Lambda * Lambda / (2 * Math.PI * n), L, Math.Sqrt(q));
+            double expected = -2 / (v * v * q) + beta2 * L;
+            Assert.Greater(Math.Abs(beta2 * L / expected), 2e-3, "the material's part is above the tolerance");
+            Assert.Close(expected, ReflectionGdd(r, L / v, q * L / 2 * v), 1e-3, 0, "GDD");
+        }
+
+        [Test(Reference = "First Born approximation of a weak Gaussian-apodised grating: R = I^2 exp(-sigma^2 w^2 / (2 ln 2)), I = integral of kappa", Tolerance = "2e-4 relative")]
+        public void ApodisedGrating_WeakGaussian_IsTheBornApproximation()
+        {
+            const double L = 5e-3, w = L / 5, area = 0.01;
+            double kappa = area / (w * Math.Sqrt(Math.PI / (4 * Math.Log(2))));
+            var r = Run(Full(Element(L, O("braggWavelengthM", Lambda, "indexModulation", kappa * Lambda / Math.PI,
+                "apodization", O("kind", "gaussian", "fwhmM", w)))), Gauss(Lambda, 2e-12, 1e-9), 4096, 200e-12);
+            var g = r.Output.Grid;
+            double worst = 0; int bins = 0;
+            for (int i = 0; i < g.N; i++)
+            {
+                double sigma = N * (g.OmegaAbsolute[i] - W(Lambda)) / C;
+                double shape = Math.Exp(-sigma * sigma * w * w / (2 * Math.Log(2)));
+                if (shape < 1e-3) continue;
+                worst = Math.Max(worst, Math.Abs(Sq(r.Output.Ax[i] / r.Input.Ax[i]) / (area * area * shape) - 1));
+                bins++;
+            }
+            Assert.Greater(bins, 20, "bins checked");
+            Assert.Less(worst, 2e-4, "relative difference from the Born reflectance");
+        }
+
         [Test]
         public void Grating_ChirpOff_IsBitIdentical()
         {

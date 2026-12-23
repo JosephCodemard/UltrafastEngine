@@ -305,7 +305,7 @@ class BeamSplitterElement(TypedDict, total=False):
 
 
 class BidirectionalElement(TypedDict, total=False):
-    """Forward and backward waves inside a medium (1-D envelope, group velocity only, instantaneous Kerr): reflecting end faces, a Bragg grating, a counter-propagating pulse. (docs/reference/bidirectional.md)"""
+    """Forward and backward waves inside a medium (1-D envelope, instantaneous Kerr): reflecting end faces, a Bragg grating, a counter-propagating pulse. (docs/reference/bidirectional.md)"""
     id: str
     """Unique id"""
     type: str
@@ -333,6 +333,10 @@ class BidirectionalElement(TypedDict, total=False):
     """A pulse entering the back face (run-spec pulse keys); delayS: its peak enters that long after the main pulse's peak enters the front face"""
     output: Literal["transmitted", "reflected"]
     """Port that continues Default: transmitted."""
+    dispersion: Literal["none", "full"]
+    """none: group velocity only (time-domain solver); full: the material index at every frequency (frequency-domain split-step solver) Default: none."""
+    zNodes: int
+    """Nodes of the dispersive solver, even (dispersion "full" only) Default: from the nonlinear, dispersion and coupling lengths."""
     sameAs: str
     """Id of an element this one is a copy of: the same type and physical numbers (e.g. a transform used on several passes); it may set only id, label, enabled, wiring (next, inputs, loop, output) and geometry (aoiDeg, aoiRad, tiltXRad, side). Its input pulse and beam are its own (docs/reference/system-file.md#identical-elements)"""
     label: str

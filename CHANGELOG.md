@@ -18,6 +18,11 @@
 - Added: the grating of the `bidirectional` element takes a linear chirp (`chirpMPerM`), a tabulated Bragg wavelength (`braggWavelengthProfile`) and an apodisation (`apodization`: gaussian, raised cosine, table); Python `bidirectional_grating()` and `grating_apodization()` ([Backward waves](docs/reference/bidirectional.md#chirped-and-apodised-gratings)). Uniform gratings give the same results as before.
 - Tests: `ChirpedGratingTests`.
 
+**Dispersion in the bidirectional element**
+- Added: `dispersion: "full"` on the `bidirectional` element takes the material index at every frequency (group velocity, GVD and all higher orders, Fresnel faces per frequency) with a split-step boundary-value solver, `zNodes` sets its node count; Python `bidirectional(dispersion=, z_nodes=)` ([Backward waves](docs/reference/bidirectional.md#dispersion)). The default is unchanged. Strongly nonlinear resonances are refused: they need the default solver.
+- Changed: the record of the element holds `referenceWavenumberPerM` and `groupVelocityMPerS`; the dispersion warning names `dispersion: "full"`.
+- Tests: `BidirectionalDispersionTests`, and the dispersive cases of `ChirpedGratingTests`.
+
 **Traps that persist, and heating by the avalanche**
 - Added: a plasma and the populations coupled to it (`couplesTo: "plasma"`, for example the `trap` preset) now persist together between passes: the states decay, release and trap electrons over the dark gap, with the number of electrons conserved ([Ionisation](docs/reference/ionization.md#plasma-between-passes-decay-and-diffusion)). Not with diffusion.
 - Added: `ionization.electronTemperature.avalancheHeatFraction` (a number in [0, 1), or `"ladder"` = 1 - ln 2): the share of the built-in avalanche's absorbed power that heats the electrons. Default 0, results unchanged.

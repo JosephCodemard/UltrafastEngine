@@ -95,7 +95,7 @@ namespace UltrafastEngine.Schema
                 .Num("planeOfIncidenceDeg", "deg", "s-direction angle from local x", "90").Also("planeOfIncidence")
                 .Bool("fresnel", "Fresnel losses of the two faces (old key; or faces)", "true")
                 .Obj("faces", "Coatings of the two faces (layers from the outside medium inward); their tilts come from aoiDeg and apexDeg (components.md#faces)", "faces"));
-            add(new ComponentSpec("element", "bidirectional", "Forward and backward waves inside a medium (1-D envelope, group velocity only, instantaneous Kerr): reflecting end faces, a Bragg grating, a counter-propagating pulse.").DocAt("reference/bidirectional.md")
+            add(new ComponentSpec("element", "bidirectional", "Forward and backward waves inside a medium (1-D envelope, instantaneous Kerr): reflecting end faces, a Bragg grating, a counter-propagating pulse.").DocAt("reference/bidirectional.md")
                 .Str("material", "Material of the medium", null, required: true)
                 .Num("lengthM", "m", "Length", required: true)
                 .Obj("beam", "Beam in the medium (its effective area at the entrance sets the Kerr coefficient)", "beam")
@@ -107,7 +107,9 @@ namespace UltrafastEngine.Schema
                 .Num("backReflectance", "", "Power reflectance of the back face", "Fresnel at the carrier")
                 .Obj("grating", "Sinusoidal Bragg grating n(z) = n + dn(z) cos theta(z): uniform, chirped, apodised", "bidirectionalGrating")
                 .Obj("counterPulse", "A pulse entering the back face (run-spec pulse keys); delayS: its peak enters that long after the main pulse's peak enters the front face", "pulse")
-                .Enum("output", new[] { "transmitted", "reflected" }, "Port that continues", "transmitted"));
+                .Enum("output", new[] { "transmitted", "reflected" }, "Port that continues", "transmitted")
+                .Enum("dispersion", new[] { "none", "full" }, "none: group velocity only (time-domain solver); full: the material index at every frequency (frequency-domain split-step solver)", "none")
+                .Int("zNodes", "Nodes of the dispersive solver, even (dispersion \"full\" only)", "from the nonlinear, dispersion and coupling lengths"));
             add(new ComponentSpec("bidirectionalGrating", "", "A Bragg grating of the bidirectional element.")
                 .Num("periodM", "m", "Grating period (or braggWavelengthM)").Num("braggWavelengthM", "m", "Vacuum Bragg wavelength: period = wavelength / (2 n)")
                 .Num("indexModulation", "", "Amplitude dn of the index modulation", required: true)

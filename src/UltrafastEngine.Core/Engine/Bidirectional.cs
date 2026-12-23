@@ -1,5 +1,7 @@
-// The "bidirectional" element: forward and backward waves inside a nonlinear medium (nonlinear coupled-mode equations), and its solver
-// on a characteristic grid. Compiled by CompilerBidirectional.cs; docs/reference/bidirectional.md.
+// The "bidirectional" element: forward and backward waves inside a nonlinear medium (nonlinear coupled-mode equations). Two solvers: the
+// characteristic grid here (group velocity only, "dispersion": "none") and the split-step boundary-value solver of
+// BidirectionalSpectral.cs ("full": the material index at every frequency). Compiled by CompilerBidirectional.cs;
+// docs/reference/bidirectional.md.
 //
 //   class BidirectionalElement : IActiveElement
 //       PulseField Execute(ActiveContext ctx, PulseField input)
@@ -25,7 +27,7 @@ using UltrafastEngine.Pulses;
 
 namespace UltrafastEngine.Engine
 {
-    /// <summary>A uniform medium with group velocity only, instantaneous Kerr, an optional sinusoidal (chirped, apodised) Bragg grating, reflecting end faces
+    /// <summary>A uniform medium (group velocity only, or its full dispersion), instantaneous Kerr, an optional sinusoidal (chirped, apodised) Bragg grating, reflecting end faces
     /// and an optional counter-propagating input pulse. One polarisation (x), one transverse mode.</summary>
     public sealed class BidirectionalElement : IActiveElement
     {
@@ -49,6 +51,18 @@ namespace UltrafastEngine.Engine
         /// <summary>Time the counter pulse's peak enters the back face, after the main pulse's peak enters the front face (s).</summary>
         public double CounterDelayS;
         public bool ReflectedOutput;
+        /// <summary>The dispersive solver ("dispersion": "full"); else group velocity only.</summary>
+        public bool Dispersive;
+        /// <summary>Nodes of the dispersive solver; 0: chosen from the run.</summary>
+        public int ZNodes;
+        /// <summary>The index at many frequencies, the index without its narrow lines (null: none) and the outside index, for the
+        /// dispersive solver.</summary>
+        public Action<double[], double[]> IndexArray;
+        public Func<double, double> SmoothIndex, OutsideIndexAt;
+        /// <summary>Largest memory of the dispersive solver's planes.</summary>
+        private const double MaxBytes = 2.0 * 1024 * 1024 * 1024;
+        /// <summary>Estimate of the dispersive solver's error above which a warning is given.</summary>
+        private const double SolverErrorLevel = 1e-4;
 
         public bool HasGrating => Grating != null;
         public bool IsNonlinear => N2 != 0 && EffectiveAreaM2 > 0;
@@ -70,11 +84,19 @@ namespace UltrafastEngine.Engine
         }
 
         /// <summary>Group-velocity dispersion beta2 = d^2 k / d w^2 (s^2/m).</summary>
-        private double Beta2(double w)
+        public static double Beta2(Func<double, double> n, double w)
         {
             double h = w * 1e-3;
-            double K(double x) => Index(x) * x / PhysicalConstants.SpeedOfLightMPerS;
+            double K(double x) => n(x) * x / PhysicalConstants.SpeedOfLightMPerS;
             return (-K(w - 2 * h) + 16 * K(w - h) - 30 * K(w) + 16 * K(w + h) - K(w + 2 * h)) / (12 * h * h);
+        }
+
+        /// <summary>Third-order dispersion beta3 = d^3 k / d w^3 (s^3/m).</summary>
+        public static double Beta3(Func<double, double> n, double w)
+        {
+            double h = w * 3e-3;
+            double K(double x) => n(x) * x / PhysicalConstants.SpeedOfLightMPerS;
+            return (K(w + 2 * h) - 2 * K(w + h) + 2 * K(w - h) - K(w - 2 * h)) / (2 * h * h * h);
         }
 
         /// <summary>The counter-propagating pulse on a grid, on the grid's carrier.</summary>
@@ -112,8 +134,10 @@ namespace UltrafastEngine.Engine
                 throw new ModelException(string.Format(ci, "element '{0}': the bidirectional element is scalar only (x polarisation), but {1:P3} of the pulse energy is in y; put a polariser before it, or turn the polarisation to x.", id, ey / eIn));
 
             double w0 = g.ReportOmega, wc = g.OmegaCenter, c0 = PhysicalConstants.SpeedOfLightMPerS;
-            double index = Index(w0), v = GroupVelocity(Index, w0);
-            double k0 = index * w0 / c0 + (wc - w0) / v;                     // wavenumber at the envelope's reference frequency
+            var carrierIndex = Dispersive && SmoothIndex != null ? SmoothIndex : Index;
+            double index = carrierIndex(w0), v = GroupVelocity(carrierIndex, w0);
+            // wavenumber at the envelope's reference frequency; the dispersive solver takes k there exactly, as a bulk element does
+            double k0 = Dispersive ? carrierIndex(wc) * wc / c0 : index * w0 / c0 + (wc - w0) / v;
             double gamma = IsNonlinear ? w0 * N2 / (c0 * EffectiveAreaM2) : 0; // vacuum wavenumber: phase n2 I w L / c
             double L = LengthM;
 
@@ -141,7 +165,6 @@ namespace UltrafastEngine.Engine
             double rf = double.IsNaN(FrontReflectance) ? fresnel : Math.Sqrt(FrontReflectance);
             double rb = double.IsNaN(BackReflectance) ? fresnel : Math.Sqrt(BackReflectance);
             double tf = Math.Sqrt(1 - rf * rf), tb = Math.Sqrt(1 - rb * rb);
-            var backPhase = Complex.FromPolarCoordinates(1, 2 * ((k0 * L) % (2 * Math.PI)));
 
             var input = p.Ax;
             var inputT = p.TemporalAx();
@@ -168,14 +191,187 @@ namespace UltrafastEngine.Engine
                 shift = PeakTime(inputT, g.Time) + CounterDelayS - PeakTime(ct, g.Time);
             }
 
-            // dispersion that the model leaves out
-            double beta2 = Beta2(w0);
+            // dispersion: left out by the characteristic grid, and it sizes the nodes of the dispersive solver
+            double beta2 = Beta2(carrierIndex, w0);
             double fwhm = Results.PulseMetrics.Fwhm(g.Time, Results.PulseMetrics.TransformLimitedPower(p));
             double t0Pulse = fwhm / (2 * Math.Sqrt(Math.Log(2)));
             double ld = t0Pulse * t0Pulse / Math.Abs(beta2);
-            if (ld < 10 * L)
-                ctx.Result.Warnings.Add(string.Format(ci, "Element '{0}': the bidirectional element neglects group-velocity dispersion: dispersion length {1:G3} m against {2:G3} m of medium (beta2 = {3:G3} s^2/m, transform-limited half-width {4:G3} s). Use a bulk element where the dispersion matters, or a shorter medium or longer pulse.",
+            if (!Dispersive && ld < 10 * L)
+                ctx.Result.Warnings.Add(string.Format(ci, "Element '{0}': the bidirectional element neglects group-velocity dispersion: dispersion length {1:G3} m against {2:G3} m of medium (beta2 = {3:G3} s^2/m, transform-limited half-width {4:G3} s). Use a bulk element where the dispersion matters, or a shorter medium or longer pulse, or set dispersion \"full\".",
                     id, ld, L, beta2, t0Pulse));
+            ctx.Record.Values["referenceWavenumberPerM"] = k0;
+            ctx.Record.Values["groupVelocityMPerS"] = v;
+
+            Waves waves;
+            if (Dispersive)
+            {
+                var spectral = new SpectralSetup
+                {
+                    LengthM = L, K0 = k0, Gamma = gamma, Input = input, Grating = HasGrating ? new BraggProfile(Grating, Index, w0, L) : null,
+                    UniformGrating = HasGrating && Grating.IsUniform, Cancel = ctx.Cancel, Progress = ctx.Progress,
+                };
+                // the counter pulse as it arrives at the back face: its spectrum delayed by the shift
+                if (Counter != null) spectral.Counter = counter.Ax.Select((c, i) => c * Complex.FromPolarCoordinates(1, g.OmegaOffset[i] * shift)).ToArray();
+                double shortest = counter == null ? fwhm : Math.Min(fwhm, Results.PulseMetrics.Fwhm(g.Time, Results.PulseMetrics.TransformLimitedPower(counter)));
+                waves = SolveDispersive(ctx, g, spectral, v, k0, rf, rb, beta2, carrierIndex, w0, fwhm, shortest, inPeak, ctrPeak, eIn + eCtr);
+            }
+            else waves = March(ctx, g, v, k0, kappa, delta, maxDetuning, profile, gamma, rf, rb, input, inputT, counter, shift, inPeak, ctrPeak, eIn + eCtr);
+
+            var zero = new Complex[n];
+            var transmitted = p.WithSpectrum(waves.Transmitted, zero);
+            var reflected = p.WithSpectrum(waves.Reflected, (Complex[])zero.Clone());
+            double eT = transmitted.TotalEnergyJ(), eR = reflected.TotalEnergyJ(), storedJ = waves.StoredJ;
+
+            var main = ReflectedOutput ? reflected : transmitted;
+            double other = ReflectedOutput ? eT : eR;
+            ctx.Energy((ReflectedOutput ? "transmitted" : "reflected") + " (bidirectional)", other);
+            if (Counter != null) ctx.Energy("counter pulse (bidirectional)", -eCtr);
+            ctx.Energy("stored in the medium (bidirectional)", storedJ);
+            ctx.Energy("numerical (bidirectional)", eIn + eCtr - eT - eR - storedJ);
+
+            ctx.Record.Values["transmittedEnergyJ"] = eT;
+            ctx.Record.Values["reflectedEnergyJ"] = eR;
+            if (Counter != null) ctx.Record.Values["counterEnergyJ"] = eCtr;
+            ctx.Record.Values["frontReflectance"] = rf * rf;
+            ctx.Record.Values["backReflectance"] = rb * rb;
+            foreach (var kv in waves.Values) ctx.Record.Values[kv.Key] = kv.Value;
+            double[] Bins(PulseField q) => q.Ax.Select(z => Norm(z) * g.DTime / n).ToArray();
+            ctx.Record.AddArray("angularFrequencyRadPerS", (double[])g.OmegaAbsolute.Clone(), "rad/s", "frequency axis of the port spectra");
+            ctx.Record.AddArray("transmittedSpectrum", Bins(transmitted), "J", "energy per frequency bin leaving the back face");
+            ctx.Record.AddArray("reflectedSpectrum", Bins(reflected), "J", "energy per frequency bin leaving the front face");
+            if (IsNonlinear)
+            {
+                ctx.Record.BIntegralRad = waves.BIntegralRad;
+                ctx.Record.PeakIntensityWPerM2 = waves.PeakPowerW / EffectiveAreaM2;
+            }
+            if (!ReflectedOutput)
+            {
+                var own = new DispersionPoint { GroupDelayS = L / v, FrameDelayS = L / v, PhaseUnknown = true };
+                if (Dispersive) { own.GddS2 = beta2 * L; own.TodS3 = Beta3(carrierIndex, w0) * L; }
+                ctx.Own = own;
+            }
+            return main;
+        }
+
+        /// <summary>The two ports as grid spectra (the transmitted one in the co-moving frame: L / v removed) and what the solver reports.</summary>
+        private sealed class Waves
+        {
+            public Complex[] Transmitted, Reflected;
+            public double BIntegralRad, PeakPowerW, StoredJ;
+            public readonly List<KeyValuePair<string, double>> Values = new List<KeyValuePair<string, double>>();
+            public void Value(string name, double value) => Values.Add(new KeyValuePair<string, double>(name, value));
+        }
+
+        /// <summary>The dispersive solver: faces per frequency, the node count, and Richardson extrapolation over two node counts.</summary>
+        private Waves SolveDispersive(ActiveContext ctx, FrequencyGrid g, SpectralSetup s, double v, double k0, double rf, double rb, double beta2,
+            Func<double, double> carrierIndex, double w0, double fwhm, double shortestFwhm, double inPeak, double ctrPeak, double energyIn)
+        {
+            var ci = CultureInfo.InvariantCulture;
+            string id = ctx.Element.Id;
+            int n = g.N; double L = s.LengthM, c0 = PhysicalConstants.SpeedOfLightMPerS;
+            var index = new double[n]; IndexArray(g.OmegaAbsolute, index);
+            s.D = new double[n]; s.FrameK = new double[n];
+            s.Rf = new double[n]; s.Rb = new double[n]; s.Tf = new double[n]; s.Tb = new double[n];
+            for (int i = 0; i < n; i++)
+            {
+                double w = g.OmegaAbsolute[i];
+                s.FrameK[i] = g.OmegaOffset[i] / v;
+                double d = index[i] * w / c0 - k0;
+                s.D[i] = double.IsNaN(d) || double.IsInfinity(d) ? s.FrameK[i] : d;
+                double outside = OutsideIndexAt(w), fresnel = (index[i] - outside) / (index[i] + outside);
+                if (double.IsNaN(fresnel) || Math.Abs(fresnel) >= 1) fresnel = 0;
+                s.Rf[i] = double.IsNaN(FrontReflectance) ? fresnel : rf;
+                s.Rb[i] = double.IsNaN(BackReflectance) ? fresnel : rb;
+                s.Tf[i] = Math.Sqrt(1 - s.Rf[i] * s.Rf[i]); s.Tb[i] = Math.Sqrt(1 - s.Rb[i] * s.Rb[i]);
+            }
+
+            bool kerr = s.Gamma != 0;
+            double nodes = ZNodes;
+            if (nodes == 0 && kerr)
+            {
+                double step = double.PositiveInfinity, peak = Math.Max(inPeak, ctrPeak), t0 = fwhm / (2 * Math.Sqrt(Math.Log(2)));
+                if (peak > 0) step = Math.Min(step, 1 / (Math.Abs(s.Gamma) * peak) / 40);
+                double beta3 = Beta3(carrierIndex, w0);
+                if (beta2 != 0) step = Math.Min(step, t0 * t0 / Math.Abs(beta2) / 40);
+                if (beta3 != 0) step = Math.Min(step, t0 * t0 * t0 / Math.Abs(beta3) / 40);
+                if (rf != 0 || rb != 0 || HasGrating || Counter != null)
+                    step = Math.Min(step, v * shortestFwhm / 4);
+                if (HasGrating && s.Grating.MaxKappa > 0) step = Math.Min(step, 0.05 / s.Grating.MaxKappa);
+                nodes = Math.Max(8, Math.Ceiling(L / step * (1 - 1e-12)));
+                nodes += nodes % 2;
+            }
+            if (nodes == 0) nodes = 1;   // linear: one segment is exact
+
+            double bytes = (nodes + 1) * n * 80 + (s.Grating != null && !s.UniformGrating ? nodes * n * 64 : 0);
+            if (bytes > MaxBytes)
+                throw new ModelException(string.Format(ci, "element '{0}': the dispersive bidirectional solver needs {1:G3} GiB ({2:G3} nodes of {3} frequencies), above 2 GiB; use a smaller zNodes, a shorter time window or a coarser grid (grid.n), or dispersion \"none\".",
+                    id, bytes / (1024.0 * 1024 * 1024), nodes, n));
+            int m = (int)nodes;
+
+            SpectralResult Solve(int count)
+            {
+                var r = SpectralBidirectional.Solve(s, count);
+                if (!r.Converged)
+                {
+                    double pass = Math.Abs(s.Gamma) * Math.Max(inPeak, ctrPeak) * L;
+                    string resonance = string.Format(ci, "face reflectances {0:G3} / {1:G3}", rf * rf, rb * rb)
+                        + (HasGrating ? string.Format(ci, ", grating kappa L {0:G3}", s.Grating.MaxKappa * L) : "");
+                    throw new ModelException(string.Format(ci, "element '{0}': the dispersive bidirectional solver did not converge after {1} iterations (last change {2:G3}): the nonlinear phase is too strong for this resonance (B-integral of one pass {3:G3} rad, {4}). Use dispersion \"none\" (the time-domain solver, exact for strong nonlinear resonances but without dispersion), a lower energy, or weaker reflections.",
+                        id, r.Iterations, r.LastChange, pass, resonance));
+                }
+                return r;
+            }
+
+            var coarse = kerr ? Solve(m / 2) : null;
+            var fine = Solve(m);
+            var waves = new Waves { Transmitted = fine.Transmitted, Reflected = fine.Reflected, BIntegralRad = fine.BIntegralRad, PeakPowerW = fine.PeakPowerW };
+            double error = 0;
+            if (coarse != null)
+            {
+                double difference = 0, top = 0;
+                Complex[] Extrapolate(Complex[] a, Complex[] b)
+                {
+                    var delta = new Complex[n];
+                    for (int i = 0; i < n; i++) delta[i] = (a[i] - b[i]) / 3;
+                    var sum = new Complex[n];
+                    for (int i = 0; i < n; i++) sum[i] = a[i] + delta[i];
+                    foreach (var z in SpectralTransform.FreqToTime(delta)) difference = Math.Max(difference, Norm(z));
+                    foreach (var z in SpectralTransform.FreqToTime(sum)) top = Math.Max(top, Norm(z));
+                    return sum;
+                }
+                waves.Transmitted = Extrapolate(fine.Transmitted, coarse.Transmitted);
+                waves.Reflected = Extrapolate(fine.Reflected, coarse.Reflected);
+                error = top > 0 ? Math.Sqrt(difference / top) : 0;
+                if (error > SolverErrorLevel)
+                    ctx.Result.Warnings.Add(string.Format(ci, "Element '{0}': the dispersive solver's error estimate is {1:G3} of the peak output field ({2} nodes); raise zNodes.", id, error, m));
+            }
+
+            // the window is periodic: light at its edges has wrapped, or is about to
+            double edge = 0;
+            foreach (var port in new[] { waves.Transmitted, waves.Reflected })
+            {
+                var t = SpectralTransform.FreqToTime(port);
+                for (int i = 0; i < n / 64; i++) edge += (Norm(t[i]) + Norm(t[n - 1 - i])) * g.DTime;
+            }
+            if (edge > 1e-9 * energyIn)
+                ctx.Result.Warnings.Add(string.Format(ci, "Element '{0}': {1:G3} of the energy is at the edges of the time window in the output pulses; the dispersive solver treats the window as periodic, so light that wraps also meets the other pulses nonlinearly: set a longer grid.windowS.",
+                    id, edge / energyIn));
+            waves.Value("zNodes", m);
+            waves.Value("iterations", fine.Iterations);
+            waves.Value("dispersiveSolverError", error);
+            return waves;
+        }
+
+        /// <summary>The solver without dispersion: forward and backward waves on a characteristic grid with dz = v dt'.</summary>
+        private Waves March(ActiveContext ctx, FrequencyGrid g, double v, double k0, double kappa, double delta, double maxDetuning, BraggProfile profile,
+            double gamma, double rf, double rb, Complex[] input, Complex[] inputT, PulseField counter, double shift, double inPeak, double ctrPeak, double energyIn)
+        {
+            var ci = CultureInfo.InvariantCulture;
+            string id = ctx.Element.Id;
+            int n = g.N; double L = LengthM;
+            double tf = Math.Sqrt(1 - rf * rf), tb = Math.Sqrt(1 - rb * rb);
+            var backPhase = Complex.FromPolarCoordinates(1, 2 * ((k0 * L) % (2 * Math.PI)));
+
 
             // the characteristic grid: dz = v dt', dt' <= the run's time step, fine enough for the grating and the Kerr phase
             double cells = Math.Ceiling(L / (v * g.DTime) * (1 - 1e-12));
@@ -185,10 +381,11 @@ namespace UltrafastEngine.Engine
             cells = Math.Max(1, cells);
             double dzs = L / cells, dt = dzs / v;
             double window = n * g.DTime, tStartGrid = g.Time[0];
+            bool hasCounter = counter != null;
             double inSteps = Math.Ceiling(window / dt - 1e-9);
             double lead = shift < 0 ? Math.Ceiling(-shift / dt) : 0;
-            double ctrFirst = Counter != null ? Math.Ceiling(shift / dt - 1e-9) + lead : 0;
-            double lastInput = lead + Math.Max(inSteps, Counter != null ? ctrFirst - lead + inSteps : 0);
+            double ctrFirst = hasCounter ? Math.Ceiling(shift / dt - 1e-9) + lead : 0;
+            double lastInput = lead + Math.Max(inSteps, hasCounter ? ctrFirst - lead + inSteps : 0);
             if (cells * (lastInput + 2 * cells) > 2e10 || lastInput + 2 * MaxRoundTrips * cells > 5e7)
                 throw new ModelException(string.Format(ci, "element '{0}': the characteristic grid is too large ({1:G3} cells and at least {2:G3} time steps). Use a longer time step (a smaller grid.n for the same grid.windowS), a shorter medium, or a weaker or less detuned grating.",
                     id, cells, lastInput));
@@ -196,7 +393,7 @@ namespace UltrafastEngine.Engine
             int end = (int)lastInput;
 
             var aIn = CharacteristicGrid.Evaluate(input, g, dt, tStartGrid, mIn);
-            var aCtr = Counter != null ? CharacteristicGrid.Evaluate(counter.Ax, g, dt, tStartGrid + (ctr0 - k) * dt - shift, mIn) : null;
+            var aCtr = hasCounter ? CharacteristicGrid.Evaluate(counter.Ax, g, dt, tStartGrid + (ctr0 - k) * dt - shift, mIn) : null;
             double tStart = tStartGrid - k * dt;
 
             // coupling over one step, per cell
@@ -218,7 +415,7 @@ namespace UltrafastEngine.Engine
             var phiF = new double[nz]; var phiB = new double[nz];
             var outT = new List<Complex>(end + 4 * nz); var outR = new List<Complex>(end + 4 * nz);
             long cap = end + 2L * MaxRoundTrips * nz;
-            double entered = (eIn + eCtr) / dt;       // in units of the sum of |A|^2 over cells
+            double entered = energyIn / dt;       // in units of the sum of |A|^2 over cells
             double stored = 0, bint = 0, fPeak = 0, exitPeak = 0;
             bool capped = false;
             int checkEvery = Math.Max(16, Math.Min(nz, 4096));
@@ -275,9 +472,9 @@ namespace UltrafastEngine.Engine
                 }
             }
             double storedJ = stored * dt;
-            if (capped && storedJ > 1e-12 * (eIn + eCtr))
+            if (capped && storedJ > 1e-12 * energyIn)
                 ctx.Result.Warnings.Add(string.Format(ci, "Element '{0}': {1} round trips after the input the medium still holds {2:G3} J ({3:G3} of the energy that entered); it is left out of both outputs. Lower the face reflectances or the grating strength.",
-                    id, MaxRoundTrips, storedJ, storedJ / (eIn + eCtr)));
+                    id, MaxRoundTrips, storedJ, storedJ / energyIn));
 
             // light that emerges outside the time window wraps round it
             double Outside(List<Complex> s, double start)
@@ -287,43 +484,19 @@ namespace UltrafastEngine.Engine
                 return e * dt;
             }
             double wrapped = Math.Max(Outside(outT, tStart - nz * dt), Outside(outR, tStart));
-            if (wrapped > 1e-9 * (eIn + eCtr))
+            if (wrapped > 1e-9 * energyIn)
                 ctx.Result.Warnings.Add(string.Format(ci, "Element '{0}': {1:G3} of the energy leaves after (or before) the time window and wraps round it in the output pulses; set grid.windowS to at least {2:G3} s.",
-                    id, wrapped / (eIn + eCtr), Math.Max(outT.Count, outR.Count) * dt));
+                    id, wrapped / energyIn, Math.Max(outT.Count, outR.Count) * dt));
 
-            var zero = new Complex[n];
-            var transmitted = p.WithSpectrum(CharacteristicGrid.Project(outT, g, dt, tStart - nz * dt), zero);   // co-moving frame: L / v removed
-            var reflected = p.WithSpectrum(CharacteristicGrid.Project(outR, g, dt, tStart), (Complex[])zero.Clone());
-            double eT = transmitted.TotalEnergyJ(), eR = reflected.TotalEnergyJ();
-
-            var main = ReflectedOutput ? reflected : transmitted;
-            double other = ReflectedOutput ? eT : eR;
-            ctx.Energy((ReflectedOutput ? "transmitted" : "reflected") + " (bidirectional)", other);
-            if (Counter != null) ctx.Energy("counter pulse (bidirectional)", -eCtr);
-            ctx.Energy("stored in the medium (bidirectional)", storedJ);
-            ctx.Energy("numerical (bidirectional)", eIn + eCtr - eT - eR - storedJ);
-
-            ctx.Record.Values["transmittedEnergyJ"] = eT;
-            ctx.Record.Values["reflectedEnergyJ"] = eR;
-            if (Counter != null) ctx.Record.Values["counterEnergyJ"] = eCtr;
-            ctx.Record.Values["frontReflectance"] = rf * rf;
-            ctx.Record.Values["backReflectance"] = rb * rb;
-            ctx.Record.Values["cells"] = nz;
-            ctx.Record.Values["timeSteps"] = outT.Count;
-            double[] Bins(PulseField q) => q.Ax.Select(z => Norm(z) * g.DTime / n).ToArray();
-            ctx.Record.AddArray("angularFrequencyRadPerS", (double[])g.OmegaAbsolute.Clone(), "rad/s", "frequency axis of the port spectra");
-            ctx.Record.AddArray("transmittedSpectrum", Bins(transmitted), "J", "energy per frequency bin leaving the back face");
-            ctx.Record.AddArray("reflectedSpectrum", Bins(reflected), "J", "energy per frequency bin leaving the front face");
-            if (IsNonlinear)
+            var waves = new Waves
             {
-                ctx.Record.BIntegralRad = bint;
-                ctx.Record.PeakIntensityWPerM2 = fPeak / EffectiveAreaM2;
-            }
-            if (!ReflectedOutput)
-            {
-                ctx.Own = new DispersionPoint { GroupDelayS = L / v, FrameDelayS = L / v, PhaseUnknown = true };
-            }
-            return main;
+                Transmitted = CharacteristicGrid.Project(outT, g, dt, tStart - nz * dt),   // co-moving frame: L / v removed
+                Reflected = CharacteristicGrid.Project(outR, g, dt, tStart),
+                BIntegralRad = bint, PeakPowerW = fPeak, StoredJ = storedJ,
+            };
+            waves.Value("cells", nz);
+            waves.Value("timeSteps", outT.Count);
+            return waves;
         }
 
         /// <summary>The part of the power at a face that is the reflected wave.</summary>

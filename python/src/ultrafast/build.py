@@ -177,15 +177,16 @@ def grating_apodization(kind: str, *, fwhm_m: Optional[float] = None, flat_fract
 def bidirectional(id: str, material: str, length_m: float, *, grating: Optional[Mapping[str, Any]] = None,
                   counter_pulse: Optional[Mapping[str, Any]] = None, front_reflectance: Optional[float] = None, back_reflectance: Optional[float] = None,
                   output: str = "transmitted", beam: Optional[Mapping[str, Any]] = None, medium: Optional[str] = None, nonlinear: Optional[bool] = None,
-                  **extra) -> "T.BidirectionalElement":
-    """Forward and backward waves inside a medium (docs/reference/bidirectional.md): a 1-D scalar envelope with group velocity only (no
-    group-velocity dispersion) and instantaneous Kerr. ``grating``: a :func:`bidirectional_grating`;
+                  dispersion: Optional[str] = None, z_nodes: Optional[int] = None, **extra) -> "T.BidirectionalElement":
+    """Forward and backward waves inside a medium (docs/reference/bidirectional.md): a 1-D scalar envelope with instantaneous Kerr.
+    ``dispersion``: "none" (default, group velocity only) or "full" (the material index at every frequency; ``z_nodes``: its node count,
+    even). ``grating``: a :func:`bidirectional_grating`;
     ``counter_pulse``: a :func:`pulse` entering the back face (its ``delayS``: its peak enters that long after the main pulse's);
     ``front_reflectance`` / ``back_reflectance``: power reflectances of the faces (default: Fresnel against ``medium``); ``output``:
     "transmitted" or "reflected", the port that continues. A material with a Raman response needs ``raman=False``."""
     return _clean({"id": id, "type": "bidirectional", "material": material, "lengthM": length_m, "grating": grating, "counterPulse": counter_pulse,
                    "frontReflectance": front_reflectance, "backReflectance": back_reflectance, "output": output, "beam": beam, "medium": medium,
-                   "nonlinear": nonlinear, **extra})
+                   "nonlinear": nonlinear, "dispersion": dispersion, "zNodes": z_nodes, **extra})
 
 
 def face(coating: Any = None, *, fresnel: Optional[bool] = None, tilt_deg: Any = None, radius_of_curvature_m: Optional[float] = None,
