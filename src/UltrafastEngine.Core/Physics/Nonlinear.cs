@@ -1343,8 +1343,9 @@ namespace UltrafastEngine.Physics
                 if (_vector) return "vector (x, y) carrier-resolved propagation (a cubic Kerr anisotropy, or a plasma with a y component), which the device field stepper does not have";
                 if (_chi3 != null) return EnvelopeProblem.KerrSpectrumDeviceReason;
                 if (_m.Rotational != null && (_m.Rotational as IPaddedKernelResponse)?.PaddedKernelSpectrum(_map.Field.N, _map.Field.DTime) == null) return "a rotational response without a padded kernel";
-                if (_m.ExtraResponses.Any(r => r is PlasmaResponse)) return "photo-ionisation and plasma in carrier-resolved mode, which the device field stepper does not have";
-                var others = _m.ExtraResponses.Where(r => !(r is Chi2Response)).ToList();
+                if (_m.ExtraResponses.OfType<PlasmaResponse>().Any(p => p.Channels.Any(ch => ch.Rate is YudinIvanovRate)))
+                    return "ionization.subCycle \"yudinIvanov\", whose carrier-resolved field is too sensitive to rounding to check a device run against (the CPU's own output moves by 1 % under a 1e-13 change of the input energy)";
+                var others = _m.ExtraResponses.Where(r => !(r is Chi2Response) && !(r is PlasmaResponse)).ToList();
                 if (others.Count != 0 && DeviceResponses.Build(others, out var why, true) == null) return why;
                 return null;
             }
@@ -1377,7 +1378,7 @@ namespace UltrafastEngine.Physics
             double fR = _m.EffectiveRamanFraction;
             bool kerr = _m.HasKerrTerm;
             var chi2 = _m.ExtraResponses.OfType<Chi2Response>().ToList();
-            var others = _m.ExtraResponses.Where(r => !(r is Chi2Response)).ToList();
+            var others = _m.ExtraResponses.Where(r => !(r is Chi2Response) && !(r is PlasmaResponse)).ToList();
             var spec = new FieldDeviceSpec
             {
                 N = nf, DTime = g.DTime, LengthM = LengthM, Omega0 = w0, N0 = N0, LinearRate = LinearRate, Time = g.Time,
@@ -1391,7 +1392,61 @@ namespace UltrafastEngine.Physics
                 CheckInitialState = CheckInitialState, EntryPeakInstantIntensity = EntryPeakInstantIntensity
             };
             if (chi2.Count > 0) spec.Chi2Coefficient = (z, aeff) => { double k = 0; foreach (var r in chi2) k += r.Coefficient(z, aeff, N0); return k; };
+            var plasma = _m.ExtraResponses.Where(r => r is PlasmaResponse).ToList();
+            if (plasma.Count > 0) spec.Host = HostResponses(plasma, wCut);
             return _deviceSpec = spec;
+        }
+
+        private FieldHostResponses HostResponses(IList<ITimeDomainResponse> plasma, double wCut)
+        {
+            var g = _map.Field;
+            int nf = g.N;
+            double c = PhysicalConstants.SpeedOfLightMPerS, w0 = _map.Envelope.ReportOmega;
+            var factors = new List<Complex[]>();
+            foreach (PlasmaResponse p in plasma)
+            {
+                if (!p.FrequencyResolved) continue;
+                for (int t = 0; t < p.TermCount; t++)
+                {
+                    var s = new Complex[nf];
+                    for (int j = nf / 2 + 1; j < nf; j++)
+                    {
+                        double w = g.OmegaAbsolute[j];
+                        if (!(w > 0) || w > wCut) continue;
+                        var v = Complex.ImaginaryOne * (w / c) * (p.TermCount > 1 ? p.Spectral(t, w, w0) : p.Spectral(w, w0));
+                        if (_areaW != null) v *= _areaW[j];
+                        if (_low != null && _low[j] > 0) v *= _low[j];
+                        s[j] = v;
+                    }
+                    factors.Add(s);
+                }
+            }
+            double[] e = new double[nf], ienv = new double[nf], iinst = new double[nf], zero = new double[nf], tLab = new double[nf];
+            return new FieldHostResponses(factors.ToArray(), (aRe, aIm, z, aeff, dnRe, dnIm, termRe, termIm) =>
+            {
+                for (int i = 0; i < nf; i++)
+                {
+                    e[i] = aRe[i];
+                    ienv[i] = (aRe[i] * aRe[i] + aIm[i] * aIm[i]) / (2 * aeff);
+                    iinst[i] = e[i] * e[i] / aeff;
+                }
+                double tArr = _tArrival0 + _tauElement * (z / LengthM);
+                for (int i = 0; i < nf; i++) tLab[i] = g.Time[i] + tArr;
+                var ctx = new ResponseContext
+                {
+                    T = g.Time, TArrival = tArr, TLab = tLab, Z = z, ElementLength = LengthM, Intensity = ienv, IntensityX = ienv, IntensityY = zero,
+                    InstantIntensity = iinst, Field = e, Omega0 = w0, CarrierResolved = true, EffectiveAreaM2 = aeff, ElementId = _id, N0 = N0, Signals = _signals
+                };
+                Array.Clear(dnRe, 0, nf); Array.Clear(dnIm, 0, nf);
+                var terms = DispersiveResponses.Evaluate(ctx, plasma, dnRe, dnIm, false);
+                double peak = 0;
+                for (int t = 0; t < factors.Count; t++)
+                {
+                    Array.Copy(terms[t].Re, termRe[t], nf); Array.Copy(terms[t].Im, termIm[t], nf);
+                    for (int i = 0; i < nf; i++) peak = Math.Max(peak, Math.Abs(terms[t].Re[i]));
+                }
+                return peak;
+            });
         }
 
         /// <summary>The n2-spectrum sign check of the first evaluation (the positive frequencies only).</summary>

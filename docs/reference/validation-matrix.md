@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1953 tests** in 220 classes. **1565** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **56** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1956 tests** in 220 classes. **1567** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **57** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -110,7 +110,7 @@ Every C# test of the engine: **1953 tests** in 220 classes. **1565** of them che
 | [Components: beam tracking, ND filters, plates and ghosts, polarisers, Faraday rotators, waveplates, chirped mirrors, aberrations, pedestals](#ghostdefocustests) | `GhostDefocusTests` | 6 | 6 |
 | [Memory safety: GPU](#gpumemorytests) | `GpuMemoryTests` | 5 | 5 |
 | [GPU back-ends: rate-equation gain against the CPU](#gpurateequationtests) | `GpuRateEquationTests` | 6 | 6 |
-| [GPU back-ends (CUDA / OpenCL) against the CPU](#gputests) | `GpuTests` | 69 | 64 |
+| [GPU back-ends (CUDA / OpenCL) against the CPU](#gputests) | `GpuTests` | 72 | 67 |
 | [Transverse grid boundary check and adaptive widening](#gridboundarytests) | `GridBoundaryTests` | 3 | 3 |
 | [Grid, carrier and solver accuracy](#gridsolvertests) | `GridSolverTests` | 13 | 13 |
 | [Grid planner: B-integral estimate reuses the group delays](#groupdelayplanningtests) | `GroupDelayPlanningTests` | 3 | 1 |
@@ -1886,7 +1886,10 @@ GPU back-ends (CUDA / OpenCL) against the CPU.
 | `Auto_OneDimensionalPlasma_StaysOnTheCpu` | definition: a 1-D density history is one sequential scan (22x slower on a GPU work item than on a CPU core, docs/reference/speed.md), so "auto" keeps a 1-D envelope element and a 1-D chi(2) crystal with a plasma on the CPU even when the device is named and gpuMinPoints is 1; an explicit back-end still runs it on the device | bit-identical (auto); 1e-9 (explicit) |
 | `BIntegral_PulseAndBeamAveraged_OnTheDevice_MatchTheCpu` | cross-check: the CPU stepper's power-weighted B (sum P dn / sum P per step, uf_pmean on the device) | 1e-5 (same scheme; the adaptive step sequence may differ by a step or two between device and host reductions, which moves the sums at the 1e-6 level) |
 | `CallbackResponses_StayOnTheCpu_WithTheReason` | -- | -- |
+| `CarrierResolved_MixedPrecision_MeetsTheCriteria` | acceptance of mixed precision (energy 1e-6, spectrum L1 1e-4, B 1e-3 against the double CPU run) for carrier-resolved Kerr with Raman, n4 + n6 and a plasma; CUDA unverified | 1e-6, 1e-4, 1e-3 |
 | `CarrierResolved_OnTheDevice_MatchesTheCpu` | cross-check: the CPU solver (FieldProblem.Nonlinear: SPM, Raman, self-steepening and shock time, one-cycle pulse, user expression, chi(2) with QPM and with a THz split, effectiveArea, n2Spectrum, rotational Raman, n4, n6, saturation). CUDA unverified | 1e-09 |
+| `CarrierResolved_Plasma_OnTheDevice_MatchesTheCpu` | cross-check: the CPU solver (FieldProblem.Nonlinear with PlasmaResponse); the device computes the fields and the host the plasma with the same code (Keldysh, PPT with crest booking, carrier and frequency-resolved Drude, electrons and holes, two-colour THz). CUDA unverified | 1e-09 |
+| `CarrierResolved_Plasma_SinglePrecision_MeetsTheFp32Criteria` | acceptance of single precision (energy 1e-6, spectrum L1 1e-4, B 1e-3, peak density 1e-4 against the double CPU run) for the carrier-resolved plasma with the plasma on the host; CUDA unverified | 1e-6, 1e-4, 1e-3, 1e-4 |
 | `CarrierResolved_Refusals_RunOnTheCpuWithANote` | definition: a term without a device form keeps the carrier-resolved element on the CPU, bit for bit, with the reason | bit identical |
 | `CarrierResolved_SinglePrecision_MeetsTheFp32Criteria` | acceptance of single precision (energy 1e-6, spectrum L1 1e-4, B 1e-3 against the double CPU run) for carrier-resolved Kerr, Raman, n4 + n6 and saturation, chi(2), effectiveArea and n2Spectrum; a THz split is refused. CUDA unverified | 1e-6, 1e-4, 1e-3 |
 | `Chi2CoupledWaves_ShgQpmAndOpa_MatchTheCpu` | cross-check: the CPU solver (Crystals.Chi2Problem.Nonlinear, Steppers.AdaptiveErk43Ip with domain walls) | 1e-09 |

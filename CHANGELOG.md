@@ -3,7 +3,7 @@
 ## 1.0.0 (2026-12-04)
 
 **Carrier-resolved propagation on a device**
-- New: the GPU back-ends run carrier-resolved (`fieldMode: "carrier"`) elements: Kerr, n4, n6, saturation, Raman, self-steepening, `effectiveArea`, `n2Spectrum`, rotational Raman, `timeResponse` expressions, `chi2` and a THz split; these elements ran on the CPU. `precision: "single"` / `mixed` except with rotational Raman, expressions or a THz split. 4 to 5 times faster than the CPU on an Apple M3 at 32768 field points. Ionisation and the vector form stay on the CPU with a note. Checked on PoCL and an Apple GPU; not verified on CUDA hardware.
+- New: the GPU back-ends run carrier-resolved (`fieldMode: "carrier"`) elements: Kerr, n4, n6, saturation, Raman, self-steepening, `effectiveArea`, `n2Spectrum`, rotational Raman, `timeResponse` expressions, `chi2` and a THz split; these elements ran on the CPU. `precision: "single"` / `mixed` except with rotational Raman, expressions or a THz split. 4 to 5 times faster than the CPU on an Apple M3 at 32768 field points. With `ionization` a named back-end runs the fields on the device and the plasma on the host (1.3 times with Metal on an Apple M3; `auto` keeps it on the CPU). The vector form and Yudin-Ivanov stay on the CPU with a note. Checked on PoCL and an Apple GPU; not verified on CUDA hardware.
 - Tests: `GpuTests`, `PropagationTests.FieldProblem_DeviceSpec_ReproducesTheCpuRate`.
 
 **CPU maths libraries**

@@ -509,6 +509,18 @@ KERNEL void UF(uf_fld_kerr)(G const cplx* T, G const cplx* C, int n, int kerr, i
     if (LID == 0) part[po + GRP] = sm[0];
 }
 
+/* Frequency-resolved Drude term of the carrier-resolved plasma (DispersiveResponses.AddRate): P = Dd(t) e(t) with e = Re a,
+   and after its transform R += S(omega) P. */
+KERNEL void UF(uf_fld_dprod)(G const cplx* T, G const cplx* Dd, int n, G cplx* P)
+{
+    for (int i = GID; i < n; i += GSZ) P[i] = csc(Dd[i], T[i].x);
+}
+
+KERNEL void UF(uf_fld_dadd)(G cplx* R, G const cplx* P, G const cplx* S, int n)
+{
+    for (int i = GID; i < n; i += GSZ) R[i] = cadd(R[i], cmul(S[i], P[i]));
+}
+
 /* The second half of the Hermitian weighted Kerr term (EnvelopeProblem.WeightedHalf), one polarisation: R[i] = i k0 dn T2[i] / 2 with
    dn = n2 |T[i]|^2 invA from the unweighted field T and T2 = F^-1[g A]. */
 KERNEL void UF(uf_env_kerr_w)(G const cplx* T, G const cplx* T2, int n, real invA, real k0, real n2, G cplx* R)

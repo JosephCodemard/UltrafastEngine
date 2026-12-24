@@ -121,7 +121,7 @@ namespace UltrafastEngine.Tests
             var cases = new (string reason, Func<JsonObject, RunResult> run)[]
             {
                 ("vector (x, y) carrier-resolved", c => FieldPlate(c, O("kerrAnisotropy", -1.2, "kerrCutAxis", A(0.0, 1.0, 1.0), "kerrAzimuthDeg", 17.0))),
-                ("photo-ionisation and plasma in carrier-resolved mode", c => FieldPlate(c, O("ionization", O("model", "keldysh", "skipNegligible", false)))),
+                ("yudinIvanov", c => FieldPlasma(c, "argon", O("model", "ppt", "subCycle", "yudinIvanov", "skipNegligible", false))),
                 ("n2Spectrum together with responses", c => FieldPlate(c, O("n4M4PerW2", -2e-37, "n2Spectrum", N2Table())))
             };
             foreach (var (reason, run) in cases)
@@ -131,6 +131,13 @@ namespace UltrafastEngine.Tests
                 Assert.True(Notes(d).Contains(reason), reason + ": the note says why: " + Notes(d));
                 Assert.Less(Diff(d, c), 1e-15, reason + ": the CPU result");
             }
+            // "auto" keeps a carrier-resolved plasma on the CPU (the gain is small); an explicit back-end runs it (the plasma tests)
+            int device = b.Devices.First(x => x.Usable).Index;
+            Func<JsonObject, RunResult> plasma = c => FieldPlasma(c, "argon", O("model", "ppt", "skipNegligible", false));
+            var auto = plasma(O("backend", "auto", "device", device, "gpuMinPoints", 1));
+            Assert.False(OnDevice(auto), "auto stays on the CPU: " + Notes(auto));
+            Assert.True(Notes(auto).Contains("evaluated on the host"), "auto says why: " + Notes(auto));
+            Assert.Less(Diff(auto, plasma(O("backend", "cpu"))), 1e-15, "auto: the CPU result");
         }
 
         [Test(Category = "gpu", Reference = "acceptance of single precision (energy 1e-6, spectrum L1 1e-4, B 1e-3 against the double CPU run) for carrier-resolved Kerr, Raman, n4 + n6 and saturation, chi(2), effectiveArea and n2Spectrum; a THz split is refused. CUDA unverified", Tolerance = "1e-6, 1e-4, 1e-3")]
@@ -150,6 +157,104 @@ namespace UltrafastEngine.Tests
                 if (fp64) Assert.True(Notes(thz).Contains("precision not available for this carrier-resolved element"), b.Name + ": a THz split runs in double: " + Notes(thz));
                 else Assert.True(!OnDevice(thz) && Notes(thz).Contains("needs double precision"), b.Name + ": a THz split runs on the CPU: " + Notes(thz));
             }
+        }
+
+        /// <summary>A carrier-resolved ionising element: fused silica (1 mm... 0.2 mm) or argon at 1 bar, optionally with a second colour
+        /// and a THz split.</summary>
+        private static RunResult FieldPlasma(JsonObject compute, string material, JsonObject ionization, bool twoColour = false, double energyJ = 0, double fwhmS = 20e-15)
+        {
+            bool gas = material == "argon";
+            var el = O("id", "p", "type", "bulk", "material", material, "lengthM", gas ? 2e-3 : 2e-4,
+                "beam", O("kind", "constant", "areaM2", gas ? 1e-8 : 4e-9), "ionization", ionization);
+            var s = O("format", "ultrafast-system", "version", 2, "name", "field plasma", "elements", A(el));
+            if (gas) s.Set("materials", O("argon", O("gas", O("species", "Ar", "pressureBar", 1.0))));
+            var pulse = O("shape", "gaussian", "centerWavelengthM", 800e-9, "durationFwhmS", fwhmS, "energyJ", energyJ > 0 ? energyJ : gas ? 3e-4 : 9e-6);
+            if (twoColour) pulse.Set("secondColour", O("energyFraction", 0.1, "relativePhaseRad", 1.5708));
+            var physics = O("fieldMode", "carrier", "selfSteepening", true, "raman", false);
+            if (twoColour) physics.Set("thzSplitHz", 50e12);
+            var run = O("format", "ultrafast-run", "version", 2, "pulse", pulse, "grid", O("auto", false, "n", 2048, "windowS", 1e-12), "compute", compute, "physics", physics,
+                // fixed steps: a strongly ionising case's adaptive step path moves by 2e-6 on the CPU itself under a 1e-13 change of the input energy
+                "stepper", O("method", "rk4ip"));
+            return Simulation.Run(Systems.SystemDescription.FromJson(s), Specs.RunSpec.FromJson(run));
+        }
+
+        private static (string name, bool single, Func<JsonObject, RunResult> run)[] FieldPlasmaCases() => new (string, bool, Func<JsonObject, RunResult>)[]
+        {
+            ("fused silica Keldysh", true, c => FieldPlasma(c, "FusedSilica", O("model", "keldysh", "skipNegligible", false))),
+            ("argon PPT, quasi-static crest booking", true, c => FieldPlasma(c, "argon", O("model", "ppt", "skipNegligible", false))),
+            ("argon PPT, Drude at the carrier", true, c => FieldPlasma(c, "argon", O("model", "ppt", "skipNegligible", false, "frequencyResolved", false))),
+            ("fused silica electrons and holes", true, c => FieldPlasma(c, "FusedSilica", O("model", "keldysh", "skipNegligible", false, "holes", true, "electronMassRatio", 0.5, "holeMassRatio", 1.5))),
+            ("argon two-colour with a THz split", false, c => FieldPlasma(c, "argon", O("model", "adk", "skipNegligible", false, "avalanche", false), true))
+        };
+
+        [Test(Category = "gpu", Reference = "acceptance of mixed precision (energy 1e-6, spectrum L1 1e-4, B 1e-3 against the double CPU run) for carrier-resolved Kerr with Raman, n4 + n6 and a plasma; CUDA unverified", Tolerance = "1e-6, 1e-4, 1e-3")]
+        public void CarrierResolved_MixedPrecision_MeetsTheCriteria()
+        {
+            var cases = new (string name, Func<JsonObject, RunResult> run)[]
+            {
+                ("SPM, Raman, self-steepening", c => FieldPlate(c)),
+                ("n4 + n6", c => FieldPlate(c, O("n4M4PerW2", -2e-37, "n6M6PerW3", 6e-54))),
+                ("argon PPT plasma", c => FieldPlasma(c, "argon", O("model", "ppt", "skipNegligible", false)))
+            };
+            foreach (var b in AllDevices())
+                foreach (var (name, run) in cases)
+                {
+                    var dbl = run(O("backend", "cpu")); var mix = run(On(b, O("precision", "mixed")));
+                    Assert.True(OnDevice(mix) && Notes(mix).Contains(GpuBackend.MixedNote), b.Name + " " + name + ": mixed on the device: " + Notes(mix));
+                    var (e, l1, _, _) = Fp32Metrics(dbl, mix);
+                    Console.WriteLine("    " + b.Name + " " + name + ": energy " + e.ToString("E2") + ", L1 " + l1.ToString("E2"));
+                    Assert.Less(e, 1e-6, name + ": energy");
+                    Assert.Less(l1, 1e-4, name + ": spectrum");
+                    Assert.Close(dbl.Records[0].BIntegralRad, mix.Records[0].BIntegralRad, 1e-3, 0, name + ": B-integral");
+                }
+        }
+
+        [Test(Category = "gpu", Reference = "cross-check: the CPU solver (FieldProblem.Nonlinear with PlasmaResponse); the device computes the fields and the host the plasma with the same code (Keldysh, PPT with crest booking, carrier and frequency-resolved Drude, electrons and holes, two-colour THz). CUDA unverified", Tolerance = "1e-09")]
+        public void CarrierResolved_Plasma_OnTheDevice_MatchesTheCpu()
+        {
+            foreach (var b in AllDevices())
+                foreach (var (name, _, run) in FieldPlasmaCases())
+                {
+                    var sw = System.Diagnostics.Stopwatch.StartNew();
+                    var c = run(O("backend", "cpu")); double tc = sw.Elapsed.TotalSeconds; var d = run(On(b));
+                    string label = b.Name + " " + name;
+                    Console.WriteLine("    " + label + ": CPU " + tc.ToString("F1") + " s, device " + (sw.Elapsed.TotalSeconds - tc).ToString("F1") + " s");
+                    Assert.True(OnDevice(d), label + " ran on the device: " + Notes(d));
+                    double rho = c.Records[0].Values["peakElectronDensityM3"], diff = Diff(d, c);
+                    Console.WriteLine("    " + label + ": density " + rho.ToString("E3") + ", B " + c.Records[0].BIntegralRad.ToString("F3") + " rad, device vs CPU " + diff.ToString("E2") + ", steps " + c.Records[0].Steps.Accepted + " / " + d.Records[0].Steps.Accepted);
+                    Assert.Greater(rho, 1e21, label + ": the pulse ionises");
+                    Assert.Less(diff, 1e-9, label + ": output field");
+                    Assert.Close(c.Output.TotalEnergyJ(), d.Output.TotalEnergyJ(), 1e-9, 0, label + ": energy");
+                    Assert.Close(rho, d.Records[0].Values["peakElectronDensityM3"], 1e-9, 0, label + ": peak electron density");
+                    foreach (var kv in c.Records[0].LossJ)
+                        if (!kv.Key.Contains("numerical")) Assert.Close(kv.Value, d.Records[0].LossJ[kv.Key], 1e-7, 1e-15 * c.Input.TotalEnergyJ(), label + ": loss " + kv.Key);
+                    if (c.Records[0].Values.TryGetValue("lowFrequencyEnergyJ", out double low))
+                        Assert.Close(low, d.Records[0].Values["lowFrequencyEnergyJ"], 1e-9, 0, label + ": low-frequency energy");
+                    Assert.Equal(c.Records[0].Steps.Accepted, d.Records[0].Steps.Accepted, label + ": same steps");
+                }
+        }
+
+        [Test(Category = "gpu", Reference = "acceptance of single precision (energy 1e-6, spectrum L1 1e-4, B 1e-3, peak density 1e-4 against the double CPU run) for the carrier-resolved plasma with the plasma on the host; CUDA unverified", Tolerance = "1e-6, 1e-4, 1e-3, 1e-4")]
+        public void CarrierResolved_Plasma_SinglePrecision_MeetsTheFp32Criteria()
+        {
+            var failures = new List<string>();
+            foreach (var (name, single, run) in FieldPlasmaCases())
+            {
+                if (!single) continue;
+                var dbl = run(O("backend", "cpu"));
+                double rho = dbl.Records[0].Values["peakElectronDensityM3"], bd = dbl.Records.Sum(x => x.BIntegralRad);
+                foreach (var (b, dev) in SingleDevicesAndMetal())
+                {
+                    var one = run(On(b, O("precision", "single", "device", dev)));
+                    string label = b.Name + " #" + dev + " " + name;
+                    Assert.True(OnDevice(one) && Notes(one).Contains(GpuBackend.SingleNote), label + ": on the device in single precision: " + Notes(one));
+                    var (e, l1, _, _) = Fp32Metrics(dbl, one);
+                    double bs = one.Records.Sum(x => x.BIntegralRad), r1 = one.Records[0].Values["peakElectronDensityM3"], dr = Math.Abs(r1 - rho) / rho;
+                    Console.WriteLine(string.Format(CultureInfo.InvariantCulture, "    {0}: energy {1:E2}, spectrum L1 {2:E2}, B {3:E2}, density {4:E2}", label, e, l1, Math.Abs(bs - bd) / bd, dr));
+                    if (!(e < 1e-6 && l1 < 1e-4 && Math.Abs(bs - bd) <= 1e-3 * bd && dr <= 1e-4)) failures.Add(label + ": energy " + e.ToString("E2") + ", L1 " + l1.ToString("E2") + ", B " + bs + " / " + bd + ", density " + dr.ToString("E2"));
+                }
+            }
+            Assert.True(failures.Count == 0, string.Join("; ", failures));
         }
     }
 }

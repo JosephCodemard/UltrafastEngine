@@ -216,7 +216,7 @@ The [roadmap](roadmap.md) says which are planned to close.
   the .NET 10 runtime. A NativeAOT build (no .NET at run time, no plugin folders) is a platform wheel of the release where one is published, and otherwise comes from source (`--python-engine native`). There is no NuGet package.
 * GPU back-ends (`gpu` plugin: CUDA, OpenCL, Metal) run 1-D and spatial envelope propagation, 1-D and spatial χ(2) crystals (with photo-ionisation),
   the rotational Raman of gases, `expression` / two-photon / extra-Kerr time responses, and the rate-equation jobs of gain and amplifier elements.
-  Response callbacks, position-dependent properties, carrier-resolved ionisation and vector carrier-resolved fields, and the full-model pass of gain and amplifier elements run on the CPU.
+  Response callbacks, position-dependent properties, vector carrier-resolved fields, carrier-resolved Yudin-Ivanov ionisation, and the full-model pass of gain and amplifier elements run on the CPU.
   Two-photon absorption on a GPU is tested only against the CPU solver, not against an analytic solution.
   Under reduced precision (`mixed`, or `single` on a device without double precision), rotational Raman, cubic-Kerr anisotropy and plasma responses
   run in double. Apple GPUs (no double precision) run only with `compute.precision: "single"`, and only the 1-D and spatial envelope and χ(2)

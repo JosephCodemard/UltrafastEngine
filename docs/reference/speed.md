@@ -174,7 +174,8 @@ is 2 to 4 batched FFTs plus 3 to 5 element-wise kernels, so a step costs about 5
 | rate-equation gain: fibre `rateEquations`, the pumping / ASE / pass updates of `gain` and `amplifier` elements | channels x slices | a 1-D amplifier (one cell, a few dozen ASE frequencies) is faster on the CPU, and `auto` keeps it there (below 8192 channel-slice steps). A gain is expected only with many parallel columns (Newton's Jacobian of a fibre: S marches of every channel in one launch; the ASE columns of spatial gain elements), because the sweep, the pumping interval and the pass run in one work group; not yet shown. Measured on PoCL (a CPU OpenCL device, so no speed-up is possible; macOS arm64, 2026-11-30, `GpuRateEquationTests`): a fibre with 80 ASE bins, 120 slices, 0.66 s CPU and 0.64 s PoCL; a counter-pumped fibre with 2 channels (99 Newton steps), 1.0 s CPU and 5.5 s PoCL (launch-bound). Not yet timed on a GPU |
 
 Carrier-resolved propagation on an Apple M3 with `precision: "single"` against the CPU in double (a 1 mm fused silica plate, 800 nm, 20 fs, 3 uJ, 32768 field points,
-471 accepted steps, whole run): 5.6 s on the CPU, 1.3 s with OpenCL, 1.06 s with Metal (4.2 and 5.3 times). Not measured on CUDA hardware.
+471 accepted steps, whole run): 5.6 s on the CPU, 1.3 s with OpenCL, 1.06 s with Metal (4.2 and 5.3 times). With `ionization` (Keldysh) on the same plate only the fields run on the device and the plasma on the host:
+9.3 s on the CPU, 8.0 s with OpenCL, 7.0 s with Metal (1.15 and 1.3 times), so `"auto"` keeps it on the CPU. Not measured on CUDA hardware.
 
 Higher-order Kerr, `n2Spectrum` and `effectiveArea` cost the device about what the plain Kerr term does. Measured on an Apple M3 with
 `precision: "single"` against the CPU in double (whole run): a fibre with an `effectiveArea` table at N = 65536, 2.23 s on the CPU,

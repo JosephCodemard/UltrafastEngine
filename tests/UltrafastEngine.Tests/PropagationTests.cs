@@ -47,11 +47,17 @@ namespace UltrafastEngine.Tests
             for (int i = 0; i < n; i++) t[i] = 3e4 * Math.Exp(-env.Time[i] * env.Time[i] / (2 * 1e-28));
             var f = SpectralTransform.TimeToFreq(t);
             var state = map.ToField(f);
-            foreach (var kind in new[] { "kerr + Raman", "n4, n6, saturating, area weights, low frequencies", "chi(2) with a period" })
+            foreach (var kind in new[] { "kerr + Raman", "n4, n6, saturating, area weights, low frequencies", "chi(2) with a period", "plasma, Drude at every frequency", "plasma, Drude at the carrier" })
             {
                 var m = new NonlinearMedium { N2 = 2.6e-20, RamanFraction = silica.RamanFraction, Raman = silica.Raman, EnableRaman = true, EnableSelfSteepening = true };
                 if (kind.StartsWith("n4")) { m.N4 = -2e-37; m.N6 = 6e-54; m.KerrSaturationIntensityWPerM2 = 1e18; m.AreaRatio = w => Math.Sqrt((w + w0) / (2 * w0)); }
                 if (kind.StartsWith("chi")) m.ExtraResponses.Add(new Chi2Response(2e-12, 4e-5, 0));
+                if (kind.StartsWith("plasma"))
+                {
+                    var pl = new PlasmaResponse { CollisionTimeS = 20e-15, FrequencyResolved = !kind.EndsWith("carrier") };
+                    pl.Channels.Add(new PlasmaResponse.Channel { Name = "silica", Rate = new KeldyshRate(5.0, 0.635, w0, 2.2e28, 1.45), DensityM3 = 2.2e28 });
+                    m.ExtraResponses.Add(pl);
+                }
                 var p = new FieldProblem(map, m, beam, 1e-3, ph, amp, 0, 0, "t") { N0 = 1.45 };
                 int nf = map.Field.N;
                 if (kind.StartsWith("n4")) p.LowFrequencyScale = map.Field.OmegaAbsolute.Select(w => w > 0 && w < 0.2 * w0 ? 1.1 : 0.0).ToArray();
@@ -65,21 +71,31 @@ namespace UltrafastEngine.Tests
                 var ienv = a.Select(x => (x.Real * x.Real + x.Imaginary * x.Imaginary) / (2 * aeff)).ToArray();
                 var ram = s.RamanKernelFreq == null ? null : Convolution.CircularConvolveWithKernelFreq(ienv, s.RamanKernelFreq, s.DTime);
                 var r = new Complex[nf];
+                double[] hRe = new double[nf], hIm = new double[nf];
+                var terms = s.Host?.TermFactors ?? new Complex[0][];
+                var tRe = terms.Select(_ => new double[nf]).ToArray(); var tIm = terms.Select(_ => new double[nf]).ToArray();
+                double hostPeak = s.Host?.Evaluate(a.Select(x => x.Real).ToArray(), a.Select(x => x.Imaginary).ToArray(), z, aeff, hRe, hIm, tRe, tIm) ?? 0;
                 for (int i = 0; i < nf; i++)
                 {
                     double e = a[i].Real, iinst = e * e / aeff;
                     double sat = double.IsNaN(s.KerrSaturationIntensityWPerM2) ? 1 : 1 / (1 + ienv[i] / s.KerrSaturationIntensityWPerM2);
                     double ho = iinst * iinst * (2.0 / 5.0 * s.N4 + 8.0 / 35.0 * s.N6 * iinst), hoEnv = 4.0 / 3.0 * ienv[i] * ienv[i] * (s.N4 + s.N6 * ienv[i]);
-                    double dn = s.N2 * ((1 - s.RamanFraction) * (2.0 / 3.0) * iinst * sat + (ram != null ? s.RamanFraction * ram[i] : 0)) + ho + kchi * e;
-                    r[i] = new Complex(0, dn * e);
+                    double dn = s.N2 * ((1 - s.RamanFraction) * (2.0 / 3.0) * iinst * sat + (ram != null ? s.RamanFraction * ram[i] : 0)) + ho + hRe[i] + kchi * e;
+                    r[i] = new Complex(-hIm[i] * e, dn * e);
                     peak = Math.Max(peak, Math.Abs(dn - ho + hoEnv));
                 }
                 var rate = SpectralTransform.TimeToFreq(r);
                 double max = cpu.Max(x => x.Magnitude), dev = 0;
-                for (int j = 0; j < nf; j++) dev = Math.Max(dev, (rate[j] * s.RateFactor[j] - cpu[j]).Magnitude);
+                for (int j = 0; j < nf; j++) rate[j] *= s.RateFactor[j];
+                for (int t2 = 0; t2 < terms.Length; t2++)
+                {
+                    var prod = SpectralTransform.TimeToFreq(Enumerable.Range(0, nf).Select(i => new Complex(tRe[t2][i], tIm[t2][i]) * a[i].Real).ToArray());
+                    for (int j = 0; j < nf; j++) rate[j] += terms[t2][j] * prod[j];
+                }
+                for (int j = 0; j < nf; j++) dev = Math.Max(dev, (rate[j] - cpu[j]).Magnitude);
                 Assert.Greater(max, 0, kind + ": a nonlinear rate");
                 Assert.Less(dev / max, 1e-13, kind + ": the rate");
-                Assert.Close(peakCpu, peak * s.Omega0 / C * 0.75, 1e-13, 0, kind + ": the peak phase rate");
+                Assert.Close(peakCpu, Math.Max(peak, hostPeak) * s.Omega0 / C * 0.75, 1e-13, 0, kind + ": the peak phase rate");
             }
         }
 

@@ -18,6 +18,12 @@ namespace UltrafastEngine.Plugins.Gpu
         private readonly GpuFft _fft, _fftRaman, _fftRot;
         private readonly GpuBuffer _T, _C, _K, _Q, _Kr, _U, _tn, _Fl, _Wan, _Fr, _Tf, _Rf, _PartOp;
         private readonly string _user;
+        // the plasma on the host (FieldDeviceSpec.Host): its index change and dispersive terms, and the arrays it works in
+        private readonly GpuBuffer _Uh, _P;
+        private readonly GpuBuffer[] _Dd, _Sd;
+        private readonly Complex[] _a, _u;
+        private readonly double[] _aRe, _aIm, _dnRe, _dnIm;
+        private readonly double[][] _tRe, _tIm;
         private double _invI = 1, _c4, _c6, _e4, _e6;
 
         /// <summary>Whether <paramref name="p"/> can run in mixed or single precision: not with orientational or user responses (their
@@ -59,6 +65,23 @@ namespace UltrafastEngine.Plugins.Gpu
                 _Fl = p.Responses.UsesFluence ? Buf(_n * 8L) : _tn;
             }
             else _U = _C;
+            if (p.Host != null)
+            {
+                int terms = p.Host.TermFactors.Length;
+                _a = new Complex[_n]; _u = new Complex[_n];
+                _aRe = new double[_n]; _aIm = new double[_n]; _dnRe = new double[_n]; _dnIm = new double[_n];
+                _tRe = new double[terms][]; _tIm = new double[terms][];
+                _Uh = Buf(_n * (long)ob);
+                _Dd = new GpuBuffer[terms]; _Sd = new GpuBuffer[terms];
+                if (terms > 0) _P = Buf(_n * (long)ob);
+                for (int t = 0; t < terms; t++)
+                {
+                    _tRe[t] = new double[_n]; _tIm[t] = new double[_n];
+                    _Dd[t] = Buf(_n * (long)ob); _Sd[t] = Buf(_n * (long)ob);
+                    S.WriteComplex(_Sd[t], Natural(p.Host.TermFactors[t], 1), _op);
+                }
+            }
+            else _Uh = _C;
             if (_mixed) { _Tf = _T; _Rf = Buf(_n * 8L); _PartOp = Buf(PartHost.Length * 8L); }
             else _PartOp = Part;
             _c4 = 2.0 / 5.0 * p.N4; _c6 = 8.0 / 35.0 * p.N6; _e4 = p.N4; _e6 = p.N6;
@@ -68,7 +91,8 @@ namespace UltrafastEngine.Plugins.Gpu
         public static long MemoryNeeded(FieldDeviceSpec p)
         {
             long n = p.N, rot = p.RotationalKernelFreq?.Length ?? 0;
-            return 16L * (15 * n + 5 * n + 4 * rot) + 8L * 8 * n;
+            long plasma = p.Host == null ? 0 : 16L * n * (2 + 2 * p.Host.TermFactors.Length);
+            return 16L * (15 * n + 5 * n + 4 * rot) + 8L * 8 * n + plasma;
         }
 
         /// <summary>The arithmetic this stepper runs.</summary>
@@ -123,19 +147,46 @@ namespace UltrafastEngine.Plugins.Gpu
                 S.Launch(_user, _gN, T, _n, aeff, _tn, tArr, z, _p.LengthM, _p.Omega0, 2 * Math.PI * PhysicalConstants.SpeedOfLightMPerS / _p.Omega0,
                     _Fl, useF ? 1 : 0, _U);
             }
+            double hostPeak = 0;
+            if (_p.Host != null) hostPeak = EvaluateOnHost(T, z, aeff);
             double kchi = _p.Chi2Coefficient == null ? 0.0 : _p.Chi2Coefficient(z, aeff);
             double invSat = double.IsNaN(_p.KerrSaturationIntensityWPerM2) ? 0 : 1.0 / _p.KerrSaturationIntensityWPerM2;
             int po = 2 * GLen;
             S.Launch(Op("uf_fld_kerr"), _gN, T, _C, _n, _p.Kerr ? 1 : 0, raman ? 1 : 0, Or(inv2), Or(1.0 / aeff), Or(_p.N2), Or(_p.RamanFraction), Or(_p.DTime),
-                Or(invSat), Or(_c4), Or(_c6), Or(_e4), Or(_e6), Or(_invI), _Q, _fftRot != null ? 1 : 0, _U, _user != null ? 1 : 0, _U, 0, Or(kchi), Rt, _PartOp, po);
+                Or(invSat), Or(_c4), Or(_c6), Or(_e4), Or(_e6), Or(_invI), _Q, _fftRot != null ? 1 : 0, _U, _user != null ? 1 : 0, _Uh, _p.Host != null ? 1 : 0, Or(kchi), Rt, _PartOp, po);
             _fft.Transform(Rt, +1, false);
             S.Launch(Op("uf_scale_real"), _gN, Rt, _Fr, _n, _n);
+            for (int t = 0; _Dd != null && t < _Dd.Length; t++)   // the frequency-resolved Drude term(s)
+            {
+                S.Launch(Op("uf_fld_dprod"), _gN, T, _Dd[t], _n, _P);
+                _fft.Transform(_P, +1, false);
+                S.Launch(Op("uf_fld_dadd"), _gN, Rt, _P, _Sd[t], _n);
+            }
             if (_mixed) S.Launch("uf_f2d", _gN, _Rf, rate, _n);
             if (!wantPeak) return double.NaN;
             S.ReadReal(_PartOp, PartHost, po, _gN, _op, po);
             double pk = 0;
             for (int g = 0; g < _gN; g++) pk = Math.Max(pk, PartHost[po + g]);
+            pk = Math.Max(pk, hostPeak);
             return pk * _p.Omega0 / PhysicalConstants.SpeedOfLightMPerS * 0.75;   // as FieldProblem: the envelope-equivalent peak
+        }
+
+        /// <summary>The plasma from the device's a(t): read it, evaluate it with the CPU's code in time order (centred), upload the
+        /// index change and the dispersive arrays in the device's natural order.</summary>
+        private double EvaluateOnHost(GpuBuffer a, double z, double aeff)
+        {
+            int h = _n >> 1;
+            S.ReadComplex(a, _a, _op);
+            for (int j = 0; j < _n; j++) { var v = _a[(j + h) % _n]; _aRe[j] = v.Real; _aIm[j] = v.Imaginary; }
+            double peak = _p.Host.Evaluate(_aRe, _aIm, z, aeff, _dnRe, _dnIm, _tRe, _tIm);
+            for (int j = 0; j < _n; j++) _u[(j + h) % _n] = new Complex(_dnRe[j], _dnIm[j]);
+            S.WriteComplex(_Uh, _u, _op);
+            for (int t = 0; t < _Dd.Length; t++)
+            {
+                for (int j = 0; j < _n; j++) _u[(j + h) % _n] = new Complex(_tRe[t][j], _tIm[t][j]);
+                S.WriteComplex(_Dd[t], _u, _op);
+            }
+            return peak;
         }
 
         public override void Dispose()

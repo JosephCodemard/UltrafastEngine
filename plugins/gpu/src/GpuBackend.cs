@@ -127,6 +127,11 @@ namespace UltrafastEngine.Plugins.Gpu
         /// <summary>Why "auto" keeps a 1-D element with a plasma on the CPU (an explicit back-end still runs it on the device).</summary>
         private const string SequentialScanReason = "a 1-D density history is one sequential scan, 22x slower on a GPU work item than on a CPU core (measured, Apple M3, 32768 samples); name the back-end to run it there";
 
+        /// <summary>Why "auto" keeps a carrier-resolved element with a plasma on the CPU (an explicit back-end runs the fields on the device
+        /// and the plasma on the host). Measured on an Apple M3, single precision, 32768 field points, 1 mm silica with Keldysh: CPU 9.3 s,
+        /// Metal 7.0 s (1.3 times), OpenCL 8.0 s (1.15 times); double precision is not measured on any GPU.</summary>
+        private const string CarrierPlasmaAutoReason = "a carrier-resolved plasma is evaluated on the host, so a device gains little (1.3 times with Metal, 1.15 with OpenCL on an Apple M3 in single precision, 32768 field points) and is not measured in double precision; name the back-end to run it there";
+
         private static int MinPoints(bool spatial)
         {
             int set = ComputeBackends.Settings.GpuMinPoints;
@@ -220,6 +225,7 @@ namespace UltrafastEngine.Plugins.Gpu
             {
                 var spec = fp.DeviceSpec();
                 if (spec == null) return "the carrier-resolved element uses " + fp.DeviceUnsupportedReason;
+                if (IsAuto && spec.Host != null) return CarrierPlasmaAutoReason;
                 if (fp32Only && !FieldStepper.SupportsReduced(spec)) return "the carrier-resolved element needs double precision (orientational or user-defined responses, a THz split, or a grid that is not a power of two), which device #" + dev + " " + info.Name + " does not have";
                 if (spec.N % 2 != 0) return "odd grid size";
                 if (!vendorFft && !GpuFft.BuiltInSupports(spec.N)) return "grid size " + spec.N + " is not a power of two (built-in GPU FFT)";
@@ -491,6 +497,7 @@ namespace UltrafastEngine.Plugins.Gpu
                         if (prec != DevicePrecision.Double)
                             stats.Notes.Add(stp.Precision == DevicePrecision.Single ? SingleNote : stp.Precision == DevicePrecision.Mixed ? MixedNote
                                 : mode + " precision not available for this carrier-resolved element (orientational or user-defined responses, a THz split, or a grid that is not a power of two); ran in double");
+                        if (fp.DeviceSpec().Host != null) stats.Notes.Add("carrier-resolved plasma: the fields on the device, the plasma on the host");
                         return stp.Propagate(a0, st, stats, progress);
                     }
                 var sp = (SpatialEnvelopeProblem)p;
