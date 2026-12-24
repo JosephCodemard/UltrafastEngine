@@ -12,7 +12,7 @@ import math
 import pytest
 
 from ultrafast import build as b
-from conftest import requires_engine
+from conftest import requires_engine, in_strict_process
 
 LAM = 1.03e-6
 C = 299792458.0
@@ -44,8 +44,8 @@ def _run(element, coatings=None):
 
 
 @requires_engine
-def test_stack_splitter_sends_r_and_t_and_books_the_absorption(monkeypatch):
-    monkeypatch.setenv("ULTRAFAST_STRICT_OPTIONS", "1")
+@in_strict_process
+def test_stack_splitter_sends_r_and_t_and_books_the_absorption():
     c = _run(b.beam_splitter("bs", coating=_stack(), substrate="glass", output="c")).summary["elements"][0]
     d = _run(b.beam_splitter("bs", coating=_stack(), substrate="glass", output="d")).summary["elements"][0]
     assert 0.05 < d["energyOutJ"] / d["energyInJ"] < 0.95
@@ -57,8 +57,8 @@ def test_stack_splitter_sends_r_and_t_and_books_the_absorption(monkeypatch):
 
 
 @requires_engine
-def test_chirped_mirror_with_a_stack_reflects_r_squared_per_bounce(monkeypatch):
-    monkeypatch.setenv("ULTRAFAST_STRICT_OPTIONS", "1")
+@in_strict_process
+def test_chirped_mirror_with_a_stack_reflects_r_squared_per_bounce():
     # a 300 nm layer of n 2.1 on glass (n 1.5) from air, normal incidence: the Airy reflection at the carrier
     import ultrafast as uf
     sysd = b.system("cm", [b.chirped_mirror("cm", coating=b.coating_stack([b.coating_layer(n=2.1, thickness_m=300e-9)]), substrate="glass", bounces=2)],

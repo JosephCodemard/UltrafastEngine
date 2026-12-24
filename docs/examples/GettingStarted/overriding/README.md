@@ -15,7 +15,7 @@ In `overriding.py`: (1) a 1 mm fused-silica plate, 40 fs at 800 nm, with the ind
 ionisation rate `W0 (I / I0)^11` (W0 = 1e13 /s, I0 = 1.6e18 W/m^2) in `replace` and in `add` mode; (3) the same plate at 1 nJ with the
 index rule `V` (`add`), where the signal `V` is the Python function `3e9 * t` (a ramp of 3e9 /s in lab time, so dn changes by 1.5e-4 over 50 fs).
 About 5 s. A voltage over a coating layer is the same kind of rule on a layer: see
-[the capacitor stack](../../Nonlinear/capacitor-stack-voltage/README.md).
+[the capacitor stack](../../Coatings/capacitor-stack-voltage/README.md).
 
 ## Run it
 

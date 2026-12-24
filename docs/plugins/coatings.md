@@ -35,14 +35,25 @@ guide ([Install](../install.md)) says how to choose plugins. Its functions are J
 
 ## Worked examples
 
-Both are Python scripts in `docs/examples/Components/` with a README, a figure and the output they print (checked against fresh runs by `build/example_check.py`).
+The examples are in [`docs/examples/Coatings/`](../examples/Coatings/README.md), each with a README, its files, a figure and the output they print
+(checked against fresh runs by `build/example_check.py`).
 
-* [A chirped mirror from design to nonlinear numbers](../examples/Components/chirped-mirror-nonlinear/README.md): a 60-layer double-chirped mirror, its GDD, the
-  field map at the carrier, gamma_c(lambda), the per-mirror report (0.011 rad per bounce for 40 uJ, 300 fs on a 0.7 mm beam, a quarter of the B of the 1.3 m of
-  air next to it) and the three levels. They agree to 2 % at 300 fs; at 30 fs, shorter than the stack's group delay, Level 1 is 1.86 times the FDTD and
-  `nonlinear_compare` flags the case. Run `nonlinear_compare` before trusting a Level 1 B for a pulse of a few tens of fs on a chirped mirror.
-* [Reverse engineering a mirror](../examples/Components/coatings-reverse-engineering/README.md): synthetic R and GDD of a hidden 36-layer mirror, an ensemble of
-  17 accepted stacks with 34 to 38 layers, gamma_c within 0.8 standard deviations of the hidden value over 840 to 1000 nm (relative spread 7 to 26 %) while the layers differ by 15 nm rms.
+| example | what it shows | checked against |
+|---|---|---|
+| [Bragg mirror and AR coat](../examples/Coatings/bragg-ar/README.md) | (HL)^12 H and one quarter wave of MgF2, in the plugin and on elements | Macleod, the stop-band width, the single-layer formula |
+| [Gires-Tournois](../examples/Coatings/gires-tournois/README.md) | group delay, and a pulse after four bounces | Airy formula, numpy product of r(omega) |
+| [Manufacturing tolerances](../examples/Coatings/monte-carlo-tolerance/README.md) | Monte Carlo and the delta method | quadrature of the Airy formula |
+| [Chirped mirror](../examples/Coatings/chirped-mirror-nonlinear/README.md) | design, field map, gamma_c, per-mirror report, the three levels | the levels against each other |
+| [Reverse engineering](../examples/Coatings/coatings-reverse-engineering/README.md) | an ensemble of stacks fitted to R and GDD | synthetic data with a known answer |
+| [Nonlinear cavity mirrors](../examples/Coatings/nonlinear-mirror-mpc/README.md) | B of ten bounces, Levels 1, 2 and 3 | n2 Leff I0, the 1-D FDTD |
+| [Ellipse rotation](../examples/Coatings/coating-in-ner/README.md) | NER of a plate and nonlinear mirrors | B sin(2 chi) / 3 |
+| [Coating Kerr lens](../examples/Coatings/coating-kerr-lens/README.md) | the Kerr lens of a coating on a carried profile | k w^2 / (4 B0) |
+| [AR-coated crystal](../examples/Coatings/ar-coated-crystal/README.md) | B from the beam inside a coated face (flat and curved) | closed form |
+| [Voltage over a capacitor stack](../examples/Coatings/capacitor-stack-voltage/README.md) | a time-dependent index in layers | Levels 2 and 3 |
+| [Thermal mirror](../examples/Coatings/thermal-mirror/README.md) | heating, bulge and the beam behind | half-space formulas |
+
+For a chirped mirror the three levels agree to 2 % at 300 fs and Level 1 is 1.86 times the FDTD at 30 fs: run `nonlinear_compare` before trusting a
+Level 1 B for a pulse of a few tens of fs on a chirped mirror.
 
 Digitised vendor curves (reflectance and GDD of a chirped mirror, 800 to 1199 nm) are not in the repository; the reverse-engineering example runs on synthetic data, so the answer is known.
 
@@ -1133,7 +1144,7 @@ Kerr part stays Level 1.
 **The measurement.** Three stacks at normal incidence, s light, every material at its carrier index, Gaussian transform-limited pulses of 20 to 600 fs at a fixed
 peak intensity, first order in the nonlinearity (Kerr B 3e-3 rad; a carrier density of 1e23 m^-3 at 300 fs), the FDTD at 96 to 384 cells per wavelength (the
 density and the blue shift move by less than 0.8 % between 96 and 384): (A) the 20-layer quarter-wave mirror above (group delay 2.7 fs at 1030 nm); (B) the
-60-layer double-chirped mirror of the [chirped-mirror example](../examples/Components/chirped-mirror-nonlinear/README.md) (34 fs at 920 nm); (C) the
+60-layer double-chirped mirror of the [chirped-mirror example](../examples/Coatings/chirped-mirror-nonlinear/README.md) (34 fs at 920 nm); (C) the
 Gires-Tournois mirror above (33 fs at 1030 nm). Free carriers K = 3 in the H layers with Kerr off, then Kerr alone. The deviation is d = |model / FDTD - 1|.
 Level 1 over the FDTD:
 

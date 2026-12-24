@@ -116,9 +116,9 @@ A 1030 nm pulse is doubled in BBO, the 515 nm pump reaches a second BBO crystal 
 
 ### [A complete Yb laser system: oscillator, stretcher, amplifier, compressor](examples/LaserSystems/yb-laser-system/README.md)
 
-A SESAM mode-locked Yb:YAG oscillator (1.08 W, 871 fs) feeds a grating stretcher, an 8-pass Yb:YAG amplifier at 10 kHz and a compressor, and the system delivers 198 µJ in 1.08 ps, at the transform limit of the amplified spectrum.
+A SESAM mode-locked Yb:YAG oscillator (1.08 W, 886 fs) feeds a grating stretcher, an 8-pass Yb:YAG amplifier at 10 kHz and a compressor, and the system delivers 198 µJ in 1.09 ps, at the transform limit of the amplified spectrum.
 
-![Figure of the example 'A complete Yb laser system: oscillator, stretcher, amplifier, compressor': A SESAM mode-locked Yb:YAG oscillator (1.08 W, 871 fs) feeds a grating stretcher, an 8-pass Yb:YAG amplifier at 10 kHz and a compressor, and the...](examples/LaserSystems/yb-laser-system/hero.png)
+![Figure of the example 'A complete Yb laser system: oscillator, stretcher, amplifier, compressor': A SESAM mode-locked Yb:YAG oscillator (1.08 W, 886 fs) feeds a grating stretcher, an 8-pass Yb:YAG amplifier at 10 kHz and a compressor, and the...](examples/LaserSystems/yb-laser-system/hero.png)
 
 ## Nonlinear
 
@@ -138,7 +138,7 @@ A 0.4 mJ, 40 fs pulse at 800 nm focused (w0 = 100 µm) in the middle of 1 m of a
 
 A 250 fs, 6.5 µJ pulse crosses a 12-pass Herriott cell in air (mirrors R = 1 m, spacing 0.5 m, waist 0.38 mm) with a 1 mm fused-silica plate at the waist: the plate more than doubles the B-integral (0.342 rad against 0.155 rad), shortens the compressed pulse from 249.8 fs to 235.6 fs and, through 12 coherent AR ghosts, puts a post-pulse of -32.4 dB at +9.75 ps behind it.
 
-![Hybrid air-glass multipass cell: figure](examples/Nonlinear/hybrid-air-glass-mpc/hero.png)
+![Figure of the example 'Hybrid air-glass multipass cell': A 250 fs, 6.5 µJ pulse crosses a 12-pass Herriott cell in air (mirrors R = 1 m, spacing 0.5 m, waist 0.38 mm) with a 1 mm fused-silica plate at the...](examples/Nonlinear/hybrid-air-glass-mpc/hero.png)
 
 ### [Mid-IR difference-frequency generation in MgO:PPLN](examples/Nonlinear/ppln-dfg/README.md)
 
@@ -210,17 +210,11 @@ A few-cycle line is compared with four recordings (rms errors 0.9 to 4.7 % with 
 
 ## Components
 
-### [A chirped mirror from design to nonlinear numbers](examples/Components/chirped-mirror-nonlinear/README.md)
+### [A Brewster plate as a polariser](examples/Components/brewster-polariser/README.md)
 
-A 60-layer double-chirped mirror gives 0.011 rad of B per bounce for a 300 fs, 40 uJ pulse (a quarter of the B of 1.3 m of air next to it), and the three levels of the nonlinear coating agree to 2 % there but not for a 30 fs pulse.
+A 20 mm glass plate (n = 1.5) cut at Brewster's angle passes p light with T = 1.000000 and s light with T = 0.72633 (Fresnel 0.72633), magnifies the beam in the plane of incidence by cos θ2 / cos θ1 = 1.4996, and gets B = 0.2702 rad (p) and 0.2303 rad (s) from the beam inside, equal to the closed form to 1e-5, where the entrance beam would give 0.4051 rad.
 
-![Figure of the example 'A chirped mirror from design to nonlinear numbers': A 60-layer double-chirped mirror gives 0.011 rad of B per bounce for a 300 fs, 40 uJ pulse (a quarter of the B of 1.3 m of air next to it), and the...](examples/Components/chirped-mirror-nonlinear/hero.png)
-
-### [Reverse engineering a mirror: an ensemble of stacks and the spread of gamma_c](examples/Components/coatings-reverse-engineering/README.md)
-
-From a mirror's reflectance and GDD curves, `fit_stack` returns 17 stacks that all fit; their layers differ from the hidden mirror by 15 nm rms, yet the hidden gamma_c lies within 0.8 standard deviations of their mean at every wavelength from 840 to 1000 nm.
-
-![Figure of the example 'Reverse engineering a mirror: an ensemble of stacks and the spread of gamma_c': From a mirror's reflectance and GDD curves, `fit_stack` returns 17 stacks that all fit; their layers differ from the hidden mirror by 15 nm rms, yet...](examples/Components/coatings-reverse-engineering/hero.png)
+![Figure of the example 'A Brewster plate as a polariser': A 20 mm glass plate (n = 1.5) cut at Brewster's angle passes p light with T = 1.000000 and s light with T = 0.72633 (Fresnel 0.72633), magnifies the...](examples/Components/brewster-polariser/hero.png)
 
 ### [Optical components and beam tracking](examples/Components/components/README.md)
 
@@ -228,11 +222,91 @@ One beam line with the optical-component models: two off-axis mirrors make a 1.0
 
 ![Figure of the example 'Optical components and beam tracking': One beam line with the optical-component models: two off-axis mirrors make a 1.0 mm beam astigmatic (1.156 / 1.134 mm), a lens focuses it to 0.14 mm...](examples/Components/components/hero.png)
 
+### [B across the aperture of a convex plate](examples/Components/lens-radial-b/README.md)
+
+In the spatial model a plano-convex plate (R = 0.1 m, d = 0.2 mm, beam radius 3 mm) gives each radius its own glass thickness: the B-integral read from the local spectrum at r = 0.75, 1.5 and 2.25 mm is t(r) / d times that of a flat plate to 0.3 %, and the on-axis B equals the 1-D value (4.056 against 4.056 rad, 7e-5 apart).
+
+![Figure of the example 'B across the aperture of a convex plate': In the spatial model a plano-convex plate (R = 0.1 m, d = 0.2 mm, beam radius 3 mm) gives each radius its own glass thickness: the B-integral read...](examples/Components/lens-radial-b/hero.png)
+
 ### [Polarisation, coatings and Fresnel losses](examples/Components/polarization-coatings/README.md)
 
 A 30 degree linear pulse meets a 45 degree dielectric mirror, a Brewster window, a half-wave plate and a thin-film polariser; the s/p decomposition at every surface turns it slightly elliptical, rotates it towards x (azimuth 26.8 degrees) and leaves 91.7 % of the energy.
 
 ![Figure of the example 'Polarisation, coatings and Fresnel losses': A 30 degree linear pulse meets a 45 degree dielectric mirror, a Brewster window, a half-wave plate and a thin-film polariser; the s/p decomposition...](examples/Components/polarization-coatings/hero.png)
+
+### [A thick lens from its radii](examples/Components/thick-lens/README.md)
+
+A biconvex lens (n = 1.5, R = ±0.1 m, 10 mm thick) needs no focal length: the engine returns f = 101.695 mm, a back focal length of 98.305 mm and a rear principal plane 3.390 mm inside the back vertex, and a collimated beam focuses 98.305 mm behind the back vertex, where the lensmaker's equation says, not 101.695 mm behind it, where a thin lens of the same f puts it.
+
+![Figure of the example 'A thick lens from its radii': A biconvex lens (n = 1.5, R = ±0.1 m, 10 mm thick) needs no focal length: the engine returns f = 101.695 mm, a back focal length of 98.305 mm and a...](examples/Components/thick-lens/hero.png)
+
+## Coatings
+
+### [An AR-coated crystal and the beam inside its front face](examples/Coatings/ar-coated-crystal/README.md)
+
+A 20 mm crystal (n = 1.8, n2 = 5e-20 m^2/W) behind a 50 µm waist gets B = 0.291 rad with MgF2 anti-reflection coatings and 0.268 rad bare, and 0.362 rad when its front face is curved (R = +0.02 m); all three equal the closed form for the beam inside the front face to 1e-4, while holding the entrance beam over the crystal would give 0.437 rad.
+
+![Figure of the example 'An AR-coated crystal and the beam inside its front face': A 20 mm crystal (n = 1.8, n2 = 5e-20 m^2/W) behind a 50 µm waist gets B = 0.291 rad with MgF2 anti-reflection coatings and 0.268 rad bare, and 0.362...](examples/Coatings/ar-coated-crystal/hero.png)
+
+### [A Bragg mirror and an anti-reflection coat](examples/Coatings/bragg-ar/README.md)
+
+A 25-layer Ta2O5 / SiO2 quarter-wave mirror reflects R = 0.999721 and a single quarter wave of MgF2 takes a BK7 face from 4.09 % to 1.25 %, both equal to their closed forms, and a mirror followed by the coated window transmits 97.49 % in a run.
+
+![Figure of the example 'A Bragg mirror and an anti-reflection coat': A 25-layer Ta2O5 / SiO2 quarter-wave mirror reflects R = 0.999721 and a single quarter wave of MgF2 takes a BK7 face from 4.09 % to 1.25 %, both...](examples/Coatings/bragg-ar/hero.png)
+
+### [A voltage pulse over a three-layer capacitor stack](examples/Coatings/capacitor-stack-voltage/README.md)
+
+A 50 V pulse over three electro-optic layers at the top of a dielectric mirror changes their indices by up to 1.3e-3 to 2.8e-3 while the pulse reflects; the reflected pulse gains a phase of 8.91 mrad at its peak and its spectrum shifts by -2.74e10 rad/s, and the core's Level 1.5, the coatings plugin's quasi-static Level 2 and its Maxwell Level 3 agree to 0.5 %.
+
+![Figure of the example 'A voltage pulse over a three-layer capacitor stack': A 50 V pulse over three electro-optic layers at the top of a dielectric mirror changes their indices by up to 1.3e-3 to 2.8e-3 while the pulse...](examples/Coatings/capacitor-stack-voltage/hero.png)
+
+### [A chirped mirror from design to nonlinear numbers](examples/Coatings/chirped-mirror-nonlinear/README.md)
+
+A 60-layer double-chirped mirror gives 0.011 rad of B per bounce for a 300 fs, 40 uJ pulse (a quarter of the B of 1.3 m of air next to it), and the three levels of the nonlinear coating agree to 2 % there but not for a 30 fs pulse.
+
+![Figure of the example 'A chirped mirror from design to nonlinear numbers': A 60-layer double-chirped mirror gives 0.011 rad of B per bounce for a 300 fs, 40 uJ pulse (a quarter of the B of 1.3 m of air next to it), and the...](examples/Coatings/chirped-mirror-nonlinear/hero.png)
+
+### [Coatings in a nonlinear ellipse rotation line](examples/Coatings/coating-in-ner/README.md)
+
+A 0.5 mm silica plate and ten bounces on a nonlinear mirror turn the ellipse of a 1 ps pulse (azimuth 45 degrees) to 39.287 degrees, as B sin(2 chi) / 3 predicts, and the coatings add 0.578 degrees to the 5.1 degrees of the plate.
+
+![Figure of the example 'Coatings in a nonlinear ellipse rotation line': A 0.5 mm silica plate and ten bounces on a nonlinear mirror turn the ellipse of a 1 ps pulse (azimuth 45 degrees) to 39.287 degrees, as B sin(2 chi)...](examples/Coatings/coating-in-ner/hero.png)
+
+### [The Kerr lens of a nonlinear coating](examples/Coatings/coating-kerr-lens/README.md)
+
+A nonlinear coating (n2 Leff = 2.5e-23 m^3/W) on a carried Gaussian beam of 0.5 mm radius makes a Kerr lens of focal length k w^2 / (4 B0) = 1.274 m for B0 = 0.299 rad, equal to the engine's report to 5 digits, and the beam radius after one Rayleigh length (0.673 mm against 0.707 mm free) is that of a thin lens of 4 sqrt(2) f (0.671 mm), not of f (0.539 mm), as the moment theorem predicts.
+
+![Figure of the example 'The Kerr lens of a nonlinear coating': A nonlinear coating (n2 Leff = 2.5e-23 m^3/W) on a carried Gaussian beam of 0.5 mm radius makes a Kerr lens of focal length k w^2 / (4 B0) = 1.274 m...](examples/Coatings/coating-kerr-lens/hero.png)
+
+### [Reverse engineering a mirror: an ensemble of stacks and the spread of gamma_c](examples/Coatings/coatings-reverse-engineering/README.md)
+
+From a mirror's reflectance and GDD curves, `fit_stack` returns 17 stacks that all fit; their layers differ from the hidden mirror by 15 nm rms, yet the hidden gamma_c lies within 0.8 standard deviations of their mean at every wavelength from 840 to 1000 nm.
+
+![Figure of the example 'Reverse engineering a mirror: an ensemble of stacks and the spread of gamma_c': From a mirror's reflectance and GDD curves, `fit_stack` returns 17 stacks that all fit; their layers differ from the hidden mirror by 15 nm rms, yet...](examples/Coatings/coatings-reverse-engineering/hero.png)
+
+### [A Gires-Tournois mirror](examples/Coatings/gires-tournois/README.md)
+
+A Gires-Tournois mirror with a 0.2 top reflector swings its group delay by 164.8 fs, equal to the Airy formula to 0.1 % once the round trip includes the penetration into the reflectors (73.66 fs against 68.71 fs for the spacer alone), and four bounces stretch a 200 fs pulse to 307 fs, as r(omega)^4 computed in numpy does.
+
+![Figure of the example 'A Gires-Tournois mirror': A Gires-Tournois mirror with a 0.2 top reflector swings its group delay by 164.8 fs, equal to the Airy formula to 0.1 % once the round trip includes...](examples/Coatings/gires-tournois/hero.png)
+
+### [Manufacturing tolerances by Monte Carlo](examples/Coatings/monte-carlo-tolerance/README.md)
+
+With 2 % thickness errors a single MgF2 layer on BK7 has R = 1.820 +- 0.094 % at 800 nm, equal to the Airy formula averaged by quadrature, and the delta method gives the same 0.094 % there but 0 at the 1030 nm quarter wave, where the true spread is 0.0042 %; near a Gires-Tournois resonance it is wrong by a factor of two.
+
+![Figure of the example 'Manufacturing tolerances by Monte Carlo': With 2 % thickness errors a single MgF2 layer on BK7 has R = 1.820 +- 0.094 % at 800 nm, equal to the Airy formula averaged by quadrature, and the...](examples/Coatings/monte-carlo-tolerance/hero.png)
+
+### [Nonlinear cavity mirrors: B and the three levels](examples/Coatings/nonlinear-mirror-mpc/README.md)
+
+Ten bounces on a nonlinear 25-layer mirror at 1.6e14 W/m^2 give B = 1.451 mrad, equal to (2 pi / lambda) n2 Leff I0 summed with the mirror losses, and on one bounce Levels 1, 2 and 3 of the coating model agree to 0.1 % at 300 fs and to 5 % at 30 fs.
+
+![Figure of the example 'Nonlinear cavity mirrors: B and the three levels': Ten bounces on a nonlinear 25-layer mirror at 1.6e14 W/m^2 give B = 1.451 mrad, equal to (2 pi / lambda) n2 Leff I0 summed with the mirror losses,...](examples/Coatings/nonlinear-mirror-mpc/hero.png)
+
+### [Thermal effect of a mirror at high average power](examples/Coatings/thermal-mirror/README.md)
+
+500 W on a mirror whose layers absorb 1.4e-4 of the light heats it by 20.8 K and bends it into a convex mirror of 93.6 m radius, equal to the half-space formulas, and the beam 10 m behind grows from 3.428 mm to 3.496 mm.
+
+![Figure of the example 'Thermal effect of a mirror at high average power': 500 W on a mirror whose layers absorb 1.4e-4 of the light heats it by 20.8 K and bends it into a convex mirror of 93.6 m radius, equal to the...](examples/Coatings/thermal-mirror/hero.png)
 
 ## Computing
 
@@ -264,9 +338,9 @@ The same Gaussian blur on N x N pixels for N from 64 to 1024, done by the engine
 
 ### [An aberrated high-power beam: what a deformable mirror does for the nonlinear phase](examples/AdaptiveOptics/aberrated-high-power/README.md)
 
-A deformable mirror removes the hot spots of an aberrated 2 GW beam and cuts the peak nonlinear phase in a Kerr plate from 1.55 to 0.69 rad.
+A deformable mirror removes the hot spots of an aberrated 2 GW beam and cuts the peak nonlinear phase in a Kerr plate from 1.55 to 0.70 rad.
 
-![Figure of the example 'An aberrated high-power beam: what a deformable mirror does for the nonlinear phase': A deformable mirror removes the hot spots of an aberrated 2 GW beam and cuts the peak nonlinear phase in a Kerr plate from 1.55 to 0.69 rad.](examples/AdaptiveOptics/aberrated-high-power/hero.png)
+![Figure of the example 'An aberrated high-power beam: what a deformable mirror does for the nonlinear phase': A deformable mirror removes the hot spots of an aberrated 2 GW beam and cuts the peak nonlinear phase in a Kerr plate from 1.55 to 0.70 rad.](examples/AdaptiveOptics/aberrated-high-power/hero.png)
 
 ### [Complex-field shaping with a phase-only SLM](examples/AdaptiveOptics/complex-field-slm/README.md)
 

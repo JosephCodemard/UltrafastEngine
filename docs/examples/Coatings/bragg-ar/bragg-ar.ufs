@@ -1,0 +1,16 @@
+{
+  // A quarter-wave Bragg mirror, then a 5 mm BK7 window with a single quarter wave of MgF2 on both faces.
+  // Layers of a coating are listed from the outer (incident) medium inward. Design wavelength 1030 nm.
+  "$schema": "../../../../schemas/ufs.schema.json",
+  "format": "ultrafast-system",
+  "version": 2,
+  "name": "bragg-ar",
+  "coatings": {
+    "hr": { "kind": "quarterWave", "design": "(HL)^12 H", "H": "Ta2O5_film", "L": "SiO2_film", "designWavelengthM": 1.03e-6 },
+    "ar": { "kind": "stack", "designWavelengthM": 1.03e-6, "layers": [ { "material": "MgF2", "qwot": 1 } ] }
+  },
+  "elements": [
+    { "id": "hr", "type": "mirror", "coating": "hr", "after": "FusedSilica" },
+    { "id": "window", "type": "bulk", "material": "BK7", "lengthM": 0.005, "nonlinear": false, "faces": { "coating": "ar" } }
+  ]
+}

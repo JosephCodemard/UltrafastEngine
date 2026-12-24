@@ -1,7 +1,7 @@
 // CoatingStackTimeExperiment.cs -- the re-runnable harness of the Level 1 / Level 3 experiment on slow (chirped, resonant) stacks: does the Level 1
 // coating (carrier standing wave, instantaneous stack) give the free-carrier density, absorption and blue shift and the Kerr B of the 1-D FDTD when the
 // pulse is not long against the stack's group-delay spread? Three stacks (A: 20-layer quarter-wave mirror, the control; B: the 60-layer double-chirped
-// mirror of docs/examples/Components/chirped-mirror-nonlinear; C: the Gires-Tournois mirror of CoatingValidationTests), pulse durations 20-600 fs at a
+// mirror of docs/examples/Coatings/chirped-mirror-nonlinear; C: the Gires-Tournois mirror of CoatingValidationTests), pulse durations 20-600 fs at a
 // fixed peak intensity, Kerr off (carriers only) and on, K = 1-4, frequency-resolved Drude on / off, Level 2 dispersive / nondispersive, input chirp, FDTD
 // resolution. Writes the tables as markdown (Item3Experiment.Run).
 //

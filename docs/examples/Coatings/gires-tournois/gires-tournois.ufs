@@ -1,0 +1,53 @@
+{
+  // A Gires-Tournois mirror (top reflector R = 0.2, a spacer of 20 half waves of n = 1.45, a 16-pair back mirror) met four times.
+  // The layers, from the air side inward, are those of co.gti(...) as written by co.to_coating (gires_tournois.py checks that).
+  "$schema": "../../../../schemas/ufs.schema.json",
+  "format": "ultrafast-system",
+  "version": 2,
+  "name": "gires-tournois",
+  "coatings": {
+    "gti": { "kind": "stack", "layers": [
+      {"n": 2.07, "thicknessM": 8.253250946176915e-08},
+      {"n": 1.45, "thicknessM": 7.10344827586207e-06},
+      {"n": 2.07, "thicknessM": 1.2439613526570048e-07},
+      {"n": 1.45, "thicknessM": 1.7758620689655173e-07},
+      {"n": 2.07, "thicknessM": 1.2439613526570048e-07},
+      {"n": 1.45, "thicknessM": 1.7758620689655173e-07},
+      {"n": 2.07, "thicknessM": 1.2439613526570048e-07},
+      {"n": 1.45, "thicknessM": 1.7758620689655173e-07},
+      {"n": 2.07, "thicknessM": 1.2439613526570048e-07},
+      {"n": 1.45, "thicknessM": 1.7758620689655173e-07},
+      {"n": 2.07, "thicknessM": 1.2439613526570048e-07},
+      {"n": 1.45, "thicknessM": 1.7758620689655173e-07},
+      {"n": 2.07, "thicknessM": 1.2439613526570048e-07},
+      {"n": 1.45, "thicknessM": 1.7758620689655173e-07},
+      {"n": 2.07, "thicknessM": 1.2439613526570048e-07},
+      {"n": 1.45, "thicknessM": 1.7758620689655173e-07},
+      {"n": 2.07, "thicknessM": 1.2439613526570048e-07},
+      {"n": 1.45, "thicknessM": 1.7758620689655173e-07},
+      {"n": 2.07, "thicknessM": 1.2439613526570048e-07},
+      {"n": 1.45, "thicknessM": 1.7758620689655173e-07},
+      {"n": 2.07, "thicknessM": 1.2439613526570048e-07},
+      {"n": 1.45, "thicknessM": 1.7758620689655173e-07},
+      {"n": 2.07, "thicknessM": 1.2439613526570048e-07},
+      {"n": 1.45, "thicknessM": 1.7758620689655173e-07},
+      {"n": 2.07, "thicknessM": 1.2439613526570048e-07},
+      {"n": 1.45, "thicknessM": 1.7758620689655173e-07},
+      {"n": 2.07, "thicknessM": 1.2439613526570048e-07},
+      {"n": 1.45, "thicknessM": 1.7758620689655173e-07},
+      {"n": 2.07, "thicknessM": 1.2439613526570048e-07},
+      {"n": 1.45, "thicknessM": 1.7758620689655173e-07},
+      {"n": 2.07, "thicknessM": 1.2439613526570048e-07},
+      {"n": 1.45, "thicknessM": 1.7758620689655173e-07},
+      {"n": 2.07, "thicknessM": 1.2439613526570048e-07},
+      {"n": 1.45, "thicknessM": 1.7758620689655173e-07},
+      {"n": 2.07, "thicknessM": 1.2439613526570048e-07}
+    ] }
+  },
+  "elements": [
+    { "id": "m1", "type": "mirror", "coating": "gti" },
+    { "id": "m2", "sameAs": "m1" },
+    { "id": "m3", "sameAs": "m1" },
+    { "id": "m4", "sameAs": "m1" }
+  ]
+}

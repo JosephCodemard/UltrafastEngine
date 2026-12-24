@@ -12,7 +12,7 @@ Windows use `install.bat` and `setup.bat` where the table says `install.sh` and 
 | the **Python package** (core, no plugin) | `pip install ultrafast-engine` ([PyPI](#install-from-pypi)) | Python 3.10+, the .NET 10 runtime |
 | the Python package with **some plugins** | `pip install "ultrafast-engine[coatings,hitran]"` | the same |
 | the Python package with every plugin | `pip install "ultrafast-engine[plugins]"` | the same |
-| the Python package as an isolated tool | `pipx install "ultrafast-engine[coatings]"` ([PyPI](#install-from-pypi); not run here) | the same + pipx |
+| the Python package as an isolated tool | `pipx install "ultrafast-engine[coatings]"` ([pipx](#pipx)) | the same + pipx |
 | the **`ultrafast` program** and chosen plugins, no compiling, no Python, no .NET | `sh install.sh --plugins coatings hitran` ([scripts](#install-with-the-scripts); Windows `install.bat --plugins coatings hitran`) | internet |
 | only the **coatings** plugin, with its Python module | `pip install "ultrafast-engine[coatings]"`; from a release: `python install.py --include python --plugins coatings` ([release install](#install-a-release-no-compiling)) | the same as the package |
 | every plugin of a release | `sh install.sh --all` | the same |
@@ -82,10 +82,25 @@ default install folder). No plugin is compiled into it. The NativeAOT engine, wh
 `python-native`, or build it with `./setup.sh --python --python-engine native`. There is no source distribution: the package needs the compiled engine.
 Plugins that need a vendor library (CUDA, OpenCL) load it from your computer. The OpticStudio extension is never in a wheel.
 
-With pipx the package gets its own environment and `ultrafast`, `ultrafast-mcp` and `ultrafast-plot` are put on your path:
-`pipx install "ultrafast-engine[coatings]"`; change the plugins with `pipx install --force "ultrafast-engine[coatings,hitran]"` (not run in this
-repository's checks). If both pip and [`install.sh`](#install-with-the-scripts) put an `ultrafast` on your path, the first one on the `PATH` runs:
-`ultrafast plugins paths` shows which.
+### pipx
+
+With pipx the package gets its own environment and `ultrafast`, `ultrafast-agent`, `ultrafast-mcp` and `ultrafast-plot` are put on your path.
+Plugins are named as extras at install time, or injected afterwards as plugin wheels:
+
+```bash
+pipx install "ultrafast-engine[coatings]"                       # the core and the coatings plugin
+pipx inject ultrafast-engine ultrafast-engine-hitran            # add a plugin (ultrafast-engine-<id>)
+pipx upgrade --include-injected ultrafast-engine                # upgrade the core, its extras and the injected plugins
+pipx uninject ultrafast-engine ultrafast-engine-hitran          # remove an injected plugin
+pipx install --force "ultrafast-engine[coatings,fitting]"       # or install again with the set you want
+pipx uninstall ultrafast-engine
+```
+
+Keep `--include-injected`: without it `pipx upgrade` leaves an injected plugin at its old version, and each plugin wheel is built for exactly
+one engine version. These commands were tested on macOS (Apple silicon, Python 3.12, pipx 1.22) with wheels built from this repository and
+installed from a folder (`--pip-args="--no-index --find-links <folder>"`, the folder also holding the dependencies), not from PyPI. They have
+not been tested on Linux or Windows. If both pip (or pipx) and [`install.sh`](#install-with-the-scripts) put an `ultrafast` on your path, the
+first one on the `PATH` runs: `ultrafast plugins paths` shows which.
 
 ## Install a release (no compiling)
 

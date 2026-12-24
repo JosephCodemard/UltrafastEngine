@@ -2,6 +2,11 @@
 
 ## 1.0.0 (2026-12-04)
 
+**Coating examples**
+- Examples: a new group `docs/examples/Coatings/` with six new examples (`bragg-ar`, `gires-tournois`, `monte-carlo-tolerance`, `nonlinear-mirror-mpc`, `coating-in-ner`, `thermal-mirror`), each checked against a closed form or an independent calculation. `chirped-mirror-nonlinear`, `coatings-reverse-engineering`, `coating-kerr-lens`, `capacitor-stack-voltage` and `ar-coated-crystal` moved there from `Components` and `Nonlinear`.
+- Docs: the `pipx` commands to install, inject, upgrade and remove plugins (tested on macOS arm64 with local wheels).
+- Tests: the Python tests that set `ULTRAFAST_STRICT_OPTIONS` after the engine had started now run in a strict child process (they had checked nothing; all pass in strict mode).
+
 **Optimiser, ledger, native library and adapter fixes**
 - Fixed (NativeAOT library, which the platform wheels ship): `study` and `optimize` outputs read by name (`pulse:end/energyJ`, `record:...`) failed with "unknown field" because trimming removed the members; a merit callback that returned nothing was not reported (the point scored infinity); `uf.capabilities()` did not list the element types of the compiled-in plugins. The native library is built and tested on macOS arm64.
 - Fixed: a population whose `absorbedPower` is negative (gain) in a bulk element was left out of the loss ledger; it now keeps its negative share, as in coating layers.

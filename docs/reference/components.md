@@ -469,7 +469,7 @@ at the front, by symmetry). In air the engine gives f within 1e-3 of this (n_air
 
 Tests: `CurvedFaceTests` (paraxial imaging equation, Coddington powers with Kogelnik matrices, cylindrical faces, the thick lens against
 the lensmaker's formula), `FaceSagTests` (conic sag), `FaceScreenTests` (sag screens, back focal length, mirror sign, thickness profile);
-Python `tests/test_curved_faces.py`, `tests/test_conic_faces.py`. Worked examples: [thick lens](../examples/Components/thick-lens/README.md) (cardinal points and the waist behind a biconvex lens against the lensmaker's equation), [AR-coated crystal](../examples/Nonlinear/ar-coated-crystal/README.md) (B behind a flat and a curved front face) and [B across a convex plate](../examples/Components/lens-radial-b/README.md).
+Python `tests/test_curved_faces.py`, `tests/test_conic_faces.py`. Worked examples: [thick lens](../examples/Components/thick-lens/README.md) (cardinal points and the waist behind a biconvex lens against the lensmaker's equation), [AR-coated crystal](../examples/Coatings/ar-coated-crystal/README.md) (B behind a flat and a curved front face) and [B across a convex plate](../examples/Components/lens-radial-b/README.md).
 
 ## Plate
 

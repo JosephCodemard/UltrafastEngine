@@ -23,7 +23,7 @@ for sub in ("coatings", "fitting"):
 
 from ultrafast import build as b  # noqa: E402
 from ultrafast import types as T  # noqa: E402
-from conftest import requires_engine  # noqa: E402
+from conftest import requires_engine, in_strict_process  # noqa: E402
 
 
 def _defs():
@@ -212,10 +212,10 @@ def test_coating_builders_compose_into_elements():
 
 
 @requires_engine
-def test_engine_accepts_the_built_coatings_in_strict_mode(monkeypatch):
+@in_strict_process
+def test_engine_accepts_the_built_coatings_in_strict_mode():
     """The engine reads every coating builder's output without an unknown-key error (strict options)."""
     import ultrafast as uf
-    monkeypatch.setenv("ULTRAFAST_STRICT_OPTIONS", "1")
     wl = [1.0e-6 + 0.01e-6 * i for i in range(10)]
     coatings = {
         "ar1": b.coating_ar(layers=1, design_wavelength_m=1.03e-6, design_angle_rad=0.2),
@@ -375,3 +375,13 @@ def test_coating_nonlinear_builders_take_every_key(defname, builder):
 def test_response_takes_the_substrate_slab_and_the_command_keys():
     import ultrafast_coatings as co
     assert _accepts(co.response, "substrateSlab") and _accepts(co.material, "epsilon") and _accepts(co.response, "holdKx")
+
+
+@requires_engine
+@in_strict_process
+def test_strict_mode_is_in_force():
+    """The control of the strict tests: a misspelt element key is an error, not a warning."""
+    import ultrafast as uf
+    system = b.system("s", [dict(b.gap("g", 1.0), lenghtM=1.0)])
+    with pytest.raises(Exception, match="lenghtM"):
+        uf.run(system, b.run_spec(b.pulse(1.03e-6, 200e-15, energy=1e-6)))

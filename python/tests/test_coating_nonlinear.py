@@ -9,7 +9,7 @@ Level 1 (Level 1.5 on a face is an error naming ``level1``).
 import pytest
 
 from ultrafast import build as b
-from conftest import requires_engine
+from conftest import requires_engine, in_strict_process
 
 LAM = 1.03e-6
 
@@ -41,8 +41,8 @@ def _run(energy, n2):
 
 
 @requires_engine
-def test_mirror_with_a_nonlinear_coating_reports_b_linear_in_the_energy(monkeypatch):
-    monkeypatch.setenv("ULTRAFAST_STRICT_OPTIONS", "1")
+@in_strict_process
+def test_mirror_with_a_nonlinear_coating_reports_b_linear_in_the_energy():
     n2 = {"H": 7e-19, "L": 2.5e-20}
     r1, r2 = _run(1e-6, n2), _run(2e-6, n2)
     e1, e2 = r1.summary["elements"][0], r2.summary["elements"][0]
@@ -65,8 +65,8 @@ def _face_run(energy, n2, carriers=None):
 
 
 @requires_engine
-def test_faces_with_a_nonlinear_coating_report_b_linear_in_the_energy(monkeypatch):
-    monkeypatch.setenv("ULTRAFAST_STRICT_OPTIONS", "1")
+@in_strict_process
+def test_faces_with_a_nonlinear_coating_report_b_linear_in_the_energy():
     n2 = {"B": 7e-19, "D": 5e-19}
     e1 = _face_run(1e-4, n2).summary["elements"][0]
     e2 = _face_run(2e-4, n2).summary["elements"][0]
