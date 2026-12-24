@@ -1,0 +1,433 @@
+{
+  "$schema": "../../../schemas/ufs.schema.json",
+  "format": "ultrafast-system",
+  "version": 2,
+  "name": "bench-09",
+  "description": "The cell of bench-06 with a 32-layer chirped mirror stack with nonlinear layers",
+  "materials": {
+    "Ar2bar": {
+      "gas": {
+        "species": "Ar",
+        "pressureBar": 2.0,
+        "temperatureK": 293.15
+      }
+    }
+  },
+  "coatings": {
+    "mpc_mirror": {
+      "kind": "stack",
+      "name": "32-layer stack",
+      "layers": [
+        {
+          "material": "Ta2O5",
+          "thicknessM": 3.547082186390023e-08
+        },
+        {
+          "material": "SiO2_film",
+          "thicknessM": 2.865007377272272e-07
+        },
+        {
+          "material": "Ta2O5",
+          "thicknessM": 4.127361835530582e-08
+        },
+        {
+          "material": "SiO2_film",
+          "thicknessM": 2.805412368507922e-07
+        },
+        {
+          "material": "Ta2O5",
+          "thicknessM": 4.715312010246787e-08
+        },
+        {
+          "material": "SiO2_film",
+          "thicknessM": 2.7447412025496116e-07
+        },
+        {
+          "material": "Ta2O5",
+          "thicknessM": 5.310930861336423e-08
+        },
+        {
+          "material": "SiO2_film",
+          "thicknessM": 2.6829939460649424e-07
+        },
+        {
+          "material": "Ta2O5",
+          "thicknessM": 5.914216595327437e-08
+        },
+        {
+          "material": "SiO2_film",
+          "thicknessM": 2.620170663973913e-07
+        },
+        {
+          "material": "Ta2O5",
+          "thicknessM": 6.525167472383485e-08
+        },
+        {
+          "material": "SiO2_film",
+          "thicknessM": 2.556271419505671e-07
+        },
+        {
+          "material": "Ta2O5",
+          "thicknessM": 7.143781804303041e-08
+        },
+        {
+          "material": "SiO2_film",
+          "thicknessM": 2.4912962742530644e-07
+        },
+        {
+          "material": "Ta2O5",
+          "thicknessM": 7.77005795260725e-08
+        },
+        {
+          "material": "SiO2_film",
+          "thicknessM": 2.4252452882251075e-07
+        },
+        {
+          "material": "Ta2O5",
+          "thicknessM": 8.403994326711996e-08
+        },
+        {
+          "material": "SiO2_film",
+          "thicknessM": 2.35811851989744e-07
+        },
+        {
+          "material": "Ta2O5",
+          "thicknessM": 9.045589382179951e-08
+        },
+        {
+          "material": "SiO2_film",
+          "thicknessM": 2.2899160262608787e-07
+        },
+        {
+          "material": "Ta2O5",
+          "thicknessM": 9.694841619048501e-08
+        },
+        {
+          "material": "SiO2_film",
+          "thicknessM": 2.2206378628681376e-07
+        },
+        {
+          "material": "Ta2O5",
+          "thicknessM": 1.0351749580229854e-07
+        },
+        {
+          "material": "SiO2_film",
+          "thicknessM": 2.1502840838788006e-07
+        },
+        {
+          "material": "Ta2O5",
+          "thicknessM": 1.1016311849979649e-07
+        },
+        {
+          "material": "SiO2_film",
+          "thicknessM": 2.0788547421026204e-07
+        },
+        {
+          "material": "Ta2O5",
+          "thicknessM": 1.1688527052430756e-07
+        },
+        {
+          "material": "SiO2_film",
+          "thicknessM": 2.0063498890412144e-07
+        },
+        {
+          "material": "Ta2O5",
+          "thicknessM": 1.236839385018901e-07
+        },
+        {
+          "material": "SiO2_film",
+          "thicknessM": 1.9327695749282335e-07
+        },
+        {
+          "material": "Ta2O5",
+          "thicknessM": 1.3055910942987912e-07
+        },
+        {
+          "material": "SiO2_film",
+          "thicknessM": 1.8581138487680545e-07
+        }
+      ],
+      "nonlinear": {
+        "n2M2PerW": {
+          "Ta2O5_film": 6.2e-19,
+          "SiO2_film": 2.2e-20
+        },
+        "beamRadiusM": 0.0006779841762727892
+      }
+    },
+    "ar": {
+      "kind": "ar",
+      "R": 0.002
+    }
+  },
+  "elements": [
+    {
+      "id": "win_in_front",
+      "type": "interface",
+      "mode": "refract",
+      "before": "Air",
+      "after": "FusedSilica",
+      "aoiDeg": 0.0,
+      "coating": "ar"
+    },
+    {
+      "id": "win_in",
+      "type": "bulk",
+      "material": "FusedSilica",
+      "lengthM": 0.003,
+      "nonlinear": false
+    },
+    {
+      "id": "win_in_back",
+      "type": "interface",
+      "mode": "refract",
+      "before": "FusedSilica",
+      "after": "Ar2bar",
+      "aoiDeg": 0.0,
+      "coating": "ar"
+    },
+    {
+      "id": "to_cell",
+      "type": "gap",
+      "material": "Ar2bar",
+      "lengthM": 0.1
+    },
+    {
+      "id": "pass01",
+      "type": "bulk",
+      "material": "Ar2bar",
+      "lengthM": 0.55,
+      "beam": {
+        "kind": "gaussian",
+        "w0M": 0.00015,
+        "zWaistM": 0.275,
+        "m2": 1.1
+      }
+    },
+    {
+      "id": "m01",
+      "type": "mirror",
+      "before": "Ar2bar",
+      "aoiDeg": 0.0,
+      "coating": "mpc_mirror",
+      "semiDiameterM": 0.0127,
+      "beamRadiusM": 0.0006779841762727892
+    },
+    {
+      "id": "pass02",
+      "sameAs": "pass01",
+      "label": "pass 2"
+    },
+    {
+      "id": "m02",
+      "sameAs": "m01",
+      "label": "mirror 2"
+    },
+    {
+      "id": "pass03",
+      "sameAs": "pass01",
+      "label": "pass 3"
+    },
+    {
+      "id": "m03",
+      "sameAs": "m01",
+      "label": "mirror 3"
+    },
+    {
+      "id": "pass04",
+      "sameAs": "pass01",
+      "label": "pass 4"
+    },
+    {
+      "id": "m04",
+      "sameAs": "m01",
+      "label": "mirror 4"
+    },
+    {
+      "id": "pass05",
+      "sameAs": "pass01",
+      "label": "pass 5"
+    },
+    {
+      "id": "m05",
+      "sameAs": "m01",
+      "label": "mirror 5"
+    },
+    {
+      "id": "pass06",
+      "sameAs": "pass01",
+      "label": "pass 6"
+    },
+    {
+      "id": "m06",
+      "sameAs": "m01",
+      "label": "mirror 6"
+    },
+    {
+      "id": "pass07",
+      "sameAs": "pass01",
+      "label": "pass 7"
+    },
+    {
+      "id": "m07",
+      "sameAs": "m01",
+      "label": "mirror 7"
+    },
+    {
+      "id": "pass08",
+      "sameAs": "pass01",
+      "label": "pass 8"
+    },
+    {
+      "id": "m08",
+      "sameAs": "m01",
+      "label": "mirror 8"
+    },
+    {
+      "id": "pass09",
+      "sameAs": "pass01",
+      "label": "pass 9"
+    },
+    {
+      "id": "m09",
+      "sameAs": "m01",
+      "label": "mirror 9"
+    },
+    {
+      "id": "pass10",
+      "sameAs": "pass01",
+      "label": "pass 10"
+    },
+    {
+      "id": "m10",
+      "sameAs": "m01",
+      "label": "mirror 10"
+    },
+    {
+      "id": "pass11",
+      "sameAs": "pass01",
+      "label": "pass 11"
+    },
+    {
+      "id": "m11",
+      "sameAs": "m01",
+      "label": "mirror 11"
+    },
+    {
+      "id": "pass12",
+      "sameAs": "pass01",
+      "label": "pass 12"
+    },
+    {
+      "id": "m12",
+      "sameAs": "m01",
+      "label": "mirror 12"
+    },
+    {
+      "id": "pass13",
+      "sameAs": "pass01",
+      "label": "pass 13"
+    },
+    {
+      "id": "m13",
+      "sameAs": "m01",
+      "label": "mirror 13"
+    },
+    {
+      "id": "pass14",
+      "sameAs": "pass01",
+      "label": "pass 14"
+    },
+    {
+      "id": "m14",
+      "sameAs": "m01",
+      "label": "mirror 14"
+    },
+    {
+      "id": "pass15",
+      "sameAs": "pass01",
+      "label": "pass 15"
+    },
+    {
+      "id": "m15",
+      "sameAs": "m01",
+      "label": "mirror 15"
+    },
+    {
+      "id": "pass16",
+      "sameAs": "pass01",
+      "label": "pass 16"
+    },
+    {
+      "id": "m16",
+      "sameAs": "m01",
+      "label": "mirror 16"
+    },
+    {
+      "id": "pass17",
+      "sameAs": "pass01",
+      "label": "pass 17"
+    },
+    {
+      "id": "m17",
+      "sameAs": "m01",
+      "label": "mirror 17"
+    },
+    {
+      "id": "pass18",
+      "sameAs": "pass01",
+      "label": "pass 18"
+    },
+    {
+      "id": "m18",
+      "sameAs": "m01",
+      "label": "mirror 18"
+    },
+    {
+      "id": "pass19",
+      "sameAs": "pass01",
+      "label": "pass 19"
+    },
+    {
+      "id": "m19",
+      "sameAs": "m01",
+      "label": "mirror 19"
+    },
+    {
+      "id": "pass20",
+      "sameAs": "pass01",
+      "label": "pass 20"
+    },
+    {
+      "id": "from_cell",
+      "type": "gap",
+      "material": "Ar2bar",
+      "lengthM": 0.1
+    },
+    {
+      "id": "win_out_front",
+      "type": "interface",
+      "mode": "refract",
+      "before": "Ar2bar",
+      "after": "FusedSilica",
+      "aoiDeg": 0.0,
+      "coating": "ar"
+    },
+    {
+      "id": "win_out",
+      "type": "bulk",
+      "material": "FusedSilica",
+      "lengthM": 0.003,
+      "nonlinear": false
+    },
+    {
+      "id": "win_out_back",
+      "type": "interface",
+      "mode": "refract",
+      "before": "FusedSilica",
+      "after": "Air",
+      "aoiDeg": 0.0,
+      "coating": "ar"
+    }
+  ]
+}

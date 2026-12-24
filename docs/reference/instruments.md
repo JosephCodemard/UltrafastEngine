@@ -231,7 +231,7 @@ S(τ) = ∫ I(t) G(t - τ) dt.
 
 The pulse needs its pedestal: give the input one ([run spec: pedestal](run-spec.md#pedestal)), let ghosts of plates
 and ND filters ([components](components.md#ghost-reflections)) and nonlinear conversion of post-pulses create
-pre-pulses, and widen the window when the features are far from the peak. [Tutorial 5](../tutorials/05-contrast.md)
+pre-pulses, and widen the window when the features are far from the peak. The [contrast chain example](../examples/LaserSystems/contrast-chain/README.md)
 follows a pre-pulse through an amplifier chain.
 
 

@@ -1,47 +1,56 @@
 #!/usr/bin/env python3
-"""Tutorial 4: writes the "lab recordings" in data/ for run-measured.json and run-fit.json.
+"""Write the "recorded" data of tutorial 7 into data/: the bench-06 cell with a TRUE argon pressure, measured through a
+spectrometer and an autocorrelator, with noise and a background added. Nothing else reads the true value.
 
-They are simulated with values the run files do not know (energy 260 nJ, input chirp +120 fs^2), with noise
-added. In your own work these files come from your instruments.
+You only need this to regenerate the files (they are committed). In real life they come from your lab.
 
-    python docs/tutorials/files/make_data.py
+    python make_data.py            # writes data/spectrum.csv and data/autocorrelation.csv
 """
 import json
 import os
 import re
-import sys
-from pathlib import Path
 
 import numpy as np
 
-here = Path(__file__).resolve().parent
-sys.path.insert(0, str(here.parents[2] / "python" / "src"))
-import ultrafast as uf  # noqa: E402
+import ultrafast as uf
 
-rng = np.random.default_rng(7)
-spec = json.loads(re.sub(r"//[^\n]*", "", (here / "run.json").read_text()))
-spec["pulse"]["energyJ"] = 260e-9
-spec["pulse"]["chirp"] = {"gddFs2": 120}
-res = uf.run(uf.System.load(str(here / "plate.ufs")), spec)
-(here / "data").mkdir(exist_ok=True)
+HERE = os.path.dirname(os.path.abspath(__file__))
+TRUE_PRESSURE_BAR = 2.4        # the answer of tutorial 7; the fit must find it from the recordings
+rng = np.random.default_rng(2026)
 
-# a spectrometer export: wavelength in nm, arbitrary counts, a dark offset and some noise; a comment line on top
-lam, s = res["spectrometer_wavelength_m"], res["spectrometer_spectrum"]
-o = np.argsort(lam)
-grid = np.arange(740, 860.01, 0.25)
-counts = 12 + 3000 * np.interp(grid * 1e-9, lam[o], s[o] / s.max()) + rng.normal(0, 15, grid.size)
-with open(here / "data" / "spectrum_end.csv", "w") as f:
-    f.write("# exported by MySpectrometer, integration 10 ms\n")
-    f.write("wavelength_nm,counts\n")
-    for x, y in zip(grid, counts):
-        f.write(f"{x:.2f},{y:.1f}\n")
 
-# an autocorrelator export: delay in ps, normalised signal
-d, a = res["autocorrelator_delay_s"], res["autocorrelator_signal"]
-dg = np.arange(-0.3, 0.3001, 0.003)
-ac = np.interp(dg * 1e-12, d, a / a.max()) + rng.normal(0, 0.01, dg.size)
-np.savetxt(here / "data" / "autocorrelation_end.csv", np.c_[dg, ac], delimiter=",", header="delay_ps,signal", comments="", fmt="%.6g")
+def jsonc(path):
+    """Read a JSON file that may hold // comments."""
+    with open(path, encoding="utf-8") as f:
+        return json.loads(re.sub(r"//[^\n]*", "", f.read()))
 
-# a power meter reading (average power at 1 kHz -> energy per pulse)
-(here / "data" / "power_end.json").write_text(json.dumps({"energyJ": res.summary["output"]["energyJ"] * 1.01}, indent=1))
-print("wrote", sorted(p.name for p in (here / "data").iterdir()))
+
+system = jsonc(os.path.join(HERE, "bench-06.ufs"))
+system["materials"]["Ar2bar"]["gas"]["pressureBar"] = TRUE_PRESSURE_BAR
+spec = jsonc(os.path.join(HERE, "run-06.json"))
+spec["instruments"] = [
+    {"kind": "spectrometer", "name": "spec", "at": "end", "resolutionM": 0.2e-9},
+    {"kind": "autocorrelator", "name": "ac", "at": "end"},
+]
+res = uf.run(system, spec)
+
+data = os.path.join(HERE, "data")
+os.makedirs(data, exist_ok=True)
+
+# 1) spectrometer: counts on a 0.2 nm grid from 940 to 1120 nm (the edges are dark, so 'background auto' finds the floor),
+#    30 counts of dark background, shot noise
+lam, s = res["spec_wavelength_m"], res["spec_spectrum"]
+grid = np.arange(940, 1120.01, 0.2) * 1e-9
+counts = 30 + 4000 * np.interp(grid, lam, s, left=0, right=0) / s.max()
+counts = rng.poisson(counts).astype(float)
+np.savetxt(os.path.join(data, "spectrum.csv"), np.c_[grid * 1e9, counts], delimiter=",",
+           header="wavelength_nm,counts", comments="", fmt="%.2f")
+
+# 2) intensity autocorrelation, delay in fs, 1 % noise
+d, a = res["ac_delay_s"], res["ac_signal"]
+dg = np.arange(-400, 400.1, 4.0) * 1e-15
+ac = np.interp(dg, d, a, left=0, right=0) + 0.01 * rng.standard_normal(dg.size)
+np.savetxt(os.path.join(data, "autocorrelation.csv"), np.c_[dg * 1e15, ac], delimiter=",",
+           header="delay_fs,signal", comments="", fmt="%.5g")
+print("wrote", sorted(os.listdir(data)), "| energy", res.summary["output"]["energyJ"],
+      "| B", round(res.summary["totals"]["bIntegralRad"], 3))

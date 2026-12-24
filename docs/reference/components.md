@@ -462,7 +462,7 @@ at the front, by symmetry). In air the engine gives f within 1e-3 of this (n_air
     glass (`faceSagOverRayleighRange`), are warnings.
   * **Not applied:** tilted curved faces and the spatial grids of `crystal` and `gain` elements (the profile is not focused by their
     faces; the compiler warns); on radial grids Rx != Ry uses the mean curvature. The screen is the thin-element approximation: its
-    spherical aberration does not depend on the bending of a lens. See [limitations](../design/limitations.md).
+    spherical aberration does not depend on the bending of a lens. See [limitations](../capabilities.md#known-limitations).
   * For a 1-D element the faces focus the tracked beam, and the next spatial element rescales its profile from it (a note).
 * The thermal lens of a gain element is sized with the beam at the entrance.
 * At total internal reflection on a curved face the tracked beam gets neither refraction nor power (a note and a warning).

@@ -86,7 +86,7 @@ def test_tutorial_10_fid_numbers_with_the_subset():
         uf.version()
     except Exception:
         pytest.skip("engine library not built")
-    req = json.load(open(ROOT / "docs" / "tutorials" / "new" / "files" / "fid-10.json", encoding="utf-8"))
+    req = json.load(open(ROOT / "docs" / "tutorials" / "files" / "fid-10.json", encoding="utf-8"))
     req["command"] = "hitran.fid"
     req["air"]["dataDir"] = str(DIR)      # the process environment is read once when the engine starts
     try:

@@ -6,8 +6,7 @@ Four beams pass a 1 mm iris and are imaged at four distances. The beams are a Ga
 10, w = 1.5 mm), a uniform beam (a hard-edged tophat of radius 3 mm, a plane wave as far as the iris is concerned) and a square
 flat-top (half-width 1.5 mm). The round beams pass a round iris of radius a = 1 mm; the square beam passes a 2 x 2 mm square aperture. The
 distances are where the Fresnel number N = a² / (λ z) of the opening is 3, 2 and 1, and the far zone at 5 m (N = 0.19). `compare.py`
-checks every pattern against the Fresnel diffraction integral, which it evaluates by its own quadrature. The step-by-step version is
-[Tutorial 6: Diffraction by an iris](../../../tutorials/06-diffraction.md).
+checks every pattern against the Fresnel diffraction integral, which it evaluates by its own quadrature.
 
 ![Fluence cuts: engine (solid) and Fresnel integral (dashed)](diffraction-cuts.png)
 

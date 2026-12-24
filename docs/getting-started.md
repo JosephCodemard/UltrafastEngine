@@ -94,7 +94,7 @@ ultrafast run docs/examples/GettingStarted/spm-plate/plate.ufs docs/examples/Get
 instrument. `ultrafast validate <system.ufs>` checks a system without running it, `ultrafast describe` lists
 what the engine will do with each element, and `ultrafast template run.json` writes a commented run spec.
 
-Next: the [tutorials](tutorials/index.md) walk you from this first run to diagnostics, larger systems and
-comparing with your own measured data. Then the examples in `docs/examples/` (README there), e.g. `docs/examples/LaserSystems/shg-lbo` → `docs/examples/LaserSystems/nopcpa-bbo` for frequency
+Next: the [tutorials](tutorials/index.md) walk you from a first run to a multipass cell, your own measured data, designed mirrors and
+the contrast of the pulse. Then the examples in `docs/examples/` (README there), e.g. `docs/examples/LaserSystems/shg-lbo` → `docs/examples/LaserSystems/nopcpa-bbo` for frequency
 conversion and OPCPA, and `ultrafast crystal BBO --process shg --fundamental 1030e-9` for the phase-matching
 calculator. Plot any results folder with `ultrafast-plot results`.

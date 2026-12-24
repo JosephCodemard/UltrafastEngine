@@ -1,7 +1,7 @@
 # HITRAN line subset (H2O and CO2, 1008 to 1053 nm): fetched, not shipped
 
 This folder holds the script that fetches a small HITRAN line list for the tests and tutorials that need real lines
-(for example [tutorial 10](../../tutorials/new/10-air-delayed-light-contrast.md)). **The data files are not in the
+(for example [tutorial 10](../../tutorials/10-air-delayed-light-contrast.md)). **The data files are not in the
 repository.** HITRAN is distributed under its own [terms of use](https://hitran.org/terms-of-use/); this project never
 redistributes it. You download the lines yourself, once:
 
@@ -32,7 +32,7 @@ list: for another band, use `python -m ultrafast_hitran download` with your own 
 starts):
 
 ```bash
-export ULTRAFAST_HITRAN_DIR=/path/to/repository/docs/assets/hitran     # from docs/tutorials/new/files: ../../../assets/hitran
+export ULTRAFAST_HITRAN_DIR=/path/to/repository/docs/assets/hitran     # from docs/tutorials/files: ../../assets/hitran
 ```
 
 The tests that need the files (`python/tests/test_hitran_subset.py`) skip with a message when the files are absent.

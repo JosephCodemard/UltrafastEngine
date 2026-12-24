@@ -264,8 +264,8 @@ The three steps above, with the numbers of one run. Things to try:
 * Set `"freezeGrid": false` in `"fit"` to let each run size its own grid (slower, and less smooth for the fit).
 
 See [Measured data](../../../reference/measured-data.md) for every comparison option, [the fitting plugin](../../../plugins/fitting.md) for the fit, and
-[the tutorial](../../../tutorials/04-measured-data.md) for a step-by-step walkthrough with your own data.
+[the tutorial](../../../tutorials/07-your-own-data.md) for a step-by-step walkthrough with your own data.
 
 ## Limits
 
-The fit is a local linearised estimate: the error bars assume the parameters are close to the optimum and the model is right (a wrong instrument model biases the result, as the third item above shows). The recordings are synthetic, made by `make_data.py` from the same model. Related: [Instruments](../../../reference/instruments.md), [the tutorial](../../../tutorials/04-measured-data.md).
+The fit is a local linearised estimate: the error bars assume the parameters are close to the optimum and the model is right (a wrong instrument model biases the result, as the third item above shows). The recordings are synthetic, made by `make_data.py` from the same model. Related: [Instruments](../../../reference/instruments.md), [the tutorial](../../../tutorials/07-your-own-data.md).

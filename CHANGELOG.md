@@ -2,6 +2,11 @@
 
 ## 1.0.0 (2026-12-04)
 
+**Tutorials and documentation order**
+- Docs: ten tutorials on one bench (`docs/tutorials/01-your-first-simulation.md` to `10-air-delayed-light-contrast.md`), with CLI and Python tabs, replace the previous six. Tutorial 9 (a coated mirror) is new. The tutorials index is a chooser of which page to read; the files are in `docs/tutorials/files/`.
+- Docs: the example groups go from the simplest to the most advanced in the examples index, the gallery and the site navigation. The HITRAN test lines page is in the navigation.
+- Tools: `build/example_check.py` skips command lines marked `# manual` (test in `test_public_docs.py`).
+
 **Review fixes before the engine freeze: carrier-resolved steps, Yudin-Ivanov booking, M², coating absorption; release pipeline**
 - Fixed: the carrier-resolved step cap (π / D over the bins the drive reaches) came from the entrance field only, so a spectrum that broadened inside the element drove bands with larger mismatches that it did not see (a 2 cm fibre at 150 kW, 20 times broadening, ended 1.9e-3 from its converged field at the default tolerance). The cap is now re-evaluated on the field every 4 accepted steps, on the CPU and on the GPU alike (7.0e-6 in 29170 steps; the 20 kW fibre: 2.2e-7 in 12174 steps, 2.3e-6 in 1772 before). The note gives the smallest cap and the entrance value.
 - Fixed: the cap estimated a cubic drive (e³) even in a medium without a cubic term; a χ(2) medium with n2 = 0 now drives e² only.

@@ -31,7 +31,7 @@ and then reused with other inputs, and they can be undone for backward propagati
 Worked example: [`docs/examples/DigitalTwin/transforms`](../examples/DigitalTwin/transforms/README.md) fits a CPA line's residual
 dispersion, gain narrowing, post-pulse and ASE pedestal from a spectrum, a d-scan, a cross-correlator and a power
 meter. It then applies the fitted line to a new seed and propagates the measured output back to the seed. Example 21
-([`Diagnostics/measured-data`](../examples/Diagnostics/measured-data/README.md)) and [Tutorial 4](../tutorials/04-measured-data.md)
+([`Diagnostics/measured-data`](../examples/Diagnostics/measured-data/README.md)) and [Tutorial 7](../tutorials/07-your-own-data.md)
 fit numbers of an existing system by path.
 
 ## Quick start

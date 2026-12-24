@@ -2,7 +2,7 @@
 
 The one rule book for everything UltrafastEngine writes for people: documentation pages, example READMEs, tutorials, CLI and
 engine messages (warnings, errors), Python docstrings and code comments. It codifies what the best existing pages already do
-([Concepts](../concepts.md), [Nonlinear physics](../reference/nonlinear.md), [Tutorial 1](../tutorials/01-first-run.md)). The word list
+([Concepts](../concepts.md), [Nonlinear physics](../reference/nonlinear.md), [Tutorial 1](../tutorials/01-your-first-simulation.md)). The word list
 and the term list below are tables in a fixed format so that a linter can read them.
 
 **Scope of the spelling and term rules.** They apply to prose. They do not apply to code: JSON keys, element types, option

@@ -84,8 +84,8 @@ The documentation is at **<https://josephcodemard.github.io/UltrafastEngine/>**.
 
 | | |
 |---|---|
-| [Getting started](docs/getting-started.md) and the [first tutorial](docs/tutorials/01-first-run.md) | your first simulation, then diagnostics, larger systems and your own measured data |
-| [Examples gallery](docs/examples/README.md) ([figures](docs/gallery.md)) | 67 worked systems, each with its code, its figure and the numbers to expect |
+| [Getting started](docs/getting-started.md) and the [tutorials](docs/tutorials/index.md) | your first simulation, then ten steps on one bench up to your own data, designed mirrors and contrast |
+| [Examples gallery](docs/examples/README.md) ([figures](docs/gallery.md)) | 81 worked systems, each with its code, its figure and the numbers to expect |
 | [Capabilities and limitations](docs/capabilities.md) | what is modelled, how it is validated, and what is not |
 | [Reference](docs/reference/system-file.md) | system file, run spec, every element and instrument, models and results |
 | [Plugins](docs/plugins/index.md) | fitting, gpu, hitran, ao and twin, plus zemax for OpticStudio export: [installing](docs/install.md#plugin-folders-check-install-find) and [writing your own](docs/reference/plugins.md) |

@@ -20,8 +20,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 EXAMPLES = ROOT / "docs" / "examples"
 OUT = ROOT / "docs" / "gallery.md"
-GROUPS = ["GettingStarted", "LaserSystems", "Nonlinear", "Diffraction", "Wavefronts", "Branched", "Diagnostics", "Components", "Coatings", "Computing",
-          "AdaptiveOptics", "DigitalTwin", "Fibres", "Interop"]
+GROUPS = ["GettingStarted", "Components", "Diagnostics", "Fibres", "Nonlinear", "LaserSystems", "Diffraction", "Wavefronts",
+          "Branched", "Coatings", "DigitalTwin", "AdaptiveOptics", "Computing", "Interop"]
 
 
 def summary(readme: Path) -> tuple:

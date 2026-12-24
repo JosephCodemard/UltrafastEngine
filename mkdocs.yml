@@ -12,6 +12,9 @@ exclude_docs: |
   design/
   examples/_template.md
   # generated run output (validation reports etc.), not pages
+  tutorials/files/results*/
+  tutorials/files/cpa_results/
+  tutorials/files/retrieved*/
   examples/**/results*/
   plugins/guides/**/results-plugin/
   guides/**/results-plugin/
@@ -39,12 +42,16 @@ nav:
       - Roadmap: roadmap.md
   - Tutorials:
       - Overview: tutorials/index.md
-      - "1. First simulation": tutorials/01-first-run.md
-      - "2. Diagnostics": tutorials/02-diagnostics.md
-      - "3. Larger systems": tutorials/03-larger-systems.md
-      - "4. Measured data": tutorials/04-measured-data.md
-      - "5. Amplifier contrast": tutorials/05-contrast.md
-      - "6. Iris diffraction": tutorials/06-diffraction.md
+      - "1. First simulation": tutorials/01-your-first-simulation.md
+      - "2. Units and grids": tutorials/02-units-grids-checks.md
+      - "3. Glass and dispersion": tutorials/03-glass-and-dispersion.md
+      - "4. Self-phase modulation": tutorials/04-self-phase-modulation.md
+      - "5. Seeing the pulse": tutorials/05-seeing-the-pulse.md
+      - "6. A multipass cell": tutorials/06-a-multipass-cell.md
+      - "7. Your own data": tutorials/07-your-own-data.md
+      - "8. Many runs, fast": tutorials/08-many-runs-fast.md
+      - "9. A coated mirror": tutorials/09-a-coated-mirror.md
+      - "10. Air and contrast": tutorials/10-air-delayed-light-contrast.md
       - Tutorial files: tutorials/files/README.md
   - Examples:
       - Overview: examples/README.md
@@ -57,6 +64,35 @@ nav:
           - User element: examples/GettingStarted/user-element/README.md
           - Custom medium: examples/GettingStarted/custom-nonlinear-medium/README.md
           - Overriding: examples/GettingStarted/overriding/README.md
+      - Components:
+          - Polarisation and coatings: examples/Components/polarization-coatings/README.md
+          - Components and beam tracking: examples/Components/components/README.md
+          - Thick lens: examples/Components/thick-lens/README.md
+          - Brewster polariser: examples/Components/brewster-polariser/README.md
+          - Convex plate, B across the aperture: examples/Components/lens-radial-b/README.md
+      - Diagnostics:
+          - Instrument tour: examples/Diagnostics/instrument-tour/README.md
+          - Modelled autocorrelator: examples/Diagnostics/modelled-autocorrelator/README.md
+          - Modelled instruments: examples/Diagnostics/modelled-instruments/README.md
+          - Third-order correlator: examples/Diagnostics/third-order-cross-correlator/README.md
+          - Non-collinear correlators: examples/Diagnostics/noncollinear-correlators/README.md
+          - Measured data: examples/Diagnostics/measured-data/README.md
+          - Delayed light: examples/Diagnostics/delayed-light/README.md
+      - Fibres:
+          - Overview: examples/Fibres/README.md
+          - Soliton breathing: examples/Fibres/soliton-breathing/README.md
+          - Raman soliton shift: examples/Fibres/raman-soliton-shift/README.md
+          - SPM compression: examples/Fibres/spm-compression/README.md
+      - Nonlinear:
+          - Argon MPC: examples/Nonlinear/mpc-argon/README.md
+          - Air-glass MPC: examples/Nonlinear/hybrid-air-glass-mpc/README.md
+          - Carrier-resolved: examples/Nonlinear/carrier-resolved/README.md
+          - Spatial Kerr: examples/Nonlinear/spatial-kerr/README.md
+          - Filament in air: examples/Nonlinear/filament/README.md
+          - Supercontinuum: examples/Nonlinear/supercontinuum/README.md
+          - NER, measured input: examples/Nonlinear/ner-measured-input/README.md
+          - Small-scale self-focusing: examples/Nonlinear/small-scale-self-focusing/README.md
+          - PPLN DFG: examples/Nonlinear/ppln-dfg/README.md
       - Laser systems:
           - Stretcher and compressor: examples/LaserSystems/stretcher-compressor/README.md
           - Yb multipass CPA: examples/LaserSystems/yb-multipass-cpa/README.md
@@ -68,16 +104,6 @@ nav:
           - OPCPA in BBO: examples/LaserSystems/nopcpa-bbo/README.md
           - Non-collinear OPA: examples/LaserSystems/noncollinear-opa/README.md
           - Contrast chain: examples/LaserSystems/contrast-chain/README.md
-      - Nonlinear:
-          - Argon MPC: examples/Nonlinear/mpc-argon/README.md
-          - Air-glass MPC: examples/Nonlinear/hybrid-air-glass-mpc/README.md
-          - Carrier-resolved: examples/Nonlinear/carrier-resolved/README.md
-          - Spatial Kerr: examples/Nonlinear/spatial-kerr/README.md
-          - Filament in air: examples/Nonlinear/filament/README.md
-          - Supercontinuum: examples/Nonlinear/supercontinuum/README.md
-          - NER, measured input: examples/Nonlinear/ner-measured-input/README.md
-          - Small-scale self-focusing: examples/Nonlinear/small-scale-self-focusing/README.md
-          - PPLN DFG: examples/Nonlinear/ppln-dfg/README.md
       - Diffraction:
           - Iris diffraction: examples/Diffraction/iris-diffraction/README.md
           - Tilt fringes: examples/Diffraction/tilt-fringes/README.md
@@ -91,20 +117,6 @@ nav:
           - f-2f and CEP: examples/Branched/f2f-cep/README.md
           - Schematics: examples/Branched/system-schematics/README.md
           - Pump-probe: examples/Branched/pump-probe/README.md
-      - Diagnostics:
-          - Instrument tour: examples/Diagnostics/instrument-tour/README.md
-          - Modelled autocorrelator: examples/Diagnostics/modelled-autocorrelator/README.md
-          - Modelled instruments: examples/Diagnostics/modelled-instruments/README.md
-          - Third-order correlator: examples/Diagnostics/third-order-cross-correlator/README.md
-          - Non-collinear correlators: examples/Diagnostics/noncollinear-correlators/README.md
-          - Measured data: examples/Diagnostics/measured-data/README.md
-          - Delayed light: examples/Diagnostics/delayed-light/README.md
-      - Components:
-          - Polarisation and coatings: examples/Components/polarization-coatings/README.md
-          - Components and beam tracking: examples/Components/components/README.md
-          - Thick lens: examples/Components/thick-lens/README.md
-          - Brewster polariser: examples/Components/brewster-polariser/README.md
-          - Convex plate, B across the aperture: examples/Components/lens-radial-b/README.md
       - Coatings:
           - Overview: examples/Coatings/README.md
           - Bragg mirror and AR coat: examples/Coatings/bragg-ar/README.md
@@ -118,6 +130,12 @@ nav:
           - AR-coated crystal: examples/Coatings/ar-coated-crystal/README.md
           - Voltage over a capacitor stack: examples/Coatings/capacitor-stack-voltage/README.md
           - Thermal mirror: examples/Coatings/thermal-mirror/README.md
+      - Digital twin:
+          - Overview: examples/DigitalTwin/README.md
+          - Transforms: examples/DigitalTwin/transforms/README.md
+          - Build the twin: examples/DigitalTwin/build-the-twin/README.md
+          - Dependence models: examples/DigitalTwin/dependence-models/README.md
+          - Explore the twin: examples/DigitalTwin/explore-the-twin/README.md
       - Adaptive optics:
           - Overview: examples/AdaptiveOptics/README.md
           - DM correction: examples/AdaptiveOptics/dm-correction/README.md
@@ -135,17 +153,6 @@ nav:
           - Optical convolution: examples/Computing/optical-convolution/README.md
           - Matrix-vector product: examples/Computing/matrix-vector/README.md
           - Parallelism and time: examples/Computing/parallelism-and-time/README.md
-      - Digital twin:
-          - Overview: examples/DigitalTwin/README.md
-          - Transforms: examples/DigitalTwin/transforms/README.md
-          - Build the twin: examples/DigitalTwin/build-the-twin/README.md
-          - Dependence models: examples/DigitalTwin/dependence-models/README.md
-          - Explore the twin: examples/DigitalTwin/explore-the-twin/README.md
-      - Fibres:
-          - Overview: examples/Fibres/README.md
-          - Soliton breathing: examples/Fibres/soliton-breathing/README.md
-          - Raman soliton shift: examples/Fibres/raman-soliton-shift/README.md
-          - SPM compression: examples/Fibres/spm-compression/README.md
       - Interop:
           - C++ API: examples/Interop/cpp/README.md
           - Zemax workflow: examples/Interop/zemax-workflow/README.md
@@ -201,6 +208,7 @@ nav:
           - Plotting: reference/plotting.md
           - Validation matrix: reference/validation-matrix.md
           - Synthetic data (assets): assets/README.md
+          - HITRAN test lines: assets/hitran/README.md
       - Tools:
           - Command line: reference/cli.md
           - Python: reference/python.md

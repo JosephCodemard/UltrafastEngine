@@ -279,3 +279,11 @@ def test_import_library_is_made_from_the_exports_with_the_librarian(tmp_path, mo
         monkeypatch.setenv("PATH", "")
         monkeypatch.setenv("ProgramFiles(x86)", str(tmp_path / "none"))
         package.make_import_library(dll, tmp_path / "again.lib", "win-x64")
+
+
+# --------------------------------------------------------------- example check
+def test_example_check_skips_optional_once_and_manual_lines():
+    example_check = importlib.import_module("example_check")
+    page = "```bash\nultrafast run a.ufs run.json\nultrafast zemax-demo   # manual: needs OpticStudio\n" \
+           "pip install x          # once\nultrafast devices      # optional\n```\n"
+    assert example_check.commands(page) == ["ultrafast run a.ufs run.json"]

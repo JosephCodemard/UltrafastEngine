@@ -43,6 +43,7 @@ results-plugin/
 study-results/
 coherence-results/
 retrieved/
+retrieved-*/
 docs/examples/GettingStarted/user-element/dazzler.png
 docs/examples/GettingStarted/quickstart/quickstart.png
 

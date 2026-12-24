@@ -46,7 +46,7 @@ described in [Install and build](install.md).
 
 Build a system in Python, run it and read the numbers: two 3 mm fused-silica plates with a chirped mirror between them take a
 180 fs, 8 µJ pulse at 1030 nm to a B-integral of 1.14 rad, and the broadened spectrum compresses to 114 fs. The code is in the
-[Python quick start](examples/GettingStarted/quickstart/README.md); the step-by-step version is the [first tutorial](tutorials/01-first-run.md).
+[Python quick start](examples/GettingStarted/quickstart/README.md); the step-by-step version is the [first tutorial](tutorials/01-your-first-simulation.md).
 
 ## In short
 

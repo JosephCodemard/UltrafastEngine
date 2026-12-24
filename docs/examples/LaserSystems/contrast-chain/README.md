@@ -5,7 +5,7 @@ A 300 fs, 5 mJ pulse through a stretcher, an uncoated window and a Kerr medium: 
 Stretcher → uncoated window (its ghost is a post-pulse) → Kerr medium → compressor. The Kerr medium turns the
 ghost into a pre-pulse after compression: the ghost passes through the medium with the main pulse and picks up a nonlinear phase, so the
 compressor moves it ahead of the main pulse. A third-order cross-correlator measures both. The check is the scaling: the pre-pulse
-intensity grows as B², that is 20 dB per decade of energy. Walk-through: [Tutorial 5](../../../tutorials/05-contrast.md).
+intensity grows as B², that is 20 dB per decade of energy.
 
 ![Cross-correlation trace of the chain and pre-pulse contrast versus energy](contrast-chain.png)
 
@@ -116,5 +116,5 @@ planner's B estimate after the stretcher.
 
 The rod is a 1-D Kerr medium with a constant beam: at 5 mJ its peak power is 70 times the critical power for self-focusing, so
 the engine warns that Kerr lensing is not modelled and the B-integral and the pre-pulse level are upper estimates for a real beam. The ghost
-is a single plate echo, not a full multiple-reflection train. See [Tutorial 5](../../../tutorials/05-contrast.md) and the
+is a single plate echo, not a full multiple-reflection train. See the
 [instruments reference](../../../reference/instruments.md).

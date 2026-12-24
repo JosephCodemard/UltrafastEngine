@@ -12,12 +12,16 @@ Start with docs/contributing/agents.md (how to drive the engine) and AGENTS.md (
 
 ## Tutorials
 - [Overview](docs/tutorials/index.md)
-- [1. Your first simulation](docs/tutorials/01-first-run.md)
-- [2. Diagnostics](docs/tutorials/02-diagnostics.md)
-- [3. Larger systems](docs/tutorials/03-larger-systems.md)
-- [4. Your own measured data](docs/tutorials/04-measured-data.md)
-- [5. Contrast of an amplifier chain](docs/tutorials/05-contrast.md)
-- [6. Diffraction by an iris](docs/tutorials/06-diffraction.md)
+- [1. Your first simulation](docs/tutorials/01-your-first-simulation.md)
+- [2. Units, grids and what the engine checks](docs/tutorials/02-units-grids-checks.md)
+- [3. Glass and dispersion](docs/tutorials/03-glass-and-dispersion.md)
+- [4. Self-phase modulation in a gas cell](docs/tutorials/04-self-phase-modulation.md)
+- [5. Seeing the pulse](docs/tutorials/05-seeing-the-pulse.md)
+- [6. A multipass cell](docs/tutorials/06-a-multipass-cell.md)
+- [7. Your own data](docs/tutorials/07-your-own-data.md)
+- [8. Many runs, fast](docs/tutorials/08-many-runs-fast.md)
+- [9. A coated mirror](docs/tutorials/09-a-coated-mirror.md)
+- [10. Air, delayed light and contrast](docs/tutorials/10-air-delayed-light-contrast.md)
 - [Optimising a setup: compressor and argon cell, CLI and Python, your own solver, solver comparison](docs/guides/optimising-a-setup/README.md)
 - [Tutorial files](docs/tutorials/files/README.md): the system files and run specs the tutorials use
 

@@ -271,7 +271,7 @@ An `aperture` on a carried profile cuts the field; the spatial elements after it
   Raise `spectralSamples` to lower the step.
 
 Worked example and checks: [Example 30](../examples/Diffraction/iris-diffraction/README.md) (Gaussian, round flat-top, uniform and square beams
-at N = 3, 2, 1 and in the far zone, against the Fresnel integral) and [Tutorial 6](../tutorials/06-diffraction.md).
+at N = 3, 2, 1 and in the far zone, against the Fresnel integral).
 
 #### Coherent tiles
 

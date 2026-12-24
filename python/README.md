@@ -13,7 +13,7 @@
 
 <p align="center">
   <a href="https://josephcodemard.github.io/UltrafastEngine/"><b>Documentation</b></a> ·
-  <a href="https://josephcodemard.github.io/UltrafastEngine/tutorials/01-first-run/">Tutorial</a> ·
+  <a href="https://josephcodemard.github.io/UltrafastEngine/tutorials/01-your-first-simulation/">Tutorial</a> ·
   <a href="https://josephcodemard.github.io/UltrafastEngine/examples/">Examples</a> ·
   <a href="https://github.com/JosephCodemard/UltrafastEngine"><b>Repository</b></a> ·
   <a href="https://github.com/JosephCodemard/UltrafastEngine/issues">Issues</a>
@@ -100,7 +100,7 @@ GPU back-ends use the drivers on your computer and need nothing extra from pip.
   the data ([measured data](https://josephcodemard.github.io/UltrafastEngine/reference/measured-data/)).
 * **For AI agents:** `ultrafast-mcp` is a local [MCP](https://modelcontextprotocol.io) server with 16 tools, and `ultrafast-agent install --target claude`
   adds skills for Claude Code, Codex or Cursor ([guide](https://josephcodemard.github.io/UltrafastEngine/reference/mcp/)).
-* **Examples:** [67 worked systems](https://josephcodemard.github.io/UltrafastEngine/examples/), each with code, a figure and the numbers to expect,
+* **Examples:** [81 worked systems](https://josephcodemard.github.io/UltrafastEngine/examples/), each with code, a figure and the numbers to expect,
   and [paper replications](https://josephcodemard.github.io/UltrafastEngine/papers/).
 
 ## Help, source and citation
