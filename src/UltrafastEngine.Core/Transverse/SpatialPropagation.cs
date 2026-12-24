@@ -302,7 +302,9 @@ namespace UltrafastEngine.Transverse
                 if (_m.ExtraResponses.OfType<Physics.PlasmaResponse>().Count() > 1) return "more than one plasma response";
                 var plasmaWhy = _m.ExtraResponses.OfType<Physics.PlasmaResponse>().Select(p => p.SpatialDeviceReason).FirstOrDefault(x => x != null);
                 if (plasmaWhy != null) return plasmaWhy;
-                var others = _m.ExtraResponses.Where(r => !(r is Physics.PlasmaResponse)).ToList();
+                var popWhy = _m.ExtraResponses.OfType<Physics.PopulationResponse>().Select(p => p.SpatialDeviceReason).FirstOrDefault(x => x != null);
+                if (popWhy != null) return popWhy;
+                var others = _m.ExtraResponses.Where(r => !(r is Physics.PlasmaResponse) && !(r is Physics.PopulationResponse)).ToList();
                 if (others.Count > 0 && Physics.DeviceResponses.Build(others, out var why) == null) return why;
                 if (!(_b is RadialBasis) && !(_b is CartesianBasis)) return "transverse basis " + _b.Kind;
                 if (_g.N % 2 != 0) return "odd grid size";
@@ -321,7 +323,7 @@ namespace UltrafastEngine.Transverse
             bool kerr = !_m.ReplaceKerr && _m.N2 != 0;
             double fR = _m.EffectiveRamanFraction;
             var plasma = _m.ExtraResponses.OfType<Physics.PlasmaResponse>().FirstOrDefault();
-            var others = _m.ExtraResponses.Where(r => !(r is Physics.PlasmaResponse)).ToList();
+            var others = _m.ExtraResponses.Where(r => !(r is Physics.PlasmaResponse) && !(r is Physics.PopulationResponse)).ToList();
             var spec = new SpatialDeviceSpec
             {
                 N = _g.N, M = _b.M, Vector = Vector, K0 = _k0, N2 = kerr ? _m.N2 : 0, RamanFraction = fR,
@@ -337,6 +339,14 @@ namespace UltrafastEngine.Transverse
                 KerrSaturationIntensityWPerM2 = _m.HasHigherOrderKerr ? _m.KerrSaturationIntensityWPerM2 : double.NaN,
                 SpectrumWeight = _kerrQ == null ? null : (double[])_kerrQ.Clone(), CheckInitialState = CheckInitialState, EntryPeakIntensityWPerM2 = EntryPeakIntensity
             };
+            var pops = _m.ExtraResponses.OfType<Physics.PopulationResponse>().ToList();
+            if (pops.Count > 0)
+                spec.Populations = pops.Select(p =>
+                {
+                    var d = p.DeviceForm(_g.ReportOmega);
+                    d.Report = (z, v) => { for (int m = 0; m < _b.M; m++) p.TallyDevice(v, m, _b.X[m], _b.Y[m], z, _b.Weights[m] > 0 && !double.IsInfinity(_b.Weights[m]) ? _b.Weights[m] : 1, _g.N, _g.Time); };
+                    return d;
+                }).ToArray();
             if (plasma != null && plasma.Persistence != null) Persisting(spec.Plasma, plasma.Persistence);
             if (plasma != null && spec.Plasma.HotElectrons)
                 spec.Plasma.ReportHeat = (z, v) => { for (int m = 0; m < _b.M; m++) plasma.TallyHot(_b.X[m], _b.Y[m], z, LengthM, _b.Weights[m] > 0 && !double.IsInfinity(_b.Weights[m]) ? _b.Weights[m] : 1, v[2 * m + 1], v[2 * m]); };
@@ -731,6 +741,8 @@ namespace UltrafastEngine.Transverse
         /// <summary>Photo-ionisation and plasma (WP MB4): the one <see cref="Physics.PlasmaResponse"/> of the element in device form, run with one
         /// density history per transverse point (intensity |E|^2, as <see cref="SpatialEnvelopeProblem.Nonlinear"/>), or null.</summary>
         public Physics.PlasmaDeviceSpec Plasma;
+        /// <summary>The uncoupled user populations of the element, run at every transverse point after the plasma, or null.</summary>
+        public Physics.PopulationDeviceSpec[] Populations;
         /// <summary>1 at omega &gt; 0, 0 at omega &lt;= 0 (centred order; the positive-frequency equation, WP fix-8a), or null when every bin is positive.</summary>
         public double[] PositiveMask;
         /// <summary>Static n2 scale per transverse point (<see cref="Models.SpatialProperties.N2Scale"/> when it does not depend on z: the glass

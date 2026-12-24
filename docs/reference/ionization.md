@@ -1021,8 +1021,8 @@ focused; for paraxial beams it agrees with the envelope model.
   frequency; the plasma is made by the pulse as it is at each z (no memory between steps), as in bulk elements. A 1-D
   or spatial crystal with a plasma runs on a GPU in double precision, also under `mixed` (a note says so).
 * Populations start from `initialM3` at every pass unless they [persist](#populations-that-persist-between-passes) (a
-  population coupled to the plasma only together with the plasma); fluorescence is booked as energy only, not propagated as a beam; populations run on the CPU and act in bulk
-  elements only (coating layers and crystals keep their built-in carriers). Their RK4 interpolates the intensity
+  population coupled to the plasma only together with the plasma); fluorescence is booked as energy only, not propagated as a beam; populations act in bulk
+  elements only and run on the CPU, except uncoupled ones in spatial elements on a [GPU](../plugins/gpu.md) (coating layers and crystals keep their built-in carriers). Their RK4 interpolates the intensity
   linearly between samples, so a rate driven by a short pulse is second order in the sample spacing; a rate with a
   closed form in t (or a slowly varying drive) is integrated to the RK4 accuracy.
 * The solid ionisation data (band gaps, masses, densities, times) are `unverified` catalogue values;

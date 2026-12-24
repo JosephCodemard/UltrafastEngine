@@ -127,5 +127,60 @@ namespace UltrafastEngine.Tests
                 Assert.True(OnDevice(many), "256 points go to the device: " + Notes(many));
             }
         }
+
+        /// <summary>A fused silica plate on a cartesian 16 x 16 grid with a population rule (and, when given, photo-ionisation).</summary>
+        private static RunResult PopulationPlate(JsonObject compute, JsonObject population, JsonObject ionization)
+        {
+            var el = O("id", "p", "type", "bulk", "material", "FusedSilica", "lengthM", 0.3e-3, "beam", O("kind", "gaussian", "w0M", 20e-6),
+                "transverse", O("model", "cartesian", "nx", 16, "ny", 16, "halfWidthM", 60e-6));
+            if (ionization != null) el.Set("ionization", ionization);
+            var s = O("format", "ultrafast-system", "version", 2, "name", "spatial population", "elements", A(el));
+            var run = O("format", "ultrafast-run", "version", 2, "pulse", O("shape", "gaussian", "centerWavelengthM", 800e-9, "durationFwhmS", 50e-15, "energyJ", 2e-6),
+                "grid", O("auto", false, "n", 256, "windowS", 5e-13), "compute", compute,
+                "overrides", A(O("target", "element:p", "property", "population", "mode", "add", "model", population)));
+            return Simulation.Run(Systems.SystemDescription.FromJson(s), Specs.RunSpec.FromJson(run));
+        }
+
+        [Test(Category = "gpu", Reference = "cross-check against the CPU solver (PopulationRun: RK4 of user rate equations with the sub-steps of its rate bound, and the absorbed, emitted, stored and after-window ledger) at every point of a cartesian grid: the saturable-absorber preset, and a two-state model with linear and non-linear emission beside photo-ionisation. CUDA unverified", Tolerance = "1e-9")]
+        public void CartesianPopulation_MatchesTheCpu()
+        {
+            var absorber = O("preset", "saturableAbsorber", "params", O("sigmaGsM2", 1e-21, "alpha0PerM", 800.0, "tauS", 100e-15), "label", "absorber");
+            var cascade = O("states", O("P", O("initialM3", 0.0, "energyJ", "hbar*omega0"), "Q", O("initialM3", 1e22, "energyJ", "0.5*hbar*omega0")),
+                "rates", O("P", "s*I/(hbar*omega0)*(Nt - P - Q) - P/t1", "Q", "P/t1 - Q/t2"),
+                "absorbedPower", "s*I*(Nt - P - Q)", "index", "2e-29*P", "indexIm", "1e-23*Q/(2*k0)",
+                "emission", O("P", O("rate", "P*P/Nt/t1", "photonEnergyJ", "0.3*hbar*omega0"), "Q", O("rate", "Q/t2", "photonEnergyJ", "0.5*hbar*omega0")),
+                "params", O("s", 1e-21, "Nt", 1e24, "t1", 80e-15, "t2", 2e-12), "label", "cascade");
+            foreach (var (name, model, ion) in new[] { ("saturable absorber", absorber, (JsonObject)null), ("two states with plasma", cascade, O("skipNegligible", false)) })
+            {
+                var c = PopulationPlate(O("backend", "cpu"), model, ion);
+                var keys = c.Records[0].Values.Where(kv => kv.Key.StartsWith("population") && kv.Value != 0).Select(kv => kv.Key).ToArray();
+                Assert.True(keys.Any(k => k.StartsWith("populationAbsorbedJ.")) && keys.Any(k => k.StartsWith("populationStoredJ.")), name + ": the ledger is exercised: " + string.Join(", ", keys));
+                if (ion != null) Assert.True(keys.Any(k => k.StartsWith("populationEmittedJ.")) && keys.Any(k => k.StartsWith("populationEmittedAfterWindowJ.")), name + ": emission: " + string.Join(", ", keys));
+                MatchesOnDevices(name, co => PopulationPlate(co, model, ion), keys);
+                foreach (var b in AllDevices())
+                {
+                    var d = PopulationPlate(On(b), model, ion);
+                    Assert.Equal(string.Join("|", c.Warnings.Where(w => w.Contains("population")).OrderBy(w => w)), string.Join("|", d.Warnings.Where(w => w.Contains("population")).OrderBy(w => w)), name + ": warnings");
+                }
+            }
+        }
+
+        [Test(Category = "gpu", Reference = "a population that reads the field E, or a rate that is not finite, raises the CPU's error on a device run too", Tolerance = "exact")]
+        public void CartesianPopulation_ErrorsAreTheCpus()
+        {
+            foreach (var rate in new[] { "1e10*E - X/1e-13", "1e30/X" })
+            {
+                var model = O("states", O("X", 0.0), "rates", O("X", rate), "indexIm", "1e-30*X");
+                string Error(JsonObject compute)
+                {
+                    try { PopulationPlate(compute, model, null); return "no error"; }
+                    catch (AggregateException ex) { return ex.Flatten().InnerExceptions[0].Message; }   // the CPU points run in parallel
+                    catch (Models.ModelException ex) { return ex.Message; }
+                }
+                string cpu = Error(O("backend", "cpu"));
+                foreach (var b in AllDevices()) Assert.Equal(cpu, Error(On(b)), b.Name + " " + rate);
+            }
+        }
+
     }
 }

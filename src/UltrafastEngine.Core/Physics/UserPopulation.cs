@@ -724,7 +724,7 @@ namespace UltrafastEngine.Physics
 
     /// <summary>A user population in a bulk element (see the file header): a time-domain response when uncoupled; a coupled one is run by the
     /// element's plasma (<see cref="PlasmaResponse.Populations"/>) and is not in the medium's responses itself.</summary>
-    public sealed class PopulationResponse : ITimeDomainResponse, IReportingResponse, IWarningResponse, ISignalReader
+    public sealed partial class PopulationResponse : ITimeDomainResponse, IReportingResponse, IWarningResponse, ISignalReader
     {
         /// <summary>Sample-steps (samples x evaluations) above which an element with a population warns that the run is slow.</summary>
         public const double SlowSampleSteps = 1e8;
@@ -839,10 +839,7 @@ namespace UltrafastEngine.Physics
             int n = ctx.N;
             lock (_lock)
             {
-                var key = KeyByDepth ? (ctx.Z, 0.0) : (ctx.X, ctx.Y);
-                if (!_points.TryGetValue(key, out var p)) _points[key] = p = new PointTally();
-                p.Abs += w * h.AbsorbedJPerM3; p.Em += w * h.EmittedJPerM3; p.Stored += w * h.StoredChangeJPerM3; p.After += w * h.AfterWindowJPerM3; p.Initial += w * h.InitialStoredJPerM3; p.Count++;
-                p.AlongZ.Add((ctx.Z, w * h.AbsorbedJPerM3));
+                Book(KeyByDepth ? (ctx.Z, 0.0) : (ctx.X, ctx.Y), w, ctx.Z, h.AbsorbedJPerM3, h.EmittedJPerM3, h.StoredChangeJPerM3, h.AfterWindowJPerM3, h.InitialStoredJPerM3);
                 if (Model.Persist && n > 0)
                     for (int q = 0; q < h.States.Length; q++) if (h.States[q][0] > _start[q]) _start[q] = h.States[q][0];
                 if (Store != null && Model.Persist && n > 0)
@@ -853,16 +850,35 @@ namespace UltrafastEngine.Physics
                     at[ctx.Z] = (++_order, end, ctx.T[n - 1] + ctx.TArrival);
                     _lengthSeen = ctx.ElementLength;
                 }
+                var peak = new double[h.States.Length]; var final = new double[h.States.Length];
                 for (int q = 0; q < h.States.Length; q++)
                 {
                     var a = h.States[q];
-                    for (int i = 0; i < n; i++) if (a[i] > _peak[q]) _peak[q] = a[i];
-                    if (n > 0 && a[n - 1] > _final[q]) _final[q] = a[n - 1];
+                    double max = double.NegativeInfinity;
+                    for (int i = 0; i < n; i++) if (a[i] > max) max = a[i];
+                    peak[q] = max; final[q] = n > 0 ? a[n - 1] : double.NegativeInfinity;
                 }
-                _sampleSteps += n;
-                if (h.DarkSample >= 0 && Math.Abs(h.DarkAbsorbedWPerM3) > Math.Abs(_dark)) { _dark = h.DarkAbsorbedWPerM3; _darkT = ctx.T[h.DarkSample]; }
+                Extremes(peak, final, n, h.DarkSample >= 0 ? h.DarkAbsorbedWPerM3 : 0, h.DarkSample >= 0 ? ctx.T[h.DarkSample] : 0);
                 foreach (var s in h.NonLinearAfterWindow) _nonLinear.Add(s);
             }
+        }
+
+        private void Book((double, double) key, double w, double z, double abs, double em, double stored, double after, double initial)
+        {
+            if (!_points.TryGetValue(key, out var p)) _points[key] = p = new PointTally();
+            p.Abs += w * abs; p.Em += w * em; p.Stored += w * stored; p.After += w * after; p.Initial += w * initial; p.Count++;
+            p.AlongZ.Add((z, w * abs));
+        }
+
+        private void Extremes(double[] peak, double[] final, int n, double dark, double darkT)
+        {
+            for (int q = 0; q < peak.Length; q++)
+            {
+                if (peak[q] > _peak[q]) _peak[q] = peak[q];
+                if (final[q] > _final[q]) _final[q] = final[q];
+            }
+            _sampleSteps += n;
+            if (Math.Abs(dark) > Math.Abs(_dark)) { _dark = dark; _darkT = darkT; }
         }
 
         /// <summary>Clears the tallies (before each execution of the element: the states reset every pass).</summary>

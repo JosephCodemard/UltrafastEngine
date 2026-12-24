@@ -9,6 +9,7 @@
 // Classes: DeviceTransverse (ToSpace(src, dst), ToK(data, dst): radial Hankel matrix or cartesian 2-D FFT, in either precision),
 //   SpatialStepper (MemoryNeeded(spec), SupportsReduced(spec), Precision)
 using System;
+using System.Linq;
 using System.Numerics;
 using UltrafastEngine.Physics;
 using UltrafastEngine.Transverse;
@@ -131,6 +132,10 @@ namespace UltrafastEngine.Plugins.Gpu
         private readonly GpuBuffer _plI, _plW, _plTab, _plPrm, _plDens, _plEnergy, _plIon, _plPeak, _plLnF, _plDef, _plD, _plP, _plS;
         private readonly GpuBuffer _plRef, _plRefPart;   // the peak |E|^2 (this evaluation, all of them) and its per-group partials
         private readonly int _plRefGroups;
+        private readonly string[] _pop;                    // the generated kernel of each uncoupled population (PopulationKernel)
+        private readonly GpuBuffer[] _popRes;
+        private readonly double[][] _popHost;
+        private readonly GpuBuffer _popTime, _popX, _popY;
         private readonly bool _plExt;                     // the extended kernel (stages, ions, holes, persistence, MO-ADK)
         private readonly GpuBuffer _plC, _plCh, _plInit, _plEnds, _plTally, _plDh, _plSh;
         private readonly double[] _plEndsHost;
@@ -156,7 +161,7 @@ namespace UltrafastEngine.Plugins.Gpu
         }
 
         /// <summary>Whether <paramref name="p"/> can run in reduced (mixed or single) precision: not with a PPT or user ionisation rate, with power-of-two sizes (the built-in FFT, also across a cartesian grid and of the padded orientational convolution).</summary>
-        public static bool SupportsReduced(SpatialDeviceSpec p) => SingleRates(p.Plasma) && GpuFft.BuiltInSupports(p.N)
+        public static bool SupportsReduced(SpatialDeviceSpec p) => p.Populations == null && SingleRates(p.Plasma) && GpuFft.BuiltInSupports(p.N)
             && (p.RotationalKernelFreq == null || GpuFft.BuiltInSupports(p.RotationalKernelFreq.Length))
             && (!p.Cartesian || (GpuFft.BuiltInSupports(p.Nx) && (p.Ny == 1 || GpuFft.BuiltInSupports(p.Ny))));
 
@@ -223,10 +228,29 @@ namespace UltrafastEngine.Plugins.Gpu
                 _lambda0 = 2 * Math.PI * UltrafastEngine.Numerics.PhysicalConstants.SpeedOfLightMPerS / p.ResponseOmega0;
             }
             else _U = _Cr;
+            if (p.Plasma != null || p.Populations != null)
+            {
+                _plRefGroups = Math.Min(_block, C.MaxGroups);
+                _plRefPart = Buf(8L * _plRefGroups); _plRef = Buf(16L); S.WriteReal(_plRef, new double[2], _op);
+            }
+            if (p.Populations != null)
+            {
+                if (p.Responses == null) _U = Buf(16L * _block);
+                _pop = new string[p.Populations.Length]; _popRes = new GpuBuffer[_pop.Length]; _popHost = new double[_pop.Length][];
+                for (int j = 0; j < _pop.Length; j++)
+                {
+                    _pop[j] = PopulationKernel.Prepare(s, p.Populations[j]);
+                    _popHost[j] = new double[_M * p.Populations[j].Stride];
+                    _popRes[j] = Buf(8L * _popHost[j].Length);
+                }
+                _popTime = Buf(8L * _n); S.WriteReal(_popTime, p.Time, _op);
+                _popX = Buf(8L * _M); S.WriteReal(_popX, p.PointX, _op);
+                _popY = Buf(8L * _M); S.WriteReal(_popY, p.PointY, _op);
+            }
             if (p.Plasma != null)
             {
                 _pl = p.Plasma;
-                if (p.Responses == null) _U = Buf(16L * _block);
+                if (p.Responses == null && p.Populations == null) _U = Buf(16L * _block);
                 _plDt = p.Time.Length > 1 ? p.Time[1] - p.Time[0] : 0;   // as ResponseContext: T[1] - T[0]
                 int K = Math.Max(1, _pl.Channels);
                 // single and mixed: densities in units of the largest one (rho^2 and W rho overflow float), with the energy, Drude, recombination and
@@ -243,8 +267,6 @@ namespace UltrafastEngine.Plugins.Gpu
                 _plPrm = Buf(8L * _pl.RateParameters.Length); if (!_op) S.Write(_plPrm, _pl.RateParameters);
                 var dens = new double[K]; var en = new double[K];
                 for (int k = 0; k < _pl.Channels; k++) { dens[k] = _pl.DensityM3[k] / _plScale; en[k] = _pl.EnergyJ[k] * _plScale; }
-                _plRefGroups = Math.Min(_block, C.MaxGroups);
-                _plRefPart = Buf(8L * _plRefGroups); _plRef = Buf(16L); S.WriteReal(_plRef, new double[2], _op);
                 _plDens = Buf(K * 8L); S.WriteReal(_plDens, dens, _op);
                 _plEnergy = Buf(K * 8L); S.WriteReal(_plEnergy, en, _op);
                 _plIon = Buf(16L * K * _M);
@@ -303,6 +325,8 @@ namespace UltrafastEngine.Plugins.Gpu
                        + (p.Plasma.UsesExtensions ? 8L * (2L * p.M * p.Plasma.StateSize + (long)p.M * (6 + K) + 3 * K + 32)
                                                   + (p.Plasma.Holes && p.Plasma.FrequencyResolved ? 16L * (block + p.N) : 0) : 0);
             }
+            if (p.Populations != null)
+                plasma += (p.Responses == null && p.Plasma == null ? 16L * block : 0) + 8L * (p.N + 2L * p.M + 4096) + p.Populations.Sum(q => 8L * p.M * q.Stride);
             return 16L * (len * 17 + nsig * block * 2 + rot + user) + 8L * (3 * block + (long)p.M * p.M + user + 4L * p.M + p.N) + plasma + (p.SpectrumWeight != null ? 8L * p.N : 0);
         }
 
@@ -349,13 +373,13 @@ namespace UltrafastEngine.Plugins.Gpu
                     _px, _py, _pa, 1, 1.0, _Fl, useF ? 1 : 0, _U);
             }
             bool disp = false;
+            if (_pl == null && _pop != null) Reference();
             if (_pl != null)
             {
                 // the plasma term (SpatialEnvelopeProblem.Nonlinear -> PlasmaResponse.Run at every transverse point): rates in parallel over
                 // (point, sample), then one density scan per point in time order
                 int K = _pl.Channels, drift = _plLnF != null ? 1 : 0;
-                S.Launch("uf_sp_maxI1", _plRefGroups, _X, _block, _p.Vector ? 1 : 0, _plRefGroups, _plRefPart);
-                S.Launch("uf_sp_maxI2", 1, _plRefPart, _plRefGroups, _plRef);
+                Reference();
                 if (_pl.Persist) S.Write(_plInit, _pl.PersistInitial(z));
                 S.Launch("uf_sp_plasma_rate", C.Groups(_block), _X, _block, _p.Vector ? 1 : 0, 1.0, K, _plPrm, _plTab, PlasmaDeviceSpec.TableN, PlasmaDeviceSpec.LnIMin, _pl.DLnI,
                     _plI, _plW, drift, _plLnF ?? _plTab, BirthPhase.TableN, BirthPhase.DLnI, _plDef ?? _plW);
@@ -380,9 +404,10 @@ namespace UltrafastEngine.Plugins.Gpu
                         _pl.FrequencyResolved ? 1 : 0, _U, _user != null ? 1 : 0, _plD ?? _U, _plIon, _plPeak, drift, _plDef ?? _plW, _pl.DriftCoefficient, _pl.Exponential ? 1 : 0, _plRef);
                 disp = _pl.FrequencyResolved;
             }
+            if (_pop != null) Populations(z);
             double cc = _p.Vector ? _p.N2 * (1 - _p.RamanFraction) * (1 - _p.CubicAnisotropy) / 3.0 : 0.0;
             S.Launch("uf_sp_kerr", C.Groups(_block), _X, _Cr, _block, _p.Vector ? 1 : 0, _raman, _p.K0, _p.N2, _p.RamanFraction, _p.DTime, cc, _Y, _P, _D,
-                _Q, _rot, _m, _n, _M, _U, _user != null || _pl != null ? 1 : 0,
+                _Q, _rot, _m, _n, _M, _U, _user != null || _pl != null || _pop != null ? 1 : 0,
                 _p.CubicAnisotropy, _p.Vector && _p.CubicAnisotropy != 0 ? _p.K0 * _p.N2 * (1 - _p.RamanFraction) * _p.CubicAnisotropy : 0.0, _Cu,
                 disp ? _plD : _U, disp ? (_plDh != null ? 2 : 1) : 0, _Ns, _p.PointN2Scale != null ? 1 : 0, _invSat, _h4, _h6, _invI, _plDh ?? _Cr);
             if (wantPeak) S.Launch("uf_rowpeak", Math.Min(_M, C.MaxGroups), _P, _D, _n, _M, Part);
@@ -480,6 +505,32 @@ namespace UltrafastEngine.Plugins.Gpu
             double pk = 0;
             for (int m = 0; m < _M; m++) pk = Math.Max(pk, _rowPeaks[m]);
             return _p.K0 * pk;
+        }
+
+        private void Reference()
+        {
+            S.Launch("uf_sp_maxI1", _plRefGroups, _X, _block, _p.Vector ? 1 : 0, _plRefGroups, _plRefPart);
+            S.Launch("uf_sp_maxI2", 1, _plRefPart, _plRefGroups, _plRef);
+        }
+
+        /// <summary>The uncoupled populations at every transverse point: their index is added to U, their tallies are booked every evaluation
+        /// (as the CPU does per call). A non-finite value goes to the CPU, which raises the error.</summary>
+        private void Populations(double z)
+        {
+            double tArr = _p.TArrivalAtStart + _p.ElementCarrierGroupDelay * (z / _p.LengthM), dt = _p.Time.Length > 1 ? _p.Time[1] - _p.Time[0] : 0;
+            double k0 = _p.ResponseOmega0 / UltrafastEngine.Numerics.PhysicalConstants.SpeedOfLightMPerS;
+            bool accumulate = _user != null || _pl != null;
+            for (int j = 0; j < _pop.Length; j++)
+            {
+                var p = _p.Populations[j];
+                S.Launch(_pop[j], C.Groups(_M), _X, _n, _M, _p.Vector ? 1 : 0, _popTime, tArr, dt, z, _p.ResponseOmega0, k0, p.N0, _popX, _popY, _plRef,
+                    accumulate || j > 0 ? 1 : 0, _U, _popRes[j]);
+                var r = _popHost[j];
+                S.Read(_popRes[j], r, 0, r.Length);
+                for (int m = 0; m < _M; m++)
+                    if (r[m * p.Stride + 8] != 0) throw new GpuException("population: a rate or output expression is not a finite number");
+                p.Report(z, r);
+            }
         }
 
         public override void Dispose()
