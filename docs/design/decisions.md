@@ -97,3 +97,10 @@ to 135).
 | PC6 | 12-23 | One `gpu` plugin. The extras `cuda`, `opencl` and `metal` all install it. There is no `accelerate` or `mkl` extra: maths libraries of the CPU are not plugins. | one kernel source; nothing to install for a library the system provides |
 | PC7 | 12-23 | The CPU maths libraries sit behind one interface in the core (FFT, matrix product, vector maths) with a built-in and an Accelerate implementation in 1.0.0 and oneMKL in 1.1.0. Accelerate and oneMKL run in FP64 only. | the CPU parts of a GPU run use them too, so they are not a compute back-end |
 | PC8 | 12-23 | Accelerate (and oneMKL from 1.1.0) are used by default when present (`auto`), and the user is told so in the install guide and by `ultrafast devices`. | a user must know which library computed |
+
+## Finishing session (2026-12-24)
+
+| # | date | decision | reason |
+|---|---|---|---|
+| PC9 | 12-24 | A pre-release tag before the stable 1.0.0 carries a PEP 440 pre-release suffix (the pipeline refuses a spelled-out word such as `-alpha`). Files, pages and messages say 1.0.0, and the documentation such a tag publishes is labelled 1.0.0 with the alias `latest`. Claude may publish the documentation, the release and the PyPI files for this pre-release once everything is done; the owner approves the pull request. | the owner reviews one pre-release before the stable tag |
+| Ph10 | 12-24 | The carrier-resolved step cap (π / D) is re-evaluated on the field every 4 accepted steps. It costs run time in strongly broadening runs (2 cm fibre at 20 kW: 1772 to 12174 steps) and is kept. | with the cap from the entrance field alone the error reached 1.9e-3 at 150 kW; accuracy comes first |

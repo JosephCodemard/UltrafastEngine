@@ -36,8 +36,8 @@ Run it in the example folder. The CLI tab runs the example's script (which also 
     energy in the central lobe 0.17, in the first grating lobes 0.59
     delay mismatch of the 30 fs tiles: axis fluence over the aligned value (engine, formula)
       rms  0 fs   1.000   1.000
-      rms 10 fs   0.878   0.883
-      rms 25 fs   0.707   0.712
+      rms 10 fs   0.879   0.883
+      rms 25 fs   0.708   0.712
       rms 40 fs   0.481   0.472
       rms 60 fs   0.535   0.532
     SPGD locking of the 7 pistons: axis fluence 0.04 -> 1.00 of the in-phase value in 120 iterations (360 engine runs)
@@ -149,8 +149,8 @@ Run it in the example folder. The CLI tab runs the example's script (which also 
     energy in the central lobe 0.17, in the first grating lobes 0.59
     delay mismatch of the 30 fs tiles: axis fluence over the aligned value (engine, formula)
       rms  0 fs   1.000   1.000
-      rms 10 fs   0.878   0.883
-      rms 25 fs   0.707   0.712
+      rms 10 fs   0.879   0.883
+      rms 25 fs   0.708   0.712
       rms 40 fs   0.481   0.472
       rms 60 fs   0.535   0.532
     SPGD locking of the 7 pistons: axis fluence 0.04 -> 1.00 of the in-phase value in 120 iterations (360 engine runs)

@@ -147,7 +147,7 @@ copies.
 | critical power | P_cr = 3.77 λ² / (8π n0 n2) | [Nonlinear](../reference/nonlinear.md) |
 | pulse-averaged B estimate on a device ensemble | 8 to 15 % off with a delayed Raman response | [Nonlinear](../reference/nonlinear.md#b-integral) |
 | timings and memory of a large panel (1920 × 1080, one frequency) | 2.2 s, 260 MB held (Apple M3) | [Speed](../reference/speed.md#benchmarks) |
-| test counts | C# 1042 passing (`--slow`), Python 581 passing | [Testing](testing.md#verified-status) (dated runs); the README badges follow it |
+| test counts | C# 1978 passing (`--slow`), Python 917 passing | [Testing](testing.md#verified-status) (dated runs); the README badges follow it |
 
 ## Warnings and errors
 

@@ -168,7 +168,7 @@ An N = 1 soliton keeps its shape and an N = 3 soliton breathes and returns after
 
 ### [Carrier-resolved propagation](examples/Nonlinear/carrier-resolved/README.md)
 
-A 60 fs, 0.1 µJ pulse at 800 nm crosses 0.2 mm of fused silica whose index is modulated at 60 THz; the engine propagates the real optical field instead of the envelope, and the modulation puts sidebands about 46 dB below the peak near 691 nm and 951 nm.
+A 60 fs, 0.1 µJ pulse at 800 nm crosses 0.2 mm of fused silica whose index is modulated at 60 THz; the engine propagates the real optical field instead of the envelope, and the modulation puts sidebands about 45 and 50 dB below the peak near 689 nm and 952 nm.
 
 ![Figure of the example 'Carrier-resolved propagation': A 60 fs, 0.1 µJ pulse at 800 nm crosses 0.2 mm of fused silica whose index is modulated at 60 THz; the engine propagates the real optical field...](examples/Nonlinear/carrier-resolved/hero.png)
 

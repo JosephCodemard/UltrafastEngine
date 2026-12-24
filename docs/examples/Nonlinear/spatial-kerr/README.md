@@ -109,7 +109,7 @@ Run it in the example folder. The two tabs run the same two simulations and prin
 
     ```
     energy 4E-06 J (T = 100.00 %), FWHM 313.1 fs (TL 199.1 fs), peak 1.226E+07 W, B = 1.55 rad
-      4 uJ: beam radius after each element (um) 97.4, 97.9, 113.1, 138.2, 168.8; M2 1.08
+      4 uJ: beam radius after each element (um) 97.4, 97.9, 113.1, 138.2, 168.9; M2 1.11
       4 uJ: wavefront R = -70 mm, 0.0083 waves rms beyond defocus; far-field half-angle 3.80 mrad; FWHM on axis / at r = w 235 / 327 fs
       spec_whole: 100.00 % transmitted, spectral FWHM 5.34 nm, rms 2.72 nm
       spec_nf_axis: 6.38 % transmitted, spectral FWHM 6.17 nm, rms 3.64 nm
@@ -136,7 +136,7 @@ Beam radius (1/e², second moment, energy-weighted over the spectrum) after each
 | + 10 mm | 114.3 µm | 97.9 µm (just past the Kerr focus) |
 | + 20 mm | 133.3 µm | 113.1 µm |
 | + 30 mm | 156.9 µm | 138.2 µm |
-| + 40 mm | 183.4 µm (Gaussian optics: 183) | 168.8 µm |
+| + 40 mm | 183.4 µm (Gaussian optics: 183) | 168.9 µm |
 
 Diagnostics after the plate (instruments 3 to 6 on the system diagram):
 
@@ -149,7 +149,7 @@ Diagnostics after the plate (instruments 3 to 6 on the system diagram):
 
 The space-time map shows what no single camera or autocorrelator can: the centre of the beam is compressed (SPM plus self-steepening on
 axis) while the wings are not. The intense beam is narrower at the plate exit (97.4 µm against 102.5 µm) and, after 40 mm of free
-space, still narrower than the linear beam (168.8 µm against 183.4 µm), since it has been focused and has begun to diverge again from a
+space, still narrower than the linear beam (168.9 µm against 183.4 µm), since it has been focused and has begun to diverge again from a
 smaller spot.
 
 **Where the instrument looks: near field, far field, apertures.** A real spectrometer or autocorrelator rarely sees the whole beam: it
@@ -169,7 +169,7 @@ The centre of the beam has the most SPM (broadest spectrum, shortest pulse); the
 mostly collects the low spatial frequencies, which are dominated by the large, weakly broadened part of the beam. A slit averages over a
 line, so it sits between the pinhole and the whole beam.
 
-Also in `summary.json`: `elements[*].beam` (radius and M² after each element: M² grows from 1.00 to 1.08, because the Kerr lens is not
+Also in `summary.json`: `elements[*].beam` (radius and M² after each element: M² grows from 1.00 to 1.11, because the Kerr lens is not
 parabolic across the beam); `after_plate` and `after_gap` (fluence against radius, true peak fluence); `nf_plate` and `nf_end` (near-field
 cameras, the second one a 12-bit sensor), `ff_plate` (far field in the focal plane of an f = 0.5 m lens), `wfs_plate` (wavefront and
 Zernike terms), `space_time_plate` (virtual: I(r, t)). The B-integral is 1.55 rad (on axis) and the transform limit of the pulse drops

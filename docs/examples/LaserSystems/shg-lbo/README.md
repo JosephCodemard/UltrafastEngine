@@ -90,7 +90,7 @@ the input of [the OPCPA example](../nopcpa-bbo/README.md).
       acceptance: 0.985 deg (angle), 15.3 nm (wavelength)
     energy 0.0001896 J (T = 47.40 %), FWHM 808.9 fs (TL 784.1 fs), peak 2.233E+08 W, B = 0.0526 rad
       radial: phi = 13.8 deg, deff = 0.82 pm/V, efficiency 47.4 %, 189.6 uJ of 515 nm, 210 uJ of fundamental left
-      second harmonic beam radius 1.01 mm, M2 = 1.003
+      second harmonic beam radius 1.01 mm, M2 = 1.005
     ```
 
 ## What you get

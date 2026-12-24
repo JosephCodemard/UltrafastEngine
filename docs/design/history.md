@@ -978,3 +978,13 @@ Built on `dev/2026-12` after 1790a680. Modes `add` and `transform` with the vari
 ## Session 5: audit fixes, tests and the plasma overrides closed
 
 Built on `dev/2026-12`. A user ionisation rate with W(0) > 0 now books absorption only where the field can pay (floor 1e-6 of the step's peak intensity over all transverse points, with a warning), also for population `absorbedPower`; the review of the overrides and coating populations (O7) fixed the per-point floor, the quasi-static crest, per-execution warning tallies and signed coating population shares. New `ionization.integrator` `exponential` (avalanche and first-order loss exact per step, exact two-body recombination; Euler stays the default; CPU only). New tests: two-photon absorption, recombination, avalanche, chi(3) SPM / XPM of two carriers, carrier-resolved rectification, DFG and quasi-phase matching, n2 / n4 / n6 phase, Dudley 2006 against the published numbers. The DFG / QPM test found a real bug in the carrier-resolved model: the frame removal's constant phase omega0 (n - n_g) L / c was not carried by the real field, so dispersive DFG followed sinc^2 of a mismatch 1.4 times too large; fixed in `Executor.PropagateField` and the z snapshots. Real-gas density (`densityModel` `virial`) with sourced second virial coefficients; shot-noise defaults documented; the Python coatings helpers take `overrides`; the style baseline is empty and the code map lists the override sources. Open: GPU kernels for the exponential integrator, vector plasma in the carrier-resolved model, UPPE, SFA (design notes in `docs/design/notes/`).
+
+## Session 11: finishing, engine freeze and documentation order  (2026-12-24, `dev/2026-12`, Apple M3)
+
+Closed the open items before 1.0.0. Carrier-resolved propagation: the Yudin-Ivanov ionisation booking is scaled per optical period (a 1e-13
+input change had moved the field by 1.4 %), and the adaptive step is capped at π / D and re-evaluated along the element (a 2 cm fibre was
+2.3e-3 from its converged field at the default tolerance). Luna parity: H2 Q branch line by line and linewidth law, ADK and PPT against
+published values, the SFA cut-off knee, the carrier-resolved shock delay, centred transforms of odd length. Beam radius and M² weighted
+by the spectrum bin by bin, coating absorption across the band, gain SPM wavenumber; NativeAOT, metal-layer population and constrained
+multistart fixes. New `docs/examples/Coatings/` group, ten tutorials on one bench, one order for navigation, examples and gallery, release
+pipeline for a pre-release tag. The engine was frozen at `b0cf624b`; the documentation, examples and gallery were then re-run against it.

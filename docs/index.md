@@ -82,6 +82,7 @@ Build a system in Python, run it and read the numbers: two 3 mm fused-silica pla
 | frequency conversion, OPA / OPCPA | [Crystals](reference/crystals.md) |
 | time-bandwidth product, transform limit | [Pulse calculator](reference/pulse-calculator.md) |
 | Gaussian beams, mode matching, critical power, B-integral (no engine needed) | [Calculators](reference/calculators.md) |
+| coatings: design, tolerances, nonlinear mirrors | [Coatings](reference/coatings.md), [Coatings examples](examples/Coatings/README.md) |
 | amplifiers and lasers | [Gain media](reference/gain.md), [Oscillators](reference/oscillators.md) |
 | diffraction, self-focusing, filaments | [Spatial models](reference/transverse.md), [Ionisation](reference/ionization.md) |
 | splitters, interferometers, loops | [Branched systems](reference/branches.md) |
@@ -92,7 +93,7 @@ Build a system in Python, run it and read the numbers: two 3 mm fused-silica pla
 | optical computing (correlator, convolution, matrix-vector) | [Computing examples](examples/Computing/README.md) |
 | a worked example for each topic | [Examples](examples/README.md), [gallery](gallery.md) |
 | install or check plugins | [Installing plugins](install.md#plugin-folders-check-install-find) |
-| scan, optimise, retrieve a pulse | [Studies](reference/studies.md), [Pulse retrieval](reference/retrieval.md) |
+| scan, optimise, retrieve a pulse | [Studies](reference/studies.md), [Optimising a setup](guides/optimising-a-setup/README.md), [Pulse retrieval](reference/retrieval.md) |
 | plug in my own function or element | [Extending](reference/extending.md), [Python](reference/python.md), [C API](reference/c-api.md) |
 | check the validation | [Testing and validation](contributing/testing.md), [paper replications](papers/README.md) |
 | see what is planned | [Roadmap](roadmap.md) |

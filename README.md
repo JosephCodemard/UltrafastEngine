@@ -18,8 +18,8 @@
 <a href="https://github.com/JosephCodemard/UltrafastEngine/blob/main/LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-green"></a>
 </p>
 <p align="center">
-<img alt="C# tests" src="https://img.shields.io/badge/C%23%20tests-1932%20passing-brightgreen">
-<img alt="Python tests" src="https://img.shields.io/badge/Python%20tests-912%20passing-brightgreen">
+<img alt="C# tests" src="https://img.shields.io/badge/C%23%20tests-1978%20passing-brightgreen">
+<img alt="Python tests" src="https://img.shields.io/badge/Python%20tests-917%20passing-brightgreen">
 <img alt="Component checks" src="https://img.shields.io/badge/component%20checks-1695%2F1695-brightgreen">
 <img alt="Paper replications" src="https://img.shields.io/badge/papers%20replicated-12-blueviolet">
 <img alt=".NET" src="https://img.shields.io/badge/.NET-10%20%7C%20Framework%204.8-512bd4">
@@ -88,7 +88,7 @@ The documentation is at **<https://josephcodemard.github.io/UltrafastEngine/>**.
 | [Examples gallery](docs/examples/README.md) ([figures](docs/gallery.md)) | 81 worked systems, each with its code, its figure and the numbers to expect |
 | [Capabilities and limitations](docs/capabilities.md) | what is modelled, how it is validated, and what is not |
 | [Reference](docs/reference/system-file.md) | system file, run spec, every element and instrument, models and results |
-| [Plugins](docs/plugins/index.md) | fitting, gpu, hitran, ao and twin, plus zemax for OpticStudio export: [installing](docs/install.md#plugin-folders-check-install-find) and [writing your own](docs/reference/plugins.md) |
+| [Plugins](docs/plugins/index.md) | fitting, coatings, gpu, hitran, ao and twin, plus zemax for OpticStudio export: [installing](docs/install.md#plugin-folders-check-install-find) and [writing your own](docs/reference/plugins.md) |
 | [Paper replications](docs/papers/README.md) | twelve published experiments reproduced, with a note on how well each agrees |
 | [Technical report (PDF)](UltrafastEngine.pdf) | 39 pages: the model hierarchy, the physics, validation against published results and benchmarks |
 | [For AI agents](docs/contributing/agents.md) | driving the engine from an agent: the MCP server (`ultrafast-mcp`) and [`AGENTS.md`](AGENTS.md) |
@@ -120,7 +120,7 @@ See [Plugins](docs/plugins/index.md) and [Capabilities](docs/capabilities.md#plu
 ## Validation
 
 * **Component checks:** every component run alone against its analytic answer: [1695 checks](docs/contributing/component-tests.md), with plots.
-* **Unit and physics tests:** 1741 C# and 880 Python tests, pinned to analytic results, conservation laws and published values
+* **Unit and physics tests:** 1978 C# and 917 Python tests, pinned to analytic results, conservation laws and published values
   ([testing](docs/contributing/testing.md)).
 * **Cross-code agreement:** fibre propagation with Raman and gain within 0.5 % and difference-frequency generation in PPLN within 0.7 % of
   [pyNLO](https://github.com/pyNLO/PyNLO); diffraction against LightPipes; gas lines against HAPI.

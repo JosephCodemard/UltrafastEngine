@@ -370,6 +370,8 @@ Each folder under `plugins/` holds a `plugin.json` (id, entry class, `requires`)
 | `build/example_check.py` | runs every example, tutorial and plugin guide and compares the numbers quoted in its page |
 | `build/gallery.py` | writes `docs/gallery.md` from the `hero.png` / `animation.gif` files next to the examples |
 | `install.py` | the selective installer / uninstaller of a release: `fetch_manifest`, `expand` / `resolve` (dotted names, dependencies, platform assets), `install`, `uninstall`, `install_git`; the install record `.ultrafast-install.json` |
+| `build/style_lint.py`, `build/paper_check.py`, `build/sync_skills.py` | the prose linter (reads the tables of the style guide), the paper-replication checker, and the copy of the agent skills into `.claude/skills/` |
+| `build/coverage_summary.py`, `build/make_release_index.py`, `build/smoke_plugin_wheels.py`, `build/mkdocs_hooks.py` | CI coverage table, `SHA256SUMS` and `components.tsv` of a release, installed-copy import test of the plugin wheels, the commit and build time in the site footer |
 | `build/release_components.py` | the component registry (`definitions`), source file selection from `git ls-files` (`collect`), the reproducible asset writer, manifest build and merge, the ZOS-API gate (`forbidden`, `check_archives`) |
 | `build/package.py` (`--components`) | `build_release` slices what the single-folder `Builder` steps produce into per-component assets; `.github/workflows/release.yml` runs it per OS and merges |
 | `build/examples_cli.py` | the `ultrafast-examples` command (`list`, `copy`, `run`); `build/package.py --examples-wheel` installs it with the examples as package data |
