@@ -93,7 +93,7 @@ deposited in 40 sub-steps (bleaching), then decays until the seed arrives.
 
 On a GPU back-end (`cuda`, `opencl`) the cw pumping interval with its ASE, the decay with ASE and the energy-model passes of the
 pulse-train iteration run on the device, equal to the CPU to 1e-9. A regenerative-amplifier scan over the pump power agrees to 2e-13 on
-PoCL. The full-model pass of the pulse stays on the CPU. Under `auto` a 1-D element stays on the CPU, because it is too small to gain:
+PoCL. The full-model pass of the pulse runs there too, in double precision (checked on PoCL; UNVERIFIED on CUDA hardware). Under `auto` a 1-D element stays on the CPU, because it is too small to gain:
 [GPU](../plugins/gpu.md#rate-equation-gain).
 
 ### Amplification

@@ -26,7 +26,7 @@
 * **Pulse compression:** dispersion to all orders, grating and prism compressors, chirped mirrors and multipass-cell compression, with the B-integral and the transform limit.
 * **Virtual instruments:** spectrometer, autocorrelator, FROG, d-scan, cross-correlator and cameras, each with its resolution and detector model.
 * **Compare with your lab:** fit the model to your measurements and propagate the fitted system to new inputs.
-* **Fast:** GPU back-ends (CUDA, OpenCL and Apple Metal) and native FFTs.
+* **Fast:** GPU back-ends (CUDA, OpenCL and Apple Metal) and native FFTs; Apple Accelerate is used by default on macOS.
 
 ## Install
 

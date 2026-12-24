@@ -109,7 +109,7 @@ installed separately and loaded through public interfaces.
 |---|---|
 | **fitting** | `transform` elements, fits to recorded data, a fitted system for new inputs, backward propagation of a measured field |
 | **coatings** | complex reflection and transmission, group delay and dispersion of multilayer coatings; design generators and Monte Carlo tolerances |
-| **gpu** | CUDA and OpenCL back-ends, and Apple Metal on Apple silicon, for 1-D and spatial propagation |
+| **gpu** | CUDA and OpenCL back-ends, and Apple Metal on Apple silicon, for 1-D, spatial and carrier-resolved propagation, crystals and gain (CUDA paths newer than 2026-12-01 are unverified) |
 | **hitran** | gas absorption and dispersion from HITRAN line lists |
 | **ao** | deformable mirrors, spatial light modulators and pulse shapers for adaptive optics |
 | **twin** | a digital-twin project: a fit across conditions, validation and prediction with credible bands |

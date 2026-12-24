@@ -149,7 +149,7 @@ this costs, and report spatial chirp, angular dispersion and pulse-front tilt. T
 `physics.fieldMode` is `auto`, `envelope` or `carrier`. In `carrier` mode (or `auto` when a time response declares
 `carrierResolved`) the element propagates the real field on a finer grid reaching `physics.fieldHarmonic` times the
 carrier frequency, so third-harmonic generation, broadband chi(2) and optical-cycle effects emerge without envelope
-approximations. The mode is scalar and runs on the CPU ([Nonlinear physics](reference/nonlinear.md#carrier-resolved-field-model)).
+approximations. The mode is scalar unless a cubic Kerr anisotropy or a plasma with a y component needs both; the scalar form also runs on a [GPU](plugins/gpu.md) ([Nonlinear physics](reference/nonlinear.md#carrier-resolved-field-model)).
 
 ## Measured data
 

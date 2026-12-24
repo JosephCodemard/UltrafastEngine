@@ -263,8 +263,8 @@ intensity |E|² at every transverse point and time sample, the rate of every cha
 transverse point integrating that point's density along the pulse (as `PlasmaResponse.Run` does at each point on the
 CPU), and the Drude term at every frequency with one more batch of row FFTs. The MPI, Keldysh, PPT and ADK rates are
 evaluated in closed form, so the device equals the CPU to rounding (1e-15 to 3e-12 in the field, the same steps, on
-PoCL). The element runs in double; under `mixed` or `single` it says so, and a single-precision-only device (the Apple GPU under
-`opencl` or `metal`) leaves it on the CPU with the reason in the notes.
+PoCL). MPI, Keldysh and ADK also run in `mixed` and `single`; PPT, user rates and the extensions below stay in double, and a
+single-precision-only device (the Apple GPU under `opencl` or `metal`) leaves those on the CPU with the reason in the notes.
 
 **Carrier-resolved mode** (`physics.fieldMode: "carrier"`). PPT and ADK use the quasi-static rate at the instantaneous
 field, so the sub-cycle steps of ionisation are resolved, and the birth phase with them: the drift energy comes out of
@@ -290,7 +290,7 @@ coupled to the plasma, a rotational Raman response and other time responses are 
 run warns that the y component is propagated linearly only (the message names the response and the fix: linear polarisation
 along x, `physics.fieldMode` `"envelope"`, or removing the term); in a cubic-anisotropic Kerr crystal (XPW) they are an
 error. The quasi-static ADK and PPT rates are rates for linear fields evaluated at |E|, an approximation for elliptical
-light. The device back-ends have no carrier-resolved field propagator, so this form runs on the CPU. Each electron costs
+light. The device field stepper is scalar, so this form runs on the CPU. Each electron costs
 exactly its ionisation energy at every ionised fraction (argon, 15.76 eV, within 1e-3 from 1 % to 100 % ionised, scalar,
 vector, carrier-resolved and envelope; `PlasmaEnergyBookingTests`). In a long cell the energy lost divided by the electron
 count of the record comes out low (15.4 eV at 1 % ionised and 12.3 eV at 95 % in a 20 µm cell of argon at 2 µm): this is
@@ -314,8 +314,8 @@ attachment depends on the pressure and on the electron temperature. None is a de
 
 Negative ions get no Drude term (a mass of 32 u or more makes it below 2 × 10⁻⁵ of the electrons'), and attachment gives
 the electron affinity to the gas, not to the field, so the energy ledger does not change. The run reports
-`peakNegativeIonDensityM3`; user `recombination` rules read `rho_neg` and `rho_pos`. These terms run on the CPU with the
-`euler` or `rk4` integrator, in bulk elements.
+`peakNegativeIonDensityM3`; user `recombination` rules read `rho_neg` and `rho_pos`. These terms act in bulk elements with the
+`euler` or `rk4` integrator; on a [GPU](../plugins/gpu.md) they run in spatial elements, in 1-D elements on the CPU.
 
 ```jsonc
 "ionization": { "attachmentRatePerS": 2.5e7, "recombinationBetaM3PerS": 2.2e-13, "ionIonRecombinationM3PerS": 2.2e-13 }
@@ -1013,13 +1013,14 @@ focused; for paraxial beams it agrees with the envelope model.
 * With `frequencyResolved: false` a density that changes within a cycle (the carrier-resolved ionisation steps) is
   resolved in the rate, not in the Drude response. With `true` (the default) the carrier-resolved Drude term is the
   plasma current, steps included ([THz](thz.md#two-colour-plasma-thz)).
-* Carrier-resolved propagation with ionisation runs on the CPU. Spatial bulk elements with ionisation run on a GPU in
-  double precision (not on a single-precision-only device); more than one plasma response in one element stays on the CPU.
+* Carrier-resolved propagation with ionisation runs on a GPU only when the back-end is named (the plasma stays on the host;
+  `yudinIvanov` and the vector form run on the CPU). Spatial bulk elements with ionisation run on a GPU; more than one plasma
+  response in one element stays on the CPU.
 * In χ(2) crystals: multiphoton steps that mix colours (one photon of each field) are not included, so the plasma is a
   lower bound where both fields are strong; each field's avalanche follows its own intensity; a prepared density
   (`electronDensityM3`) is counted once; the Drude response is applied at each field's carrier, not frequency by
   frequency; the plasma is made by the pulse as it is at each z (no memory between steps), as in bulk elements. A 1-D
-  or spatial crystal with a plasma runs on a GPU in double precision, also under `mixed` (a note says so).
+  or spatial crystal with a plasma runs on a GPU; the 1-D one in double precision, also under `mixed` (a note says so).
 * Populations start from `initialM3` at every pass unless they [persist](#populations-that-persist-between-passes) (a
   population coupled to the plasma only together with the plasma); fluorescence is booked as energy only, not propagated as a beam; populations act in bulk
   elements only and run on the CPU, except in spatial elements on a [GPU](../plugins/gpu.md) (not persisting ones) (coating layers and crystals keep their built-in carriers). Their RK4 interpolates the intensity

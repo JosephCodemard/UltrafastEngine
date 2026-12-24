@@ -30,17 +30,13 @@ interfaces, and never required by the core. Dates are not promised; order is.
   (`pip install ultrafast-engine`), a C API, any .NET language, and a Model Context Protocol server with 16 tools for AI agents.
 * **Tutorials:** how to write custom elements.
 * **Plugins:** fitting (transforms, fits to recorded data with several estimators, backward propagation), coatings (reflection, group delay and
-  dispersion of multilayer stacks, design generators, Monte Carlo tolerances), hitran (gas lines), gpu (CUDA, OpenCL and Apple Metal),
+  dispersion of multilayer stacks, design generators, Monte Carlo tolerances), hitran (gas lines), gpu (CUDA, OpenCL and Apple Metal for
+  1-D, spatial and carrier-resolved propagation, crystals and gain),
   zemax (export from OpticStudio), ao (adaptive optics) and twin (digital twin).
+* **Fast CPU:** Apple Accelerate on macOS for the FFT, matrix products and vector maths.
 * **Validation:** component checks against analytic answers, published experiments replicated, cross-checks against pyNLO, LightPipes
   and HAPI, Python and C# test suites, and worked examples re-run in CI. The [testing page](contributing/testing.md) has the current counts.
 * **Stable formats:** system files (format 3) and run specs (format 2), with migrations of older files on load.
-
-**Still to be built before the 1.0.0 release**
-
-The items below are part of 1.0.0 and are not in the engine yet.
-
-* **GPU and fast CPU coverage:** Apple Accelerate beyond the FFT.
 
 ## Version 1.1.0: optimisation, core physics, CUDA and oneMKL update
 
@@ -64,7 +60,8 @@ Developed and verified on a Windows computer with an NVIDIA GPU and an Intel CPU
 * `pip install "ultrafast-engine[cuda]"` also brings NVIDIA's CUDA compiler, FFT and BLAS wheels, so no CUDA toolkit is needed.
 * Intel oneMKL on the CPU, in double precision: FFT, matrix products and vector maths, used by default when it is installed (as Apple Accelerate is on a Mac). It is not an extra, and `ultrafast devices` and the install page say which library is in use.
 * Wider (AVX2) CPU kernels on x86-64, if a measurement shows a gain.
-* Every device path, including those added in 1.0.0, checked on NVIDIA hardware.
+* Every device path, including those added in 1.0.0, checked on NVIDIA hardware, and the transverse-point threshold of the spatial
+  plasma and population kernels measured there.
 * Performance work on CUDA, with benchmarks on a data-centre GPU at the full double-precision rate, and device timings of the
   rate-equation gain, added to the [speed](reference/speed.md#benchmarks) page.
 

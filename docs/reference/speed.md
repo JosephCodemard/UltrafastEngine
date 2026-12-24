@@ -121,7 +121,7 @@ Results do not depend on the provider beyond rounding (1e-12 relative). `ultrafa
 | back-end | what it does |
 |---|---|
 | `cpu` | the interaction-picture Runge-Kutta steppers on the CPU ([Steppers](nonlinear.md#steppers)) |
-| `auto` | each nonlinear element goes to the highest-priority device back-end that supports it and finds it large enough (CUDA before OpenCL), else to the CPU; the element's notes say which, and why not. `auto` never picks an OpenCL device that is a CPU (PoCL, Intel's CPU runtime) unless `ULTRAFAST_OPENCL_ALLOW_CPU=1`. `auto` keeps a 1-D element with a plasma on the CPU (one sequential density scan, 22 times slower on a GPU work item than on a CPU core; measured on an Apple M3) |
+| `auto` | each nonlinear element goes to the highest-priority device back-end that supports it and finds it large enough (CUDA before OpenCL), else to the CPU; the element's notes say which, and why not. `auto` never picks an OpenCL device that is a CPU (PoCL, Intel's CPU runtime) unless `ULTRAFAST_OPENCL_ALLOW_CPU=1`. `auto` keeps a 1-D element with a plasma on the CPU (one sequential density scan, 22 times slower on a GPU work item than on a CPU core; measured on an Apple M3) and a carrier-resolved element with a plasma; a spatial element with a plasma extension or a population uses a device from 256 transverse points |
 | `cuda`, `opencl`, `metal` | the [gpu plugin](../plugins/gpu.md): NVIDIA GPUs (CUDA), any OpenCL device with double precision, and with `precision: "single"` OpenCL devices without it and Apple GPUs through Metal. Elements the device cannot run stay on the CPU with a note |
 | `cpu-fp32` | a research back-end: the CPU steppers with the nonlinear operator's input and result, and the linear rate, rounded to single precision ([below](#fp32-study-mixed-precision)) |
 
@@ -146,7 +146,7 @@ public sealed class MyBackend : IComputeBackend
 // in the plugin: ctx.RegisterBackend(new MyBackend());   IDeviceBackend adds devices, priority and a self-test
 ```
 
-`EnvelopeProblem.DeviceSpec()` and `SpatialEnvelopeProblem.DeviceSpec()` export everything a device needs (linear
+`EnvelopeProblem.DeviceSpec()`, `SpatialEnvelopeProblem.DeviceSpec()`, `Chi2Problem.DeviceSpec()` and `FieldProblem.DeviceSpec()` export everything a device needs (linear
 operator, Raman kernels, coefficients, transverse transform); they return null when the element uses a response only the
 CPU implements, and `DeviceUnsupportedReason` says which. A spatial element carries a static n2 scale per transverse point
 (`SpatialDeviceSpec.PointN2Scale`: an `n2Scale` that does not vary along z, the glass thickness t(x, y) / d of a nonlinear piece
@@ -177,11 +177,37 @@ Carrier-resolved propagation on an Apple M3 with `precision: "single"` against t
 471 accepted steps, whole run): 5.6 s on the CPU, 1.3 s with OpenCL, 1.06 s with Metal (4.2 and 5.3 times). With `ionization` (Keldysh) on the same plate only the fields run on the device and the plasma on the host:
 9.3 s on the CPU, 8.0 s with OpenCL, 7.0 s with Metal (1.15 and 1.3 times), so `"auto"` keeps it on the CPU. Not measured on CUDA hardware.
 
+Single-precision plasma, user and cubic terms on the same M3 (OpenCL, against the CPU in double): a radial plasma plate
+(64 points, 1024 samples) 2.7 s against 23 s, a cartesian one (32 × 32) 10 s against 205 s, a user expression (32 × 32,
+vector) 2.8 s against 64 s, the cubic Kerr term (16 × 16) 1.3 s against 12 s.
+
 Higher-order Kerr, `n2Spectrum` and `effectiveArea` cost the device about what the plain Kerr term does. Measured on an Apple M3 with
 `precision: "single"` against the CPU in double (whole run): a fibre with an `effectiveArea` table at N = 65536, 2.23 s on the CPU,
 0.73 s with OpenCL, 0.56 s with Metal; a plate with n4 at N = 65536, 5.4 s, 1.7 s and 1.3 s; a radial plate with n4 (160 points x 2048),
 10.7 s, 5.6 s and 5.6 s. A BBO type-II SHG crystal with its four-wave-mixing terms (3 fields x 8192, 2 mm): 10.5 s on the CPU, 3.0 s with OpenCL, 5.4 s with
 Metal. Not measured on CUDA hardware.
+
+#### What stays on the CPU, and the measurements behind it
+
+Measured on an Apple M3 (8 cores), 2026-12-23; the Apple GPU runs single precision only, and no double-precision GPU was
+available.
+
+* **One density history is one sequential scan.** The same recurrence in one GPU work item against one CPU core: 2.8 ms
+  against 0.66 ms at 8192 samples, 9.1 against 0.41 ms at 32768, 37 against 1.6 ms at 131072 (22 to 24 times slower from 32768).
+  So `auto` keeps a 1-D plasma on the CPU. A device pays when many histories run at once, one per transverse point: by the
+  same figures about 180 points break even on this machine for the extended plasma and population kernels, which is why
+  `auto` takes them from 256 (a model, not measured on a double-precision GPU). The plain spatial plasma kernel is faster
+  than that suggests: in single precision, 64 radial points took 0.32 s against 1.99 s on the CPU.
+* **Small four-wave-mixing crystals** stay on the CPU under `auto` (three fields of 512 samples are 1536, below 8192);
+  run by name on a device they were slower than the CPU.
+* **Bidirectional element:** each time step would be one kernel launch (10 to 25 µs) for 1000 to 10000 cells of about
+  10 ns each, so a device gains nothing over the CPU.
+* **Pointwise thin screens:** a whole coating-Kerr-lens run takes 0.54 s (384 points × 4096 samples), and the field would
+  cross to the device and back for one screen.
+* **Instrument read-outs** cost about 0.03 s (1024-delay FROG and d-scan), so they have no single-precision device path.
+* **Rate equations** stay in double precision: their root-finding tolerances are below single-precision rounding.
+* **Study ensembles in single precision** were built and removed: 32 points of 16384 samples took 3.5 s against 0.86 s one by one.
+* **Element-wise kernels on Apple's vDSP** are 2 to 5 times faster each but make up 2 % or less of a profiled run.
 
 The speed-up depends on the GPU's double-precision throughput: data-centre GPUs (A100, H100, ...) run double precision at
 1/2 of single precision, consumer GPUs (GeForce) at 1/32 to 1/64. The engine computes in double precision unless
@@ -284,7 +310,7 @@ contrast or pedestal instrument asks for more than about 70 dB of dynamic range*
 `"compute": {"precision": "mixed"}` on a GPU back-end runs the nonlinear operator of envelope and χ(2) elements (1-D and spatial),
 **including its FFTs**, in single precision; the state, the linear step and the Runge-Kutta combinations stay double.
 It is off by default. A run whose instruments ask for more than 70 dB of dynamic range (`contrast` and `crossCorrelator`
-at their defaults, any `dynamicRangeDb` or detector above 70 dB) is refused with an error; 1-D elements with a plasma, PPT / ADK
+at their defaults, any `dynamicRangeDb` or detector above 70 dB) is refused with an error; 1-D elements with a plasma, PPT
 ionisation and coefficients outside the single-precision range run in double with a note
 ([single-precision terms](../plugins/gpu.md#single-precision-terms)); the CPU back-end ignores the key with a
 warning; studies do not form device ensembles in mixed precision.
@@ -485,7 +511,7 @@ in the baseline, 1.5 s now (Apple M3, 2026-11-30 / 2026-12-01). Table, command a
 ## Limits
 
 * Apple GPUs have no double precision: on a Mac the GPU runs only `precision: "single"` (`opencl`: envelope and χ(2) elements, 1-D and
-  spatial, except a 1-D plasma and PPT / ADK ionisation; `metal`: the same elements); in double
+  spatial, and carrier-resolved; except a 1-D plasma, PPT ionisation, plasma extensions and populations; `metal`: the same elements); in double
   precision the CPU with Accelerate is the fast path.
 * The .NET Framework 4.8 build has only the managed FFT and no SIMD kernels.
 * Two speed-ups were measured and not built. **A cache for the compiled system:** a trial on a 128 × 128 grid costs

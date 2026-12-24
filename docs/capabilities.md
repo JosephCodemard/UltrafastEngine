@@ -120,7 +120,7 @@ Capabilities that depend on outside software or are not needed by everyone are p
 * **zemax** — exports a sequential OpticStudio system to a system file. It needs OpticStudio Professional or Premium on Windows
   and your own ZOS-API assemblies ([Zemax plugin](plugins/zemax.md)).
 * **coatings** — complex reflection and transmission, group delay, GDD and TOD of multilayer coatings; design generators (Bragg, chirped, double-chirped, Gires-Tournois); Monte Carlo manufacturing tolerances; stack fits to measured reflectance and GDD; the nonlinear levels of a coating ([Coatings plugin](plugins/coatings.md)).
-* **gpu** — CUDA and OpenCL compute back-ends for 1-D and spatial envelope propagation (double precision by default; `compute.precision: "mixed"` evaluates the nonlinear operator of 1-D envelope and χ(2) elements in single precision, `"single"` also the state and the linear step, so FP32-only GPUs such as Apple's run them), and native CPU
+* **gpu** — CUDA, OpenCL and Metal compute back-ends for 1-D, spatial and carrier-resolved propagation, χ(2) crystals and gain (double precision by default; `compute.precision: "mixed"` evaluates the nonlinear operator of 1-D envelope and χ(2) elements in single precision, `"single"` also the state and the linear step, so FP32-only GPUs such as Apple's run them), and native CPU
   FFTs (Apple Accelerate, FFTW) ([GPU](plugins/gpu.md)).
 * **hitran** — gas absorption and dispersion from HITRAN line lists (Voigt lines, TIPS partition sums) in air gaps and
   `environment.air`, checked against HAPI for H₂O, CO₂ and O₂ ([HITRAN](plugins/hitran.md)).
@@ -214,13 +214,17 @@ The [roadmap](roadmap.md) says which are planned to close.
 
 * The Python package is `ultrafast-engine` (`pip install ultrafast-engine`; pre-releases of version 1.0.0 are on PyPI, and the final 1.0.0 is published only on the project owner's go-ahead): a platform-independent wheel that runs the managed engine and needs
   the .NET 10 runtime. A NativeAOT build (no .NET at run time, no plugin folders) is a platform wheel of the release where one is published, and otherwise comes from source (`--python-engine native`). There is no NuGet package.
-* GPU back-ends (`gpu` plugin: CUDA, OpenCL, Metal) run 1-D and spatial envelope propagation, 1-D and spatial χ(2) crystals (with photo-ionisation),
-  the rotational Raman of gases, `expression` / two-photon / extra-Kerr time responses, and the rate-equation jobs of gain and amplifier elements.
-  Response callbacks, position-dependent properties, vector carrier-resolved fields, carrier-resolved Yudin-Ivanov ionisation, run on the CPU.
+* GPU back-ends (`gpu` plugin: CUDA, OpenCL, Metal) run 1-D, spatial and carrier-resolved (one component) propagation, 1-D and
+  spatial χ(2) crystals (with photo-ionisation and four-wave mixing), higher-order Kerr, `n2Spectrum` and `effectiveArea`, the
+  rotational Raman of gases, `expression` / two-photon / extra-Kerr time responses, the plasma extensions and populations of spatial
+  elements, and the rate-equation and full-model jobs of gain and amplifier elements. Response callbacks, user plasma rules,
+  position-dependent index or absorption, the longitudinal field, the bidirectional element, pointwise thin screens, vector
+  carrier-resolved fields, Yudin-Ivanov ionisation, and populations in 1-D elements run on the CPU.
   Two-photon absorption on a GPU is tested only against the CPU solver, not against an analytic solution.
-  Under reduced precision (`mixed` or `single`), a 1-D plasma and PPT / ADK ionisation need double precision.
-  Apple GPUs (no double precision) run only with `compute.precision: "single"`, and only the 1-D and spatial envelope and χ(2)
-  elements without those two terms; otherwise macOS uses the Accelerate FFT on the CPU ([GPU](plugins/gpu.md)).
+  Paths added after 2026-12-01 are checked on PoCL and, in single precision, an Apple GPU; they are UNVERIFIED on CUDA hardware.
+  Under reduced precision (`mixed` or `single`), a 1-D plasma, PPT ionisation, plasma extensions and populations need double
+  precision. Apple GPUs (no double precision) run only with `compute.precision: "single"`, and only the elements that do not need
+  double; otherwise macOS uses Apple Accelerate on the CPU ([GPU](plugins/gpu.md)).
 
 ## Known limitations
 

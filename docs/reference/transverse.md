@@ -487,7 +487,7 @@ applied on the host before and after the device propagation and the thickness sc
   components.
 * The absorbing layer of a nonlinear element, a position-dependent index change or absorption and an `n2Scale` that varies along z run
   on the CPU; a static `n2Scale` (also the glass thickness of a piece with curved faces) runs on a GPU too. Ionisation in spatial elements,
-  spatial χ(2) crystals and the cubic Kerr anisotropy (XPW) run on a GPU in double precision ([GPU](../plugins/gpu.md#what-runs-on-the-device)).
+  spatial χ(2) crystals and the cubic Kerr anisotropy (XPW) run on a GPU, some of them also in single precision ([GPU](../plugins/gpu.md#what-runs-on-the-device)).
 * Partial coherence propagates each mode alone: coupling between modes in a nonlinear element is missing (a warning says
   so), and outputs other than energies, beam radii and `beamProfile` belong to the lowest mode.
 * 1-D elements with a length do not propagate a carried profile; with `transport: "auto"` it is rescaled to the next

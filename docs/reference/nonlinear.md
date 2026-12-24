@@ -330,7 +330,8 @@ other, so take yours from a measurement of your material.
 * These terms are part of the reported B-integral (a user response is not) and of the grid planner's estimate. The critical power and
   `kerrLens` use n2 only.
 * Gain elements and χ(2) crystals have their own nonlinearity and do not read these keys.
-* The device back-ends do not hold these terms: the element runs on the CPU, with a note.
+* The device back-ends run these terms in envelope, spatial and carrier-resolved elements (checked on PoCL and an Apple GPU; UNVERIFIED on CUDA
+  hardware). Study ensembles do not take them: the points run one by one.
 
 ### Polarisation
 

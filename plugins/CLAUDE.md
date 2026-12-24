@@ -17,10 +17,10 @@ engine. Guide: `docs/reference/plugins.md`; extension points in `src/UltrafastEn
   git-ignored and edit-protected).
 * **gpu** (`gpu/src`): compute back-ends `cuda` / `opencl` (`GpuBackend.cs`), device layer (`GpuDevice.cs`,
   `OpenClDevice.cs`, `CudaDevice.cs`: vendor C APIs through function pointers, loaded at run time), **one** kernel
-  source for both runtimes (`Kernels.cs`), device steppers mirroring the CPU (`EnvelopeStepper.cs`: ERK4(3)-IP /
-  RK4IP + 1-D operator; `SpatialStepper.cs`), self-test / benchmark (`GpuSelfTest.cs`). Compiled into the NativeAOT
-  library (`UF_WITH_GPU`; `fitting` with `UF_WITH_FITTING`, `ao` likewise with `UF_WITH_AO`, `AoPlugin.RegisterStatic`). A physics change to `EnvelopeProblem` / `SpatialEnvelopeProblem` must be mirrored in the
-  kernels (or make `DeviceSpec()` return null for it) and checked by `GpuTests` (PoCL runs them without a GPU:
+  source for both runtimes (`Kernels.cs`; Metal translates its single-precision program, `MetalSource.cs`), device steppers mirroring the CPU (`EnvelopeStepper.cs`: ERK4(3)-IP /
+  RK4IP + 1-D operator; `SpatialStepper.cs`, `Chi2Stepper.cs`, `FieldStepper.cs`; gain jobs `GpuBackend.Rate.cs`, `GainPass.cs`), self-test / benchmark (`GpuSelfTest.cs`). Compiled into the NativeAOT
+  library (`UF_WITH_GPU`; `fitting` with `UF_WITH_FITTING`, `ao` likewise with `UF_WITH_AO`, `AoPlugin.RegisterStatic`). A physics change to `EnvelopeProblem` / `SpatialEnvelopeProblem` / `Chi2Problem` / `FieldProblem` must be mirrored in the
+  kernels (or make `DeviceSpec()` return null for it, with a `DeviceUnsupportedReason`) and checked by `GpuTests`; a new CUDA path is labelled unverified (PoCL runs them without a GPU:
   docs/plugins/gpu.md). Docs: `docs/plugins/gpu.md`.
 * **hitran** (`hitran/src`): the `index` / `attenuation` model kind `"hitran"` (`GasLines.cs`: `HitranAirIndex` -- Voigt lines,
   one complex line shape gives n and alpha; `Faddeeva.cs`; `HitranLines.cs`: `.par` and CSV readers; `HitranPlugin.cs`; `HitranCache.cs`: `LineSet` (prepared lines, the parallel bin-major line sum) and the process-wide caches keyed by content, `ULTRAFAST_HITRAN_CACHE_MB`). Partition sums: `PartitionTable` (`<NAME>.partition.csv`, written by the downloader from `hapi.partitionSum`), else the power law. It implements

@@ -352,7 +352,7 @@ benchmarks. Capillary modes are not part of this version.
 * The Dudley benchmark with its published τ_shock = 0.56 fs has N = 8.7, and its strongest blue feature lies at the
   652 nm phase-matching resonance (2 %); these two do not depend on τ. The Raman soliton peaks at 1145 nm (1190 nm with 1/ω0),
   a value of this engine, not read off the published figure.
-* An area table keeps the element off the GPU, and the shock time reaches it as the device factor.
+* An area table and the shock time both run on the GPU (checked on PoCL and an Apple GPU, not on CUDA hardware); study points with a table run one by one.
 
 ### Rate-equation gain
 

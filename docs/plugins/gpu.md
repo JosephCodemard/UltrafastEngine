@@ -79,6 +79,7 @@ CPU (`cuda: small problem (4096 samples < gpuMinPoints 8192); ran on the CPU`).
 | [carrier-resolved](../reference/nonlinear.md) (real-field, one component) propagation: Kerr with n4, n6 and saturation, Raman, self-steepening and shock time, `effectiveArea`, `n2Spectrum`, rotational Raman, `timeResponse` expressions (including carrier-resolved ones) and `chi2` (with quasi-phase matching), a THz split. In double; `mixed` and `single` except with rotational Raman, expressions or a THz split. Checked on PoCL (FP64) and the Apple GPU (FP32); not verified on CUDA hardware. Not in a study ensemble | yes |
 | carrier-resolved propagation with `ionization`: the fields on the device, the plasma on the host with the CPU's own code (rates, density scan, crest booking; electrons and holes, carrier or every-frequency Drude), the Drude term per frequency back on the device. In double, `mixed` and `single` (double only with a THz split). Run only when the back-end is named: `"auto"` keeps it on the CPU. On an Apple M3 in single precision at 32768 field points it is 1.3 times faster than the CPU with Metal and 1.15 times with OpenCL (the host part is sequential). Checked on PoCL (FP64) and the Apple GPU (FP32); not verified on CUDA hardware | yes, by name |
 | carrier-resolved propagation with the vector (x, y) form (cubic Kerr anisotropy, a plasma with a y component) or with `ionization.subCycle: "yudinIvanov"` | CPU (the note names the reason) |
+| user recombination, avalanche, collision-rate or plasma-index rules; a user ionisation rate that reads more than the intensity; a time-varying index override; a signal from a table or callback read at a varying time; the longitudinal field; populations in 1-D elements and coating layers; `rk4` in a 1-D element or a crystal; the [bidirectional element](../reference/bidirectional.md) | CPU |
 
 The built-in GPU FFT needs power-of-two lengths (the grid planner always picks them); with cuFFT any even length
 works for the time axis. Cartesian transverse grids must be powers of two on the device.
@@ -94,9 +95,20 @@ launches of a few µs each. An explicit `"cuda"` / `"opencl"` uses the device fo
 (measured on an Apple M3, 32768 samples; not measured on CUDA hardware). The element's note says so. An explicit back-end still
 runs it on the device.
 
+`"auto"` applies two more rules of the same kind: a carrier-resolved element with a plasma stays on the CPU (the plasma is
+evaluated on the host, so a device gains little), and a spatial element with a plasma extension or a population uses a
+device from 256 transverse points (the threshold is a model, not a measurement on a double-precision GPU). A spatial
+element with a plain plasma (no extension) follows `gpuMinPoints` alone: on an Apple M3 in single precision, 64 radial
+points took 0.32 s against 1.99 s on the CPU.
+
+A small [four-wave-mixing](../reference/crystals.md#four-wave-mixing-between-the-fields) crystal stays on the CPU under
+`"auto"`: the size that counts is samples × fields (× transverse points), so three fields of 512 samples are 1536, below
+the 1-D minimum of 8192 (the note says `small problem (1536 samples < gpuMinPoints 8192)`). An explicit back-end runs it
+on the device, and at 512 samples that was slower than the CPU. Three fields of 4096 samples (12288) go to the device.
+
 `"compute": {"precision": "mixed"}` evaluates the nonlinear operator of envelope and χ(2) elements (1-D and spatial) in single precision;
 `"single"` also keeps the state and the linear step in single precision, so a GPU without double precision (Apple silicon) can run
-those elements. Both are off by default, warn with the expected difference from double and are refused when an instrument asks for
+those elements. Carrier-resolved elements take both too (not with rotational Raman, expressions or a THz split). Both are off by default, warn with the expected difference from double and are refused when an instrument asks for
 more than 70 dB of dynamic range: [Speed](../reference/speed.md#mixed-precision-on-the-gpu),
 [single precision](../reference/speed.md#single-precision-on-the-gpu).
 
@@ -113,12 +125,14 @@ Measured on an Apple M3 through OpenCL in `single`, against the CPU: a radial pl
 (16 × 16) 1.3 s against 12 s.
 
 In `mixed` and `single`, gas rotational Raman, `expression` / `twoPhotonAbsorption` / `kerr` time responses (with the running
-fluence), the cubic Kerr anisotropy and, in spatial elements, photo-ionisation with MPI or Keldysh rates have kernels of their own.
+fluence), the cubic Kerr anisotropy and, in spatial elements, photo-ionisation with MPI, Keldysh or ADK rates have kernels of their own.
 Checked against the double-precision CPU run (energy 1e-6, spectrum L1 1e-4, B-integral 1e-3; peak density 1e-4) on PoCL and on an
-Apple M3 through OpenCL and Metal; not verified on CUDA hardware. Three things stay in double precision (on a device with it) or on
+Apple M3 through OpenCL and Metal; UNVERIFIED on CUDA hardware. These stay in double precision (on a device with it) or on
 the CPU (on an FP32-only device), with a note:
 
 * a 1-D envelope element or 1-D crystal with a plasma;
+* a spatial element with a plasma extension, a population or a user ionisation rate;
+* a carrier-resolved element with rotational Raman, a `timeResponse` expression or a THz split;
 * PPT ionisation: single precision takes the rate from a ln W / ln I table, and PPT has a square-root kink wherever a
   multiphoton channel closes, which the table smooths (up to 12 % locally: 1.7e-6 in energy and 1.2e-3 in peak density for
   the argon test case). ADK is smooth and passes (energy 1.4e-7, peak density 1.3e-5 on an Apple M3);
@@ -171,8 +185,8 @@ not, and are listed as not usable).
 Apple GPUs have no double-precision arithmetic and CUDA does not exist on macOS: `ultrafast devices` lists the Apple GPU as
 `single precision only (no FP64): not usable`, and runs in double precision never use it. With
 `"compute": {"backend": "opencl", "precision": "single"}` envelope and χ(2) elements, 1-D and spatial, run on it in single precision
-(the element notes say `single precision only, used because compute.precision is "single"`); 1-D elements with a plasma and
-PPT ionisation stay on the CPU ([single-precision terms](#single-precision-terms)). Otherwise the CPU with Apple's Accelerate FFT (`"fft": "auto"`)
+(the element notes say `single precision only, used because compute.precision is "single"`); 1-D elements with a plasma,
+PPT ionisation, plasma extensions and populations stay on the CPU ([single-precision terms](#single-precision-terms)). Otherwise the CPU with Apple's Accelerate FFT (`"fft": "auto"`)
 is the fast path on a Mac: [single precision](../reference/speed.md#single-precision-on-the-gpu) has the timings.
 
 The `metal` back-end reaches the same GPU through Metal instead of OpenCL, with the same kernels and the same results to FP32
@@ -220,6 +234,36 @@ Mac (`GpuTests`, `ultrafast devices --selftest`). An ICD loader (`libOpenCL.dyli
 | `metal: no device with double precision ...` | the run asks for `double` or `mixed`; Metal runs `"precision": "single"` only |
 | `cuda failed (...); ran on the CPU` | the run finished on the CPU; send the message with `ultrafast devices --selftest --json` in a bug report |
 
+### Why an element stayed on the CPU
+
+The element note is `<back-end>: <reason>; ran on the CPU`. The reasons for physics the device kernels do not have:
+
+| the reason says | what it means |
+|---|---|
+| `a 1-D density history is one sequential scan ...` | `auto` only: name the back-end to run a 1-D plasma on the device |
+| `a carrier-resolved plasma is evaluated on the host ...` | `auto` only: name the back-end |
+| `the density (or population) histories run one per transverse point (M = ... < 256) ...` | `auto` only: name the back-end |
+| `small problem (... samples < gpuMinPoints ...)` | below the size at which `auto` uses a device, or below your `gpuMinPoints` |
+| `... needs double precision ...` | the device has FP64 missing and the element has a term that runs in double only ([single-precision terms](#single-precision-terms)) |
+| `grid size ... is not a power of two (built-in GPU FFT)`, `transverse sizes must be powers of two (built-in GPU FFT)`, `odd grid size` | change the grid |
+| `a response without a device form (...)`, `a time-varying index or attenuation override (...)`, `signal ... table and callback signals are evaluated on the CPU only` | the response is named; callbacks and tables run on the CPU |
+| `a frequency-resolved response (...)`, `a carrier-resolved response (...)` | the response is named |
+| `a rotational response without a padded kernel`, `rotational Raman of a response without a padded kernel` | the rotational response has no kernel form |
+| `a frequency-dependent Kerr coefficient (coating) with two polarisations or a Raman response` | |
+| `n2Spectrum together with responses it does not act on (n4, n6, user or plasma responses)` | |
+| `more than one plasma response` | |
+| `a plasma that persists between passes`, `separate electron and hole densities`, `a hot-electron temperature`, `plasma attachment / ion-ion recombination`, `multi-stage ionisation`, `the moadk rate` (`... which the device plasma kernel does not have`, or `does not tabulate yet`) | 1-D elements only: spatial elements run these |
+| `a population (property population, user rate equations) is integrated on the CPU only` | 1-D elements; in spatial elements, populations that persist, come from a history callback or read `E` |
+| `a plasma with coupled populations that persists between passes`, `more than ... rate states per point` | spatial elements |
+| `ionization.integrator "rk4" ...`, `fields of one crystal with different ionization.integrator settings` | 1-D elements and crystals take Euler or exponential |
+| `ionization.subCycle "yudinIvanov" ...` | every model |
+| `a user ... rate depends on the electron density ...`, `a user plasma index ...`, `the user ionisation rate "..." reads ...` | user plasma hooks |
+| `photo-ionisation with more than one channel per field in a chi(2) crystal`, `... a rate model that has no device form (...)` | χ(2) crystals take one MPI or Keldysh channel per field |
+| `vector (x, y) carrier-resolved propagation ...` | carrier-resolved: the scalar form only |
+| `the longitudinal field (transverse.longitudinal) ...` | spatial |
+| `an index change or absorption across the beam (...)`, `an n2Scale that varies along z ...` | spatial |
+| `this kind of element (...) runs on the CPU` | not a propagation the device has |
+
 ### Continuous integration (Linux)
 
 The Linux job of `.github/workflows/ci.yml` that builds and runs the C# tests installs PoCL (`pocl-opencl-icd`,
@@ -241,17 +285,19 @@ log must show `GpuTests` passing, not skipped) before relying on it. The Windows
 
 * 1-D envelope propagation: Kerr (scalar or vector, with the coherent coupling), Raman (scalar, or vector with the anisotropic part),
   self-steepening, dispersion, loss, z-dependent beam area; both steppers (ERK4(3)-IP and RK4IP);
-* 1-D χ(2) coupled waves without ionisation (SHG, SFG / DFG / OPA, χ(3) SPM / XPM, QPM);
+* 1-D χ(2) coupled waves without ionisation (SHG, SFG / DFG / OPA, χ(3) SPM / XPM, QPM, four-wave mixing);
+* higher-order and saturating Kerr, `n2Spectrum` and a fibre `effectiveArea`;
+* carrier-resolved propagation (without rotational Raman, expressions or a THz split; with a plasma by name, the plasma on the host);
 * spatial (radial, cartesian) envelope and χ(2) elements (`MetalTests.Metal_SpatialElements_*`: equal to
   OpenCL single precision on the same GPU bit for bit or within 6e-9 in energy, with the same steps);
 * the [single-precision terms](#single-precision-terms): gas rotational Raman, user time responses, the cubic Kerr anisotropy and
-  spatial MPI / Keldysh plasma (`MetalTests.Metal_GasUserCubicPlasma_*`).
+  spatial MPI / Keldysh / ADK plasma (`MetalTests.Metal_GasUserCubicPlasma_*`).
 
 Not on Metal (they stay on the CPU with the reason in the element notes):
 
-* a 1-D envelope element or crystal with a plasma, PPT ionisation;
+* a 1-D envelope element or crystal with a plasma, PPT ionisation, the spatial plasma extensions and populations;
 * `"precision": "double"` and `"mixed"` (`mixed` needs the double program);
-* study ensembles, instrument read-outs and rate equations (double only); vendor FFTs (the built-in Stockham FFT runs).
+* study ensembles, instrument read-outs and gain jobs (rate equations and the full-model pass; double only); vendor FFTs (the built-in Stockham FFT runs).
 
 The kernels are not a second copy: `MetalSource.cs` turns the single-precision program of `Kernels.cs` into Metal Shading Language
 when the device is first used. Measured on an Apple M3 (`MetalTests`): on the G1 cases Metal takes the same steps as OpenCL on the
@@ -358,7 +404,13 @@ back-end with the OpenCL single-precision result and the CPU:
 the FFT (contiguous and strided), 1-D scalar and vector Kerr with Raman and steepening, the radial and cartesian
 spatial models and the UPPE coupling, a spatial plate with a curved face (the glass thickness as a per-point n2 scale) and the CPU fall-backs of an absorbing boundary and of the pointwise thin screen; `GpuRateEquationTests` the rate-equation jobs (fibre sweeps, Newton and two-way ASE; the gain
 crystal's pumping, ASE, decay and passes, 1-D and cartesian, the full-model pass in 1-D and on cartesian and radial grids, and a pass of a weak seed where the Frantz-Nodvik scale needs log1p / expm1; a regenerative-amplifier scan) and their CPU fall-backs; `GpuMemoryTests` check the fit-in-memory decision and the CPU fall-back.
-The plasma kernels take the forward-Euler step by default and the exponential step with `ionization.integrator` `"exponential"` (`rk4` in a 1-D element or a crystal, user rates that read more than the intensity and coupled populations in 1-D elements stay on the CPU with a note naming the reason; spatial elements run populations on the device; spatial elements have `rk4`). The exponential step in `uf_plasma_scan`, `uf_sp_plasma_scan` and `uf_chi2_plasma_scan` was checked against the CPU on PoCL (double precision) only: UNVERIFIED on CUDA hardware, on the Apple GPU through Metal and in single precision (the plasma kernels run in double only). The kernel source is shared between the back-ends, so a CUDA run is expected to agree, but it has not been run.
+The plasma kernels take the forward-Euler step by default and the exponential step with `ionization.integrator` `"exponential"` (`rk4` in a 1-D element or a crystal, user rates that read more than the intensity and coupled populations in 1-D elements stay on the CPU with a note naming the reason; spatial elements run populations on the device; spatial elements have `rk4`). The exponential step in `uf_plasma_scan`, `uf_sp_plasma_scan` and `uf_chi2_plasma_scan` was checked against the CPU on PoCL (double precision) only: UNVERIFIED on CUDA hardware, on the Apple GPU and in single precision. The kernel source is shared between the back-ends, so a CUDA run is expected to agree, but it has not been run.
+
+**CUDA.** CUDA has been run on one RTX 3060 Ti for the kernels that existed on 2026-12-01. Every kernel added since is
+UNVERIFIED on CUDA hardware: higher-order Kerr and the spectral weights, four-wave mixing between crystal fields, the
+carrier-resolved stepper (with and without plasma), the single-precision gas, user, cubic and plasma terms, the
+closed-form PPT and ADK rates, the exponential plasma step, the spatial plasma extensions and populations, and the
+full-model gain pass.
 Verified devices: CUDA and OpenCL on one RTX 3060 Ti, PoCL (CPU OpenCL, FP64) on macOS arm64 and in the Linux CI job, and the Apple M3
 GPU through OpenCL and Metal (single precision).
 The tests do not cover AMD or Intel OpenCL devices or data-centre cards. Without a double-precision device the tests skip. Details: [Testing](../contributing/testing.md).
