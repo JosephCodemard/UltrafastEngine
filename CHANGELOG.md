@@ -2,6 +2,11 @@
 
 ## 1.0.0 (2026-12-04)
 
+**Spatial plasma extensions on a device**
+- New: radial and cartesian elements with charge stages, attachment and ion-ion recombination, electron and hole densities, MO-ADK or a persisting plasma run on CUDA (unverified) and OpenCL in double precision; they ran on the CPU. `"auto"` uses a device for them from 256 transverse points.
+- Fixed: the spatial device plasma books ionisation loss only above 1e-6 of the peak intensity, as the CPU does, and takes the mean ionisation energy of the first stages.
+- Tests: `GpuTests.SpatialPlasma_*`, `Auto_SpatialPlasmaExtensions_FewPoints_StayOnTheCpu`.
+
 **Single precision for the gas, user, cubic and plasma terms on a GPU**
 - New: rotational Raman, `timeResponse` expressions (with the running fluence), the cubic Kerr anisotropy and, in spatial elements, plasma with MPI or Keldysh rates run in `mixed` and `single` on OpenCL, CUDA (unverified) and Metal; they ran in double or on the CPU.
 - Study points still run one by one in `single` precision: a single-precision ensemble was built and was slower on an Apple M3 (32 points of 16384 samples: 3.5 s against 0.86 s).

@@ -300,7 +300,7 @@ namespace UltrafastEngine.Transverse
                 if (_m.Rotational != null && RotationalKernel() == null) return "rotational Raman of a response without a padded kernel";
                 // WP MB4: one plasma response (photo-ionisation) runs on the device with its own kernels; the other responses need a C form
                 if (_m.ExtraResponses.OfType<Physics.PlasmaResponse>().Count() > 1) return "more than one plasma response";
-                var plasmaWhy = _m.ExtraResponses.OfType<Physics.PlasmaResponse>().Select(p => p.DeviceReason).FirstOrDefault(x => x != null);
+                var plasmaWhy = _m.ExtraResponses.OfType<Physics.PlasmaResponse>().Select(p => p.SpatialDeviceReason).FirstOrDefault(x => x != null);
                 if (plasmaWhy != null) return plasmaWhy;
                 var others = _m.ExtraResponses.Where(r => !(r is Physics.PlasmaResponse)).ToList();
                 if (others.Count > 0 && Physics.DeviceResponses.Build(others, out var why) == null) return why;
@@ -337,10 +337,43 @@ namespace UltrafastEngine.Transverse
                 KerrSaturationIntensityWPerM2 = _m.HasHigherOrderKerr ? _m.KerrSaturationIntensityWPerM2 : double.NaN,
                 SpectrumWeight = _kerrQ == null ? null : (double[])_kerrQ.Clone(), CheckInitialState = CheckInitialState, EntryPeakIntensityWPerM2 = EntryPeakIntensity
             };
+            if (plasma != null && plasma.Persistence != null) Persisting(spec.Plasma, plasma.Persistence);
             if (kerr && Vector && _m.HasCubicAnisotropy) { spec.CubicAnisotropy = _m.KerrAnisotropy; spec.CubicAxes = Physics.EnvelopeProblem.FlatAxes(_m.CubicAxes); }
             if (_b is RadialBasis rb) { spec.Matrix = rb.Matrix; spec.Scale = rb.Scale; }
             else { var cb = (CartesianBasis)_b; spec.Cartesian = true; spec.Nx = cb.Nx; spec.Ny = cb.Ny; }
             return spec;
+        }
+
+        /// <summary>A persisting plasma on a device: the start and end states of every transverse point, with the context <see cref="Nonlinear"/>
+        /// hands the response (position, depth, time axis).</summary>
+        private void Persisting(Physics.PlasmaDeviceSpec spec, Physics.PlasmaPersistence persistence)
+        {
+            int size = spec.StateSize, M = _b.M;
+            var carried = new double[M][];
+            ResponseContext At(int m, double z) => new ResponseContext
+            {
+                T = _g.Time, TArrival = _tArrival0 + _tauElement * (z / LengthM), Z = z, ElementLength = LengthM, X = _b.X[m], Y = _b.Y[m],
+                Intensity = new double[_g.N], Omega0 = _g.ReportOmega, ElementId = _id
+            };
+            spec.PersistInitial = z =>
+            {
+                var all = new double[M * size];
+                for (int m = 0; m < M; m++)
+                {
+                    carried[m] = persistence.Initial(At(m, z));
+                    if (carried[m] != null) Array.Copy(carried[m], 0, all, m * size, size);
+                    else { all[m * size] = spec.InitialDensityM3; all[m * size + 1] = spec.InitialNegativeIonDensityM3; all[m * size + 2] = spec.InitialHoleDensityM3; }
+                }
+                return all;
+            };
+            spec.PersistRecord = (z, ends) =>
+            {
+                for (int m = 0; m < M; m++)
+                {
+                    var end = new double[size]; Array.Copy(ends, m * size, end, 0, size);
+                    persistence.Record(At(m, z), carried[m], end);
+                }
+            };
         }
 
         /// <summary>The n2-spectrum sign check of the first CPU evaluation, for a device (which does not call <see cref="Nonlinear"/>).</summary>

@@ -117,6 +117,7 @@ namespace UltrafastEngine.Tests
                 "overlap", O("model", "planeWave", "radiusM", 1e-4), "ionization", O("attachmentRatePerS", 1e7), "output", "sh");
             Refused(() => Go(Sys(crystal), Spec(Gauss(800e-9, 50e-15, 1e-9))), "bulk elements");
             Assert.True(new PlasmaResponse { AttachmentRatePerS = 1e7 }.DeviceReason.Contains("attachment"), "device");
+            Assert.True(new PlasmaResponse { AttachmentRatePerS = 1e7 }.SpatialDeviceReason == null, "the spatial device kernels have attachment");
         }
     }
 }

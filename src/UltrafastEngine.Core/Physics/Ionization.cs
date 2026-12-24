@@ -393,6 +393,24 @@ namespace UltrafastEngine.Physics
                 return null;
             }
         }
+        /// <summary>Why a spatial (radial or cartesian) element's device plasma kernels cannot run this response (null when they can). Unlike
+        /// <see cref="DeviceReason"/> (1-D envelope elements and chi(2) crystals) they have persistence, holes, attachment, charge stages and MO-ADK.</summary>
+        public string SpatialDeviceReason
+        {
+            get
+            {
+                if (ElectronTemperature != null) return "a hot-electron temperature (ionization.electronTemperature), which the device plasma kernel does not have; the CPU runs the element";
+                if (Channels.Any(ch => ch.Rate is YudinIvanovRate)) return "ionization.subCycle \"yudinIvanov\", which the device plasma kernel does not have; the CPU runs the element";
+                if (Populations.Count > 0) return Populations[0].DeviceReason;
+                if (Integrator == RateIntegrator.Rk4) return RateSystem.Rk4DeviceReason;
+                if (Hooks != null && !Hooks.IsEmpty) return Hooks.DeviceReason;
+                if (HasIndexHooks) return IndexHooks.DeviceReason;
+                if (Channels.Count > PlasmaDeviceSpec.MaxChannels) return "more than " + PlasmaDeviceSpec.MaxChannels + " ionisation channels";
+                foreach (var ch in Channels) if (ch.Rate is ExpressionIonizationRate u && u.DeviceReason != null) return u.DeviceReason;
+                return null;
+            }
+        }
+
         /// <summary>True when channel k books its ionisation power at the crests of the field in carrier-resolved mode: a built-in model with a
         /// static limit, or a user rate that is quasi-static (<see cref="ExpressionIonizationRate.IsQuasiStatic"/>).</summary>
         internal bool ChannelQuasiStatic(int k) => Channels[k].Rate is ExpressionIonizationRate u ? u.IsQuasiStatic : BirthPhase.Applies(Channels[k].Rate);
@@ -607,9 +625,7 @@ namespace UltrafastEngine.Physics
             Persistence?.Record(ctx, carried, rates.EndState);
             lock (_lock)
             {
-                if (peak > _peakRho) _peakRho = peak;
-                if (rates.PeakNegativeIonM3 > _peakNegative) _peakNegative = rates.PeakNegativeIonM3;
-                if (rates.PeakHoleM3 > _peakHole) _peakHole = rates.PeakHoleM3;
+                TallyPeaks(peak, rates.PeakNegativeIonM3, rates.PeakHoleM3);
                 if (ElectronTemperature != null)
                 {
                     _peakTe = Math.Max(_peakTe, extras.PeakTe);
@@ -617,19 +633,30 @@ namespace UltrafastEngine.Physics
                     if (!_hot.TryGetValue((ctx.X, ctx.Y), out var hot)) _hot[(ctx.X, ctx.Y)] = hot = (new List<(double, double)>(), new List<(double, double)>(), ctx.ElementLength);
                     hot.Heat.Add((ctx.Z, area * extras.HeatJPerM3)); hot.End.Add((ctx.Z, area * extras.EnergyEndJPerM3));
                 }
-                if (HasStages)
-                {
-                    if (_peakStage == null) _peakStage = new double[Channels.Count];
-                    for (int k = 0; k < Channels.Count; k++) _peakStage[k] = Math.Max(_peakStage[k], rates.FinalIonised[k]);
-                }
+                if (HasStages) TallyStages(rates.FinalIonised, 0);
                 if (Channels.Any(c => c.Rate is MoAdkRate))
                 {
-                    _moadkOmega = ctx.Omega0;
-                    for (int i = 0; i < ctx.N; i++) _moadkPeakI = Math.Max(_moadkPeakI, ctx.Intensity[i]);
+                    double peakI = 0;
+                    for (int i = 0; i < ctx.N; i++) peakI = Math.Max(peakI, ctx.Intensity[i]);
+                    TallyMoAdk(peakI, ctx.Omega0);
                 }
             }
             return rates.Populations;
         }
+
+        // the report values, fed by the CPU path and by a device (under _lock)
+        private void TallyPeaks(double rho, double negative, double hole)
+        {
+            if (rho > _peakRho) _peakRho = rho;
+            if (negative > _peakNegative) _peakNegative = negative;
+            if (hole > _peakHole) _peakHole = hole;
+        }
+        private void TallyStages(double[] ionised, int offset)
+        {
+            if (_peakStage == null) _peakStage = new double[Channels.Count];
+            for (int k = 0; k < Channels.Count; k++) _peakStage[k] = Math.Max(_peakStage[k], ionised[offset + k]);
+        }
+        private void TallyMoAdk(double peakIntensity, double omega0) { _moadkOmega = omega0; _moadkPeakI = Math.Max(_moadkPeakI, peakIntensity); }
 
         /// <summary>The <see cref="BirthPhase"/> table (ln f against ln I) of channel k, null for a rate without a static limit (built once, at this
         /// response's index <see cref="N0"/>).</summary>
@@ -811,10 +838,33 @@ namespace UltrafastEngine.Physics
             {
                 Channels = Channels.Count, DensityM3 = Channels.Select(ch => ch.DensityM3).ToArray(), EnergyJ = Channels.Select(ch => ch.Rate.EnergyJ).ToArray(),
                 Drude = 1 / (2 * N0 * rhoC) / (1 + 1 / (wt * wt)), OmegaTauC = wt, K0 = k0, Sigma = k0 * omega0 * CollisionTimeS / (N0 * rhoC * (1 + wt * wt)),
-                UMean = Channels.Count > 0 ? Channels.Average(ch => ch.Rate.EnergyJ) : 1,
+                UMean = MeanEnergyJ,
                 RecombinationRatePerS = double.IsInfinity(RecombinationTimeS) ? 0 : 1 / RecombinationTimeS, RecombinationBetaM3PerS = RecombinationBetaM3PerS,
                 InitialDensityM3 = InitialDensityM3, Exponential = Integrator == RateIntegrator.Exponential, Avalanche = Avalanche, Absorption = Absorption, FrequencyResolved = FrequencyResolved,
-                ReportPeakDensity = rho => { lock (_lock) if (rho > _peakRho) _peakRho = rho; }
+                ReportPeakDensity = rho => { lock (_lock) if (rho > _peakRho) _peakRho = rho; },
+                Parent = Channels.Select(ch => ch.Parent).ToArray(), HasStages = HasStages, Persist = Persistence != null,
+                TableRate = Channels.Any(ch => ch.Rate is MoAdkRate),
+                Ions = HasIons, AttachmentRatePerS = AttachmentRatePerS, IonIonRecombinationM3PerS = IonIonRecombinationM3PerS,
+                InitialNegativeIonDensityM3 = HasIons ? InitialNegativeIonDensityM3 : 0,
+                Holes = Holes, ElectronTrappingRatePerS = !Holes || double.IsInfinity(ElectronTrappingTimeS) ? 0 : 1 / ElectronTrappingTimeS,
+                HoleTrappingRatePerS = !Holes || double.IsInfinity(HoleTrappingTimeS) ? 0 : 1 / HoleTrappingTimeS,
+                InitialHoleDensityM3 = !Holes ? 0 : double.IsNaN(InitialHoleDensityM3) ? InitialDensityM3 : InitialHoleDensityM3
+            };
+            if (Holes)
+            {
+                double wtH = omega0 * HoleTau;
+                s.HoleDrude = 1 / (2 * N0 * rhoC * (HoleMassRatio / DrudeMassRatio)) / (1 + 1 / (wtH * wtH));
+                s.HoleOmegaTauC = wtH;
+            }
+            s.ReportTallies = t =>
+            {
+                lock (_lock)
+                    for (int m = 0; m < t.M; m++)
+                    {
+                        TallyPeaks(t.PeakRho[m], t.PeakNegative[m], t.PeakHole[m]);
+                        if (HasStages) TallyStages(t.Ionised, m * t.Channels);
+                        if (Channels.Any(c => c.Rate is MoAdkRate)) TallyMoAdk(t.PeakIntensity, omega0);
+                    }
             };
             s.LnRate = LnRateTables(Channels.Select(ch => ch.Rate).ToArray());
             // closed-form rate parameters (WP MB4): the spatial device path evaluates MPI and Keldysh exactly, other models from the table
@@ -838,7 +888,7 @@ namespace UltrafastEngine.Physics
             {
                 s.DriftLnF = new double[BirthPhase.TableN * Channels.Count];
                 for (int k = 0; k < Channels.Count; k++) { var tab = DriftTable(k); if (tab != null) Array.Copy(tab, 0, s.DriftLnF, k * BirthPhase.TableN, BirthPhase.TableN); }
-                s.DriftCoefficient = s.Drude / c / (2 * k0);
+                s.DriftCoefficient = (s.Drude + s.HoleDrude) / c / (2 * k0);
             }
             if (FrequencyResolved)
             {
@@ -847,6 +897,12 @@ namespace UltrafastEngine.Physics
                 {
                     double w = omegaAbsolute[j];
                     if (w > 0) s.SpectralRate[j] = Complex.ImaginaryOne * (w / c) * Spectral(w, omega0);
+                }
+                if (Holes)
+                {
+                    s.HoleSpectralRate = new Complex[omegaAbsolute.Length];
+                    for (int j = 0; j < omegaAbsolute.Length; j++)
+                        if (omegaAbsolute[j] > 0) s.HoleSpectralRate[j] = Complex.ImaginaryOne * (omegaAbsolute[j] / c) * Spectral(1, omegaAbsolute[j], omega0);
                 }
             }
             return s;

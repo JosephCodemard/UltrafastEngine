@@ -129,6 +129,11 @@ namespace UltrafastEngine.Plugins.Gpu
         // per-point ionised densities and peaks, Drude index per point, its product with the field, the spectral factor
         private readonly PlasmaDeviceSpec _pl;
         private readonly GpuBuffer _plI, _plW, _plTab, _plPrm, _plDens, _plEnergy, _plIon, _plPeak, _plLnF, _plDef, _plD, _plP, _plS;
+        private readonly GpuBuffer _plRef, _plRefPart;   // the peak |E|^2 (this evaluation, all of them) and its per-group partials
+        private readonly int _plRefGroups;
+        private readonly bool _plExt;                     // the extended kernel (stages, ions, holes, persistence, MO-ADK)
+        private readonly GpuBuffer _plC, _plCh, _plInit, _plEnds, _plTally, _plDh, _plSh;
+        private readonly double[] _plEndsHost;
         private readonly double _plScale;
         private readonly double _plDt;
         private readonly GpuBuffer _Wi;             // SpatialDeviceSpec.SpectrumWeight on the field, operator precision, or null (the rate's is in _F)
@@ -140,6 +145,7 @@ namespace UltrafastEngine.Plugins.Gpu
         private static bool SingleRates(PlasmaDeviceSpec pl)
         {
             if (pl == null) return true;
+            if (pl.UsesExtensions) return false;
             for (int k = 0; k < pl.Channels; k++) {
                 double kind = pl.RateParameters[k * PlasmaDeviceSpec.RateStride];
                 if (kind == PlasmaDeviceSpec.RateKindTable || kind == PlasmaDeviceSpec.RateKindPpt) return false;
@@ -235,6 +241,8 @@ namespace UltrafastEngine.Plugins.Gpu
                 _plPrm = Buf(8L * _pl.RateParameters.Length); if (!_op) S.Write(_plPrm, _pl.RateParameters);
                 var dens = new double[K]; var en = new double[K];
                 for (int k = 0; k < _pl.Channels; k++) { dens[k] = _pl.DensityM3[k] / _plScale; en[k] = _pl.EnergyJ[k] * _plScale; }
+                _plRefGroups = Math.Min(_block, C.MaxGroups);
+                _plRefPart = Buf(8L * _plRefGroups); _plRef = Buf(16L); S.WriteReal(_plRef, new double[2], _op);
                 _plDens = Buf(K * 8L); S.WriteReal(_plDens, dens, _op);
                 _plEnergy = Buf(K * 8L); S.WriteReal(_plEnergy, en, _op);
                 _plIon = Buf(16L * K * _M);
@@ -244,6 +252,25 @@ namespace UltrafastEngine.Plugins.Gpu
                 {
                     _plD = Buf(16L * _block); _plP = Buf(16L * Len);
                     _plS = Buf(_n * 16L); S.WriteComplex(_plS, Natural(_pl.SpectralRate, 1), _op);
+                    if (_pl.Holes) { _plDh = Buf(16L * _block); _plSh = Buf(_n * 16L); S.WriteComplex(_plSh, Natural(_pl.HoleSpectralRate, 1), _op); }
+                }
+                _plExt = _pl.UsesExtensions;
+                if (_plExt)
+                {
+                    int size = _pl.StateSize;
+                    var c = new[] { _plDt, _pl.Drude, _pl.OmegaTauC, _pl.K0, _pl.Sigma, _pl.UMean, _pl.RecombinationRatePerS, _pl.RecombinationBetaM3PerS,
+                        _pl.AttachmentRatePerS, _pl.IonIonRecombinationM3PerS, _pl.ElectronTrappingRatePerS, _pl.HoleTrappingRatePerS, _pl.HoleDrude,
+                        _pl.HoleOmegaTauC, _pl.DriftCoefficient };
+                    _plC = Buf(8L * c.Length); S.Write(_plC, c);
+                    var ch = new double[3 * K];
+                    for (int k = 0; k < _pl.Channels; k++) { ch[3 * k] = _pl.DensityM3[k]; ch[3 * k + 1] = _pl.EnergyJ[k]; ch[3 * k + 2] = _pl.Parent[k]; }
+                    _plCh = Buf(8L * ch.Length); S.Write(_plCh, ch);
+                    var init = new double[_M * size];
+                    for (int m = 0; m < _M; m++) { init[m * size] = _pl.InitialDensityM3; init[m * size + 1] = _pl.InitialNegativeIonDensityM3; init[m * size + 2] = _pl.InitialHoleDensityM3; }
+                    _plInit = Buf(8L * init.Length); S.Write(_plInit, init);
+                    _plEnds = Buf(8L * init.Length); _plEndsHost = _pl.Persist ? new double[init.Length] : null;
+                    var tally = new double[_M * (3 + _pl.Channels)];
+                    _plTally = Buf(8L * tally.Length); S.Write(_plTally, tally);
                 }
             }
             if (p.CubicAnisotropy != 0 && p.Vector) { _Cu = Buf(6 * 8L); S.WriteReal(_Cu, p.CubicAxes, _op); } else _Cu = _Cr;
@@ -265,7 +292,9 @@ namespace UltrafastEngine.Plugins.Gpu
                 plasma = 8L * (block + K * block + p.Plasma.LnRate.Length + p.Plasma.RateParameters.Length + 2 * K + 2 * K * p.M + p.M)
                        + (p.Responses == null ? 16L * block : 0)
                        + (p.Plasma.DriftLnF != null ? 8L * (p.Plasma.DriftLnF.Length + K * block) : 0)
-                       + (p.Plasma.FrequencyResolved ? 16L * (block + len + p.N) : 0);
+                       + (p.Plasma.FrequencyResolved ? 16L * (block + len + p.N) : 0)
+                       + (p.Plasma.UsesExtensions ? 8L * (2L * p.M * p.Plasma.StateSize + (long)p.M * (3 + K) + 3 * K + 32)
+                                                  + (p.Plasma.Holes && p.Plasma.FrequencyResolved ? 16L * (block + p.N) : 0) : 0);
             }
             return 16L * (len * 17 + nsig * block * 2 + rot + user) + 8L * (3 * block + (long)p.M * p.M + user + 4L * p.M + p.N) + plasma + (p.SpectrumWeight != null ? 8L * p.N : 0);
         }
@@ -318,18 +347,29 @@ namespace UltrafastEngine.Plugins.Gpu
                 // the plasma term (SpatialEnvelopeProblem.Nonlinear -> PlasmaResponse.Run at every transverse point): rates in parallel over
                 // (point, sample), then one density scan per point in time order
                 int K = _pl.Channels, drift = _plLnF != null ? 1 : 0;
+                S.Launch("uf_sp_maxI1", _plRefGroups, _X, _block, _p.Vector ? 1 : 0, _plRefGroups, _plRefPart);
+                S.Launch("uf_sp_maxI2", 1, _plRefPart, _plRefGroups, _plRef);
+                if (_pl.Persist) S.Write(_plInit, _pl.PersistInitial(z));
                 S.Launch("uf_sp_plasma_rate", C.Groups(_block), _X, _block, _p.Vector ? 1 : 0, 1.0, K, _plPrm, _plTab, PlasmaDeviceSpec.TableN, PlasmaDeviceSpec.LnIMin, _pl.DLnI,
                     _plI, _plW, drift, _plLnF ?? _plTab, BirthPhase.TableN, BirthPhase.DLnI, _plDef ?? _plW);
-                S.Launch("uf_sp_plasma_scan", C.Groups(_M), _plI, _plW, _n, _M, K, _plDens, _plEnergy, _plDt, _pl.Drude, _pl.OmegaTauC, _pl.K0, _pl.Sigma, _pl.UMean,
-                    _pl.Avalanche ? 1 : 0, _pl.Absorption ? 1 : 0, _pl.RecombinationRatePerS, _pl.RecombinationBetaM3PerS, _pl.InitialDensityM3,
-                    _pl.FrequencyResolved ? 1 : 0, _U, _user != null ? 1 : 0, _plD ?? _U, _plIon, _plPeak, drift, _plDef ?? _plW, _pl.DriftCoefficient, _pl.Exponential ? 1 : 0);
+                if (_plExt)
+                {
+                    S.Launch("uf_sp_plasma_ext", C.Groups(_M), _plI, _plW, _n, _M, K, _plC, _plCh, _pl.Avalanche ? 1 : 0, _pl.Absorption ? 1 : 0, _pl.FrequencyResolved ? 1 : 0,
+                        _user != null ? 1 : 0, drift, _pl.Exponential ? 1 : 0, _pl.Ions ? 1 : 0, _pl.Holes ? 1 : 0, _U, _plD ?? _U, _plDh ?? _U,
+                        _plInit, _plEnds, _plTally, _plDef ?? _plW, _plRef);
+                    if (_pl.Persist) { S.Read(_plEnds, _plEndsHost, 0, _plEndsHost.Length); _pl.PersistRecord(z, _plEndsHost); }
+                }
+                else
+                    S.Launch("uf_sp_plasma_scan", C.Groups(_M), _plI, _plW, _n, _M, K, _plDens, _plEnergy, _plDt, _pl.Drude, _pl.OmegaTauC, _pl.K0, _pl.Sigma, _pl.UMean,
+                        _pl.Avalanche ? 1 : 0, _pl.Absorption ? 1 : 0, _pl.RecombinationRatePerS, _pl.RecombinationBetaM3PerS, _pl.InitialDensityM3,
+                        _pl.FrequencyResolved ? 1 : 0, _U, _user != null ? 1 : 0, _plD ?? _U, _plIon, _plPeak, drift, _plDef ?? _plW, _pl.DriftCoefficient, _pl.Exponential ? 1 : 0, _plRef);
                 disp = _pl.FrequencyResolved;
             }
             double cc = _p.Vector ? _p.N2 * (1 - _p.RamanFraction) * (1 - _p.CubicAnisotropy) / 3.0 : 0.0;
             S.Launch("uf_sp_kerr", C.Groups(_block), _X, _Cr, _block, _p.Vector ? 1 : 0, _raman, _p.K0, _p.N2, _p.RamanFraction, _p.DTime, cc, _Y, _P, _D,
                 _Q, _rot, _m, _n, _M, _U, _user != null || _pl != null ? 1 : 0,
                 _p.CubicAnisotropy, _p.Vector && _p.CubicAnisotropy != 0 ? _p.K0 * _p.N2 * (1 - _p.RamanFraction) * _p.CubicAnisotropy : 0.0, _Cu,
-                disp ? _plD : _U, disp ? 1 : 0, _Ns, _p.PointN2Scale != null ? 1 : 0, _invSat, _h4, _h6, _invI);
+                disp ? _plD : _U, disp ? (_plDh != null ? 2 : 1) : 0, _Ns, _p.PointN2Scale != null ? 1 : 0, _invSat, _h4, _h6, _invI, _plDh ?? _Cr);
             if (wantPeak) S.Launch("uf_rowpeak", Math.Min(_M, C.MaxGroups), _P, _D, _n, _M, Part);
             _fftRows.Transform(_Y, +1, false);
             if (_F != null) S.Launch("uf_scale_real", GLen, _Y, _F, _n, Len);
@@ -339,6 +379,12 @@ namespace UltrafastEngine.Plugins.Gpu
                 S.Launch("uf_sp_plasma_dprod", GLen, _X, _plD, _block, Len, _plP);
                 _fftRows.Transform(_plP, +1, false);
                 S.Launch("uf_plasma_dadd", GLen, _Y, _plP, _plS, _n, Len);
+                if (_plDh != null)
+                {
+                    S.Launch("uf_sp_plasma_dprod", GLen, _X, _plDh, _block, Len, _plP);
+                    _fftRows.Transform(_plP, +1, false);
+                    S.Launch("uf_plasma_dadd", GLen, _Y, _plP, _plSh, _n, Len);
+                }
             }
             _tr.ToK(_Y, rate);
             if (_Up != null) S.Launch("uf_scale_real_mod", GLen, rate, _Up, _block, Len);
@@ -386,12 +432,14 @@ namespace UltrafastEngine.Plugins.Gpu
             if (_pl != null)
             {
                 int K = _pl.Channels, drift = _plLnF != null ? 1 : 0;
+                S.Launch("uf_sp_maxI1" + f, _plRefGroups, _X, _block, _p.Vector ? 1 : 0, _plRefGroups, _plRefPart);
+                S.Launch("uf_sp_maxI2" + f, 1, _plRefPart, _plRefGroups, _plRef);
                 S.Launch("uf_sp_plasma_rate" + f, C.Groups(_block), _X, _block, _p.Vector ? 1 : 0, 1.0f, K, _plPrm, _plTab, PlasmaDeviceSpec.TableN, (float)PlasmaDeviceSpec.LnIMin, (float)_pl.DLnI,
                     _plI, _plW, drift, _plLnF ?? _plTab, BirthPhase.TableN, (float)BirthPhase.DLnI, _plDef ?? _plW);
                 S.Launch("uf_sp_plasma_scan" + f, C.Groups(_M), _plI, _plW, _n, _M, K, _plDens, _plEnergy, (float)_plDt, (float)(_pl.Drude * _plScale), (float)_pl.OmegaTauC, (float)_pl.K0,
                     (float)_pl.Sigma, (float)_pl.UMean, _pl.Avalanche ? 1 : 0, _pl.Absorption ? 1 : 0, (float)_pl.RecombinationRatePerS, (float)(_pl.RecombinationBetaM3PerS * _plScale),
                     (float)(_pl.InitialDensityM3 / _plScale), _pl.FrequencyResolved ? 1 : 0, _U, _user != null ? 1 : 0, _plD ?? _U, _plIon, _plPeak, drift, _plDef ?? _plW,
-                    (float)(_pl.DriftCoefficient * _plScale), _pl.Exponential ? 1 : 0);
+                    (float)(_pl.DriftCoefficient * _plScale), _pl.Exponential ? 1 : 0, _plRef);
                 disp = _pl.FrequencyResolved;
             }
             double cc = _p.Vector ? _p.N2 * (1 - _p.RamanFraction) * (1 - _p.CubicAnisotropy) / 3.0 : 0.0;
@@ -399,7 +447,7 @@ namespace UltrafastEngine.Plugins.Gpu
             S.Launch("uf_sp_kerr" + f, C.Groups(_block), _X, _Cr, _block, _p.Vector ? 1 : 0, _raman, (float)_p.K0, (float)_p.N2, (float)_p.RamanFraction, (float)_p.DTime, (float)cc, _Y, _P, _D,
                 _rot > 0 ? _Q : _Cr, _rot, _m, _n, _M, _user != null || _pl != null ? _U : _Cr, _user != null || _pl != null ? 1 : 0,
                 (float)_p.CubicAnisotropy, cubic ? (float)(_p.K0 * _p.N2 * (1 - _p.RamanFraction) * _p.CubicAnisotropy) : 0f, _Cu,
-                disp ? _plD : _Cr, disp ? 1 : 0, _Ns, _p.PointN2Scale != null ? 1 : 0, (float)_invSat, (float)_h4, (float)_h6, (float)_invI);
+                disp ? _plD : _Cr, disp ? 1 : 0, _Ns, _p.PointN2Scale != null ? 1 : 0, (float)_invSat, (float)_h4, (float)_h6, (float)_invI, _Cr);
             if (wantPeak) S.Launch("uf_rowpeak" + f, Math.Min(_M, C.MaxGroups), _P, _D, _n, _M, _PartOp);
             _fftRows.Transform(_Y, +1, false);
             if (_F != null) S.Launch("uf_scale_real" + f, GLen, _Y, _F, _n, Len);
@@ -421,7 +469,24 @@ namespace UltrafastEngine.Plugins.Gpu
 
         public override void Dispose()
         {
-            if (_pl != null && _plPeak != null && _pl.ReportPeakDensity != null)
+            if (_pl != null && _plExt && _plTally != null && _pl.ReportTallies != null)
+            {
+                try
+                {
+                    int K = _pl.Channels, stride = 3 + K;
+                    var t = new double[_M * stride]; var peakI = new double[2];
+                    S.Read(_plTally, t, 0, t.Length); S.ReadReal(_plRef, peakI, 0, 2, _op, 0);
+                    var tally = new SpatialPlasmaTally { M = _M, Channels = K, PeakRho = new double[_M], PeakNegative = new double[_M], PeakHole = new double[_M], Ionised = new double[_M * K], PeakIntensity = peakI[1] };
+                    for (int m = 0; m < _M; m++)
+                    {
+                        tally.PeakRho[m] = t[m * stride]; tally.PeakNegative[m] = t[m * stride + 1]; tally.PeakHole[m] = t[m * stride + 2];
+                        Array.Copy(t, m * stride + 3, tally.Ionised, m * K, K);
+                    }
+                    _pl.ReportTallies(tally);
+                }
+                catch (GpuException) { }
+            }
+            else if (_pl != null && _plPeak != null && _pl.ReportPeakDensity != null)
             {
                 try { var pk = new double[_M]; S.ReadReal(_plPeak, pk, 0, _M, _op, 0); double mx = 0; foreach (var v in pk) mx = Math.Max(mx, v); _pl.ReportPeakDensity(mx * _plScale); } catch (GpuException) { }
             }

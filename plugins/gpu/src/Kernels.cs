@@ -692,7 +692,7 @@ KERNEL void UF(uf_sp_raman_mul)(G cplx* C, G const cplx* K, G const cplx* Kb, in
 KERNEL void UF(uf_sp_kerr)(G const cplx* T, G const cplx* C, int block, int vector, int raman, real k0, real n2, real fR, real dt,
                        real cc, G cplx* R, G real* P, G real* D, G const cplx* Q, int rot, int m, int n, int M,
                        G const cplx* U, int user, real sg, real kc, G const real* cu, G const cplx* Dd, int disp, G const real* ns, int hasNs,
-                       real invSat, real h4, real h6, real invI)
+                       real invSat, real h4, real h6, real invI, G const cplx* Dh)
 {
     int higher = h4 != RL(0.0) || h6 != RL(0.0);
     int h = n >> 1;
@@ -765,7 +765,7 @@ KERNEL void UF(uf_sp_kerr)(G const cplx* T, G const cplx* C, int block, int vect
         real p = ix + iy;
         /* the peak index change includes the frequency-resolved Drude term (applied to the rate in the spectral domain) */
         cplx nxp = nx, nyp = ny;
-        if (disp) { cplx dd = Dd[i]; cplx f = C2(-k0 * dd.y, k0 * dd.x); nxp = cadd(nx, cmul(f, ax)); if (vector) nyp = cadd(ny, cmul(f, ay)); }
+        if (disp) { cplx dd = Dd[i]; if (disp == 2) dd = cadd(dd, Dh[i]); cplx f = C2(-k0 * dd.y, k0 * dd.x); nxp = cadd(nx, cmul(f, ax)); if (vector) nyp = cadd(ny, cmul(f, ay)); }
         cplx sx = cmul(cconj(ax), nxp);
         if (vector) sx = cadd(sx, cmul(cconj(ay), nyp));
         P[i] = p;
@@ -1223,6 +1223,118 @@ KERNEL void UF(uf_sp_plasma_rate)(G const cplx* T, int block, int vector, real i
     }
 }
 
+/* uf_sp_maxI1 / 2: the largest |E|^2 over all points and samples of one evaluation (ref[0]) and the largest of all evaluations (ref[1]):
+   the reference of the field-can-pay floor (SpatialEnvelopeProblem.Nonlinear) and the MO-ADK peak */
+KERNEL void UF(uf_sp_maxI1)(G const cplx* T, int block, int vector, int ng, G real* part)
+{
+    for (int g = GID; g < ng; g += GSZ) {
+        real m = RL(0.0);
+        for (int i = g; i < block; i += ng) m = fmax(m, cabs2(T[i]) + (vector ? cabs2(T[block + i]) : RL(0.0)));
+        part[g] = m;
+    }
+}
+
+KERNEL void UF(uf_sp_maxI2)(G const real* part, int ng, G real* refI)
+{
+    if (GID == 0) {
+        real m = RL(0.0);
+        for (int g = 0; g < ng; g++) m = fmax(m, part[g]);
+        refI[0] = m; refI[1] = fmax(refI[1], m);
+    }
+}
+
+#ifndef UF_SINGLE
+/* uf_sp_plasma_ext: uf_sp_plasma_scan with the spatial extensions, one work-item per transverse point (PlasmaRates.Euler / Exponential and the
+   index assembly of PlasmaResponse.Run, term by term, double only). c: 0 dt, 1 drude, 2 omega tau_c, 3 k0, 4 sigma, 5 U mean, 6 1/tau_rec,
+   7 beta_rec, 8 attachment rate, 9 ion-ion beta, 10 electron trapping rate, 11 hole trapping rate, 12 hole drude, 13 hole omega tau,
+   14 drift coefficient. ch: per channel density, energy, parent. init / ends: M x (5 + K), the layout of PlasmaPersistence (rho, rho_neg,
+   rho_h, u, w^2, depletion). tally: M x (3 + K) running maxima (rho, rho_neg, rho_h, depletion). */
+KERNEL void uf_sp_plasma_ext(G const double* I, G const double* W, int n, int M, int K, G const double* c, G const double* ch, int aval, int absorb,
+                             int fres, int accumulate, int drift, int expo, int ions, int holes, G cplx* U, G cplx* Dd, G cplx* Dh,
+                             G const double* init, G double* ends, G double* tally, G const double* D, G const double* refI)
+{
+    int h = n >> 1, S = 5 + K;
+    long block = (long)M * n;
+    double dt = c[0], drude = c[1], wt = c[2], k0 = c[3], sigma = c[4], umean = c[5], recRate = c[6], recBeta = c[7], eta = c[8], betaNp = c[9],
+           trapE = c[10], trapH = c[11], drudeH = c[12], wtH = c[13], dcoef = c[14];
+    double floorI = 1e-6 * refI[0];
+    for (int m = GID; m < M; m += GSZ) {
+        long o = (long)m * n;
+        double io[16], before[16];
+        double r = init[(long)m * S], rn = init[(long)m * S + 1], rh = init[(long)m * S + 2];
+        for (int k = 0; k < K; k++) io[k] = init[(long)m * S + 5 + k];
+        double pk = r, pkn = rn, pkh = rh;
+        for (int s = 0; s < n; s++) {
+            int d = s + h; if (d >= n) d -= n;
+            long x = o + d;
+            double it = I[x], gen = 0.0, loss = 0.0, def = 0.0;
+            for (int k = 0; k < K; k++) before[k] = io[k];
+            for (int k = 0; k < K; k++) {
+                double dens = ch[3 * k]; int parent = (int)ch[3 * k + 2];
+                double avail = fmax(0.0, (parent < 0 ? dens : before[parent]) - before[k]);
+                double g = W[k * block + x] * avail;
+                gen += g; loss += g * ch[3 * k + 1];
+                if (drift && g > 0.0) def += g * D[k * block + x];
+                if (!expo) io[k] = fmin(parent < 0 ? dens : io[parent], before[k] + g * dt);
+            }
+            double av = aval ? sigma * it / umean * r : 0.0;
+            double dre = -drude * r, dim = 0.0, cim = drift ? -def * dcoef : 0.0, hre = 0.0, him = 0.0;
+            if (holes) hre = -drudeH * rh;
+            if (absorb) {
+                dim = drude * r / wt;
+                if (holes) him = drudeH * rh / wtH;
+                if (it > 0.0 && it >= floorI) cim += loss / it / (2.0 * k0);
+            }
+            cplx u = accumulate ? U[x] : C2(0.0, 0.0);
+            if (fres) { Dd[x] = C2(dre, dim); u = C2(u.x, u.y + cim); if (holes) Dh[x] = C2(hre, him); }
+            else u = C2(u.x + dre + hre, u.y + dim + him + cim);
+            U[x] = u;
+            if (expo) {   /* PlasmaRates.Exponential: no ions, holes or stages */
+                if (s + 1 < n) {
+                    int dn = d + 1; if (dn >= n) dn -= n;
+                    long xn = o + dn;
+                    double dion = 0.0;
+                    for (int k = 0; k < K; k++) {
+                        double dens = ch[3 * k];
+                        double left = fmax(0.0, dens - io[k]);
+                        double nx = dens - left * exp(-0.5 * (W[k * block + x] + W[k * block + xn]) * dt);
+                        dion += nx - io[k]; io[k] = fmin(dens, nx);
+                    }
+                    double a = 0.5 * ((aval ? sigma * it / umean : 0.0) + (aval ? sigma * I[xn] / umean : 0.0)) - recRate, xx = a * dt;
+                    double e = exp(xx), big = fabs(xx) < 1e-8 ? dt : (e - 1.0) / a;
+                    r += 0.5 * dion;
+                    r = r * e / (1.0 + recBeta * r * big);
+                    r = fmax(0.0, r + 0.5 * dion);
+                    pk = fmax(pk, r);
+                }
+                continue;
+            }
+            double pos = holes ? rh : r + rn;
+            double linear = r * recRate, pairwise = recBeta * r * pos, pair = linear + pairwise;
+            double drho = gen + av - linear - pairwise;
+            if (holes) {
+                rh = fmax(0.0, rh + (gen + av - pair - rh * trapH) * dt);
+                drho -= r * trapE;
+                pkh = fmax(pkh, rh);
+            }
+            if (ions) {
+                drho -= eta * r;
+                rn = fmax(0.0, rn + (eta * r - betaNp * rn * (r + rn)) * dt);
+                pkn = fmax(pkn, rn);
+            }
+            r = fmax(0.0, r + drho * dt);
+            pk = fmax(pk, r);
+        }
+        G double* e = ends + (long)m * S;
+        e[0] = r; e[1] = rn; e[2] = rh; e[3] = 0.0; e[4] = 0.0;
+        for (int k = 0; k < K; k++) e[5 + k] = io[k];
+        G double* t = tally + (long)m * (3 + K);
+        t[0] = fmax(t[0], pk); t[1] = fmax(t[1], pkn); t[2] = fmax(t[2], pkh);
+        for (int k = 0; k < K; k++) t[3 + k] = fmax(t[3 + k], io[k]);
+    }
+}
+#endif
+
 /* uf_sp_plasma_scan: one work-item per transverse point walks its row in time order (centred c = natural d - n/2) with the arithmetic of
    uf_plasma_scan (PlasmaResponse.History and Run): depletion per channel, avalanche, recombination. Writes the carrier part of the index
    change to U (added to U when accumulate: the user responses are there) and, when fres, the Drude part to Dd. ion: K M doubles of work
@@ -1230,8 +1342,9 @@ KERNEL void UF(uf_sp_plasma_rate)(G const cplx* T, int block, int vector, real i
 KERNEL void UF(uf_sp_plasma_scan)(G const real* I, G const real* W, int n, int M, int K, G const real* dens, G const real* uj, real dt,
                               real drude, real wt, real k0, real sigma, real umean, int aval, int absorb, real recRate, real recBeta,
                               real rho0, int fres, G cplx* U, int accumulate, G cplx* Dd, G real* ion, G real* peak,
-                              int drift, G const real* D, real dcoef, int expo)
+                              int drift, G const real* D, real dcoef, int expo, G const real* refI)
 {
+    real floorI = RL(1e-6) * refI[0];   /* PlasmaResponse.UnpaidFloor x the peak intensity of the evaluation (uf_sp_maxI) */
     int h = n >> 1;
     long block = (long)M * n;
     for (int m = GID; m < M; m += GSZ) {
@@ -1261,7 +1374,7 @@ KERNEL void UF(uf_sp_plasma_scan)(G const real* I, G const real* W, int n, int M
             }
             real av = aval ? sigma * it / umean * rho : RL(0.0);
             real dre = -drude * rho, dim = RL(0.0), cim = drift ? -def * dcoef : RL(0.0);
-            if (absorb) { dim = drude * rho / wt; if (it > RL(0.0)) cim += loss / it / (RL(2.0) * k0); }
+            if (absorb) { dim = drude * rho / wt; if (it > RL(0.0) && it >= floorI) cim += loss / it / (RL(2.0) * k0); }
             cplx u = accumulate ? U[x] : C2(RL(0.0), RL(0.0));
             if (fres) { Dd[x] = C2(dre, dim); u = C2(u.x, u.y + cim); }
             else u = C2(u.x + dre, u.y + dim + cim);

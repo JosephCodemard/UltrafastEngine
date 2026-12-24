@@ -125,6 +125,9 @@ namespace UltrafastEngine.Plugins.Gpu
         private static bool IsAuto => ComputeBackends.Current is AutoBackend;
 
         /// <summary>Why "auto" keeps a 1-D element with a plasma on the CPU (an explicit back-end still runs it on the device).</summary>
+        /// <summary>The number of transverse points from which "auto" runs a spatial plasma with extensions on a device.</summary>
+        internal const int AutoMinScanPoints = 256;
+
         private const string SequentialScanReason = "a 1-D density history is one sequential scan, 22x slower on a GPU work item than on a CPU core (measured, Apple M3, 32768 samples); name the back-end to run it there";
 
         /// <summary>Why "auto" keeps a carrier-resolved element with a plasma on the CPU (an explicit back-end runs the fields on the device
@@ -200,7 +203,9 @@ namespace UltrafastEngine.Plugins.Gpu
             {
                 var spec = sp.DeviceSpec();
                 if (spec == null) return "the spatial element uses a feature only the CPU implements (" + sp.DeviceUnsupportedReason + ")";
-                if (fp32Only && !SpatialStepper.SupportsReduced(spec)) return "the spatial element needs double precision (PPT ionisation, or a size that is not a power of two), which device #" + dev + " " + info.Name + " does not have";
+                if (IsAuto && spec.Plasma != null && spec.Plasma.UsesExtensions && spec.M < AutoMinScanPoints)
+                    return "the density histories run one per transverse point (M = " + spec.M + " < " + AutoMinScanPoints + "): below about 180 points the CPU is faster (8 cores against a sequential scan 22x slower on a GPU work item, measured on an Apple M3); name the back-end to run it there";
+                if (fp32Only && !SpatialStepper.SupportsReduced(spec)) return "the spatial element needs double precision (PPT ionisation, a plasma extension, or a size that is not a power of two), which device #" + dev + " " + info.Name + " does not have";
                 if (!vendorFft && !GpuFft.BuiltInSupports(spec.N)) return "grid size " + spec.N + " is not a power of two (built-in GPU FFT)";
                 if (spec.Cartesian && !vendorFft && (!GpuFft.BuiltInSupports(spec.Nx) || (spec.Ny > 1 && !GpuFft.BuiltInSupports(spec.Ny)))) return "transverse sizes must be powers of two (built-in GPU FFT)";
                 long pts = (long)spec.N * spec.M * (spec.Vector ? 2 : 1);
@@ -535,7 +540,7 @@ namespace UltrafastEngine.Plugins.Gpu
                 {
                     if (prec != DevicePrecision.Double)
                         stats.Notes.Add(stp.Precision == DevicePrecision.Single ? SingleNote : stp.Precision == DevicePrecision.Mixed ? MixedNote
-                            : mode + " precision not available for this spatial element (PPT ionisation, or a size that is not a power of two); ran in double");
+                            : mode + " precision not available for this spatial element (PPT ionisation, a plasma extension, or a size that is not a power of two); ran in double");
                     return stp.Propagate(a0, st, stats, progress);
                 }
             }

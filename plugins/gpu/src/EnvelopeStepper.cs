@@ -219,6 +219,7 @@ namespace UltrafastEngine.Plugins.Gpu
                     if (ReportsMean) stats.BIntegralPulseAveragedRad += Steppers.BIntegralStep(pk * rk, 0.5 * (pk2 * rk2 + pk3 * rk3), pk5 * rk5, h);
                     stats.MinStepM = Math.Min(stats.MinStepM, h); stats.MaxStepM = Math.Max(stats.MaxStepM, h);
                     z += h; pk = pk5; rk = rk5;
+                    stats.AcceptedZ?.Add(z);   // the depths a persisting plasma is frozen at (as Steppers.AdaptiveErk43Ip)
                     { var t = a; a = a4; a4 = t; t = kN; kN = k5; k5 = t; t = aLo; aLo = a4Lo; a4Lo = t; }
                     if (onWall && z < Lm * (1 - 1e-12)) { pk = Nonlinear(a, z + 1e-9 * h, kN, true); rk = LastMeanToPeak; }   // the other side of the wall
                     if (forced && err > st.Tolerance && !stats.Notes.Contains("tolerance not met at minimum step")) stats.Notes.Add("tolerance not met at minimum step");
@@ -279,6 +280,7 @@ namespace UltrafastEngine.Plugins.Gpu
                 ReadStepPartials(false, 3);   // the three peaks of the step in one transfer
                 double pk = SlotPeak[1], rk = SlotMeanToPeak[1], pk2 = SlotPeak[2], rk2 = SlotMeanToPeak[2], pk3 = SlotPeak[3], rk3 = SlotMeanToPeak[3];
                 if (s > 0) CloseStep(pk, rk);   // the start of this step is the end of the previous one
+                stats.AcceptedZ?.Add((s + 1) * h);
                 stats.Accepted++; open0 = pk; open0R = pk * rk; openM = 0.5 * (pk2 + pk3); openMR = 0.5 * (pk2 * rk2 + pk3 * rk3);
                 stats.MinStepM = Math.Min(stats.MinStepM, h); stats.MaxStepM = Math.Max(stats.MaxStepM, h);
                 if (progress != null && ((s + 1) % every == 0 || s == steps - 1)) progress((s + 1.0) / steps);

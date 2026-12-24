@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1960 tests** in 220 classes. **1569** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **59** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1966 tests** in 220 classes. **1570** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **64** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -110,7 +110,7 @@ Every C# test of the engine: **1960 tests** in 220 classes. **1569** of them che
 | [Components: beam tracking, ND filters, plates and ghosts, polarisers, Faraday rotators, waveplates, chirped mirrors, aberrations, pedestals](#ghostdefocustests) | `GhostDefocusTests` | 6 | 6 |
 | [Memory safety: GPU](#gpumemorytests) | `GpuMemoryTests` | 5 | 5 |
 | [GPU back-ends: rate-equation gain against the CPU](#gpurateequationtests) | `GpuRateEquationTests` | 8 | 8 |
-| [GPU back-ends (CUDA / OpenCL) against the CPU](#gputests) | `GpuTests` | 72 | 67 |
+| [GPU back-ends (CUDA / OpenCL) against the CPU](#gputests) | `GpuTests` | 78 | 73 |
 | [Transverse grid boundary check and adaptive widening](#gridboundarytests) | `GridBoundaryTests` | 3 | 3 |
 | [Grid, carrier and solver accuracy](#gridsolvertests) | `GridSolverTests` | 13 | 13 |
 | [Grid planner: B-integral estimate reuses the group delays](#groupdelayplanningtests) | `GroupDelayPlanningTests` | 3 | 1 |
@@ -1886,6 +1886,7 @@ GPU back-ends (CUDA / OpenCL) against the CPU.
 | test | reference | tolerance |
 |---|---|---|
 | `Auto_OneDimensionalPlasma_StaysOnTheCpu` | definition: a 1-D density history is one sequential scan (22x slower on a GPU work item than on a CPU core, docs/reference/speed.md), so "auto" keeps a 1-D envelope element and a 1-D chi(2) crystal with a plasma on the CPU even when the device is named and gpuMinPoints is 1; an explicit back-end still runs it on the device | bit-identical (auto); 1e-9 (explicit) |
+| `Auto_SpatialPlasmaExtensions_FewPoints_StayOnTheCpu` | the auto rule: one density history per transverse point, so a plasma with extensions goes to a device from 256 points (docs/plugins/gpu.md) | exact |
 | `BIntegral_PulseAndBeamAveraged_OnTheDevice_MatchTheCpu` | cross-check: the CPU stepper's power-weighted B (sum P dn / sum P per step, uf_pmean on the device) | 1e-5 (same scheme; the adaptive step sequence may differ by a step or two between device and host reductions, which moves the sums at the 1e-6 level) |
 | `CallbackResponses_StayOnTheCpu_WithTheReason` | -- | -- |
 | `CarrierResolved_MixedPrecision_MeetsTheCriteria` | acceptance of mixed precision (energy 1e-6, spectrum L1 1e-4, B 1e-3 against the double CPU run) for carrier-resolved Kerr with Raman, n4 + n6 and a plasma; CUDA unverified | 1e-6, 1e-4, 1e-3 |
@@ -1946,8 +1947,13 @@ GPU back-ends (CUDA / OpenCL) against the CPU.
 | `SinglePrecision_IsRefusedForHighDynamicRange_AndEveryReducedRunWarnsWithTheExpectedError` | G1: the 70 dB limit of the FP32 study (docs/reference/speed.md) holds for single as for mixed; every reduced-precision run on a GPU back-end warns with the expected error, with or without a device | -- |
 | `SinglePrecision_SpmPlateMpcSolitonAndShg_MeetTheFp32Criteria` | acceptance of G1 (docs/reference/speed.md): energy 1e-6, spectrum L1 1e-4 against the double-precision CPU run, on every device that runs single precision (on a Mac: the Apple GPU and PoCL) | 1e-6, 1e-4 |
 | `SmallOrUnsupportedProblems_StayOnTheCpu_WithANote` | -- | -- |
+| `SpatialPlasma_Attachment_MatchesTheCpu` | cross-check against the CPU solver (PlasmaRates.Euler: attachment and ion-ion recombination) at every transverse point of an air plate. CUDA unverified | 1e-9 |
 | `SpatialPlasma_ChangesTheField` | the plasma changes the spatial result (so the parity and single-precision tests check the plasma kernels) | 1e-9 |
+| `SpatialPlasma_Holes_MatchesTheCpu` | cross-check against the CPU solver (PlasmaRates.Euler with electron and hole densities, trapping and both Drude terms) in a fused silica plate, the Drude index at every frequency and at the carrier. CUDA unverified | 1e-9 |
 | `SpatialPlasma_IonisationInGlassAndGas_MatchesTheCpu` | cross-check against the CPU solver (SpatialEnvelopeProblem.Nonlinear with PlasmaResponse.Run at every transverse point, DispersiveResponses.AddRate); the device evaluates MPI, Keldysh and PPT in closed form | 1e-9 (1e-15 to 3e-12 typical) |
+| `SpatialPlasma_MoAdk_MatchesTheCpu` | cross-check against the CPU solver (MO-ADK rate) in a nitrogen plate; the device takes the rate from the ln W / ln I table. CUDA unverified | 1e-4 field, 1e-3 B and density (table rate) |
+| `SpatialPlasma_Persist_MatchesTheCpu` | cross-check against the CPU solver (ionization.persist: two plates sharing one plasma, recombination over the dark gap), radial. CUDA unverified | 1e-9 |
+| `SpatialPlasma_Stages_MatchesTheCpu` | cross-check against the CPU solver (charge stages: each stage ionises the ions of the one below) in an argon plate. CUDA unverified | 1e-9 |
 | `SpatialReducedPrecision_EnvelopeAndChi2_MeetTheFp32Criteria` | acceptance of G7 (the FP32 criteria of docs/reference/speed.md for spatial elements): energy 1e-6, spectrum L1 1e-4 against the double-precision CPU run; single on every device that runs it (on a Mac: the Apple GPU and PoCL), mixed on the FP64 devices | 1e-6, 1e-4 |
 | `SpatialVectorKerr_ReducedPrecision_MeetsTheFp32Criteria` | acceptance of G7 for the vector spatial Kerr operator (coherent coupling x-y and the anisotropic Raman, radial and cartesian): energy 1e-6, spectrum L1 1e-4 against the double-precision CPU run, single on every device that runs it, mixed on FP64 devices | 1e-6, 1e-4 |
 | `Spatial_RadialAndCartesian_MatchTheCpu` | cross-check: the CPU solver | 1e-09 |
@@ -2564,7 +2570,7 @@ Photo-ionisation and plasma.
 |---|---|---|
 | `Catalogue_StageIonisationPotentials_AreTheNistValues` | NIST Atomic Spectra Database, ionisation energies (physics.nist.gov/cgi-bin/ASD/ie.pl, read 2026-12-23) | exact |
 | `ConstantRates_FollowTheBatemanChain` | Bateman chain of two first-order stages: D1 = n (1 - e^-W1 t), D2 = n [1 - (W2 e^-W1 t - W1 e^-W2 t) / (W2 - W1)], rho = D1 + D2 | 1e-8 relative (RK4, rate x sub-step <= 0.05) |
-| `DeviceKernel_RefusesStagesMoAdkAndTheSubCycleShape` | -- | -- |
+| `DeviceKernel_RefusesStagesMoAdkAndTheSubCycleShape_In1D` | -- | -- |
 | `HeliumIon_AdkIsTheHydrogenicScaling` | hydrogen-like ion of charge Z: the ADK static rate is 4 Z^5 / F exp(-2 Z^3 / (3F)) (a.u.), the Schroedinger scaling Z^2 W_1(F / Z^3) of the hydrogen result (Landau & Lifshitz sect. 77) | 1e-6 (the Gamma-function tolerance of the hydrogen gate) |
 | `OneStage_IsBitIdentical` | regression: ionization.stages 1 is the model without the key | bit identical |
 | `Radial_OnAxisMatchesTheOneDimensionalRun` | a radial model: the on-axis density equals the 1-D run at the same on-axis intensity | 1 % |

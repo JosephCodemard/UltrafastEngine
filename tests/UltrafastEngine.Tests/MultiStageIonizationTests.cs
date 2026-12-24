@@ -121,15 +121,17 @@ namespace UltrafastEngine.Tests
         }
 
         [Test]
-        public void DeviceKernel_RefusesStagesMoAdkAndTheSubCycleShape()
+        public void DeviceKernel_RefusesStagesMoAdkAndTheSubCycleShape_In1D()
         {
-            string Why(IIonizationRate rate, int parent)
+            PlasmaResponse Make(IIonizationRate rate, int parent)
             {
                 var p = new PlasmaResponse();
                 p.Channels.Add(new PlasmaResponse.Channel { Name = "Ar", Rate = new AdkRate(15.76), DensityM3 = 1e25 });
                 p.Channels.Add(new PlasmaResponse.Channel { Name = "Ar+", Rate = rate, DensityM3 = 1e25, Parent = parent });
-                return p.DeviceReason;
+                return p;
             }
+            string Why(IIonizationRate rate, int parent) => Make(rate, parent).DeviceReason;
+            Assert.True(Make(new AdkRate(27.6, 2), 0).SpatialDeviceReason == null && Make(new MoAdkRate(15.58, GasData.Get("N2").MoAdkZhao2010), -1).SpatialDeviceReason == null, "the spatial device kernels have stages and MO-ADK");
             Assert.True(Why(new AdkRate(27.6, 2), 0).Contains("multi-stage"), "stages");
             Assert.True(Why(new MoAdkRate(15.58, GasData.Get("N2").MoAdkZhao2010), -1).Contains("moadk"), "moadk");
             Assert.True(Why(new YudinIvanovRate(new PptRate(15.76, W(800e-9))), -1).Contains("subCycle"), "Yudin-Ivanov");

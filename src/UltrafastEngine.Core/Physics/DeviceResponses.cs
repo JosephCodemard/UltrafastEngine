@@ -129,6 +129,26 @@ namespace UltrafastEngine.Physics
         public const int RateStride = 24;
         public const double RateKindMpi = 0, RateKindKeldysh = 1, RateKindTable = 2, RateKindPpt = 3, RateKindAdk = 4;
 
+        /// <summary>The spatial device kernels' state size per point: electrons, negative ions, holes, energy, column, then each channel's depletion
+        /// (the layout of <see cref="PlasmaPersistence"/>).</summary>
+        public const int MaxChannels = 16;
+        public int StateSize => PlasmaPersistence.Depletion + Channels;
+        /// <summary>Spatial-only extensions (charge stages, attachment, holes, persistence, the MO-ADK table); <see cref="UsesExtensions"/> picks the
+        /// extended kernel, which runs in double precision only.</summary>
+        public int[] Parent;
+        public bool HasStages, Persist, TableRate, Ions, Holes;
+        public double AttachmentRatePerS, IonIonRecombinationM3PerS, InitialNegativeIonDensityM3;
+        public double HoleDrude, HoleOmegaTauC, ElectronTrappingRatePerS, HoleTrappingRatePerS, InitialHoleDensityM3;
+        /// <summary>i (omega / c) R_holes(omega) in the engine's centred order (with holes and a frequency-resolved Drude index).</summary>
+        public System.Numerics.Complex[] HoleSpectralRate;
+        public bool UsesExtensions => HasStages || Ions || Holes || Persist || TableRate;
+        /// <summary>Set by the spatial problem with <see cref="Persist"/>: the state at the start of the window for every transverse point
+        /// (M x <see cref="StateSize"/>) at depth z, and the end states of one evaluation to keep.</summary>
+        public Func<double, double[]> PersistInitial;
+        public Action<double, double[]> PersistRecord;
+        /// <summary>Called by the device back-end with the largest values it saw over all evaluations.</summary>
+        public Action<SpatialPlasmaTally> ReportTallies;
+
         public double DLnI => (LnIMax - LnIMin) / (TableN - 1);
 
         /// <summary>The rate of channel <paramref name="k"/> at intensity I from the table, exactly as the kernel computes it.</summary>
@@ -145,6 +165,15 @@ namespace UltrafastEngine.Physics
             double v = p1 + 0.5 * f * (p2 - p0 + f * (2 * p0 - 5 * p1 + 4 * p2 - p3 + f * (3 * (p1 - p2) + p3 - p0)));
             return Math.Exp(v);
         }
+    }
+
+    /// <summary>The report values of a spatial plasma found on a device: per transverse point the peak electron, negative-ion and hole densities
+    /// and the largest density ionised by each channel (M x K), and the peak intensity.</summary>
+    public sealed class SpatialPlasmaTally
+    {
+        public int M, Channels;
+        public double[] PeakRho, PeakNegative, PeakHole, Ionised;
+        public double PeakIntensity;
     }
 
     public static class DeviceResponses

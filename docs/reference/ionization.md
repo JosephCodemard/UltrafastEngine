@@ -438,8 +438,8 @@ round (cartesian), and the run warns when √(4Dt) exceeds a quarter of the grid
 heating of the gas are not modelled.
 
 The record gives `initialElectronDensityM3`, the largest density at the start of the pass. The energy ledger of a pass
-covers its window only. A plasma that persists is never skipped as negligible, runs on the CPU and acts in bulk elements
-only. It is refused with user rules that read signals, crystals, coating layers, oscillator and resonator models, and
+covers its window only. A plasma that persists is never skipped as negligible and acts in bulk elements only (on a GPU:
+spatial elements only, [GPU](../plugins/gpu.md)). It is refused with user rules that read signals, crystals, coating layers, oscillator and resonator models, and
 `label` groups whose elements differ in `lengthM`, gas species, coupled states or transverse grid. Study points do not share
 it, and a study runs every point in full. The depth is counted from each element's entrance.
 
@@ -1004,7 +1004,8 @@ focused; for paraxial beams it agrees with the envelope model.
   uniform value (f = 1) an upper bound. `subCycle: "yudinIvanov"` widens the births; only the phase shape of that rate is
   used, with the PPT rate as its cycle average.
 * The plasma starts from its prepared densities at every pass unless it [persists](#plasma-between-passes-decay-and-diffusion).
-* MO-ADK is a tunnel rate only. Stages, MO-ADK and the Yudin-Ivanov shape run on the CPU, and act in bulk elements only
+* MO-ADK is a tunnel rate only. The Yudin-Ivanov shape runs on the CPU; stages and MO-ADK run on the CPU in 1-D elements
+  and on a [GPU](../plugins/gpu.md) in spatial elements. All three act in bulk elements only
   (crystals refuse `stages` and `subCycle`). The electrons' excess energy at birth in
   the multiphoton regime is not included.
 * With `frequencyResolved: false` a density that changes within a cycle (the carrier-resolved ionisation steps) is

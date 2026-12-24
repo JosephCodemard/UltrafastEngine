@@ -243,6 +243,7 @@ namespace UltrafastEngine.Tests
                 "overlap", O("model", "planeWave", "radiusM", 1e-4), "ionization", O("persist", true), "output", "sh");
             Refused(() => Go(Sys(crystal), Spec(Gauss(800e-9, 50e-15, 1e-9))), "bulk elements");
             Assert.True(Plasma(null, 1e-9).DeviceReason.Contains("persist"), "device");
+            Assert.True(Plasma(null, 1e-9).SpatialDeviceReason == null, "the spatial device kernels have persistence");
         }
     }
 }
