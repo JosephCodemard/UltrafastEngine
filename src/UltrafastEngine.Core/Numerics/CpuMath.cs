@@ -237,7 +237,8 @@ namespace UltrafastEngine.Numerics
         private readonly System.Collections.Concurrent.ConcurrentDictionary<int, IntPtr> _setups2 = new System.Collections.Concurrent.ConcurrentDictionary<int, IntPtr>();
         private readonly object _setupLock = new object();
         private readonly AccelerateFft _fft;
-        [ThreadStatic] private static double[] _re, _im;
+        [ThreadStatic] private static double[][] _split;
+        [ThreadStatic] private static WeakReference<double[][]> _splitWeak;
 
         [StructLayout(LayoutKind.Sequential)]
         private struct Split { public double* Re; public double* Im; }
@@ -286,15 +287,17 @@ namespace UltrafastEngine.Numerics
             { CpuMath.RowsThenColumns(plane, nx, ny, exponentSign, normalize); return; }
             int lx = Log2(nx), ly = Log2(ny), count = nx * ny;
             var setup = Setup2(Math.Max(lx, ly));
-            if (_re == null || _re.Length < count) { _re = new double[count]; _im = new double[count]; }
+            var split = ThreadScratch.Take(ref _split, ref _splitWeak);
+            if (split == null || split[0].Length < count) split = new[] { new double[count], new double[count] };
             fixed (Complex* c = plane)
-            fixed (double* re = _re, im = _im)
+            fixed (double* re = split[0], im = split[1])
             {
                 var s = new Split { Re = re, Im = im };
                 _toSplit((double*)c, 2, &s, 1, (nuint)count);
                 _fft2d(setup, &s, 1, 0, (nuint)ly, (nuint)lx, exponentSign < 0 ? 1 : -1);   // row length first; FFT_FORWARD = +1 is exp(-i)
                 _fromSplit(&s, 1, (double*)c, 2, (nuint)count);
             }
+            ThreadScratch.Return(split, 16L * split[0].Length, ref _split, ref _splitWeak);
             if (normalize) { double inv = 1.0 / count; for (int i = 0; i < count; i++) plane[i] = new Complex(plane[i].Real * inv, plane[i].Imaginary * inv); }
         }
 

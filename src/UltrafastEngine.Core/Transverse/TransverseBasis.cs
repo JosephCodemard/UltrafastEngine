@@ -206,17 +206,18 @@ namespace UltrafastEngine.Transverse
         }
 
         [ThreadStatic] private static Complex[] _work;
+        [ThreadStatic] private static WeakReference<Complex[]> _workWeak;
 
         private void Apply(Complex[] data, int n, bool toK)
         {
             int M_ = M, count = M_ * n;
-            var src = _work; _work = null;   // taken while in use, so a re-entrant call on this thread gets its own
+            var src = ThreadScratch.Take(ref _work, ref _workWeak);   // taken while in use, so a re-entrant call on this thread gets its own
             if (src == null || src.Length < count) src = new Complex[count];
             // scale (space side) then multiply by T
             if (toK) { for (int m = 0; m < M_; m++) { double s = _scale[m]; int o = m * n; for (int i = 0; i < n; i++) src[o + i] = data[o + i] * s; } }
             else Array.Copy(data, src, count);
             CpuMath.Current.RealTimesComplexRows(_t, M_, src, data, n);
-            _work = src;
+            ThreadScratch.Return(src, 16L * src.Length, ref _work, ref _workWeak);
             if (!toK) for (int m = 0; m < M_; m++) { double s = 1.0 / _scale[m]; int o = m * n; for (int i = 0; i < n; i++) data[o + i] *= s; }
         }
 
@@ -282,6 +283,7 @@ namespace UltrafastEngine.Transverse
         /// <summary>Samples gathered together: each point's consecutive samples are read in one run.</summary>
         private const int Block = 8;
         [ThreadStatic] private static Complex[][] _planes;
+        [ThreadStatic] private static WeakReference<Complex[][]> _planesWeak;
 
         /// <summary>2-D FFT of every sample i. Space data are centred (index N/2 = axis); k data are in standard FFT
         /// order. -1: space -> k (unnormalised); +1: k -> space (1/N). In place. A block of consecutive samples is gathered
@@ -295,8 +297,8 @@ namespace UltrafastEngine.Transverse
             var options = new System.Threading.Tasks.ParallelOptions { MaxDegreeOfParallelism = threads };
             System.Threading.Tasks.Parallel.For(0, (n + block - 1) / block, options, () =>
             {
-                var cached = _planes; _planes = null;
-                if (cached == null || cached[0].Length != m) { cached = new Complex[Block][]; for (int k = 0; k < Block; k++) cached[k] = new Complex[m]; }
+                var cached = ThreadScratch.Take(ref _planes, ref _planesWeak);
+                if (cached == null || cached.Length < block || cached[0].Length != m) { cached = new Complex[block][]; for (int k = 0; k < block; k++) cached[k] = new Complex[m]; }
                 return cached;
             }, (b, st, planes) =>
             {
@@ -317,7 +319,7 @@ namespace UltrafastEngine.Transverse
                         for (int k = 0; k < count; k++) data[to + k] = planes[k][p];
                     }
                 return planes;
-            }, planes => { _planes = planes; });
+            }, planes => ThreadScratch.Return(planes, 16L * planes.Length * planes[0].Length, ref _planes, ref _planesWeak));
         }
 
         public void ToK(Complex[] data, int n) => Fft2(data, n, -1);
