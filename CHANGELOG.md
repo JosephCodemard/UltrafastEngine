@@ -2,6 +2,13 @@
 
 ## 1.0.0 (2026-12-04)
 
+**Single precision for the gas, user, cubic and plasma terms on a GPU**
+- New: rotational Raman, `timeResponse` expressions (with the running fluence), the cubic Kerr anisotropy and, in spatial elements, plasma with MPI or Keldysh rates run in `mixed` and `single` on OpenCL, CUDA (unverified) and Metal; they ran in double or on the CPU.
+- Study points still run one by one in `single` precision: a single-precision ensemble was built and was slower on an Apple M3 (32 points of 16384 samples: 3.5 s against 0.86 s).
+- New: a time response whose coefficients overflow single precision, or differ from double by more than 1e-4, is refused with the response and the intensity; it runs in double or on the CPU.
+- Still double precision only: a 1-D plasma, and PPT / ADK ionisation (the rate table is 1.7e-6 out in energy against the CPU, limit 1e-6).
+- Tests: `GpuTests` (`SinglePrecision_GasUserCubicPlasma_*`, `SinglePrecision_DynamicRange_*`), `MetalTests.Metal_GasUserCubicPlasma_*`.
+
 **Full-model gain pass on a device**
 - New: the GPU back-ends run the full-model pass of `gain` and `amplifier` elements (1-D and spatial: field, time-ordered Frantz-Nodvik gain, ASE seed, self-phase modulation) in double precision; it ran on the CPU. FP32-only devices refuse it (the Frantz-Nodvik scale needs double precision). Checked on PoCL; not timed on a double-precision GPU and not verified on CUDA hardware.
 - Tests: `GpuRateEquationTests`.

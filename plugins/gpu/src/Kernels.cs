@@ -794,42 +794,50 @@ KERNEL void UF(uf_rowpeak)(G const real* P, G const real* D, int n, int M, G rea
         SYNC();
     }
 }
-#ifndef UF_SINGLE
-/* ---------------------------------------------------------------- double precision only (not in the single-precision program) */
-
+/* ---------------------------------------------------------------- running fluence and orientational inputs (both programs) */
 
 /* Running fluence of the total intensity per row (the response variable F, ExpressionTimeResponse.Fluence):
    F(c) = sum_{k=1..c} (I(k) + I(k-1)) dt / 2 over the CENTRED time order; I = (|Ax|^2 + |Ay|^2) / A (1-D: A = Aeff;
    spatial: 1). Stored at the natural index of sample c. One work group per row: each item sums a contiguous chunk, item 0
-   turns the chunk sums into offsets, then each item writes its chunk. */
-KERNEL void uf_fluence(G const cplx* T, int n, int M, int block, int scalar, double A, double dt, G double* F)
+   turns the chunk sums into offsets, then each item writes its chunk. The single program compensates the running sums. */
+KERNEL void UF(uf_fluence)(G const cplx* T, int n, int M, int block, int scalar, real A, real dt, G real* F)
 {
-    LOC double sm[256];
+    LOC real sm[256];
     int h = n >> 1;
     int chunk = (n + LSZ - 1) / LSZ;
     for (int r = GRP; r < M; r += NGRP) {
         int c0 = LID * chunk, c1 = c0 + chunk; if (c1 > n) c1 = n;
-        double s = 0.0, prev = 0.0;
+        real s = RL(0.0), sc = RL(0.0), prev = RL(0.0);
         for (int c = c0; c < c1; c++) {
             int d = c + h; if (d >= n) d -= n;
-            double I = (cabs2(T[r * n + d]) + (scalar ? 0.0 : cabs2(T[block + r * n + d]))) / A;
+            real I = (cabs2(T[r * n + d]) + (scalar ? RL(0.0) : cabs2(T[block + r * n + d]))) / A;
             if (c > 0) {
-                if (c == c0) { int e = c - 1 + h; if (e >= n) e -= n; prev = (cabs2(T[r * n + e]) + (scalar ? 0.0 : cabs2(T[block + r * n + e]))) / A; }
-                s += 0.5 * (I + prev) * dt;
+                if (c == c0) { int e = c - 1 + h; if (e >= n) e -= n; prev = (cabs2(T[r * n + e]) + (scalar ? RL(0.0) : cabs2(T[block + r * n + e]))) / A; }
+                real v = RL(0.5) * (I + prev) * dt;
+#ifdef UF_SINGLE
+                KAHAN(s, sc, v);
+#else
+                s += v;
+#endif
             }
             prev = I;
         }
         sm[LID] = s;
         SYNC();
-        if (LID == 0) { double acc = 0.0; for (int k = 0; k < LSZ; k++) { double v = sm[k]; sm[k] = acc; acc += v; } }
+        if (LID == 0) { real acc = RL(0.0); for (int k = 0; k < LSZ; k++) { real v = sm[k]; sm[k] = acc; acc += v; } }
         SYNC();
-        double acc = sm[LID];
+        real acc = sm[LID], cc = RL(0.0);
         for (int c = c0; c < c1; c++) {
             int d = c + h; if (d >= n) d -= n;
-            double I = (cabs2(T[r * n + d]) + (scalar ? 0.0 : cabs2(T[block + r * n + d]))) / A;
+            real I = (cabs2(T[r * n + d]) + (scalar ? RL(0.0) : cabs2(T[block + r * n + d]))) / A;
             if (c > 0) {
-                if (c == c0) { int e = c - 1 + h; if (e >= n) e -= n; prev = (cabs2(T[r * n + e]) + (scalar ? 0.0 : cabs2(T[block + r * n + e]))) / A; }
-                acc += 0.5 * (I + prev) * dt;
+                if (c == c0) { int e = c - 1 + h; if (e >= n) e -= n; prev = (cabs2(T[r * n + e]) + (scalar ? RL(0.0) : cabs2(T[block + r * n + e]))) / A; }
+                real v = RL(0.5) * (I + prev) * dt;
+#ifdef UF_SINGLE
+                KAHAN(acc, cc, v);
+#else
+                acc += v;
+#endif
             }
             prev = I;
             F[r * n + d] = acc;
@@ -843,35 +851,37 @@ KERNEL void uf_fluence(G const cplx* T, int n, int M, int block, int scalar, dou
    (row r of component y at block + r n; 1-D: M = 1, block = n). Padded signals of length m, signal s of row r at
    (s M + r) m: scalar Q0 = Ix; vector Q0 = 3/2 Ix - 1/2 I, Q1 = 3/2 Iy - 1/2 I, Q2 = 3/2 Re(Ax Ay*) (all x invA,
    1 / Aeff in 1-D); zero for c >= n. */
-KERNEL void uf_rot_in(G const cplx* T, int n, int M, int block, int scalar, double invA, int m, G cplx* Q)
+KERNEL void UF(uf_rot_in)(G const cplx* T, int n, int M, int block, int scalar, real invA, int m, G cplx* Q)
 {
     int h = n >> 1, total = M * m;
     for (int g = GID; g < total; g += GSZ) {
         int r = g / m, c = g - r * m;
         if (c >= n) {
-            Q[g] = C2(0.0, 0.0);
-            if (!scalar) { Q[total + g] = C2(0.0, 0.0); Q[2 * total + g] = C2(0.0, 0.0); }
+            Q[g] = C2(RL(0.0), RL(0.0));
+            if (!scalar) { Q[total + g] = C2(RL(0.0), RL(0.0)); Q[2 * total + g] = C2(RL(0.0), RL(0.0)); }
             continue;
         }
         int d = c + h; if (d >= n) d -= n;
         cplx ax = T[r * n + d];
-        double ix = cabs2(ax) * invA;
-        if (scalar) { Q[g] = C2(ix, 0.0); continue; }
+        real ix = cabs2(ax) * invA;
+        if (scalar) { Q[g] = C2(ix, RL(0.0)); continue; }
         cplx ay = T[block + r * n + d];
-        double iy = cabs2(ay) * invA, it = ix + iy;
-        Q[g] = C2(1.5 * ix - 0.5 * it, 0.0);
-        Q[total + g] = C2(1.5 * iy - 0.5 * it, 0.0);
-        Q[2 * total + g] = C2(1.5 * (ax.x * ay.x + ax.y * ay.y) * invA, 0.0);
+        real iy = cabs2(ay) * invA, it = ix + iy;
+        Q[g] = C2(RL(1.5) * ix - RL(0.5) * it, RL(0.0));
+        Q[total + g] = C2(RL(1.5) * iy - RL(0.5) * it, RL(0.0));
+        Q[2 * total + g] = C2(RL(1.5) * (ax.x * ay.x + ax.y * ay.y) * invA, RL(0.0));
     }
 }
 
 /* every one of the nsig padded spectra (length m) times the kernel spectrum K */
-KERNEL void uf_rot_mul(G cplx* Q, G const cplx* K, int m, int nsig)
+KERNEL void UF(uf_rot_mul)(G cplx* Q, G const cplx* K, int m, int nsig)
 {
     int total = m * nsig;
     for (int g = GID; g < total; g += GSZ) Q[g] = cmul(Q[g], K[g % m]);
 }
 
+#ifndef UF_SINGLE
+/* ---------------------------------------------------------------- double precision only (not in the single-precision program) */
 
 
 /* ---- plasma (PlasmaResponse, envelope mode; Physics.PlasmaDeviceSpec) ----
@@ -913,8 +923,29 @@ KERNEL void uf_plasma_rate(G const cplx* T, int n, int scalar, double invA, int 
     }
 }
 
+#endif
+/* W(I) from a ln W / ln I table (Catmull-Rom, as uf_plasma_rate): 0 below the table, linear in ln-ln above it */
+DEVFN real UF(uf_lnrate)(G const real* lnw, int tn, real lnI0, real dlnI, real it)
+{
+#ifdef UF_SINGLE
+    /* ln(I / I0) from the ratio (lnI0 is ln of the table's first intensity): ln I - ln I0 in float would lose the last digits of numbers near 40 */
+    real x = log(it * 1.0e-8f) / dlnI;
+    (void)lnI0;
+#else
+    real x = (log(it) - lnI0) / dlnI;
+#endif
+    if (!(x >= RL(0.0))) return RL(0.0);
+    if (x >= (real)(tn - 1)) { real sl = lnw[tn - 1] - lnw[tn - 2]; return exp(lnw[tn - 1] + sl * (x - (real)(tn - 1))); }
+    int j = (int)x; real f = x - (real)j;
+    real p1 = lnw[j], p2 = lnw[j + 1];
+    real p0 = j > 0 ? lnw[j - 1] : RL(2.0) * p1 - p2;
+    real p3 = j + 2 < tn ? lnw[j + 2] : RL(2.0) * p2 - p1;
+    return exp(p1 + RL(0.5) * f * (p2 - p0 + f * (RL(2.0) * p0 - RL(5.0) * p1 + RL(4.0) * p2 - p3 + f * (RL(3.0) * (p1 - p2) + p3 - p0))));
+}
+
 /* avalanche rate sigma I / U of the exponential step (0 without avalanche) */
-DEVFN double av0(int aval, double sigma, double it, double umean) { return aval ? sigma * it / umean : 0.0; }
+DEVFN real UF(uf_av0)(int aval, real sigma, real it, real umean) { return aval ? sigma * it / umean : RL(0.0); }
+#ifndef UF_SINGLE
 
 /* uf_plasma_scan: one work-item walks the pulse in time order (centred index c = natural d - n/2) and integrates the electron density
    exactly as PlasmaResponse.Run: depletion per channel, avalanche, recombination; writes the index change U (carrier part; added to U when
@@ -955,7 +986,7 @@ KERNEL void uf_plasma_scan(G const double* I, G const double* W, int n, int K, G
                     double nx = dens[k] - left * exp(-0.5 * (W[k * n + d] + W[k * n + dn]) * dt);
                     dion += nx - ion[k]; ion[k] = fmin(dens[k], nx);
                 }
-                double a = 0.5 * (av0(aval, sigma, it, umean) + av0(aval, sigma, I[dn], umean)) - recRate, x = a * dt;
+                double a = 0.5 * (UF(uf_av0)(aval, sigma, it, umean) + UF(uf_av0)(aval, sigma, I[dn], umean)) - recRate, x = a * dt;
                 double e = exp(x), big = fabs(x) < 1e-8 ? dt : (e - 1.0) / a;
                 rho += 0.5 * dion;
                 rho = rho * e / (1.0 + recBeta * rho * big);
@@ -977,10 +1008,12 @@ KERNEL void uf_plasma_dprod(G const cplx* T, G const cplx* Dd, int n, int len, G
     for (int i = GID; i < len; i += GSZ) P[i] = cmul(Dd[i % n], T[i]);
 }
 
-KERNEL void uf_plasma_dadd(G cplx* R, G const cplx* P, G const cplx* S, int n, int len)
+#endif   /* double only */
+KERNEL void UF(uf_plasma_dadd)(G cplx* R, G const cplx* P, G const cplx* S, int n, int len)
 {
     for (int i = GID; i < len; i += GSZ) R[i] = cadd(R[i], cmul(S[i % n], P[i]));
 }
+#ifndef UF_SINGLE
 
 /* ---- plasma in chi(2) crystals (Crystals.Chi2Problem.Nonlinear; Crystals.Chi2PlasmaDeviceSpec: 24 doubles per field in prm) ----
    The rates in closed form with the CPU models' arithmetic (no table): MPI W = sigma_K I^K (MpiRate.Rate); Keldysh (KeldyshRate.Rate,
@@ -1037,17 +1070,23 @@ DEVFN double uf_ion_rate(G const double* q, double I)
     return exp(logW) / q[6];
 }
 
+#endif   /* double only */
 /* uf_chi2_plasma_rate: per sample (natural order) the intensity I_j = |A_j|^2 / A_j and the rate W_j of every field, and the total
    intensity It = (0 + I_0) + I_1 (+ I_2), as Chi2Problem.Nonlinear. */
-KERNEL void uf_chi2_plasma_rate(G const cplx* T, int n, int K, G const double* prm, G double* I, G double* W, G double* It)
+KERNEL void UF(uf_chi2_plasma_rate)(G const cplx* T, int n, int K, G const real* prm, G const real* lnw, int tn, real lnI0, real dlnI,
+                                   G real* I, G real* W, G real* It)
 {
     for (int i = GID; i < n; i += GSZ) {
-        double s = 0.0;
+        real s = RL(0.0);
         for (int j = 0; j < K; j++) {
-            G const double* q = prm + 24 * j;
-            double ij = cabs2(T[j * n + i]) / q[8];
+            G const real* q = prm + 24 * j;
+            real ij = cabs2(T[j * n + i]) / q[8];
             I[j * n + i] = ij; s += ij;
+#ifndef UF_SINGLE
             W[j * n + i] = uf_ion_rate(q, ij);
+#else
+            W[j * n + i] = ij > 0.0f ? UF(uf_lnrate)(lnw + j * tn, tn, lnI0, dlnI, ij) : 0.0f;
+#endif
         }
         It[i] = s;
     }
@@ -1057,44 +1096,64 @@ KERNEL void uf_chi2_plasma_rate(G const cplx* T, int n, int K, G const double* p
    at j M n + m n); per field the density history of PlasmaResponse.History (one channel: depletion, avalanche with the field's own
    intensity and density, recombination) in time order (centred c = natural d - n/2). rho[m n + d], loss[m n + d]: the sums over the
    fields of the density made before sample d and of the ionisation power density there. peak[m]: running maximum of rho in row m. */
-KERNEL void uf_chi2_plasma_scan(G const double* I, G const double* W, int n, int M, int K, G const double* prm, double dt, G double* rho, G double* loss, G double* peak, int expo)
+KERNEL void UF(uf_chi2_plasma_scan)(G const real* I, G const real* W, int n, int M, int K, G const real* prm, real dt, G real* rho, G real* loss, G real* peak, int expo)
 {
     int h = n >> 1;
     long fs = (long)M * n;
     for (int m = GID; m < M; m += GSZ) {
         long o = (long)m * n;
         for (int j = 0; j < K; j++) {
-            G const double* q = prm + 24 * j;
-            double dens = q[9], uj = q[10], sigma = q[11], umean = q[12], r = q[13], tr = q[18], beta = q[19], ion = 0.0;
-            int aval = q[17] != 0.0, rec = tr < 1.0e308;   /* tau_rec infinite: no recombination (PlasmaResponse.History) */
+            G const real* q = prm + 24 * j;
+            real dens = q[9], uj = q[10], sigma = q[11], umean = q[12], r = q[13], tr = q[18], beta = q[19], ion = RL(0.0);
+            int aval = q[17] != RL(0.0);
+#ifdef UF_SINGLE
+            int rec = tr < 1.0e38f;                           /* tau_rec infinite: no recombination (PlasmaResponse.History) */
+            real rc = RL(0.0), ionc = RL(0.0);                /* compensations of the density sums */
+#else
+            int rec = tr < 1.0e308;                           /* tau_rec infinite: no recombination (PlasmaResponse.History) */
+#endif
             for (int c = 0; c < n; c++) {
                 int d = c + h; if (d >= n) d -= n;
-                double it = I[j * fs + o + d];
-                double avail = fmax(0.0, dens - ion);
-                double g = W[j * fs + o + d] * avail;
+                real it = I[j * fs + o + d];
+                real avail = fmax(RL(0.0), dens - ion);
+                real g = W[j * fs + o + d] * avail;
+#ifdef UF_SINGLE
+                if (!expo) { KAHAN(ion, ionc, g * dt); if (ion > dens) { ion = dens; ionc = 0.0f; } }
+#else
                 if (!expo) ion = fmin(dens, ion + g * dt);
-                double av = aval ? sigma * it / umean * r : 0.0;
-                if (j == 0) { rho[o + d] = 0.0 + r; loss[o + d] = 0.0 + g * uj; }
+#endif
+                real av = aval ? sigma * it / umean * r : RL(0.0);
+                if (j == 0) { rho[o + d] = RL(0.0) + r; loss[o + d] = RL(0.0) + g * uj; }
                 else { rho[o + d] += r; loss[o + d] += g * uj; }
                 if (expo) {   /* the exponential step of PlasmaRates.Exponential (one channel per field) */
                     if (c + 1 < n) {
                         int dn = d + 1; if (dn >= n) dn -= n;
-                        double left = fmax(0.0, dens - ion);
-                        double nx = dens - left * exp(-0.5 * (W[j * fs + o + d] + W[j * fs + o + dn]) * dt);
-                        double dion = nx - ion; ion = fmin(dens, nx);
-                        double a = 0.5 * (av0(aval, sigma, it, umean) + av0(aval, sigma, I[j * fs + o + dn], umean)) - (rec ? 1.0 / tr : 0.0), x = a * dt;
-                        double e = exp(x), big = fabs(x) < 1e-8 ? dt : (e - 1.0) / a;
-                        r += 0.5 * dion;
-                        r = r * e / (1.0 + beta * r * big);
-                        r = fmax(0.0, r + 0.5 * dion);
+                        real left = fmax(RL(0.0), dens - ion);
+                        real nx = dens - left * exp(-RL(0.5) * (W[j * fs + o + d] + W[j * fs + o + dn]) * dt);
+                        real dion = nx - ion; ion = fmin(dens, nx);
+                        real a = RL(0.5) * (UF(uf_av0)(aval, sigma, it, umean) + UF(uf_av0)(aval, sigma, I[j * fs + o + dn], umean)) - (rec ? RL(1.0) / tr : RL(0.0)), x = a * dt;
+                        real e = exp(x);
+#ifdef UF_SINGLE
+                        real big = fabs(x) < RL(1e-8) ? dt : expm1(x) / a;
+#else
+                        real big = fabs(x) < 1e-8 ? dt : (e - 1.0) / a;
+#endif
+                        r += RL(0.5) * dion;
+                        r = r * e / (RL(1.0) + beta * r * big);
+                        r = fmax(RL(0.0), r + RL(0.5) * dion);
                     }
                     continue;
                 }
-                double drho = g + av - (rec ? r / tr : 0.0) - beta * r * r;
+                real drho = g + av - (rec ? r / tr : RL(0.0)) - beta * r * r;
+#ifdef UF_SINGLE
+                KAHAN(r, rc, drho * dt);
+                if (r < 0.0f) { r = 0.0f; rc = 0.0f; }
+#else
                 r = fmax(0.0, r + drho * dt);
+#endif
             }
         }
-        double pk = 0.0;
+        real pk = RL(0.0);
         for (int d = 0; d < n; d++) pk = fmax(pk, rho[o + d]);
         peak[m] = fmax(peak[m], pk);
     }
@@ -1103,19 +1162,19 @@ KERNEL void uf_chi2_plasma_scan(G const double* I, G const double* W, int n, int
 /* uf_chi2_plasma_add: the Drude index and the loss on every field at its own carrier (Chi2Problem.Nonlinear, PlasmaResponse.Drude):
    dn = -d rho + i (d rho / (omega tau_c) + loss / It / (2 k)) (imaginary parts only with absorb), R_a += i k dn A_a; per-group maximum
    of k (|Re dn| + Im dn) -> part[GRP]. */
-KERNEL void uf_chi2_plasma_add(G const cplx* T, int n, int K, G const double* prm, int absorb, G const double* rho, G const double* loss,
-                               G const double* It, G cplx* R, G double* part)
+KERNEL void UF(uf_chi2_plasma_add)(G const cplx* T, int n, int K, G const real* prm, int absorb, G const real* rho, G const real* loss,
+                               G const real* It, G cplx* R, G real* part)
 {
-    LOC double sm[256];
-    double pm = 0.0;
+    LOC real sm[256];
+    real pm = RL(0.0);
     for (int i = GID; i < n; i += GSZ) {
-        double r = rho[i], l = loss[i], it = It[i];
-        if (!(r > 0.0 || l > 0.0)) continue;
+        real r = rho[i], l = loss[i], it = It[i];
+        if (!(r > RL(0.0) || l > RL(0.0))) continue;
         for (int a = 0; a < K; a++) {
-            G const double* q = prm + 24 * a;
-            double d = q[14], ka = q[16];
-            double re = -d * r, im = absorb ? d * r / q[15] : 0.0;
-            if (absorb && it > 0.0) im += l / it / (2.0 * ka);
+            G const real* q = prm + 24 * a;
+            real d = q[14], ka = q[16];
+            real re = -d * r, im = absorb ? d * r / q[15] : RL(0.0);
+            if (absorb && it > RL(0.0)) im += l / it / (RL(2.0) * ka);
             R[a * n + i] = cadd(R[a * n + i], cmul(C2(-ka * im, ka * re), T[a * n + i]));
             pm = fmax(pm, ka * (fabs(re) + im));
         }
@@ -1131,39 +1190,33 @@ KERNEL void uf_chi2_plasma_add(G const cplx* T, int n, int K, G const double* pr
    uf_sp_plasma_rate: per (point, sample) the intensity and the rate of each channel: closed form for MPI and Keldysh (uf_ion_rate, prm: 24
    doubles per channel, slot 0 = kind 0 MPI / 1 Keldysh / 2 table), else the ln W / ln I table (Catmull-Rom, as uf_plasma_rate); with drift
    the birth-phase deficit 1 - f(I) per channel (Physics.BirthPhase.FromTable). */
-KERNEL void uf_sp_plasma_rate(G const cplx* T, int block, int vector, int K, G const double* prm, G const double* lnw, int tn, double lnI0, double dlnI,
-                              G double* I, G double* W, int drift, G const double* lnf, int fn, double dlnf, G double* D)
+KERNEL void UF(uf_sp_plasma_rate)(G const cplx* T, int block, int vector, int K, G const real* prm, G const real* lnw, int tn, real lnI0, real dlnI,
+                              G real* I, G real* W, int drift, G const real* lnf, int fn, real dlnf, G real* D)
 {
     for (int i = GID; i < block; i += GSZ) {
-        double it = cabs2(T[i]) + (vector ? cabs2(T[block + i]) : 0.0);
+        real it = cabs2(T[i]) + (vector ? cabs2(T[block + i]) : RL(0.0));
         I[i] = it;
         for (int k = 0; k < K; k++) {
-            G const double* q = prm + 24 * k;
-            double w = 0.0;
+            G const real* q = prm + 24 * k;
+            real w = RL(0.0);
+#ifndef UF_SINGLE   /* the closed forms exist in double only: the single program takes every channel from the table */
             if (q[0] != 2.0) w = it > 0.0 ? uf_ion_rate(q, it) : 0.0;
-            else if (it > 0.0) {
-                double x = (log(it) - lnI0) / dlnI;
-                if (x >= 0.0) {
-                    int o = k * tn;
-                    if (x >= (double)(tn - 1)) { double sl = lnw[o + tn - 1] - lnw[o + tn - 2]; w = exp(lnw[o + tn - 1] + sl * (x - (double)(tn - 1))); }
-                    else {
-                        int j = (int)x; double f = x - (double)j;
-                        double p1 = lnw[o + j], p2 = lnw[o + j + 1];
-                        double p0 = j > 0 ? lnw[o + j - 1] : 2.0 * p1 - p2;
-                        double p3 = j + 2 < tn ? lnw[o + j + 2] : 2.0 * p2 - p1;
-                        w = exp(p1 + 0.5 * f * (p2 - p0 + f * (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3 + f * (3.0 * (p1 - p2) + p3 - p0))));
-                    }
-                }
-            }
+            else
+#endif
+            if (it > RL(0.0)) w = UF(uf_lnrate)(lnw + k * tn, tn, lnI0, dlnI, it);
             W[(long)k * block + i] = w;
             if (drift) {
-                int o = k * fn; double lf = lnf[o];
-                if (it > 0.0) {
-                    double x = (log(it) - lnI0) / dlnf;
-                    if (x >= (double)(fn - 1)) lf = lnf[o + fn - 1];
-                    else if (x > 0.0) { int j = (int)x; double t = x - (double)j; lf = lnf[o + j] + t * (lnf[o + j + 1] - lnf[o + j]); }
+                int o = k * fn; real lf = lnf[o];
+                if (it > RL(0.0)) {
+                    real x = (log(it) - lnI0) / dlnf;
+                    if (x >= (real)(fn - 1)) lf = lnf[o + fn - 1];
+                    else if (x > RL(0.0)) { int j = (int)x; real t = x - (real)j; lf = lnf[o + j] + t * (lnf[o + j + 1] - lnf[o + j]); }
                 }
+                #ifdef UF_SINGLE
+                D[(long)k * block + i] = -expm1(lf);
+#else
                 D[(long)k * block + i] = 1.0 - exp(lf);
+#endif
             }
         }
     }
@@ -1173,33 +1226,42 @@ KERNEL void uf_sp_plasma_rate(G const cplx* T, int block, int vector, int K, G c
    uf_plasma_scan (PlasmaResponse.History and Run): depletion per channel, avalanche, recombination. Writes the carrier part of the index
    change to U (added to U when accumulate: the user responses are there) and, when fres, the Drude part to Dd. ion: K M doubles of work
    space; peak[m]: running maximum of the density of point m. */
-KERNEL void uf_sp_plasma_scan(G const double* I, G const double* W, int n, int M, int K, G const double* dens, G const double* uj, double dt,
-                              double drude, double wt, double k0, double sigma, double umean, int aval, int absorb, double recRate, double recBeta,
-                              double rho0, int fres, G cplx* U, int accumulate, G cplx* Dd, G double* ion, G double* peak,
-                              int drift, G const double* D, double dcoef, int expo)
+KERNEL void UF(uf_sp_plasma_scan)(G const real* I, G const real* W, int n, int M, int K, G const real* dens, G const real* uj, real dt,
+                              real drude, real wt, real k0, real sigma, real umean, int aval, int absorb, real recRate, real recBeta,
+                              real rho0, int fres, G cplx* U, int accumulate, G cplx* Dd, G real* ion, G real* peak,
+                              int drift, G const real* D, real dcoef, int expo)
 {
     int h = n >> 1;
     long block = (long)M * n;
     for (int m = GID; m < M; m += GSZ) {
         long o = (long)m * n;
-        G double* io = ion + (long)m * K;
-        double rho = rho0, pk = rho0;
-        for (int k = 0; k < K; k++) io[k] = 0.0;
+        G real* io = ion + (long)m * K;
+        real rho = rho0, pk = rho0;
+        for (int k = 0; k < K; k++) io[k] = RL(0.0);
+#ifdef UF_SINGLE
+        real rhoc = RL(0.0);
+        G real* ic = ion + (long)M * K + (long)m * K;   /* the compensations of the ion densities */
+        for (int k = 0; k < K; k++) ic[k] = RL(0.0);
+#endif
         for (int c = 0; c < n; c++) {
             int d = c + h; if (d >= n) d -= n;
             long x = o + d;
-            double it = I[x], gen = 0.0, loss = 0.0, def = 0.0;
+            real it = I[x], gen = RL(0.0), loss = RL(0.0), def = RL(0.0);
             for (int k = 0; k < K; k++) {
-                double avail = fmax(0.0, dens[k] - io[k]);
-                double g = W[k * block + x] * avail;
+                real avail = fmax(RL(0.0), dens[k] - io[k]);
+                real g = W[k * block + x] * avail;
                 gen += g; loss += g * uj[k];
-                if (drift && g > 0.0) def += g * D[k * block + x];
+                if (drift && g > RL(0.0)) def += g * D[k * block + x];
+#ifdef UF_SINGLE
+                if (!expo) { KAHAN(io[k], ic[k], g * dt); if (io[k] > dens[k]) { io[k] = dens[k]; ic[k] = RL(0.0); } }
+#else
                 if (!expo) io[k] = fmin(dens[k], io[k] + g * dt);
+#endif
             }
-            double av = aval ? sigma * it / umean * rho : 0.0;
-            double dre = -drude * rho, dim = 0.0, cim = drift ? -def * dcoef : 0.0;
-            if (absorb) { dim = drude * rho / wt; if (it > 0.0) cim += loss / it / (2.0 * k0); }
-            cplx u = accumulate ? U[x] : C2(0.0, 0.0);
+            real av = aval ? sigma * it / umean * rho : RL(0.0);
+            real dre = -drude * rho, dim = RL(0.0), cim = drift ? -def * dcoef : RL(0.0);
+            if (absorb) { dim = drude * rho / wt; if (it > RL(0.0)) cim += loss / it / (RL(2.0) * k0); }
+            cplx u = accumulate ? U[x] : C2(RL(0.0), RL(0.0));
             if (fres) { Dd[x] = C2(dre, dim); u = C2(u.x, u.y + cim); }
             else u = C2(u.x + dre, u.y + dim + cim);
             U[x] = u;
@@ -1207,23 +1269,33 @@ KERNEL void uf_sp_plasma_scan(G const double* I, G const double* W, int n, int M
                 if (c + 1 < n) {
                     int dn = d + 1; if (dn >= n) dn -= n;
                     long xn = o + dn;
-                    double dion = 0.0;
+                    real dion = RL(0.0);
                     for (int k = 0; k < K; k++) {
-                        double left = fmax(0.0, dens[k] - io[k]);
-                        double nx = dens[k] - left * exp(-0.5 * (W[k * block + x] + W[k * block + xn]) * dt);
+                        real left = fmax(RL(0.0), dens[k] - io[k]);
+                        real nx = dens[k] - left * exp(-RL(0.5) * (W[k * block + x] + W[k * block + xn]) * dt);
                         dion += nx - io[k]; io[k] = fmin(dens[k], nx);
                     }
-                    double a = 0.5 * (av0(aval, sigma, it, umean) + av0(aval, sigma, I[xn], umean)) - recRate, xx = a * dt;
-                    double e = exp(xx), big = fabs(xx) < 1e-8 ? dt : (e - 1.0) / a;
-                    rho += 0.5 * dion;
-                    rho = rho * e / (1.0 + recBeta * rho * big);
-                    rho = fmax(0.0, rho + 0.5 * dion);
+                    real a = RL(0.5) * (UF(uf_av0)(aval, sigma, it, umean) + UF(uf_av0)(aval, sigma, I[xn], umean)) - recRate, xx = a * dt;
+                    real e = exp(xx);
+#ifdef UF_SINGLE
+                    real big = fabs(xx) < RL(1e-8) ? dt : expm1(xx) / a;
+#else
+                    real big = fabs(xx) < 1e-8 ? dt : (e - 1.0) / a;
+#endif
+                    rho += RL(0.5) * dion;
+                    rho = rho * e / (RL(1.0) + recBeta * rho * big);
+                    rho = fmax(RL(0.0), rho + RL(0.5) * dion);
                     pk = fmax(pk, rho);
                 }
                 continue;
             }
-            double drho = gen + av - rho * recRate - recBeta * rho * rho;
+            real drho = gen + av - rho * recRate - recBeta * rho * rho;
+#ifdef UF_SINGLE
+            KAHAN(rho, rhoc, drho * dt);
+            if (rho < 0.0f) { rho = 0.0f; rhoc = 0.0f; }
+#else
             rho = fmax(0.0, rho + drho * dt);
+#endif
             pk = fmax(pk, rho);
         }
         peak[m] = fmax(peak[m], pk);
@@ -1231,10 +1303,11 @@ KERNEL void uf_sp_plasma_scan(G const double* I, G const double* W, int n, int M
 }
 
 /* frequency-resolved Drude term on a spatial state: P = Dd E (each component; Dd per point and sample, block = M n) */
-KERNEL void uf_sp_plasma_dprod(G const cplx* T, G const cplx* Dd, int block, int len, G cplx* P)
+KERNEL void UF(uf_sp_plasma_dprod)(G const cplx* T, G const cplx* Dd, int block, int len, G cplx* P)
 {
     for (int i = GID; i < len; i += GSZ) P[i] = cmul(Dd[i % block], T[i]);
 }
+#ifndef UF_SINGLE
 
 /* ---------------------------------------------------------------- ensembles of 1-D envelope problems (EnsembleStepper) */
 /* B members, component-major: component c, member b, sample i at (c B + b) n + i, so member b = (g / n) mod B. Per-member values

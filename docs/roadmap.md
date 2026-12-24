@@ -40,9 +40,7 @@ interfaces, and never required by the core. Dates are not promised; order is.
 
 The items below are part of 1.0.0 and are not in the engine yet.
 
-* **GPU and fast CPU coverage:** carrier-resolved propagation and the full-model pass of `gain` and `amplifier` elements on the device
-  where that is faster; single precision for the terms that have double-precision kernels only, also on Apple Metal; Apple Accelerate
-  beyond the FFT.
+* **GPU and fast CPU coverage:** Apple Accelerate beyond the FFT.
 
 ## Version 1.1.0: optimisation, core physics, CUDA and oneMKL update
 

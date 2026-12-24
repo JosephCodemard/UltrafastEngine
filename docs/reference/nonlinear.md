@@ -579,7 +579,7 @@ see the coherence study in [fibres](fibers.md). The engine does not detect a noi
   the later elements ([Components](components.md#kerr-lensed-beam-after-a-kerrlens-element)); `cellMode` gives the matched mode
   of a multipass cell to launch.
 * **Cubic anisotropy** is implemented for the 1-D envelope model and the spatial (`transverse`) model, both vector, on the CPU and on the
-  GPU in double precision (under `compute.precision` `mixed` it runs in double with a note; an FP32-only device leaves it on the CPU with the reason),
+  GPU in double, `mixed` and `single` precision,
   and for the carrier-resolved model (vector, on the CPU, with Kerr, Raman and the built-in plasma only). `transverse.polarization: "scalar"` with σ ≠ 0 is an
   error, never silently ignored.
 * **Carrier-resolved model.** It is scalar (x), except in a cubic crystal and in a medium with a plasma, where a y component

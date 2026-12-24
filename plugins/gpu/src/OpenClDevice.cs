@@ -233,9 +233,9 @@ namespace UltrafastEngine.Plugins.Gpu
             lock (_extra) return _extra.TryGetValue(name, out var p) ? p : Program;
         }
 
-        protected override void BuildProgram(string kernelName, string source)
+        protected override void BuildProgram(string kernelName, string source, bool single)
         {
-            var p = Build(source, false);
+            var p = Build(source, single);
             lock (_extra) _extra[kernelName] = p;
         }
 

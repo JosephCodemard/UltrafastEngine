@@ -76,6 +76,9 @@ namespace UltrafastEngine.Crystals
             RecombinationTimeS = 18, RecombinationBeta = 19, ChargeC = 20, HbarJS = 21, Eps0 = 22, LightMPerS = 23;
         public int K;
         public double[] Parameters;
+        /// <summary>ln W of every field's rate (field j at j <see cref="PlasmaDeviceSpec.TableN"/>): what the single-precision kernels read
+        /// (the closed forms exist in double only).</summary>
+        public Func<double[]> LnRateTable;
         /// <summary>Time step of the density integral (s): T[1] - T[0] of field 0's grid, as the CPU.</summary>
         public double DtS;
         /// <summary>True for <c>ionization.integrator "exponential"</c>: the scan kernel takes the exponential step of <c>PlasmaRates.Exponential</c> (false: forward Euler).</summary>
@@ -295,7 +298,8 @@ namespace UltrafastEngine.Crystals
             return new Chi2PlasmaDeviceSpec
             {
                 K = _K, Parameters = q, DtS = _n > 1 ? t[1] - t[0] : 0, Absorption = p0.Absorption, Exponential = p0.Integrator == RateIntegrator.Exponential,
-                ReportPeakDensity = rho => { lock (_rhoLock) if (rho > _peakRho) _peakRho = rho; }
+                ReportPeakDensity = rho => { lock (_rhoLock) if (rho > _peakRho) _peakRho = rho; },
+                LnRateTable = () => PlasmaResponse.LnRateTables(Enumerable.Range(0, _K).Select(j => Plasmas[j].Channels[0].Rate).ToArray())
             };
         }
 

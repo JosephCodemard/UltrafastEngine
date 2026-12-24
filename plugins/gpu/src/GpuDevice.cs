@@ -89,13 +89,13 @@ namespace UltrafastEngine.Plugins.Gpu
 
         /// <summary>Compile an extra program (<see cref="Kernels.Header"/> + <paramref name="body"/>) that defines the kernel
         /// <paramref name="kernelName"/>, once per context; afterwards <see cref="GpuStream.Launch"/> finds it by name.</summary>
-        public void EnsureProgram(string kernelName, string body)
+        public void EnsureProgram(string kernelName, string body, bool single = false)
         {
             lock (_programs)
             {
                 int at = _programs.IndexOf(kernelName);
                 if (at >= 0) { _programs.RemoveAt(at); _programs.Add(kernelName); return; }
-                BuildProgram(kernelName, Kernels.Header + body);
+                BuildProgram(kernelName, Kernels.Header + body, single);
                 _programs.Add(kernelName);
                 while (_programs.Count > MaxPrograms) { string old = _programs[0]; _programs.RemoveAt(0); DropProgram(old); }
             }
@@ -118,8 +118,9 @@ namespace UltrafastEngine.Plugins.Gpu
         /// <summary>Release the compiled program of <paramref name="kernelName"/> (the next <see cref="EnsureProgram"/> compiles it again).</summary>
         protected abstract void DropProgram(string kernelName);
 
-        /// <summary>Compile <paramref name="source"/> and register <paramref name="kernelName"/> (throws <see cref="GpuException"/> with the log).</summary>
-        protected abstract void BuildProgram(string kernelName, string source);
+        /// <summary>Compile <paramref name="source"/> (in the single-precision program's form when <paramref name="single"/>) and register
+        /// <paramref name="kernelName"/> (throws <see cref="GpuException"/> with the log).</summary>
+        protected abstract void BuildProgram(string kernelName, string source, bool single);
     }
 
     /// <summary>An in-order queue of device work (an OpenCL command queue or a CUDA stream). Not thread-safe: one per

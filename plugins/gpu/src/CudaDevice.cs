@@ -248,10 +248,10 @@ namespace UltrafastEngine.Plugins.Gpu
             return mod;
         }
 
-        protected override void BuildProgram(string kernelName, string source)
+        protected override void BuildProgram(string kernelName, string source, bool single)
         {
             MakeCurrent();
-            var mod = Load(Api, Compile(Api, _cc, source, kernelName + ".cu"));
+            var mod = Load(Api, Compile(Api, _cc, source, kernelName + ".cu", single));
             lock (_functions) _extraModules[kernelName] = mod;
         }
 

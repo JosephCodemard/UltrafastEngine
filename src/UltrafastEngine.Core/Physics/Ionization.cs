@@ -759,6 +759,36 @@ namespace UltrafastEngine.Physics
         /// frequencies (centred order). Envelope mode only (the cycle-averaged rate).</summary>
         private static readonly Dictionary<string, double[]> TableCache = new Dictionary<string, double[]>();
 
+        /// <summary>ln W of every rate on the <see cref="PlasmaDeviceSpec.TableN"/> nodes of ln I, rate k at k TableN (the device kernels' table form).</summary>
+        internal static double[] LnRateTables(IReadOnlyList<IIonizationRate> rates)
+        {
+            int nt = PlasmaDeviceSpec.TableN;
+            double step = (PlasmaDeviceSpec.LnIMax - PlasmaDeviceSpec.LnIMin) / (nt - 1);
+            var all = new double[nt * rates.Count];
+            for (int k = 0; k < rates.Count; k++)
+            {
+                var rate = rates[k];
+                // one table per rate model (the passes of a cell share it): key = model, description and the exact rate at four intensities
+                // (a fingerprint of every parameter, carrier and index included)
+                string key = rate.GetType().FullName + "|" + rate.Description + "|" + string.Join("|", new[] { 1e15, 1e16, 1e17, 1e18 }.Select(x => rate.Rate(x).ToString("R", CultureInfo.InvariantCulture)));
+                double[] tab;
+                lock (TableCache)
+                    if (!TableCache.TryGetValue(key, out tab))
+                    {
+                        tab = new double[nt];
+                        for (int i = 0; i < nt; i++)
+                        {
+                            double w = rate.Rate(Math.Exp(PlasmaDeviceSpec.LnIMin + i * step));
+                            tab[i] = w > 1e-300 && !double.IsNaN(w) ? Math.Log(w) : -690.8;   // ln 1e-300
+                        }
+                        if (TableCache.Count > 64) TableCache.Clear();
+                        TableCache[key] = tab;
+                    }
+                Array.Copy(tab, 0, all, k * nt, nt);
+            }
+            return all;
+        }
+
         public PlasmaDeviceSpec DeviceForm(double omega0, double[] omegaAbsolute)
         {
             double c = PhysicalConstants.SpeedOfLightMPerS, rhoC = CriticalDensityM3(omega0), wt = omega0 * CollisionTimeS, k0 = omega0 / c;
@@ -771,29 +801,7 @@ namespace UltrafastEngine.Physics
                 InitialDensityM3 = InitialDensityM3, Exponential = Integrator == RateIntegrator.Exponential, Avalanche = Avalanche, Absorption = Absorption, FrequencyResolved = FrequencyResolved,
                 ReportPeakDensity = rho => { lock (_lock) if (rho > _peakRho) _peakRho = rho; }
             };
-            int nt = PlasmaDeviceSpec.TableN;
-            s.LnRate = new double[nt * Channels.Count];
-            for (int k = 0; k < Channels.Count; k++)
-            {
-                var rate = Channels[k].Rate;
-                // one table per rate model (the passes of a cell share it): key = model, description and the exact rate at four intensities
-                // (a fingerprint of every parameter, carrier and index included)
-                string key = rate.GetType().FullName + "|" + rate.Description + "|" + string.Join("|", new[] { 1e15, 1e16, 1e17, 1e18 }.Select(x => rate.Rate(x).ToString("R", CultureInfo.InvariantCulture)));
-                double[] tab;
-                lock (TableCache)
-                    if (!TableCache.TryGetValue(key, out tab))
-                    {
-                        tab = new double[nt];
-                        for (int i = 0; i < nt; i++)
-                        {
-                            double w = rate.Rate(Math.Exp(PlasmaDeviceSpec.LnIMin + i * s.DLnI));
-                            tab[i] = w > 1e-300 && !double.IsNaN(w) ? Math.Log(w) : -690.8;   // ln 1e-300
-                        }
-                        if (TableCache.Count > 64) TableCache.Clear();
-                        TableCache[key] = tab;
-                    }
-                Array.Copy(tab, 0, s.LnRate, k * nt, nt);
-            }
+            s.LnRate = LnRateTables(Channels.Select(ch => ch.Rate).ToArray());
             // closed-form rate parameters (WP MB4): the spatial device path evaluates MPI and Keldysh exactly, other models from the table
             int S = PlasmaDeviceSpec.RateStride;
             s.RateParameters = new double[S * Math.Max(1, Channels.Count)];

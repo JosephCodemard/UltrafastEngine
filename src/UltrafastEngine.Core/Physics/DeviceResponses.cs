@@ -28,6 +28,10 @@ namespace UltrafastEngine.Physics
         /// <summary>The index change as C expressions of the response variables (each written as <paramref name="variable"/>(name));
         /// either may be null (no real / no imaginary part). False when the response has no C form.</summary>
         bool TryDeviceCode(Func<string, string> variable, ISet<string> used, out string re, out string im);
+
+        /// <summary>The index change of <paramref name="n"/> samples of the response variables, in double, or (<paramref name="single"/>) with every
+        /// value rounded to float as a single-precision device kernel computes it; adds to nothing, writes <paramref name="re"/> and <paramref name="im"/>.</summary>
+        void Probe(IReadOnlyDictionary<string, double[]> variables, int n, bool single, double[] re, double[] im);
     }
 
     /// <summary>The summed index change of an element's extra time-domain responses as C source.</summary>
@@ -39,6 +43,51 @@ namespace UltrafastEngine.Physics
         public bool UsesFluence;
         /// <summary>A short stable key of the source (for naming and caching the compiled kernel).</summary>
         public string Key;
+        /// <summary>The responses the source was built from, in order.</summary>
+        public IDeviceTimeResponse[] Sources;
+
+        /// <summary>Largest relative difference between a response in float and in double that a single-precision run accepts.</summary>
+        public const double SingleTolerance = 1e-4;
+
+        /// <summary>Null when the responses can be evaluated in single precision at the entry peak intensity <paramref name="peakWPerM2"/> and at
+        /// 1e-6 of it: every response is evaluated in float emulation and in double; a non-finite value or a difference above
+        /// <see cref="SingleTolerance"/> of the largest value of the response gives the reason. The device's own transcendental functions are not emulated.</summary>
+        public string SinglePrecisionReason(double peakWPerM2, double omega0, double aeff, double lengthM, double[] time, double tArrivalS, bool spatial)
+        {
+            if (Sources == null || !(peakWPerM2 > 0) || double.IsInfinity(peakWPerM2)) return null;
+            const int n = 16;
+            var t = new double[n]; var tl = new double[n];
+            double t0 = time != null && time.Length > 0 ? time[0] : 0, t1 = time != null && time.Length > 0 ? time[time.Length - 1] : 0;
+            for (int i = 0; i < n; i++) { t[i] = t0 + (t1 - t0) * i / (n - 1.0); tl[i] = t[i] + tArrivalS; }
+            foreach (double I in new[] { peakWPerM2, 1e-6 * peakWPerM2 })
+            {
+                double[] All(double v) { var a = new double[n]; for (int i = 0; i < n; i++) a[i] = v; return a; }
+                var zero = All(0.0);
+                var v_ = new Dictionary<string, double[]>
+                {
+                    { "t", t }, { "t_lab", tl }, { "t_arrival", All(tArrivalS) }, { "z", All(0.5 * lengthM) }, { "L", All(lengthM) },
+                    { "I", All(I) }, { "Ix", All(I) }, { "Iy", zero }, { "I_inst", All(I) }, { "E", zero },
+                    { "omega0", All(omega0) }, { "lambda0", All(2 * Math.PI * Numerics.PhysicalConstants.SpeedOfLightMPerS / omega0) }, { "Aeff", All(aeff) },
+                    { "x", zero }, { "y", zero }, { "r", zero }, { "theta", zero }, { "spatial", All(spatial ? 1 : 0) }, { "F", All(0.1 * I * (t1 - t0)) }
+                };
+                foreach (var s in Sources)
+                {
+                    var dr = new double[n]; var di = new double[n]; var fr = new double[n]; var fi = new double[n];
+                    s.Probe(v_, n, false, dr, di); s.Probe(v_, n, true, fr, fi);
+                    double scale = 0;
+                    for (int i = 0; i < n; i++) scale = Math.Max(scale, Math.Max(Math.Abs(dr[i]), Math.Abs(di[i])));
+                    for (int i = 0; i < n; i++)
+                    {
+                        bool bad = double.IsNaN(fr[i]) || double.IsInfinity(fr[i]) || double.IsNaN(fi[i]) || double.IsInfinity(fi[i]);
+                        double diff = Math.Max(Math.Abs(fr[i] - dr[i]), Math.Abs(fi[i] - di[i]));
+                        if (bad || diff > SingleTolerance * scale)
+                            return "the response " + ((ITimeDomainResponse)s).Description + (bad ? " overflows single precision" : " loses more than " + SingleTolerance.ToString("G1", System.Globalization.CultureInfo.InvariantCulture)
+                                + " of its value in single precision") + " at " + I.ToString("G3", System.Globalization.CultureInfo.InvariantCulture) + " W/m^2";
+                    }
+                }
+            }
+            return null;
+        }
     }
 
     /// <summary>
@@ -120,6 +169,7 @@ namespace UltrafastEngine.Physics
             why = null;
             string re = "0.0", im = "0.0";
             var used = new HashSet<string>();
+            var sources = new List<IDeviceTimeResponse>();
             foreach (var r in responses)
             {
                 if (r.NeedsCarrierResolution && !carrierResolved) { why = "a carrier-resolved response (" + r.Description + ")"; return null; }
@@ -139,10 +189,11 @@ namespace UltrafastEngine.Physics
                 {
                     why = "a response without a device form (" + r.Description + ")"; return null;
                 }
+                sources.Add(dr);
                 re = "(" + re + " + " + (a ?? "0.0") + ")";
                 im = "(" + im + " + " + (b ?? "0.0") + ")";
             }
-            var code = new DeviceResponseCode { Re = re, Im = im, UsesFluence = used.Contains("F") };
+            var code = new DeviceResponseCode { Re = re, Im = im, UsesFluence = used.Contains("F"), Sources = sources.ToArray() };
             code.Key = Hash(re + "|" + im);
             return code;
         }

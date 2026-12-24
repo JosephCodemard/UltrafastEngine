@@ -43,6 +43,13 @@ namespace UltrafastEngine.Physics
             return re != null && (_im == null || im != null);
         }
 
+        public void Probe(IReadOnlyDictionary<string, double[]> variables, int n, bool single, double[] re, double[] im)
+        {
+            var r = single ? _re.EvaluateSinglePrecision(variables, n, Signals) : _re.Evaluate(variables, n, Signals);
+            Array.Copy(r, re, n);
+            if (_im != null) Array.Copy(single ? _im.EvaluateSinglePrecision(variables, n, Signals) : _im.Evaluate(variables, n, Signals), im, n);
+        }
+
         /// <summary>The signals that keep this response on the CPU (table and callback signals read with a time argument); empty otherwise.</summary>
         public IReadOnlyList<string> CpuOnlySignals => _re.CpuOnlySignals().Concat(_im?.CpuOnlySignals() ?? new string[0]).Distinct().ToList();
 
@@ -105,6 +112,12 @@ namespace UltrafastEngine.Physics
             im = "(((" + b + " * " + c + ") / (2.0 * " + variable("omega0") + ")) * " + variable("I") + ")";
             return true;
         }
+        public void Probe(IReadOnlyDictionary<string, double[]> variables, int n, bool single, double[] re, double[] im)
+        {
+            Func<double, double> f = single ? (Func<double, double>)CompiledExpression.ToSingle : v => v;
+            double b = f(Beta), c = f(PhysicalConstants.SpeedOfLightMPerS);
+            for (int i = 0; i < n; i++) im[i] = f(f(f(b * c) / f(2 * f(variables["omega0"][i]))) * f(variables["I"][i]));
+        }
         public string Description => "two-photon absorption beta = " + Beta.ToString("G4", System.Globalization.CultureInfo.InvariantCulture) + " m/W";
         public void Evaluate(ResponseContext c, double[] dnRe, double[] dnIm)
         {
@@ -155,6 +168,11 @@ namespace UltrafastEngine.Physics
             var n = CompiledExpression.CLiteral(N2);
             re = n == null ? null : "(" + n + " * " + variable("I") + ")";
             return re != null;
+        }
+        public void Probe(IReadOnlyDictionary<string, double[]> variables, int n, bool single, double[] re, double[] im)
+        {
+            Func<double, double> f = single ? (Func<double, double>)CompiledExpression.ToSingle : v => v;
+            for (int i = 0; i < n; i++) re[i] = f(f(N2) * f(variables["I"][i]));
         }
         public string Description => "additional Kerr n2 = " + N2.ToString("G4", System.Globalization.CultureInfo.InvariantCulture) + " m^2/W";
         public void Evaluate(ResponseContext c, double[] dnRe, double[] dnIm) { for (int i = 0; i < c.N; i++) dnRe[i] = N2 * c.Intensity[i]; }

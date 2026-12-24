@@ -82,6 +82,32 @@ namespace UltrafastEngine.Models
             return r;
         }
 
+        /// <summary>The expression with every operand and intermediate value rounded to float (subnormals to zero, as a GPU flushes them):
+        /// what a single-precision device kernel computes, used to refuse coefficients outside the float range.</summary>
+        public double[] EvaluateSinglePrecision(IReadOnlyDictionary<string, double[]> bindings, int n, ISignalResolver signals = null)
+        {
+            var c = new Ctx(bindings, n, Variables) { Signals = signals, Single = true };
+            var v = _root.Eval(c);
+            var r = new double[n];
+            for (int i = 0; i < n; i++) r[i] = ToSingle(v.Length == 1 ? v[0] : v[i]);
+            return r;
+        }
+
+        /// <summary><paramref name="v"/> as a float holds it: overflow to infinity, subnormals to zero.</summary>
+        public static double ToSingle(double v)
+        {
+            double f = (float)v;
+            return Math.Abs(f) < 1.1754943508222875e-38 ? 0 : f;
+        }
+
+        private static double[] Rounded(Ctx c, double[] v)
+        {
+            if (!c.Single) return v;
+            var r = new double[v.Length];
+            for (int i = 0; i < v.Length; i++) r[i] = ToSingle(v[i]);
+            return r;
+        }
+
         /// <summary>Scalar convenience evaluation.</summary>
         public double EvaluateScalar(IReadOnlyDictionary<string, double> values)
         {
@@ -110,6 +136,8 @@ namespace UltrafastEngine.Models
             public ISignalResolver Signals;
             /// <summary>True while the parser folds constants: a byElement signal has no value yet.</summary>
             public bool Folding;
+            /// <summary>Round every value to float (<see cref="EvaluateSinglePrecision"/>).</summary>
+            public bool Single;
             public Ctx(IReadOnlyDictionary<string, double[]> bindings, int n, IReadOnlyList<string> names)
             {
                 N = n;
@@ -188,7 +216,7 @@ namespace UltrafastEngine.Models
                 if (c.Folding && _signal.Kind == SignalKind.ByElement) throw new InvalidOperationException("a byElement signal is resolved per element");
                 var a = _arg.Eval(c);
                 var s = c.Signals != null && c.Signals.TryGetSignal(_name, out var p) ? p : _signal;
-                return s.Evaluate(a);
+                return Rounded(c, s.Evaluate(a));
             }
             public override string C(CEmit e)
             {
@@ -205,7 +233,7 @@ namespace UltrafastEngine.Models
         {
             private readonly double[] _v;
             public ConstNode(double v) { _v = new[] { v }; }
-            public override double[] Eval(Ctx c) => _v;
+            public override double[] Eval(Ctx c) => Rounded(c, _v);
             public override string C(CEmit e) => CLiteral(_v[0]);
             public double Value => _v[0];
             public override void Emit(ScalarProgram.Builder b) => b.Const(_v[0]);
@@ -215,7 +243,7 @@ namespace UltrafastEngine.Models
         {
             private readonly int _i;
             public VarNode(int i) { _i = i; }
-            public override double[] Eval(Ctx c) => c.Vars[_i];
+            public override double[] Eval(Ctx c) => Rounded(c, c.Vars[_i]);
             public override string C(CEmit e) { var n = e.Names[_i]; e.Used.Add(n); return e.Var(n); }
             public override void Emit(ScalarProgram.Builder b) => b.Var(_i);
         }
@@ -250,7 +278,7 @@ namespace UltrafastEngine.Models
                     for (int k = 0; k < _args.Length; k++) tmp[k] = vals[k].Length == 1 ? vals[k][0] : vals[k][i];
                     r[i] = _f(tmp);
                 }
-                return r;
+                return Rounded(c, r);
             }
         }
 
@@ -281,7 +309,7 @@ namespace UltrafastEngine.Models
                     case '^': for (int i = 0; i < len; i++) r[i] = Math.Pow(xs ? x[0] : x[i], ys ? y[0] : y[i]); break;
                     default: throw new InvalidOperationException("bad op");
                 }
-                return r;
+                return Rounded(c, r);
             }
         }
 

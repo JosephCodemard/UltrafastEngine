@@ -26,8 +26,8 @@ namespace UltrafastEngine.Plugins.Gpu
         private readonly double[][] _tRe, _tIm;
         private double _invI = 1, _c4, _c6, _e4, _e6;
 
-        /// <summary>Whether <paramref name="p"/> can run in mixed or single precision: not with orientational or user responses (their
-        /// kernels are double only), a THz split (the low-frequency wave is below the single-precision resolution of the pump) or a
+        /// <summary>Whether <paramref name="p"/> can run in mixed or single precision: not with orientational or user responses (not ported
+        /// to the field stepper in single precision), a THz split (the low-frequency wave is below the single-precision resolution of the pump) or a
         /// grid that is not a power of two.</summary>
         public static bool SupportsReduced(FieldDeviceSpec p) => p.RotationalKernelFreq == null && p.Responses == null && !p.LowFrequency && GpuFft.BuiltInSupports(p.N);
 

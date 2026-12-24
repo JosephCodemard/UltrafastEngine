@@ -310,6 +310,71 @@ namespace UltrafastEngine.Tests
             Assert.True(failures.Count == 0, string.Join("; ", failures));
         }
 
+        [Test(Category = "gpu", Reference = "acceptance of single precision (energy 1e-6, spectrum L1 1e-4, B 1e-3 against the double CPU run) for the rotational (orientational) Raman response of gases, user expressions (with the running fluence), two-photon absorption, an extra Kerr term and the cubic Kerr anisotropy, 1-D and spatial, on every device that runs single precision (on a Mac: the Apple GPU through OpenCL and Metal, and PoCL); CUDA unverified", Tolerance = "1e-6, 1e-4, 1e-3")]
+        public void SinglePrecision_GasUserCubicPlasma_MeetTheFp32Criteria()
+        {
+            var failures = new System.Collections.Generic.List<string>();
+            foreach (var (name, gas, pol) in new (string, JsonObject, JsonValue)[]
+                {
+                    ("N2 linear", O("gas", O("species", "N2", "pressureBar", 1.0)), "x"),
+                    ("N2 elliptical", O("gas", O("species", "N2", "pressureBar", 1.0)), O("angleDeg", 30.0, "ellipticity", 0.3)),
+                })
+                MeetsFp32(co => GasCell("cpu", null, (JsonObject)JsonValue.Parse(gas.ToJson(false)), JsonValue.Parse(pol.ToJson(false)), "adaptive", 2048, co), "1-D " + name, failures);
+            MeetsFp32(co => SpatialGas(co), "radial N2", failures);
+            foreach (var model in new[] { "1d", "radial", "cartesian" }) MeetsFp32(co => XpwRun(model, co), "XPW " + model, failures);
+            MeetsFp32(co => Responses(co, "x", null), "expression 1-D scalar", failures);
+            MeetsFp32(co => Responses(co, O("angleDeg", 25.0, "ellipticity", 0.3), null), "expression 1-D vector", failures);
+            MeetsFp32(co => Responses(co, "x", O("model", "radial", "points", 24, "radiusM", 0.3e-3)), "expression radial", failures);
+            MeetsFp32(co => Responses(co, O("angleDeg", 10.0, "ellipticity", 0.2), O("model", "cartesian", "nx", 16, "ny", 16, "halfWidthM", 0.3e-3)), "expression cartesian vector", failures);
+            // photo-ionisation and plasma, spatial: compensated density sums, rates from the ln table; also the peak density to 1e-4
+            var plasma = SpatialPlasmaCases().Where(x => x.Exact).Select(x => (x.Name, x.Run)).ToList();
+            // the PPT table is not accepted in single precision (1.7e-6 in energy against the CPU): it keeps refusing
+            var ppt = SpatialPlasmaCases().First(x => !x.Exact);
+            var pptCpu = ppt.Run(O("backend", "cpu"));
+            foreach (var (b, dev) in SingleDevicesAndMetal())
+            {
+                var r = ppt.Run(On(b, O("precision", "single", "device", dev)));
+                Assert.False(Notes(r).Contains(GpuBackend.SingleNote), b.Name + " #" + dev + " PPT: not in single precision: " + Notes(r));
+                Assert.True(Notes(r).Contains("PPT / ADK") || Notes(r).Contains("does not have"), b.Name + " #" + dev + " PPT: says why: " + Notes(r));
+                Assert.Less(Diff(r, pptCpu), 1e-4, b.Name + " #" + dev + " PPT: the double-precision result");
+            }
+            foreach (var (name, sys, spec) in Chi2IonizationTests.SpatialCases()) plasma.Add((name, co => Simulation.Run(sys, spec(co))));
+            foreach (var (name, run) in plasma)
+            {
+                double rho = 0;
+                MeetsFp32(co =>
+                {
+                    var r = run(co);
+                    double v = r.Records[0].Values["peakElectronDensityM3"];
+                    if (!co.ToJson(false).Contains("precision")) rho = v;
+                    else
+                    {
+                        Console.WriteLine("    " + name + ": peak density " + v.ToString("E5") + " against " + rho.ToString("E5"));
+                        if (!(Math.Abs(v - rho) <= 1e-4 * rho)) failures.Add(name + ": peak density " + v + " / " + rho);
+                    }
+                    return r;
+                }, name, failures);
+            }
+            Assert.True(failures.Count == 0, string.Join("; ", failures));
+        }
+
+        [Test(Category = "gpu", Reference = "the dynamic-range rule of single precision: a response whose float evaluation at the entry intensity overflows (I^3 above 7e12 W/m^2) or differs from double by more than 1e-4 of its value is refused with the expression and the intensity, and runs in double (FP64 device) or on the CPU (single-precision-only device), with the CPU's result", Tolerance = "1e-9 (double), exact (CPU)")]
+        public void SinglePrecision_DynamicRange_RefusesOverflowingCoefficients()
+        {
+            foreach (string expr in new[] { "1e-52*I^3", "1e-20*((I + 1e23) - 1e23)" })
+            {
+                var c = Responses(O("backend", "cpu"), "x", null, expr, false);
+                foreach (var (b, dev) in SingleDevicesAndMetal())
+                {
+                    var r = Responses(On(b, O("precision", "single", "device", dev)), "x", null, expr, false);
+                    string label = b.Name + " #" + dev + " " + expr;
+                    Assert.True(Notes(r).Contains("single precision") && (Notes(r).Contains("overflows") || Notes(r).Contains("loses more than")) && Notes(r).Contains("W/m^2"), label + ": the reason names the problem: " + Notes(r));
+                    Assert.False(Notes(r).Contains(GpuBackend.SingleNote), label + ": not run in single precision");
+                    Assert.Less(Diff(r, c), 1e-9, label + ": the double-precision result");
+                }
+            }
+        }
+
         /// <summary>True when an element ran on the device to the end (a device failure falls back to the CPU with a "failed" note).</summary>
         private static bool OnDevice(RunResult r) => r.Records.Any(x => x.Steps != null && x.Steps.Notes.Any(n => n.StartsWith("device: ")))
             && !r.Records.Any(x => x.Steps != null && x.Steps.Notes.Any(n => n.Contains(" failed (")));
@@ -386,14 +451,14 @@ namespace UltrafastEngine.Tests
         }
 
         /// <summary>A 1-D gas cell with the rotational (orientational) Raman response of a molecular gas.</summary>
-        private static RunResult GasCell(string backend, GpuBackend b, JsonObject gas, JsonValue polarization, string method, int n = 2048)
+        private static RunResult GasCell(string backend, GpuBackend b, JsonObject gas, JsonValue polarization, string method, int n = 2048, JsonObject compute = null)
         {
             var sys = Systems.SystemDescription.FromJson(O("format", "ultrafast-system", "version", 2, "name", "gas", "materials", O("g", gas),
                 "elements", A(O("id", "cell", "type", "bulk", "material", "g", "lengthM", 1.0, "beam", O("kind", "constant", "areaM2", 2e-8)))));
             var pulse = O("shape", "gaussian", "centerWavelengthM", 800e-9, "durationFwhmS", 150e-15, "energyJ", 60e-6);
             pulse.Set("polarization", polarization);
             var run = O("format", "ultrafast-run", "version", 2, "pulse", pulse, "grid", O("n", n, "windowS", 10e-12),
-                "stepper", O("method", method), "compute", backend == "cpu" ? O("backend", "cpu") : On(b));
+                "stepper", O("method", method), "compute", compute ?? (backend == "cpu" ? O("backend", "cpu") : On(b)));
             return Simulation.Run(sys, Specs.RunSpec.FromJson(run));
         }
 
@@ -467,7 +532,7 @@ namespace UltrafastEngine.Tests
             + " + atan2(t, 1e-13) + hypot(t/1e-13, 1) + theta + r/1e-3 + x/1e-3 + y/1e-3 + spatial + E + I_inst/1e16 + Aeff/1e-8 + lambda0/1e-6 - -e + pi)";
         internal const string RichExprIm = "1e-23*I*clamp(t/1e-13, -1, 1)^2 + 1e-12*sech(t/1e-13)*log10(1 + Aeff/1e-12)*1e-3";
 
-        private static RunResult Responses(JsonObject compute, JsonValue pol, JsonObject transverse, string expr = RichExpr, bool extra = true)
+        internal static RunResult Responses(JsonObject compute, JsonValue pol, JsonObject transverse, string expr = RichExpr, bool extra = true)
         {
             var el = O("id", "p", "type", "bulk", "material", "kerr", "lengthM", 5e-3, "timeResponse", O("kind", "expression", "expr", expr, "exprIm", RichExprIm, "params", O("n2x", 1e-20, "Fs", 200.0)));
             if (transverse == null) el.Set("beam", O("kind", "constant", "radiusM", 40e-6));
@@ -1012,15 +1077,6 @@ namespace UltrafastEngine.Tests
                     Assert.Equal(rc.Steps.Accepted, rd.Steps.Accepted, label + ": same steps");
                 }
             }
-            var (_, sys0, spec0) = Chi2IonizationTests.SpatialCases()[0];
-            var c0 = Simulation.Run(sys0, spec0(O("backend", "cpu")));
-            foreach (var b in devices)
-            {
-                var m = Simulation.Run(sys0, spec0(On(b, O("precision", "mixed"))));
-                Assert.True(OnDevice(m), b.Name + " mixed ran on the device: " + Notes(m));
-                Assert.True(Notes(m).Contains("precision not available for this crystal") && Notes(m).Contains("ran in double"), b.Name + ": the note says it ran in double: " + Notes(m));
-                Assert.Less(Diff(m, c0), 1e-9, b.Name + " mixed: output field equals the CPU (double)");
-            }
         }
 
         /// <summary>A spatial bulk element with photo-ionisation (WP MB4): radial or cartesian, 1024 samples over 1 ps, self-steepening on.</summary>
@@ -1234,21 +1290,13 @@ namespace UltrafastEngine.Tests
             Assert.True(d.Output.Ax.SequenceEqual(c.Output.Ax) && d.Output.Profile.Data.SequenceEqual(c.Output.Profile.Data), "the CPU result bit for bit");
         }
 
-        [Test(Category = "gpu", Reference = "the plasma changes the spatial result (so the parity test checks the plasma kernels), and with compute.precision mixed the element runs in double with a note (the plasma kernels exist in double only)", Tolerance = "1e-9")]
-        public void SpatialPlasma_ChangesTheField_AndRunsInDoubleUnderMixed()
+        [Test(Category = "gpu", Reference = "the plasma changes the spatial result (so the parity and single-precision tests check the plasma kernels)", Tolerance = "1e-9")]
+        public void SpatialPlasma_ChangesTheField()
         {
-            var devices = AllDevices();
             var (name, _, run) = SpatialPlasmaCases()[0];
             var c = run(O("backend", "cpu"));
             var off = SpatialPlasmaPlate(O("backend", "cpu"), "FusedSilica", null, null, "x", 6e-6, 800e-9, 0.3e-3, 20e-6, O("model", "radial", "points", 24, "radiusM", 80e-6));
             Assert.Greater(Diff(off, c), 1e-6, name + ": the plasma changes the output field by more than 1e-6 (so 1e-9 parity tests it)");
-            foreach (var b in devices)
-            {
-                var m = run(On(b, O("precision", "mixed")));
-                Assert.True(OnDevice(m), b.Name + " mixed ran on the device: " + Notes(m));
-                Assert.True(Notes(m).Contains("precision not available for this spatial element") && Notes(m).Contains("plasma") && Notes(m).Contains("ran in double"), b.Name + ": the note says it ran in double: " + Notes(m));
-                Assert.Less(Diff(m, c), 1e-9, b.Name + " mixed: output field equals the CPU (double)");
-            }
         }
 
         private const string StrongRadialShg = "BBO SHG 20 uJ, radial 16 points (guard 3e-6)";
@@ -1369,21 +1417,8 @@ namespace UltrafastEngine.Tests
             Assert.True(failures.Count == 0, string.Join("; ", failures));
         }
 
-        [Test(Category = "gpu", Reference = "the precision rule: a spatial element with an orientational (rotational Raman) response runs in double under compute.precision mixed (its kernels exist in double only) and says so", Tolerance = "1e-09")]
-        public void SpatialRotationalGas_ReducedPrecision_RunsInDoubleWithANote()
-        {
-            foreach (var b in AllDevices())
-            {
-                var c = SpatialGas(O("backend", "cpu"));
-                var d = SpatialGas(On(b, O("precision", "mixed")));
-                Assert.True(OnDevice(d), b.Name + ": on the device: " + Notes(d));
-                Assert.True(Notes(d).Contains("precision not available for this spatial element") && Notes(d).Contains("ran in double"), b.Name + ": the note says it ran in double: " + Notes(d));
-                Assert.Less(Diff(d, c), 1e-9, b.Name + ": the double-precision result");
-            }
-        }
-
         /// <summary>A short N2 cell on a radial grid: Kerr plus the orientational (rotational Raman) response.</summary>
-        private static RunResult SpatialGas(JsonObject compute)
+        internal static RunResult SpatialGas(JsonObject compute)
         {
             var sys = Systems.SystemDescription.FromJson(O("format", "ultrafast-system", "version", 2, "name", "gas3d", "materials", O("g", O("gas", O("species", "N2", "pressureBar", 1.0))),
                 "elements", A(O("id", "cell", "type", "bulk", "material", "g", "lengthM", 0.1, "beam", O("kind", "gaussian", "w0M", 200e-6), "transverse", O("model", "radial", "points", 16, "radiusM", 1.5e-3)))));
@@ -1745,8 +1780,11 @@ namespace UltrafastEngine.Tests
             var sp = Simulation.Run(rsys, Specs.RunSpec.FromJson(Run("single")));
             Assert.True(OnDevice(sp) && Notes(sp).Contains(GpuBackend.SingleNote), "a spatial Kerr element runs in single precision on it: " + Notes(sp));
             var gas = SpatialGas(O("backend", "opencl", "device", dev, "gpuMinPoints", 1, "precision", "single"));
-            Assert.False(OnDevice(gas), "a spatial element with an orientational response needs double precision on the device: " + Notes(gas));
-            Assert.True(Notes(gas).Contains("does not have"), "the note says why: " + Notes(gas));
+            Assert.True(OnDevice(gas) && Notes(gas).Contains(GpuBackend.SingleNote), "a spatial element with an orientational response runs in single precision on it: " + Notes(gas));
+            var (_, cry, cspec) = Chi2IonizationTests.OneDimensionalCases()[0];
+            var one1d = Simulation.Run(cry, cspec(O("backend", "opencl", "device", dev, "gpuMinPoints", 1, "precision", "single")));
+            Assert.False(OnDevice(one1d), "a 1-D crystal with a plasma needs double precision on the device: " + Notes(one1d));
+            Assert.True(Notes(one1d).Contains("does not have"), "the note says why: " + Notes(one1d));
         }
 
         /// <summary>A GPU back-end with one fake FP32-only device (no hardware needed) and, optionally, a second device with FP64.</summary>
@@ -1822,11 +1860,11 @@ namespace UltrafastEngine.Tests
             ComputeBackends.Register(cprobe);
             Simulation.Run(cry, cspec(O("backend", "g2probe", "gpuMinPoints", 1, "precision", "single")));
             Assert.True(cprobe.Why.Contains("needs double precision") && cprobe.Why.Contains("plasma"), "a chi(2) plasma is refused on the FP32-only device: " + cprobe.Why);
-            // WP MB4: a spatial element with a plasma likewise (Metal and OpenCL single devices are FP32 only): the CPU runs it, the probe says why
+            // a spatial plasma has single-precision kernels: the FP32-only device takes it
             var sprobe = new WhyNotProbe(only, false);
             ComputeBackends.Register(sprobe);
             SpatialPlasmaCases()[0].Run(O("backend", "g2probe", "gpuMinPoints", 1, "precision", "single"));
-            Assert.True(sprobe.Why.Contains("needs double precision") && sprobe.Why.Contains("plasma"), "a spatial plasma is refused on the FP32-only device: " + sprobe.Why);
+            Assert.Equal("(accepted)", sprobe.Why, "a spatial plasma is taken for a single-precision run");
         }
 
         [Test(Category = "gpu")]
@@ -1905,7 +1943,7 @@ namespace UltrafastEngine.Tests
 
         /// <summary>A fused-silica plate with a cubic Kerr anisotropy (sigma = -1.2, [011] cut at 17 deg, Raman, self-steepening), input at 30 deg
         /// with a little ellipticity so that the cross-polarised wave (XPW) is generated; 1-D, radial or cartesian.</summary>
-        private static RunResult XpwRun(string model, JsonObject compute, double sigma = -1.2, bool withoutKeys = false)
+        internal static RunResult XpwRun(string model, JsonObject compute, double sigma = -1.2, bool withoutKeys = false)
         {
             var el = O("id", "cell", "type", "bulk", "material", "FusedSilica", "lengthM", 2e-3, "kerrAnisotropy", sigma, "kerrCutAxis", A(0.0, 1.0, 1.0), "kerrAzimuthDeg", 17.0,
                 "beam", model == "1d" ? O("kind", "constant", "radiusM", 60e-6) : O("kind", "gaussian", "w0M", 60e-6));
@@ -1935,22 +1973,6 @@ namespace UltrafastEngine.Tests
                     Console.WriteLine("    " + b.Name + " " + model + " XPW: rel. field error " + Diff(d, c).ToString("E2") + ", B " + plain.ToString("F2") + " rad");
                     Assert.Less(Diff(d, c), 1e-9, b.Name + " " + model + ": output field");
                     Assert.Close(plain, d.Records[0].BIntegralRad, 1e-9, 0, b.Name + " " + model + ": B-integral");
-                }
-            }
-        }
-
-        [Test(Category = "gpu", Reference = "the precision rule: a cubic Kerr anisotropy runs in double under compute.precision mixed (its kernels exist in double only) and says so", Tolerance = "1e-09")]
-        public void CubicKerrXpw_ReducedPrecision_RunsInDoubleWithANote()
-        {
-            foreach (var b in AllDevices())
-            {
-                foreach (var model in new[] { "1d", "radial", "cartesian" })   // spatial: WP G7 (spatial elements run mixed / single unless they carry such a term)
-                {
-                    var c = XpwRun(model, O("backend", "cpu"));
-                    var d = XpwRun(model, On(b, O("precision", "mixed")));
-                    Assert.True(OnDevice(d), b.Name + " " + model + ": on the device: " + Notes(d));
-                    Assert.True(Notes(d).Contains("cubic Kerr anisotropy") && Notes(d).Contains("ran in double"), b.Name + " " + model + ": the note says it ran in double: " + Notes(d));
-                    Assert.Less(Diff(d, c), 1e-9, b.Name + " " + model + ": the double-precision result");
                 }
             }
         }

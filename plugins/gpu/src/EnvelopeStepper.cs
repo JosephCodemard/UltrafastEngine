@@ -329,9 +329,11 @@ namespace UltrafastEngine.Plugins.Gpu
         private readonly double _invSat;            // 1 / I_sat (0: no saturation)
         private double _invI = 1, _h4, _h6;         // the scaled higher-order coefficients (Prepare)
 
-        /// <summary>Whether <paramref name="p"/> can run in reduced (mixed or single) precision: not with orientational, user or
-        /// plasma responses or a cubic Kerr anisotropy (their kernels exist in double only), and on a power-of-two grid (the built-in FFT).</summary>
-        public static bool SupportsReduced(EnvelopeDeviceSpec p) => p.KerrWeight == null && p.RotationalKernelFreq == null && p.Responses == null && p.Plasma == null && p.CubicAnisotropy == 0 && GpuFft.BuiltInSupports(p.N);
+        /// <summary>Whether <paramref name="p"/> can run in reduced (mixed or single) precision: not with a plasma (a 1-D density history is one
+        /// sequential scan, which stays on the CPU on a single-precision device) or a Kerr spectral weight, and on a power-of-two grid (also the
+        /// padded orientational convolution).</summary>
+        public static bool SupportsReduced(EnvelopeDeviceSpec p) => p.KerrWeight == null && p.Plasma == null && GpuFft.BuiltInSupports(p.N)
+            && (p.RotationalKernelFreq == null || GpuFft.BuiltInSupports(p.RotationalKernelFreq.Length));
 
         public EnvelopeStepper(GpuStream s, EnvelopeDeviceSpec p, bool allowVendorFft = true, bool mixed = false)
             : this(s, p, allowVendorFft, mixed ? DevicePrecision.Mixed : DevicePrecision.Double) { }
@@ -380,17 +382,17 @@ namespace UltrafastEngine.Plugins.Gpu
             if (p.RotationalKernelFreq != null)
             {
                 _rot = p.Scalar ? 1 : 2; _nrot = p.Scalar ? 1 : 3; _m = p.RotationalKernelFreq.Length;
-                _fftRot = new GpuFft(s, _m, _nrot, allowVendorFft);
-                _Q = Buf((long)_nrot * _m * 16L);
-                _Kr = Buf(_m * 16L); S.Write(_Kr, p.RotationalKernelFreq);   // already in the transform's own (natural) order
+                _fftRot = new GpuFft(s, _m, _nrot, allowVendorFft, _op);
+                _Q = Buf((long)_nrot * _m * ob);
+                _Kr = Buf(_m * (long)ob); S.WriteComplex(_Kr, p.RotationalKernelFreq, _op);   // already in the transform's own (natural) order
             }
             else { _Q = _C; _m = 1; }
             _P = Buf(_n * 8L); _D = Buf(_n * 8L);
             if (p.Responses != null)
             {
-                _user = UserResponseKernel.Prepare(s, p.Responses);
+                _user = UserResponseKernel.Prepare(s, p.Responses, _op);
                 _U = Buf(_n * 16L);
-                _tn = Buf(_n * 8L); S.Write(_tn, Natural(p.Time));
+                _tn = Buf(_n * 8L); S.WriteReal(_tn, Natural(p.Time), _op);
                 _Fl = p.Responses.UsesFluence ? Buf(_n * 8L) : _P;
                 _dtResp = p.Time.Length > 1 ? p.Time[1] - p.Time[0] : 0;   // as ResponseContext: T[1] - T[0]
                 _lambda0 = 2 * Math.PI * UltrafastEngine.Numerics.PhysicalConstants.SpeedOfLightMPerS / p.ResponseOmega0;
@@ -433,7 +435,7 @@ namespace UltrafastEngine.Plugins.Gpu
             if (_mixed) { _Tf = Buf(Len * 8L); _Rf = Buf(Len * 8L); _PartOp = Buf(PartHost.Length * 8L); }   // float partials apart from the double ones
             else _PartOp = Part;
             _cc0 = p.N2 * (1 - p.RamanFraction) * (1 - p.CubicAnisotropy) / 3.0;
-            if (p.CubicAnisotropy != 0 && !p.Scalar) { _Cu = Buf(6 * 8L); S.Write(_Cu, p.CubicAxes); } else _Cu = _C;
+            if (p.CubicAnisotropy != 0 && !p.Scalar) { _Cu = Buf(6 * 8L); S.WriteReal(_Cu, p.CubicAxes, _op); } else _Cu = _C;
         }
 
         /// <summary>Device memory this stepper needs for a problem (bytes), to check against the device size.</summary>
@@ -491,8 +493,27 @@ namespace UltrafastEngine.Plugins.Gpu
                 S.Launch("uf_env_raman_mul" + f, C.Groups((long)_n * _nsig), _C, _K, _Kb, _n, _nsig);
                 _fftRaman.Transform(_C, -1, true);
             }
+            if (_rot > 0)
+            {
+                S.Launch("uf_rot_in" + f, C.Groups(_m), T, _n, 1, _n, _p.Scalar ? 1 : 0, (float)invA, _m, _Q);
+                _fftRot.Transform(_Q, -1, false);
+                S.Launch("uf_rot_mul" + f, C.Groups((long)_m * _nrot), _Q, _Kr, _m, _nrot);
+                _fftRot.Transform(_Q, +1, true);
+            }
+            if (_user != null)
+            {
+                int sc = _p.Scalar ? 1 : 0;
+                bool useF = _p.Responses.UsesFluence;
+                if (useF) S.Launch("uf_fluence" + f, 1, T, _n, 1, _n, sc, (float)aeff, (float)_dtResp, _Fl);
+                double tArr = _p.TArrivalAtStart + _p.ElementCarrierGroupDelay * (z / _p.LengthM);
+                S.Launch(_user, _gN, T, _n, 1, _n, sc, (float)aeff, _tn, (float)tArr, (float)z, (float)_p.LengthM, (float)_p.ResponseOmega0, (float)_lambda0, (float)aeff,
+                    _P, _P, _P, 0, 0f, _Fl, useF ? 1 : 0, _U);
+            }
+            bool cubic = _p.CubicAnisotropy != 0 && !_p.Scalar;
             S.Launch("uf_env_kerr" + f, _gN, T, _C, _n, _p.Scalar ? 1 : 0, _raman, (float)invA, (float)_p.K0, (float)_p.N2, (float)_p.RamanFraction, (float)_p.DTime,
-                (float)(_cc0 / aeff), Rt, _P, _D, _PartOp, po, _C, 0, 1, _C, 0, _C, 0, 0f, 0f, _C, (float)_invSat, (float)_h4, (float)_h6, (float)_invI);
+                (float)(_cc0 / aeff), Rt, _P, _D, _PartOp, po, _rot > 0 ? _Q : _C, _rot, _m, _user != null ? _U : _C, _user != null ? 1 : 0, _C, 0,
+                (float)_p.CubicAnisotropy, cubic ? (float)(_p.K0 * _p.N2 * (1 - _p.RamanFraction) * _p.CubicAnisotropy / aeff) : 0f, _Cu,
+                (float)_invSat, (float)_h4, (float)_h6, (float)_invI);
             if (wantPeak) S.Launch("uf_peak" + f, _gN, _P, _D, _n, _PartOp, po, _gN, po + _gN);
             if (wantPeak) S.Launch("uf_pmean" + f, _gN, _P, _D, _n, _PartOp, po, _gN, po + 2 * _gN);   // sum P and sum P D: the pulse-averaged B
             _fftOp.Transform(Rt, +1, false);

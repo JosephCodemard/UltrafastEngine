@@ -284,8 +284,9 @@ contrast or pedestal instrument asks for more than about 70 dB of dynamic range*
 `"compute": {"precision": "mixed"}` on a GPU back-end runs the nonlinear operator of envelope and χ(2) elements (1-D and spatial),
 **including its FFTs**, in single precision; the state, the linear step and the Runge-Kutta combinations stay double.
 It is off by default. A run whose instruments ask for more than 70 dB of dynamic range (`contrast` and `crossCorrelator`
-at their defaults, any `dynamicRangeDb` or detector above 70 dB) is refused with an error; elements with orientational (gas),
-user-response or plasma kernels or a cubic Kerr anisotropy run in double with a note; the CPU back-end ignores the key with a
+at their defaults, any `dynamicRangeDb` or detector above 70 dB) is refused with an error; 1-D elements with a plasma, PPT / ADK
+ionisation and coefficients outside the single-precision range run in double with a note
+([single-precision terms](../plugins/gpu.md#single-precision-terms)); the CPU back-end ignores the key with a
 warning; studies do not form device ensembles in mixed precision.
 
 Against the double-precision CPU run, on the RTX 3060 Ti above (CUDA and OpenCL agree;
@@ -341,8 +342,9 @@ FP32 study's criteria:
   1e-7 rounding of the state can still be met; the reductions use Kahan sums.
 
 As for `mixed`: a run whose instruments ask for more than 70 dB of dynamic range is refused; every run warns with the expected error;
-studies do not form device ensembles; elements with gas, user-defined or plasma responses or a cubic Kerr anisotropy run in double on a
-device with double precision and on the CPU on an FP32-only device (the notes say so); the CPU back-end ignores the key with a warning.
+studies do not form device ensembles (measured slower in single precision, [GPU](../plugins/gpu.md)); 1-D elements with a plasma, PPT / ADK ionisation and coefficients outside the
+single-precision range run in double on a device with double precision and on the CPU on an FP32-only device (the notes say so,
+[single-precision terms](../plugins/gpu.md#single-precision-terms)); the CPU back-end ignores the key with a warning.
 Runs in double precision never use an FP32-only device.
 
 Against the double-precision CPU run, measured 2026-11-29 on an Apple M3 (8-core CPU, 16 GB), macOS 27.2.1, .NET 10.0.402,
@@ -483,7 +485,7 @@ in the baseline, 1.5 s now (Apple M3, 2026-11-30 / 2026-12-01). Table, command a
 ## Limits
 
 * Apple GPUs have no double precision: on a Mac the GPU runs only `precision: "single"` (`opencl`: envelope and χ(2) elements, 1-D and
-  spatial, without gas, user-defined or plasma responses or a cubic Kerr anisotropy; `metal`: the same elements); in double
+  spatial, except a 1-D plasma and PPT / ADK ionisation; `metal`: the same elements); in double
   precision the CPU with Accelerate is the fast path.
 * The .NET Framework 4.8 build has only the managed FFT and no SIMD kernels.
 * Two speed-ups were measured and not built. **A cache for the compiled system:** a trial on a 128 × 128 grid costs

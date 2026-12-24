@@ -10,13 +10,23 @@
 //   Name(code) -> kernel name        Source(code) -> program body (compiled with Kernels.Header)
 //   Prepare(stream, code) -> name    compiles on first use
 //   FieldName / FieldSource / PrepareField   the variant for carrier-resolved propagation (FieldStepper)
+using System.Text.RegularExpressions;
 using UltrafastEngine.Physics;
 
 namespace UltrafastEngine.Plugins.Gpu
 {
     public static class UserResponseKernel
     {
-        public static string Name(DeviceResponseCode code) => "uf_ur_" + code.Key;
+        public static string Name(DeviceResponseCode code, bool single = false) => "uf_ur_" + code.Key + (single ? SingleTag : "");
+
+        /// <summary>Suffix of the single-precision variant of a generated kernel (not <see cref="Kernels.SingleSuffix"/>: that one names the
+        /// kernels of the shared single program).</summary>
+        public const string SingleTag = "_s";
+
+        private static readonly Regex Literal = new Regex(@"(?<![A-Za-z0-9_.])(\d+\.\d*([Ee][+-]?\d+)?|\d+[Ee][+-]?\d+)(?![A-Za-z0-9_.])", RegexOptions.Compiled);
+
+        /// <summary>A C expression written for double, with every floating-point literal made a float one.</summary>
+        internal static string FloatLiterals(string expression) => Literal.Replace(expression, "$1f");
 
         /// <summary>
         /// Program body. Arguments: T (field in time, component y at block), n, M (rows), block (= M n), scalar,
@@ -24,8 +34,11 @@ namespace UltrafastEngine.Plugins.Gpu
         /// aeff (1-D effective area), px / py / pa (per-row x, y, area; read when perRow), spatial (0 / 1), F (running fluence,
         /// read when useF), U (out).
         /// </summary>
-        public static string Source(DeviceResponseCode code) => @"
-KERNEL void " + Name(code) + @"(G const cplx* T, int n, int M, int block, int scalar, double A, G const double* tn,
+        public static string Source(DeviceResponseCode code, bool single = false)
+        {
+            string re = single ? FloatLiterals(code.Re) : code.Re, im = single ? FloatLiterals(code.Im) : code.Im;
+            string source = @"
+KERNEL void " + Name(code, single) + @"(G const cplx* T, int n, int M, int block, int scalar, double A, G const double* tn,
     double v_t_arrival, double v_z, double v_L, double v_omega0, double v_lambda0, double aeff,
     G const double* px, G const double* py, G const double* pa, int perRow, double v_spatial, G const double* F, int useF, G cplx* U)
 {
@@ -34,19 +47,22 @@ KERNEL void " + Name(code) + @"(G const cplx* T, int n, int M, int block, int sc
         double v_t = tn[i];
         double v_t_lab = v_t + v_t_arrival;
         cplx ax = T[g];
-        cplx ay = scalar ? C2(0.0, 0.0) : T[block + g];
+        cplx ay = scalar ? C2(RL(0.0), RL(0.0)) : T[block + g];
         double v_Ix = cabs2(ax) / A, v_Iy = cabs2(ay) / A;
-        double v_I = v_Ix + v_Iy, v_I_inst = v_I, v_E = 0.0;
+        double v_I = v_Ix + v_Iy, v_I_inst = v_I, v_E = RL(0.0);
         double v_Aeff = perRow ? pa[r] : aeff;
         double v_x = perRow ? px[r] : 0.0, v_y = perRow ? py[r] : 0.0;
         double v_r = sqrt(v_x * v_x + v_y * v_y), v_theta = atan2(v_y, v_x);
         double v_F = useF ? F[g] : 0.0;
         (void)v_t_lab; (void)v_I_inst; (void)v_E; (void)v_Aeff; (void)v_r; (void)v_theta; (void)v_F;
         (void)v_z; (void)v_L; (void)v_omega0; (void)v_lambda0; (void)v_spatial;
-        U[g] = C2(" + code.Re + @", " + code.Im + @");
+        U[g] = C2(" + re + @", " + im + @");
     }
 }
 ";
+            // the single program has no double: the variables are real (float)
+            return single ? source.Replace("double", "real") : source;
+        }
 
         public static string FieldName(DeviceResponseCode code) => "uf_urf_" + code.Key;
 
@@ -80,10 +96,10 @@ KERNEL void " + FieldName(code) + @"(G const cplx* T, int n, double aeff, G cons
         }
 
         /// <summary>Compile the program for <paramref name="code"/> on the stream's device (once) and return the kernel name.</summary>
-        public static string Prepare(GpuStream s, DeviceResponseCode code)
+        public static string Prepare(GpuStream s, DeviceResponseCode code, bool single = false)
         {
-            string name = Name(code);
-            s.Context.EnsureProgram(name, Source(code));
+            string name = Name(code, single);
+            s.Context.EnsureProgram(name, Source(code, single), single);
             return name;
         }
     }
