@@ -1,6 +1,6 @@
 {
   "title": "The Kerr lens of a nonlinear coating",
-  "summary": "A nonlinear coating (n2 Leff = 2.5e-23 m^3/W) on a carried Gaussian beam of 0.5 mm radius makes a Kerr lens of focal length k w^2 / (4 B0) = 1.274 m for B0 = 0.299 rad, equal to the engine's report to 5 digits, and the beam radius after one Rayleigh length (0.673 mm against 0.707 mm free) is that of a thin lens of 4 sqrt(2) f (0.671 mm), not of f (0.539 mm).",
+  "summary": "A nonlinear coating (n2 Leff = 2.5e-23 m^3/W) on a carried Gaussian beam of 0.5 mm radius makes a Kerr lens of focal length k w^2 / (4 B0) = 1.274 m for B0 = 0.299 rad, equal to the engine's report to 5 digits, and the beam radius after one Rayleigh length (0.673 mm against 0.707 mm free) is that of a thin lens of 4 sqrt(2) f (0.671 mm), not of f (0.539 mm), as the moment theorem predicts.",
   "group": "Nonlinear",
   "script": "coating_kerr_lens.py",
   "plugins": [],
