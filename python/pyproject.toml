@@ -35,7 +35,7 @@ plot = ["matplotlib>=3.5"]
 paper = ["matplotlib>=3.5", "SciencePlots>=2.1"]      # plotting style "science" (the look of SciencePlots; without it "paper" is used)
 animate = ["matplotlib>=3.5", "pillow>=9"]            # plotting.animate writes GIFs with Pillow
 all = ["matplotlib>=3.5", "SciencePlots>=2.1", "pillow>=9", "ultrafast-engine-fitting==1.0.0", "ultrafast-engine-coatings==1.0.0", "ultrafast-engine-hitran==1.0.0", "ultrafast-engine-ao==1.0.0", "ultrafast-engine-twin==1.0.0", "ultrafast-engine-gpu==1.0.0", "ultrafast-engine-zemax==1.0.0"]
-test = ["pytest>=7"]
+test = ["pytest>=7", "pyyaml>=6"]                        # pyyaml: the tests read the CI workflows
 # Plugins: one extra per plugin, `pip install "ultrafast-engine[coatings,hitran]"` installs exactly those (docs/install.md).
 # Each pulls the internal wheel ultrafast-engine-<id> at exactly this version (build/package.py rewrites the pins for alpha and
 # release-candidate wheels). Plugin wheels never depend on this distribution (no cycle); twin brings fitting through its own pin.
