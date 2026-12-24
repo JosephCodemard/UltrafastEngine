@@ -235,7 +235,7 @@ KERNEL void uf_gp_rows_spm(G cplx* T, int n, int M, double k0, double n2, G cons
         {
             if (groups == null) return (Enumerable.Range(0, n).ToArray(), new[] { 0, n });
             var idx = new List<int>(n); var off = new List<int> { 0 };
-            foreach (var g in groups) { foreach (int i in g) idx.Add((i + n / 2) % n); off.Add(idx.Count); }
+            foreach (var g in groups) { foreach (int i in g) idx.Add((i + n - n / 2) % n); off.Add(idx.Count); }   // centred bin i sits at raw bin (i - n/2) mod n (ifftshift; any n)
             return (idx.ToArray(), off.ToArray());
         }
 

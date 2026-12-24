@@ -54,9 +54,9 @@ namespace UltrafastEngine.Numerics
         {
             if (data.Length < (long)rows * n) throw new ArgumentException("batched transform: the array holds fewer than rows x n samples");
             var row = new Complex[n];
-            for (int r = 0; r < rows; r++) { Array.Copy(data, (long)r * n, row, 0, n); ArrayShift.SwapHalvesInPlace(row); Array.Copy(row, 0, data, (long)r * n, n); }
+            for (int r = 0; r < rows; r++) { Array.Copy(data, (long)r * n, row, 0, n); ArrayShift.IfftShiftInPlace(row); Array.Copy(row, 0, data, (long)r * n, n); }
             RowFft(data, rows, n, sign, normalize);
-            for (int r = 0; r < rows; r++) { Array.Copy(data, (long)r * n, row, 0, n); ArrayShift.SwapHalvesInPlace(row); Array.Copy(row, 0, data, (long)r * n, n); }
+            for (int r = 0; r < rows; r++) { Array.Copy(data, (long)r * n, row, 0, n); ArrayShift.FftShiftInPlace(row); Array.Copy(row, 0, data, (long)r * n, n); }
         }
 
         /// <summary>Raw DFT (no shifts) of every row, in place: on the device when the run's back-end offers one and takes the job, else on the CPU.</summary>

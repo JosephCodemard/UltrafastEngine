@@ -578,8 +578,14 @@ and is a post-processor: there is no back-action on the pump and no phase matchi
   fitted to the logarithm of the odd-harmonic peaks over the exponential fall.
 
 The cut-off follows the SFA's own law 3.17 U_p + 1.32 I_p to within 2 harmonic orders for 10-cycle fields of argon at 800 nm and 1e14 and
-2e14 W/cm^2 (measured +1.3 and +0.6 orders), and moves with intensity by 3.17 dU_p / hbar w to 1 order. For a 30 fs Gaussian pulse the knee
-is 3 orders below that law but within 0.1 order of I_p + 3.17 U_p. Cost grows with the number of samples times the excursion window
+2e14 W/cm^2 (measured +1.3 and +0.6 orders), and moves with intensity by 3.17 dU_p / hbar w to 1 order. For a Gaussian pulse the knee
+sits lower than a flat top's at the same peak intensity, by an amount that does not depend on the duration: 1.5 orders at 1e14 W/cm^2
+(0.25 below the law) and 3.6 orders at 3e14 W/cm^2 (3.3 below the law). Two effects add up.
+A pulse emits a harmonic only in the half-cycles whose intensity reaches it, so its spectrum is the sum over its half-cycles of single-intensity
+spectra. With the energy per harmonic band in place of the line peak, the knee of a 15 fs pulse equals that sum of flat-top spectra to
+0.05 order (`SfaDipole.CutoffKnee(..., bandEnergies: true)`). The lines of a pulse are also broadened by the intensity-dependent phase of
+the emission, which lowers their peaks near the cut-off by a further 0.7 to 1.7 orders. At 3e14 W/cm^2 the knee then falls within 0.1 order
+of I_p + 3.17 U_p, but only by coincidence. For a pulse, read the cut-off from a flat-top field at the peak intensity, or compare band energies. Cost grows with the number of samples times the excursion window
 (about 750 samples per cycle at the defaults), so long pulses are refused above `maxSamples`.
 
 ```python

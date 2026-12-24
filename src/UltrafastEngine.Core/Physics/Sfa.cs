@@ -11,7 +11,8 @@
 //   SfaDipole.PositionAu(double[] fieldAu, double dtAu, double ipAu, ...)        -> double[]       (the kernel, atomic units)
 //   SfaDipole.HydrogenLike(k, ipAu); SfaDipole.Gate(tauCycles, flat, ramp)
 //   SfaDipole.PonderomotiveEnergyEv(peakFieldVPerM, w0); SfaDipole.ClassicalCutoffEv(ipEv, upEv)
-//   SfaDipole.CutoffKnee(SfaResult, plateauFromOrder, plateauToOrder)   (the cut-off definition used by the tests: plateau meets the fall)
+//   SfaDipole.CutoffKnee(SfaResult, plateauFromOrder, plateauToOrder, ..., bandEnergies)   (the cut-off definition used by the tests: plateau meets the fall;
+//     bandEnergies uses the energy per harmonic band, SfaDipole.OddHarmonicBandEnergies, instead of the line peak)
 //   SfaDipole.CutoffHarmonic(SfaResult, fraction, plateauFromOrder, plateauToOrder)  (alternative: level where the envelope falls below a fraction)
 //
 // Equations (Lewenstein, Balcou, Ivanov, L'Huillier and Corkum, Phys. Rev. A 49, 2117 (1994), as implemented in Luna.jl
@@ -283,15 +284,39 @@ namespace UltrafastEngine.Physics
             return last + 2 * (l1 - level) / (l1 - l2);
         }
 
+        /// <summary>Emitted energy of the emission spectrum summed over the band [q - 1, q + 1) of harmonic order around each odd order q (index q).
+        /// Unlike the peak (<see cref="OddHarmonicPeaks"/>) it does not depend on the width of the harmonic line, and it is additive: the band
+        /// energies of a sum of spectra are the sums of their band energies.</summary>
+        public static double[] OddHarmonicBandEnergies(SfaResult r, int maxOrder)
+        {
+            var bands = new double[maxOrder + 2];
+            for (int q = 1; q <= maxOrder; q += 2)
+                for (int k = 0; k < r.HarmonicOrder.Length; k++)
+                    if (r.HarmonicOrder[k] >= q - 1 && r.HarmonicOrder[k] < q + 1) bands[q] += r.EmissionSpectrum[k];
+            return bands;
+        }
+
         /// <summary>Cut-off as the KNEE of the spectrum: the harmonic order where the plateau level (geometric mean of the odd-order peaks
         /// in [<paramref name="plateauFromOrder"/>, <paramref name="plateauToOrder"/>]) meets a straight line fitted to log(peak) against
         /// order over the exponential fall, taken as the odd orders whose peak lies between <paramref name="fallUpperFraction"/> and
-        /// <paramref name="fallLowerFraction"/> of the plateau level (after the first order that drops below the upper fraction).</summary>
+        /// <paramref name="fallLowerFraction"/> of the plateau level (after the first order that drops below the upper fraction).
+        /// With <paramref name="bandEnergies"/> the level of each order is its band energy (<see cref="OddHarmonicBandEnergies"/>) instead of
+        /// its peak: for a pulse whose intensity changes in time the harmonic lines broaden, which lowers the peaks near the cut-off but not the
+        /// band energies (docs/reference/instruments.md, `sfaSpectrum`).</summary>
         public static double CutoffKnee(SfaResult r, double plateauFromOrder, double plateauToOrder,
-            double fallUpperFraction = 0.1, double fallLowerFraction = 1e-5)
+            double fallUpperFraction = 0.1, double fallLowerFraction = 1e-5, bool bandEnergies = false)
         {
             int maxOrder = (int)Math.Floor(r.HarmonicOrder[r.HarmonicOrder.Length - 1]) - 2;
-            var peaks = OddHarmonicPeaks(r, maxOrder);
+            return CutoffKnee(bandEnergies ? OddHarmonicBandEnergies(r, maxOrder) : OddHarmonicPeaks(r, maxOrder), plateauFromOrder, plateauToOrder, fallUpperFraction, fallLowerFraction);
+        }
+
+        /// <summary>The knee of <see cref="CutoffKnee(SfaResult, double, double, double, double, bool)"/> from levels already reduced to one
+        /// value per odd order (index q, as <see cref="OddHarmonicPeaks"/> or <see cref="OddHarmonicBandEnergies"/> return them).</summary>
+        public static double CutoffKnee(double[] levels, double plateauFromOrder, double plateauToOrder,
+            double fallUpperFraction = 0.1, double fallLowerFraction = 1e-5)
+        {
+            int maxOrder = levels.Length - 2;
+            var peaks = levels;
             double logSum = 0; int count = 0;
             for (int q = 1; q <= maxOrder; q += 2)
                 if (q >= plateauFromOrder && q <= plateauToOrder && peaks[q] > 0) { logSum += Math.Log(peaks[q]); count++; }

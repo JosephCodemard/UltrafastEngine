@@ -21,9 +21,10 @@
 // depletion (final ground-state amplitude 0.30). Knee 46.75 undepleted, 46.15 depleted; Luna's dashed line Ip + 3.17 Up = 46.84 (gated).
 // The Luna shape test (LunaGaussExample_...) checks shape only (plateau, knee, ordering): Luna's amplitude is the population exp(-int W) (exponent 1
 // reproduces it, GroundStateAmplitude_ConstantRate...), ours the amplitude exp(-int W / 2), so absolute levels differ by design.
-// FINDING (open, not gated): the knee lies 3.3 orders BELOW the SFA quantum law (3.17 Up + 1.32 Ip) / hbar w = 50.09 here, although the
-// flat-top fields agree with it to +1.3 / +0.6. Likely cause: in a 30 fs pulse the highest harmonics come only from the few cycles
-// near the peak, so the fitted fall (to 1e-5 of the plateau) starts earlier; not investigated further.
+// The knee of this Gaussian lies 3.3 orders below the SFA quantum law (3.17 Up + 1.32 Ip) / hbar w = 50.09, while flat tops agree with it to
+// +1.3 / +0.6. Cause (gated, GaussianPulse_KneeIsTheHalfCycleSumOfFlatTops): the pulse's spectrum is the sum over its half-cycles of flat-top
+// spectra at their own crest intensities (1.6 orders, band energies), and the lines of a pulse are broadened, which lowers their peaks (1.7 orders).
+// Its closeness to Ip + 3.17 Up (0.1 order) is a coincidence of these two effects.
 using System;
 using System.Linq;
 using UltrafastEngine.Instruments;
@@ -226,6 +227,50 @@ namespace UltrafastEngine.Tests
             Assert.True(!double.IsNaN(kd) && kd <= ku + 0.5, "depletion does not move the cut-off up (measured 46.15 vs 46.75)");
             double eu = undepleted.EmissionSpectrum.Sum(), ed = depleted.EmissionSpectrum.Sum();
             Assert.Less(ed, eu, "depleted emission is below the undepleted emission");
+        }
+
+        /// <summary>Why a Gaussian pulse's knee sits below the flat-top law (the session-6b finding: 3.3 orders below 3.17 Up + 1.32 Ip at 3e14 W/cm^2).
+        /// A pulse emits harmonic q only in the half-cycles whose intensity reaches it, so its spectrum is, to a good approximation, the
+        /// incoherent sum over its half-cycles of flat-top spectra at those half-cycles' intensities. The plateau therefore rolls off before the
+        /// peak-intensity cut-off and the fitted fall starts earlier. Measured with band energies (not line peaks): Gaussian knee 26.10 / 26.13 /
+        /// 26.14 (15 / 30 / 60 fs, 1e14 W/cm^2) and 48.43 / 48.47 / 48.47 (3e14), against 26.05 and 48.39 for the sum of flat tops at the
+        /// crest intensities I0 exp(-4 ln 2 t_j^2 / tau^2), t_j = j T / 2, down to 0.1 I0. The shape does not depend on the duration (the time
+        /// a pulse spends above any fraction of I0 scales with tau). The line peaks fall further, by 0.7 / 1.6 / 1.7 orders at 1e14 / 2e14 / 3e14
+        /// against 0.04 for the flat top: the intensity-dependent dipole phase broadens the lines of a pulse (measured, not derived). Peak knees of
+        /// the Gaussian: 25.40, 36.07, 46.75 against flat tops 26.92, 38.49, 50.35.</summary>
+        [Test(Reference = "a pulse's harmonic spectrum is the sum over its half-cycles of the single-intensity (flat-top) spectra at their crest intensities (adiabatic, incoherent approximation): band-energy knee of a 15 fs Gaussian vs the sum of flat tops", Tolerance = "0.3 order (measured 0.05 and 0.04); duration dependence 0.1 order")]
+        public void GaussianPulse_KneeIsTheHalfCycleSumOfFlatTops()
+        {
+            double hw = SfaDipole.HarmonicEnergyEv(1, Lambda), w0 = 2 * Math.PI * 2.99792458e8 / Lambda, T = Lambda / 2.99792458e8;
+            foreach (double i0 in new[] { 1e14, 3e14 })
+            {
+                double tau = 15e-15, classical = SfaDipole.ClassicalCutoffEv(Ip, SfaDipole.PonderomotiveEnergyEv(FieldOf(i0), w0)) / hw;
+                int maxOrder = (int)(classical + 25);
+                var sum = new double[maxOrder + 2];
+                for (int j = 0; ; j++)
+                {
+                    double t = j * T / 2, i = i0 * Math.Exp(-4 * Math.Log(2) * t * t / (tau * tau));
+                    if (i < 0.1 * i0) break;
+                    var bands = SfaDipole.OddHarmonicBandEnergies(Run(FlatTop(FieldOf(i))), maxOrder);
+                    for (int q = 0; q < sum.Length; q++) sum[q] += (j == 0 ? 1 : 2) * bands[q];
+                }
+                double model = SfaDipole.CutoffKnee(sum, 13, 0.8 * classical);
+                var knees = new[] { 15e-15, 30e-15 }.Select(d => SfaDipole.CutoffKnee(Run(Gaussian(FieldOf(i0), d)), 13, 0.8 * classical, bandEnergies: true)).ToArray();
+                double peakKnee = SfaDipole.CutoffKnee(Run(Gaussian(FieldOf(i0), tau)), 13, 0.8 * classical);
+                Console.WriteLine($"    {i0:E0} W/cm^2: half-cycle sum of flat tops {model:F2}; Gaussian band-energy knee {knees[0]:F2} (15 fs), {knees[1]:F2} (30 fs); Gaussian peak knee {peakKnee:F2}");
+                Assert.Close(model, knees[0], 0, 0.3, "Gaussian band-energy knee against the half-cycle sum of flat tops at " + i0.ToString("E0"));
+                Assert.Close(knees[0], knees[1], 0, 0.1, "knee does not depend on the duration at " + i0.ToString("E0"));
+                Assert.Less(peakKnee, knees[0], "line peaks fall before the band energies (line broadening)");
+            }
+        }
+
+        static double[] Gaussian(double e0, double tau)
+        {
+            double w0 = 2 * Math.PI * 2.99792458e8 / Lambda;
+            int n = (int)Math.Round(4 * tau / Dt);
+            var e = new double[n];
+            for (int i = 0; i < n; i++) { double t = (i - n / 2) * Dt; e[i] = e0 * Math.Exp(-2 * Math.Log(2) * t * t / (tau * tau)) * Math.Cos(w0 * t); }
+            return e;
         }
 
         [Test(Category = "instruments", Reference = "the instrument is the kernel on the instrument's own real field (same field, same options)", Tolerance = "1e-12 relative")]

@@ -539,19 +539,24 @@ namespace UltrafastEngine.Tests
             Assert.Greater(Diff(off, GasCell("cpu", null, O("gas", O("species", "N2", "pressureBar", 1.0)), "x", "adaptive")), 1e-3, "rotational Raman is a real term");
         }
 
+        /// <summary>A 20 cm H2 cell at 5 bar with the vibrational Q branch (and the rotational lines), 100 fs at 1030 nm, 5 GW: the case of
+        /// <see cref="GasVibrationalRaman_MatchesTheCpu"/> and of the Metal check.</summary>
+        internal static RunResult H2VibrationalCell(JsonObject compute, JsonObject gas = null)
+        {
+            gas = gas ?? O("gas", O("species", "H2", "pressureBar", 5.0), "vibrationalRaman", true);
+            var sys = Systems.SystemDescription.FromJson(O("format", "ultrafast-system", "version", 2, "name", "gas", "materials", O("g", gas),
+                "elements", A(O("id", "cell", "type", "bulk", "material", "g", "lengthM", 0.2, "beam", O("kind", "constant", "areaM2", 1e-8)))));
+            var pulse = O("shape", "gaussian", "centerWavelengthM", 1030e-9, "durationFwhmS", 100e-15, "peakPowerW", 5e9, "polarization", "x");
+            var run = O("format", "ultrafast-run", "version", 2, "pulse", pulse, "grid", O("auto", false, "n", 8192, "windowS", 5e-12),
+                "stepper", O("method", "adaptive"), "compute", compute);
+            return Simulation.Run(sys, Specs.RunSpec.FromJson(run));
+        }
+
         [Test(Category = "gpu", Reference = "cross-check: the CPU solver with the gas vibrational Raman line (H2 Q-branch, 124.6 THz, damped oscillator added to the rotational kernel); the line is a real term (switching it off moves the field by far more than the tolerance) and the device carries it", Tolerance = "1e-09")]
         public void GasVibrationalRaman_MatchesTheCpu()
         {
             var gas = O("gas", O("species", "H2", "pressureBar", 5.0), "vibrationalRaman", true);
-            RunResult Go1(string backend, GpuBackend b, JsonObject g)
-            {
-                var sys = Systems.SystemDescription.FromJson(O("format", "ultrafast-system", "version", 2, "name", "gas", "materials", O("g", g),
-                    "elements", A(O("id", "cell", "type", "bulk", "material", "g", "lengthM", 0.2, "beam", O("kind", "constant", "areaM2", 1e-8)))));
-                var pulse = O("shape", "gaussian", "centerWavelengthM", 1030e-9, "durationFwhmS", 100e-15, "peakPowerW", 5e9, "polarization", "x");
-                var run = O("format", "ultrafast-run", "version", 2, "pulse", pulse, "grid", O("auto", false, "n", 8192, "windowS", 5e-12),
-                    "stepper", O("method", "adaptive"), "compute", backend == "cpu" ? O("backend", "cpu") : On(b));
-                return Simulation.Run(sys, Specs.RunSpec.FromJson(run));
-            }
+            RunResult Go1(string backend, GpuBackend b, JsonObject g) => H2VibrationalCell(backend == "cpu" ? O("backend", "cpu") : On(b), g);
             var c = Go1("cpu", null, gas);
             var noVib = Go1("cpu", null, O("gas", O("species", "H2", "pressureBar", 5.0)));
             Assert.Greater(Diff(noVib, c), 1e-4, "the vibrational line is a real term");

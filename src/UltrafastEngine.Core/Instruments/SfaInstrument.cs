@@ -33,7 +33,7 @@ namespace UltrafastEngine.Instruments
         {
             var g = p.Grid; var a = p.TemporalAx(); var pw = PulseMetrics.TemporalPower(p);
             var (lo, hi) = PulseMetrics.SupportRange(pw, 1e-7, 4);
-            if (((hi - lo + 1) & 1) == 1) { if (hi + 1 < g.N) hi++; else lo--; }   // an even segment: the engine's centred transforms (SpectralTransform, ArrayShift) are exact only for even lengths
+            if (((hi - lo + 1) & 1) == 1) { if (hi + 1 < g.N) hi++; else lo--; }   // an even segment (kept so that results are unchanged; the centred transforms are exact for odd lengths too since the ArrayShift fix)
             int m = hi - lo + 1;
             double period = 2 * Math.PI / g.OmegaCenter, target = period / samplesPerCycle;
             int up = Math.Max(1, (int)Math.Ceiling(g.DTime / target - 1e-9));

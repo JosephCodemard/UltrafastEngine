@@ -169,7 +169,8 @@ Gases can ionise: see [Ionisation and plasma](ionization.md).
 Molecular gases also scatter on the molecular vibration: a narrow, strong line far from the pump (H2 124.6 THz, N2 69.9 THz).
 It is off by default (`"vibrationalRaman": true` in the material, or an object with `species`, `pressureBar`, `temperatureK`,
 `dephasingTimeS`). The line is a damped oscillator, added to the rotational lines in the same convolution (so it works in 1-D, on spatial
-grids and in carrier-resolved mode, and through the same padded-kernel path on the device (OpenCL on PoCL equals the CPU to 1e-13 with the H2 line; CUDA and Metal were not run):
+grids and in carrier-resolved mode, and through the same padded-kernel path on the device (OpenCL on PoCL equals the CPU to 1e-13 with the H2 lines; Metal
+in single precision equals OpenCL single precision on the same Apple GPU and is 1.7e-6 from the CPU in spectrum L1; CUDA was not run):
 
 R(τ) = N α'² / (4 n₀² c ε₀² μ Ω) sin(Ωτ) e^{−τ/T2},  α' = 4π ε₀ ∂α/∂Q,
 
@@ -179,31 +180,44 @@ intensity (the sign is that of the static limit ∫R dτ = W Ω / (Γ² + Ω²) 
 sees the steady-state intensity gain g = 2 (ω_s / c) |Im R~(Ω)| ≈ (ω_s / c) N α'² / (4 n₀² c ε₀² μ Ω Γ) in m/W, with Γ = 1/T2 and R~(Δ) = ∫ R e^{−iΔτ} dτ.
 The line peaks at Ω and its FWHM is 1/(π T2) Hz.
 
+**Q-branch lines of H2.** The Q branch of H2 is resolved: its Q(J) lines lie at Q(1) + 5.94 cm⁻¹ (J = 0), −11.83 cm⁻¹ (J = 2) and −29.45 cm⁻¹
+(J = 3), from the rotational constants of the levels v = 0 and v = 1 (Huber and Herzberg, NIST Chemistry WebBook). The engine therefore gives
+H2 one line per J, at that position, with N p_J molecules, where p_J is the thermal population of J (nuclear-spin weights 1 for even J and 3 for odd J).
+At 298 K, Q(1) holds 65.8 %, Q(0) 13.0 %, Q(2) 11.7 % and Q(3) 9.0 %. The lines share the linewidth law below. What a pulse sees depends on its bandwidth:
+
+* A pulse much shorter than the beat period of the lines (Q(0) − Q(1) is 178 GHz, 5.6 ps) excites the whole branch together. The response
+  just after the pulse is that of one line holding every molecule (the weights sum to N), and the lines dephase from each other within a few ps.
+* A narrowband pump and Stokes wave (ns pulses, linewidths of a few GHz) see only the line they are tuned to. The steady-state gain at the
+  Q(1) shift is p_1 times the gain of one line holding every molecule.
+
+N2 keeps one line (its Q(J) lines are spread over about 1 cm⁻¹ only).
+
 **Dephasing.** The linewidth (FWHM, Hz) follows the density law
 
-Δν = A_eff / ρ + B ρ + C,  A_eff = A √(T / 293.15 K),
+Δν = A (T / T_ref)^a / ρ + [B + B₁ (T − T_ref) + B₂ (T − T_ref)²] ρ + C,
 
 with ρ the density of the species in amagat (2.6867774e25 m⁻³): the first term is the diffusion (Dicke-narrowed) width, the second the collisional width,
-the dephasing time is T2 = 1 / (π Δν). The √T scaling of the diffusion term is a kinetic-theory assumption of this engine (the sources give the law at one
-temperature); the collisional term is not scaled with T. N2 uses a constant T2. `dephasingTimeS` replaces the law. In a mixture each species
+and the dephasing time is T2 = 1 / (π Δν). For H2 the law is the fit of Bischel and Dyer to the Q(1) line of normal H2 (Phys. Rev. A **33**, 3113 (1986),
+as quoted by Chen et al., arXiv:2110.12360, Table 6): A = 309 MHz amagat, a = 0.92, B = 51.8 MHz/amagat, B₁ = 0.152 MHz/amagat/K,
+B₂ = 4.85e-4 MHz/amagat/K², T_ref = 298 K. A gas without temperature coefficients uses a = 0.5 and no B₁, B₂. N2 uses a constant T2. `dephasingTimeS` replaces the law. In a mixture each species
 uses its own partial density (self-broadening only; foreign-gas broadening is not modelled). For the rotational lines the same law is opt-in
 (`"rotationalRaman": {"dephasingModel": "linewidthLaw"}`), with the default still the single T2 scaled with 1/p and √T above.
 
 | gas | Ω/2π (THz) | ∂α/∂Q (m²) | μ (u) | linewidth | source |
 |---|---|---|---|---|---|
-| H2 | 124.5669 | 1.3e-20 | 0.50392 | A = 309 MHz amagat, B = 52.2 MHz/amagat | Luna.jl `PhysData.jl` / `Raman.jl` (secondary; its references: Phys. Rev. A **92**, 063828 (2015) for ∂α/∂Q, Phys. Rev. A **33**, 3113 (1986) for the linewidth) |
+| H2 | 124.5669 (Q(1)) | 1.3e-20 | 0.50392 | Bischel and Dyer law above | Ω and ∂α/∂Q: Luna.jl `PhysData.jl` (secondary; its reference for ∂α/∂Q: Phys. Rev. A **92**, 063828 (2015)); linewidth: Phys. Rev. A **33**, 3113 (1986) via arXiv:2110.12360; Q(J) positions: Huber and Herzberg (NIST) |
 | N2 | 69.8516 | 1.75e-20 | 7.00335 | T2 = 6 ps | Luna.jl (secondary; Appl. Spectrosc. **23**, 211 (1969), J. Phys. Chem. **91**, 41 (1987)) |
 
 H2 rotational lines with the law: B = 114 MHz/amagat, A = 6.15 MHz amagat; N2: B = 3.3 GHz/amagat (Luna.jl, Phys. Rev. A **34**, 1944 (1986)).
 All of these are marked *unverified* (±30 %) in the [material catalogue](materials-catalogue.md): they were taken from the secondary source and the
 primary papers could not be read (paywalled). What independent literature says:
 
-* H2 collisional term: B = 52.2 MHz/amagat agrees within 3 % with the isotropic Q(1) coefficient 54(3) MHz/amagat at 296 K (Farrow and Sitz, J. Opt. Soc. Am. B **6**, 865 (1989)). A review that quotes Bischel and Dyer (arXiv 1211.4904, Table 3) lists A = 257(12) MHz amagat and B = 76.6(8) MHz/amagat for normal H2 at 298 K, which differs from the catalogue (A = 309, B = 52.2): the width differs by 8 % at 1 amagat and 30 % at 10 amagat. Which row belongs to the Q(1) line is unresolved, so the value was not replaced.
-* H2 diffusion term: the same table gives A = 189(40) MHz amagat at 81 K and 257(12) at 298 K, a temperature exponent of about 0.24 (0.09 to 0.42), not the 0.5 assumed here. The √T scaling is therefore not supported; it matters only away from room temperature.
+* H2 collisional term: B = 51.8 MHz/amagat agrees within 4 % with the isotropic Q(1) coefficient 54(3) MHz/amagat at 296 K (Farrow and Sitz, J. Opt. Soc. Am. B **6**, 865 (1989)). The A = 257(12) MHz amagat and B = 76.6(8) MHz/amagat of arXiv 1211.4904 (Table 3) belong to the Q(0) line, not Q(1).
+* H2 gain: Bischel and Dyer measured the narrowband Q(1) Stokes gain; at 532 nm and 298 K it saturates above about 10 bar at 2.94 cm/GW (J. Opt. Soc. Am. B **3**, 677 (1986), as quoted by Hosseini et al., arXiv:1612.04264). The engine gives 3.40 cm/GW, 15.5 % higher. Before the Q branch was split into its Q(J) lines it gave 5.16 cm/GW, because every molecule sat in the Q(1) line. The remaining 15.5 % lies in one of two inputs, ∂α/∂Q (the same strength makes the H2 / N2 cross-section ratio 17 % high, next item) or the collisional width (the gain paper's own fit uses 56.98 MHz per bar). The primary papers could not be read, so the values were not changed. At 1 atm the engine gives 0.42 cm/GW; Bischel and Dyer's fit, with its own linewidth 280 / p + 56.98 p MHz (p in bar), gives 0.51.
 * Strength: the Q-branch intensity of H2 relative to N2 from the tabulated ∂α/∂Q is 2.8 (isotropic part only); measured, 2.4 (Fenner et al., J. Opt. Soc. Am. **63**, 73 (1973)). For N2 alone the tabulated value gives 5.4e-31 cm²/sr at 488 nm against 3.3(11)e-31 measured, so ∂α/∂Q may be 10 to 20 % high. Both are within the ±30 % stated.
 * N2: the 6 ps is the width of the unresolved rotational structure of the band, not a collisional dephasing time; no primary measurement was read.
 
-D2, CH4 and O2 are not in the catalogue: no primary source for their frequency, ∂α/∂Q and dephasing could be read (the values Luna.jl uses for D2 and O2 are secondary, and O2 has no dephasing at all; CH4 ν1 has none in the compilation). Any molecule
+D2, CH4 and O2 are not in the catalogue: no primary source for their frequency, ∂α/∂Q and dephasing could be read (the values Luna.jl uses for D2 and O2 are secondary, O2 has no dephasing at all and CH4 ν1 has none in the compilation, so they were not added even as unverified entries). Any molecule
 works with an explicit line: `{"vibrationalFrequencyHz": ..., "polarizabilityDerivativeM2": ..., "reducedMassU": ..., "dephasingTimeS": ...}` (or
 `linewidthAHzAmagat`, `linewidthBHzPerAmagat`, `linewidthCHz`), with `species`, `pressureBar` and `temperatureK` as above.
 
@@ -240,7 +254,10 @@ temperature from the page's SPECS): see [Materials](materials.md#refractiveindex
   gives four times the tail power, 3 %; the dew point path equals the RH path);
 * `GasVibrationalRamanTests`: the H2 line peaks at Ω_v with FWHM 1/(π T2), 1e-3, and the closed-form transform equals the numerical integral of the kernel,
   1e-3; the kernel integral and the sign; the steady-state gain of a pump and a weak Stokes wave from the engine's nonlinear term equals the analytic g,
-  2 %; the dephasing law in density and √T, 1e-9 / 1e-3; the grid guard; the vector refusal; rotational Raman unchanged with the option off;
+  2 %; the Bischel and Dyer dephasing law in density and temperature, 1e-9; the H2 Q(J) lines hold the thermal populations of J (1e-6) at the
+  Huber and Herzberg positions (0.1 cm⁻¹); the narrowband high-density gain at 532 nm is the Q(1) share times the one-line gain (1e-4) and 1.155 times
+  Bischel and Dyer's 2.94 cm/GW (recorded); the grid guard; the vector refusal; rotational Raman unchanged with the option off;
+  Metal in single precision against OpenCL single precision (`MetalTests.Metal_GasVibrationalRaman_EqualsOpenClSingle`);
 * published refractivities of the gases, 2 % (`Gases_IndicesOfNewSpecies`); refractiveindex.info formulas and tables
   (`RefractiveIndexInfo_*`).
 
@@ -248,8 +265,11 @@ temperature from the page's SPECS): see [Materials](materials.md#refractiveindex
 
 * The rotational response is first order in the field (no saturation of the alignment, no rotational heating), with one
   dephasing time per species.
-* The vibrational line is scalar, has no temperature data of its own (the √T of the diffusion term is an assumption), uses self-broadening only and its
-  catalogue values come from a secondary source (±30 %, two of the independent checks above disagree with it by 10 to 50 %); the gain was checked against the analytic formula, not against a measured gain. Only the isotropic polarisability derivative α' is modelled: the Q branch also carries an anisotropic part, (4/45) γ'² added to α'², up to about 15 to 20 % of the line strength for H2, which is missing. For H2 at 1 atm and a 532 nm pump the steady-state Stokes gain is 0.66 cm/GW; the order quoted in the Raman-gas literature is 1 to 1.5 cm/GW (the primary papers could not be read), so the line may be 35 to 55 % weak; the missing anisotropic part explains about a third of that and the catalogue values stay unverified (test `H2Gain_At1Atm_532nm_IsOfThePublishedOrder` only gates a factor of 2).
+* The vibrational lines are scalar and use self-broadening only. Every H2 Q(J) line uses the Q(1) linewidth law, and the isotropic matrix element is taken
+  the same for every J. The catalogue values come from secondary sources (±30 %), and the narrowband H2 gain is 15.5 % above Bischel and Dyer's
+  measurement (see above). Only the isotropic polarisability derivative α' is modelled. The Q branch also carries an anisotropic part, (4/45) b_J γ'²
+  added to α'², with the Placzek-Teller factor b_1 = 0.4 for Q(1). It adds about 2 % to the Q(1) gain if γ'/α' = 0.73, the adjusted value of
+  arXiv:2110.12360, Table 5; no primary value was read, so the part is not added.
 * The electronic n2 values are good to 10-30 % (CO2 ±50 %, H2 ±30 %).
 * Environment: `environment.air` keys (and its `kind`) are the base of the state once any state key is given, but a gap's own `air` `kind` is not used there; `zRangeM` and the reported water column use the `lengthM` written in the file (not sweeps or overrides); the gas is uniform in an element (split an element to change gas inside it); water vapour does not dilute the dry-air n2
   and Raman (about 2 % at 20 °C and full humidity); the hitran lines exist for air only; a mixture's ionisation uses all its species at

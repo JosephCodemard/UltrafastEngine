@@ -338,6 +338,12 @@ namespace UltrafastEngine.Tests
             SameAsOpenClSingle(cases, MetalDevice(), OpenClAppleGpu());
         }
 
+        [Test(Category = "gpu", Reference = "the H2 vibrational Q branch (eight Q(J) lines with the rotational kernel) in single precision on Metal: against the double-precision CPU run (energy 1e-6, spectrum L1 1e-4) and OpenCL single precision on the same Apple GPU (at most 10 x its own error, equal accepted steps)", Tolerance = "energy 1e-6; Metal - OpenCL <= 10 x max(OpenCL - double, 1e-10); equal steps")]
+        public void Metal_GasVibrationalRaman_EqualsOpenClSingle()
+        {
+            SameAsOpenClSingle(new[] { ("H2 cell, vibrational and rotational Raman, 1-D", (Func<JsonObject, RunResult>)(c => GpuTests.H2VibrationalCell(c))) }, MetalDevice(), OpenClAppleGpu());
+        }
+
         private static void SameAsOpenClSingle(System.Collections.Generic.IEnumerable<(string name, Func<JsonObject, RunResult> run)> cases, int mdev, int odev)
         {
             var failures = new System.Collections.Generic.List<string>();

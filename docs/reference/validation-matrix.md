@@ -2,11 +2,11 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1984 tests** in 221 classes. **1584** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **68** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1991 tests** in 221 classes. **1591** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **68** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
-| [Photo-ionisation and plasma](#adkanalytictests) | `AdkAnalyticTests` | 2 | 2 |
+| [Photo-ionisation and plasma](#adkanalytictests) | `AdkAnalyticTests` | 4 | 4 |
 | [AO plugin: deformable mirror, SLM, spectral shaper and AOPDF elements](#aodevicetests) | `AoDeviceTests` | 29 | 29 |
 | [Inter-pulse ASE (both directions, spectrally resolved) and the stress-birefringence pattern](#asestresstests) | `AseStressTests` | 9 | 9 |
 | [Nonlinear envelope propagation](#bintegralquadraturetests) | `BIntegralQuadratureTests` | 6 | 6 |
@@ -85,7 +85,7 @@ Every C# test of the engine: **1984 tests** in 221 classes. **1584** of them che
 | [Curved faces and conic mirrors as sag phase screens on the transverse field; glass thickness profile for n2](#facescreentests) | `FaceScreenTests` | 9 | 9 |
 | [Element faces: coated and bare end faces of bulk pieces, crystals, gain media, amplifiers, lenses, waveplates, Faraday rotators, polarisers and plates](#facetests) | `FaceTests` | 16 | 16 |
 | [Element faces: tilted and Brewster faces, wedges, prism faces; amplifier faces in the reported phase and the time window](#facetilttests) | `FaceTiltTests` | 14 | 14 |
-| [Fibres: frequency-dependent effective area and shock time](#fibermodeareatests) | `FiberModeAreaTests` | 11 | 11 |
+| [Fibres: frequency-dependent effective area and shock time](#fibermodeareatests) | `FiberModeAreaTests` | 12 | 12 |
 | [Fibre rate-equation gain with forward and backward ASE](#fiberrateequationtests) | `FiberRateEquationTests` | 10 | 6 |
 | [Fibres: capillary tapers and gradient fill](#fibertapertests) | `FiberTaperTests` | 5 | 5 |
 | [Fibres: solitons, dispersion, loss and gain, Raman, noise and coherence](#fibertests) | `FiberTests` | 12 | 12 |
@@ -99,14 +99,14 @@ Every C# test of the engine: **1984 tests** in 221 classes. **1584** of them che
 | [Fitting plugin: estimator pins (bit for bit)](#fittingestimatorpintests) | `FittingEstimatorPinTests` | 5 | 5 |
 | [Memory safety: fitting](#fittingmemorytests) | `FittingMemoryTests` | 2 | 2 |
 | [Fitting plugin: shape metrics](#fittingshapetests) | `FittingShapeTests` | 11 | 11 |
-| [Foundations: JSON, expressions, NPZ, FFT, dispersion maths, materials, Fresnel, thin films, Treacy](#foundationtests) | `FoundationTests` | 11 | 7 |
+| [Foundations: JSON, expressions, NPZ, FFT, dispersion maths, materials, Fresnel, thin films, Treacy](#foundationtests) | `FoundationTests` | 12 | 8 |
 | [Fitting plugin: free-carrier long-window warning](#freecarrierwindowwarningtests) | `FreeCarrierWindowWarningTests` | 4 | 4 |
 | [FROG geometries: PG, SD, XFROG, kind inference](#frogkindstests) | `FrogKindsTests` | 5 | 5 |
 | [Gain media and amplifiers](#gainbintegraltests) | `GainBIntegralTests` | 11 | 11 |
 | [Gain catalogue consistency (Fuchtbauer-Ladenburg)](#gaincatalogueconsistencytests) | `GainCatalogueConsistencyTests` | 2 | 2 |
 | [Gain media, pumping, thermal lens and position-dependent properties](#gaintests) | `GainTests` | 10 | 6 |
 | [Gases: rotational Raman, indices, the refractiveindex.info database](#gastests) | `GasTests` | 8 | 7 |
-| [Gases: vibrational Raman (H2, N2), density-dependent dephasing](#gasvibrationalramantests) | `GasVibrationalRamanTests` | 8 | 8 |
+| [Gases: vibrational Raman (H2, N2), density-dependent dephasing](#gasvibrationalramantests) | `GasVibrationalRamanTests` | 9 | 9 |
 | [Real-gas density from the second virial coefficient](#gasvirialtests) | `GasVirialTests` | 7 | 5 |
 | [Components: beam tracking, ND filters, plates and ghosts, polarisers, Faraday rotators, waveplates, chirped mirrors, aberrations, pedestals](#ghostdefocustests) | `GhostDefocusTests` | 6 | 6 |
 | [Memory safety: GPU](#gpumemorytests) | `GpuMemoryTests` | 5 | 5 |
@@ -143,7 +143,7 @@ Every C# test of the engine: **1984 tests** in 221 classes. **1584** of them che
 | [Sampling apertures, measured data and fits](#measurementtests) | `MeasurementTests` | 13 | 2 |
 | [Memory safety: estimate and limit](#memoryestimatetests) | `MemoryEstimateTests` | 8 | 8 |
 | [Metal mirrors: Ag, Au, Al from the Rakic table, complex Fresnel reflection, ellipticity of circular light](#metalmirrortests) | `MetalMirrorTests` | 3 | 2 |
-| [GPU back-ends: Metal (Apple GPUs, single precision)](#metaltests) | `MetalTests` | 11 | 11 |
+| [GPU back-ends: Metal (Apple GPUs, single precision)](#metaltests) | `MetalTests` | 12 | 12 |
 | [Photo-ionisation and plasma](#moadktests) | `MoAdkTests` | 8 | 8 |
 | [Overrides: model functions (one callback for index, attenuation, n2, field and Raman)](#modelfunctiontests) | `ModelFunctionTests` | 10 | 9 |
 | [Modelled instruments: IAC, FTS, FROG from elements; study node cache and array outputs](#modelledinstrumentstests) | `ModelledInstrumentsTests` | 4 | 3 |
@@ -192,7 +192,7 @@ Every C# test of the engine: **1984 tests** in 221 classes. **1584** of them che
 | [Identical elements (sameAs) with transverse models](#sameastests) | `SameAsTests` | 1 | 1 |
 | [Photo-ionisation and plasma](#saturableabsorbertests) | `SaturableAbsorberTests` | 9 | 8 |
 | [Schemas, validation and migrations](#schematests) | `SchemaTests` | 10 | 1 |
-| [High harmonics (SFA)](#sfatests) | `SfaTests` | 13 | 13 |
+| [High harmonics (SFA)](#sfatests) | `SfaTests` | 14 | 14 |
 | [Overrides: signals (named functions of time in expressions and model functions)](#signaltests) | `SignalTests` | 10 | 10 |
 | [Single-shot time-to-space cross-correlator (window, resolution, position to delay)](#singleshotcorrelatortests) | `SingleShotCorrelatorTests` | 8 | 8 |
 | [Single-shot correlator: face reflections, stripe filter, air scatter, fibre array](#singleshotdetectiontests) | `SingleShotDetectionTests` | 20 | 20 |
@@ -234,8 +234,10 @@ Photo-ionisation and plasma.
 
 | test | reference | tolerance |
 |---|---|---|
-| `Adk_Helium_DiffersFromLunaByTheStatedConventionsOnly` | Luna.jl test/test_ionisation.jl: ionrate_ADK(:He, 1e10 V/m) = 2*1.2416371415312408e-18 /s, ionrate_ADK(:He, 2e10 V/m) = 2*1.0772390893742478 /s (fetched 2026-12-21) | 1 % after the two convention factors (occupancy 2, C^2 with l* = 0) |
+| `Adk_Argon3p_DiffersFromLunaByTheStatedConventionsOnly` | Luna.jl test/test_ionisation.jl: ionrate_ADK(:Ar, 7e9 V/m) = 2*2.4422306306649472e-08 /s, ionrate_ADK(:Ar, 8e9 V/m) = 2*4.494711488416766e-05 /s; Ip(Ar) = 0.5792 Eh (Luna src/PhysData.jl; fetched 2026-12-24) | 1e-6 after the three convention factors (occupancy 2, l* = 0 in C^2, no f(l, m) = 2l + 1) |
+| `Adk_Helium_DiffersFromLunaByTheStatedConventionsOnly` | Luna.jl test/test_ionisation.jl: ionrate_ADK(:He, 1e10 V/m) = 2*1.2416371415312408e-18 /s, ionrate_ADK(:He, 2e10 V/m) = 2*1.0772390893742478 /s (fetched 2026-12-21) | 1e-6 after the two convention factors (occupancy 2, C^2 with l* = 0), at Luna's Ip 0.9036 Eh |
 | `Adk_Hydrogen1s_EqualsTheTunnellingLimit` | Hydrogen 1s weak-field tunnelling limit W = (4/F) exp(-2/(3F)) (a.u.), Landau & Lifshitz QM sect. 77; ADK with n* = 1 reduces to it exactly | 1e-6 (static), 1e-6 (cycle-averaged factor) |
+| `Ppt_Helium800nm_EqualsLunaAfterTheStatedConventions` | Luna.jl test/test_ionisation.jl: ionrate_PPT(:He, 800 nm, 1e10 V/m; dipole_corr=false) = 2*1.40432138471583e-5 /s and (1.3e10 V/m) = 2*0.04517809797503506 /s at rtol 1e-3; Stark shift Ip + (alpha_He - alpha_He+) E^2 / 2 with 1.3207 and 0.2811 a.u. (Luna src/Ionisation.jl, src/PhysData.jl; fetched 2026-12-24) | 1e-5 after the stated conventions (Luna sums its series to rtol 1e-6; Luna itself asserts these values to 1e-3) |
 
 ## AoDeviceTests
 
@@ -1528,8 +1530,9 @@ Fibres: frequency-dependent effective area and shock time.
 |---|---|---|
 | `AreaTable_Errors_SayWhatIsWrong` | input validation | -- |
 | `CarrierResolvedField_ShocksAtTheEnvelopeShockDistance` | Anderson & Lisak, PRA 27, 1393 (1983): shock distance of the first-order envelope equation; carrier-resolved model agrees to the order of 1 / (omega0 T0) | 2 % (envelope centroid delay); carrier model: bracket 0.5-1.02 of the envelope delay and steepening only (phase-matched third harmonic) |
-| `CarrierResolvedShockDelay_ApproachesTheEnvelopeWithAMismatchedThirdHarmonic` | limit: a phase-mismatched third harmonic (quadratic-phase medium, dk = 2 b2 w0^2) leaves the envelope model's shock delay, with the shortfall 0.50 gamma P0 / dk (measured coefficient, not derived) | delay ratio 1 - c gamma P0 / dk with c = 0.50 +- 10 %, at three mismatches a factor 5 and 4 apart |
+| `CarrierResolvedShockDelay_ApproachesTheEnvelopeWithAMismatchedThirdHarmonic` | limit: a phase-mismatched third harmonic (quadratic-phase medium, dk = 2 b2 w0^2) leaves the envelope model's shock delay; over 0.3 z_s the shortfall is 0.50 gamma P0 / dk (measured regression, below the derived leading-order 0.544 by the reshaping of the pulse) | delay ratio 1 - c gamma P0 / dk with c = 0.50 +- 10 %, at three mismatches a factor 5 and 4 apart |
 | `CarrierResolvedShockDelay_FollowsTheCharacteristicsSolution` | exact characteristics solution E(z, t0 + 3 alpha z E0^2) = E0 of the dispersionless, instantaneous-Kerr carrier-resolved model (alpha = 4 gamma / 3 w0 from the envelope limit), fundamental by analytic-signal filtering | carrier-resolved centroid delay within 2e-3 of the characteristics solution at 0.005 to 0.03 z_s (before the carrier shock at 0.035 z_s) |
+| `CarrierResolvedShockDelay_MismatchedThirdHarmonic_FollowsTheCascadedShockLaw` | first-order cascaded-THG shock law 1 - delay_carrier / delay_envelope = (2/3) sqrt(2/3) gamma P0 / dk (derived in the summary from E_z = -alpha d(E^3)/dt, alpha = 4 gamma / 3 w0, quadratic-phase medium) | 2 % of the coefficient 0.5443 (free-harmonic beat about 1 / (dk z) at dk z >= 50; measured within 0.6 %) |
 | `ConstantAreaTable_AndShockTimeOneOverOmega0_EqualTheDefault` | identity: A_eff(w) = const and tau = 1/w0 are the default model | 1e-12, 1e-10 |
 | `DeviceSpec_CarriesTheAreaWeights_AndTheShockTime` | device spec contract (plugins/gpu: factor 1 + OmegaOffset / OmegaCenter) | -- |
 | `DudleyBenchmark_WithItsPublishedShockTime_PutsTheDispersiveWaveAtTheResonance` | Dudley, Genty & Coen, Rev. Mod. Phys. 78, 1135 (2006), Fig. 3: N = 8.7, tau_shock = 0.56 fs; dispersive-wave phase matching | 1 % (N), 2 % (dispersive wave) |
@@ -1731,6 +1734,7 @@ Foundations: JSON, expressions, NPZ, FFT, dispersion maths, materials, Fresnel, 
 
 | test | reference | tolerance |
 |---|---|---|
+| `CentredTransforms_OddAndEvenLengths_EqualTheDirectSum` | direct centred DFT A~(W_k) = sum_n A(t_n) exp(+i W_k t_n), t_n = (n - N/2) dt, W_k = (k - N/2) 2 pi / (N dt); numpy.fft.fftshift / ifftshift index maps | 1e-12 of the largest bin |
 | `DispersionMath_RecoversPolynomialPhase` | known polynomial phase | 1e-09, 1e-06, 0.01 % |
 | `Expression_PrecedenceFunctionsAndErrors` | -- | -- |
 | `Expression_ToC_WritesExactDoubleLiteralsAndRefusesNonFiniteConstants` | exact: C literals round-trip with G17; the CPU evaluation order is kept | -- |
@@ -1831,9 +1835,10 @@ Gases: vibrational Raman (H2, N2), density-dependent dephasing.
 
 | test | reference | tolerance |
 |---|---|---|
-| `Dephasing_FollowsTheDensityAndTemperatureLaw` | Luna.jl / Lallemand-type law: linewidth FWHM = A / rho + B rho (rho in amagat), A scaling as sqrt(T); dephasing time 1 / (pi FWHM) | 1e-9 (the law); 1e-3 (sqrt T) |
-| `GridGuard_WarnsWhenTheGridCannotHoldTheShift_AndStaysQuietOtherwise` | Nyquist limit of the time grid: the grid must hold the Stokes shift (H2: 124.6 THz) around the carrier | message names the shift, the span and the fix |
-| `H2Gain_At1Atm_532nm_IsOfThePublishedOrder` | H2 Q(1) steady-state Stokes gain at 1 atm, 532 nm pump: about 1 to 1.5 cm/GW (order quoted in the Raman-gas literature; Bischel and Dyer, Phys. Rev. A 33, 3113 (1986) could not be read, so this is an order check, not a primary value) | factor 2 around 1.25 cm/GW; the measured ratio is reported |
+| `Dephasing_FollowsTheDensityAndTemperatureLaw` | Bischel and Dyer, Phys. Rev. A 33, 3113 (1986) (as quoted in arXiv:2110.12360, Table 6): H2 Q(1) FWHM [MHz] = (309 / rho)(T / 298)^0.92 + [51.8 + 0.152 (T - 298) + 4.85e-4 (T - 298)^2] rho; dephasing time 1 / (pi FWHM) | 1e-9 (the law) |
+| `GridGuard_WarnsWhenTheGridCannotHoldTheShift_AndStaysQuietOtherwise` | Nyquist limit of the time grid: the grid must hold the largest Stokes shift (H2: Q(0) at 124.7 THz) around the carrier | message names the shift, the span and the fix |
+| `H2Gain_HighDensity_532nm_AgainstBischelAndDyer` | Bischel and Dyer, J. Opt. Soc. Am. B 3, 677 (1986), as quoted by Hosseini et al., arXiv:1612.04264: narrowband H2 Q(1) steady-state Stokes gain at 298 K saturates above about 10 bar at 2.94 cm/GW for a 532 nm pump; the Q(1) share 0.658 of the branch from the Boltzmann populations | population factor 1e-9; the published gain: recorded finding, ratio 1.155 (asserted in [1.10, 1.20], not a tolerance) |
+| `H2QBranch_LinesHoldTheThermalPopulationsOfJ` | H2 Q branch: thermal populations of J with nuclear-spin weights 1 (even J) and 3 (odd J), E_J = hc (B J(J+1) - D J^2 (J+1)^2), B = 59.322, D = 0.0471 /cm; line positions from B1 - B0 = -2.97167, D1 - D0 = -0.00194 /cm (Huber and Herzberg Bv, Dv formulas, NIST WebBook) | 1e-6 (populations from the closed form; J with less than 1e-6 of the molecules are left out); 0.1 /cm (positions against Q(0) - Q(1) = 5.94, Q(2) - Q(1) = -11.83, Q(3) - Q(1) = -29.45 /cm from the same formulas) |
 | `RotationalRaman_IsUnchanged_WhenTheVibrationalOptionIsOff` | regression: the default gas (rotational Raman only) is unchanged by the vibrational option being off; the option adds lines only when asked | -- |
 | `SteadyStateGain_FromTheEngineNonlinearTerm_EqualsTheAnalyticGain` | steady-state Raman gain g = 2 (omega_s / c) \|Im R~(Omega)\| in m/W for a pump and a weak Stokes wave (Boyd, Nonlinear Optics, 10.2; here from the same kernel the engine convolves) | 2 % |
 | `VectorRun_WithAVibrationalLine_IsRefused` | vibrational Raman is scalar: a two-polarisation run is refused with the fix in the message | -- |
@@ -2498,6 +2503,7 @@ GPU back-ends: Metal (Apple GPUs, single precision).
 | `Metal_Fft_MatchesTheManagedFft_InSinglePrecision` | the managed CPU FFT (double); FP32 rounding of a length-n radix-4 FFT grows like log2(n) x 6e-8 | 2e-6 |
 | `Metal_G1Cases_EqualOpenClSinglePrecision_ToFp32Rounding` | acceptance of G9: on the G1 cases Metal meets the G1 criteria against the double-precision CPU run (energy 1e-6, spectrum L1 1e-4, the regression guards) and differs from the OpenCL single-precision run on the same Apple GPU by no more than FP32 rounding: within 10 x OpenCL's own difference from double precision, with the same accepted steps | Metal - OpenCL <= 10 x max(OpenCL - double, 1e-10) for energy and spectrum L1 (OpenCL's own FP32 error on each case); equal accepted steps |
 | `Metal_GasUserCubicPlasma_EqualOpenClSingle` | the gas, user-response, cubic-Kerr and plasma terms in single precision on Metal: against the double-precision CPU run (energy 1e-6, spectrum L1 1e-4) and OpenCL single precision on the same Apple GPU (at most 10 x its own error, equal accepted steps) | energy 1e-6; Metal - OpenCL <= 10 x max(OpenCL - double, 1e-10); equal steps |
+| `Metal_GasVibrationalRaman_EqualsOpenClSingle` | the H2 vibrational Q branch (eight Q(J) lines with the rotational kernel) in single precision on Metal: against the double-precision CPU run (energy 1e-6, spectrum L1 1e-4) and OpenCL single precision on the same Apple GPU (at most 10 x its own error, equal accepted steps) | energy 1e-6; Metal - OpenCL <= 10 x max(OpenCL - double, 1e-10); equal steps |
 | `Metal_IsListed_AsSinglePrecisionOnly` | G9: the Metal device is listed by `ultrafast devices`, as single precision only | -- |
 | `Metal_SelfTest_Passes` | G9: `ultrafast devices --selftest --backend metal` checks the FFT and the scalar and vector problems in single precision against the CPU | -- |
 | `Metal_SpatialElements_EqualOpenClSinglePrecision_ToFp32Rounding` | G7 after G9: spatial elements (radial and cartesian envelope, radial and cartesian chi(2)) on Metal meet the G7 criteria against the double-precision CPU run (energy 1e-6, spectrum L1 1e-4) and differ from OpenCL single precision on the same Apple GPU by no more than FP32 rounding (10 x OpenCL's own error against double), with the same accepted steps | energy 1e-6; Metal - OpenCL <= 10 x max(OpenCL - double, 1e-10); equal steps |
@@ -3219,6 +3225,7 @@ High harmonics (SFA).
 | `Depletion_FromTheEngineRate_LowersTheSpectrumAndConstantRateScalesBySquare` | depleted dipole = undepleted dipole x a(t) a(t - tau); for a constant amplitude the factor is a^2 | 1e-12 |
 | `Dipole_ReversedField_FlipsSign` | symmetry of the Lewenstein integral: E -> -E gives x -> -x | exact |
 | `FlatTop10Cycles_OddHarmonicsOnly` | half-wave symmetry E(t + T/2) = -E(t) gives x(t + T/2) = -x(t) and odd harmonics only | 1e-10; 1e-3 |
+| `GaussianPulse_KneeIsTheHalfCycleSumOfFlatTops` | a pulse's harmonic spectrum is the sum over its half-cycles of the single-intensity (flat-top) spectra at their crest intensities (adiabatic, incoherent approximation): band-energy knee of a 15 fs Gaussian vs the sum of flat tops | 0.3 order (measured 0.05 and 0.04); duration dependence 0.1 order |
 | `GroundStateAmplitude_ConstantRate_IsExponentialHalfRate` | constant rate W: ground-state amplitude a(t) = exp(-W t / 2), population exp(-W t) | 1e-9 |
 | `GroundStateAmplitude_ConstantScalesTheDipoleByItsSquare` | the integrand is multiplied by a(t) a(t - tau): a constant amplitude c scales x by c^2 | 1e-12 |
 | `LunaGaussExample_PlateauAndCutoff` | Luna.jl examples/low_level_interface/SFA_gauss.jl: argon, 800 nm, 30 fs Gaussian, 3e18 W/m^2 (read 2026-12-21; units not stated by the source), depletion and gate on; harmonic plateau ending at Ip + 3.17 Up | 2 harmonic orders on the knee; shape qualitative |

@@ -304,13 +304,14 @@ namespace UltrafastEngine.Tests
         }
 
         /// <summary>In a dispersive medium with a phase-mismatched third harmonic the carrier-resolved fundamental follows the envelope model: the
-        /// harmonic is no longer phase matched, so it stops taking part of the nonlinear drive. The relation is measured, not derived in closed form: the
-        /// shortfall of the carrier-resolved centroid delay against the envelope model's, 1 - delay_carrier / delay_envelope, is 0.50 gamma P0 / dk
-        /// (dk = k(3 w0) - 3 k(w0) = 2 b2 w0^2 the mismatch of a quadratic-phase medium; measured coefficient 0.50, 0.50, 0.48 over dk = 1.3e5 to 2.7e6 / m with
-        /// gamma P0 = 7.1e3 / m). It has the cascaded-THG size and scaling (a first-order cascaded estimate with the shock factors of both harmonics gives
-        /// a coefficient near 1, a factor 2 above the measurement: not resolved, recorded as a finding). The flat (dk = 0) 0.75 is a shock effect (see the characteristics test).
-        /// Both models carry the same group-velocity dispersion b2.</summary>
-        [Test(Reference = "limit: a phase-mismatched third harmonic (quadratic-phase medium, dk = 2 b2 w0^2) leaves the envelope model's shock delay, with the shortfall 0.50 gamma P0 / dk (measured coefficient, not derived)", Tolerance = "delay ratio 1 - c gamma P0 / dk with c = 0.50 +- 10 %, at three mismatches a factor 5 and 4 apart")]
+        /// harmonic is no longer phase matched, so it stops taking part of the nonlinear drive. Over 0.3 z_s the shortfall of the carrier-resolved
+        /// centroid delay against the envelope model's, 1 - delay_carrier / delay_envelope, is 0.50, 0.50, 0.48 gamma P0 / dk over dk = 1.3e5 to 2.7e6 / m
+        /// (gamma P0 = 7.1e3 / m). The leading-order law is derived and gated in
+        /// <see cref="CarrierResolvedShockDelay_MismatchedThirdHarmonic_FollowsTheCascadedShockLaw"/>: 1 - ratio = (2/3) sqrt(2/3) gamma P0 / dk = 0.544 gamma P0 / dk
+        /// for the input pulse. Over 0.3 z_s the pulse has been reshaped by dispersion and SPM, which lowers int P^3 / int P^2 and so the coefficient
+        /// (0.50 here, lower at the largest dk where the dispersion length is shortest). This test stays as a regression of that measured value.
+        /// The flat (dk = 0) 0.75 is a shock effect (see the characteristics test). Both models carry the same group-velocity dispersion b2.</summary>
+        [Test(Reference = "limit: a phase-mismatched third harmonic (quadratic-phase medium, dk = 2 b2 w0^2) leaves the envelope model's shock delay; over 0.3 z_s the shortfall is 0.50 gamma P0 / dk (measured regression, below the derived leading-order 0.544 by the reshaping of the pulse)", Tolerance = "delay ratio 1 - c gamma P0 / dk with c = 0.50 +- 10 %, at three mismatches a factor 5 and 4 apart")]
         public void CarrierResolvedShockDelay_ApproachesTheEnvelopeWithAMismatchedThirdHarmonic()
         {
             double lam = 1030e-9, w0 = 2 * Math.PI * C / lam, t0 = 10e-15, n2 = 2.5e-20, area = 1e-8, gam = n2 * w0 / (C * area);
@@ -326,6 +327,37 @@ namespace UltrafastEngine.Tests
                 double c = (1 - dC / dE) * dk / (gam * p0);
                 Console.WriteLine($"    dk = {dk:G3} /m: envelope {dE * 1e15:F4} fs, carrier {dC * 1e15:F4} fs, ratio {dC / dE:F4}, coefficient {c:F3}");
                 Assert.Close(0.5, c, 0.10, 0, "shortfall coefficient (1 - ratio) dk / (gamma P0) at dk = " + dk.ToString("G3"));
+            }
+        }
+
+        /// <summary>The cascaded third-harmonic correction to the carrier-resolved shock delay, derived to first order in gamma P0 / dk.
+        /// Real field E = Re[A e^{i w0 t} + B e^{3 i w0 t}] (sqrt(W)), E_z = -alpha d(E^3)/dt with alpha = 4 gamma / (3 w0) (characteristics test below).
+        /// The fundamental part of E^3 is (1/4)(3 |A|^2 A + 3 A*^2 B + ...), the third-harmonic part (1/4) A^3, so in the frame of the fundamental
+        ///   A_z = -(gamma / w0)(i w0 + d_t)[|A|^2 A + A*^2 B],   B_z = -i dk B - delta B_t - i gamma (1 + d_t / (3 i w0)) A^3,
+        /// with dk = k(3 w0) - 3 k(w0) = 2 b2 w0^2 and the walk-off delta = k'(3 w0) - k'(w0) = 2 b2 w0 of the quadratic-phase medium (delta / dk = 1 / w0).
+        /// For dk z >> 1 the bound harmonic is B = -(gamma / dk)[A^3 - (2/3) d_t(A^3) / (i w0)] (its own shock factor 1/3 and the walk-off -1 together),
+        /// and the time-derivative terms of A_z for a real envelope become -(gamma / w0) d_t(A^3) + (3/5)(gamma^2 / (w0 dk)) d_t(A^5).
+        /// A term -c d_t(A^m) moves the power centroid at the rate (2 c m / (m + 1)) int A^(m+1) dt / int A^2 dt, so
+        ///   delay_carrier / delay_envelope = 1 - (2/3)(gamma / dk) int P^3 dt / int P^2 dt = 1 - (2/3) sqrt(2/3) gamma P0 / dk   (Gaussian power P0 e^{-t^2/t0^2}).
+        /// The free harmonic born at z = 0 beats with the bound one (relative size about 1 / (dk z)) and walks off; the gate uses dk z >= 50 and z
+        /// at 0.08 to 0.2 of the dispersion length t0^2 / b2, where the measured coefficient is 0.542, 0.545, 0.543, 0.547 (0.554 and 0.559 at dk z = 27 and 33).
+        /// The earlier first-order estimate "near 1" left out the walk-off of the bound harmonic and the power weighting.</summary>
+        [Test(Reference = "first-order cascaded-THG shock law 1 - delay_carrier / delay_envelope = (2/3) sqrt(2/3) gamma P0 / dk (derived in the summary from E_z = -alpha d(E^3)/dt, alpha = 4 gamma / 3 w0, quadratic-phase medium)", Tolerance = "2 % of the coefficient 0.5443 (free-harmonic beat about 1 / (dk z) at dk z >= 50; measured within 0.6 %)")]
+        public void CarrierResolvedShockDelay_MismatchedThirdHarmonic_FollowsTheCascadedShockLaw()
+        {
+            double lam = 1030e-9, w0 = 2 * Math.PI * C / lam, t0 = 10e-15, n2 = 2.5e-20, area = 1e-8, gam = n2 * w0 / (C * area);
+            double zs = 1e-3, k = Math.Sqrt(Math.E / 2) * t0 / zs, p0 = k * w0 / (3 * gam), expected = 2.0 / 3 * Math.Sqrt(2.0 / 3);
+            var pulse = O("shape", "gaussian", "centerWavelengthM", lam, "durationFwhmS", 2 * Math.Sqrt(Math.Log(2)) * t0, "peakPowerW", p0);
+            PulseField Fund(PulseField q) { var x = (Complex[])q.Ax.Clone(); for (int i = 0; i < x.Length; i++) if (Math.Abs(q.Grid.OmegaOffset[i]) > w0) x[i] = Complex.Zero; return q.WithSpectrum(x, new Complex[x.Length]); }
+            double Centroid(PulseField q) { var a = q.TemporalAx(); var t = q.Grid.Time; double m0 = 0, m1 = 0; for (int i = 0; i < a.Length; i++) { double pw = a[i].Real * a[i].Real + a[i].Imaginary * a[i].Imaginary; m0 += pw; m1 += pw * t[i]; } return m1 / m0; }
+            foreach (var (f, b2) in new[] { (0.02, 4e-25), (0.01, 1e-24), (0.015, 1e-24), (0.01, 2e-24) })
+            {
+                RunResult Go2(string mode) => Go(PropagationTests.FlatKerrSystem(f * zs, n2, PropagationTests.Beta2Material(b2, n2), "custom"), Spec(pulse, O("grid", O("auto", false, "n", 16384, "windowS", 1e-12), "physics", O("selfSteepening", true, "fieldMode", mode, "raman", false), "stepper", O("tolerance", 1e-8))));
+                var env = Go2("envelope"); var car = Go2("carrier");
+                double dE = Centroid(Fund(env.Output)) - Centroid(Fund(env.Input)), dC = Centroid(Fund(car.Output)) - Centroid(Fund(car.Input)), dk = 2 * b2 * w0 * w0;
+                double c = (1 - dC / dE) * dk / (gam * p0);
+                Console.WriteLine($"    dk = {dk:G3} /m, dk z = {dk * f * zs:F0}, z / L_D = {f * zs * b2 / (t0 * t0):F3}: ratio {dC / dE:F5}, coefficient {c:F4} (derived {expected:F4})");
+                Assert.Close(expected, c, 0.02, 0, "cascaded shock coefficient at dk = " + dk.ToString("G3") + ", z = " + (f * zs).ToString("G3"));
             }
         }
 

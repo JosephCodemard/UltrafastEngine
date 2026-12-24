@@ -49,9 +49,26 @@ the run:
 
 The ADK rate counts one electron per atom with the coefficient C²_{n*l*} for the quantum numbers of the gas table (`l*` = n* − 1). For hydrogen 1s it equals
 the textbook weak-field limit W = (4 / F) exp(−2 / (3 F)) in atomic units (Landau & Lifshitz, *Quantum Mechanics*, §77) to 1e-6, static and cycle averaged.
-Other codes differ by convention, not by physics: Luna.jl's `ionrate_ADK` multiplies by the occupancy of the shell (2 for helium) and uses a
-coefficient with l* = 0 in the Gamma functions, which together give 1.56 times the engine's static helium rate (1.5584 at 1e10 V/m, 1.5617 at 2e10 V/m; the two
-conventions predict 1.565). Compare absolute rates only after matching the electron count.
+Other codes differ by convention, not by physics. Luna.jl's `ionrate_ADK` multiplies by the occupancy of the shell (2), uses a
+coefficient with l* = 0 in the Gamma functions and leaves out the angular factor f(l, m = 0) = 2l + 1 that Ammosov, Delone and Krainov
+include. With these three factors stated, the engine reproduces Luna's published regression values to 1e-6: helium at 1e10 and 2e10 V/m
+(Luna / engine = 1.565, Ip = 0.9036 hartree) and argon 3p at 7e9 and 8e9 V/m (Luna / engine = 0.6215).
+
+The PPT rate is checked the same way against Luna's `ionrate_PPT` for helium at 800 nm (1e10 and 1.3e10 V/m, γ = 3.9 and 3.0).
+The prefactor, the exponent and the multiphoton sum are the same expression (Bergé et al., Rep. Prog. Phys. 70, 1633 (2007), eq. A14).
+The differences are all conventions:
+
+* Luna multiplies by the occupancy (2).
+* Luna gives the rate without the cycle-averaging factor, that is the engine's rate times √(π κ³ / (3F)).
+* Luna uses the Coulomb factor (1 + γ²)^(−n*) of Ilkov, Decker and Chin (J. Phys. B 25, 4005 (1992)) where the engine uses
+  Popov's (1 + 2γ/e)^(−2n*) (Phys. Usp. 47, 855 (2004)). This difference alone makes the engine 6.4 % higher at 1e10 V/m and
+  1.8 % lower at 1.3e10 V/m.
+* Luna adds the Stark shift (α_atom − α_ion) F² / 2 to Ip by default (1.3207 and 0.2811 atomic units for He and He⁺). The engine has no
+  Stark shift.
+
+With the engine's rate evaluated at the shifted Ip, the result agrees with Luna's values to 1e-6. For l = 1 gases (argon and the heavier
+noble gases), Luna's PPT also sums the m = ±1 sublevels. The engine counts m = 0 only, the sublevel that dominates in the tunnel regime,
+so in the multiphoton regime its l = 1 rates are lower than a full m sum. Compare absolute rates only after matching these conventions.
 
 γ = ω √(2 m Ip) / (e E) is the Keldysh parameter. Gas data (Ip, l, effective charge) come from the
 [gas table](gases.md); air ionises through N2 and O2 with their own densities. Solids with ionisation data in the
