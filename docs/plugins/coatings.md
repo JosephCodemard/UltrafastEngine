@@ -529,7 +529,8 @@ What the screen adds:
   thin lens phi = −k r²/(2f) with f = k w² / (4 B0), k = n ω0 / c (n: the index of the medium the beam goes on in, the incident medium after a reflection,
   the substrate after a coated face in transmission). The beam's second moment sees a weaker lens:
   the Gaussian phase is flatter than its parabola away from the axis (a quarter of the power), and the pulse's wings see less than its peak (1/√2 for a Gaussian
-  pulse), so the second-moment radius after a gap is that of a thin lens of 4√2 f (`CoatingScreenTests`).
+  pulse), so the second-moment radius after a gap is that of a thin lens of 4√2 f to first order in B0; one Rayleigh length behind a waist the change of w²
+  is (1/√2 − 4 B0/(9√3)) / (1/√2 − B0/8) of the lens's, exactly ([the Kerr lens in numbers](../reference/transverse.md#the-kerr-lens-in-numbers), `CoatingScreenTests`).
 * **The radial B.** Each point broadens at its own intensity, so the beam-integrated spectrum is narrower than the on-axis spectrum: for a Gaussian beam and
   pulse (no self-steepening) it is the average of the 1-D spectra over B uniform in [0, B0], with rms width² = Δω0² (1 + 4 B0² / (9√3)) against
   Δω0² (1 + 4 B0² / (3√3)) on the axis (`CarriedProfileTests`).

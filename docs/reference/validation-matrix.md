@@ -2,14 +2,14 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1978 tests** in 221 classes. **1578** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **68** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1984 tests** in 221 classes. **1584** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **68** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
 | [Photo-ionisation and plasma](#adkanalytictests) | `AdkAnalyticTests` | 2 | 2 |
 | [AO plugin: deformable mirror, SLM, spectral shaper and AOPDF elements](#aodevicetests) | `AoDeviceTests` | 29 | 29 |
 | [Inter-pulse ASE (both directions, spectrally resolved) and the stress-birefringence pattern](#asestresstests) | `AseStressTests` | 9 | 9 |
-| [Nonlinear envelope propagation](#bintegralquadraturetests) | `BIntegralQuadratureTests` | 5 | 5 |
+| [Nonlinear envelope propagation](#bintegralquadraturetests) | `BIntegralQuadratureTests` | 6 | 6 |
 | [Fitting plugin: Bayesian optimisation](#bayesianoptimisationtests) | `BayesianOptimisationTests` | 4 | 4 |
 | [Beam sources and masks: Hermite-Gauss, Laguerre-Gauss, Bessel, Airy, measured near fields, axicon, zone plate, vortex, slits](#beamsourcetests) | `BeamSourceTests` | 17 | 16 |
 | [Gaussian beam tracking: thermal lenses and spatio-temporal couplings](#beamtrackingtests) | `BeamTrackingTests` | 17 | 16 |
@@ -58,7 +58,7 @@ Every C# test of the engine: **1978 tests** in 221 classes. **1578** of them che
 | [Fitting plugin: coating operators and hold](#coatingoperatortests) | `CoatingOperatorTests` | 11 | 11 |
 | [Overrides: populations in coating layers in the coatings plugin's Levels 2 and 3](#coatingpopulationlevelstests) | `CoatingPopulationLevelsTests` | 5 | 5 |
 | [Overrides: populations in coating layers (Level 1.5)](#coatingpopulationtests) | `CoatingPopulationTests` | 9 | 9 |
-| [Nonlinear coating on a carried transverse profile: the pointwise thin screen (Kerr lens, radial B, radial carriers)](#coatingscreentests) | `CoatingScreenTests` | 14 | 14 |
+| [Nonlinear coating on a carried transverse profile: the pointwise thin screen (Kerr lens, radial B, radial carriers)](#coatingscreentests) | `CoatingScreenTests` | 16 | 16 |
 | [Coatings: Level 1 on slow stacks (stack group delay against the pulse)](#coatingstacktimetests) | `CoatingStackTimeTests` | 5 | 5 |
 | [Coatings: thermal effect of a mirror](#coatingthermaltests) | `CoatingThermalTests` | 10 | 10 |
 | [Coatings: Level 1 nonlinear coating with two polarisations (B1)](#coatingtwopolarisationtests) | `CoatingTwoPolarisationTests` | 9 | 9 |
@@ -102,7 +102,7 @@ Every C# test of the engine: **1978 tests** in 221 classes. **1578** of them che
 | [Foundations: JSON, expressions, NPZ, FFT, dispersion maths, materials, Fresnel, thin films, Treacy](#foundationtests) | `FoundationTests` | 11 | 7 |
 | [Fitting plugin: free-carrier long-window warning](#freecarrierwindowwarningtests) | `FreeCarrierWindowWarningTests` | 4 | 4 |
 | [FROG geometries: PG, SD, XFROG, kind inference](#frogkindstests) | `FrogKindsTests` | 5 | 5 |
-| [Gain media and amplifiers](#gainbintegraltests) | `GainBIntegralTests` | 10 | 10 |
+| [Gain media and amplifiers](#gainbintegraltests) | `GainBIntegralTests` | 11 | 11 |
 | [Gain catalogue consistency (Fuchtbauer-Ladenburg)](#gaincatalogueconsistencytests) | `GainCatalogueConsistencyTests` | 2 | 2 |
 | [Gain media, pumping, thermal lens and position-dependent properties](#gaintests) | `GainTests` | 10 | 6 |
 | [Gases: rotational Raman, indices, the refractiveindex.info database](#gastests) | `GasTests` | 8 | 7 |
@@ -133,7 +133,7 @@ Every C# test of the engine: **1978 tests** in 221 classes. **1578** of them che
 | [Overrides: coating layers (index, extinction, n2) in the transfer matrix](#layeroverridetests) | `LayerOverrideTests` | 9 | 5 |
 | [Overrides: time-dependent coating layers, ramps and the nonlinear key](#layerrampreferencetests) | `LayerRampReferenceTests` | 2 | 2 |
 | [Overrides: time-dependent coating layers in the coatings plugin's Levels 2 and 3](#layertimevaryinglevelstests) | `LayerTimeVaryingLevelsTests` | 7 | 7 |
-| [Overrides: time-dependent coating layers in reflection (first-order term)](#layertimevaryingtests) | `LayerTimeVaryingTests` | 14 | 12 |
+| [Overrides: time-dependent coating layers in reflection (first-order term)](#layertimevaryingtests) | `LayerTimeVaryingTests` | 15 | 13 |
 | [Lens sampling warning](#lenssamplingtests) | `LensSamplingTests` | 1 | 1 |
 | [Component sheet: linear elements and splitters at 515 nm / 1030 nm / 2 um, 1 ps / 10 fs, Sequential = Branched](#linearcomponenttests) | `LinearComponentTests` | 5 | 4 |
 | [Loss budget and overrides](#lossandoverridetests) | `LossAndOverrideTests` | 4 | 1 |
@@ -161,7 +161,7 @@ Every C# test of the engine: **1978 tests** in 221 classes. **1578** of them che
 | [Studies: optimisation speed (caches, threads, warm start)](#optimisationspeedtests) | `OptimisationSpeedTests` | 5 | 5 |
 | [Optimisation: core solvers, constraints, determinism, checkpoints](#optimisationtests) | `OptimisationTests` | 15 | 15 |
 | [Overrides: every numeric element key is overridable or on the reasoned allow-list](#overridablepropertiestests) | `OverridablePropertiesTests` | 9 | 9 |
-| [Overrides: complex index, n2, field profiles and Raman in add / transform mode](#overridemodeextendedtests) | `OverrideModeExtendedTests` | 7 | 6 |
+| [Overrides: complex index, n2, field profiles and Raman in add / transform mode](#overridemodeextendedtests) | `OverrideModeExtendedTests` | 8 | 7 |
 | [Overrides: modes add and transform on index and attenuation](#overridemodetests) | `OverrideModeTests` | 9 | 6 |
 | [Pedestal decomposition](#pedestaldecompositiontests) | `PedestalDecompositionTests` | 9 | 9 |
 | [Physics review 2026-10-30: dispersed rays in glass, reversed cavity passes, stress depolarisation, mode truncation](#physicsreviewtests) | `PhysicsReviewTests` | 9 | 5 |
@@ -298,6 +298,7 @@ Nonlinear envelope propagation.
 | `ArgonCell_N2ScalesAsPressureTimes273OverT_NotOver273_15` | the engine's catalogue convention (273.0 K): gas n2 given per bar at 273.0 K, scaled with the density p 273.0 / T | 2e-5 |
 | `ArgonFocusedCell_4Bar_BIntegralMatchesLeffWithIndexAndFirstOrderDispersion` | k0 n2 I0 L_eff with z_R = pi n w0^2 / (M^2 lambda) in the gas, times 1 - (2 beta2 / T0^2) (1/B) int b(z) int_0^z B dz' dz (first-order GVD acting on the SPM chirp, from the NLSE at the pulse peak) | 4e-6 |
 | `ConstantArea_LargePhasePerStep_BIntegralIsUnbiased` | k0 n2 I0 L (constant area, constant peak power) | 2e-6 |
+| `FixedSteps_PureSpm_BIntegralBiasIsTheClosedFormSimpsonTerm` | the fixed RK4IP stages on pure SPM in closed form (FixedRk4ipSpmBias): Simpson's rule over the stage rates reads B high by phi^4 / 48 to leading order (phi = B / steps per step) | 1e-12 absolute on B(30 steps) / B(1000 steps) (measured 2e-14; the bias is 1.4e-7 at 30 steps; the peak sample and the grid cancel in the ratio) |
 | `FocusedBeam_DefaultTolerance_BIntegralMatchesLeffFormula_At515_1030_2000nm` | k0 n2 I0 L_eff, L_eff = z_R [atan((L - z_w)/z_R) + atan(z_w/z_R)] (Gaussian-beam on-axis intensity, e.g. Siegman, Lasers, ch. 17) | 3e-5 |
 | `FocusedBeam_FixedSteps_BIntegralMatchesLeffFormula_WithTheIndexInTheRayleighRange` | k0 n2 I0 L_eff with z_R = pi n w0^2 / (M^2 lambda) in a medium of index n | 1e-6 |
 
@@ -1072,11 +1073,13 @@ Nonlinear coating on a carried transverse profile: the pointwise thin screen (Ke
 | `KerrOperator_OnACarriedProfile_RunsThePointwiseScreen` | definition: the plain kerr operator on an exact carried profile runs the same pointwise screen (S0 decision closed): the profile stays exact and its on-axis phase is B0 | kerrBRad 1e-4; Kerr-lens focal length 1e-3 |
 | `KerrScreen_CollapsedProfile_KeepsTheFluenceAndRadius_EvenFromAOneSampleSource` (slow) | conservation: a Kerr phase keeps \|E_m(t)\| at every point, so the fluence profile and the second-moment radius after the screen equal the input's; the collapsed profile (at least 48 stored frequencies, whatever the input's) must give them back when re-expanded, although SPM gives every radius its own spectrum | re-expanded fluence 3e-3 of the peak fluence at every point, second-moment radius 1e-3 relative (B0 = 1, sources with 1 and 48 stored frequencies; measured values printed) |
 | `KerrScreen_PhaseAtEveryPoint_IsB0TimesTheLocalIntensity` (slow) | thin Kerr layer without dispersion or self-steepening: A(t) -> A(t) exp(i k0 n2L I(t)), so the phase at the pulse peak of each grid point is B0 I(r) / I0 (B0 = k0 n2L I0); the Gaussian profile gives I(r) / I0 = exp(-2 r^2 / w^2) | 1e-10 of B0 against k0 n2L I_m (the point's own intensity); 1e-6 for I_m / I0 against exp(-2 r^2 / w^2) (sampling of the profile on the Hankel grid) |
-| `KerrScreen_PlusAGap_GivesTheSecondMomentRadiusOfTheEquivalentThinLens` | paraxial moment theorem (Siegman, Lasers, ch. 17; Vlasov, Petrishchev & Talanov 1971): after a thin phase screen <r^2>(z) = <r^2>0 + (2 z / k) <r dphi/dr> + O(z^2), the average over the beam's energy in r and t (the spectrally weighted moment, by Parseval); for phi = B0 p(t) exp(-2 r^2 / w^2) on a Gaussian beam and a Gaussian pulse (power shape p) <r dphi/dr> = -(B0 / 2) (integral p^2 / integral p) = -B0 / (2 sqrt 2), the value of a thin lens of focal length 4 sqrt(2) f (f = k w^2 / (4 B0), the near-axis lens at the pulse peak); the O(z^2) terms differ by O(B0^2) | 2e-2 on the ratio (w_free^2 - w^2) screen / lens (the O(z^2) and O(B0^2) terms); 1e-3 relative on the second-moment radius after a gap of one Rayleigh length (B0 = 0.05, 48 stored frequencies) |
+| `KerrScreen_PlusAGap_GivesTheSecondMomentRadiusOfTheEquivalentThinLens` | paraxial moment theorem (Siegman, Lasers, ch. 17; Vlasov, Petrishchev & Talanov 1971): after a thin phase screen <r^2>(z) = <r^2>0 + (2 z / k) <r dphi/dr> + O(z^2), the average over the beam's energy in r and t (the spectrally weighted moment, by Parseval); for phi = B0 p(t) exp(-2 r^2 / w^2) on a Gaussian beam and a Gaussian pulse (power shape p) <r dphi/dr> = -(B0 / 2) (integral p^2 / integral p) = -B0 / (2 sqrt 2), the value of a thin lens of focal length 4 sqrt(2) f (f = k w^2 / (4 B0), the near-axis lens at the pulse peak); the O(z^2) terms differ by O(B0^2) | 3e-3 on the ratio (w_free^2 - w^2) screen / lens against its exact value with the O(z^2) terms (ExactScreenOverLensRatio, 0.9907 at B0 = 0.05; the rest is the interpolation between 48 stored frequencies); 1e-3 relative on the second-moment radius after a gap of one Rayleigh length (B0 = 0.05, 48 stored frequencies; radii weighted bin by bin over the spectrum) |
+| `KerrScreen_PlusAGap_MatchesTheExactMomentFormula` (slow) | paraxial moment theorem, exact for free propagation (Siegman, Lasers, ch. 17): <r^2>(z) = <r^2>0 + (2 z / k) <r dphi/dr> + (z^2 / k^2) <\|grad E\|^2> / <\|E\|^2>, averages over r and t (Parseval). For phi = B0 p(t) exp(-2 r^2 / w^2) on a Gaussian beam at its waist and a Gaussian pulse: <r dphi/dr> = -B0 / (2 sqrt 2), <\|grad phi\|^2> = 8 B0^2 / (9 sqrt(3) w^2) (integral p^3 / integral p = 1 / sqrt 3); a thin lens F: w^2 = w0^2 ((1 - z/F)^2 + (z/z_R)^2). At z = z_R and F = 4 sqrt(2) f: (w_free^2 - w^2) screen / lens = (1/sqrt2 - 4 B0 / (9 sqrt 3)) / (1/sqrt2 - B0 / 8): 0.94121 at B0 = 0.3, 0.99441 at 0.03 | 1e-3 on the ratio with 192 stored frequencies, 3e-3 with 48 (measured 5e-4 / 1e-4 and 2e-3: the linear interpolation of the stored profile between frequencies, second order in their spacing); the radius is the bin-by-bin spectrally weighted second moment |
 | `KerrScreen_PointNearTheAxis_EqualsTheOneDimensionalRunAtItsIntensity` (slow) | scaling invariance of the 1-D envelope equation: A -> c A with area -> c^2 area gives the same intensity and the output c A'; so the point nearest the axis equals the 1-D run of the pulse at the area 1 / \|P_m\|^2 (its intensity) | 1e-10 of the peak field |
 | `KerrScreen_QuadraticPhaseNearTheAxis_GivesTheKerrLensFocalLength` (slow) | phi(r) = B0 exp(-2 r^2 / w^2) = B0 - 2 B0 r^2 / w^2 + O(r^4) = -k r^2 / (2 f) near the axis, so f = k w^2 / (4 B0) (k = omega_0 / c in vacuum; focusing phase as TransverseOps.ApplyLens) | 1e-3 relative (least-squares fit a + c r^2 + d r^4 over r < 0.1 w); the reported coatingKerrLensFocalLengthM 1e-3 |
 | `LevelOneAndAHalf_OffAxisBand_KeepsItsCarrierChange` (slow) | scaling invariance of the 1-D envelope equation (as KerrScreen_PointNearTheAxis_EqualsTheOneDimensionalRunAtItsIntensity): every grid point of a Level 1.5 screen equals the 1-D Level 1.5 run of its own field at an area of 1 m^2, also a point whose band lies outside the most loaded point's (spatial chirp: a Gaussian at 0.9 omega_0 on the axis, a ring at 1.1 omega_0) | 1e-12 of the point's peak field; the carrier change of the ring is about 1.7e-3 of its field |
 | `ScreenWarnings_AreTheSameForAnyThreadCount` (slow) | definition: the warnings of the pointwise screen do not depend on the thread schedule (the long-window warning of Level 1 carriers without a collision time, once per run, from the most loaded point) | identical warnings, twice each at 1, 2 and 8 threads |
+| `SpectralSecondMoment_OfAFreeGaussianBeam_IsTheSpectrumWeightedMeanOnAnyGrid` | a Gaussian beam of waist w (the same at every frequency) after free space z: w^2(omega) = w^2 (1 + (2 c z / (omega w^2))^2) at each frequency, so the beam's second moment is the spectrum-weighted mean of it (computed here bin by bin on the grid's spectrum) | 2e-6 relative on w^2 (the non-paraxial k_z, (lambda / pi w)^2 = 4e-7; the moments interpolated between 48 stored frequencies); the same to 2e-6 on two grids |
 
 ## CoatingStackTimeTests
 
@@ -1769,6 +1772,7 @@ Gain media and amplifiers.
 
 | test | reference | tolerance |
 |---|---|---|
+| `Amplifier_MultipassElement_ReportsTheSumOfThePassExponentialMeans` | B = sum over passes k of k0 n2 P_k L / A * (G - 1) / ln G (P_k = P0 (G T)^k entering pass k, T = 1 - loss between passes; G = exp(g L); A = pi w^2 / 2, k0 = omega0 / c at the pulse carrier) for a shape-preserving pulse: flat cross sections, a host of constant index, no saturation | 1e-6 on the reported B of one pass and of four (P0 and the energy entering each pass taken from the run); 5e-6 on the energy per pass against G^k (the pulse takes 1e-7 of the inversion per pass) |
 | `FrantzNodvikScale_AtSmallFluence_MatchesItsSeries` | Frantz & Nodvik, J. Appl. Phys. 34, 2346 (1963): ln G = ln(ln(1 + G0 (e^x - 1)) / x); its expansion for small x = F / F_sat (derived here): s = ln G / ln G0 = 1 + (a x + (b - a^2 / 2) x^2) / ln G0 with a = (1 - G0) / 2, b = 1/6 - G0 / 2 + G0^2 / 3 | 1e-12 absolute on s for x from 1e-12 to 1e-6 (the series' third-order term is below 1e-15 there); the plain ln(1 + G0 (e^x - 1)) was off by up to 3e-6 in s between x = 1e-9 and 1e-6 (measured 5.7e-14 now) |
 | `GainWithDispersion_B_AtManySlices_HasNoRoundingFloor` (slow) | as GainWithDispersion_B_IsSecondOrderInTheSliceLength: B = k0 n2 / A * int_0^L P0 G^(z/L) / sqrt(1 + (beta2 z / T0^2)^2) dz (Agrawal, Nonlinear Fiber Optics, eq. 3.2.10) | 1e-7 relative at 1024 slices (measured 2.5e-8, the quadrature error expected from 6.4e-6 at 64 slices; before the stable Frantz-Nodvik scale a floor of a few 1e-6 from cancellation in ln(1 + G0 (e^x - 1))) |
 | `GainWithDispersion_B_IsSecondOrderInTheSliceLength` | B = k0 n2 / A * int_0^L P0 G^(z/L) / sqrt(1 + (beta2 z / T0^2)^2) dz: peak power of a transform-limited Gaussian (power exp(-t^2/T0^2)) under group-delay dispersion beta2 z and flat gain (Agrawal, Nonlinear Fiber Optics, eq. 3.2.10), integral by Simpson's rule | measured relative error (GDD 6e4 fs^2 over 10 mm, T0 300 fs, G = 10): 1.13e-4 at 16 slices, 2.8e-5 at 32 (4x per halving); asserted 1.5e-4, 4e-5 and a ratio of 3.5 to 4.5 |
@@ -2329,6 +2333,7 @@ Overrides: time-dependent coating layers in reflection (first-order term).
 
 | test | reference | tolerance |
 |---|---|---|
+| `AbsorbingBaseLayer_ChangeAcrossThePulse_BooksTheSilversOwnAbsorptionAsAbsorption_SAndP` | Quasi-static transfer matrix (Abeles) of the n + i k + dN(t) stack: reflected, transmitted and absorbed energy of each time sample; first-order transmission by Lorentz reciprocity (field of the reversed stack lit from the substrate) | 2e-2 of each booked part (the change is quasi-static to 1 / (omega tau) = 4e-4 and first order in \|dN / N\| ~ 1e-4; measured below 3e-3); the ledger closes to 1e-9 of the input |
 | `AbsorbingBaseLayer_ChangeAtTheArrival_BooksTheAbsorptionOfTheChangedStack` | Transfer matrix (Abeles, coatings.response): absorptance and reflectance of the protected silver stack with and without the change | 1e-6 relative; closure 1e-9 of the input |
 | `AbsorbingBaseLayer_SlowChange_EqualsTheQuasiStaticTransferMatrixOfTheComplexStack_SAndP` | Quasi-static transfer matrix (Abeles) of the n + i k stack; first-order perturbation d r = i k0^2/(2 beta0) int d eps E^2 dz with d eps = 2 (n + i k) dN | 1e-3 of the change of the field |
 | `ChangePresentAtTheArrival_EqualsTheStaticTransferMatrix_Exactly_SAndP` | Transfer matrix (Abeles) r(n + d) / r(n) of the stack at the arrival | 1e-9 of the field (round-off) |
@@ -2777,6 +2782,7 @@ Overrides: complex index, n2, field profiles and Raman in add / transform mode.
 | `FieldAdd_OnAnElementWithoutProfile_StartsFromTheNeutralValue` | Beer-Lambert exp(-alpha L) for a uniform added absorption (base 0) | 1e-12 |
 | `FieldTransform_WithBaseIdentity_EqualsNoOverride_InASpatialRun` | identity: transform "base" on indexProfile, absorptionProfile and n2Scale returns the element's own profiles | 1e-15 of the peak field |
 | `N2_AddAndTransform_ScaleTheBIntegral` | B = (omega0 / c) n2 I L for pure SPM without dispersion: linear in n2, so B(n2 + dn2) / B(n2) = (n2 + dn2) / n2 | 1e-12 |
+| `N2_AddAtLargerB_RatioMissIsTheClosedFormBiasOfTheStepper` | B linear in n2 for pure SPM, and the closed-form bias of the fixed RK4IP stepper's reported B (BIntegralQuadratureTests.FixedRk4ipSpmBias, phi^4 / 48 to leading order): B_add / B = ((n2 + dn2) / n2) (1 + bias(B_add)) / (1 + bias(B)) | 2e-13 absolute on the ratio (the miss from (n2 + dn2) / n2 is about 2e-12 at B = 0.9 rad in 400 steps) |
 | `RamanAdd_GivesAUnitIntegralKernel` | kernel normalisation: every Raman kernel has unit integral on the grid; add gives the sum of the parts weighted by their integrals (see RamanAdd_WeightsTheKernelsByTheirIntegral) | 1e-12 |
 | `RamanAdd_WeightsTheKernelsByTheirIntegral` | Adding kernels adds their integrals: h = (S_a h_a/S_a + S_b h_b/S_b) / (S_a + S_b); a part with a tenth of the integral enters with a tenth of the weight; an explicit weight replaces the part's own integral | 1e-12 per sample, 1e-15 on the anisotropic fraction |
 | `UnsupportedModeOrModel_IsAnErrorThatSaysWhatWorks` | -- | -- |

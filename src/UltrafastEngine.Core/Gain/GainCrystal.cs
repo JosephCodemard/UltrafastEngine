@@ -482,7 +482,7 @@ namespace UltrafastEngine.Gain
             var half = new Complex[n]; for (int i = 0; i < n; i++) half[i] = Complex.FromPolarCoordinates(1, d.KRel[i] * dz / 2);
             bool dispersive = d.KRel.Any(k => k != 0);
             // SPM sub-steps from the B-integral estimate of the pass (peak power at the entrance, unsaturated gain)
-            int spmEvery = 0; double kerr = (g.CarrierOmega / C) * n2;
+            int spmEvery = 0; double kerr = (g.ReportOmega / C) * n2;   // k0 at the requested carrier, as the envelope Kerr term (Nonlinear.cs), not at the snapped lattice centre
             double[] sPrev = null;   // the power shape P(t) / E at the start of the sub-step
             double eNow = SpectralEnergy(ax, hasY ? ay : null), stepW = 0, passW = 0;
             if (n2 != 0)
@@ -787,7 +787,7 @@ namespace UltrafastEngine.Gain
                         double eOut = SpectralEnergy(row, null), leff = eOut > 0 ? dz * LogMean(eIn, eOut) / eOut : dz;
                         SpectralTransform.FreqToTimeInPlace(row);
                         double sc = n2s != null ? n2s[m] : 1;
-                        for (int i = 0; i < n; i++) { double I = row[i].Real * row[i].Real + row[i].Imaginary * row[i].Imaginary, phi = (g.CarrierOmega / C) * sc * n2 * I * leff; row[i] *= Complex.FromPolarCoordinates(1, phi); pk = Math.Max(pk, phi); }
+                        for (int i = 0; i < n; i++) { double I = row[i].Real * row[i].Real + row[i].Imaginary * row[i].Imaginary, phi = (g.ReportOmega / C) * sc * n2 * I * leff; row[i] *= Complex.FromPolarCoordinates(1, phi); pk = Math.Max(pk, phi); }
                         SpectralTransform.TimeToFreqInPlace(row);
                     }
                     Array.Copy(row, 0, Ek, m * n, n);

@@ -57,13 +57,19 @@ def compare(scale):
     return w, (w[0] ** 2 - w[1] ** 2) / (w[0] ** 2 - w[2] ** 2)
 
 
+def exact_ratio(b):
+    """(w_free^2 - w^2) of the screen over that of the lens at 4 sqrt(2) f, one Rayleigh length behind the waist (the moment theorem, exact)."""
+    return (1 / np.sqrt(2) - 4 * b / (9 * np.sqrt(3))) / (1 / np.sqrt(2) - b / 8)
+
+
 w, ratio = compare(1.0)
 print(f"radius after {GAP_M:.3f} m: free {w[0] * 1e3:.5f} mm, coating {w[1] * 1e3:.5f} mm, thin lens 4 sqrt(2) f {w[2] * 1e3:.5f} mm, thin lens f {w[3] * 1e3:.5f} mm")
 w_weak, ratio_weak = compare(1 / 6)
-print(f"(w_free^2 - w^2) of the coating over that of the lens at 4 sqrt(2) f: {ratio:.4f} (B0 = {b0:.3f}), {ratio_weak:.4f} (B0 = {b0 / 6:.3f})")
+print(f"(w_free^2 - w^2) of the coating over that of the lens at 4 sqrt(2) f: {ratio:.4f} (exact {exact_ratio(b0):.4f}, B0 = {b0:.3f}), "
+      f"{ratio_weak:.4f} (exact {exact_ratio(b0 / 6):.4f}, B0 = {b0 / 6:.3f})")
 assert abs(v["kerrBRad"] / b0 - 1) < 1e-3 and abs(v["coatingKerrLensFocalLengthM"] / f_m - 1) < 1e-3, "B0 and the focal length"
 assert abs(v["coatingBeamAveragedBRad"] / (b0 / 2) - 1) < 1e-3, "beam-averaged B = B0 / 2"
-assert abs(ratio_weak - 1) < 0.025 and abs(ratio - 1) < 0.08, "the second moment sees the lens of 4 sqrt(2) f (the moment theorem is exact to first order in the gap)"
+assert abs(ratio / exact_ratio(b0) - 1) < 3e-3 and abs(ratio_weak / exact_ratio(b0 / 6) - 1) < 3e-3, "the moment theorem (48 stored frequencies: 2e-3)"
 assert abs(w[1] / w[2] - 1) < 1e-2 and abs(w[1] / w[3] - 1) > 0.1, "and not the lens of f (the check can tell)"
 print("checks passed")
 # snippet end

@@ -17,8 +17,9 @@
 // uses the carrier standing wave instead of each frequency's field (CoatingDepthFields.InstantaneousLimit). For a change that is constant in time
 // the term is d r / r of the static transfer matrix at first order. The work of the induced current on the field,
 // (kappa / (n0 c cos theta0)) sum_j W_j sum_c sum_omega Im[e_c,j(omega)^* omega P_c,j(omega)], is split into the part of Im d eps (absorption)
-// and the part of Re d eps (energy exchanged with the modulation). For an absorbing base layer this is the direct term only: the change of the
-// base layers' own absorption through the change of the field is not separated (it is booked with the transmitted part; the ledger closes).
+// and the part of Re d eps (energy exchanged with the modulation). In a stack with an absorbing layer the change of the field also changes that
+// layer's own absorption Im(eps) d|E|^2: TransmittedChange gives the change of the transmitted light by reciprocity (the reversed stack lit from
+// the substrate, read at the depths of the change), and the caller books the rest of the term's energy change as absorption.
 //
 // Validity: first order in the change across the pulse (the change of the reflected field is small: the run warns above 5 %); the envelope must
 // resolve the change (slower than a tenth of the carrier frequency: the run warns otherwise); the depth fields are solved on the pulse's band, so
@@ -46,6 +47,8 @@
 //     static CoatingLayerModulationResult RunTwoFields(fx, sx, fy, sy, omegaAbs, dtS, dEpsAt)   s and p light at oblique incidence: each with its own fields
 //     static double RelativeRate(Complex[][] dEps, double[] t, double[] power)   largest |d dEps/dt| / |dEps| where the pulse has power (1/s)
 //     static double OutOfBandFraction(Complex[][] dEps, Complex[] a, int first, int count)   share of F[d eps a] outside the solved band
+//     static bool AnyAbsorbingLayer(layers, omega); static double TransmittedChange(incident, substrate, layers, thetaRad, p, f, before, after, omegaAbs, dEpsAt)
+//                                                                  the change of the transmitted energy (units of sum |S|^2), net of the share r(omega) books
 //     static void For(bool serial, int from, int to, Action<int> body)          Parallel.For, or a loop on the calling thread for user code
 using System;
 using System.Collections.Generic;
@@ -411,6 +414,82 @@ namespace UltrafastEngine.Physics
             a.FirstOrderSize = Math.Max(a.FirstOrderSize, b.FirstOrderSize);
             a.WeakBins += b.WeakBins; a.WeakFraction = Math.Max(wa, wb);
             return a;
+        }
+
+        /// <summary>True when a layer of the stack absorbs at <paramref name="omega"/> (Im of its complex index above 0): only then does the change of the field
+        /// move the absorption of the static layers, and <see cref="TransmittedChange"/> is needed to split the rest of the energy change.</summary>
+        public static bool AnyAbsorbingLayer(IReadOnlyList<FilmLayer> layers, double omega)
+        {
+            foreach (var l in layers) if (ThinFilm.ComplexIndex(l.Material, omega).Imaginary > 0) return true;
+            return false;
+        }
+
+        /// <summary>
+        /// The first-order change of the transmitted energy by the time-varying term, minus what the surface's own transmission of the unchanged stack
+        /// takes from the changed spectrum (the share booked with r(omega)), in units of sum |S|^2 (times the Parseval factor: J). By Lorentz reciprocity
+        /// (as <see cref="CoatingNonlinearity.TransmissionWeights"/>) the polarisation P_c,j(omega) = F[d eps_j e_c,j](omega) changes the tangential
+        /// transmitted amplitude by d T(omega) = (i omega s_s^2 / (2 c n_s cos theta_s)) sum_j W_j sum_c E_rev,c(z_j, omega) P_c,j(omega), E_rev the field of
+        /// the reversed stack lit from the substrate (heights from the other side, z read with + sign) and s_s = cos theta_s (p) or 1 (s); relative to the
+        /// static transmitted amplitude t s0 S, g = d T / (t s0), so the transmitted energy of a bin moves by T0 (|S + g|^2 - |S|^2) (T0 the transmittance).
+        /// Returns sum over the band of T0 [(|S + g|^2 - |S|^2) - (|after|^2 - |S|^2)], <paramref name="after"/> the spectrum after the term, before r.
+        /// The rest of the term's energy change (what is neither reflected, nor the direct absorption Im d eps |e|^2, nor the work, nor this) is the change
+        /// of the static layers' own absorption Im(eps) d|E|^2 through the change of the field. 0 at bins beyond the substrate's critical angle.
+        /// </summary>
+        public static double TransmittedChange(Material incident, Material substrate, IReadOnlyList<FilmLayer> layers, double thetaRad, bool p, CoatingDepthFields f,
+            Complex[] before, Complex[] after, double[] omegaAbs, Func<int, Complex[]> dEpsAt)
+        {
+            int N = before.Length, ns = f.Samples, k0 = f.BandFirst, nb = f.BandCount, nl = layers.Count;
+            var rev = new List<FilmLayer>(layers); rev.Reverse();
+            double s0 = p ? Math.Cos(thetaRad) : 1.0;
+            var rx = new Complex[ns][]; var rz = p ? new Complex[ns][] : null;
+            for (int j = 0; j < ns; j++) { rx[j] = new Complex[nb]; if (p) rz[j] = new Complex[nb]; }
+            var fac = new Complex[nb]; var t0 = new double[nb];
+            For(CallsUserCode(layers), 0, nb, i =>
+            {
+                int k = k0 + i; double w = omegaAbs[k];
+                if (!(w > 0.2 * f.OmegaC) || f.R[k] == Complex.Zero) return;
+                double xi = incident.IndexAt(w) * Math.Sin(thetaRad);
+                var nsw = ThinFilm.ComplexIndex(substrate, w); var cs = ThinFilm.CosTheta(nsw, xi); var nsc = nsw * cs;
+                if (Math.Abs(nsc.Real) < 1e-9) return;
+                PolSolution fw, rv;
+                try { fw = ThinFilmFields.Solve(incident, substrate, layers, w, xi, p); rv = ThinFilmFields.Solve(substrate, incident, rev, w, xi, p); }
+                catch (ArithmeticException) { return; }
+                if (fw.TTangential == Complex.Zero || double.IsNaN(fw.TTangential.Real)) return;
+                var ss = p ? cs : Complex.One;
+                fac[i] = Complex.ImaginaryOne * w / (2 * C) * ss * ss / (nsc * fw.TTangential * s0);
+                t0[i] = fw.Transmittance;
+                for (int j = 0; j < ns; j++)
+                {
+                    var lf = rv.Layers[nl - 1 - f.Layer[j]]; var (b, c) = lf.At(lf.ThicknessM - f.DepthM[j]);
+                    rx[j][i] = b; if (p) rz[j][i] = ThinFilmFields.LongitudinalE(c, xi, lf.Nc);
+                }
+            });
+            var g = new Complex[N]; var buf = new Complex[N]; var src = new Complex[N];
+            void Add(Complex[] gen, Complex[] read, Complex[] de, double W)
+            {
+                Array.Clear(buf, 0, N);
+                for (int i = 0; i < nb; i++) buf[k0 + i] = before[k0 + i] * gen[i];
+                var e = SpectralTransform.FreqToTime(buf);
+                for (int t = 0; t < N; t++) src[t] = de[t] * e[t];
+                var pw = SpectralTransform.TimeToFreq(src);
+                for (int i = 0; i < nb; i++) if (read[i] != Complex.Zero) g[k0 + i] += W * read[i] * pw[k0 + i];
+            }
+            for (int j = 0; j < ns; j++)
+            {
+                var de = dEpsAt(j);
+                if (de == null) continue;
+                Add(f.Ex[j], rx[j], de, f.WeightM[j]);
+                if (p) Add(f.Ez[j], rz[j], de, f.WeightM[j]);
+            }
+            double total = 0;
+            for (int i = 0; i < nb; i++)
+            {
+                if (!(t0[i] > 0)) continue;
+                int k = k0 + i; var s = before[k]; var gk = fac[i] * g[k]; var sg = s + gk;
+                double s2 = s.Real * s.Real + s.Imaginary * s.Imaginary, a2 = after[k].Real * after[k].Real + after[k].Imaginary * after[k].Imaginary;
+                total += t0[i] * ((sg.Real * sg.Real + sg.Imaginary * sg.Imaginary - s2) - (a2 - s2));
+            }
+            return total;
         }
 
         /// <summary>local(omega) += W sign E_read(omega) omega F[d eps e](omega) over the band; the work W sum Im[e(omega)^* omega F[x e](omega)] for

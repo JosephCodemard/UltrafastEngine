@@ -148,24 +148,70 @@ namespace UltrafastEngine.Tests
         }
         private static JsonObject Gap(double d) => O("id", "g", "type", "gap", "lengthM", d, "material", "Vacuum", "transverse", O("model", "radial", "points", 384, "radiusM", 4 * W0, "spectralSamples", 1));
 
-        [Test(Category = "transverse", Reference = "paraxial moment theorem (Siegman, Lasers, ch. 17; Vlasov, Petrishchev & Talanov 1971): after a thin phase screen <r^2>(z) = <r^2>0 + (2 z / k) <r dphi/dr> + O(z^2), the average over the beam's energy in r and t (the spectrally weighted moment, by Parseval); for phi = B0 p(t) exp(-2 r^2 / w^2) on a Gaussian beam and a Gaussian pulse (power shape p) <r dphi/dr> = -(B0 / 2) (integral p^2 / integral p) = -B0 / (2 sqrt 2), the value of a thin lens of focal length 4 sqrt(2) f (f = k w^2 / (4 B0), the near-axis lens at the pulse peak); the O(z^2) terms differ by O(B0^2)", Tolerance = "2e-2 on the ratio (w_free^2 - w^2) screen / lens (the O(z^2) and O(B0^2) terms); 1e-3 relative on the second-moment radius after a gap of one Rayleigh length (B0 = 0.05, 48 stored frequencies)")]
+        [Test(Category = "transverse", Reference = "paraxial moment theorem (Siegman, Lasers, ch. 17; Vlasov, Petrishchev & Talanov 1971): after a thin phase screen <r^2>(z) = <r^2>0 + (2 z / k) <r dphi/dr> + O(z^2), the average over the beam's energy in r and t (the spectrally weighted moment, by Parseval); for phi = B0 p(t) exp(-2 r^2 / w^2) on a Gaussian beam and a Gaussian pulse (power shape p) <r dphi/dr> = -(B0 / 2) (integral p^2 / integral p) = -B0 / (2 sqrt 2), the value of a thin lens of focal length 4 sqrt(2) f (f = k w^2 / (4 B0), the near-axis lens at the pulse peak); the O(z^2) terms differ by O(B0^2)", Tolerance = "3e-3 on the ratio (w_free^2 - w^2) screen / lens against its exact value with the O(z^2) terms (ExactScreenOverLensRatio, 0.9907 at B0 = 0.05; the rest is the interpolation between 48 stored frequencies); 1e-3 relative on the second-moment radius after a gap of one Rayleigh length (B0 = 0.05, 48 stored frequencies; radii weighted bin by bin over the spectrum)")]
         public void KerrScreen_PlusAGap_GivesTheSecondMomentRadiusOfTheEquivalentThinLens()
         {
             double b0 = 0.05, k = W(Lam) / C, f = k * W0 * W0 / (4 * b0), zr = k * W0 * W0 / 2;
             var src = Source(); src.GetObject("transverse").Set("spectralSamples", 48);
             var gap = Gap(zr); gap.GetObject("transverse").Set("spectralSamples", 48);
             var screen = Go(Sys(src, Coating(), gap), Run(PeakFor(b0)));
-            double wScreen = screen.Output.Profile.SecondMomentRadius().Wx;
-            double WLens(double fl) => Go(Sys(src, O("id", "l", "type", "lens", "focalLengthM", fl), gap), Run(PeakFor(b0))).Output.Profile.SecondMomentRadius().Wx;
-            double wFree = Go(Sys(src, gap), Run(PeakFor(b0))).Output.Profile.SecondMomentRadius().Wx;
+            double Wr(RunResult r) => TransverseOps.SecondMomentRadius(r.Output.Profile, r.Output).Wx;
+            double wScreen = Wr(screen);
+            double WLens(double fl) => Wr(Go(Sys(src, O("id", "l", "type", "lens", "focalLengthM", fl), gap), Run(PeakFor(b0))));
+            double wFree = Wr(Go(Sys(src, gap), Run(PeakFor(b0))));
             double wEq = WLens(4 * Math.Sqrt(2) * f), wf = WLens(f);
             Console.WriteLine("  w after z_R: free " + wFree.ToString("G8") + ", screen " + wScreen.ToString("G8") + ", lens 4 sqrt2 f " + wEq.ToString("G8") + ", lens f " + wf.ToString("G8") + " m; (w_free^2 - w^2) screen / lens = " + ((wFree * wFree - wScreen * wScreen) / (wFree * wFree - wEq * wEq)).ToString("G6"));
-            // the Kerr part of w^2 (w_free^2 - w^2 is about 2 % of w^2 here, so a tolerance on w alone would hide a wrong lens): screen / lens = 1
+            // the Kerr part of w^2 (w_free^2 - w^2 is about 2 % of w^2 here, so a tolerance on w alone would hide a wrong lens): screen / lens = 1 - O(B0)
             double ratio = (wFree * wFree - wScreen * wScreen) / (wFree * wFree - wEq * wEq);
-            Assert.Close(1.0, ratio, 2e-2, 0, "(w_free^2 - w^2) of the screen over that of the thin lens at 4 sqrt(2) f");
+            Assert.Close(ExactScreenOverLensRatio(b0), ratio, 3e-3, 0, "(w_free^2 - w^2) of the screen over that of the thin lens at 4 sqrt(2) f");
             Assert.Close(wEq, wScreen, 1e-3, 0, "second-moment radius after the screen and a gap = thin lens at 4 sqrt(2) f");
             Assert.Greater(Math.Abs(wScreen - wf) / wf, 5e-3, "and not the lens at the near-axis peak f");
             Assert.Less(wScreen, wFree, "the Kerr screen focuses");
+        }
+
+        /// <summary>The exact (w_free^2 - w^2) of the screen over that of the thin lens of 4 sqrt(2) f, one Rayleigh length z_R = k w^2 / 2 behind a waist:
+        /// (1 / sqrt 2 - 4 B0 / (9 sqrt 3)) / (1 / sqrt 2 - B0 / 8) (derivation in the test's Reference).</summary>
+        public static double ExactScreenOverLensRatio(double b0) => (1 / Math.Sqrt(2) - 4 * b0 / (9 * Math.Sqrt(3))) / (1 / Math.Sqrt(2) - b0 / 8);
+
+        [Test(Category = "transverse", Slow = true, Reference = "paraxial moment theorem, exact for free propagation (Siegman, Lasers, ch. 17): <r^2>(z) = <r^2>0 + (2 z / k) <r dphi/dr> + (z^2 / k^2) <|grad E|^2> / <|E|^2>, averages over r and t (Parseval). For phi = B0 p(t) exp(-2 r^2 / w^2) on a Gaussian beam at its waist and a Gaussian pulse: <r dphi/dr> = -B0 / (2 sqrt 2), <|grad phi|^2> = 8 B0^2 / (9 sqrt(3) w^2) (integral p^3 / integral p = 1 / sqrt 3); a thin lens F: w^2 = w0^2 ((1 - z/F)^2 + (z/z_R)^2). At z = z_R and F = 4 sqrt(2) f: (w_free^2 - w^2) screen / lens = (1/sqrt2 - 4 B0 / (9 sqrt 3)) / (1/sqrt2 - B0 / 8): 0.94121 at B0 = 0.3, 0.99441 at 0.03", Tolerance = "1e-3 on the ratio with 192 stored frequencies, 3e-3 with 48 (measured 5e-4 / 1e-4 and 2e-3: the linear interpolation of the stored profile between frequencies, second order in their spacing); the radius is the bin-by-bin spectrally weighted second moment")]
+        public void KerrScreen_PlusAGap_MatchesTheExactMomentFormula()
+        {
+            double k = W(Lam) / C, zr = k * W0 * W0 / 2;
+            foreach (var (b0, samples, tol) in new[] { (0.3, 192, 1e-3), (0.03, 192, 1e-3), (0.3, 48, 3e-3) })
+            {
+                double f = k * W0 * W0 / (4 * b0);
+                var src = Source(); src.GetObject("transverse").Set("spectralSamples", samples);
+                var gap = Gap(zr); gap.GetObject("transverse").Set("spectralSamples", samples);
+                double Wr(RunResult r) => TransverseOps.SecondMomentRadius(r.Output.Profile, r.Output).Wx;
+                double wScreen = Wr(Go(Sys(src, Coating(), gap), Run(PeakFor(b0))));
+                double wLens = Wr(Go(Sys(src, O("id", "l", "type", "lens", "focalLengthM", 4 * Math.Sqrt(2) * f), gap), Run(PeakFor(b0))));
+                double wFree = Wr(Go(Sys(src, gap), Run(PeakFor(b0))));
+                double ratio = (wFree * wFree - wScreen * wScreen) / (wFree * wFree - wLens * wLens), exact = ExactScreenOverLensRatio(b0);
+                Console.WriteLine("  B0 = " + b0 + ", " + samples + " stored frequencies: ratio " + ratio.ToString("G6") + ", exact " + exact.ToString("G6") + " (" + (ratio / exact - 1).ToString("G3") + ")");
+                Assert.Close(exact, ratio, tol, 0, "(w_free^2 - w^2) of the screen over that of the lens at 4 sqrt(2) f, B0 = " + b0 + ", " + samples + " samples");
+            }
+        }
+
+        [Test(Category = "transverse", Reference = "a Gaussian beam of waist w (the same at every frequency) after free space z: w^2(omega) = w^2 (1 + (2 c z / (omega w^2))^2) at each frequency, so the beam's second moment is the spectrum-weighted mean of it (computed here bin by bin on the grid's spectrum)", Tolerance = "2e-6 relative on w^2 (the non-paraxial k_z, (lambda / pi w)^2 = 4e-7; the moments interpolated between 48 stored frequencies); the same to 2e-6 on two grids")]
+        public void SpectralSecondMoment_OfAFreeGaussianBeam_IsTheSpectrumWeightedMeanOnAnyGrid()
+        {
+            double zr = W(Lam) / C * W0 * W0 / 2;
+            var src = Source(); src.GetObject("transverse").Set("spectralSamples", 48);
+            var gap = Gap(zr); gap.GetObject("transverse").Set("spectralSamples", 48);
+            foreach (var grid in new[] { O("auto", false, "n", 2048, "windowS", 4e-12), O("auto", false, "n", 4096, "windowS", 9e-12) })
+            {
+                var r = Go(Sys(src, gap), Spec(O("shape", "gaussian", "centerWavelengthM", Lam, "durationFwhmS", 100e-15, "peakPowerW", 1e3), O("grid", grid)));
+                var p = r.Output; var om = p.Grid.OmegaAbsolute;
+                double s0 = 0, s1 = 0;
+                for (int i = 0; i < om.Length; i++)
+                {
+                    double e = p.Ax[i].Real * p.Ax[i].Real + p.Ax[i].Imaginary * p.Ax[i].Imaginary; if (e == 0) continue;
+                    double q = 2 * C * zr / (om[i] * W0 * W0); s0 += e; s1 += e * W0 * W0 * (1 + q * q);
+                }
+                double exact = s1 / s0, wNew = TransverseOps.SecondMomentRadius(p.Profile, p).Wx, wBand = p.Profile.SecondMomentRadius().Wx;
+                Console.WriteLine("  n " + p.Grid.N + ": w^2 bin by bin / exact - 1 = " + (wNew * wNew / exact - 1).ToString("G3") + "; by the bands of the stored frequencies: " + (wBand * wBand / exact - 1).ToString("G3"));
+                Assert.Close(exact, wNew * wNew, 2e-6, 0, "spectrally weighted w^2 of the free beam after z_R, n = " + p.Grid.N);
+            }
         }
 
         [Test(Category = "transverse", Slow = true, Reference = "scaling invariance of the 1-D envelope equation: A -> c A with area -> c^2 area gives the same intensity and the output c A'; so the point nearest the axis equals the 1-D run of the pulse at the area 1 / |P_m|^2 (its intensity)", Tolerance = "1e-10 of the peak field")]

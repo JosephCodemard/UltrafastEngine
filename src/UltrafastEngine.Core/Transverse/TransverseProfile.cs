@@ -579,6 +579,68 @@ namespace UltrafastEngine.Transverse
             return F;
         }
 
+        /// <summary>
+        /// Second-moment (1/e^2-equivalent) radius (m) of the beam a pulse carries, weighted by the pulse's own spectrum bin by bin: each stored
+        /// frequency's moments (r^2, or x^2, y^2 and the centroid, of the unit-norm sample) are interpolated linearly in frequency to every bin of
+        /// the grid (held constant outside the stored range, as <see cref="TransverseProfile.At(double[])"/> does) and summed with that bin's
+        /// energy |A_x|^2 (+ |A_y|^2 with the y shape). <see cref="TransverseProfile.SecondMomentRadius"/> instead takes each sample's value for the
+        /// energy of its whole band (nearest sample); where the moments change with frequency (diffraction with k(omega): w^2 at a Rayleigh length
+        /// changes by about 1 / omega0 per unit of omega) that rule is off by the band's centroid offset from its sample, about 1e-4 of w^2 for a
+        /// 100 fs pulse with 48 stored frequencies, and the offset depends on the grid and on which frequencies are stored. The interpolated sum
+        /// leaves an error of second order in the sample spacing. Falls back to <see cref="TransverseProfile.SecondMomentRadius"/> when the pulse
+        /// has no energy.
+        /// </summary>
+        public static (double Wx, double Wy) SecondMomentRadius(TransverseProfile prof, PulseField p)
+        {
+            if (prof == null) return (double.NaN, double.NaN);
+            if (p == null) return prof.SecondMomentRadius();
+            int nf = prof.Omega.Length, M = prof.Basis.M; var B = prof.Basis; bool radial = B.Kind == "radial";
+            // per stored frequency: unit-norm moments of the x shape and of the y shape (the x shape when there is none)
+            double[,] mx = Moments(prof.Data), my = prof.DataY != null ? Moments(prof.DataY) : mx;
+            double[,] Moments(Complex[] data)
+            {
+                var r = new double[nf, 5];
+                for (int f = 0; f < nf; f++)
+                {
+                    double s0 = 0, sx = 0, sy = 0, cx = 0, cy = 0;
+                    for (int m = 0; m < M; m++)
+                    {
+                        var v = data[m * nf + f]; double q = B.Weights[m] * (v.Real * v.Real + v.Imaginary * v.Imaginary);
+                        s0 += q;
+                        if (radial) sx += q * B.Radius[m] * B.Radius[m];
+                        else { sx += q * B.X[m] * B.X[m]; sy += q * B.Y[m] * B.Y[m]; cx += q * B.X[m]; cy += q * B.Y[m]; }
+                    }
+                    if (s0 > 0) { r[f, 0] = 1; r[f, 1] = sx / s0; r[f, 2] = sy / s0; r[f, 3] = cx / s0; r[f, 4] = cy / s0; }
+                }
+                return r;
+            }
+            var om = p.Grid.OmegaAbsolute; var acc = new double[5];
+            for (int i = 0; i < om.Length; i++)
+            {
+                double ex = p.Ax[i].Real * p.Ax[i].Real + p.Ax[i].Imaginary * p.Ax[i].Imaginary, ey = p.Ay[i].Real * p.Ay[i].Real + p.Ay[i].Imaginary * p.Ay[i].Imaginary;
+                if (ex == 0 && ey == 0) continue;
+                double w = om[i]; int f0; double t;
+                if (nf == 1 || w <= prof.Omega[0]) { f0 = 0; t = 0; }
+                else if (w >= prof.Omega[nf - 1]) { f0 = nf - 1; t = 0; }
+                else
+                {
+                    int lo = 0, hi = nf - 1;
+                    while (hi - lo > 1) { int mid = (lo + hi) / 2; if (prof.Omega[mid] <= w) lo = mid; else hi = mid; }
+                    f0 = lo; t = (w - prof.Omega[lo]) / (prof.Omega[hi] - prof.Omega[lo]);
+                }
+                for (int k = 0; k < 5; k++)
+                {
+                    double vx = t == 0 ? mx[f0, k] : (1 - t) * mx[f0, k] + t * mx[f0 + 1, k];
+                    double vy = t == 0 ? my[f0, k] : (1 - t) * my[f0, k] + t * my[f0 + 1, k];
+                    acc[k] += ex * vx + ey * vy;
+                }
+            }
+            if (!(acc[0] > 0)) return prof.SecondMomentRadius();
+            if (radial) { double wr = Math.Sqrt(2 * acc[1] / acc[0]); return (wr, wr); }
+            double ccx = acc[3] / acc[0], ccy = acc[4] / acc[0];
+            return (2 * Math.Sqrt(Math.Max(0, acc[1] / acc[0] - ccx * ccx)), 2 * Math.Sqrt(Math.Max(0, acc[2] / acc[0] - ccy * ccy)));
+        }
+
         /// <summary>Full field E (layout [m * n + i], sqrt(W/m^2)) from a 1-D spectrum and a profile.</summary>
         public static Complex[] Expand(Complex[] a, double[] omegaAbs, TransverseProfile p)
         {

@@ -130,7 +130,7 @@ namespace UltrafastEngine.Gain
             {
                 T = DeviceTable(), Cells = basis.M, Nz = Nz, Samples = g.N, Reverse = reverse, Hbar = Hbar, DTime = g.DTime,
                 SigmaE = d.SigmaE, SigmaA = d.SigmaA, OmegaAbs = d.OmegaAbs, N2 = (double[])N2.Clone(), Ek = (Complex[])Ek.Clone(), HalfStepK = halfStepK, Basis = basis,
-                CellArea = CellArea, N2Kerr = n2, CarrierK = g.CarrierOmega / C, IndexChange = At(props?.IndexChange), Absorption = At(props?.Absorption), N2Scale = At(props?.N2Scale),
+                CellArea = CellArea, N2Kerr = n2, CarrierK = g.ReportOmega / C, IndexChange = At(props?.IndexChange), Absorption = At(props?.Absorption), N2Scale = At(props?.N2Scale),
                 ArrivalOf = E => segments > 1 ? GroupsOfPeakCell(E, g, segments) : null
             };
             if (RateEquationDevices.Run(job) != null) return false;

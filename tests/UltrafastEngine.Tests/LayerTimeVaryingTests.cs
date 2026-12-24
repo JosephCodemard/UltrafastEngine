@@ -406,6 +406,69 @@ namespace UltrafastEngine.Tests
             Assert.Close(expect, abs, 1e-6, 0, "absorbed = E_in <A_new - A_old R_new / R_old>");
         }
 
+        // An absorbing base layer whose index changes across the pulse (0 at the arrival): dN(t) = (d + i d) (t / tau)^2 on the silver of the protected
+        // silver mirror (d = 1e-2, tau = 1 ps, 200 fs pulse, s and p light at 45 deg). The change of the field also changes the silver's own absorption
+        // Im(eps) d|E|^2; that part must be booked as absorption, and only the change of the light that leaves through the substrate as transmitted.
+        // Reference: the quasi-static transfer matrix of the n + i k + dN(t_i) stack at every time sample: reflected rho_i = F^-1[S r_i](t_i),
+        // transmitted tau_i = F^-1[S T_i](t_i) (T power-normalised), the absorption change -(dR + dT). The engine's convention for what the surface's own
+        // r(omega) of the unchanged stack books ("coating": (1 - R0) of the changed spectrum a'): absorption = dA - sum A0 (|a'|^2 - |S|^2) and
+        // transmitted = dT - sum T0 (|a'|^2 - |S|^2), with a' = F[rho] / r0.
+        [Test(Reference = "Quasi-static transfer matrix (Abeles) of the n + i k + dN(t) stack: reflected, transmitted and absorbed energy of each time sample; first-order transmission by Lorentz reciprocity (field of the reversed stack lit from the substrate)", Tolerance = "2e-2 of each booked part (the change is quasi-static to 1 / (omega tau) = 4e-4 and first order in |dN / N| ~ 1e-4; measured below 3e-3); the ledger closes to 1e-9 of the input")]
+        public void AbsorbingBaseLayer_ChangeAcrossThePulse_BooksTheSilversOwnAbsorptionAsAbsorption_SAndP()
+        {
+            const double d = 1e-2, tau = 1e-12, theta = Math.PI / 4;
+            JsonArray LayersAg(double dn, double dk) => A(O("n", 1.46, "thicknessM", 140e-9, "name", "cap"), O("n", 0.13 + dn, "k", 4.0 + dk, "thicknessM", 60e-9, "name", "Ag"));
+            var rule = Rule("index", O("kind", "expression", "expr", "step(t_lab - 5e-10)*d*(t/tau)*(t/tau)", "exprIm", "step(t_lab - 5e-10)*d*(t/tau)*(t/tau)", "params", O("d", d, "tau", tau)), "Ag");
+            foreach (double poi in new[] { 0.0, 90.0 })
+            {
+            bool isP = poi == 90.0; string pol = isP ? "p" : "s";
+            var run = Go(Mirror(poi, O("kind", "stack", "name", "ag", "layers", LayersAg(0, 0))), Linear(A(rule)));
+            var rec = run.Records.First(x => x.Id == "M1");
+            Console.WriteLine("    " + pol + ": " + string.Join(" ", rec.Notes.Where(x => x.Contains("own absorption")).Select(x => x.Substring(x.IndexOf("absorbed")))));
+            Console.WriteLine("    booked: " + string.Join(", ", rec.LossJ.Select(kv => kv.Key + " " + (kv.Value / rec.EnergyInJ).ToString("G6"))));
+            Assert.Close(rec.EnergyInJ - run.Output.TotalEnergyJ(), rec.LossJ.Values.Sum(), 0, 1e-9 * rec.EnergyInJ, "ledger closes");
+            // the quasi-static reference on the pulse at the mirror
+            var p0 = Go(Sys(O("id", "d", "type", "delay", "delayS", 0.0)), Linear()).Output;
+            var g = p0.Grid; var S = p0.Ax; int n = g.N; double smax = S.Max(z => z.Magnitude);
+            var a = SpectralTransform.FreqToTime(S); double ein = a.Sum(z => z.Real * z.Real + z.Imaginary * z.Imaginary), es = S.Sum(z => z.Real * z.Real + z.Imaginary * z.Imaginary), c = ein / es;
+            var stack0 = FilmStack.FromJson(O("incident", "Air", "substrate", "FusedSilica", "layers", LayersAg(0, 0)), m => MaterialLibrary.BuiltIn(m), "ref");
+            var bins = Enumerable.Range(0, n).Where(k => S[k].Magnitude > 1e-6 * smax && g.OmegaAbsolute[k] > 0).ToArray();
+            PolSolution Solve(FilmStack st, double w) => ThinFilmFields.Solve(st.Incident, st.Substrate, st.Layers, w, st.Incident.IndexAt(w) * Math.Sin(theta), isP);
+            var r0 = new Complex[n]; var t0 = new Complex[n]; var A0 = new double[n]; var T0 = new double[n];
+            foreach (int k in bins) { var sol = Solve(stack0, g.OmegaAbsolute[k]); r0[k] = sol.R; t0[k] = sol.T; A0[k] = sol.Absorptance; T0[k] = sol.Transmittance; }
+            Complex[] Field(Complex[] factor) { var q = new Complex[n]; foreach (int k in bins) q[k] = S[k] * factor[k]; return SpectralTransform.FreqToTime(q); }
+            var rho0 = Field(r0); var tau0 = Field(t0); var rho = (Complex[])rho0.Clone();
+            double amax = a.Max(z => z.Magnitude), dR = 0, dT = 0;
+            for (int i = 0; i < n; i++)
+            {
+                if (a[i].Magnitude < 1e-4 * amax) continue;
+                double x = g.Time[i] / tau, dn = d * x * x;
+                var st = FilmStack.FromJson(O("incident", "Air", "substrate", "FusedSilica", "layers", LayersAg(dn, dn)), m => MaterialLibrary.BuiltIn(m), "ref");
+                var ri = new Complex[n]; var ti = new Complex[n];
+                foreach (int k in bins) { var sol = Solve(st, g.OmegaAbsolute[k]); ri[k] = sol.R; ti[k] = sol.T; }
+                var rhoI = Field(ri)[i]; var tauI = Field(ti)[i];
+                rho[i] = rhoI;
+                dR += (rhoI.Real * rhoI.Real + rhoI.Imaginary * rhoI.Imaginary) - (rho0[i].Real * rho0[i].Real + rho0[i].Imaginary * rho0[i].Imaginary);
+                dT += (tauI.Real * tauI.Real + tauI.Imaginary * tauI.Imaginary) - (tau0[i].Real * tau0[i].Real + tau0[i].Imaginary * tau0[i].Imaginary);
+            }
+            var rhoS = SpectralTransform.TimeToFreq(rho);
+            double shareA = 0, shareT = 0;
+            foreach (int k in bins)
+            {
+                var ap = rhoS[k] / r0[k]; double da = ap.Real * ap.Real + ap.Imaginary * ap.Imaginary - (S[k].Real * S[k].Real + S[k].Imaginary * S[k].Imaginary);
+                shareA += A0[k] * da * c; shareT += T0[k] * da * c;
+            }
+            double scale = rec.EnergyInJ / ein;
+            double expectT = (dT - shareT) * scale, expectA = (-dR - dT - shareA) * scale;
+            double bookedA = rec.LossJ.TryGetValue("absorption", out var ba) ? ba : 0, bookedT = rec.LossJ.TryGetValue("transmitted (time-varying layer index)", out var bt) ? bt : 0;
+            double work = rec.LossJ.TryGetValue("time-varying index", out var bw) ? bw : 0;
+            Console.WriteLine($"    absorption {bookedA / rec.EnergyInJ:G6} (quasi-static {expectA / rec.EnergyInJ:G6}), transmitted {bookedT / rec.EnergyInJ:G6} (quasi-static {expectT / rec.EnergyInJ:G6}), work {work / rec.EnergyInJ:G3}");
+            Assert.Greater(Math.Abs(expectA), 1e-5 * rec.EnergyInJ, "a measurable change of the absorption");
+            Assert.Close(expectA, bookedA, 2e-3, 0, pol + ": absorption: direct Im d eps part plus the silver's own absorption of the changed field");
+            Assert.Close(expectT, bookedT, 2e-3, 0, pol + ": transmitted (time-varying layer index): the change of the light through the substrate only");
+            }
+        }
+
         // A change faster than the band the depth fields are solved on: dn = d sin(Omega t) with Omega = 6e14 rad/s against a 200 fs pulse (solved
         // band about +-4.4e14 rad/s: the spectrum above 1e-10 of its peak widened by its width on each side, and the cache's room to grow): the
         // sidebands at +-Omega fall outside it and are dropped; the run says so with the measured share. The slow ramp does not warn.

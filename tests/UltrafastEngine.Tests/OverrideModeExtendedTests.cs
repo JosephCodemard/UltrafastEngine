@@ -82,12 +82,13 @@ namespace UltrafastEngine.Tests
         // below 1e-12. The adaptive ERK4(3) stepper (tolerance 1e-6) takes different steps for different n2, and its amplitude error moves
         // the ratio by about 3e-8 here: a solver tolerance, not the override. The grid is fixed too: the automatic grid widens with the
         // spectral broadening, so it differs between n2 values (1.6e-12 in the ratio). B is kept near 0.1 rad: at B = 0.9 rad (energy
-        // 5e-7 J) the ratio is off by 1.7e-12 even with fixed steps and grid, the same for the override and for a material written with
-        // n2 + dn2 (the propagation, not the override; below 1e-12 at B = 0.1 rad).
-        private static Results.RunResult Spm(JsonArray overrides, double n2 = 2.5e-20)
+        // 5e-7 J) the ratio is off by about 2e-12 even with fixed steps and grid, the same for the override and for a material written with
+        // n2 + dn2: the reported B of fixed RK4IP steps on pure SPM is high by phi^4 / 48 (phi = B / steps, the Simpson mid-step rate of
+        // BIntegralStep), which is not the same for the two n2 (N2_AddAtLargerB_RatioMissIsTheClosedFormBiasOfTheStepper pins it).
+        private static Results.RunResult Spm(JsonArray overrides, double n2 = 2.5e-20, double energyJ = 5e-8)
         {
             var sys = Bulk(O("flat", FlatMaterial(n2)), "flat", 0.01, O("beam", O("kind", "constant", "areaM2", 1e-8)));
-            return Go(sys, Spec(Gauss(800e-9, 100e-15, 5e-8), O("physics", O("raman", false, "selfSteepening", false), "stepper", O("method", "rk4ip", "steps", 400), "grid", O("auto", false, "n", 4096, "windowS", 4e-12), "overrides", overrides ?? A())));
+            return Go(sys, Spec(Gauss(800e-9, 100e-15, energyJ), O("physics", O("raman", false, "selfSteepening", false), "stepper", O("method", "rk4ip", "steps", 400), "grid", O("auto", false, "n", 4096, "windowS", 4e-12), "overrides", overrides ?? A())));
         }
 
         [Test(Reference = "B = (omega0 / c) n2 I L for pure SPM without dispersion: linear in n2, so B(n2 + dn2) / B(n2) = (n2 + dn2) / n2", Tolerance = "1e-12")]
@@ -109,6 +110,20 @@ namespace UltrafastEngine.Tests
             var pe = two.Compiled.Provenance.Entries.First(e => e.Target == "element:b" && e.Property == "n2");
             Assert.True(pe.Source == ModelSource.RunOverride && pe.Value.Contains("add 1E-20"), "element n2 provenance: " + pe.Value);
             Assert.Equal(2, two.Compiled.Warnings.Count(w => w.StartsWith("User override active:") && w.Contains("/ n2 (")), "one warning per n2 rule");
+        }
+
+        [Test(Reference = "B linear in n2 for pure SPM, and the closed-form bias of the fixed RK4IP stepper's reported B (BIntegralQuadratureTests.FixedRk4ipSpmBias, phi^4 / 48 to leading order): B_add / B = ((n2 + dn2) / n2) (1 + bias(B_add)) / (1 + bias(B))", Tolerance = "2e-13 absolute on the ratio (the miss from (n2 + dn2) / n2 is about 2e-12 at B = 0.9 rad in 400 steps)")]
+        public void N2_AddAtLargerB_RatioMissIsTheClosedFormBiasOfTheStepper()
+        {
+            const double n2 = 2.5e-20, dn2 = 1e-20;
+            double b = Spm(null, n2, 5e-7).Records[0].BIntegralRad, bAdd = Spm(A(O("target", "material:flat", "property", "n2", "mode", "add", "value", dn2)), n2, 5e-7).Records[0].BIntegralRad;
+            double plain = (n2 + dn2) / n2, ratio = bAdd / b;
+            // the true B of each run: the reported value without its bias (the bias of B depends on B only, so solve b_true (1 + bias(b_true)) = b by iteration)
+            double True(double rep) { double x = rep; for (int i = 0; i < 4; i++) x = rep / (1 + BIntegralQuadratureTests.FixedRk4ipSpmBias(x, 400)); return x; }
+            double expected = plain * (1 + BIntegralQuadratureTests.FixedRk4ipSpmBias(True(bAdd), 400)) / (1 + BIntegralQuadratureTests.FixedRk4ipSpmBias(True(b), 400));
+            Console.WriteLine("  B = " + b.ToString("G6") + " and " + bAdd.ToString("G6") + " rad: ratio - (n2 + dn2) / n2 = " + (ratio - plain).ToString("G3") + ", closed-form bias " + (expected - plain).ToString("G3"));
+            Assert.True(b > 0.5 && b < 1.5, "B near 0.9 rad: " + b);
+            Assert.Close(expected, ratio, 0, 2e-13, "B ratio with the stepper's closed-form bias");
         }
 
         private static JsonObject Rod(bool withProfiles)

@@ -110,7 +110,7 @@ namespace UltrafastEngine.Gain
                     double W = off[i];
                     _h[i] = Complex.FromPolarCoordinates(a, ph[i] + 0.5 * GddS2 * W * W + TodS3 * W * W * W / 6);
                 }
-                _kerr = Materials.Sum(t => t.M.N2 * t.L) * g.CarrierOmega / PhysicalConstants.SpeedOfLightMPerS;
+                _kerr = Materials.Sum(t => t.M.N2 * t.L) * g.ReportOmega / PhysicalConstants.SpeedOfLightMPerS;   // k0 at the requested carrier (as Nonlinear.cs)
             }
             for (int i = 0; i < ax.Length; i++) { ax[i] *= _h[i]; if (ay != null) ay[i] *= _h[i]; }
             if (_kerr == 0) return 0;

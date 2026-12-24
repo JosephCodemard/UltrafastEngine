@@ -414,9 +414,18 @@ P_cr). A pulse obeys it slice by slice, so the energy-weighted radius uses sum(P
 For a thin plate the moment-based Kerr focal length is f = k0 w² / B_E = π w⁴ / (√2 n2 P0 L) (B_E = B/√2, the
 energy-weighted B); the on-axis (paraxial) curvature of the same phase B exp(−2r²/w²) is 4√2 times stronger, which is
 why a wavefront sensor fitted over the beam reports a shorter radius of curvature than the beam size implies. The
-per-element `beam.radiusXM` is computed from the profile stored at 48 sampled frequencies, whose shapes differ across an
-SPM-broadened spectrum: for the [spatial-kerr](../examples/Nonlinear/spatial-kerr/README.md) plate it puts the Kerr part of
-w² 1 % above the law (0.05 % of w), while the solver itself follows it to 1e-5.
+per-element `beam.radiusXM` and the `beamProfile` instrument's radius are computed from the profile stored at 48 sampled
+frequencies, whose shapes differ across an SPM-broadened spectrum: for the [spatial-kerr](../examples/Nonlinear/spatial-kerr/README.md)
+plate it puts the Kerr part of w² 1 % above the law (0.05 % of w), while the solver itself follows it to 1e-5. Each stored
+frequency's moments are interpolated in frequency and weighted by the pulse's spectrum bin by bin. (Taking each stored
+frequency for the energy of its whole band instead is off by about 1e-4 of w² behind a waist, where w² changes with frequency
+through k, and by a different amount on every grid: a difference of two runs on different grids then shows a spurious offset.)
+
+The same moment theorem gives the beam after a thin Kerr screen exactly. For a phase B0 p(t) exp(−2r²/w²) on a Gaussian beam
+at its waist (Gaussian pulse, power shape p), <r ∂φ/∂r> = −B0/(2√2) and <|∇φ|²> = 8 B0²/(9√3 w²), so one Rayleigh length behind
+it (w_free² − w²) is (1/√2 − 4 B0/(9√3)) / (1/√2 − B0/8) of that of a thin lens of focal length 4√2 f (f = k w²/(4 B0)): 0.9412 at
+B0 = 0.3 and 0.9944 at B0 = 0.03. The coating screen follows it to 6e-4 with 192 stored frequencies and to 2e-3 with 48 (the
+interpolation between them; `CoatingScreenTests`).
 
 ### Nonlinear thin screens
 

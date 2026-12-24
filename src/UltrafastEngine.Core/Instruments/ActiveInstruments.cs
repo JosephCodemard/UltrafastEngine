@@ -176,7 +176,8 @@ namespace UltrafastEngine.Instruments
             var prof = p.Profile; var B = prof.Basis;
             // fluence from the stored frequency samples, each carrying the energy of its spectral band (as the cameras do)
             var flu = TransverseOps.SampleFluence(prof, p);
-            var (wx, wy) = prof.SecondMomentRadius();
+            // the second moment weighted by the pulse's spectrum bin by bin (each sample's moments interpolated in frequency), not by the band of each stored frequency
+            var (wx, wy) = TransverseOps.SecondMomentRadius(prof, p);
             Tools.Put(o, "radiusXM", wx); Tools.Put(o, "radiusYM", wy);
             Tools.Put(o, "m2", TransverseOps.BeamQuality(prof));
             if (B is CartesianBasis { Ny: > 1 }) Tools.Put(o, "m2Y", TransverseOps.BeamQuality(prof, -1, true));

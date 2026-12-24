@@ -27,6 +27,7 @@ using static UltrafastEngine.Tests.U;
 using UltrafastEngine.Materials;
 using UltrafastEngine.Numerics;
 using UltrafastEngine.Pulses;
+using UltrafastEngine.Serialization;
 using UltrafastEngine.Transverse;
 
 namespace UltrafastEngine.Tests
@@ -336,6 +337,43 @@ namespace UltrafastEngine.Tests
             double e256 = DispersiveB(256, G, p0, host) / exact - 1, e1024 = DispersiveB(1024, G, p0, host) / exact - 1;
             Console.WriteLine("  relative error of B: " + e256.ToString("G3") + " at 256 slices, " + e1024.ToString("G3") + " at 1024");
             Assert.Less(Math.Abs(e1024), 1e-7, "1024 slices: relative error of B");
+        }
+
+        [Test(Category = "gain", Reference = "B = sum over passes k of k0 n2 P_k L / A * (G - 1) / ln G (P_k = P0 (G T)^k entering pass k, T = 1 - loss between passes; G = exp(g L); A = pi w^2 / 2, k0 = omega0 / c at the pulse carrier) for a shape-preserving pulse: flat cross sections, a host of constant index, no saturation", Tolerance = "1e-6 on the reported B of one pass and of four (P0 and the energy entering each pass taken from the run); 5e-6 on the energy per pass against G^k (the pulse takes 1e-7 of the inversion per pass)")]
+        public void Amplifier_MultipassElement_ReportsTheSumOfThePassExponentialMeans()
+        {
+            // the engine's amplifier element (GainElements: B summed over CrystalPass and the between-pass operations): 4 passes of a 1 cm crystal,
+            // flat cross sections (table), small-signal gain 3 per pass, 20 % loss between passes, 1 ps pulse of 1 nJ (fluence 1e-6 of the
+            // saturation fluence), no steady state; the single-pass element gives P0 from the same run. The gain SPM took k0 at the snapped lattice
+            // centre instead of the pulse carrier, as the envelope Kerr term does: 2.5e-5 high here (half a frequency step), fixed.
+            const double G = 3.0, loss = 0.2, w = 0.4e-3, n2 = 2e-16, e0 = 1e-9;
+            JsonObject Flat(double sigma) => O("kind", "table", "wavelengthsM", new[] { 700e-9, 1400e-9 }, "values", new[] { sigma, sigma });
+            var medium = O("name", "flat", "lifetimeS", 1e-3, "dopingDensityM3", Nt, "emission", Flat(Se), "absorption", Flat(Sa));
+            Results.RunResult Amp(int passes)
+            {
+                var amp = O("id", "amp", "type", "amplifier", "geometry", "multipass", "passes", passes, "medium", medium, "host", "flat", "lengthM", L, "slices", 24,
+                            "inversion", O("smallSignalGain", G, "wavelengthM", Lam), "modeRadiusM", w, "betweenPasses", O("loss", loss), "steadyState", false, "spm", true, "n2", n2);
+                var sys = O("format", "ultrafast-system", "name", "amp", "materials", O("flat", FlatMaterial(0, 1.5)));
+                sys.Set("elements", A(amp));
+                return Go(UltrafastEngine.Systems.SystemDescription.FromJson(sys), Spec(Gauss(Lam, 1e-12, e0), O("physics", O("selfSteepening", false, "raman", false))));
+            }
+            var one = Amp(1); var four = Amp(4);
+            var e = four.Records[0].Arrays.First(x => x.Name.EndsWith("_energyPerPass", StringComparison.Ordinal)).Data;
+            // P0 on the run's own grid: the single pass only scales the pulse (flat gain, no dispersion; SPM moves the phase only)
+            double g1 = one.Output.TotalEnergyJ() / e0, p0 = Results.PulseMetrics.TemporalPower(one.Output).Max() / g1;
+            double k0 = one.Output.Grid.ReportOmega / GainMedium.C, area = Math.PI * w * w / 2, unit = k0 * n2 * p0 / area * L;
+            // per pass: the energy entering (e[k] after the loss between passes) and the gain of that pass, both from the element's record
+            double expected = 0;
+            for (int k = 0; k < 4; k++)
+            {
+                double ein = k == 0 ? e[0] : e[k] * (1 - loss);
+                expected += unit * ein / e[0] * MeanFactor(e[k + 1] / ein);
+            }
+            Console.WriteLine("  B: 1 pass " + one.Records[0].BIntegralRad.ToString("G8") + " (closed form " + (unit * MeanFactor(g1)).ToString("G8") + "), 4 passes " + four.Records[0].BIntegralRad.ToString("G8") + " (sum over the passes " + expected.ToString("G8") + "); gain " + g1.ToString("G8"));
+            Assert.Close(G, g1, 1e-6, 0, "small-signal gain of a pass (the pulse takes 1e-7 of the inversion)");
+            for (int k = 1; k < e.Length; k++) Assert.Close(e0 * G * Math.Pow(G * (1 - loss), k - 1), e[k], 5e-6, 0, "energy after pass " + k);
+            Assert.Close(unit * MeanFactor(g1), one.Records[0].BIntegralRad, 1e-6, 0, "single pass: k0 n2 P0 L / A (G - 1) / ln G");
+            Assert.Close(expected, four.Records[0].BIntegralRad, 1e-6, 0, "four passes: the sum over the passes of the record's energies");
         }
     }
 }

@@ -306,9 +306,13 @@ and with many.
 * **Energy.** The change present at the arrival books, as `absorption`, what the changed stack absorbs beyond what the
   surface's own reflection books on the changed spectrum. For the change across the pulse the work of the induced
   current on the field is split: the part of Im dε is booked as `absorption`, the part of Re dε (energy exchanged with
-  the modulation) as `time-varying index`, and the rest of the change before r(ω) as `transmitted (time-varying layer
-  index)`. For an absorbing base layer the change of that layer's own absorption through the change of the field is
-  not separated: it goes to the transmitted part. The ledger closes.
+  the modulation) as `time-varying index`, and the change of the light that leaves through the substrate as
+  `transmitted (time-varying layer index)` (beyond what the surface's own transmission takes from the changed
+  spectrum). In a stack with an absorbing layer (a metal under a protective layer) the change of the field also changes
+  that layer's own absorption, Im(ε) d|E|²: the transmitted change is found by reciprocity (the field of the stack lit
+  from the substrate at the depths of the change), and the rest is booked as `absorption`. A protected silver mirror
+  whose silver index changes across the pulse agrees with the quasi-static transfer matrix of the n + ik + Δn stack to
+  3e-4 of each part, s and p. The ledger closes.
 * **Validity.** First order in the change across the pulse: the run warns when it changes the reflected field by more
   than 5 %. The change must be slower than a tenth of the carrier frequency (the run warns otherwise). The depth fields
   are solved on the pulse's band (the spectrum above 1e-10 of its peak, widened): the sidebands of a faster change that

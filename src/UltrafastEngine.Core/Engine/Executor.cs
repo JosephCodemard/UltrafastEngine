@@ -502,7 +502,8 @@ namespace UltrafastEngine.Engine
                 }
                 if (pulse.Profile != null && pulse.Profile.Origin == el.Id)
                 {
-                    var (bx, by) = pulse.Profile.SecondMomentRadius();
+                    // the reported radius: weighted by the pulse's spectrum bin by bin (as the beamProfile instrument), not by the band of each stored frequency
+                    var (bx, by) = Transverse.TransverseOps.SecondMomentRadius(pulse.Profile, pulse);
                     rec.BeamRadiusXM = bx; rec.BeamRadiusYM = by;
                     try { rec.BeamQualityM2 = Transverse.TransverseOps.BeamQuality(pulse.Profile); } catch { }
                 }

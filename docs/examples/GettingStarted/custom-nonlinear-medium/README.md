@@ -73,7 +73,7 @@ medium as a Python function, then a medium that is not axisymmetric.
         ins = {i["name"]: i["values"] for i in res.summary["instruments"]}
         nf = ins["nf_200mm"]
         print(f"{label:<36s} B = {res.elements()[0]['bIntegralRad']:.3f} rad, spectrum FWHM {ins['spectrum_out']['fwhmM'] * 1e9:.2f} nm, "
-              f"beam after 200 mm {nf['radiusXM'] * 1e6:.0f} x {nf['radiusYM'] * 1e6:.0f} um, centroid x = {nf['centroidXM'] * 1e6:+.1f} um")
+              f"beam after 200 mm {nf['radiusXM'] * 1e6:.0f} x {nf['radiusYM'] * 1e6:.0f} um, centroid x = {round(nf['centroidXM'] * 1e6, 1) + 0.0:+.1f} um")
 
 
     report("expression (medium.ufs)", uf.run(system, spec))
