@@ -467,7 +467,7 @@ def test_the_workflow_assembles_instead_of_guessing_paths():
 
 def test_every_workflow_job_that_runs_a_tool_installs_it():
     """The publish job of the first alpha tag ran `python -m pytest` without installing pytest. Jobs that call pytest, twine or mkdocs must pip-install them."""
-    yaml = pytest.importorskip("yaml")
+    import yaml
     for wf in sorted((REPO / ".github" / "workflows").glob("*.yml")):
         doc = yaml.safe_load(wf.read_text(encoding="utf-8"))
         for job_id, job in (doc.get("jobs") or {}).items():
@@ -564,3 +564,52 @@ def test_every_archive_of_the_release_folder_is_free_of_zosapi_files():
             names += [(a.name, n) for n in zipfile.ZipFile(a).namelist()]
     bad = [(a, n) for a, n in names if "zosapi" in n.replace("\\", "/").rsplit("/", 1)[-1].lower() and n.lower().endswith((".dll", ".xml", ".pdb"))]
     assert not bad, "ZOS-API files in the release (Ansys property): %s" % bad
+
+
+# ---------------------------------------------------------------------------------------------------- pre-release tags and release notes
+@pytest.mark.skipif(os.name == "nt", reason="install.sh needs a POSIX shell")
+def test_install_sh_accepts_the_prerelease_form_of_the_release_version(tmp_path):
+    # a tag v1.0.0a4 publishes a release folder whose files carry 1.0.0: --version 1.0.0a4 (or rc / b) installs it, another version does not
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from test_install_scripts import make_release, run_sh
+    rel = make_release(tmp_path)
+    for i, v in enumerate(("1.0.0", "1.0.0a4", "1.0.0rc1", "1.0.0b2")):
+        run_sh(tmp_path, rel, "--version", v, "--list", prefix=tmp_path / ("p%d" % i))
+    for i, v in enumerate(("1.0.1a4", "1.0.0a", "1.0.0ax", "1.0.0.post1", "1.0.00", "11.0.0a1")):
+        r = run_sh(tmp_path, rel, "--version", v, "--list", prefix=tmp_path / ("q%d" % i), expect=1)
+        assert "release holds version 1.0.0" in r.stderr
+
+
+def test_install_bat_accepts_the_prerelease_form_of_the_release_version():
+    text = (REPO / "install.bat").read_bytes().decode("ascii")
+    assert 'call :prerelease_of "!VERSION!" "!REL_VERSION!"' in text and "\r\n:prerelease_of\r\n" in text
+    assert '/c:"a[0-9][0-9]*" /c:"b[0-9][0-9]*" /c:"rc[0-9][0-9]*"' in text
+
+
+def test_install_py_finds_the_release_of_a_prerelease_tag():
+    assert inst.base_url_for("1.0.0a4", "https://github.com/o/r") == "https://github.com/o/r/releases/download/v1.0.0a4"
+
+
+def test_release_notes_are_the_top_changelog_section_cut_to_the_github_limit():
+    log = "# Changelog\n\n## 1.0.0 (2026-12-04)\n\n**First**\n- a\n- b\n\n**Second**\n- " + "x" * 300 + "\n\n# History\n\n## 0.9\n- old\n"
+    short = rc.release_notes(log, "L")
+    assert short.startswith("**First**") and "**Second**" in short and "old" not in short and "## " not in short
+    cut = rc.release_notes(log, "https://example.org/CHANGELOG.md", limit=230)
+    assert len(cut.encode("utf-8")) <= 230 and "**Second**" not in cut and cut.startswith("**First**\n- a\n- b")
+    assert cut.rstrip().endswith("https://example.org/CHANGELOG.md") and "notes are cut here" in cut
+    # the real changelog: within GitHub's 125000 characters, every character counted as at least one byte
+    real = rc.release_notes((REPO / "CHANGELOG.md").read_text(encoding="utf-8"), "L")
+    assert len(real.encode("utf-8")) <= rc.GITHUB_RELEASE_BODY_LIMIT and len(real) > 1000
+
+
+def test_release_workflow_marks_prereleases_gives_notes_and_gates_uploads_on_the_installers():
+    yaml = pytest.importorskip("yaml")
+    wf = yaml.safe_load((REPO / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8"))
+    jobs = wf["jobs"]
+    assert "is_prerelease" in jobs["version"]["outputs"]
+    step = next(s for s in jobs["publish"]["steps"] if "action-gh-release" in str(s.get("uses", "")))
+    assert step["with"]["draft"] is True and step["with"]["body_path"] == "release-notes.md"
+    assert "is_prerelease" in str(step["with"]["prerelease"])
+    assert any("release-notes" in str(s.get("run", "")) for s in jobs["publish"]["steps"])
+    for j in ("pypi", "testpypi"):
+        assert "installer-smoke" in jobs[j]["needs"], j

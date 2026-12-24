@@ -680,11 +680,11 @@ wave, so one n2 Leff(omega) acts on both components through the core's vector Ke
 
 dA = (i omega / c) (G M + M G) / 2 A / A_eff,  M A_x = (|Ax|^2 + 2/3 |Ay|^2) Ax + 1/3 Ay^2 Ax*  (y: swap x and y),
 
-the same cross-phase (2/3) and coherent (1/3) factors as a core `bulk` element. M is a Hermitian 2x2 matrix at each time (n2 [I - (S3 / 3) sigma_y] / A_eff,
-S3 = 2 Im(Ax* Ay)), so the form keeps the energy of both components exactly. The linear part is diag(r_x, r_y) with x = `polarization` (`s` by default) and y the
+the same cross-phase (2/3) and coherent (1/3) factors as a core `bulk` element. M is a Hermitian 2x2 matrix at each time (n2 [I + (S3 / 3) sigma_y] / A_eff,
+S3 = 2 Im(Ax Ay*), the Stokes parameter the engine reports as `s3` times the power: +1 for the input `"rcp"`), so the form keeps the energy of both components exactly. The linear part is diag(r_x, r_y) with x = `polarization` (`s` by default) and y the
 other one; at 0 degrees r_s = r_p and it is the Jones matrix r 1 of a core `mirror` with the same stack. Free carriers are made by the total intensity
 |Ax|^2 + |Ay|^2 (a 45-degree linear pulse makes the carriers of the x-polarised pulse with the same total power, to 1e-9). The sense of the nonlinear ellipse rotation is that of the
-field's own turning: with E = Re{A exp(-i omega t)} the ellipse turns by B S3 / (3 P) (S3 = 2 Im(Ax* Ay)), from x towards y when S3 > 0; in the circular basis a+- = (Ax -+ i Ay) / sqrt 2 the
+field's own turning: with E = Re{A exp(-i omega t)} the ellipse turns by B |S3| / (3 P) (S3 = 2 Im(Ax Ay*) as above), from x towards y when S3 < 0 (the field itself turns from x towards y, as for Ay = i eps Ax) and from y towards x when S3 > 0; in the circular basis a+- = (Ax -+ i Ay) / sqrt 2 the
 component with the larger power gets the smaller phase, (2/3)(p+- + 2 p-+). With self-steepening and a non-flat n2 Leff(omega) the photon number sum |A|^2 / omega is conserved (to 1e-13), the energy changes by 3e-4 in the
 30 fs test; without it the energy is conserved to 1e-14. The reported B follows the core: circular light has 2/3 of the B of linear light at the same power.
 

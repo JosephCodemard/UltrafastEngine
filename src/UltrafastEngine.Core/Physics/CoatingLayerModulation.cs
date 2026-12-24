@@ -47,7 +47,7 @@
 //     static CoatingLayerModulationResult RunTwoFields(fx, sx, fy, sy, omegaAbs, dtS, dEpsAt)   s and p light at oblique incidence: each with its own fields
 //     static double RelativeRate(Complex[][] dEps, double[] t, double[] power)   largest |d dEps/dt| / |dEps| where the pulse has power (1/s)
 //     static double OutOfBandFraction(Complex[][] dEps, Complex[] a, int first, int count)   share of F[d eps a] outside the solved band
-//     static bool AnyAbsorbingLayer(layers, omega); static double TransmittedChange(incident, substrate, layers, thetaRad, p, f, before, after, omegaAbs, dEpsAt)
+//     static bool AnyAbsorbingLayer(layers, omega[, omegaAbs, before, after]) (the carrier, or across the lit band); static double TransmittedChange(incident, substrate, layers, thetaRad, p, f, before, after, omegaAbs, dEpsAt)
 //                                                                  the change of the transmitted energy (units of sum |S|^2), net of the share r(omega) books
 //     static void For(bool serial, int from, int to, Action<int> body)          Parallel.For, or a loop on the calling thread for user code
 using System;
@@ -421,6 +421,34 @@ namespace UltrafastEngine.Physics
         public static bool AnyAbsorbingLayer(IReadOnlyList<FilmLayer> layers, double omega)
         {
             foreach (var l in layers) if (ThinFilm.ComplexIndex(l.Material, omega).Imaginary > 0) return true;
+            return false;
+        }
+
+        /// <summary>Bins tested by <see cref="AnyAbsorbingLayer(IReadOnlyList{FilmLayer}, double, double[], Complex[], Complex[])"/> across the lit band.</summary>
+        public const int AbsorptionTestBins = 65;
+
+        /// <summary>True when a layer absorbs at <paramref name="omega"/> (the carrier) or anywhere in the band where <paramref name="before"/> or
+        /// <paramref name="after"/> has light (|S|^2 at least 1e-12 of its largest value): a layer that absorbs only away from the carrier (an absorption
+        /// edge inside a broad spectrum) still takes part of the change. Tests the first and last lit bins and up to <see cref="AbsorptionTestBins"/>
+        /// evenly spaced between them.</summary>
+        public static bool AnyAbsorbingLayer(IReadOnlyList<FilmLayer> layers, double omega, double[] omegaAbs, Complex[] before, Complex[] after)
+        {
+            if (AnyAbsorbingLayer(layers, omega)) return true;
+            if (omegaAbs == null || before == null) return false;
+            int n = Math.Min(omegaAbs.Length, before.Length);
+            double Power(int k) => before[k].Real * before[k].Real + before[k].Imaginary * before[k].Imaginary
+                + (after != null && k < after.Length ? after[k].Real * after[k].Real + after[k].Imaginary * after[k].Imaginary : 0);
+            double max = 0; for (int k = 0; k < n; k++) max = Math.Max(max, Power(k));
+            if (!(max > 0)) return false;
+            int lo = 0, hi = n - 1;
+            while (lo < n && Power(lo) < 1e-12 * max) lo++;
+            while (hi > lo && Power(hi) < 1e-12 * max) hi--;
+            int count = Math.Min(AbsorptionTestBins, hi - lo + 1);
+            for (int j = 0; j < count; j++)
+            {
+                int k = count == 1 ? lo : lo + (int)Math.Round((hi - lo) * (double)j / (count - 1));
+                if (omegaAbs[k] > 0 && AnyAbsorbingLayer(layers, omegaAbs[k])) return true;
+            }
             return false;
         }
 

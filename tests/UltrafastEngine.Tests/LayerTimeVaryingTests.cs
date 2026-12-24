@@ -474,7 +474,30 @@ namespace UltrafastEngine.Tests
             Assert.Greater(Math.Abs(expectA), 1e-5 * rec.EnergyInJ, "a measurable change of the absorption");
             Assert.Close(expectA, bookedA, 2e-3, 0, pol + ": absorption: direct Im d eps part plus the silver's own absorption of the changed field");
             Assert.Close(expectT, bookedT, 2e-3, 0, pol + ": transmitted (time-varying layer index): the change of the light through the substrate only");
+            Assert.False(run.Warnings.Any(w => w.Contains("does not close")), pol + ": the remainder is within the energy that reaches the stack (no warning)");
             }
+        }
+
+        /// <summary>Attenuation only between two angular frequencies (an absorption band away from the carrier).</summary>
+        private sealed class BandAttenuation : IAttenuation
+        {
+            private readonly double _lo, _hi;
+            public BandAttenuation(double lo, double hi) { _lo = lo; _hi = hi; }
+            public string Description => "band";
+            public void Evaluate(double[] omega, double[] a) { for (int i = 0; i < omega.Length; i++) a[i] = omega[i] >= _lo && omega[i] <= _hi ? 1e6 : 0; }
+        }
+
+        [Test(Reference = "definition: a layer takes part in the absorption change when Im N > 0 anywhere in the lit band, not only at the carrier (an absorption band at 1.1 omega_0 under a spectrum that reaches it)", Tolerance = "exact")]
+        public void AbsorbingLayer_IsFoundAcrossTheBand_NotOnlyAtTheCarrier()
+        {
+            double w0 = 1.8e15;
+            var om = Enumerable.Range(0, 256).Select(k => w0 * (0.8 + 0.4 * k / 255.0)).ToArray();
+            var lit = om.Select(w => (Complex)Math.Exp(-Math.Pow((w - w0) / (0.08 * w0), 2))).ToArray();
+            var narrow = om.Select(w => (Complex)Math.Exp(-Math.Pow((w - w0) / (0.01 * w0), 2) / 2)).ToArray();
+            var layers = new[] { new FilmLayer { Material = new Material { Name = "band", Index = new ConstantIndex(1.5), Attenuation = new BandAttenuation(1.09 * w0, 1.11 * w0) }, ThicknessM = 100e-9 } };
+            Assert.False(CoatingLayerModulation.AnyAbsorbingLayer(layers, w0), "no absorption at the carrier");
+            Assert.True(CoatingLayerModulation.AnyAbsorbingLayer(layers, w0, om, lit, lit), "the broad spectrum reaches the absorption band");
+            Assert.False(CoatingLayerModulation.AnyAbsorbingLayer(layers, w0, om, narrow, narrow), "a narrow spectrum (1e-12 of its peak at 0.08 w0) does not");
         }
 
         // A change faster than the band the depth fields are solved on: dn = d sin(Omega t) with Omega = 6e14 rad/s against a 200 fs pulse (solved

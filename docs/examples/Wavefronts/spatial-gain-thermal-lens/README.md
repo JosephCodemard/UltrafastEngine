@@ -81,10 +81,10 @@ Run it in the example folder. The two tabs run the same two simulations and prin
     ```
     60 W: energy 0.0001416 J (T = 141.59 %), FWHM 2043 fs (TL 1924 fs), peak 6.565E+07 W, B = 0.223 rad
       absorbed pump 44.3 W, heat 3.87 W, inversion 0.20, energy gain 1.42, thermal lens f = 0.54 m
-      wavefront R = -0.51 m, beam radius 471 um in the rod / 319 um after 0.4 m, M2 = 1.034, Strehl 0.41
+      wavefront R = -0.51 m, beam radius 471 um in the rod / 319 um after 0.4 m, M2 = 1.036, Strehl 0.41
     5 W: energy 9.24E-05 J (T = 92.40 %), FWHM 1987 fs (TL 1945 fs), peak 4.361E+07 W, B = 0.173 rad
       absorbed pump 4.1 W, heat 0.35 W, inversion 0.02, energy gain 0.92, thermal lens f = 5.93 m
-      wavefront R = -3.69 m, beam radius 497 um in the rod / 524 um after 0.4 m, M2 = 1.002, Strehl 0.99
+      wavefront R = -3.69 m, beam radius 497 um in the rod / 524 um after 0.4 m, M2 = 1.003, Strehl 0.99
     ```
 
 ```bash
@@ -101,7 +101,7 @@ python make_figures.py          # optional: hero.png (runs the CLI commands abov
 | thermal lens f_th | 0.54 m | 5.9 m |
 | wavefront after the rod (R) | −0.51 m (converging) | −3.7 m |
 | beam radius after the rod / after 0.4 m | 471 µm / 319 µm | 497 µm / 524 µm |
-| M² | 1.034 (aberrated lens: the pump is not Gaussian) | 1.002 |
+| M² | 1.036 (aberrated lens: the pump is not Gaussian) | 1.003 |
 
 * **Spatial gain:** `gain.png` (from `ultrafast-plot`) shows the inversion across the beam: flat inside the pump, zero outside.
 * **Steady state:** the pulse train converges in 73 pulses (τ = 0.95 ms is much longer than the 100 µs period).

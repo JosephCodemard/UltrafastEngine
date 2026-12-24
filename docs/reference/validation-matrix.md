@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1996 tests** in 221 classes. **1596** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **68** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **2001 tests** in 221 classes. **1601** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **68** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -24,7 +24,7 @@ Every C# test of the engine: **1996 tests** in 221 classes. **1596** of them che
 | [Kerr lens of the 1-D beam](#carriedbeamelementstests) | `CarriedBeamElementsTests` | 5 | 5 |
 | [Carried transverse profile through thin elements (area convention, curved interface, coating)](#carriedprofiletests) | `CarriedProfileTests` | 3 | 3 |
 | [Grids: the co-moving frame and the carrier](#carrierframetests) | `CarrierFrameTests` | 5 | 5 |
-| [Grid, carrier and solver accuracy](#carriersteptests) | `CarrierStepTests` | 2 | 2 |
+| [Grid, carrier and solver accuracy](#carriersteptests) | `CarrierStepTests` | 4 | 4 |
 | [Carrier-resolved XPW: the vector real-field model with cubic chi(3) anisotropy against the envelope model](#carrierxpwtests) | `CarrierXpwTests` | 7 | 7 |
 | [Material catalogue: values pinned, provenance, user catalogues](#cataloguesnapshottests) | `CatalogueSnapshotTests` | 1 | 1 |
 | [Material catalogue: values pinned, provenance, user catalogues](#cataloguetests) | `CatalogueTests` | 16 | 4 |
@@ -133,7 +133,7 @@ Every C# test of the engine: **1996 tests** in 221 classes. **1596** of them che
 | [Overrides: coating layers (index, extinction, n2) in the transfer matrix](#layeroverridetests) | `LayerOverrideTests` | 9 | 5 |
 | [Overrides: time-dependent coating layers, ramps and the nonlinear key](#layerrampreferencetests) | `LayerRampReferenceTests` | 2 | 2 |
 | [Overrides: time-dependent coating layers in the coatings plugin's Levels 2 and 3](#layertimevaryinglevelstests) | `LayerTimeVaryingLevelsTests` | 7 | 7 |
-| [Overrides: time-dependent coating layers in reflection (first-order term)](#layertimevaryingtests) | `LayerTimeVaryingTests` | 16 | 14 |
+| [Overrides: time-dependent coating layers in reflection (first-order term)](#layertimevaryingtests) | `LayerTimeVaryingTests` | 17 | 15 |
 | [Lens sampling warning](#lenssamplingtests) | `LensSamplingTests` | 1 | 1 |
 | [Component sheet: linear elements and splitters at 515 nm / 1030 nm / 2 um, 1 ps / 10 fs, Sequential = Branched](#linearcomponenttests) | `LinearComponentTests` | 5 | 4 |
 | [Loss budget and overrides](#lossandoverridetests) | `LossAndOverrideTests` | 4 | 1 |
@@ -188,7 +188,7 @@ Every C# test of the engine: **1996 tests** in 221 classes. **1596** of them che
 | [Resource limits (threads, memory, GPU caps)](#resourcelimittests) | `ResourceLimitTests` | 7 | 7 |
 | [Pulse retrieval (FROG, d-scan)](#retrievaltests) | `RetrievalTests` | 3 | 3 |
 | [Studies and optimisation: review regressions](#reviewfixtests) | `ReviewFixTests` | 10 | 2 |
-| [Regressions from the review: M^2, second moments, packets at ports, steady-state loops](#reviewregressiontests) | `ReviewRegressionTests` | 8 | 8 |
+| [Regressions from the review: M^2, second moments, packets at ports, steady-state loops](#reviewregressiontests) | `ReviewRegressionTests` | 9 | 9 |
 | [Identical elements (sameAs) with transverse models](#sameastests) | `SameAsTests` | 1 | 1 |
 | [Photo-ionisation and plasma](#saturableabsorbertests) | `SaturableAbsorberTests` | 9 | 8 |
 | [Schemas, validation and migrations](#schematests) | `SchemaTests` | 10 | 1 |
@@ -223,7 +223,7 @@ Every C# test of the engine: **1996 tests** in 221 classes. **1596** of them che
 | [The test framework and the generated validation matrix](#validationmatrixtests) | `ValidationMatrixTests` | 2 | 0 |
 | [Run validity and pulse metrics](#validitytests) | `ValidityTests` | 11 | 7 |
 | [Photo-ionisation and plasma](#vectorplasmatests) | `VectorPlasmaTests` | 5 | 5 |
-| [Photo-ionisation and plasma](#yudinivanovtests) | `YudinIvanovTests` | 11 | 11 |
+| [Photo-ionisation and plasma](#yudinivanovtests) | `YudinIvanovTests` | 12 | 12 |
 | [Outputs: z snapshots](#zsnapshottests) | `ZSnapshotTests` | 9 | 9 |
 | [Zemax plugin: ZOS-API connection](#zemaxconnectiontests) | `ZemaxConnectionTests` | 9 | 0 |
 | [Zemax plugin: export and replay](#zemaxtests) | `ZemaxTests` | 17 | 6 |
@@ -536,6 +536,8 @@ Grid, carrier and solver accuracy.
 | test | reference | tolerance |
 |---|---|---|
 | `CarrierResolvedFibre_AtTheDefaultTolerance_IsConverged` | self-convergence: the default tolerance (1e-6) against fixed RK4IP with 3200 steps (2.2e-7 from the tolerance-1e-12 run); the error estimate controls the error (before the cap: 2.3e-3) | 1e-5 (spectral L2) |
+| `CarrierResolvedFibre_ThatBroadensStrongly_IsConverged` (slow) | self-convergence: the default tolerance (1e-6) against fixed RK4IP with 16000 steps (about 1e-6 from converged) on a fibre whose spectrum broadens 20 times; the cap from the entrance field alone was 1.9e-3 away | 1e-5 (spectral L2) |
+| `Chi2OnlyMedium_DrivesNoCubicBand` | definition: a medium without a cubic term (chi(2) only, n2 = 0) drives e^2 only, so the cap sees no third-harmonic band | exact |
 | `MismatchStepCap_IsPiOverTheLargestDrivenMismatch` | definition: pi / max \|Im L_j - (omega_j / omega_c) Im L_c\| over the bins whose drive is at least the tolerance of the largest | 1e-15 |
 
 ## CarrierXpwTests
@@ -2342,6 +2344,7 @@ Overrides: time-dependent coating layers in reflection (first-order term).
 | `AbsorbingBaseLayer_ChangeAtTheArrival_BooksTheAbsorptionOfTheChangedStack` | Transfer matrix (Abeles, coatings.response): absorptance and reflectance of the protected silver stack with and without the change | 1e-6 relative; closure 1e-9 of the input |
 | `AbsorbingBaseLayer_PopulationAcrossThePulse_BooksTheSilversOwnAbsorptionAsAbsorption_SAndP` | Quasi-static transfer matrix (Abeles) of the n + i k + dN(t) stack, the change written as a population in the silver (index and indexIm of the lab time) instead of a layer rule: the same booked parts, the population's direct absorption and the silver's own together | 2e-3 of the input for each booked part; the ledger closes to 1e-9 of the input |
 | `AbsorbingBaseLayer_SlowChange_EqualsTheQuasiStaticTransferMatrixOfTheComplexStack_SAndP` | Quasi-static transfer matrix (Abeles) of the n + i k stack; first-order perturbation d r = i k0^2/(2 beta0) int d eps E^2 dz with d eps = 2 (n + i k) dN | 1e-3 of the change of the field |
+| `AbsorbingLayer_IsFoundAcrossTheBand_NotOnlyAtTheCarrier` | definition: a layer takes part in the absorption change when Im N > 0 anywhere in the lit band, not only at the carrier (an absorption band at 1.1 omega_0 under a spectrum that reaches it) | exact |
 | `ChangePresentAtTheArrival_EqualsTheStaticTransferMatrix_Exactly_SAndP` | Transfer matrix (Abeles) r(n + d) / r(n) of the stack at the arrival | 1e-9 of the field (round-off) |
 | `FastChange_BeyondTheSolvedBand_Warns` | Warning: share of the spectrum of d eps(t) a(t) outside the solved band | warning present above 1e-3, absent for a slow change |
 | `FirstOrderTerm_ConstantChange_EqualsTheStaticTransferMatrix_ToSecondOrder_SAndP` | Transfer matrix (Abeles) r(n + d) / r(n); perturbation theory: the first-order term equals it to O(d^2) | difference ratio for d -> d/2 between 3.5 and 4.5; difference below 2 % of the change; d eps - 2 n d = d^2 to 1e-12 |
@@ -3168,6 +3171,7 @@ Regressions from the review: M^2, second moments, packets at ports, steady-state
 
 | test | reference | tolerance |
 |---|---|---|
+| `BeamQuality_IsWeightedByTheSpectrumBinByBin_AsTheRadius` | Hermite-Gauss M^2 = 2m + 1 per stored frequency (HG0 below the band, HG1 above); the reported M^2 is their mean over the pulse spectrum bin by bin, with each sample's value interpolated linearly in frequency (as the second-moment radius): 1 + 2 t at the energy centroid t | 1e-6 |
 | `CurvedBeam_KeepsUnitBeamQuality` | Gaussian beam: curvature does not change M^2 | 1e-6 |
 | `HermiteGauss_HasItsAnalyticBeamQualityOnEachAxis` | Hermite-Gauss M^2 = 2m + 1 | 1e-6 |
 | `PacketsTooFarApartForOneWindow_AllCountAsOutput` | energy conservation: 1/4 + 1/4 leaves by c | 1e-12 |
@@ -3713,6 +3717,7 @@ Photo-ionisation and plasma.
 | `Envelope_DensityDoesNotDependOnTheShape` | the envelope model takes the cycle-averaged PPT rate: the shape changes only the drift energy | bit identical density |
 | `Exponents_EqualThePptExponentAndAlpha` | sigma0 F^2 / omega^3 = (2 kappa^3 / 3F) g(gamma) (the PPT exponent) and sigma1 = the PPT alpha | 1e-12 |
 | `QuasiStaticDefault_IsBitIdentical` | regression: ionization.subCycle quasiStatic is the default | bit identical |
+| `ShapedPower_IsBookedPerPeriodAndNeverDropped` | energy conservation: per optical period the shaped Yudin-Ivanov power sums to the period's g Ip; a period whose shape is zero books its power cycle-averaged instead of dropping it | 1e-14 |
 | `TunnelLimit_AgreesWithTheQuasiStaticDriftFraction` | derived: with x = 3F/kappa^3, f_YI = x + x^2/2 (the Bessel asymptotics at b = 1/x) and, from the Gaussian integral of the ADK rate W(F cos phi), f_qs = x + (p - 7/2) x^2 / 2 with p = 2n* - 1, so (f_YI - f_qs) / x^2 -> (9/2 - p) / 2 | 1 % after removing the O(x) term (x = 0.01 and 0.005, gamma = 0.001) |
 
 ## ZSnapshotTests

@@ -2,8 +2,10 @@
 # the versioned site is published with mike to the branch `gh-pages` (one folder per release, `latest` alias, a version list in versions.json that
 # the version selector in overrides/main.html reads). Branch pushes publish nothing (the fast tier of ci.yml builds the docs with --strict).
 # One-time setup in the repository: there is no gh-pages branch yet. Actions -> Docs -> Run workflow with publish_dev ticked: this creates gh-pages with version 'dev'. Then Settings -> Pages -> Source: "Deploy from a branch" -> gh-pages / (root). The site is
-# https://josephcodemard.github.io/UltrafastEngine/ (site_url in mkdocs.yml). Pre-release tags (v1.0.0rc1, v1.0.0a3) are published
-# under their own version but do not move `latest`.
+# https://josephcodemard.github.io/UltrafastEngine/ (site_url in mkdocs.yml). A final tag vX.Y.Z and an alpha tag vX.Y.ZaN are both published
+# as version X.Y.Z with the alias `latest`, which becomes the default (the alpha's docs are labelled X.Y.Z, with no mention of the alpha;
+# a later alpha or the final tag replaces them); the stale entries `dev` and X.Y.ZaN / X.Y.ZbN (published under their own name before) are
+# then deleted. A release-candidate tag vX.Y.ZrcN is published under its own version and does not move `latest`.
 name: Docs
 
 on:
@@ -75,9 +77,18 @@ jobs:
             if ! git show origin/gh-pages:index.html 2>/dev/null | grep -q "latest"; then
               mike set-default --push dev
             fi
-          elif [[ ! "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            mike deploy --push "$v"
-          else
-            mike deploy --push --update-aliases "$v" latest
+          elif [[ "$v" =~ ^([0-9]+\.[0-9]+\.[0-9]+)(a[0-9]+)?$ ]]; then
+            # a final tag vX.Y.Z or an alpha tag vX.Y.ZaN: published as X.Y.Z (the docs say X.Y.Z, never the alpha), alias latest, the default
+            base="${BASH_REMATCH[1]}"
+            mike deploy --push --update-aliases "$base" latest
             mike set-default --push latest
+            # stale entries, now that a release is the default: 'dev' and alpha or beta versions of this base published under their own name
+            stale="$({ git show gh-pages:versions.json 2>/dev/null || git show origin/gh-pages:versions.json; } | python3 -c 'import json, re, sys; b = sys.argv[1]; print(" ".join(e["version"] for e in json.load(sys.stdin) if e["version"] == "dev" or re.fullmatch(re.escape(b) + r"(a|b)[0-9]+", e["version"])))' "$base")"
+            for old in $stale; do
+              echo "removing the stale docs version $old"
+              mike delete --push "$old"
+            done
+          else
+            # a release candidate vX.Y.ZrcN (or any other form): its own version, 'latest' does not move
+            mike deploy --push "$v"
           fi

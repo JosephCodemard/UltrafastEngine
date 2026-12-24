@@ -200,7 +200,9 @@ from the Kerr-lensed beam instead ([Components](components.md#kerr-lensed-beam-a
 
 The per-element record then reports `beam.radiusXM`, `radiusYM` (second-moment, 1/e² equivalent) and `beam.m2`
 (M² from the second moments in space and spatial frequency, along x on a cartesian grid). Moments are central: a tilted or decentred
-beam keeps its size and M². The `beamProfile` instrument gives the fluence across the beam, `m2`, and on a 2-D grid `m2Y`.
+beam keeps its size and M². Both are weighted by the pulse's spectrum bin by bin: the radius from each stored frequency's moments, M² as the
+mean of each stored frequency's M², each interpolated linearly in frequency to every bin and summed with that bin's energy (a beam whose
+shape changes across the spectrum, HG₀ at one end and HG₁ at the other, reports the energy-weighted value, not that of one stored frequency). The `beamProfile` instrument gives the fluence across the beam, `m2`, and on a 2-D grid `m2Y`.
 
 ### Grid boundary check
 

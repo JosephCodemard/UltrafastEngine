@@ -1062,7 +1062,7 @@ namespace UltrafastEngine.Physics
                 values["populationEmittedAfterWindowJ." + label] = after;
                 values["populationHeatJ." + label] = heat;
                 if (a != 0)
-                    notes.Add(string.Format(CultureInfo.InvariantCulture, "population {0}: the field {6} {1:G4} J {7} it{2}: re-emitted (fluorescence) {3:G4} J, stored (change over the window) {4:G4} J (of which re-emitted after the window {5:G4} J), heat {6:G4} J",
+                    notes.Add(string.Format(CultureInfo.InvariantCulture, "population {0}: the field {7} {1:G4} J {8} it{2}: re-emitted (fluorescence) {3:G4} J, stored (change over the window) {4:G4} J (of which re-emitted after the window {5:G4} J), heat {6:G4} J",
                         label, Math.Abs(a), othersTakeEnergy ? " (its own estimate: the absorbed power over time and beam, integrated over the propagation steps along the element; the element's other losses keep their mechanisms)" : "", em, st, after, heat, a > 0 ? "lost" : "gained", a > 0 ? "to" : "from"));
                 foreach (var n in p.Notes()) notes.Add(n);
             }

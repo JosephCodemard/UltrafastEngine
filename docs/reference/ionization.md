@@ -146,8 +146,10 @@ multiphoton limit it becomes uniform.
 * Carrier-resolved energy: the shaped rate does not vanish where the field does (at a zero crossing it is e^(−b) of the
   crest rate), so the instantaneous field cannot pay for those births at that instant. The field pays the births of each
   cycle in proportion to E² instead: the ionisation power is P = g Ip (I_inst / I) / (2 − f), where g is the birth rate,
-  2 − f = ⟨S · 2cos²φ⟩ and f the drift fraction above, and the sum over the pulse is scaled so that every electron costs
-  exactly Ip (the scale differs from 1 by about 10⁻³: the PPT rate has kinks at its channel closings). Dividing g Ip by the
+  2 − f = ⟨S · 2cos²φ⟩ and f the drift fraction above, and the sum over each optical period (a whole period of samples, at any
+  phase) is scaled so that every electron born in it costs exactly Ip there (the scale differs from 1 by about 10⁻³: the PPT
+  rate has kinks at its channel closings). A period whose instantaneous intensity is zero at every sample books its power
+  cycle-averaged at its own samples, so no energy is dropped. Dividing g Ip by the
   instantaneous intensity, as the quasi-static rates are booked, would be singular at every zero crossing.
 
 In a carrier-resolved run the density is not exactly that of the envelope model. The PPT rate jumps where a multiphoton

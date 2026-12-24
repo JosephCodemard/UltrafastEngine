@@ -155,7 +155,8 @@ install.bat --uninstall
 
 The default prefix is `~/.ultrafast/engine` (Windows: `%LOCALAPPDATA%\UltrafastEngine`). The program is `<prefix>/bin/ultrafast`, the plugins are in
 `<prefix>/bin/plugins/<id>`, and `~/.local/bin/ultrafast` links to the program (Windows: `<prefix>\bin` is added to your user PATH);
-`--no-path` skips this. Every installed file is listed in `<prefix>/.ultrafast-install.txt`, which `--uninstall` reads; a file you changed
+`--no-path` skips this. `--version` takes the release version or the pre-release form of its tag (`--version 1.0.0rc1` installs the release
+of tag `v1.0.0rc1`, whose files carry `1.0.0`). Every installed file is listed in `<prefix>/.ultrafast-install.txt`, which `--uninstall` reads; a file you changed
 is kept unless you add `-y`. On a Mac running a shell under Rosetta the script picks the arm64 build. pip packages are never touched.
 
 ## Build from source

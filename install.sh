@@ -229,7 +229,15 @@ fetch components.tsv "$TSV"
 fetch SHA256SUMS "$SUMS"
 REL_VERSION="$(awk '/^# ultrafast / {print $3; exit}' "$TSV")"
 [ -n "$REL_VERSION" ] || die "components.tsv has no '# ultrafast <version>' header"
-if [ "$VERSION" != latest ] && [ "$VERSION" != "$REL_VERSION" ]; then die "release holds version $REL_VERSION, not $VERSION"; fi
+# the files of a pre-release carry its base version: --version 1.0.0a4 (tag v1.0.0a4) installs a release folder that holds 1.0.0
+same_release() {
+  [ "$1" = "$2" ] && return 0
+  case "$1" in "$2"a[0-9]*|"$2"b[0-9]*|"$2"rc[0-9]*) ;; *) return 1 ;; esac
+  rest="${1#"$2"}"; rest="${rest#rc}"; rest="${rest#a}"; rest="${rest#b}"
+  case "$rest" in ""|*[!0-9]*) return 1 ;; esac
+  return 0
+}
+if [ "$VERSION" != latest ] && ! same_release "$VERSION" "$REL_VERSION"; then die "release holds version $REL_VERSION, not $VERSION"; fi
 
 if [ "$LIST" = 1 ]; then do_list; exit 0; fi
 

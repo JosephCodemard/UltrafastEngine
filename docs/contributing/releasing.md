@@ -133,8 +133,10 @@ available to this repository, so macOS is checked on a maintainer's Mac (see [Te
   Any warning fails the job. Nothing is published.
 * A tag `v*` builds the same site and then publishes it with `mike` to the branch `gh-pages`: one folder per version, and a version list
   (`versions.json`) that the version selector in the site header reads. The tag must be on `main`; otherwise the job stops.
-  A final tag (`v1.0.0`) also sets the alias `latest`, which is the default version. A pre-release tag (`v1.0.0rc1`, `v1.0.0a3`) is published under its
-  own version and does not move `latest`.
+  A final tag (`v1.0.0`) and an alpha tag (`v1.0.0aN`) are both published as version `1.0.0` with the alias `latest`, which becomes the
+  default version: the site of an alpha is labelled with the version it leads to, never with the alpha, and the next alpha or the final tag
+  replaces it. The workflow then deletes the stale entries `dev` and `1.0.0aN` / `1.0.0bN` (versions published under their own name before).
+  A release-candidate tag (`v1.0.0rc1`) is published under its own version and does not move `latest`.
 * Branch pushes publish nothing.
 * The site is `https://josephcodemard.github.io/UltrafastEngine/` (`site_url` in `mkdocs.yml`).
 
@@ -161,10 +163,10 @@ artifacts. Use the manual run to try a build from a branch.
 | `light-tests` | `example_lint.py`, `sync_skills.py --check` and the tests that need no engine (release, MCP, packaging) |
 | `managed` | everything that is plain files or pure .NET: the CLI for win-x64, win-arm64, linux-x64, linux-arm64, osx-arm64 and osx-x64 (cross-published, no macOS runner needed), wheels, schemas, docs, examples, source folders |
 | `native` | the NativeAOT components (`cpp`, `python-native`) on Linux x64, Linux arm64, Windows x64 and Windows arm64 (`windows-11-arm`; this leg is `continue-on-error`, so a missing runner does not stop a release); runs the C example |
-| `publish` | merges the manifests (`release_components.py assemble`), adds `install.sh` and `install.bat` (`add-assets`), runs the ZOS-API gate (`check-zosapi`, plus the test that opens every archive and wheel of the folder), writes `SHA256SUMS` and `components.tsv` (`checksums`, which runs `build/make_release_index.py`), installs a selection into a temporary folder and removes it again, installs the wheel in a fresh virtual environment (`ultrafast.devices()`, the quickstart), checks the wheels with `twine check --strict`, and on a tag attaches the archives, `manifest.json`, `install.py`, `install.sh`, `install.bat`, `components.tsv` and `SHA256SUMS` to a **draft** GitHub release; the folder is also a workflow artefact `release-folder` |
+| `publish` | merges the manifests (`release_components.py assemble`), adds `install.sh` and `install.bat` (`add-assets`), runs the ZOS-API gate (`check-zosapi`, plus the test that opens every archive and wheel of the folder), writes `SHA256SUMS` and `components.tsv` (`checksums`, which runs `build/make_release_index.py`), installs a selection into a temporary folder and removes it again, installs the wheel in a fresh virtual environment (`ultrafast.devices()`, the quickstart), checks the wheels with `twine check --strict`, and on a tag attaches the archives, `manifest.json`, `install.py`, `install.sh`, `install.bat`, `components.tsv` and `SHA256SUMS` to a **draft** GitHub release. Its notes are the top section of `CHANGELOG.md` (`release_components.py release-notes`: cut before a paragraph title to GitHub's limit of 125000 characters, with a link to the full file at the tag); an alpha or rc tag marks it as a pre-release (`is_prerelease` of `check_version.py`). The folder is also a workflow artefact `release-folder` |
 | `installer-smoke` | on Linux x64 and Linux arm64, from the `release-folder` artefact: `install.sh --list`, a core-only install (and its uninstall), a core and coatings install with a 15-pair Bragg mirror through `ultrafast command coatings.bragg` / `coatings.response` (explicit indices 2.1 / 1.45 on 1.52, against the quarter-wave closed form to 1e-9), and `install.py --include python --plugins coatings` into a fresh virtual environment |
-| `testpypi` | tag `vX.Y.ZrcN`: uploads the wheels to TestPyPI, in the environment `testpypi`: the plugin wheels first, the core wheel last |
-| `pypi` | tag `vX.Y.Z` or `vX.Y.ZaN`: uploads the wheels to PyPI, in the environment `pypi`: the plugin wheels first, the core wheel last |
+| `testpypi` | tag `vX.Y.ZrcN`, after `publish` and `installer-smoke`: uploads the wheels to TestPyPI, in the environment `testpypi`: the plugin wheels first, the core wheel last |
+| `pypi` | tag `vX.Y.Z` or `vX.Y.ZaN`, after `publish` and `installer-smoke`: uploads the wheels to PyPI, in the environment `pypi`: the plugin wheels first, the core wheel last |
 
 **Tag forms.** `python/pyproject.toml`, `ultrafast/__init__.py`, `Directory.Build.props`, `CITATION.cff`, the engine constant and every plugin
 (`plugin.json`, C# constant) carry the same `X.Y.Z`; the tag must be `vX.Y.Z` (final), `vX.Y.ZaN` (alpha: the wheels are built as `X.Y.ZaN`, a
@@ -242,8 +244,9 @@ For each release:
    `ultrafast plugins list`, the quickstart and one example with `ULTRAFAST_STRICT_OPTIONS=1`. The release attaches `install.sh`, `install.bat`, `components.tsv` and `SHA256SUMS` (written by
    `build/make_release_index.py`); check the scripts described in [Install and build](../install.md#install-with-the-scripts) on a Mac and on Windows:
    `sh install.sh --list`, `sh install.sh --plugins coatings`, `ultrafast command coatings.bragg` (the workflow job `installer-smoke` runs them on Linux).
-9. **Publish the GitHub release.** The release created by the workflow is a draft: read its asset list, then publish it. For a pre-release tag, tick *pre-release*.
-   Then check the version selector on the site and that `latest` points to the final tag.
+9. **Publish the GitHub release.** The release created by the workflow is a draft with the changelog's top section as its notes, already
+   marked as a pre-release for an alpha or rc tag: read its notes and asset list, then publish it.
+   Then check the version selector on the site and that `latest` points to the tag (labelled `1.0.0` for `v1.0.0` and for an alpha `v1.0.0aN`).
 
 ## Installing plugins
 

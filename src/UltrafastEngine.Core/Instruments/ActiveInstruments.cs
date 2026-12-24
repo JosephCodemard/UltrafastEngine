@@ -179,8 +179,8 @@ namespace UltrafastEngine.Instruments
             // the second moment weighted by the pulse's spectrum bin by bin (each sample's moments interpolated in frequency), not by the band of each stored frequency
             var (wx, wy) = TransverseOps.SecondMomentRadius(prof, p);
             Tools.Put(o, "radiusXM", wx); Tools.Put(o, "radiusYM", wy);
-            Tools.Put(o, "m2", TransverseOps.BeamQuality(prof));
-            if (B is CartesianBasis { Ny: > 1 }) Tools.Put(o, "m2Y", TransverseOps.BeamQuality(prof, -1, true));
+            Tools.Put(o, "m2", TransverseOps.BeamQuality(prof, p));   // weighted the same way as the radius
+            if (B is CartesianBasis { Ny: > 1 }) Tools.Put(o, "m2Y", TransverseOps.BeamQuality(prof, p, true));
             Tools.Put(o, "peakFluenceJPerM2", flu.Max());
             Tools.Put(o, "energyJ", p.TotalEnergyJ());
             if (ctx.Run?.Compiled?.Run?.Pulse?.IsCw == true) Tools.Put(o, "peakIntensityWPerM2", flu.Max() / (p.Grid.DTime * p.Grid.N));   // cw: fluence = intensity x window

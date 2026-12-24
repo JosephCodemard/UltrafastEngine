@@ -104,7 +104,7 @@ When packets merge, each is moved to a common frame by the difference of their l
 
 ## Beam size and quality
 
-A carried profile's size and M² are central moments: `SecondMomentRadius` measures about the centroid, and `BeamQuality` removes the mean tilt and the fitted curvature first. `Curvature` fits the phase step between neighbouring samples, so a vortex or the sign change between lobes does not disturb it.
+A carried profile's size and M² are central moments: `SecondMomentRadius` measures about the centroid, and `BeamQuality` removes the mean tilt and the fitted curvature first. `Curvature` fits the phase step between neighbouring samples, so a vortex or the sign change between lobes does not disturb it. Both are weighted by the pulse's spectrum bin by bin (`SecondMomentRadius(profile, pulse)`, `BeamQuality(profile, pulse)`: each stored frequency's value interpolated in frequency to every bin).
 
 ## Narrow lines and the tail
 

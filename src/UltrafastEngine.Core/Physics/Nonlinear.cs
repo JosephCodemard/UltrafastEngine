@@ -846,7 +846,7 @@ namespace UltrafastEngine.Physics
         /// WP B1, the Hermitian weighted Kerr term (G M + M G) / 2 with two polarisations (isotropic instantaneous Kerr, no Raman, no cubic term): the whole
         /// time-domain rate i k0 M A in <paramref name="nx"/>, <paramref name="ny"/> is halved in place (the caller transforms it and multiplies by g), and the
         /// returned spectra are (1/2) F[i k0 M F^-1[g A]]. M is the Hermitian matrix n2 [I 1 - (S3 / 3) sigma_y] / A_eff, I = |Ax|^2 + |Ay|^2,
-        /// S3 = 2 Im(Ax* Ay): M A = n2 [(|Ax|^2 + 2/3 |Ay|^2) Ax + 1/3 Ay^2 Ax*] / A_eff, the core vector Kerr term (in the circular basis M is diagonal,
+        /// S3 = 2 Im(Ax* Ay) (here the opposite sign of the Stokes s3 the engine reports, PulseMetrics: 2 Im(Ax Ay*)): M A = n2 [(|Ax|^2 + 2/3 |Ay|^2) Ax + 1/3 Ay^2 Ax*] / A_eff, the core vector Kerr term (in the circular basis M is diagonal,
         /// n2 (2/3)(|A+-|^2 + 2 |A-+|^2) / A_eff; Boyd, Nonlinear Optics, sec. 4.2). g is the same for both components, so the energy is conserved exactly.
         /// <paramref name="ix"/>, <paramref name="iy"/> are the intensities |A|^2 / <paramref name="aeff"/>.
         /// </summary>
@@ -1754,6 +1754,22 @@ namespace UltrafastEngine.Physics
             c.MaxStepM = Math.Min(MaxStepM, maxStepM);
             return c;
         }
+
+        /// <summary>Adaptive method: an optional cap on the step that depends on the state (centred engine order, the solution at the
+        /// start of a step). The adaptive steppers (CPU and device) evaluate it at z = 0 and again after every
+        /// <see cref="StateStepCapEvery"/> accepted steps, and keep every step at or below its last value. Used for the carrier-resolved
+        /// mismatch cap (<see cref="Steppers.MismatchStepCap"/>), whose drive spectrum widens as the field broadens along the element.</summary>
+        public Func<Complex[], double> StateStepCap { get; private set; }
+        /// <summary>Accepted steps between two evaluations of <see cref="StateStepCap"/>.</summary>
+        public int StateStepCapEvery { get; private set; } = 4;
+
+        /// <summary>A copy that re-evaluates <paramref name="cap"/> on the state every <paramref name="every"/> accepted steps (adaptive method).</summary>
+        public StepperSettings WithStateStepCap(Func<Complex[], double> cap, int every)
+        {
+            var c = (StepperSettings)MemberwiseClone();
+            c.StateStepCap = cap; c.StateStepCapEvery = Math.Max(1, every);
+            return c;
+        }
     }
 
     /// <summary>Interaction-picture Runge-Kutta integrators (Hult 2007; Balac &amp; Mahe 2013).</summary>
@@ -1965,11 +1981,14 @@ namespace UltrafastEngine.Physics
             int guard = 0;
             double lastReport = 0;
             var snapZ = stats.OnSnapshot != null ? stats.SnapshotZ : null; int snapIdx = 0;
+            double stateCap = st.StateStepCap != null ? st.StateStepCap(a) : double.PositiveInfinity; int sinceCap = 0;   // StepperSettings.StateStepCap
+            h = Math.Min(h, stateCap);
             while (z < L * (1 - 1e-12))
             {
                 if (++guard > st.MaxSteps) { stats.Notes.Add("maximum step count reached at z = " + z.ToString("G4", System.Globalization.CultureInfo.InvariantCulture) + " m; finished with the last step size"); }
                 h = Math.Min(h, L - z);
                 h = Math.Min(h, st.MaxStepM);
+                h = Math.Min(h, stateCap);
                 h = Math.Min(h, StaticLimit(p, st));
                 h = AreaLimitedStep(p, z, h, st.MaxAreaChangePerStep);
                 h = Math.Max(h, Math.Min(st.MinStepM, L - z));
@@ -2022,6 +2041,7 @@ namespace UltrafastEngine.Physics
                     z += h; pk = pk5; rk = rk5;
                     { var t = a; a = a4; a4 = t; t = kN; kN = k5; k5 = t; }   // a <- a4, kN <- k5 (buffers swapped, not copied)
                     if (onWall && z < L * (1 - 1e-12)) { pk = p.Nonlinear(a, z + 1e-9 * h, kN); rk = MeanToPeak(p); } // the other side of the wall
+                    if (st.StateStepCap != null && ++sinceCap >= st.StateStepCapEvery && z < L * (1 - 1e-12)) { stateCap = st.StateStepCap(a); sinceCap = 0; }
                     if (forced && err > st.Tolerance && !stats.Notes.Contains("tolerance not met at minimum step")) stats.Notes.Add("tolerance not met at minimum step");
                     while (snapZ != null && snapIdx < snapZ.Length && z >= snapZ[snapIdx] - 1e-9 * L)
                     {

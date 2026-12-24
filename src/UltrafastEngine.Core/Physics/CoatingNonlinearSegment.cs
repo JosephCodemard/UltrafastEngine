@@ -428,7 +428,9 @@ namespace UltrafastEngine.Physics
             // the static layers' own absorption of the changed field (an absorbing base layer): absorption, but not the populations'
             double sumS = 0;
             for (int k = 0; k < q.Ax.Length; k++) sumS += q.Ax[k].Real * q.Ax[k].Real + q.Ax[k].Imaginary * q.Ax[k].Imaginary + (two ? q.Ay[k].Real * q.Ay[k].Real + q.Ay[k].Imaginary * q.Ay[k].Imaginary : 0);
-            double ownJ = sumS > 0 ? StaticLayersAbsorbedJ(s, s.Layers, w0, eIn / sumS, res, f, fy, separate, q.Ax, q.Ay, sx, sy, two, g.OmegaAbsolute, j => dEps[j], j => dEps[j]) : 0;
+            string ownWarning = null;
+            double ownJ = sumS > 0 ? StaticLayersAbsorbedJ(s, s.Layers, w0, eIn / sumS, res, f, fy, separate, q.Ax, q.Ay, sx, sy, two, g.OmegaAbsolute, j => dEps[j], j => dEps[j], out ownWarning) : 0;
+            if (ownWarning != null) { string w = host.Where("coating, populations") + ": " + ownWarning; if (!host.Warnings.Contains(w)) host.Warnings.Add(w); }
             if (booking != null)
             {
                 if (!booking.Applied) { booking.Applied = true; booking.Before = q; }
@@ -472,19 +474,26 @@ namespace UltrafastEngine.Physics
         /// reciprocity (<see cref="CoatingLayerModulation.TransmittedChange"/>). 0 without an absorbing layer. <paramref name="kappa"/> J per unit of
         /// sum |spectrum|^2; bx, by the spectra before the term, sx, sy after it.</summary>
         private double StaticLayersAbsorbedJ(FilmStack s, IReadOnlyList<FilmLayer> layers, double w0, double kappa, CoatingLayerModulationResult res, CoatingDepthFields f, CoatingDepthFields fy,
-            bool separate, Complex[] bx, Complex[] by, Complex[] sx, Complex[] sy, bool two, double[] omegaAbs, Func<int, Complex[]> dEps, Func<int, Complex[]> dEpsY)
+            bool separate, Complex[] bx, Complex[] by, Complex[] sx, Complex[] sy, bool two, double[] omegaAbs, Func<int, Complex[]> dEps, Func<int, Complex[]> dEpsY, out string warning)
         {
-            if (!CoatingLayerModulation.AnyAbsorbingLayer(layers, w0)) return 0;
-            double change = 0;
+            warning = null;
+            if (!CoatingLayerModulation.AnyAbsorbingLayer(layers, w0, omegaAbs, bx, sx) && !(two && CoatingLayerModulation.AnyAbsorbingLayer(layers, w0, omegaAbs, by, sy))) return 0;
+            double change = 0, incident = 0;
             for (int k = 0; k < sx.Length; k++)
             {
                 change += bx[k].Real * bx[k].Real + bx[k].Imaginary * bx[k].Imaginary - (sx[k].Real * sx[k].Real + sx[k].Imaginary * sx[k].Imaginary);
                 if (two) change += by[k].Real * by[k].Real + by[k].Imaginary * by[k].Imaginary - (sy[k].Real * sy[k].Real + sy[k].Imaginary * sy[k].Imaginary);
+                incident += bx[k].Real * bx[k].Real + bx[k].Imaginary * bx[k].Imaginary + (two ? by[k].Real * by[k].Real + by[k].Imaginary * by[k].Imaginary : 0);
             }
             double tr = CoatingLayerModulation.TransmittedChange(s.Incident, s.Substrate, layers, ThetaRad, IsP, f, bx, sx, omegaAbs, dEps);
             if (two) tr += separate ? CoatingLayerModulation.TransmittedChange(s.Incident, s.Substrate, layers, ThetaRad, !IsP, fy, by, sy, omegaAbs, dEpsY)
                                     : CoatingLayerModulation.TransmittedChange(s.Incident, s.Substrate, layers, ThetaRad, IsP, f, by, sy, omegaAbs, dEps);
-            return change * kappa - res.AbsorbedJ - res.WorkJ - tr * kappa;
+            // the remainder is the change of the static layers' absorption: either sign is physical (the changed field can absorb less), but its
+            // size cannot exceed the energy that reaches the stack (absorption before >= 0 and after <= the incident energy)
+            double own = change * kappa - res.AbsorbedJ - res.WorkJ - tr * kappa;
+            if (Math.Abs(own) > incident * kappa * (1 + 1e-9) || double.IsNaN(own))
+                warning = string.Format(CultureInfo.InvariantCulture, "the absorbing layers' own absorption of the changed field came out as {0:G3} J, more in size than the {1:G3} J that reaches the stack: the energy split of the first-order term does not close (the term is too large for first order, or the band the depth fields are solved on misses part of the change); the booked absorption is not reliable. Use a smaller change, or the coatings plugin's Level 2 / 3 models", own, incident * kappa);
+            return own;
         }
 
         // ------------------------------------------------------------------ time-varying layer index (Physics/CoatingLayerModulation.cs)
@@ -539,7 +548,7 @@ namespace UltrafastEngine.Physics
                     staticAbsorbedJ = sumS > 0 ? a * eIn / sumS : 0;
                 }
             }
-            CoatingDepthFields f = null, fy = null; CoatingLayerModulationResult res = null; double outside = 0, staticLayersAbsorbedJ = 0;
+            CoatingDepthFields f = null, fy = null; CoatingLayerModulationResult res = null; double outside = 0, staticLayersAbsorbedJ = 0; string staticLayersWarning = null;
             bool level1 = Carriers != null && CarrierModel(host.SpecWhere("coating")) == "level1";
             if (first)
             {
@@ -558,7 +567,7 @@ namespace UltrafastEngine.Physics
                 // The transmitted change follows from reciprocity (TransmittedChange); the rest of the term's energy change is that absorption.
                 var layersNow = moved ? frozen : s.Layers;
                 if (sign > 0 && sumS > 0)
-                    staticLayersAbsorbedJ = StaticLayersAbsorbedJ(s, layersNow, w0, eIn / sumS, res, f, fy, separate, bx, by, sx, sy, two, g.OmegaAbsolute, j => dEps[f.Layer[j]], j => dEps[fy.Layer[j]]);
+                    staticLayersAbsorbedJ = StaticLayersAbsorbedJ(s, layersNow, w0, eIn / sumS, res, f, fy, separate, bx, by, sx, sy, two, g.OmegaAbsolute, j => dEps[f.Layer[j]], j => dEps[fy.Layer[j]], out staticLayersWarning);
                 if (sign > 0) outside = CoatingLayerModulation.OutOfBandFraction(dEps, SpectralTransform.FreqToTime(q.Ax), f.BandFirst, f.BandCount);
             }
             // backward: the inverse in the opposite order (first-order term, then the static change)
@@ -585,6 +594,7 @@ namespace UltrafastEngine.Physics
                 staticLayersAbsorbedJ != 0 ? string.Format(CultureInfo.InvariantCulture, ", and {0:G3} J by the absorbing layers' own absorption of the changed field", staticLayersAbsorbedJ) : ""));
             string where = host.Where("coating, time-varying layers");
             void Warn(string w) { if (!host.Warnings.Contains(w)) host.Warnings.Add(w); }
+            if (staticLayersWarning != null) Warn(where + ": " + staticLayersWarning);
             if (size > LayerChangeWarnSize)
                 Warn(string.Format(CultureInfo.InvariantCulture, "{0}: the time-varying layer index changes the reflected field by {1:G2} of its value across the pulse; the term is first order in that change, so expect errors of about {1:G2} squared relative or more -- use a smaller change, or check with the coatings plugin's Level 2 / 3 models", where, size));
             if (first)

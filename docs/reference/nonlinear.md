@@ -485,12 +485,20 @@ energy conserved at high conversion. The model is scalar, so there is no birefri
   their relative difference controls the step (`tolerance`, the local relative error per step, default 1e-6), so steps
   grow where little happens (mid-pass, weak fields) and shrink near foci. `maxPhasePerStepRad` sets the initial step.
   In carrier-resolved elements the step is also capped at π / D, where D is the largest phase mismatch (1/m) of a
-  frequency bin that the entrance field's drive (e³, and e² with χ(2)) reaches to at least `tolerance` of its peak; the
-  mismatch is measured against a wave that moves with the carrier's phase. The stages sit at 0, h/2 and h: a step on which
-  the mismatch turns by a multiple of 4π looks constant to them, and the error estimate misses the step's error. Without
-  the cap a 2 cm fibre (20 kW, 60 fs at 1550 nm; third-harmonic mismatch 2 × 10⁵ /m) settled on such steps and ended
-  2 × 10⁻³ away from its converged field at the default tolerance; with it the error is 2.3 × 10⁻⁶ in 1772 steps (before:
-  274 steps and 385 rejected). The cap is reported in the element's notes.
+  frequency bin that the field's drive reaches to at least `tolerance` of its peak; the mismatch is measured against a
+  wave that moves with the carrier's phase. The drive is estimated from the field itself: e³ when the medium has a cubic
+  term (Kerr, Raman, a plasma or another response), e² with χ(2) (a χ(2) medium with n2 = 0 drives no third-harmonic
+  band). The cap is taken at the entrance and again every 4 accepted steps along the element, because a spectrum that
+  broadens inside the element widens the generated bands (and lights weaker ones, such as the fifth harmonic, once the
+  third grows). The stages sit at 0, h/2 and h: a step on which the mismatch turns by a multiple of 4π looks constant to
+  them, and the error estimate misses the step's error. Without the cap a 2 cm fibre (20 kW, 60 fs at 1550 nm;
+  third-harmonic mismatch 2 × 10⁵ /m) settled on such steps and ended 2 × 10⁻³ away from its converged field at the
+  default tolerance (274 steps and 385 rejected); with the cap from the entrance field alone the error was 2.3 × 10⁻⁶ in
+  1772 steps, and re-evaluated along the fibre it is 2.2 × 10⁻⁷ (the reference's own accuracy) in 12174 steps. At
+  150 kW the same fibre broadens 20 times; the cap falls from 1.1 × 10⁻⁵ m at the entrance to 5.1 × 10⁻⁷ m, and the
+  run is 7 × 10⁻⁶ from the converged field in 29170 steps (from the entrance field alone: 1.9 × 10⁻³ in 2606 steps).
+  The smallest cap and the entrance value are reported in the element's notes. The CPU and GPU steppers evaluate the cap
+  at the same steps (the GPU reads the field back for it).
 * **`rk4ip`**: the classic fixed-step RK4IP (Hult, J. Lightwave Technol. 25, 3770 (2007)). The step count comes from the
   estimated B-integral (at most `maxPhasePerStepRad`, default 0.01 rad, per step) and the beam-size variation, or from
   `steps`.

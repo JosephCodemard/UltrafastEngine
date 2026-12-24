@@ -182,11 +182,16 @@ namespace UltrafastEngine.Plugins.Gpu
             double z = 0, lastReport = 0;
             int guard = 0;
             stats.Method = "erk4(3)-ip (adaptive, tol " + st.Tolerance.ToString("G2", CultureInfo.InvariantCulture) + ")";
+            // as Steppers.AdaptiveErk43Ip: the state-dependent cap (StepperSettings.StateStepCap) at z = 0 and every StateStepCapEvery accepted
+            // steps; the state is read back to the host for it (centred order)
+            double stateCap = st.StateStepCap != null ? st.StateStepCap(a0In) : double.PositiveInfinity; int sinceCap = 0;
+            h = Math.Min(h, stateCap);
             while (z < Lm * (1 - 1e-12))
             {
                 if (++guard > st.MaxSteps) stats.Notes.Add("maximum step count reached at z = " + z.ToString("G4", CultureInfo.InvariantCulture) + " m; finished with the last step size");
                 h = Math.Min(h, Lm - z);
                 h = Math.Min(h, st.MaxStepM);
+                h = Math.Min(h, stateCap);
                 h = AreaLimitedStep(z, h, st.MaxAreaChangePerStep);
                 h = Math.Max(h, Math.Min(st.MinStepM, Lm - z));
                 bool onWall = false;
@@ -222,6 +227,7 @@ namespace UltrafastEngine.Plugins.Gpu
                     stats.AcceptedZ?.Add(z);   // the depths a persisting plasma is frozen at (as Steppers.AdaptiveErk43Ip)
                     { var t = a; a = a4; a4 = t; t = kN; kN = k5; k5 = t; t = aLo; aLo = a4Lo; a4Lo = t; }
                     if (onWall && z < Lm * (1 - 1e-12)) { pk = Nonlinear(a, z + 1e-9 * h, kN, true); rk = LastMeanToPeak; }   // the other side of the wall
+                    if (st.StateStepCap != null && ++sinceCap >= st.StateStepCapEvery && z < Lm * (1 - 1e-12)) { stateCap = st.StateStepCap(Natural(ReadState(a, aLo), Rows)); sinceCap = 0; }
                     if (forced && err > st.Tolerance && !stats.Notes.Contains("tolerance not met at minimum step")) stats.Notes.Add("tolerance not met at minimum step");
                     if (progress != null && (z / Lm - lastReport >= 0.005 || z >= Lm * (1 - 1e-12))) { lastReport = z / Lm; progress(Math.Min(1.0, z / Lm)); }
                 }

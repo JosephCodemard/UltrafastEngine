@@ -168,6 +168,10 @@ namespace UltrafastEngine.Tests
             Assert.True(r.Compiled.Provenance.Entries.Any(p => p.Target == "element:plate" && p.Property == "population" && p.Value.Contains("beta*I^2")), "provenance");
             Assert.True(r.Records[0].Notes.Any(n => n.StartsWith("population dye: ") && n.Contains("CPU")), "note: " + string.Join(" | ", r.Records[0].Notes));
             Assert.False(r.Warnings.Any(w => w.Contains("re-emits more")), "no energy-conservation warning");
+            // the split note names the direction and the absorbed energy (it once printed the heat in place of "lost" and the word "to" was missing)
+            string split = r.Records[0].Notes.First(n => n.StartsWith("population dye: the field"));
+            Assert.True(split.StartsWith("population dye: the field lost " + Math.Abs(a).ToString("G4", System.Globalization.CultureInfo.InvariantCulture) + " J to it"), "note: " + split);
+            Assert.True(split.EndsWith("heat " + v["populationHeatJ.dye"].ToString("G4", System.Globalization.CultureInfo.InvariantCulture) + " J"), "note: " + split);
         }
 
         [Test(Reference = "Beer-Lambert with two absorbers: a population with absorbedPower a I beside a material attenuation alpha; the power falls as exp(-(a + alpha) z), so the population takes a / (a + alpha) of the lost energy (here 1/2, (a + alpha) L = 1). Its estimate integrates its absorbed power over the step positions (16 fixed RK4IP steps: composite Simpson over the stage positions, error of order (a + alpha)^4 h^4, below 1e-6; the mean over the evaluations times L, the estimate before, is 2.6e-3 off here)", Tolerance = "1e-5 (share), 1e-6 (transmission exp(-1))")]

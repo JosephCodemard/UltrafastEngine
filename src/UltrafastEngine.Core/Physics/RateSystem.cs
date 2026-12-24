@@ -318,27 +318,49 @@ namespace UltrafastEngine.Physics
                 // instead: P = g Ip (I_inst / I) / <S 2 cos^2 phi>, with <S 2 cos^2 phi> = 2 - f(b) (f = DriftFraction = <S 2 sin^2 phi>), so
                 // P / I_inst is smooth and bounded. The cycle mean of P is W_PPT Ip at a fixed envelope; over a 30 fs pulse the sum differs from
                 // sum g Ip by about 1e-3 at any sampling (measured; the envelope rate changes several times within a cycle on the wings, and the PPT
-                // sum has square-root kinks at its channel closings), so AddShapedPower scales it so that each electron costs Ip exactly.
+                // sum has square-root kinks at its channel closings), so AddShapedPower scales it, one optical period at a time, so that each electron costs Ip exactly.
                 double iInst = _ctx.InstantIntensity[i], p = g * ch.Rate.EnergyJ;
                 if (!(p > 0)) return;
-                _shaped = _shaped ?? new double[_ctx.N];
+                _shaped = _shaped ?? new double[_ctx.N]; _shapedTargets = _shapedTargets ?? new double[_ctx.N];
                 double booked = I > 0 && iInst > 0 ? p * (iInst / I) / (2 - YudinIvanovRate.DriftFraction(_yi[k].B(I))) : 0;
-                _shaped[i] += booked; _shapedBooked += booked; _shapedTarget += p;
+                _shaped[i] += booked; _shapedTargets[i] += p; _shapedTarget += p;
             }
             else if (quasiStatic && lossQuasiStaticWPerM3 != null) lossQuasiStaticWPerM3[i] += g * ch.Rate.EnergyJ; else loss += g * ch.Rate.EnergyJ;
             if (driftDeficit != null && !quasiStatic && g > 0 && _p.DriftTable(k) is double[] tab) driftDeficit[i] += g * (1 - BirthPhase.FromTable(tab, I));
         }
 
-        private double[] _shaped;
-        private double _shapedBooked, _shapedTarget;
+        private double[] _shaped, _shapedTargets;
+        private double _shapedTarget;
 
-        /// <summary>Adds the ionisation power of the Yudin-Ivanov channels (<see cref="Book"/>) to <paramref name="lossQuasiStaticWPerM3"/>, scaled so
-        /// that its sum over the samples is sum g Ip (the field pays Ip for every electron). Called once after the integration.</summary>
-        public void AddShapedPower(double[] lossQuasiStaticWPerM3)
+        /// <summary>Adds the ionisation power of the Yudin-Ivanov channels (<see cref="Book"/>) to <paramref name="lossQuasiStaticWPerM3"/>, scaled
+        /// one optical period at a time so that its sum over each period is the sum of g Ip there (the field pays Ip for every electron, where
+        /// the electron is born). A period whose shape books nothing (the instantaneous intensity is zero at all its samples) puts its power into
+        /// the cycle-averaged <paramref name="lossWPerM3"/> at its own samples, so no energy is dropped. Called once after the integration.</summary>
+        public void AddShapedPower(double[] lossQuasiStaticWPerM3, double[] lossWPerM3)
         {
-            if (_shaped == null || lossQuasiStaticWPerM3 == null || !(_shapedBooked > 0)) return;
-            double scale = _shapedTarget / _shapedBooked;
-            for (int i = 0; i < _shaped.Length; i++) lossQuasiStaticWPerM3[i] += _shaped[i] * scale;
+            if (_shaped == null || lossQuasiStaticWPerM3 == null || !(_shapedTarget > 0)) return;
+            int n = _shaped.Length;
+            double dt = n > 1 ? _ctx.T[1] - _ctx.T[0] : 0;
+            // a whole period (any phase): the sum of cos^2 over it is the cycle mean, so the scale corrects only the sampling (about 1e-3)
+            int w = dt > 0 && _ctx.Omega0 > 0 ? Math.Max(1, (int)Math.Round(2 * Math.PI / _ctx.Omega0 / dt)) : n;
+            DistributeShaped(_shaped, _shapedTargets, w, lossQuasiStaticWPerM3, lossWPerM3);
+        }
+
+        /// <summary>The booking of <see cref="AddShapedPower"/>: per window of <paramref name="window"/> samples, <paramref name="shaped"/> scaled to the
+        /// sum of <paramref name="targets"/> there goes into <paramref name="quasiStatic"/>; a window whose shape sums to zero puts its targets into
+        /// <paramref name="cycleAveraged"/> (or, without one, into <paramref name="quasiStatic"/>). The sum added always equals the sum of the targets.</summary>
+        internal static void DistributeShaped(double[] shaped, double[] targets, int window, double[] quasiStatic, double[] cycleAveraged)
+        {
+            int n = shaped.Length; window = Math.Max(1, window);
+            for (int s0 = 0; s0 < n; s0 += window)
+            {
+                int s1 = Math.Min(n, s0 + window);
+                double booked = 0, target = 0;
+                for (int i = s0; i < s1; i++) { booked += shaped[i]; target += targets[i]; }
+                if (!(target > 0)) continue;
+                if (booked > 0) { double scale = target / booked; for (int i = s0; i < s1; i++) quasiStatic[i] += shaped[i] * scale; }
+                else { var dst = cycleAveraged ?? quasiStatic; for (int i = s0; i < s1; i++) dst[i] += targets[i]; }
+            }
         }
 
         /// <summary>Forward Euler on the sample grid: today's loop of <see cref="PlasmaResponse.History"/>, term by term. Returns the peak density.</summary>

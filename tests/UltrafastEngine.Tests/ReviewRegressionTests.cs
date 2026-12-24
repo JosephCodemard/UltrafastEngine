@@ -59,6 +59,34 @@ namespace UltrafastEngine.Tests
             Assert.Close(1, Beam(O("kind", "gaussian", "radiusM", W, "radiusOfCurvatureM", 2.0)).M2X, 1e-6, 0, "M2");
         }
 
+        [Test(Reference = "Hermite-Gauss M^2 = 2m + 1 per stored frequency (HG0 below the band, HG1 above); the reported M^2 is their mean over the pulse spectrum bin by bin, with each sample's value interpolated linearly in frequency (as the second-moment radius): 1 + 2 t at the energy centroid t", Tolerance = "1e-6")]
+        public void BeamQuality_IsWeightedByTheSpectrumBinByBin_AsTheRadius()
+        {
+            var pulse = Go(Sys(O("id", "g", "type", "gap", "material", "Vacuum", "lengthM", 0.0)), Spec(Gauss(Lam, 30e-15, 1e-6))).Output;
+            var g = pulse.Grid; var om = g.OmegaAbsolute;
+            var B = new UltrafastEngine.Transverse.CartesianBasis(512, 1, 8e-3, 8e-3); int M = B.M;
+            double w0 = g.ReportOmega, d = 0.2 * w0;
+            var data = new System.Numerics.Complex[M * 2]; double n0 = 0, n1 = 0;
+            for (int m = 0; m < M; m++)
+            {
+                double x = B.X[m], gs = Math.Exp(-x * x / (W * W));
+                data[m * 2] = gs; data[m * 2 + 1] = x / W * gs;
+                n0 += B.Weights[m] * gs * gs; n1 += B.Weights[m] * (x / W * gs) * (x / W * gs);
+            }
+            for (int m = 0; m < M; m++) { data[m * 2] /= Math.Sqrt(n0); data[m * 2 + 1] /= Math.Sqrt(n1); }
+            // the band-weighted sample (the old rule) is the HG1 sample here: its band holds more energy
+            var prof = new UltrafastEngine.Transverse.TransverseProfile(B, new[] { w0 - d, w0 + d }, data, "two modes") { Exact = true, SampleWeights = new[] { 1.0, 4.0 } };
+            pulse.Profile = prof;
+            double e = 0, et = 0;
+            for (int i = 0; i < om.Length; i++) { double q = pulse.Ax[i].Magnitude * pulse.Ax[i].Magnitude; e += q; et += q * Math.Min(1, Math.Max(0, (om[i] - (w0 - d)) / (2 * d))); }
+            double expected = 1 + 2 * et / e;
+            Assert.Close(1, UltrafastEngine.Transverse.TransverseOps.BeamQuality(prof, 0), 1e-6, 0, "HG0 sample");
+            Assert.Close(3, UltrafastEngine.Transverse.TransverseOps.BeamQuality(prof, 1), 1e-6, 0, "HG1 sample");
+            Assert.Close(3, UltrafastEngine.Transverse.TransverseOps.BeamQuality(prof), 1e-6, 0, "the main (band-weighted) sample");
+            Assert.Close(expected, UltrafastEngine.Transverse.TransverseOps.BeamQuality(prof, pulse), 1e-6, 0, "weighted bin by bin");
+            Assert.Close(2, expected, 0.05, 0, "set-up: the spectrum sits near the middle of the two samples");
+        }
+
         private static SystemDescription Branched(params JsonObject[] elements) { var s = Sys(elements); s.Topology = SystemGraph.Branched; return s; }
         private static JsonObject Bs(string id, double r, JsonValue next) => O("id", id, "type", "beamSplitter", "reflectivity", r, "next", next);
         private static JsonObject Delay(string id, double s, JsonValue next) => O("id", id, "type", "delay", "delayS", s, "next", next);

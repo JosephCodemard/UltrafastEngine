@@ -246,5 +246,23 @@ namespace UltrafastEngine.Tests
                 Assert.True(a.Records[0].Values["peakElectronDensityM3"] == b.Records[0].Values["peakElectronDensityM3"], "density");
             }
         }
+    
+        [Test(Reference = "energy conservation: per optical period the shaped Yudin-Ivanov power sums to the period's g Ip; a period whose shape is zero books its power cycle-averaged instead of dropping it", Tolerance = "1e-14")]
+        public void ShapedPower_IsBookedPerPeriodAndNeverDropped()
+        {
+            // two periods of four samples: the first shaped (1, 3, 0, 0) for targets summing to 2; the second has no shape (zero instantaneous
+            // intensity) for a target of 0.5
+            var shaped = new[] { 1.0, 3.0, 0, 0, 0, 0, 0, 0 };
+            var targets = new[] { 0.5, 0.5, 0.5, 0.5, 0, 0.25, 0.25, 0 };
+            var qs = new double[8]; var cyc = new double[8];
+            PlasmaRates.DistributeShaped(shaped, targets, 4, qs, cyc);
+            Assert.Close(0.5, qs[0], 1e-14, 0, "first period: scale 2 / 4"); Assert.Close(1.5, qs[1], 1e-14, 0, "first period, crest");
+            Assert.Close(0.25, cyc[5], 1e-14, 0, "second period: booked cycle-averaged at its own samples");
+            Assert.Close(targets.Sum(), qs.Sum() + cyc.Sum(), 1e-14, 0, "nothing dropped");
+            // without a cycle-averaged array the unshaped period still books its power
+            var qs2 = new double[8];
+            PlasmaRates.DistributeShaped(shaped, targets, 4, qs2, null);
+            Assert.Close(targets.Sum(), qs2.Sum(), 1e-14, 0, "nothing dropped (no cycle-averaged array)");
+        }
     }
 }

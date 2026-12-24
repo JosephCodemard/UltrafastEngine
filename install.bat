@@ -89,7 +89,12 @@ call :fetch SHA256SUMS "!SUMS!" || goto fail
 set "REL_VERSION="
 for /f "tokens=3" %%V in ('findstr /b /c:"# ultrafast " "!TSV!"') do set "REL_VERSION=%%V"
 if not defined REL_VERSION call :die "components.tsv has no header line: # ultrafast VERSION" & goto fail
-if /i not "!VERSION!"=="latest" if not "!VERSION!"=="!REL_VERSION!" call :die "this release holds version !REL_VERSION!, not !VERSION!" & goto fail
+rem the files of a pre-release carry its base version: --version 1.0.0a4 (tag v1.0.0a4) installs a release folder that holds 1.0.0
+set "VERSION_OK=0"
+if /i "!VERSION!"=="latest" set "VERSION_OK=1"
+if "!VERSION!"=="!REL_VERSION!" set "VERSION_OK=1"
+if "!VERSION_OK!"=="0" call :prerelease_of "!VERSION!" "!REL_VERSION!"
+if "!VERSION_OK!"=="0" call :die "this release holds version !REL_VERSION!, not !VERSION!" & goto fail
 
 set "KNOWN="
 for /f "usebackq tokens=1,2 delims=%TAB%" %%a in ("!TSV!") do call :collect "%%a" "%%b"
@@ -259,6 +264,17 @@ exit /b 1
 :fail
 call :cleanup
 exit /b 1
+
+:prerelease_of
+rem :prerelease_of VERSION BASE  sets VERSION_OK=1 when VERSION is BASE followed by aN, bN or rcN (N digits only)
+set "PR_V=%~1"
+set "PR_B=%~2"
+set "PR_REST="
+call set "PR_REST=%%PR_V:*%PR_B%=%%"
+if not "!PR_B!!PR_REST!"=="!PR_V!" exit /b 0
+if "!PR_REST!"=="" exit /b 0
+echo !PR_REST!| findstr /r /x /c:"a[0-9][0-9]*" /c:"b[0-9][0-9]*" /c:"rc[0-9][0-9]*" >nul && set "VERSION_OK=1"
+exit /b 0
 
 :cleanup
 if defined TMPD if exist "!TMPD!" rd /s /q "!TMPD!" 2>nul

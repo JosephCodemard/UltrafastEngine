@@ -13,6 +13,11 @@
 # trusted publishing (GitHub OIDC; no token is stored anywhere): a tag v<X.Y.Z>rc<N> goes to TestPyPI (job `testpypi`); a tag v<X.Y.Z> and an alpha tag v<X.Y.Z>a<N> (wheel X.Y.ZaN, a pre-release that pip installs only with --pre) go to PyPI (job `pypi`).
 # Both jobs run in a GitHub environment (`testpypi`, `pypi`) whose rules the repository sets (allowed tags `v*`; optionally required reviewers: with reviewers the upload job waits until a maintainer approves it in the GitHub Actions UI, without them a tag publishes at once).
 # A release tag must point at a commit on main (job `version` refuses anything else); try a build from a branch with workflow_dispatch, which publishes nothing.
+# The upload jobs also wait for `installer-smoke` (the installers of the release folder on Linux x64 and arm64): nothing reaches an index that
+# the installers cannot install.
+# The GitHub release is created as a draft with the top section of CHANGELOG.md as its notes (cut to GitHub's 125000-character limit, with a
+# link to the full file: build/release_components.py release-notes) and marked as a pre-release for alpha and rc tags (is_prerelease); a
+# maintainer publishes the draft.
 # No sdist is published (the package needs the compiled engine). Linux native wheels are not uploaded until they are built in a manylinux container.
 name: Release
 
@@ -34,6 +39,7 @@ jobs:
       version: ${{ steps.v.outputs.version }}
       wheel_version: ${{ steps.v.outputs.wheel_version }}
       is_rc: ${{ steps.v.outputs.is_rc }}
+      is_prerelease: ${{ steps.v.outputs.is_prerelease }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -221,10 +227,15 @@ jobs:
           name: pypi-wheels
           path: wheels/
           if-no-files-found: error
-      - name: Attach the assets (tag builds only)
+      - name: Release notes from the top section of CHANGELOG.md (cut to the 125000-character limit of a release body, with a link to the full file)
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: python build/release_components.py release-notes CHANGELOG.md release-notes.md --link "${{ github.server_url }}/${{ github.repository }}/blob/${{ github.ref_name }}/CHANGELOG.md"
+      - name: Attach the assets (tag builds only; a draft, marked as a pre-release for alpha and rc tags)
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v3
         with:
+          body_path: release-notes.md
+          prerelease: ${{ needs.version.outputs.is_prerelease == 'true' }}
           files: |
             release/*.tar.gz
             release/manifest.json
@@ -305,7 +316,7 @@ jobs:
 
   testpypi:
     name: Upload to TestPyPI (release-candidate tags; protected environment testpypi)
-    needs: [version, publish]
+    needs: [version, publish, installer-smoke]
     if: startsWith(github.ref, 'refs/tags/v') && needs.version.outputs.is_rc == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -334,7 +345,7 @@ jobs:
 
   pypi:
     name: Upload to PyPI (final and alpha tags; protected environment pypi)
-    needs: [version, publish]
+    needs: [version, publish, installer-smoke]
     if: startsWith(github.ref, 'refs/tags/v') && needs.version.outputs.is_rc == 'false'
     runs-on: ubuntu-24.04
     timeout-minutes: 15

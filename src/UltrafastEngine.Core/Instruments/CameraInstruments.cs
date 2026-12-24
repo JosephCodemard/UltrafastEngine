@@ -332,7 +332,7 @@ namespace UltrafastEngine.Instruments
             o.Values.Set("source", cf.Source);
         }
 
-        private static double SafeM2(InstrumentContext ctx) { try { return TransverseOps.BeamQuality(ctx.Pulse.Profile); } catch { return double.NaN; } }
+        private static double SafeM2(InstrumentContext ctx) { try { return TransverseOps.BeamQuality(ctx.Pulse.Profile, ctx.Pulse); } catch { return double.NaN; } }
 
         internal static double Edge(double[] img, int nx, int ny)
         {

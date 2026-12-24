@@ -1003,11 +1003,57 @@ namespace UltrafastEngine.Transverse
         /// (exact) and the residual position-momentum cross moment by finite differences:
         /// radial M^2 = sqrt(&lt;r^2&gt;&lt;k^2&gt; - &lt;r k_r&gt;^2); cartesian (x) M^2 = 2 sqrt(&lt;x^2&gt;&lt;kx^2&gt; - &lt;x kx&gt;^2).
         /// </summary>
-        public static double BeamQuality(TransverseProfile p, int f = -1, bool yAxis = false)
+        public static double BeamQuality(TransverseProfile p, int f = -1, bool yAxis = false) => BeamQuality(p, f, yAxis, null);
+
+        /// <summary>
+        /// Beam quality factor of the beam a pulse carries, weighted by the pulse's spectrum bin by bin, as <see cref="SecondMomentRadius(TransverseProfile, PulseField)"/>:
+        /// the M^2 of each stored frequency (<see cref="BeamQuality(TransverseProfile, int, bool)"/>) is interpolated linearly in frequency to every
+        /// bin of the grid (held constant outside the stored range) and averaged with that bin's energy |A_x|^2 (+ |A_y|^2 when the profile has
+        /// no y shape). The single-sample value took the stored frequency with the largest band, whose band and choice depend on the grid.
+        /// Falls back to the main sample when the pulse has no energy.
+        /// </summary>
+        public static double BeamQuality(TransverseProfile prof, PulseField p, bool yAxis = false)
+        {
+            if (prof == null) return double.NaN;
+            int nf = prof.Omega.Length;
+            if (p == null || nf == 1) return BeamQuality(prof, -1, yAxis);
+            var w = new double[nf]; double total = 0;
+            var om = p.Grid.OmegaAbsolute;
+            for (int i = 0; i < om.Length; i++)
+            {
+                double e = p.Ax[i].Real * p.Ax[i].Real + p.Ax[i].Imaginary * p.Ax[i].Imaginary;
+                if (prof.DataY == null) e += p.Ay[i].Real * p.Ay[i].Real + p.Ay[i].Imaginary * p.Ay[i].Imaginary;
+                if (!(e > 0)) continue;
+                double x = om[i];
+                if (x <= prof.Omega[0]) w[0] += e;
+                else if (x >= prof.Omega[nf - 1]) w[nf - 1] += e;
+                else
+                {
+                    int lo = 0, hi = nf - 1;
+                    while (hi - lo > 1) { int mid = (lo + hi) / 2; if (prof.Omega[mid] <= x) lo = mid; else hi = mid; }
+                    double t = (x - prof.Omega[lo]) / (prof.Omega[hi] - prof.Omega[lo]);
+                    w[lo] += (1 - t) * e; w[hi] += t * e;
+                }
+                total += e;
+            }
+            if (!(total > 0)) return BeamQuality(prof, -1, yAxis);
+            var curv = Curvature(prof);
+            double sum = 0, wsum = 0;
+            for (int f = 0; f < nf; f++)
+            {
+                if (!(w[f] > 0)) continue;
+                double m2 = BeamQuality(prof, f, yAxis, curv);
+                if (double.IsNaN(m2)) continue;   // a stored frequency with no field
+                sum += w[f] * m2; wsum += w[f];
+            }
+            return wsum > 0 ? sum / wsum : double.NaN;
+        }
+
+        private static double BeamQuality(TransverseProfile p, int f, bool yAxis, double[] curvature)
         {
             int nf = p.Omega.Length; var B = p.Basis; int M = B.M;
             if (f < 0) f = p.MainSample;
-            double a = Curvature(p)[f];
+            double a = (curvature ?? Curvature(p))[f];
             var v = new Complex[M];
             for (int m = 0; m < M; m++) v[m] = p.Data[m * nf + f] * Complex.FromPolarCoordinates(1, -a * B.Radius[m] * B.Radius[m]);
             var g = (Complex[])v.Clone();

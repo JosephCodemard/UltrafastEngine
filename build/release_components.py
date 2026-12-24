@@ -7,6 +7,7 @@ asset writer. Standard library only.
     manifest(version, assets, defs)          -> dict                    what install.py reads (manifest.json)
     merge(manifests)                         -> dict                    the manifests of several build jobs -> one
     forbidden(name)                          -> bool                    True for Ansys ZOS-API assemblies (never packaged)
+    release_notes(changelog, link, limit)    -> str                     GitHub release body: the top CHANGELOG section, cut to the size limit
 
 Component names: ``cli`` ``python`` ``python-native`` ``cpp`` ``csharp`` ``zemax`` (built, per platform or platform-independent),
 ``plugins.<id>``, ``schemas``, ``docs``, ``examples.<Group>`` + ``examples.shared``, ``media``, ``tests``, ``component-tests``,
@@ -307,6 +308,35 @@ def checksums(release: Path) -> tuple[int, int]:
     return sums.count("\n"), tsv.count("\n") - 1
 
 
+GITHUB_RELEASE_BODY_LIMIT = 125000   # characters of a GitHub release body; counted here as UTF-8 bytes (never fewer than the characters)
+
+
+def release_notes(changelog: str, link: str = "", limit: int = GITHUB_RELEASE_BODY_LIMIT) -> str:
+    """The body of a GitHub release: the top section of CHANGELOG.md (from its first ``## `` heading to the next ``## `` or ``# `` heading,
+    the heading itself left out because the release has a title). Longer than ``limit`` (UTF-8 bytes): cut before the last ``### `` heading or bold
+    paragraph title, or else after the last line, that fits with a closing note pointing at ``link`` (the full changelog)."""
+    lines = changelog.splitlines()
+    start = next((i for i, l in enumerate(lines) if l.startswith("## ")), None)
+    if start is None:
+        raise SystemExit("CHANGELOG.md has no '## ' section")
+    end = next((i for i in range(start + 1, len(lines)) if lines[i].startswith("## ") or lines[i].startswith("# ")), len(lines))
+    body = "\n".join(lines[start + 1:end]).strip("\n") + "\n"
+    size = lambda t: len(t.encode("utf-8"))
+    if size(body) <= limit:
+        return body
+    note = "\n\n---\n\nThe notes are cut here (a GitHub release holds at most %d characters). The full list of changes: %s\n" % (limit, link or "CHANGELOG.md")
+    room = limit - size(note)
+    if room <= 0:
+        raise SystemExit("release notes: the limit %d leaves no room for the text" % limit)
+    kept = body.encode("utf-8")[:room].decode("utf-8", "ignore")
+    cut = max(kept.rfind("\n### "), kept.rfind("\n\n**"))   # before a heading or a bold paragraph title, never just after one
+    if cut <= 0:
+        cut = kept.rfind("\n")
+    if cut <= 0:
+        cut = len(kept)
+    return kept[:cut].rstrip("\n") + note
+
+
 def full(parts: Path, out: Path, installers: list[Path] | None = None) -> dict:
     """The publish step in one call: ``assemble`` the build artifacts, ``add_assets`` the installer scripts, refuse any ZOS-API file in an
     archive or wheel, then ``checksums``. Returns the merged manifest; raises ``SystemExit`` with the reason on the first problem."""
@@ -341,6 +371,13 @@ def main(argv=None) -> int:
     if argv[:1] == ["assemble"] and len(argv) == 3:
         m = assemble(Path(argv[1]), Path(argv[2]))
         print("assembled %s -> %s (%d components, %d archives, manifest verified)" % (argv[1], argv[2], len(m["components"]), len(list(Path(argv[2]).glob("*.tar.gz")))))
+        return 0
+    if argv[:1] == ["release-notes"] and len(argv) >= 3:
+        link = argv[argv.index("--link") + 1] if "--link" in argv else ""
+        limit = int(argv[argv.index("--limit") + 1]) if "--limit" in argv else GITHUB_RELEASE_BODY_LIMIT
+        text = release_notes(Path(argv[1]).read_text(encoding="utf-8"), link, limit)
+        Path(argv[2]).write_text(text, encoding="utf-8", newline="\n")
+        print("wrote %s (%d characters%s)" % (argv[2], len(text), ", cut to the GitHub limit" if "notes are cut here" in text else ""))
         return 0
     if argv[:1] == ["check-zosapi"] and len(argv) >= 2:
         paths = []
