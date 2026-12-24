@@ -164,6 +164,8 @@ The sections above describe the main flow. These tables name the remaining files
 | `Physics/LayerOverrides.cs` | override rules on coating layers (`LayerPerturbation`: index, extinction, n2 of chosen layers as per-layer material clones, depth profiles sliced into sublayers; `ExtinctionAttenuation`, `LayerExtinction`), used by `CoatingFactory.Create`, `FilmStack.FromJson` and the coatings plugin's `overrides` |
 | `Physics/CoatingPopulationResponse.cs` | populations in coating layers (Level 1.5): one state vector per depth sample driven by the local intensity, dε per depth into `CoatingLayerModulation.Run`; populations coupled to the plasma run inside `CoatingCarrierResponse.Run` (`ThinFilmFields.cs`) with the layer's carriers |
 | `Physics/PopulationStore.cs` | `PopulationStore`: the states of persisting populations between the passes of one execution, per scope and transverse point, against the depth |
+| `Physics/FieldDeviceSpec.cs` | a carrier-resolved `FieldProblem` in device form (`FieldDeviceSpec`, `FieldHostResponses`: the plasma on the host) |
+| `Physics/PopulationDevice.cs` | a user population of a spatial element in device form (`PopulationDeviceSpec`; C source of its expressions and the constants) |
 | `Physics/PlasmaPersist.cs` | `PlasmaPersistence`: the plasma kept between passes (`ionization.persist`), with the populations coupled to it, its decay and diffusion over the dark gap, on the tables of `PopulationStore` |
 | `Numerics/ExtrapolatedEuler.cs` | `ExtrapolatedEuler`: extrapolated linearly implicit Euler for small stiff systems (the dark gap with coupled populations) |
 | `Physics/PopulationPresets.cs` | `excitedState`, `trap` and `saturableAbsorber` presets expanded into population expressions |
@@ -245,6 +247,7 @@ The sections above describe the main flow. These tables name the remaining files
 | `Numerics/StockhamFft.cs` | the managed power-of-two FFT (radix-4 Stockham autosort) |
 | `Numerics/MixedRadixFft.cs` | any length: mixed radix for smooth lengths, Bluestein otherwise |
 | `Numerics/CpuMath.cs` | `ICpuMath` (FFT, batched rows, 2-D FFT, real matrix times complex rows, exp) with `ManagedCpuMath` and `AccelerateCpuMath`; `CpuMath.Select` (`compute.cpuMath`, `ULTRAFAST_CPU_MATH`) |
+| `Numerics/ThreadScratch.cs` | `ThreadScratch`: large per-thread work buffers held weakly, so they do not stay in memory after a run |
 | `Numerics/NativeFft.cs` | `FftProviders`: the providers (`managed`, `fftw`, `accelerate`) and their selection (`compute.fft`, `ULTRAFAST_FFT`) |
 | `Numerics/ComputeBackend.cs` | `IComputeBackend`, `CpuBackend`, `AutoBackend`, `ComputeBackends` (registry, default, overrides), `IDeviceBackend` |
 | `Numerics/ComplexKernels.cs` | element-wise complex kernels on SIMD vectors |
@@ -313,6 +316,9 @@ Each folder under `plugins/` holds a `plugin.json` (id, entry class, `requires`)
 | `NativeLib.cs` | loads a vendor library at run time (nothing is linked) |
 | `Kernels.cs`, `RateKernels.cs`, `UserResponseKernel.cs` | the kernel sources; the rate-equation kernels; the kernel generated per problem for user and extra responses |
 | `EnvelopeStepper.cs`, `SpatialStepper.cs`, `Chi2Stepper.cs`, `EnsembleStepper.cs` | the interaction-picture steppers on a device: 1-D envelope, spatial, chi(2), and an ensemble of study points |
+| `FieldStepper.cs` | the carrier-resolved field problem on a device |
+| `GainPass.cs` | the full-model pass of a gain crystal on a device (1-D and spatial, double precision) |
+| `PopulationKernel.cs` | the device kernel generated per uncoupled user population |
 | `GpuSelfTest.cs` | the standard problems of `ultrafast devices --selftest` |
 
 ### ao, hitran, twin, zemax

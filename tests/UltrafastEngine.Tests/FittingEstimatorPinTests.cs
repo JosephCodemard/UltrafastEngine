@@ -4,7 +4,9 @@
 // estimators now drive the core solvers. These pins were recorded on the plugin code BEFORE the move: every fingerprint covers the
 // result bits, the cost history bits, the iteration count, the convergence flag, the notes and warnings and the number of
 // simulations, so any change in arithmetic or evaluation order shows. Synthetic least-squares problems (Rosenbrock in residual
-// form, an exponential-decay curve fit) and two real spectral-filter fits.
+// form, an exponential-decay curve fit) and two real spectral-filter fits. The real fits use the managed FFT: a vendor FFT rounds differently
+// between its versions and entry points, and their fingerprints were re-recorded with the managed FFT (equal, bit for bit, before and after the
+// Accelerate change of the CPU maths interface).
 //   FittingEstimatorPinTests   Pin_* tests; Fingerprint(EstimatorResult, evaluations) -> FNV-1a 64 hex string
 using System;
 using System.Runtime.InteropServices;
@@ -23,6 +25,14 @@ using static UltrafastEngine.Tests.U;
 
 namespace UltrafastEngine.Tests
 {
+    /// <summary>The managed FFT for the duration of a bit-level pin (restores the previous provider).</summary>
+    internal sealed class ManagedFftScope : IDisposable
+    {
+        private readonly Numerics.IFft _previous = Numerics.Fft.Provider;
+        public ManagedFftScope() { Numerics.FftProviders.Select("managed"); }
+        public void Dispose() => Numerics.Fft.Provider = _previous;
+    }
+
     /// <summary>The fitting estimators give the same bits after their solvers moved into the core optimiser library.</summary>
     [TestArea("Fitting plugin: estimator pins (bit for bit)")]
     public class FittingEstimatorPinTests
@@ -168,10 +178,11 @@ namespace UltrafastEngine.Tests
         public void Pin_RealFits_LevenbergMarquardtAndCmaEs()
         {
             SkipElsewhere();
+            using (new ManagedFftScope())
             foreach (var (label, expected, fit) in new[]
             {
-                ("real lm", "e6bb3c2f6fb6ba74", O("estimator", "levenbergMarquardt")),
-                ("real cmaes", "fb4c09de01092c75", O("estimator", "cmaes", "maxIterations", 4, "population", 6, "polishIterations", 3, "seed", 7)),
+                ("real lm", "a6a8574b8af89217", O("estimator", "levenbergMarquardt")),
+                ("real cmaes", "1587d7d672a686dc", O("estimator", "cmaes", "maxIterations", 4, "population", 6, "polishIterations", 3, "seed", 7)),
                 ("real bayesian", "1d1bb72230f6b8eb", O("estimator", "bayesian", "evaluations", 12, "seed", 2)),
             })
             {

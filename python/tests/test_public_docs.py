@@ -195,7 +195,7 @@ def test_template_exists_and_is_excluded_from_the_site():
 def test_public_roadmap_has_one_block_per_version():
     text = (REPO / "docs" / "roadmap.md").read_text(encoding="utf-8")
     heads = [l for l in text.splitlines() if l.startswith("## ")]
-    assert heads == ["## Version 1.0.0 (current)", "## Version 1.1.0: optimisation, core physics and CUDA update",
+    assert heads == ["## Version 1.0.0 (current)", "## Version 1.1.0: optimisation, core physics, CUDA and oneMKL update",
                      "## Version 1.2.0: full fibre support", "## Version 1.3.0: coatingsML",
                      "## Version 1.4.0: graphical user interface and tooling"]
 

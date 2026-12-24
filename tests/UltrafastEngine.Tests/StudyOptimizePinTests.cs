@@ -2,6 +2,8 @@
 //
 // Recorded on the study code BEFORE Nelder-Mead moved into the core optimiser library (Optimisation/NelderMead.cs) and the study
 // set-up moved into StudyContext: the rows (parameters and outputs, in order), the optimum and the evaluation count must not change.
+// The pin runs on the managed FFT (vendor FFT rounding changes between entry points); its fingerprints were re-recorded with it, equal bit
+// for bit before and after the Accelerate change of the CPU maths interface.
 //   StudyOptimizePinTests   Pin_OptimizeStudy_NelderMeadRowsAndOptimum
 using System;
 using System.Runtime.InteropServices;
@@ -50,8 +52,9 @@ namespace UltrafastEngine.Tests
         {
             if (!(RuntimeInformation.IsOSPlatform(OSPlatform.OSX) && RuntimeInformation.ProcessArchitecture == Architecture.Arm64))
                 Assert.Skip("the bit fingerprints were recorded on macOS arm64; other platforms round differently");
+            using var managed = new ManagedFftScope();
             var (s, r) = KerrPair();
-            foreach (var (label, expected, parallel, goal) in new[] { ("target 2-D", "8143555ed6a72b70", 1, "target"), ("target 2-D parallel", "8143555ed6a72b70", 3, "target"), ("max 2-D", "f2d0e66a6a7a7a49", 2, "max") })
+            foreach (var (label, expected, parallel, goal) in new[] { ("target 2-D", "5083c6f363e4accd", 1, "target"), ("target 2-D parallel", "5083c6f363e4accd", 3, "target"), ("max 2-D", "566c6005c43d18a1", 2, "max") })
             {
                 var spec = Studies.Run(s, r, StudySpec.FromJson(O("mode", "optimize", "parallel", parallel,
                     "parameters", A(O("path", "element:b/lengthM", "min", 0.001, "max", 0.05), O("path", "element:a/lengthM", "min", 0.001, "max", 0.02, "nominal", 0.004)),
