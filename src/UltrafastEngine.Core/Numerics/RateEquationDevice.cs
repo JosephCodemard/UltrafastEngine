@@ -5,24 +5,27 @@
 //   FiberRateEquations: one Gauss-Seidel sweep (FiberSweepJob: every slice solved for its N2 by the same Illinois regula falsi), and
 //                       the march of every channel at frozen N2, batched over perturbed inversions for Newton's Jacobian (FiberMarchJob);
 //   GainCrystal:        a cw pumping interval with the spectrally resolved inter-pulse ASE of AseModel (CrystalPumpJob), the decay with
-//                       ASE (CrystalPumpJob, Mode 1), and one energy-model pass with Frantz-Nodvik saturation (CrystalPassJob).
+//                       ASE (CrystalPumpJob, Mode 1), one energy-model pass with Frantz-Nodvik saturation (CrystalPassJob) and the full-model
+//                       pass with the field, ASE seed and SPM (CrystalFullPassJob, Pass1D and PassSpatial).
 // The run's compute back-end (ComputeBackends.Current, or each device back-end of "auto") may implement IRateEquationBackend: it returns
 // null when it did the job (outputs written into the job), or the reason why not (the cpu back-end, no device, no double precision, a
 // small problem under auto, all device slots busy, not enough memory, a device error). Any reason leaves the job's inputs untouched and
 // the CPU code runs as before, so the result does not depend on the device; the device result equals it to rounding (the same algorithm;
 // only the order of the sums over channels differs, which can move a stopping test by an iteration). The kernels exist in double precision only: under
 // compute.precision "mixed" or "single" a device with FP64 runs them in double and says so; an FP32-only device (the Apple GPU, Metal)
-// does not take them. The convergence tests, Newton's linear solve and line search, the pulse-train iteration and the random ASE seed of
-// the full-model pass stay on the host.
+// does not take them. The convergence tests, Newton's linear solve and line search, the pulse-train iteration and the random numbers of
+// the ASE seed stay on the host.
 //
 // Notes. Begin() (thread-static) starts the tally of one element; Note() gives the line the element adds to its record: where the jobs
 // ran, how many, and why any ran on the CPU. Nothing is tallied with the cpu back-end.
 //
-// Classes: RateJob (FiberRateTable, FiberSweepJob, FiberMarchJob, CrystalRateTable, CrystalPumpJob, CrystalPassJob),
+// Classes: RateJob (FiberRateTable, FiberSweepJob, FiberMarchJob, CrystalRateTable, CrystalPumpJob, CrystalPassJob, CrystalFullPassJob),
 //          IRateEquationBackend (TryRateJob), RateEquationDevices (Run, Begin, Note, DeviceCalls, CpuCalls, LastReason)
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Numerics;
+using UltrafastEngine.Transverse;
 using System.Threading;
 
 namespace UltrafastEngine.Numerics
@@ -114,6 +117,40 @@ namespace UltrafastEngine.Numerics
         public double Gained;
         public override long Work => (long)T.Nz * E.Length;
         public override long DeviceBytes => 8L * (2L * T.Nz * T.Cells + 7L * E.Length + 4);
+    }
+
+    /// <summary>One full-model pass of a gain crystal (GainCrystal.Pass1D, or PassSpatial when <see cref="Basis"/> is set): per slice the half linear
+    /// steps, the time-ordered Frantz-Nodvik gain of the arrival groups, the ASE seed (1-D) and the self-phase modulation. Spectra are in the engine's
+    /// centred order; the back-end writes the outputs only when the whole pass succeeded.</summary>
+    public sealed class CrystalFullPassJob : RateJob
+    {
+        public CrystalRateTable T;
+        public int Cells, Nz, Samples;
+        public bool Reverse;
+        public double Hbar, DTime;
+        public double[] SigmaE, SigmaA, OmegaAbs, N2;
+        /// <summary>1-D: the field spectra (Ay null when the pulse has one polarisation), the half-step phase factor per bin, the arrival groups (null: all at once).</summary>
+        public Complex[] Ax, Ay, Half;
+        public int[][] Groups;
+        public bool Dispersive;
+        /// <summary>Self-phase modulation: n2 (0: none), k0 n2 (rad / (W m)) over the mode area (1-D) or k0 (1/m; spatial), the sub-step length in slices (0: B reported only).</summary>
+        public double N2Kerr, Kerr, CarrierK;
+        public int SpmEvery;
+        /// <summary>1-D: the power shape P(t) / E at the start (null without n2), the spectral energy sum at the start.</summary>
+        public double[] SPrev;
+        public double EnergyNow, PassWeight;
+        /// <summary>1-D ASE: the unit noise sqrt(-ln u1) e^{2 pi i u2} of one slice per bin (the crystal's random sequence); null without ASE.</summary>
+        public Func<Complex[]> Noise;
+        /// <summary>Spatial: the field [m n + i] in k space, the half step on it, the basis, the profiles, and the arrival groups found from the field in space at the first slice.</summary>
+        public Complex[] Ek, HalfStepK;
+        public ITransverseBasis Basis;
+        public double[] CellArea;
+        public Func<double, double[]> IndexChange, Absorption, N2Scale;
+        public Func<Complex[], int[][]> ArrivalOf;
+        /// <summary>Outputs.</summary>
+        public double BIntegral, Photons, EnergyGained, AseSeedJ;
+        public override long Work => (long)Samples * Cells;
+        public override long DeviceBytes => Basis == null ? 8L * 24 * Samples : 8L * (14L * Samples * Cells + (Basis is RadialBasis ? (long)Cells * Cells : 0) + 6L * Samples + 8L * Nz * Cells);
     }
 
     /// <summary>A device back-end that runs rate-equation jobs.</summary>

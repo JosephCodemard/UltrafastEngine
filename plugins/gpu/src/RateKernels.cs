@@ -332,6 +332,7 @@ KERNEL void uf_gc_fastpass(int Nz, int C, int c, int reverse, int nb, G const do
                 case FiberMarchJob j: March(s, j); break;
                 case CrystalPumpJob j: Pump(s, j); break;
                 case CrystalPassJob j: Pass(s, j); break;
+                case CrystalFullPassJob j: GainPass.Run(s, j); break;
                 default: throw new GpuException("unknown rate-equation job " + job.GetType().Name);
             }
         }

@@ -73,10 +73,10 @@ CPU (`cuda: small problem (4096 samples < gpuMinPoints 8192); ran on the CPU`).
 | [four-wave mixing between crystal fields](../reference/crystals.md#four-wave-mixing-between-the-fields), 1-D and spatial: the CPU's term list, added at every sample, in double, `mixed` and `single`. Checked on PoCL (FP64) and the Apple GPU (FP32); not verified on CUDA hardware | yes |
 | `ionization` in 1-D χ(2) crystals: each field's MPI or Keldysh rate evaluated in closed form (no table, so the device equals the CPU to rounding), each field's density history by one work-item, the Drude index and the loss on every field at its own carrier; double precision only ([ionisation in χ(2) crystals](../reference/ionization.md#limits)) | yes |
 | χ(2) crystals in the spatial (radial / cartesian) models, with or without `ionization`: each field to space by the transverse transform, the 1-D coupled-wave operator at every transverse point with the local intensity (area 1), one density history per point and field | yes |
-| the rate equations of gain media: the fibre `rateEquations` steady state (forward / backward pumps, two-way spectrally resolved ASE: the sweeps and Newton's marches), and in `gain` / `amplifier` elements the cw pumping interval with the inter-pulse ASE (`aseModel`), the decay with ASE and the energy-model passes of the pulse-train iteration; double precision only ([below](#rate-equation-gain)) | yes |
+| the rate equations of gain media: the fibre `rateEquations` steady state (forward / backward pumps, two-way spectrally resolved ASE: the sweeps and Newton's marches), and in `gain` / `amplifier` elements the cw pumping interval with the inter-pulse ASE (`aseModel`), the decay with ASE, the energy-model passes of the pulse-train iteration and the full-model pass of the pulse (1-D and spatial: field, time-ordered Frantz-Nodvik gain, the ASE seed, SPM); double precision only ([below](#rate-equation-gain)). The full-model pass is checked on PoCL (FP64); UNVERIFIED on CUDA hardware | yes |
 | [carrier-resolved](../reference/nonlinear.md) (real-field, one component) propagation: Kerr with n4, n6 and saturation, Raman, self-steepening and shock time, `effectiveArea`, `n2Spectrum`, rotational Raman, `timeResponse` expressions (including carrier-resolved ones) and `chi2` (with quasi-phase matching), a THz split. In double; `mixed` and `single` except with rotational Raman, expressions or a THz split. Checked on PoCL (FP64) and the Apple GPU (FP32); not verified on CUDA hardware. Not in a study ensemble | yes |
 | carrier-resolved propagation with `ionization`: the fields on the device, the plasma on the host with the CPU's own code (rates, density scan, crest booking; electrons and holes, carrier or every-frequency Drude), the Drude term per frequency back on the device. In double, `mixed` and `single` (double only with a THz split). Run only when the back-end is named: `"auto"` keeps it on the CPU. On an Apple M3 in single precision at 32768 field points it is 1.3 times faster than the CPU with Metal and 1.15 times with OpenCL (the host part is sequential). Checked on PoCL (FP64) and the Apple GPU (FP32); not verified on CUDA hardware | yes, by name |
-| carrier-resolved propagation with the vector (x, y) form (cubic Kerr anisotropy, a plasma with a y component) or with `ionization.subCycle: "yudinIvanov"`; the full-model pass of `gain` / `amplifier` elements (field, SPM, time-ordered saturation, the random ASE seed) | CPU (the note names the reason) |
+| carrier-resolved propagation with the vector (x, y) form (cubic Kerr anisotropy, a plasma with a y component) or with `ionization.subCycle: "yudinIvanov"` | CPU (the note names the reason) |
 
 The built-in GPU FFT needs power-of-two lengths (the grid planner always picks them); with cuFFT any even length
 works for the time axis. Cartesian transverse grids must be powers of two on the device.
@@ -269,8 +269,12 @@ The rate equations of gain media run on the device of the run's `compute` back-e
 * **`gain` and `amplifier` elements** ([gain](../reference/gain.md)): a cw pumping interval between pulses is one launch. It contains the
   pump sweeps, the spectrally resolved inter-pulse ASE of `aseModel` (one work item per transverse cell, frequency and direction), the
   sub-steps and the exact exponential update of the inversion. The decay with ASE and each energy-model pass of the pulse-train
-  iteration (Frantz-Nodvik scale and depletion per slice) are one launch each. The iteration itself and the full-model pass of the
-  pulse stay on the CPU.
+  iteration (Frantz-Nodvik scale and depletion per slice) are one launch each. The iteration itself stays on the CPU.
+* **The full-model pass** of the pulse (`Pass1D`, `PassSpatial`): the same arithmetic as the CPU. In 1-D the host drives the slices: the
+  half step of dispersion, per arrival group two reductions and the Frantz-Nodvik scale, the ASE seed (its random numbers are drawn on
+  the host from the crystal's sequence, so the same seed gives the same noise), and the self-phase modulation with an FFT pair. On a
+  spatial grid each transverse point runs the gain in its own work group, with the transforms and the SPM as batched FFTs. The passes are
+  FP64 only: the Frantz-Nodvik scale needs log1p / expm1 below FP32 rounding. This path is UNVERIFIED on CUDA hardware.
 
 The results equal the CPU's to rounding: 1e-9 is required, and the tests print about 1e-13 on PoCL. The algorithm is the same; only the
 order of the sums over channels differs, which can move a stopping test (and so an iteration count) by one. The element's notes say where the jobs ran, for example
@@ -288,6 +292,9 @@ A job runs on the CPU, with the same result, when:
 * the device reports an error.
 
 Under `"precision": "mixed"` or `"single"`, a device with double precision runs the jobs in double, and the note says so.
+
+The full-model pass of the Ti:sapphire regenerative-amplifier example (524288 samples, 16 slices) takes 4.8 s on PoCL against 5.0 s on
+the CPU: PoCL is the same CPU, so this checks correctness only. No double-precision GPU was available to time it.
 
 On the speed: a 1-D amplifier has one cell and a few dozen ASE frequencies, so a launch per pumping interval or pass costs more than
 the CPU loop. The sweep, the pumping interval and the pass run in one work group (one compute unit), so a gain is expected only where
@@ -324,7 +331,7 @@ the CPU (CPU and GPU then work together) and an explicit back-end waits.
 back-end with the OpenCL single-precision result and the CPU:
 the FFT (contiguous and strided), 1-D scalar and vector Kerr with Raman and steepening, the radial and cartesian
 spatial models and the UPPE coupling, a spatial plate with a curved face (the glass thickness as a per-point n2 scale) and the CPU fall-backs of an absorbing boundary and of the pointwise thin screen; `GpuRateEquationTests` the rate-equation jobs (fibre sweeps, Newton and two-way ASE; the gain
-crystal's pumping, ASE, decay and passes, 1-D and cartesian, and a pass of a weak seed where the Frantz-Nodvik scale needs log1p / expm1; a regenerative-amplifier scan) and their CPU fall-backs; `GpuMemoryTests` check the fit-in-memory decision and the CPU fall-back.
+crystal's pumping, ASE, decay and passes, 1-D and cartesian, the full-model pass in 1-D and on cartesian and radial grids, and a pass of a weak seed where the Frantz-Nodvik scale needs log1p / expm1; a regenerative-amplifier scan) and their CPU fall-backs; `GpuMemoryTests` check the fit-in-memory decision and the CPU fall-back.
 The plasma kernels take the forward-Euler step by default and the exponential step with `ionization.integrator` `"exponential"` (`rk4`, user rates that read more than the intensity and coupled populations stay on the CPU with a note naming the reason). The exponential step in `uf_plasma_scan`, `uf_sp_plasma_scan` and `uf_chi2_plasma_scan` was checked against the CPU on PoCL (double precision) only: UNVERIFIED on CUDA hardware, on the Apple GPU through Metal and in single precision (the plasma kernels run in double only). The kernel source is shared between the back-ends, so a CUDA run is expected to agree, but it has not been run.
 Verified devices: CUDA and OpenCL on one RTX 3060 Ti, PoCL (CPU OpenCL, FP64) on macOS arm64 and in the Linux CI job, and the Apple M3
 GPU through OpenCL and Metal (single precision).

@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1956 tests** in 220 classes. **1567** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **57** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1958 tests** in 220 classes. **1567** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **59** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -109,7 +109,7 @@ Every C# test of the engine: **1956 tests** in 220 classes. **1567** of them che
 | [Real-gas density from the second virial coefficient](#gasvirialtests) | `GasVirialTests` | 7 | 5 |
 | [Components: beam tracking, ND filters, plates and ghosts, polarisers, Faraday rotators, waveplates, chirped mirrors, aberrations, pedestals](#ghostdefocustests) | `GhostDefocusTests` | 6 | 6 |
 | [Memory safety: GPU](#gpumemorytests) | `GpuMemoryTests` | 5 | 5 |
-| [GPU back-ends: rate-equation gain against the CPU](#gpurateequationtests) | `GpuRateEquationTests` | 6 | 6 |
+| [GPU back-ends: rate-equation gain against the CPU](#gpurateequationtests) | `GpuRateEquationTests` | 8 | 8 |
 | [GPU back-ends (CUDA / OpenCL) against the CPU](#gputests) | `GpuTests` | 72 | 67 |
 | [Transverse grid boundary check and adaptive widening](#gridboundarytests) | `GridBoundaryTests` | 3 | 3 |
 | [Grid, carrier and solver accuracy](#gridsolvertests) | `GridSolverTests` | 13 | 13 |
@@ -1873,6 +1873,8 @@ GPU back-ends: rate-equation gain against the CPU.
 | `FallBacks_BusySlotFp32MetalAndAutoThreshold_RunOnTheCpu_MixedRunsInDouble` | G5 fall-backs: a busy slot under auto, the auto size threshold, an FP32-only device and Metal (single only) leave the job to the CPU (the CPU result bit for bit) and say why; compute.precision mixed runs the jobs in double on the device and says so | exact (fall-backs), 1e-9 (mixed) |
 | `FiberElement_RateEquations_OnTheDevice_EqualsTheCpu` | cross-check: the CPU run of the fibre element with rateEquations (W3), forward and backward pump, two-way ASE | 1e-9 |
 | `FiberRateEquations_SweepsNewtonAndAse_OnTheDevice_EqualTheCpu` | cross-check: the CPU solver of FiberRateEquations (sweeps with SolveSlice, Newton with the finite-difference Jacobian); W3's closed forms hold for both | 1e-9 |
+| `FullModelPass_1DAndSpatial_MatchTheCpu` | cross-check: GainCrystal.Pass1D and PassSpatial on the CPU (dispersive host, time-ordered Frantz-Nodvik gain of four arrival groups, ASE seed from the crystal's random sequence, SPM sub-steps; radial and cartesian transverse grids with an index and loss profile); the device kernels are unverified on CUDA | 1e-9 |
+| `FullModelPass_TiSapphireRegenExample_MatchesTheCpuAndIsTimed` (slow) | cross-check and timing: the Ti:sapphire regenerative amplifier example (N = 524288, full-model passes) on the CPU and on the device; the device kernels are unverified on CUDA | 1e-9 |
 | `GainCrystal_FastPassAtSmallFluence_OnTheDevice_EqualsTheCpu` | cross-check: GainCrystal.FastPass on the CPU, whose Frantz-Nodvik scale uses log1p / expm1 (GainBIntegralTests.FrantzNodvikScale_AtSmallFluence_MatchesItsSeries); a weak seed puts x = F / F_sat of the 16 slices between 1e-12 and 1e-5, where the plain ln(1 + G0 (e^x - 1)) and the old x < 1e-9 cut-off of uf_fn_scale were wrong by up to 3e-6 in the scale (the old kernel: 1.2e-7 of the energy gained at seed x 1e-7, measured; now 1e-15) | 1e-9 relative on the energy gained and the bin energies |
 | `GainCrystal_PumpAseDecayAndPass_OnTheDevice_EqualTheCpu` | cross-check: GainCrystal.PumpCw (pump sweeps both ways, AseModel.Rates in both directions, sub-steps), Decay with ASE and FastPass on the CPU, 1-D and on a 6 x 6 cartesian basis | 1e-9 |
 | `RegenerativeAmplifierScan_OnTheDevice_EqualsTheCpu` | acceptance of G5: a regenerative-amplifier scan over the pump power (cw pump, steady state of the pulse train, inter-pulse ASE both ways, Frantz-Nodvik energy model) equals the CPU scan | 1e-9 |
