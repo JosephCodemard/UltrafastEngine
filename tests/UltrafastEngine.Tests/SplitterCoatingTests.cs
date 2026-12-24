@@ -95,6 +95,8 @@ namespace UltrafastEngine.Tests
                 {
                     double ex = r.Input.Ax[i].Magnitude * r.Input.Ax[i].Magnitude, ey = r.Input.Ay[i].Magnitude * r.Input.Ay[i].Magnitude;
                     tot += ex + ey; if (ex + ey == 0) continue;
+                    // the bins at omega <= 0 (FFT rounding noise) carry no wave: the stack is not defined there and the element passes nothing
+                    if (om[i] <= 0) { aSpec += ex + ey; continue; }
                     var k = bs.Coefficients(om[i]);
                     aSpec += ex * (1 - k.Rx.Magnitude * k.Rx.Magnitude - k.Tx.Magnitude * k.Tx.Magnitude) + ey * (1 - k.Ry.Magnitude * k.Ry.Magnitude - k.Ty.Magnitude * k.Ty.Magnitude);
                 }

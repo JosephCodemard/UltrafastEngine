@@ -15,7 +15,8 @@
 - Still double precision only: a 1-D plasma, and PPT ionisation (the rate table is 1.7e-6 out in energy against the CPU, limit 1e-6). ADK runs in single precision.
 - Fixed: in double precision the device kernels evaluate PPT and ADK in closed form, as they do MPI and Keldysh. The ln W / ln I table missed the PPT channel closings by up to 12 % locally (1.2e-3 in the peak density of an argon plate; the documentation claimed 4e-6). Only user ionisation rates use the table now; 1-D envelope elements also gain closed forms for Keldysh.
 - Fixed: `PPT` returns 0, not NaN, for an intensity so small (below about 1e-180 W/m^2) that its Keldysh parameter overflows.
-- Tests: `GpuTests` (`SinglePrecision_GasUserCubicPlasma_*`, `SinglePrecision_DynamicRange_*`), `MetalTests.Metal_GasUserCubicPlasma_*`.
+- Fixed: that single-precision range check now includes Iy, the real field E and 100 times the entry peak intensity, so a response such as I^3 cannot overflow as a pulse compresses.
+- Tests: `GpuTests` (`SinglePrecision_GasUserCubicPlasma_*`, `SinglePrecision_DynamicRange_*`, `SinglePrecision_Probe_*`), `MetalTests.Metal_GasUserCubicPlasma_*`.
 
 **Full-model gain pass on a device**
 - New: the GPU back-ends run the full-model pass of `gain` and `amplifier` elements (1-D and spatial: field, time-ordered Frantz-Nodvik gain, ASE seed, self-phase modulation) in double precision; it ran on the CPU. FP32-only devices refuse it (the Frantz-Nodvik scale needs double precision). Checked on PoCL; not timed on a double-precision GPU and not verified on CUDA hardware.

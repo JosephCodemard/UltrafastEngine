@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1971 tests** in 220 classes. **1571** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **68** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1974 tests** in 220 classes. **1574** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **68** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -69,7 +69,7 @@ Every C# test of the engine: **1971 tests** in 220 classes. **1571** of them che
 | [Photo-ionisation and plasma](#coupledpersisttests) | `CoupledPersistTests` | 6 | 6 |
 | [CPU maths libraries](#cpumathtests) | `CpuMathTests` | 9 | 9 |
 | [Crystal chains and phase-matching limits: SHG to THG, length against bandwidth](#crystalchaintests) | `CrystalChainTests` | 16 | 16 |
-| [χ(2) crystals: SHG, OPA, QPM, cascading, phase matching, aux beams](#crystalfwmtests) | `CrystalFwmTests` | 7 | 7 |
+| [χ(2) crystals: SHG, OPA, QPM, cascading, phase matching, aux beams](#crystalfwmtests) | `CrystalFwmTests` | 8 | 8 |
 | [χ(2) crystals: spatial walk-off](#crystalwalkofftests) | `CrystalWalkOffTests` | 1 | 1 |
 | [Curved end faces in the tracked beam: surface power, Coddington astigmatism, cylindrical faces, errors](#curvedfacetests) | `CurvedFaceTests` | 22 | 22 |
 | [Delayed light: the tail ledger, ghosts, echoes, coating ripple, scatter, detectors](#delayedlighttests) | `DelayedLightTests` | 34 | 12 |
@@ -110,7 +110,7 @@ Every C# test of the engine: **1971 tests** in 220 classes. **1571** of them che
 | [Components: beam tracking, ND filters, plates and ghosts, polarisers, Faraday rotators, waveplates, chirped mirrors, aberrations, pedestals](#ghostdefocustests) | `GhostDefocusTests` | 6 | 6 |
 | [Memory safety: GPU](#gpumemorytests) | `GpuMemoryTests` | 5 | 5 |
 | [GPU back-ends: rate-equation gain against the CPU](#gpurateequationtests) | `GpuRateEquationTests` | 8 | 8 |
-| [GPU back-ends (CUDA / OpenCL) against the CPU](#gputests) | `GpuTests` | 83 | 78 |
+| [GPU back-ends (CUDA / OpenCL) against the CPU](#gputests) | `GpuTests` | 85 | 80 |
 | [Transverse grid boundary check and adaptive widening](#gridboundarytests) | `GridBoundaryTests` | 3 | 3 |
 | [Grid, carrier and solver accuracy](#gridsolvertests) | `GridSolverTests` | 13 | 13 |
 | [Grid planner: B-integral estimate reuses the group delays](#groupdelayplanningtests) | `GroupDelayPlanningTests` | 3 | 1 |
@@ -1263,6 +1263,7 @@ Crystal chains and phase-matching limits: SHG to THG, length against bandwidth.
 |---|---|---|
 | `DegenerateSplit_EqualsTheSingleField` | one wave split into two identical fields is the same wave: the sum of the two chi(3) rates equals the rate of the single field (isotropic chi(3) of the total field) | 1e-13 of the largest rate (rounding) |
 | `NearDegenerateOpa_SidebandGrowsAsTheSmallSignalFormula` | small-signal four-wave mixing of two fields of one polarisation in a constant-index crystal (no mismatch): the sideband at 2 w_s - w_i on the signal grid is \|A\| = k_s n2 \|A_s\|^2 \|A_i\| L / A_eff | 1e-6 (phase differences of order B^2 with B = 1e-3) |
+| `PhotonNumber_Conserved_ForFieldsSharingACarrier` | two fields of one polarisation at one carrier are one wave: the isotropic chi(3) of the total field conserves the photon number of the combined field A1 + A2 and the orthogonal wave | 1e-9 after propagation |
 | `PhotonNumber_Conserved_WithFwm` | conjugate four-wave processes have equal overlap integrals: the total photon number of the fields is conserved (one field per polarisation in each band; three fields with unequal radii) | 1e-13 for the rate; 1e-9 after propagation |
 | `PhotonNumber_Conserved_WithLargeOffsets` | conservation of the photon number when the fields are far apart (type-II OPA 515 / 859 / 1288 nm, and two pumps with a signal between them): a four-wave process is kept with all its outputs or not at all; without self-steepening the photons counted at the carriers, sum E_j / w_j, are conserved | 1e-13 for the rate; 1e-9 after propagation |
 | `ShgTypeII_ReportsItsTerms_AndNonCollinearBeamsLeaveThemOut` | type-II SHG has the coherent term between its two fundamentals; crossing beams leave it out and say so | counts and notes |
@@ -1899,6 +1900,7 @@ GPU back-ends (CUDA / OpenCL) against the CPU.
 | `CartesianPopulation_ErrorsAreTheCpus` | a population that reads the field E, or a rate that is not finite, raises the CPU's error on a device run too | exact |
 | `CartesianPopulation_MatchesTheCpu` | cross-check against the CPU solver (PopulationRun: RK4 of user rate equations with the sub-steps of its rate bound, and the absorbed, emitted, stored and after-window ledger) at every point of a cartesian grid: the saturable-absorber preset, and a two-state model with linear and non-linear emission beside photo-ionisation. CUDA unverified | 1e-9 |
 | `Chi2CoupledWaves_ShgQpmAndOpa_MatchTheCpu` | cross-check: the CPU solver (Crystals.Chi2Problem.Nonlinear, Steppers.AdaptiveErk43Ip with domain walls) | 1e-09 |
+| `Chi2Fwm_FieldsSharingACarrier_ConserveOnTheDevice` | two fields of one polarisation at one carrier are one wave: the photon number of the combined field and the orthogonal wave is conserved on the device, as on the CPU (CrystalFwmTests.PhotonNumber_Conserved_ForFieldsSharingACarrier). CUDA unverified | 1e-9 |
 | `Chi2Fwm_OnTheDevice_MatchesTheCpu` | cross-check: the CPU solver (Chi2Problem.AddFourWave: type-II SHG runs, 1-D, radial and cartesian; near-degenerate fields and large carrier offsets with self-steepening, state of all fields, steps and total photon number); photon number conserved where the model conserves it. CUDA unverified | 1e-09 |
 | `Chi2Fwm_SinglePrecision_MeetsTheFp32Criteria` | acceptance of single precision (energy 1e-6, spectrum L1 1e-4 against the double CPU run) for type-II SHG with its four-wave terms, 1-D and radial; CUDA unverified | 1e-6, 1e-4 |
 | `Chi2Plasma_IonisationDrudeAndLossInCrystals_MatchTheCpu` | cross-check: the CPU solver (Crystals.Chi2Problem.Nonlinear with PlasmaResponse.History) on the 1-D runs of Chi2IonizationTests; the device evaluates the MPI and Keldysh rates in closed form | 1e-09 |
@@ -1948,6 +1950,7 @@ GPU back-ends (CUDA / OpenCL) against the CPU.
 | `SinglePrecision_DynamicRange_RefusesOverflowingCoefficients` | the dynamic-range rule of single precision: a response whose float evaluation at the entry intensity overflows (I^3 above 7e12 W/m^2) or differs from double by more than 1e-4 of its value is refused with the expression and the intensity, and runs in double (FP64 device) or on the CPU (single-precision-only device), with the CPU's result | 1e-9 (double), exact (CPU) |
 | `SinglePrecision_GasUserCubicPlasma_MeetTheFp32Criteria` | acceptance of single precision (energy 1e-6, spectrum L1 1e-4, B 1e-3 against the double CPU run) for the rotational (orientational) Raman response of gases, user expressions (with the running fluence), two-photon absorption, an extra Kerr term and the cubic Kerr anisotropy, 1-D and spatial, on every device that runs single precision (on a Mac: the Apple GPU through OpenCL and Metal, and PoCL); CUDA unverified | 1e-6, 1e-4, 1e-3 |
 | `SinglePrecision_IsRefusedForHighDynamicRange_AndEveryReducedRunWarnsWithTheExpectedError` | G1: the 70 dB limit of the FP32 study (docs/reference/speed.md) holds for single as for mixed; every reduced-precision run on a GPU back-end warns with the expected error, with or without a device | -- |
+| `SinglePrecision_Probe_CoversFieldIyAndHeadroom` | float range: E^4 = 4 I^2 Aeff^2 and Iy^3 against the largest float (3.4e38), at the entry peak and at SingleHeadroom = 100 times it | exact (refused or accepted) |
 | `SinglePrecision_SpmPlateMpcSolitonAndShg_MeetTheFp32Criteria` | acceptance of G1 (docs/reference/speed.md): energy 1e-6, spectrum L1 1e-4 against the double-precision CPU run, on every device that runs single precision (on a Mac: the Apple GPU and PoCL) | 1e-6, 1e-4 |
 | `SmallOrUnsupportedProblems_StayOnTheCpu_WithANote` | -- | -- |
 | `SpatialPlasma_Attachment_MatchesTheCpu` | cross-check against the CPU solver (PlasmaRates.Euler: attachment and ion-ion recombination) at every transverse point of an air plate. CUDA unverified | 1e-9 |

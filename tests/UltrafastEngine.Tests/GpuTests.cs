@@ -3,6 +3,7 @@ using System.IO;
 using System.Collections.Generic;
 using System.Linq;
 using UltrafastEngine.Engine;
+using UltrafastEngine.Models;
 using System.Numerics;
 using System.Threading.Tasks;
 using UltrafastEngine.Numerics;
@@ -153,6 +154,29 @@ namespace UltrafastEngine.Tests
                     Assert.Less(Math.Abs(drift - driftCpu), 1e-9, what + ": photon number as the CPU");
                 }
             }
+        }
+
+        [Test(Category = "gpu", Reference = "two fields of one polarisation at one carrier are one wave: the photon number of the combined field and the orthogonal wave is conserved on the device, as on the CPU (CrystalFwmTests.PhotonNumber_Conserved_ForFieldsSharingACarrier). CUDA unverified", Tolerance = "1e-9")]
+        public void Chi2Fwm_FieldsSharingACarrier_ConserveOnTheDevice()
+        {
+            foreach (var b in AllDevices())
+                foreach (var basis in new Transverse.ITransverseBasis[] { null, new Transverse.RadialBasis(12, 500e-6) })
+                    foreach (bool steep in new[] { true, false })
+                    {
+                        var (p, state, photons, _) = CrystalFwmTests.SharedCarrier(basis, steep);
+                        var spec = p.DeviceSpec();
+                        Assert.True(spec != null, "a device form: " + p.DeviceUnsupportedReason);
+                        var st = new StepperSettings { Method = "rk4ip", FixedSteps = 400 };
+                        var cpu = Steppers.PropagateCpu(p, state, st, new StepStatistics(), null);
+                        Complex[] dev;
+                        using (var stp = new Chi2Stepper(GpuBackend.StreamFor(b.Context(b.Devices.First(x => x.Usable).Index)), spec)) dev = stp.Propagate(state, st, new StepStatistics(), null);
+                        double e = 0, m = 0;
+                        for (int i = 0; i < cpu.Length; i++) { e = Math.Max(e, (dev[i] - cpu[i]).Magnitude); m = Math.Max(m, cpu[i].Magnitude); }
+                        string what = b.Name + (basis == null ? " 1-D" : " radial") + ", steepening " + steep;
+                        Console.WriteLine("    " + what + ": device vs CPU " + (e / m).ToString("E2") + ", combined drift " + (photons(dev) / photons(state) - 1).ToString("E2"));
+                        Assert.Less(e / m, 1e-9, what + ": all fields");
+                        Assert.Close(photons(state), photons(dev), 1e-9, 0, what + ": photon number of the combined field");
+                    }
         }
 
         [Test(Category = "gpu", Reference = "acceptance of single precision (energy 1e-6, spectrum L1 1e-4 against the double CPU run) for type-II SHG with its four-wave terms, 1-D and radial; CUDA unverified", Tolerance = "1e-6, 1e-4")]
@@ -375,6 +399,24 @@ namespace UltrafastEngine.Tests
                     Assert.False(Notes(r).Contains(GpuBackend.SingleNote), label + ": not run in single precision");
                     Assert.Less(Diff(r, c), 1e-9, label + ": the double-precision result");
                 }
+            }
+        }
+
+        [Test(Reference = "float range: E^4 = 4 I^2 Aeff^2 and Iy^3 against the largest float (3.4e38), at the entry peak and at SingleHeadroom = 100 times it", Tolerance = "exact (refused or accepted)")]
+        public void SinglePrecision_Probe_CoversFieldIyAndHeadroom()
+        {
+            string Probe(string expr, double peak)
+            {
+                var code = Physics.DeviceResponses.Build(new ITimeDomainResponse[] { new Physics.ExpressionTimeResponse(new ModelSpec("expression", O("kind", "expression", "expr", expr))) }, out var why);
+                Assert.True(code != null, expr + ": " + why);
+                return code.SinglePrecisionReason(peak, 2.3e15, 1.0, 1e-3, new[] { -1e-13, 1e-13 }, 0, false);
+            }
+            foreach (var (expr, overflows, headroom, fits) in new[] { ("1e-30*E^4", 1e20, 1e18, 1e15), ("1e-30*Iy^3", 1e14, 1e12, 1e10) })
+            {
+                string at = Probe(expr, overflows), above = Probe(expr, headroom);
+                Assert.True(at != null && at.Contains("overflows") && !at.Contains("headroom"), expr + " at the entry peak: " + at);
+                Assert.True(above != null && above.Contains("overflows") && above.Contains("headroom"), expr + " within the headroom: " + above);
+                Assert.True(Probe(expr, fits) == null, expr + " fits: " + Probe(expr, fits));
             }
         }
 

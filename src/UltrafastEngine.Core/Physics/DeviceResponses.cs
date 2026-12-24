@@ -49,9 +49,17 @@ namespace UltrafastEngine.Physics
         /// <summary>Largest relative difference between a response in float and in double that a single-precision run accepts.</summary>
         public const double SingleTolerance = 1e-4;
 
-        /// <summary>Null when the responses can be evaluated in single precision at the entry peak intensity <paramref name="peakWPerM2"/> and at
-        /// 1e-6 of it: every response is evaluated in float emulation and in double; a non-finite value or a difference above
-        /// <see cref="SingleTolerance"/> of the largest value of the response gives the reason. The device's own transcendental functions are not emulated.</summary>
+        /// <summary>Headroom of the single-precision probe above the entry peak intensity. The intensity can grow inside an element (self-compression
+        /// of a soliton or a hollow-fibre stage, self-focusing up to plasma clamping), typically by one to two orders of magnitude; a response such as
+        /// I^3 that fits a float at the entry would then overflow mid-run. 100 covers that range; beyond it a float run is not protected. The cost
+        /// of a false refusal is small (the element runs in double).</summary>
+        public const double SingleHeadroom = 100;
+
+        /// <summary>Null when the responses can be evaluated in single precision at <see cref="SingleHeadroom"/> times the entry peak intensity
+        /// <paramref name="peakWPerM2"/>, at the peak and at 1e-6 of it: every response is evaluated in float emulation and in double; a non-finite
+        /// value or a difference above <see cref="SingleTolerance"/> of the largest value of the response gives the reason. The intensity is probed
+        /// all in x, all in y and split, and once with a real field E = +-sqrt(2 I Aeff) (0 in the envelope kernels, so this is conservative there).
+        /// The device's own transcendental functions are not emulated.</summary>
         public string SinglePrecisionReason(double peakWPerM2, double omega0, double aeff, double lengthM, double[] time, double tArrivalS, bool spatial)
         {
             if (Sources == null || !(peakWPerM2 > 0) || double.IsInfinity(peakWPerM2)) return null;
@@ -59,14 +67,19 @@ namespace UltrafastEngine.Physics
             var t = new double[n]; var tl = new double[n];
             double t0 = time != null && time.Length > 0 ? time[0] : 0, t1 = time != null && time.Length > 0 ? time[time.Length - 1] : 0;
             for (int i = 0; i < n; i++) { t[i] = t0 + (t1 - t0) * i / (n - 1.0); tl[i] = t[i] + tArrivalS; }
-            foreach (double I in new[] { peakWPerM2, 1e-6 * peakWPerM2 })
+            foreach (double factor in new[] { 1.0, SingleHeadroom, 1e-6 })
+            // the polarisation states of the intensity (shares of x and y), then the real field with its instantaneous intensity 2 I
+            foreach (var (sx, sy, field) in new[] { (1.0, 0.0, false), (0.0, 1.0, false), (0.5, 0.5, false), (1.0, 0.0, true) })
             {
+                double I = factor * peakWPerM2;
                 double[] All(double v) { var a = new double[n]; for (int i = 0; i < n; i++) a[i] = v; return a; }
                 var zero = All(0.0);
+                var e = new double[n];
+                if (field) for (int i = 0; i < n; i++) e[i] = (i % 2 == 0 ? 1 : -1) * Math.Sqrt(2 * I * aeff);
                 var v_ = new Dictionary<string, double[]>
                 {
                     { "t", t }, { "t_lab", tl }, { "t_arrival", All(tArrivalS) }, { "z", All(0.5 * lengthM) }, { "L", All(lengthM) },
-                    { "I", All(I) }, { "Ix", All(I) }, { "Iy", zero }, { "I_inst", All(I) }, { "E", zero },
+                    { "I", All(I) }, { "Ix", All(sx * I) }, { "Iy", All(sy * I) }, { "I_inst", All(field ? 2 * I : I) }, { "E", e },
                     { "omega0", All(omega0) }, { "lambda0", All(2 * Math.PI * Numerics.PhysicalConstants.SpeedOfLightMPerS / omega0) }, { "Aeff", All(aeff) },
                     { "x", zero }, { "y", zero }, { "r", zero }, { "theta", zero }, { "spatial", All(spatial ? 1 : 0) }, { "F", All(0.1 * I * (t1 - t0)) }
                 };
@@ -82,7 +95,8 @@ namespace UltrafastEngine.Physics
                         double diff = Math.Max(Math.Abs(fr[i] - dr[i]), Math.Abs(fi[i] - di[i]));
                         if (bad || diff > SingleTolerance * scale)
                             return "the response " + ((ITimeDomainResponse)s).Description + (bad ? " overflows single precision" : " loses more than " + SingleTolerance.ToString("G1", System.Globalization.CultureInfo.InvariantCulture)
-                                + " of its value in single precision") + " at " + I.ToString("G3", System.Globalization.CultureInfo.InvariantCulture) + " W/m^2";
+                                + " of its value in single precision") + " at " + I.ToString("G3", System.Globalization.CultureInfo.InvariantCulture) + " W/m^2"
+                                + (factor > 1 ? " (" + SingleHeadroom.ToString("G3", System.Globalization.CultureInfo.InvariantCulture) + " times the entry peak, the headroom for compression and self-focusing)" : "");
                     }
                 }
             }

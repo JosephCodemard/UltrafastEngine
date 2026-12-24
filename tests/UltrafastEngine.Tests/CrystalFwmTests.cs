@@ -150,6 +150,63 @@ namespace UltrafastEngine.Tests
             Assert.Close(Photons(state), Photons(outS), 1e-9, 0, "total photon number");
         }
 
+        /// <summary>Two slow fields at one carrier with equal radii (both of the same grid) and a fast field: the fields, the state and the photon number
+        /// of the combined fields, sum |A1 + A2|^2 / w + sum |A3|^2 / w (w per bin with self-steepening, else the carrier).</summary>
+        internal static (Chi2Problem p, Complex[] state, Func<Complex[], double> photons, Func<Complex[], double> perField) SharedCarrier(ITransverseBasis basis, bool steep)
+        {
+            const double radius = 100e-6;
+            var f = new[] { Field("slow", W0, 1.7, radius), Field("slow", W0, 1.7, radius), Field("fast", W0, 1.69998, radius) };
+            var p = Problem(f, 1e-3, basis: basis, steep: steep);
+            int m = basis?.M ?? 1;
+            double area = Math.PI * radius * radius / 2, power = 0.5 / (W0 / C * N2 / area * 1e-3);
+            var state = new Complex[3 * m * N];
+            for (int j = 0; j < 3; j++)
+            {
+                var g = f[j].Grid; double amp = Math.Sqrt(power * (j == 0 ? 1 : j == 1 ? 0.6 : 0.2)) / (basis == null ? 1 : Math.Sqrt(area));
+                var row = Spectrum(i => amp * Math.Exp(-Math.Pow((g.Time[i] - (j == 1 ? 20e-15 : 0)) / 60e-15, 2)) * Complex.FromPolarCoordinates(1, 0.7 * j));
+                var block = new Complex[m * N];
+                for (int q = 0; q < m; q++)
+                {
+                    double shape = basis == null ? 1 : Math.Exp(-basis.X[q] * basis.X[q] / (150e-6 * 150e-6));
+                    for (int i = 0; i < N; i++) block[q * N + i] = row[i] * shape;
+                }
+                basis?.ToK(block, N);
+                Array.Copy(block, 0, state, j * m * N, m * N);
+            }
+            double Weight(int j, int i) => steep ? f[j].Grid.OmegaAbsolute[i] : W0;
+            double Sum(Complex[] state_, bool combined)
+            {
+                var a = (Complex[])state_.Clone();   // the state is in k space on a transverse basis: back to space, where Weights are the area elements
+                if (basis != null)
+                    for (int j = 0; j < 3; j++) { var b = new Complex[m * N]; Array.Copy(a, j * m * N, b, 0, m * N); basis.ToSpace(b, N); Array.Copy(b, 0, a, j * m * N, m * N); }
+                double s = 0;
+                for (int q = 0; q < m; q++)
+                    for (int i = 0; i < N; i++)
+                    {
+                        Complex a1 = a[q * N + i], a2 = a[(m + q) * N + i], a3 = a[(2 * m + q) * N + i];
+                        double slow = combined ? Math.Pow((a1 + a2).Magnitude, 2) : Math.Pow(a1.Magnitude, 2) + Math.Pow(a2.Magnitude, 2);
+                        s += (basis == null ? 1 : basis.Weights[q]) * (slow / Weight(0, i) + Math.Pow(a3.Magnitude, 2) / Weight(2, i));
+                    }
+                return s;
+            }
+            return (p, state, a => Sum(a, true), a => Sum(a, false));
+        }
+
+        [Test(Reference = "two fields of one polarisation at one carrier are one wave: the isotropic chi(3) of the total field conserves the photon number of the combined field A1 + A2 and the orthogonal wave", Tolerance = "1e-9 after propagation")]
+        public void PhotonNumber_Conserved_ForFieldsSharingACarrier()
+        {
+            foreach (var basis in new ITransverseBasis[] { null, new RadialBasis(12, 500e-6) })
+                foreach (bool steep in new[] { true, false })
+                {
+                    var (p, state, photons, perField) = SharedCarrier(basis, steep);
+                    var outS = Steppers.Propagate(p, state, new StepperSettings { Method = "rk4ip", FixedSteps = 400 }, new StepStatistics());
+                    string what = (basis == null ? "1-D" : "radial") + ", steepening " + steep;
+                    Console.WriteLine("    " + what + ": combined drift " + (photons(outS) / photons(state) - 1).ToString("E2") + ", per-field drift " + (perField(outS) / perField(state) - 1).ToString("E2"));
+                    Assert.Greater(Math.Abs(perField(outS) / perField(state) - 1), 1e-4, what + ": the per-field sum is not an invariant");
+                    Assert.Close(photons(state), photons(outS), 1e-9, 0, what + ": photon number of the combined field");
+                }
+        }
+
         [Test(Reference = "conservation of the photon number when the fields are far apart (type-II OPA 515 / 859 / 1288 nm, and two pumps with a signal between them): a four-wave process is kept with all its outputs or not at all; without self-steepening the photons counted at the carriers, sum E_j / w_j, are conserved", Tolerance = "1e-13 for the rate; 1e-9 after propagation")]
         public void PhotonNumber_Conserved_WithLargeOffsets()
         {

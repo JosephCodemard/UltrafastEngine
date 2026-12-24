@@ -39,14 +39,18 @@ namespace UltrafastEngine.Tests
         {
             if (!EqualityComparer<T>.Default.Equals(expected, actual)) throw new AssertionException(what + ": expected " + expected + ", got " + actual);
         }
-        /// <summary>|actual - expected| &lt;= absTol + relTol*|expected|</summary>
+        /// <summary>|actual - expected| &lt;= absTol + relTol*|expected|. A NaN value or tolerance fails (also NaN against NaN: use
+        /// <see cref="NaN"/> when NaN is the expected result); an infinity passes only against the same infinity.</summary>
         public static void Close(double expected, double actual, double relTol, double absTol = 0, string what = "value")
         {
-            if (double.IsNaN(actual) || Math.Abs(actual - expected) > absTol + relTol * Math.Abs(expected))
+            bool ok = double.IsInfinity(expected) || double.IsInfinity(actual) ? actual == expected
+                : Math.Abs(actual - expected) <= absTol + relTol * Math.Abs(expected);   // false for any NaN
+            if (!ok)
                 throw new AssertionException(string.Format(System.Globalization.CultureInfo.InvariantCulture,
                     "{0}: expected {1:G6}, got {2:G6} (rel err {3:G3}, tol {4:G3}{5})", what, expected, actual,
                     expected != 0 ? Math.Abs(actual - expected) / Math.Abs(expected) : double.NaN, relTol, absTol > 0 ? " + abs " + absTol.ToString("G3") : ""));
         }
+        public static void NaN(double actual, string what = "value") { if (!double.IsNaN(actual)) throw new AssertionException(what + ": expected NaN, got " + actual.ToString("G6")); }
         public static void Less(double a, double b, string what = "value") { if (!(a < b)) throw new AssertionException(what + ": expected " + a.ToString("G6") + " < " + b.ToString("G6")); }
         public static void Greater(double a, double b, string what = "value") { if (!(a > b)) throw new AssertionException(what + ": expected " + a.ToString("G6") + " > " + b.ToString("G6")); }
         public static void Throws<TEx>(Action a, string what = "action") where TEx : Exception

@@ -226,10 +226,13 @@ namespace UltrafastEngine.Tests
                     Assert.Less(diff, 1e-9, label + ": output field");
                     Assert.Close(c.Output.TotalEnergyJ(), d.Output.TotalEnergyJ(), 1e-9, 0, label + ": energy");
                     Assert.Close(rho, d.Records[0].Values["peakElectronDensityM3"], 1e-9, 0, label + ": peak electron density");
-                    foreach (var kv in c.Records[0].LossJ)
-                        if (!kv.Key.Contains("numerical")) Assert.Close(kv.Value, d.Records[0].LossJ[kv.Key], 1e-7, 1e-15 * c.Input.TotalEnergyJ(), label + ": loss " + kv.Key);
-                    if (c.Records[0].Values.TryGetValue("lowFrequencyEnergyJ", out double low))
-                        Assert.Close(low, d.Records[0].Values["lowFrequencyEnergyJ"], 1e-9, 0, label + ": low-frequency energy");
+                    // the union of the keys of both runs: a loss or value that only one side books counts as 0 on the other
+                    foreach (var key in c.Records[0].LossJ.Keys.Union(d.Records[0].LossJ.Keys))
+                        if (!key.Contains("numerical"))
+                            Assert.Close(c.Records[0].LossJ.TryGetValue(key, out double lc) ? lc : 0, d.Records[0].LossJ.TryGetValue(key, out double ld) ? ld : 0,
+                                1e-7, 1e-15 * c.Input.TotalEnergyJ(), label + ": loss " + key);
+                    bool hasC = c.Records[0].Values.TryGetValue("lowFrequencyEnergyJ", out double lowC), hasD = d.Records[0].Values.TryGetValue("lowFrequencyEnergyJ", out double lowD);
+                    if (hasC || hasD) Assert.Close(lowC, lowD, 1e-9, 0, label + ": low-frequency energy");
                     Assert.Equal(c.Records[0].Steps.Accepted, d.Records[0].Steps.Accepted, label + ": same steps");
                 }
         }

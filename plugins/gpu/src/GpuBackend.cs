@@ -454,7 +454,7 @@ namespace UltrafastEngine.Plugins.Gpu
         }
 
         /// <summary>Why this element's coefficients cannot be evaluated in single precision at the entry intensity (null when they can): the extra
-        /// time-domain responses in float emulation, at the entry peak and at 1e-6 of it (DeviceResponseCode.SinglePrecisionReason).</summary>
+        /// time-domain responses in float emulation, at the entry peak, above it (the headroom) and at 1e-6 of it (DeviceResponseCode.SinglePrecisionReason).</summary>
         private static string SinglePrecisionRangeReason(IPropagationProblem p, Complex[] a0)
         {
             if (p is EnvelopeProblem ep)

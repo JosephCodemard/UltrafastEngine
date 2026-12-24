@@ -137,7 +137,8 @@ the CPU (on an FP32-only device), with a note:
   multiphoton channel closes, which the table smooths (up to 12 % locally: 1.7e-6 in energy and 1.2e-3 in peak density for
   the argon test case). ADK is smooth and passes (energy 1.4e-7, peak density 1.3e-5 on an Apple M3);
 * a time response whose coefficients do not fit single precision. Before the run, every response is evaluated at the entry peak
-  intensity and at 1e-6 of it, with every value rounded to float; an overflow, or a difference from double above 1e-4 of the
+  intensity, at 100 times it (headroom for compression and self-focusing) and at 1e-6 of it, with every value rounded to float
+  (the intensity in x, in y and split, and once with a real field); an overflow, or a difference from double above 1e-4 of the
   response, refuses the element with the response and the intensity in the note. The device's own `exp`, `log`, `pow`, ... are
   not emulated by this check.
 

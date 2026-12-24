@@ -254,6 +254,9 @@ modelled fields (third-harmonic-like and rectified ones, which the envelope mode
   is a sideband kept on the grid of a field (2 ω_s − ω_i on the signal's grid), keeps its partners inside the self- and
   cross-phase terms of those grids: the combined field of one polarisation is right, but the sum of the photon numbers
   of the fields is conserved only to first order in the sideband amplitude, also when the fields do not overlap.
+* **Two fields in one polarisation at the same carrier** are one wave split in two. What is conserved is the photon number
+  of the combined field, ∫ |A_1 + A_2|² / ω, together with that of the other waves; the sum of the photon numbers (and
+  energies) of the separate fields is not an invariant, so do not read the split between the two as physical.
 * Without self-steepening every term of a field uses its carrier frequency. The exchange then conserves the photon
   number counted at the carriers, Σ E_j / ω_j (with the same exception for sideband processes), not the spectrally
   resolved photon number, and the energy only when ω_a + ω_b = ω_c + ω_d for the carriers, as for the χ(2) terms.
