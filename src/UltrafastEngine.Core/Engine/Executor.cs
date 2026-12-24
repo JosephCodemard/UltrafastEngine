@@ -1346,6 +1346,24 @@ namespace UltrafastEngine.Engine
         private static bool HoldsSecondHarmonic(FrequencyGrid g) =>
             g.SecondBandFromRad > 0 && g.OmegaAbsolute[g.N - 1] > g.SecondBandFromRad && Math.Abs(g.OmegaCenter / g.DOmega - Math.Round(g.OmegaCenter / g.DOmega)) < 1e-6;
 
+        /// <summary>The spectrum of the drive e^3 (+ e^2 with chi(2)) of a carrier-resolved state (centred order, x then y in the vector form),
+        /// for <see cref="Steppers.MismatchStepCap"/>: only its relative size per bin matters.</summary>
+        private static Complex[] EntranceDrive(Complex[] state, int nf, bool vector, bool chi2)
+        {
+            var drive = new Complex[state.Length];
+            for (int c = 0; c < (vector ? 2 : 1); c++)
+            {
+                var e = SpectralTransform.FreqToTime(state.Skip(c * nf).Take(nf).ToArray());
+                var cube = new Complex[nf]; var sq = chi2 ? new Complex[nf] : null;
+                for (int i = 0; i < nf; i++) { double x = e[i].Real; cube[i] = x * x * x; if (sq != null) sq[i] = x * x; }
+                var f3 = SpectralTransform.TimeToFreq(cube); var f2 = sq != null ? SpectralTransform.TimeToFreq(sq) : null;
+                double m3 = f3.Max(v => v.Magnitude), m2 = f2 != null ? f2.Max(v => v.Magnitude) : 0;
+                // each drive relative to its own peak, so that their units do not matter
+                for (int j = 0; j < nf; j++) drive[c * nf + j] = (m3 > 0 ? f3[j].Magnitude / m3 : 0) + (m2 > 0 ? f2[j].Magnitude / m2 : 0);
+            }
+            return drive;
+        }
+
         private static PulseField PropagateField(CompiledRun cr, PulseField p, NonlinearSegment seg, double arrival, double tauEl, string id, StepStatistics stats, ElementRecord rec, Action<double> prog, ZSnapshotSink zs = null, ThzLedger thz = null, ThzAction thzAction = null)
         {
             var g = p.Grid; int n = g.N;
@@ -1416,6 +1434,18 @@ namespace UltrafastEngine.Engine
             var stepper = cr.Run.Stepper;
             // the step control measures its error against the whole field, so it does not see the weak THz wave: with a split, at least 100 steps
             if ((seg.ThzSplitRad > 0 || thzIn != null) && seg.LengthM > 0) stepper = stepper.WithMaxStep(seg.LengthM / 100);
+            // the adaptive stages must sample the phase mismatch of the waves the field drives (Steppers.MismatchStepCap): the drive is
+            // estimated from the entrance field, e^3 (and e^2 with chi(2)), so that no response is evaluated twice
+            if (!string.Equals(stepper.Method, "rk4ip", StringComparison.OrdinalIgnoreCase) && !string.Equals(stepper.Method, "fixed", StringComparison.OrdinalIgnoreCase) && seg.LengthM > 0)
+            {
+                var drive = EntranceDrive(e0, nf, vector, seg.Medium.ExtraResponses.Any(r => r is Chi2Response));
+                double cap = Steppers.MismatchStepCap(prob.LinearRate, drive, j => map.Field.OmegaAbsolute[j % nf], map.FieldIndex(g.CarrierIndex), stepper.Tolerance);
+                if (cap < Math.Min(stepper.MaxStepM, seg.LengthM))
+                {
+                    stepper = stepper.WithMaxStep(cap);
+                    rec.Notes.Add(string.Format(CultureInfo.InvariantCulture, "carrier-resolved steps of at most {0:G3} m: the adaptive stages must sample the phase mismatch of the generated waves (harmonics), or the error estimate misses it", cap));
+                }
+            }
             var eAll = Steppers.Propagate(prob, e0, stepper, stats, prog);
             // the low-frequency (THz) field as it leaves, in the retarded frame of the group delay: a copy before the carrier slip is taken out
             // (the slip is a constant phase of the optical waves, not of a wave generated far below them)

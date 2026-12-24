@@ -629,6 +629,7 @@ namespace UltrafastEngine.Physics
             double peak = Integrator == RateIntegrator.Rk4 ? rates.Rk4(rho, lossWPerM3, driftDeficit, lossQuasiStaticWPerM3)
                 : Integrator == RateIntegrator.Exponential ? rates.Exponential(rho, lossWPerM3, driftDeficit, lossQuasiStaticWPerM3)
                 : rates.Euler(rho, lossWPerM3, driftDeficit, lossQuasiStaticWPerM3);
+            rates.AddShapedPower(lossQuasiStaticWPerM3);
             Persistence?.Record(ctx, carried, rates.EndState);
             lock (_lock)
             {

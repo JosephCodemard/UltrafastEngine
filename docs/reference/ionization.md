@@ -126,6 +126,12 @@ multiphoton limit it becomes uniform.
   A pulse entering the element elliptically or circularly polarised (|S₃|/S₀ above 1 %), or with more than 10⁻³ of its
   energy outside 0.5 to 1.5 times the carrier (a second colour, a harmonic), is refused; use `quasiStatic` there. Harmonics
   generated inside the element are not checked.
+* Carrier-resolved energy: the shaped rate does not vanish where the field does (at a zero crossing it is e^(−b) of the
+  crest rate), so the instantaneous field cannot pay for those births at that instant. The field pays the births of each
+  cycle in proportion to E² instead: the ionisation power is P = g Ip (I_inst / I) / (2 − f), where g is the birth rate,
+  2 − f = ⟨S · 2cos²φ⟩ and f the drift fraction above, and the sum over the pulse is scaled so that every electron costs
+  exactly Ip (the scale differs from 1 by about 10⁻³: the PPT rate has kinks at its channel closings). Dividing g Ip by the
+  instantaneous intensity, as the quasi-static rates are booked, would be singular at every zero crossing.
 
 In a carrier-resolved run the density is not exactly that of the envelope model. The PPT rate jumps where a multiphoton
 channel closes, so the product with the phase shape does not average out along the pulse: for argon at 800 nm,

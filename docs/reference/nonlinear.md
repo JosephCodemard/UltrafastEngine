@@ -484,6 +484,13 @@ energy conserved at high conversion. The model is scalar, so there is no birefri
   (2013)). The fourth-order RK4IP solution and an embedded third-order one share all stages (first-same-as-last), and
   their relative difference controls the step (`tolerance`, the local relative error per step, default 1e-6), so steps
   grow where little happens (mid-pass, weak fields) and shrink near foci. `maxPhasePerStepRad` sets the initial step.
+  In carrier-resolved elements the step is also capped at π / D, where D is the largest phase mismatch (1/m) of a
+  frequency bin that the entrance field's drive (e³, and e² with χ(2)) reaches to at least `tolerance` of its peak; the
+  mismatch is measured against a wave that moves with the carrier's phase. The stages sit at 0, h/2 and h: a step on which
+  the mismatch turns by a multiple of 4π looks constant to them, and the error estimate misses the step's error. Without
+  the cap a 2 cm fibre (20 kW, 60 fs at 1550 nm; third-harmonic mismatch 2 × 10⁵ /m) settled on such steps and ended
+  2 × 10⁻³ away from its converged field at the default tolerance; with it the error is 2.3 × 10⁻⁶ in 1772 steps (before:
+  274 steps and 385 rejected). The cap is reported in the element's notes.
 * **`rk4ip`**: the classic fixed-step RK4IP (Hult, J. Lightwave Technol. 25, 3770 (2007)). The step count comes from the
   estimated B-integral (at most `maxPhasePerStepRad`, default 0.01 rad, per step) and the beam-size variation, or from
   `steps`.

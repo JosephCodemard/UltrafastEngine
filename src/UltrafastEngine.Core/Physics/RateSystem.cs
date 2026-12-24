@@ -310,8 +310,35 @@ namespace UltrafastEngine.Physics
                 }
                 return;
             }
-            if (quasiStatic && lossQuasiStaticWPerM3 != null) lossQuasiStaticWPerM3[i] += g * ch.Rate.EnergyJ; else loss += g * ch.Rate.EnergyJ;
+            if (quasiStatic && lossQuasiStaticWPerM3 != null && _yi[k] != null)
+            {
+                // Yudin-Ivanov births do not vanish where the field does (exp(-b) of the crest rate at a zero crossing), so the power g Ip cannot
+                // be paid there by the instantaneous field: g Ip / I_inst is singular at every zero crossing, and the floor that cut it switched
+                // single samples on and off under a 1e-13 change of the input. The field pays the births of each cycle in proportion to E^2
+                // instead: P = g Ip (I_inst / I) / <S 2 cos^2 phi>, with <S 2 cos^2 phi> = 2 - f(b) (f = DriftFraction = <S 2 sin^2 phi>), so
+                // P / I_inst is smooth and bounded. The cycle mean of P is W_PPT Ip at a fixed envelope; over a 30 fs pulse the sum differs from
+                // sum g Ip by about 1e-3 at any sampling (measured; the envelope rate changes several times within a cycle on the wings, and the PPT
+                // sum has square-root kinks at its channel closings), so AddShapedPower scales it so that each electron costs Ip exactly.
+                double iInst = _ctx.InstantIntensity[i], p = g * ch.Rate.EnergyJ;
+                if (!(p > 0)) return;
+                _shaped = _shaped ?? new double[_ctx.N];
+                double booked = I > 0 && iInst > 0 ? p * (iInst / I) / (2 - YudinIvanovRate.DriftFraction(_yi[k].B(I))) : 0;
+                _shaped[i] += booked; _shapedBooked += booked; _shapedTarget += p;
+            }
+            else if (quasiStatic && lossQuasiStaticWPerM3 != null) lossQuasiStaticWPerM3[i] += g * ch.Rate.EnergyJ; else loss += g * ch.Rate.EnergyJ;
             if (driftDeficit != null && !quasiStatic && g > 0 && _p.DriftTable(k) is double[] tab) driftDeficit[i] += g * (1 - BirthPhase.FromTable(tab, I));
+        }
+
+        private double[] _shaped;
+        private double _shapedBooked, _shapedTarget;
+
+        /// <summary>Adds the ionisation power of the Yudin-Ivanov channels (<see cref="Book"/>) to <paramref name="lossQuasiStaticWPerM3"/>, scaled so
+        /// that its sum over the samples is sum g Ip (the field pays Ip for every electron). Called once after the integration.</summary>
+        public void AddShapedPower(double[] lossQuasiStaticWPerM3)
+        {
+            if (_shaped == null || lossQuasiStaticWPerM3 == null || !(_shapedBooked > 0)) return;
+            double scale = _shapedTarget / _shapedBooked;
+            for (int i = 0; i < _shaped.Length; i++) lossQuasiStaticWPerM3[i] += _shaped[i] * scale;
         }
 
         /// <summary>Forward Euler on the sample grid: today's loop of <see cref="PlasmaResponse.History"/>, term by term. Returns the peak density.</summary>

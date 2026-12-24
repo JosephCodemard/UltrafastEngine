@@ -2,6 +2,11 @@
 
 ## 1.0.0 (2026-12-04)
 
+**Carrier-resolved solver accuracy**
+- Fixed: carrier-resolved Yudin-Ivanov ionisation was ill-conditioned: a 1e-13 change of the input energy moved the output field by 1.4 % (spectrum 5e-3; 2 mm of argon, 0.3 mJ, 20 fs). The ionisation power of births near a zero crossing of the field was divided by the instantaneous intensity, which is singular there, and the floor that cut it switched single samples on and off. The field now pays each cycle's births in proportion to E², scaled so that each electron costs Ip; the same change now moves the spectrum by 4e-13.
+- Fixed: carrier-resolved adaptive steps were far from converged at the default tolerance (a 2 cm fibre at 20 kW: 2.3e-3; 10 cm at 5 kW: 5e-4). The error estimate missed the third harmonic's phase mismatch on steps where it turns by a multiple of 4π between the stages. Steps are now capped at π / D, D the largest mismatch the field drives: 2.3e-6 and 5e-7, with 1772 steps instead of 274 accepted and 385 rejected for the 2 cm fibre.
+- Tests: `YudinIvanovTests.CarrierResolved_StrongArgon_IsStableUnderATinyChangeOfTheInput`, `_FieldPaysIpPerElectron`; `CarrierStepTests`.
+
 **Spatial plasma extensions on a device**
 - New: radial and cartesian elements with charge stages, attachment and ion-ion recombination, electron and hole densities, MO-ADK, the `rk4` integrator, a hot-electron temperature or a persisting plasma run on CUDA (unverified) and OpenCL in double precision; they ran on the CPU. `"auto"` uses a device for them from 256 transverse points.
 - New: populations (user rate equations, uncoupled or coupled to the plasma) of radial and cartesian elements run on the device, with the energy ledger of the CPU.

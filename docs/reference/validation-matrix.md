@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1974 tests** in 220 classes. **1574** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **68** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1978 tests** in 221 classes. **1578** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **68** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -24,6 +24,7 @@ Every C# test of the engine: **1974 tests** in 220 classes. **1574** of them che
 | [Kerr lens of the 1-D beam](#carriedbeamelementstests) | `CarriedBeamElementsTests` | 5 | 5 |
 | [Carried transverse profile through thin elements (area convention, curved interface, coating)](#carriedprofiletests) | `CarriedProfileTests` | 3 | 3 |
 | [Grids: the co-moving frame and the carrier](#carrierframetests) | `CarrierFrameTests` | 5 | 5 |
+| [Grid, carrier and solver accuracy](#carriersteptests) | `CarrierStepTests` | 2 | 2 |
 | [Carrier-resolved XPW: the vector real-field model with cubic chi(3) anisotropy against the envelope model](#carrierxpwtests) | `CarrierXpwTests` | 7 | 7 |
 | [Material catalogue: values pinned, provenance, user catalogues](#cataloguesnapshottests) | `CatalogueSnapshotTests` | 1 | 1 |
 | [Material catalogue: values pinned, provenance, user catalogues](#cataloguetests) | `CatalogueTests` | 16 | 4 |
@@ -222,7 +223,7 @@ Every C# test of the engine: **1974 tests** in 220 classes. **1574** of them che
 | [The test framework and the generated validation matrix](#validationmatrixtests) | `ValidationMatrixTests` | 2 | 0 |
 | [Run validity and pulse metrics](#validitytests) | `ValidityTests` | 11 | 7 |
 | [Photo-ionisation and plasma](#vectorplasmatests) | `VectorPlasmaTests` | 5 | 5 |
-| [Photo-ionisation and plasma](#yudinivanovtests) | `YudinIvanovTests` | 9 | 9 |
+| [Photo-ionisation and plasma](#yudinivanovtests) | `YudinIvanovTests` | 11 | 11 |
 | [Outputs: z snapshots](#zsnapshottests) | `ZSnapshotTests` | 9 | 9 |
 | [Zemax plugin: ZOS-API connection](#zemaxconnectiontests) | `ZemaxConnectionTests` | 9 | 0 |
 | [Zemax plugin: export and replay](#zemaxtests) | `ZemaxTests` | 17 | 6 |
@@ -524,6 +525,15 @@ Grids: the co-moving frame and the carrier.
 | `GainElement_ArrivalAndCentroid_AreIndependentOfSnapCarrier` | invariance: arrival = host group delay at the requested carrier, whatever the lattice | 1e-9 (arrival), 1e-2 fs (centroid) |
 | `LinearDispersion_OnASnappedLattice_RemovesTheGroupDelayAtThePulseCarrier` | group delay dk/domega = k1 + b2 (omega - w0) of an analytic index: arrival L k1, GDD b2 L, centroid 0 | 1e-9 (arrival), 1e-6 (GDD), 1e-4 fs (centroid) |
 | `SchulteCell_ThreeBounces_IsIndependentOfSnapCarrier` | invariance: the physics does not depend on where the frequency lattice sits relative to the carrier (Schulte et al., Opt. Lett. 41, 4511 (2016) cell) | 1e-5 (asserted; acceptance 1e-3), arrival 1e-9 |
+
+## CarrierStepTests
+
+Grid, carrier and solver accuracy.
+
+| test | reference | tolerance |
+|---|---|---|
+| `CarrierResolvedFibre_AtTheDefaultTolerance_IsConverged` | self-convergence: the default tolerance (1e-6) against fixed RK4IP with 3200 steps (2.2e-7 from the tolerance-1e-12 run); the error estimate controls the error (before the cap: 2.3e-3) | 1e-5 (spectral L2) |
+| `MismatchStepCap_IsPiOverTheLargestDrivenMismatch` | definition: pi / max \|Im L_j - (omega_j / omega_c) Im L_c\| over the bins whose drive is at least the tolerance of the largest | 1e-15 |
 
 ## CarrierXpwTests
 
@@ -3677,6 +3687,8 @@ Photo-ionisation and plasma.
 |---|---|---|
 | `CarrierResolved_BirthsWithinACycleFollowThePhaseShape` | direct quadrature of d rho/dt = W_PPT(I) S(b(I), sin^2 phi) (N - rho), E = sqrt(2 I) cos phi, phi = w t, over each sample interval of the central cycles (Simpson, 32 points) | 1e-3 of the largest increment |
 | `CarrierResolved_DensityIsTheShapedPptRateOfTheFieldPhase` | direct quadrature of W(t) = W_PPT(I(t)) S(b(I(t)), sin^2(w t + CEP)) over the analytic Gaussian pulse, n (1 - exp(-int W dt)); S averages to 1 over a cycle | 1e-3 |
+| `CarrierResolved_FieldPaysIpPerElectron` | energy conservation: with the plasma index set to 0 (no Drude drift energy) the field pays Ip per electron, rho_final Ip A L (as the quasi-static crest booking of ADK does: IonizationRateOverrideTests); measured 4e-7, and 1.0e-3 low without the scale of the E^2 weights | 1e-5 |
+| `CarrierResolved_StrongArgon_IsStableUnderATinyChangeOfTheInput` | perturbation stability: a smooth solver answers a 1e-13 relative change of the input energy with a field change of the same order (the PPT and ADK carrier-resolved runs of this cell move by 3e-13; the singular booking moved 5e-3) | 1e-10 (spectral L2) |
 | `DriftFraction_ClosedFormEqualsQuadrature` | f = <2 sin^2 phi> with weight exp(-b sin^2 phi) = 1 - I1(b/2) / I0(b/2) (quadrature) | 1e-10 |
 | `DriftFraction_Limits` | asymptotic I1/I0 = 1 - 1/(2x) - 1/(8x^2): b f -> 1; series: 1 - f -> b/4 ... b/2 | within 1/b and b^2 |
 | `EllipticalOrTwoColourPulse_IsRefused` | the Yudin-Ivanov phase is read from E^2 = 2 <E^2> cos^2 phi, which holds for a linearly polarised field of one colour only: circular light and a second colour are refused with the cause and the fix | exact |

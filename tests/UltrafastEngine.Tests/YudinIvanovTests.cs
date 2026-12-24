@@ -86,7 +86,7 @@ namespace UltrafastEngine.Tests
             return Simulation.Run(sys, run);
         }
 
-        private static (SystemDescription, Specs.RunSpec) CellSpec(bool carrier, string subCycle, double cep = 0, JsonObject ionMore = null, JsonValue polarization = null, JsonObject secondColour = null)
+        private static (SystemDescription, Specs.RunSpec) CellSpec(bool carrier, string subCycle, double cep = 0, JsonObject ionMore = null, JsonValue polarization = null, JsonObject secondColour = null, JsonArray overrides = null)
         {
             var o = O("format", "ultrafast-system", "version", 2, "name", "cell", "materials", O("gas", O("gas", O("species", "Ar", "pressureBar", 1.0), "n2", 0.0)));
             var ion = O("model", "ppt", "avalanche", false, "recombinationTimeS", 1e30, "skipNegligible", false, "collisionTimeS", 1e-3);
@@ -100,6 +100,7 @@ namespace UltrafastEngine.Tests
             if (polarization != null) pulse.Set("polarization", polarization);
             if (secondColour != null) pulse.Set("secondColour", secondColour);
             run.Set("pulse", pulse);
+            if (overrides != null) run.Set("overrides", overrides);
             return (SystemDescription.FromJson(o), Specs.RunSpec.FromJson(run));
         }
 
@@ -193,6 +194,46 @@ namespace UltrafastEngine.Tests
         public void Envelope_DensityDoesNotDependOnTheShape()
         {
             Assert.True(Cell(false, null).Records[0].Values["peakElectronDensityM3"] == Cell(false, "yudinIvanov").Records[0].Values["peakElectronDensityM3"], "density");
+        }
+
+        /// <summary>2 mm of argon at 1 bar, 800 nm, 20 fs on 1e-8 m^2 (fixed rk4ip steps, carrier-resolved with self-steepening), PPT with the
+        /// Yudin-Ivanov shape.</summary>
+        private static RunResult StrongArgon(double energyJ, JsonObject ionMore = null)
+        {
+            var ion = O("model", "ppt", "skipNegligible", false, "subCycle", "yudinIvanov");
+            if (ionMore != null) foreach (var kv in ionMore) ion.Set(kv.Key, kv.Value);
+            var el = O("id", "p", "type", "bulk", "material", "argon", "lengthM", 2e-3, "beam", O("kind", "constant", "areaM2", 1e-8), "ionization", ion);
+            var s = O("format", "ultrafast-system", "version", 2, "name", "argon", "elements", A(el), "materials", O("argon", O("gas", O("species", "Ar", "pressureBar", 1.0))));
+            var run = O("format", "ultrafast-run", "version", 2, "pulse", O("shape", "gaussian", "centerWavelengthM", 800e-9, "durationFwhmS", 20e-15, "energyJ", energyJ),
+                "grid", O("auto", false, "n", 2048, "windowS", 1e-12), "physics", O("fieldMode", "carrier", "selfSteepening", true, "raman", false),
+                "stepper", O("method", "rk4ip"), "compute", O("backend", "cpu"));
+            return Simulation.Run(SystemDescription.FromJson(s), Specs.RunSpec.FromJson(run));
+        }
+
+        // The ionisation power of Yudin-Ivanov births is paid by the field in proportion to E^2 within each cycle (P = g Ip (I_inst / I) / (2 - f)):
+        // births at a zero crossing (exp(-b) of the crest rate) cannot be paid by the instantaneous field there. Dividing g Ip by I_inst instead was
+        // singular at every zero crossing, and the 1e-6 floor that cut it switched single samples on and off: a 1e-13 change of the input energy then
+        // moved the output spectrum by 5e-3 (L2, mostly near the third harmonic) and the field by 1.4 % of its peak at one sample.
+        [Test(Reference = "perturbation stability: a smooth solver answers a 1e-13 relative change of the input energy with a field change of the same order (the PPT and ADK carrier-resolved runs of this cell move by 3e-13; the singular booking moved 5e-3)", Tolerance = "1e-10 (spectral L2)")]
+        public void CarrierResolved_StrongArgon_IsStableUnderATinyChangeOfTheInput()
+        {
+            var a = StrongArgon(3e-4); var b = StrongArgon(3e-4 * (1 + 1e-13));
+            double num = 0, den = 0;
+            for (int i = 0; i < a.Output.Ax.Length; i++) { num += (a.Output.Ax[i] - b.Output.Ax[i]).Magnitude * (a.Output.Ax[i] - b.Output.Ax[i]).Magnitude; den += a.Output.Ax[i].Magnitude * a.Output.Ax[i].Magnitude; }
+            double rel = Math.Sqrt(num / den);
+            Console.WriteLine($"    density {a.Records[0].Values["peakElectronDensityM3"]:E4} /m^3, spectral change {rel:E2} for a 1e-13 change of the energy");
+            Assert.Greater(a.Records[0].Values["peakElectronDensityM3"], 1e23, "the cell ionises strongly");
+            Assert.Less(rel, 1e-10, "output spectrum, relative L2");
+        }
+
+        [Test(Reference = "energy conservation: with the plasma index set to 0 (no Drude drift energy) the field pays Ip per electron, rho_final Ip A L (as the quasi-static crest booking of ADK does: IonizationRateOverrideTests); measured 4e-7, and 1.0e-3 low without the scale of the E^2 weights", Tolerance = "1e-5")]
+        public void CarrierResolved_FieldPaysIpPerElectron()
+        {
+            var (sys, run) = CellSpec(true, "yudinIvanov", overrides: A(O("target", "element:cell", "property", "plasmaIndex", "mode", "replace", "model", "0*rho")));
+            var r = Simulation.Run(sys, run);
+            double rho = r.Records[0].Values["peakElectronDensityM3"], perElectronEv = (r.Input.TotalEnergyJ() - r.Output.TotalEnergyJ()) / (rho * 1e-7 * 2e-8) / 1.602176634e-19;
+            Console.WriteLine($"    density {rho:E4} /m^3, {perElectronEv:F6} eV per electron (Ip {IpAr} eV)");
+            Assert.Close(IpAr, perElectronEv, 1e-5, 0, "energy per electron (eV)");
         }
 
         [Test(Reference = "regression: ionization.subCycle quasiStatic is the default", Tolerance = "bit identical")]

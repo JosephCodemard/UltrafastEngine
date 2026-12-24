@@ -1766,6 +1766,30 @@ namespace UltrafastEngine.Physics
         /// <summary>Note of a fixed-step run over a rate with breakpoints (QPM domain walls): the steps do not land on them.</summary>
         public const string FixedStepsIgnoreBreakpoints = "fixed steps do not land on the breakpoints of this element (QPM domain walls): steps that straddle a wall integrate a discontinuous rate (a 1 mm PPLN SHG crystal at 0.5 domain per step is 1 % off in energy); use the adaptive stepper";
 
+        /// <summary>
+        /// The largest adaptive step whose stages still sample every phase mismatch the nonlinear term drives (carrier-resolved fields).
+        /// In the interaction picture the drive of state entry j turns at its mismatch D_j = |Im L_j - (omega_j / omega_c) Im L_c| (the linear
+        /// rate of the entry against that of a wave moving with the carrier's phase: harmonics and other mixing products of waves near the
+        /// carrier carry the latter). The ERK4(3)-IP stages sit at 0, h/2 and h, so where D_j h / 2 reaches a multiple of 2 pi they see the turning
+        /// drive as constant, and the embedded error estimate misses the step's error: a carrier-resolved fibre (third harmonic D = 2e5 rad/m)
+        /// accepted steps of 7.1e-5 m with an estimate of 6e-8 that were 30 % shorter than steps the estimate rejected, and ended 2e-3 away
+        /// from its converged field at a tolerance of 1e-6. This returns pi / max D_j over the entries whose drive is at least
+        /// <paramref name="tolerance"/> of the largest (four stage samples per turn, half the stage Nyquist limit); infinity when none turns.
+        /// </summary>
+        /// <param name="omegaOfEntry">Absolute angular frequency of state entry j (rad/s).</param>
+        /// <param name="carrierEntry">The state entry of the carrier.</param>
+        public static double MismatchStepCap(Complex[] linearRate, Complex[] nonlinearRate, Func<int, double> omegaOfEntry, int carrierEntry, double tolerance)
+        {
+            double max = 0;
+            for (int j = 0; j < nonlinearRate.Length; j++) max = Math.Max(max, nonlinearRate[j].Magnitude);
+            double wc = omegaOfEntry(carrierEntry), imC = linearRate[carrierEntry].Imaginary;
+            if (!(max > 0) || !(wc > 0)) return double.PositiveInfinity;
+            double floor = tolerance * max, worst = 0;
+            for (int j = 0; j < nonlinearRate.Length; j++)
+                if (nonlinearRate[j].Magnitude >= floor) worst = Math.Max(worst, Math.Abs(linearRate[j].Imaginary - omegaOfEntry(j) / wc * imC));
+            return worst > 0 ? Math.PI / worst : double.PositiveInfinity;
+        }
+
         private static double StaticLimit(IPropagationProblem p, StepperSettings st)
             => p is IStaticRate s && s.StaticPhaseRate > 0 ? 0.2 / s.StaticPhaseRate : double.PositiveInfinity;   // linear terms: RK4 is accurate to ~1e-5 at 0.2 rad per step
 
