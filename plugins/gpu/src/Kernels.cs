@@ -1244,11 +1244,139 @@ KERNEL void UF(uf_sp_maxI2)(G const real* part, int ng, G real* refI)
 }
 
 #ifndef UF_SINGLE
+/* the rate of channel k at intensity I: closed form, or the ln W table for a kind 2 rate */
+DEVFN double uf_pl_rate(G const double* prm, G const double* lnw, int tn, double lnI0, double dlnI, int k, double I)
+{
+    if (!(I > 0.0)) return 0.0;
+    G const double* q = prm + 24 * k;
+    return q[0] != 2.0 ? uf_ion_rate(q, I) : uf_lnrate(lnw + k * tn, tn, lnI0, dlnI, I);
+}
+
+/* PlasmaRates.Derivative (envelope, no hooks, no populations). y: rho, K depletions, rho_neg or rho_h, then u and the heat h. c as in
+   uf_sp_plasma_ext, then 15 lattice K, 16 birth K, 17 tau electron-phonon, 18 avalanche share, 19 heating per electron. */
+DEVFN void uf_pl_deriv(const double* y, double* dy, double I, int K, int ions, int holes, int hot, int aval, int ex, int iu,
+                       G const double* c, G const double* ch, G const double* prm, G const double* lnw, int tn, double lnI0, double dlnI)
+{
+    double r = y[0], gen = 0.0, rn = ions ? y[1 + K] : 0.0, pos = holes ? y[1 + K] : r + rn;
+    for (int k = 0; k < K; k++) {
+        double dens = ch[3 * k]; int parent = (int)ch[3 * k + 2];
+        double avail = fmax(0.0, (parent < 0 ? dens : y[1 + parent]) - y[1 + k]);
+        double g = uf_pl_rate(prm, lnw, tn, lnI0, dlnI, k, I) * avail;
+        dy[1 + k] = g; gen += g;
+    }
+    double av = aval ? c[4] * I / c[5] * r : 0.0;
+    if (hot && c[18] != 1.0) av *= c[18];
+    double rec = r * c[6] + c[7] * r * pos, lost = rec;
+    if (holes) { lost += r * c[10]; dy[1 + K] = gen + av - rec - y[1 + K] * c[11]; }
+    if (ions) { lost += c[8] * r; dy[1 + K] = c[8] * r - c[9] * rn * (r + rn); }
+    if (hot) {
+        double te = r > 0.0 ? fmax(c[15], y[iu] / (1.5 * 1.380649e-23 * r)) : c[15];
+        double relax = 1.5 * 1.380649e-23 * r * (te - c[15]) / c[17];
+        dy[iu + 1] = relax;
+        dy[iu] = c[19] * r * I - relax - c[5] * av - 1.5 * 1.380649e-23 * te * lost + 1.5 * 1.380649e-23 * c[16] * gen;
+    }
+    dy[0] = gen + av - lost;
+}
+
+/* uf_sp_plasma_rk4: the classical RK4 path (PlasmaRates.Rk4 / MaxRate / Clamp and RateSystem.Rk4Interval), one work-item per transverse
+   point; the outputs and the index assembly are those of uf_sp_plasma_ext, with the electron temperature peak in tally[3] (tally M x (4 + K),
+   the depletion from 4) and, with a temperature, heat[m] = {end energy, heat} of this evaluation. */
+KERNEL void uf_sp_plasma_rk4(G const double* I, G const double* W, int n, int M, int K, G const double* c, G const double* ch, int aval, int absorb,
+                             int fres, int accumulate, int drift, int ions, int holes, int hot, G cplx* U, G cplx* Dd, G cplx* Dh,
+                             G const double* init, G double* ends, G double* tally, G double* heat, G const double* D, G const double* refI,
+                             G const double* prm, G const double* lnw, int tn, double lnI0, double dlnI)
+{
+    int h = n >> 1, S = 5 + K, ex = (ions || holes) ? 1 : 0, iu = 1 + K + ex, ns_ = 1 + K + ex + (hot ? 2 : 0);
+    long block = (long)M * n;
+    double floorI = 1e-6 * refI[0];
+    for (int m = GID; m < M; m += GSZ) {
+        long o = (long)m * n;
+        double y[16], k1[16], k2[16], k3[16], k4[16], tmp[16];
+        for (int q = 0; q < 16; q++) y[q] = 0.0;
+        y[0] = init[(long)m * S];
+        for (int k = 0; k < K; k++) y[1 + k] = init[(long)m * S + 5 + k];
+        if (ions) y[1 + K] = init[(long)m * S + 1];
+        if (holes) y[1 + K] = init[(long)m * S + 2];
+        if (hot) y[iu] = init[(long)m * S + 3];
+        double pk = y[0], pkn = ions ? y[1 + K] : 0.0, pkh = holes ? y[1 + K] : 0.0, pkTe = hot ? c[15] : 0.0;
+        for (int s = 0; s < n; s++) {
+            int d = s + h; if (d >= n) d -= n;
+            long x = o + d;
+            double it = I[x], loss = 0.0, def = 0.0;
+            for (int k = 0; k < K; k++) {
+                double dens = ch[3 * k]; int parent = (int)ch[3 * k + 2];
+                double avail = fmax(0.0, (parent < 0 ? dens : y[1 + parent]) - y[1 + k]);
+                double g = W[k * block + x] * avail;
+                loss += g * ch[3 * k + 1];
+                if (drift && g > 0.0) def += g * D[k * block + x];
+            }
+            double r = y[0], rh = holes ? y[1 + K] : 0.0;
+            if (hot) pkTe = fmax(pkTe, r > 0.0 ? fmax(c[15], y[iu] / (1.5 * 1.380649e-23 * r)) : c[15]);
+            double dre = -c[1] * r, dim = 0.0, cim = drift ? -def * c[14] : 0.0, hre = holes ? -c[12] * rh : 0.0, him = 0.0;
+            if (absorb) {
+                dim = c[1] * r / c[2];
+                if (holes) him = c[12] * rh / c[13];
+                if (it > 0.0 && it >= floorI) cim += loss / it / (2.0 * c[3]);
+            }
+            cplx u = accumulate ? U[x] : C2(0.0, 0.0);
+            if (fres) { Dd[x] = C2(dre, dim); u = C2(u.x, u.y + cim); if (holes) Dh[x] = C2(hre, him); }
+            else u = C2(u.x + dre + hre, u.y + dim + him + cim);
+            U[x] = u;
+            if (s + 1 < n) {
+                int dn = d + 1; if (dn >= n) dn -= n;
+                double it1 = I[o + dn], hi = fmax(it, it1), mx = 0.0;
+                for (int k = 0; k < K; k++) mx = fmax(mx, uf_pl_rate(prm, lnw, tn, lnI0, dlnI, k, hi));
+                double extra = 0.0;
+                if (hot) extra = 1.0 / c[17];
+                if (holes) extra += c[10] + c[11] + c[7] * fmax(0.0, y[1 + K]);
+                double rr = (aval ? c[4] * hi / c[5] : 0.0) + c[6] + 2.0 * c[7] * fmax(0.0, y[0]);
+                rr += extra;
+                if (ions) rr += c[8] + (c[7] + c[9]) * (fmax(0.0, y[0]) + 2.0 * fmax(0.0, y[1 + K]));
+                double xs = fabs((mx + rr) * c[0]) / 0.05;
+                int nsub = !(xs > 1.0) ? 1 : (!(xs < 1048576.0) ? 1048576 : (int)ceil(xs * (1.0 - 1e-12)));
+                double hs = c[0] / nsub, ds = 1.0 / nsub;
+                for (int j = 0; j < nsub; j++) {
+                    double s0 = j * ds, sm = (j + 0.5) * ds, s1 = j + 1 == nsub ? 1.0 : (j + 1) * ds;
+                    double i0 = s0 > 0.0 ? it + s0 * (it1 - it) : it, im = it + sm * (it1 - it), i1 = it + s1 * (it1 - it);
+                    uf_pl_deriv(y, k1, i0, K, ions, holes, hot, aval, ex, iu, c, ch, prm, lnw, tn, lnI0, dlnI);
+                    for (int q = 0; q < ns_; q++) tmp[q] = y[q] + 0.5 * hs * k1[q];
+                    uf_pl_deriv(tmp, k2, im, K, ions, holes, hot, aval, ex, iu, c, ch, prm, lnw, tn, lnI0, dlnI);
+                    for (int q = 0; q < ns_; q++) tmp[q] = y[q] + 0.5 * hs * k2[q];
+                    uf_pl_deriv(tmp, k3, im, K, ions, holes, hot, aval, ex, iu, c, ch, prm, lnw, tn, lnI0, dlnI);
+                    for (int q = 0; q < ns_; q++) tmp[q] = y[q] + hs * k3[q];
+                    uf_pl_deriv(tmp, k4, i1, K, ions, holes, hot, aval, ex, iu, c, ch, prm, lnw, tn, lnI0, dlnI);
+                    for (int q = 0; q < ns_; q++) y[q] += hs / 6.0 * (k1[q] + 2.0 * k2[q] + 2.0 * k3[q] + k4[q]);
+                    /* Clamp */
+                    y[0] = fmax(0.0, y[0]);
+                    if (ex) y[1 + K] = fmax(0.0, y[1 + K]);
+                    if (hot) y[iu] = fmax(0.0, y[iu]);
+                    for (int k = 0; k < K; k++) {
+                        double dens = ch[3 * k]; int parent = (int)ch[3 * k + 2];
+                        y[1 + k] = fmin(parent < 0 ? dens : y[1 + parent], fmax(0.0, y[1 + k]));
+                    }
+                }
+            }
+            pk = fmax(pk, y[0]);
+            if (ions) pkn = fmax(pkn, y[1 + K]);
+            if (holes) pkh = fmax(pkh, y[1 + K]);
+        }
+        G double* e = ends + (long)m * S;
+        e[0] = y[0]; e[1] = ions ? y[1 + K] : 0.0; e[2] = holes ? y[1 + K] : 0.0; e[3] = hot ? y[iu] : 0.0; e[4] = 0.0;
+        for (int k = 0; k < K; k++) e[5 + k] = y[1 + k];
+        G double* t = tally + (long)m * (4 + K);
+        t[0] = fmax(t[0], pk); t[1] = fmax(t[1], pkn); t[2] = fmax(t[2], pkh); t[3] = fmax(t[3], pkTe);
+        for (int k = 0; k < K; k++) t[4 + k] = fmax(t[4 + k], y[1 + k]);
+        if (hot) { heat[2 * m] = y[iu]; heat[2 * m + 1] = y[iu + 1]; }
+    }
+}
+#endif
+
+#ifndef UF_SINGLE
 /* uf_sp_plasma_ext: uf_sp_plasma_scan with the spatial extensions, one work-item per transverse point (PlasmaRates.Euler / Exponential and the
    index assembly of PlasmaResponse.Run, term by term, double only). c: 0 dt, 1 drude, 2 omega tau_c, 3 k0, 4 sigma, 5 U mean, 6 1/tau_rec,
    7 beta_rec, 8 attachment rate, 9 ion-ion beta, 10 electron trapping rate, 11 hole trapping rate, 12 hole drude, 13 hole omega tau,
-   14 drift coefficient. ch: per channel density, energy, parent. init / ends: M x (5 + K), the layout of PlasmaPersistence (rho, rho_neg,
-   rho_h, u, w^2, depletion). tally: M x (3 + K) running maxima (rho, rho_neg, rho_h, depletion). */
+   14 drift coefficient (15 to 19: see uf_pl_deriv). ch: per channel density, energy, parent. init / ends: M x (5 + K), the layout of PlasmaPersistence (rho, rho_neg,
+   rho_h, u, w^2, depletion). tally: M x (4 + K) running maxima (rho, rho_neg, rho_h, T_e, depletion). */
 KERNEL void uf_sp_plasma_ext(G const double* I, G const double* W, int n, int M, int K, G const double* c, G const double* ch, int aval, int absorb,
                              int fres, int accumulate, int drift, int expo, int ions, int holes, G cplx* U, G cplx* Dd, G cplx* Dh,
                              G const double* init, G double* ends, G double* tally, G const double* D, G const double* refI)
@@ -1328,9 +1456,9 @@ KERNEL void uf_sp_plasma_ext(G const double* I, G const double* W, int n, int M,
         G double* e = ends + (long)m * S;
         e[0] = r; e[1] = rn; e[2] = rh; e[3] = 0.0; e[4] = 0.0;
         for (int k = 0; k < K; k++) e[5 + k] = io[k];
-        G double* t = tally + (long)m * (3 + K);
+        G double* t = tally + (long)m * (4 + K);
         t[0] = fmax(t[0], pk); t[1] = fmax(t[1], pkn); t[2] = fmax(t[2], pkh);
-        for (int k = 0; k < K; k++) t[3 + k] = fmax(t[3 + k], io[k]);
+        for (int k = 0; k < K; k++) t[4 + k] = fmax(t[4 + k], io[k]);
     }
 }
 #endif

@@ -215,7 +215,8 @@ Runge-Kutta method between samples instead, with the intensity interpolated line
 sub-steps as keep (largest rate) × (sub-step) at or below 0.05; the outputs are still taken at the samples. It is fourth
 order for recombination, trapping and avalanche (fast decay, two-body recombination), but only second order in the
 sampling of the intensity (the linear interpolation), so for generation by a short pulse it is not more accurate than
-Euler. An element with `rk4` runs on the CPU (the device plasma kernels do not have it), with a note.
+Euler. On a GPU, `rk4` runs in spatial elements only (with the same sub-steps, in double precision); a 1-D element or a crystal
+with `rk4` runs on the CPU, with a note.
 
 `"integrator": "exponential"` integrates the avalanche and the first-order loss exactly over each step (the density is
 multiplied by exp(a dt), a being the mean rate over the step), uses the exact solution of the two-body recombination, and
@@ -390,7 +391,8 @@ needs `frequencyResolved` false, because a rate that changes in time acts at the
 { "target": "element:cell", "property": "collisionRate", "model": "(1 + Te / 3e4) / tau_c" }
 ```
 
-Both extensions run on the CPU in bulk elements. A hot-electron temperature integrates with `rk4` (chosen for you);
+Both extensions act in bulk elements; on a [GPU](../plugins/gpu.md) they run in spatial elements only, in 1-D elements on
+the CPU. A hot-electron temperature integrates with `rk4` (chosen for you);
 holes take `euler` or `rk4`.
 
 ### Plasma between passes: decay and diffusion

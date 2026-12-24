@@ -399,12 +399,12 @@ namespace UltrafastEngine.Physics
         {
             get
             {
-                if (ElectronTemperature != null) return "a hot-electron temperature (ionization.electronTemperature), which the device plasma kernel does not have; the CPU runs the element";
                 if (Channels.Any(ch => ch.Rate is YudinIvanovRate)) return "ionization.subCycle \"yudinIvanov\", which the device plasma kernel does not have; the CPU runs the element";
                 if (Populations.Count > 0) return Populations[0].DeviceReason;
-                if (Integrator == RateIntegrator.Rk4) return RateSystem.Rk4DeviceReason;
                 if (Hooks != null && !Hooks.IsEmpty) return Hooks.DeviceReason;
                 if (HasIndexHooks) return IndexHooks.DeviceReason;
+                if (Integrator == RateIntegrator.Rk4 && 1 + Channels.Count + (HasIons || Holes ? 1 : 0) + (ElectronTemperature != null ? 2 : 0) > PlasmaDeviceSpec.MaxChannels)
+                    return "more than " + PlasmaDeviceSpec.MaxChannels + " rate states per point";
                 if (Channels.Count > PlasmaDeviceSpec.MaxChannels) return "more than " + PlasmaDeviceSpec.MaxChannels + " ionisation channels";
                 foreach (var ch in Channels) if (ch.Rate is ExpressionIonizationRate u && u.DeviceReason != null) return u.DeviceReason;
                 return null;
@@ -656,6 +656,15 @@ namespace UltrafastEngine.Physics
             if (_peakStage == null) _peakStage = new double[Channels.Count];
             for (int k = 0; k < Channels.Count; k++) _peakStage[k] = Math.Max(_peakStage[k], ionised[offset + k]);
         }
+        /// <summary>The electron energy and lattice heat per volume at the window end of one evaluation at (x, y, z), weighted by the point's area.</summary>
+        internal void TallyHot(double x, double y, double z, double length, double area, double heatJPerM3, double endJPerM3)
+        {
+            lock (_lock)
+            {
+                if (!_hot.TryGetValue((x, y), out var hot)) _hot[(x, y)] = hot = (new List<(double, double)>(), new List<(double, double)>(), length);
+                hot.Heat.Add((z, area * heatJPerM3)); hot.End.Add((z, area * endJPerM3));
+            }
+        }
         private void TallyMoAdk(double peakIntensity, double omega0) { _moadkOmega = omega0; _moadkPeakI = Math.Max(_moadkPeakI, peakIntensity); }
 
         /// <summary>The <see cref="BirthPhase"/> table (ln f against ln I) of channel k, null for a rate without a static limit (built once, at this
@@ -848,8 +857,19 @@ namespace UltrafastEngine.Physics
                 InitialNegativeIonDensityM3 = HasIons ? InitialNegativeIonDensityM3 : 0,
                 Holes = Holes, ElectronTrappingRatePerS = !Holes || double.IsInfinity(ElectronTrappingTimeS) ? 0 : 1 / ElectronTrappingTimeS,
                 HoleTrappingRatePerS = !Holes || double.IsInfinity(HoleTrappingTimeS) ? 0 : 1 / HoleTrappingTimeS,
-                InitialHoleDensityM3 = !Holes ? 0 : double.IsNaN(InitialHoleDensityM3) ? InitialDensityM3 : InitialHoleDensityM3
+                InitialHoleDensityM3 = !Holes ? 0 : double.IsNaN(InitialHoleDensityM3) ? InitialDensityM3 : InitialHoleDensityM3,
+                Rk4 = Integrator == RateIntegrator.Rk4, HotElectrons = ElectronTemperature != null
             };
+            if (ElectronTemperature != null)
+            {
+                s.LatticeK = ElectronTemperature.LatticeTemperatureK; s.BirthK = ElectronTemperature.BirthTemperatureK;
+                s.ElectronPhononTimeS = ElectronTemperature.ElectronPhononTimeS; s.AvalancheShare = 1 - ElectronTemperature.AvalancheHeatFraction;
+                if (Absorption)
+                {
+                    double x = 1 / CollisionTimeS / omega0;   // PlasmaRates.HeatingPerElectron at the constant collision rate
+                    s.HeatingPerElectron = 2 * (omega0 / c) * x / (2 * N0 * CriticalDensityM3(omega0) * (1 + x * x));
+                }
+            }
             if (Holes)
             {
                 double wtH = omega0 * HoleTau;
@@ -864,6 +884,7 @@ namespace UltrafastEngine.Physics
                         TallyPeaks(t.PeakRho[m], t.PeakNegative[m], t.PeakHole[m]);
                         if (HasStages) TallyStages(t.Ionised, m * t.Channels);
                         if (Channels.Any(c => c.Rate is MoAdkRate)) TallyMoAdk(t.PeakIntensity, omega0);
+                        if (ElectronTemperature != null) _peakTe = Math.Max(_peakTe, t.PeakTe[m]);
                     }
             };
             s.LnRate = LnRateTables(Channels.Select(ch => ch.Rate).ToArray());

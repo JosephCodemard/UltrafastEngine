@@ -134,6 +134,8 @@ namespace UltrafastEngine.Plugins.Gpu
         private readonly bool _plExt;                     // the extended kernel (stages, ions, holes, persistence, MO-ADK)
         private readonly GpuBuffer _plC, _plCh, _plInit, _plEnds, _plTally, _plDh, _plSh;
         private readonly double[] _plEndsHost;
+        private readonly GpuBuffer _plHeat;
+        private readonly double[] _plHeatHost;
         private readonly double _plScale;
         private readonly double _plDt;
         private readonly GpuBuffer _Wi;             // SpatialDeviceSpec.SpectrumWeight on the field, operator precision, or null (the rate's is in _F)
@@ -260,16 +262,21 @@ namespace UltrafastEngine.Plugins.Gpu
                     int size = _pl.StateSize;
                     var c = new[] { _plDt, _pl.Drude, _pl.OmegaTauC, _pl.K0, _pl.Sigma, _pl.UMean, _pl.RecombinationRatePerS, _pl.RecombinationBetaM3PerS,
                         _pl.AttachmentRatePerS, _pl.IonIonRecombinationM3PerS, _pl.ElectronTrappingRatePerS, _pl.HoleTrappingRatePerS, _pl.HoleDrude,
-                        _pl.HoleOmegaTauC, _pl.DriftCoefficient };
+                        _pl.HoleOmegaTauC, _pl.DriftCoefficient, _pl.LatticeK, _pl.BirthK, _pl.ElectronPhononTimeS, _pl.AvalancheShare, _pl.HeatingPerElectron };
                     _plC = Buf(8L * c.Length); S.Write(_plC, c);
                     var ch = new double[3 * K];
                     for (int k = 0; k < _pl.Channels; k++) { ch[3 * k] = _pl.DensityM3[k]; ch[3 * k + 1] = _pl.EnergyJ[k]; ch[3 * k + 2] = _pl.Parent[k]; }
                     _plCh = Buf(8L * ch.Length); S.Write(_plCh, ch);
                     var init = new double[_M * size];
-                    for (int m = 0; m < _M; m++) { init[m * size] = _pl.InitialDensityM3; init[m * size + 1] = _pl.InitialNegativeIonDensityM3; init[m * size + 2] = _pl.InitialHoleDensityM3; }
+                    for (int m = 0; m < _M; m++)
+                    {
+                        init[m * size] = _pl.InitialDensityM3; init[m * size + 1] = _pl.InitialNegativeIonDensityM3; init[m * size + 2] = _pl.InitialHoleDensityM3;
+                        if (_pl.HotElectrons) init[m * size + 3] = 1.5 * 1.380649e-23 * _pl.LatticeK * _pl.InitialDensityM3;
+                    }
                     _plInit = Buf(8L * init.Length); S.Write(_plInit, init);
                     _plEnds = Buf(8L * init.Length); _plEndsHost = _pl.Persist ? new double[init.Length] : null;
-                    var tally = new double[_M * (3 + _pl.Channels)];
+                    var tally = new double[_M * (4 + _pl.Channels)];
+                    if (_pl.HotElectrons) { _plHeatHost = new double[2 * _M]; _plHeat = Buf(16L * _M); }
                     _plTally = Buf(8L * tally.Length); S.Write(_plTally, tally);
                 }
             }
@@ -293,7 +300,7 @@ namespace UltrafastEngine.Plugins.Gpu
                        + (p.Responses == null ? 16L * block : 0)
                        + (p.Plasma.DriftLnF != null ? 8L * (p.Plasma.DriftLnF.Length + K * block) : 0)
                        + (p.Plasma.FrequencyResolved ? 16L * (block + len + p.N) : 0)
-                       + (p.Plasma.UsesExtensions ? 8L * (2L * p.M * p.Plasma.StateSize + (long)p.M * (3 + K) + 3 * K + 32)
+                       + (p.Plasma.UsesExtensions ? 8L * (2L * p.M * p.Plasma.StateSize + (long)p.M * (6 + K) + 3 * K + 32)
                                                   + (p.Plasma.Holes && p.Plasma.FrequencyResolved ? 16L * (block + p.N) : 0) : 0);
             }
             return 16L * (len * 17 + nsig * block * 2 + rot + user) + 8L * (3 * block + (long)p.M * p.M + user + 4L * p.M + p.N) + plasma + (p.SpectrumWeight != null ? 8L * p.N : 0);
@@ -352,7 +359,15 @@ namespace UltrafastEngine.Plugins.Gpu
                 if (_pl.Persist) S.Write(_plInit, _pl.PersistInitial(z));
                 S.Launch("uf_sp_plasma_rate", C.Groups(_block), _X, _block, _p.Vector ? 1 : 0, 1.0, K, _plPrm, _plTab, PlasmaDeviceSpec.TableN, PlasmaDeviceSpec.LnIMin, _pl.DLnI,
                     _plI, _plW, drift, _plLnF ?? _plTab, BirthPhase.TableN, BirthPhase.DLnI, _plDef ?? _plW);
-                if (_plExt)
+                if (_plExt && _pl.Rk4)
+                {
+                    S.Launch("uf_sp_plasma_rk4", C.Groups(_M), _plI, _plW, _n, _M, K, _plC, _plCh, _pl.Avalanche ? 1 : 0, _pl.Absorption ? 1 : 0, _pl.FrequencyResolved ? 1 : 0,
+                        _user != null ? 1 : 0, drift, _pl.Ions ? 1 : 0, _pl.Holes ? 1 : 0, _pl.HotElectrons ? 1 : 0, _U, _plD ?? _U, _plDh ?? _U,
+                        _plInit, _plEnds, _plTally, _plHeat ?? _plEnds, _plDef ?? _plW, _plRef, _plPrm, _plTab, PlasmaDeviceSpec.TableN, PlasmaDeviceSpec.LnIMin, _pl.DLnI);
+                    if (_pl.Persist) { S.Read(_plEnds, _plEndsHost, 0, _plEndsHost.Length); _pl.PersistRecord(z, _plEndsHost); }
+                    if (_pl.HotElectrons) { S.Read(_plHeat, _plHeatHost, 0, _plHeatHost.Length); _pl.ReportHeat(z, _plHeatHost); }
+                }
+                else if (_plExt)
                 {
                     S.Launch("uf_sp_plasma_ext", C.Groups(_M), _plI, _plW, _n, _M, K, _plC, _plCh, _pl.Avalanche ? 1 : 0, _pl.Absorption ? 1 : 0, _pl.FrequencyResolved ? 1 : 0,
                         _user != null ? 1 : 0, drift, _pl.Exponential ? 1 : 0, _pl.Ions ? 1 : 0, _pl.Holes ? 1 : 0, _U, _plD ?? _U, _plDh ?? _U,
@@ -473,14 +488,15 @@ namespace UltrafastEngine.Plugins.Gpu
             {
                 try
                 {
-                    int K = _pl.Channels, stride = 3 + K;
+                    int K = _pl.Channels, stride = 4 + K;
                     var t = new double[_M * stride]; var peakI = new double[2];
                     S.Read(_plTally, t, 0, t.Length); S.ReadReal(_plRef, peakI, 0, 2, _op, 0);
-                    var tally = new SpatialPlasmaTally { M = _M, Channels = K, PeakRho = new double[_M], PeakNegative = new double[_M], PeakHole = new double[_M], Ionised = new double[_M * K], PeakIntensity = peakI[1] };
+                    var tally = new SpatialPlasmaTally { M = _M, Channels = K, PeakRho = new double[_M], PeakNegative = new double[_M], PeakHole = new double[_M], PeakTe = new double[_M], Ionised = new double[_M * K], PeakIntensity = peakI[1] };
                     for (int m = 0; m < _M; m++)
                     {
                         tally.PeakRho[m] = t[m * stride]; tally.PeakNegative[m] = t[m * stride + 1]; tally.PeakHole[m] = t[m * stride + 2];
-                        Array.Copy(t, m * stride + 3, tally.Ionised, m * K, K);
+                        tally.PeakTe[m] = t[m * stride + 3];
+                        Array.Copy(t, m * stride + 4, tally.Ionised, m * K, K);
                     }
                     _pl.ReportTallies(tally);
                 }

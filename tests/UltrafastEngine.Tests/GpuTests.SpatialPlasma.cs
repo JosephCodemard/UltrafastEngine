@@ -90,6 +90,29 @@ namespace UltrafastEngine.Tests
             MatchesOnDevices("persist, second pass", Two, new[] { "initialElectronDensityM3", "peakElectronDensityM3" }, 1e-9, 1);
         }
 
+        [Test(Category = "gpu", Reference = "cross-check against the CPU solver (PlasmaRates.Rk4: RateSystem.Rk4Interval sub-steps, MaxRate and Clamp) in fused silica (Keldysh), alone, with holes and trapping, and with attachment and ion-ion recombination. CUDA unverified", Tolerance = "1e-9")]
+        public void SpatialPlasma_Rk4_MatchesTheCpu()
+        {
+            var cases = new (string name, JsonObject ion, string[] values)[]
+            {
+                ("Keldysh, avalanche, recombination", O("skipNegligible", false, "integrator", "rk4", "collisionTimeS", 5e-15, "recombinationTimeS", 150e-15), new[] { "peakElectronDensityM3" }),
+                ("holes and trapping", O("skipNegligible", false, "integrator", "rk4", "holes", true, "electronMassRatio", 0.5, "holeMassRatio", 1.5, "electronTrappingTimeS", 150e-15, "holeTrappingTimeS", 500e-15),
+                    new[] { "peakElectronDensityM3", "peakHoleDensityM3" }),
+                ("attachment and ion-ion", O("skipNegligible", false, "integrator", "rk4", "attachmentRatePerS", 3e12, "ionIonRecombinationM3PerS", 1e-13, "electronDensityM3", 1e23),
+                    new[] { "peakElectronDensityM3", "peakNegativeIonDensityM3" })
+            };
+            foreach (var (name, ion, values) in cases)
+                MatchesOnDevices("rk4 " + name, co => SpatialPlasmaPlate(co, "FusedSilica", null, ion, "x", 6e-6, 800e-9, 0.1e-3, 20e-6, RadialGrid(16, 80e-6)), values);
+        }
+
+        [Test(Category = "gpu", Reference = "cross-check against the CPU solver (the electron temperature of PlasmaRates.Derivative, ionization.electronTemperature) in fused silica: peak temperature, lattice heat and end energy. CUDA unverified", Tolerance = "1e-9")]
+        public void SpatialPlasma_HotElectrons_MatchesTheCpu()
+        {
+            var ion = O("skipNegligible", false, "collisionTimeS", 5e-15, "recombinationTimeS", 150e-15, "electronTemperature", O("electronPhononTimeS", 0.5e-12, "avalancheHeatFraction", 0.5));
+            MatchesOnDevices("hot electrons", co => SpatialPlasmaPlate(co, "FusedSilica", null, ion, "x", 6e-6, 800e-9, 0.1e-3, 20e-6, RadialGrid(16, 80e-6)),
+                new[] { "peakElectronDensityM3", "peakElectronTemperatureK", "electronHeatJ", "electronEnergyEndJ", "avalancheHeatFraction" });
+        }
+
         [Test(Category = "gpu", Reference = "the auto rule: one density history per transverse point, so a plasma with extensions goes to a device from 256 points (docs/plugins/gpu.md)", Tolerance = "exact")]
         public void Auto_SpatialPlasmaExtensions_FewPoints_StayOnTheCpu()
         {

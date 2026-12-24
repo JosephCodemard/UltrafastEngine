@@ -211,6 +211,7 @@ namespace UltrafastEngine.Tests
                 "overlap", O("model", "planeWave", "radiusM", 1e-4), "ionization", Hot(), "output", "sh");
             Refused(() => Go(Sys(crystal), Spec(Gauss(800e-9, 50e-15, 1e-9))), "bulk elements");
             Assert.True(new PlasmaResponse { ElectronTemperature = new ElectronTemperatureModel(TauEph) }.DeviceReason.Contains("temperature"), "device");
+            Assert.True(new PlasmaResponse { ElectronTemperature = new ElectronTemperatureModel(TauEph) }.SpatialDeviceReason == null, "the spatial device kernels have the temperature");
         }
     }
 }

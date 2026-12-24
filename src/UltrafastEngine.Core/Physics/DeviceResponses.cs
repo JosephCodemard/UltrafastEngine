@@ -141,7 +141,12 @@ namespace UltrafastEngine.Physics
         public double HoleDrude, HoleOmegaTauC, ElectronTrappingRatePerS, HoleTrappingRatePerS, InitialHoleDensityM3;
         /// <summary>i (omega / c) R_holes(omega) in the engine's centred order (with holes and a frequency-resolved Drude index).</summary>
         public System.Numerics.Complex[] HoleSpectralRate;
-        public bool UsesExtensions => HasStages || Ions || Holes || Persist || TableRate;
+        /// <summary>The rk4 integrator and the electron temperature (which forces it): the constants of PlasmaRates.Derivative.</summary>
+        public bool Rk4, HotElectrons;
+        public double LatticeK, BirthK, ElectronPhononTimeS, AvalancheShare = 1, HeatingPerElectron;
+        /// <summary>Set by the spatial problem with a temperature: per point {end electron energy, lattice heat} of one evaluation at depth z.</summary>
+        public Action<double, double[]> ReportHeat;
+        public bool UsesExtensions => HasStages || Ions || Holes || Persist || TableRate || Rk4 || HotElectrons;
         /// <summary>Set by the spatial problem with <see cref="Persist"/>: the state at the start of the window for every transverse point
         /// (M x <see cref="StateSize"/>) at depth z, and the end states of one evaluation to keep.</summary>
         public Func<double, double[]> PersistInitial;
@@ -172,7 +177,7 @@ namespace UltrafastEngine.Physics
     public sealed class SpatialPlasmaTally
     {
         public int M, Channels;
-        public double[] PeakRho, PeakNegative, PeakHole, Ionised;
+        public double[] PeakRho, PeakNegative, PeakHole, PeakTe, Ionised;
         public double PeakIntensity;
     }
 

@@ -98,6 +98,7 @@ namespace UltrafastEngine.Tests
             Assert.True(RateSystem.Parse("Exponential") == RateIntegrator.Exponential, "parsed");
             Assert.True(Seeded(0, true, RateIntegrator.Exponential).DeviceReason == null, "the device kernels take the exponential step");
             Assert.True(Seeded(0, true, RateIntegrator.Rk4).DeviceReason != null, "rk4 falls back to the CPU");
+            Assert.True(Seeded(0, true, RateIntegrator.Rk4).SpatialDeviceReason == null, "the spatial device kernels have rk4");
         }
     }
 }

@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1966 tests** in 220 classes. **1570** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **64** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1968 tests** in 220 classes. **1570** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **66** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -110,7 +110,7 @@ Every C# test of the engine: **1966 tests** in 220 classes. **1570** of them che
 | [Components: beam tracking, ND filters, plates and ghosts, polarisers, Faraday rotators, waveplates, chirped mirrors, aberrations, pedestals](#ghostdefocustests) | `GhostDefocusTests` | 6 | 6 |
 | [Memory safety: GPU](#gpumemorytests) | `GpuMemoryTests` | 5 | 5 |
 | [GPU back-ends: rate-equation gain against the CPU](#gpurateequationtests) | `GpuRateEquationTests` | 8 | 8 |
-| [GPU back-ends (CUDA / OpenCL) against the CPU](#gputests) | `GpuTests` | 78 | 73 |
+| [GPU back-ends (CUDA / OpenCL) against the CPU](#gputests) | `GpuTests` | 80 | 75 |
 | [Transverse grid boundary check and adaptive widening](#gridboundarytests) | `GridBoundaryTests` | 3 | 3 |
 | [Grid, carrier and solver accuracy](#gridsolvertests) | `GridSolverTests` | 13 | 13 |
 | [Grid planner: B-integral estimate reuses the group delays](#groupdelayplanningtests) | `GroupDelayPlanningTests` | 3 | 1 |
@@ -1950,9 +1950,11 @@ GPU back-ends (CUDA / OpenCL) against the CPU.
 | `SpatialPlasma_Attachment_MatchesTheCpu` | cross-check against the CPU solver (PlasmaRates.Euler: attachment and ion-ion recombination) at every transverse point of an air plate. CUDA unverified | 1e-9 |
 | `SpatialPlasma_ChangesTheField` | the plasma changes the spatial result (so the parity and single-precision tests check the plasma kernels) | 1e-9 |
 | `SpatialPlasma_Holes_MatchesTheCpu` | cross-check against the CPU solver (PlasmaRates.Euler with electron and hole densities, trapping and both Drude terms) in a fused silica plate, the Drude index at every frequency and at the carrier. CUDA unverified | 1e-9 |
+| `SpatialPlasma_HotElectrons_MatchesTheCpu` | cross-check against the CPU solver (the electron temperature of PlasmaRates.Derivative, ionization.electronTemperature) in fused silica: peak temperature, lattice heat and end energy. CUDA unverified | 1e-9 |
 | `SpatialPlasma_IonisationInGlassAndGas_MatchesTheCpu` | cross-check against the CPU solver (SpatialEnvelopeProblem.Nonlinear with PlasmaResponse.Run at every transverse point, DispersiveResponses.AddRate); the device evaluates MPI, Keldysh and PPT in closed form | 1e-9 (1e-15 to 3e-12 typical) |
 | `SpatialPlasma_MoAdk_MatchesTheCpu` | cross-check against the CPU solver (MO-ADK rate) in a nitrogen plate; the device takes the rate from the ln W / ln I table. CUDA unverified | 1e-4 field, 1e-3 B and density (table rate) |
 | `SpatialPlasma_Persist_MatchesTheCpu` | cross-check against the CPU solver (ionization.persist: two plates sharing one plasma, recombination over the dark gap), radial. CUDA unverified | 1e-9 |
+| `SpatialPlasma_Rk4_MatchesTheCpu` | cross-check against the CPU solver (PlasmaRates.Rk4: RateSystem.Rk4Interval sub-steps, MaxRate and Clamp) in fused silica (Keldysh), alone, with holes and trapping, and with attachment and ion-ion recombination. CUDA unverified | 1e-9 |
 | `SpatialPlasma_Stages_MatchesTheCpu` | cross-check against the CPU solver (charge stages: each stage ionises the ions of the one below) in an argon plate. CUDA unverified | 1e-9 |
 | `SpatialReducedPrecision_EnvelopeAndChi2_MeetTheFp32Criteria` | acceptance of G7 (the FP32 criteria of docs/reference/speed.md for spatial elements): energy 1e-6, spectrum L1 1e-4 against the double-precision CPU run; single on every device that runs it (on a Mac: the Apple GPU and PoCL), mixed on the FP64 devices | 1e-6, 1e-4 |
 | `SpatialVectorKerr_ReducedPrecision_MeetsTheFp32Criteria` | acceptance of G7 for the vector spatial Kerr operator (coherent coupling x-y and the anisotropic Raman, radial and cartesian): energy 1e-6, spectrum L1 1e-4 against the double-precision CPU run, single on every device that runs it, mixed on FP64 devices | 1e-6, 1e-4 |

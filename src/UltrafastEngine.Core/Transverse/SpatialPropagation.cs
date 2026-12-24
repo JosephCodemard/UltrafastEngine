@@ -338,6 +338,8 @@ namespace UltrafastEngine.Transverse
                 SpectrumWeight = _kerrQ == null ? null : (double[])_kerrQ.Clone(), CheckInitialState = CheckInitialState, EntryPeakIntensityWPerM2 = EntryPeakIntensity
             };
             if (plasma != null && plasma.Persistence != null) Persisting(spec.Plasma, plasma.Persistence);
+            if (plasma != null && spec.Plasma.HotElectrons)
+                spec.Plasma.ReportHeat = (z, v) => { for (int m = 0; m < _b.M; m++) plasma.TallyHot(_b.X[m], _b.Y[m], z, LengthM, _b.Weights[m] > 0 && !double.IsInfinity(_b.Weights[m]) ? _b.Weights[m] : 1, v[2 * m + 1], v[2 * m]); };
             if (kerr && Vector && _m.HasCubicAnisotropy) { spec.CubicAnisotropy = _m.KerrAnisotropy; spec.CubicAxes = Physics.EnvelopeProblem.FlatAxes(_m.CubicAxes); }
             if (_b is RadialBasis rb) { spec.Matrix = rb.Matrix; spec.Scale = rb.Scale; }
             else { var cb = (CartesianBasis)_b; spec.Cartesian = true; spec.Nx = cb.Nx; spec.Ny = cb.Ny; }
@@ -362,7 +364,11 @@ namespace UltrafastEngine.Transverse
                 {
                     carried[m] = persistence.Initial(At(m, z));
                     if (carried[m] != null) Array.Copy(carried[m], 0, all, m * size, size);
-                    else { all[m * size] = spec.InitialDensityM3; all[m * size + 1] = spec.InitialNegativeIonDensityM3; all[m * size + 2] = spec.InitialHoleDensityM3; }
+                    else
+                    {
+                        all[m * size] = spec.InitialDensityM3; all[m * size + 1] = spec.InitialNegativeIonDensityM3; all[m * size + 2] = spec.InitialHoleDensityM3;
+                        if (spec.HotElectrons) all[m * size + 3] = 1.5 * 1.380649e-23 * spec.LatticeK * spec.InitialDensityM3;
+                    }
                 }
                 return all;
             };
