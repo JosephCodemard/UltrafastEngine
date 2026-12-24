@@ -425,10 +425,14 @@ namespace UltrafastEngine.Physics
             var sy = two ? SpectralTransform.TimeToFreq(res.TemporalY) : q.Ay;
             var r = q.WithSpectrum(sx, sy);
             double absorbedJ = res.AbsorbedJ, workJ = res.WorkJ, change = eIn - r.TotalEnergyJ();
+            // the static layers' own absorption of the changed field (an absorbing base layer): absorption, but not the populations'
+            double sumS = 0;
+            for (int k = 0; k < q.Ax.Length; k++) sumS += q.Ax[k].Real * q.Ax[k].Real + q.Ax[k].Imaginary * q.Ax[k].Imaginary + (two ? q.Ay[k].Real * q.Ay[k].Real + q.Ay[k].Imaginary * q.Ay[k].Imaginary : 0);
+            double ownJ = sumS > 0 ? StaticLayersAbsorbedJ(s, s.Layers, w0, eIn / sumS, res, f, fy, separate, q.Ax, q.Ay, sx, sy, two, g.OmegaAbsolute, j => dEps[j], j => dEps[j]) : 0;
             if (booking != null)
             {
                 if (!booking.Applied) { booking.Applied = true; booking.Before = q; }
-                booking.AbsorbedJ += absorbedJ; booking.WorkJ += workJ; booking.EnergyChangeJ += change;
+                booking.AbsorbedJ += absorbedJ + ownJ; booking.WorkJ += workJ; booking.EnergyChangeJ += change;
             }
             // the absorbed energy by population: the shares of each population's own tally of the energy it took (the same pulse, the same depths)
             var tot = Populations.Select(p => p.Response.Totals()).ToArray();
@@ -453,13 +457,34 @@ namespace UltrafastEngine.Physics
             }
             host.AddValue("coatingPopulationChange", res.FirstOrderSize);
             host.Notes.Add(string.Format(CultureInfo.InvariantCulture,
-                "{0}: population(s) {1} in {2} depth sample(s) on {3} frequency bins (Level 1.5: the field of every frequency; the states reset at every reflection); change {4:G3} of the field; absorbed {5:G3} J (imaginary part), {6:G3} J exchanged with the populations (real part)",
-                host.Label("coating, populations"), string.Join(", ", Populations.Select(p => p.Label)), f.Samples, f.BandCount, res.FirstOrderSize, absorbedJ, workJ));
+                "{0}: population(s) {1} in {2} depth sample(s) on {3} frequency bins (Level 1.5: the field of every frequency; the states reset at every reflection); change {4:G3} of the field; absorbed {5:G3} J (imaginary part), {6:G3} J exchanged with the populations (real part){7}",
+                host.Label("coating, populations"), string.Join(", ", Populations.Select(p => p.Label)), f.Samples, f.BandCount, res.FirstOrderSize, absorbedJ, workJ,
+                ownJ != 0 ? string.Format(CultureInfo.InvariantCulture, "; {0:G3} J by the absorbing layers' own absorption of the changed field", ownJ) : ""));
             if (res.FirstOrderSize > LayerChangeWarnSize)
                 host.Warnings.Add(string.Format(CultureInfo.InvariantCulture, "{0}: the populations change the reflected field by {1:G2} of its value across the pulse; the term is first order in that change, so expect errors of about {1:G2} squared. Lower the pulse energy, or shorten or thin the layers that hold the populations.", host.Where("coating, populations"), res.FirstOrderSize));
             if (res.WeakBins > 0 && res.WeakFraction > 1e-3)
                 host.Warnings.Add(string.Format(CultureInfo.InvariantCulture, "{0}: the population's change was dropped at {1} frequencies where |r|^2 < {2:G2} ({3:G2} of the first-order change): the pulse's band reaches where the stack does not reflect; check the spectrum", host.Where("coating, populations"), res.WeakBins, CoatingCarrierResponse.WeakReflectance, res.WeakFraction));
             return r;
+        }
+
+        /// <summary>The change of the absorption of the static layers (a metal base) through the change of the field that a first-order layer term made (J):
+        /// the term's energy change, less what it absorbed directly (Im d eps), less the work, less the change of the light through the substrate by
+        /// reciprocity (<see cref="CoatingLayerModulation.TransmittedChange"/>). 0 without an absorbing layer. <paramref name="kappa"/> J per unit of
+        /// sum |spectrum|^2; bx, by the spectra before the term, sx, sy after it.</summary>
+        private double StaticLayersAbsorbedJ(FilmStack s, IReadOnlyList<FilmLayer> layers, double w0, double kappa, CoatingLayerModulationResult res, CoatingDepthFields f, CoatingDepthFields fy,
+            bool separate, Complex[] bx, Complex[] by, Complex[] sx, Complex[] sy, bool two, double[] omegaAbs, Func<int, Complex[]> dEps, Func<int, Complex[]> dEpsY)
+        {
+            if (!CoatingLayerModulation.AnyAbsorbingLayer(layers, w0)) return 0;
+            double change = 0;
+            for (int k = 0; k < sx.Length; k++)
+            {
+                change += bx[k].Real * bx[k].Real + bx[k].Imaginary * bx[k].Imaginary - (sx[k].Real * sx[k].Real + sx[k].Imaginary * sx[k].Imaginary);
+                if (two) change += by[k].Real * by[k].Real + by[k].Imaginary * by[k].Imaginary - (sy[k].Real * sy[k].Real + sy[k].Imaginary * sy[k].Imaginary);
+            }
+            double tr = CoatingLayerModulation.TransmittedChange(s.Incident, s.Substrate, layers, ThetaRad, IsP, f, bx, sx, omegaAbs, dEps);
+            if (two) tr += separate ? CoatingLayerModulation.TransmittedChange(s.Incident, s.Substrate, layers, ThetaRad, !IsP, fy, by, sy, omegaAbs, dEpsY)
+                                    : CoatingLayerModulation.TransmittedChange(s.Incident, s.Substrate, layers, ThetaRad, IsP, f, by, sy, omegaAbs, dEps);
+            return change * kappa - res.AbsorbedJ - res.WorkJ - tr * kappa;
         }
 
         // ------------------------------------------------------------------ time-varying layer index (Physics/CoatingLayerModulation.cs)
@@ -532,19 +557,8 @@ namespace UltrafastEngine.Physics
                 // an absorbing layer in the stack (a metal base): the change of the field also changes the static layers' own absorption Im(eps) d|E|^2.
                 // The transmitted change follows from reciprocity (TransmittedChange); the rest of the term's energy change is that absorption.
                 var layersNow = moved ? frozen : s.Layers;
-                if (sign > 0 && sumS > 0 && CoatingLayerModulation.AnyAbsorbingLayer(layersNow, w0))
-                {
-                    double kappa = eIn / sumS, change = 0, tr;
-                    for (int k = 0; k < sx.Length; k++)
-                    {
-                        change += bx[k].Real * bx[k].Real + bx[k].Imaginary * bx[k].Imaginary - (sx[k].Real * sx[k].Real + sx[k].Imaginary * sx[k].Imaginary);
-                        if (two) change += by[k].Real * by[k].Real + by[k].Imaginary * by[k].Imaginary - (sy[k].Real * sy[k].Real + sy[k].Imaginary * sy[k].Imaginary);
-                    }
-                    tr = CoatingLayerModulation.TransmittedChange(s.Incident, s.Substrate, layersNow, ThetaRad, IsP, f, bx, sx, g.OmegaAbsolute, j => dEps[f.Layer[j]]);
-                    if (two) tr += separate ? CoatingLayerModulation.TransmittedChange(s.Incident, s.Substrate, layersNow, ThetaRad, !IsP, fy, by, sy, g.OmegaAbsolute, j => dEps[fy.Layer[j]])
-                                            : CoatingLayerModulation.TransmittedChange(s.Incident, s.Substrate, layersNow, ThetaRad, IsP, f, by, sy, g.OmegaAbsolute, j => dEps[f.Layer[j]]);
-                    staticLayersAbsorbedJ = change * kappa - res.AbsorbedJ - res.WorkJ - tr * kappa;
-                }
+                if (sign > 0 && sumS > 0)
+                    staticLayersAbsorbedJ = StaticLayersAbsorbedJ(s, layersNow, w0, eIn / sumS, res, f, fy, separate, bx, by, sx, sy, two, g.OmegaAbsolute, j => dEps[f.Layer[j]], j => dEps[fy.Layer[j]]);
                 if (sign > 0) outside = CoatingLayerModulation.OutOfBandFraction(dEps, SpectralTransform.FreqToTime(q.Ax), f.BandFirst, f.BandCount);
             }
             // backward: the inverse in the opposite order (first-order term, then the static change)

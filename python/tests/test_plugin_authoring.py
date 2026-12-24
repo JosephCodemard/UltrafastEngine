@@ -17,6 +17,7 @@ import numpy as np
 import pytest
 
 import ultrafast as uf
+import ultrafast._native as N
 from ultrafast import build as b
 from conftest import requires_engine
 
@@ -57,6 +58,8 @@ def test_guide_sample_plugin_builds_loads_in_python_and_attenuates(tmp_path):
     hosted = _hosted_dir()
     if not dotnet or hosted is None:
         pytest.skip("needs the .NET SDK and the hosted engine (python tools/build_engine.py)")
+    if N.library().mode == "native":
+        pytest.skip("the NativeAOT library cannot load plugin folders")
     plugin_cs = next(c for c in _blocks("csharp") if "class Plugin : IPlugin" in c)
     plugin_json = next(c for c in _blocks("json") if '"id": "my-plugin"' in c)
     root = tmp_path / "my-plugin"

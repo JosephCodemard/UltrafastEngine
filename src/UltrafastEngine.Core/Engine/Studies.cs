@@ -674,6 +674,11 @@ namespace UltrafastEngine.Engine
             return v.AsDouble();
         }
 
+        // the outputs are read by name by reflection: the NativeAOT library must keep these members
+#if NET
+        [System.Diagnostics.CodeAnalysis.DynamicDependency(System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.PublicFields | System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.PublicProperties, typeof(PulseSummary))]
+        [System.Diagnostics.CodeAnalysis.DynamicDependency(System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.PublicFields | System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.PublicProperties, typeof(ElementRecord))]
+#endif
         private static double Member(object o, string name, string spec)
         {
             var t = o.GetType();

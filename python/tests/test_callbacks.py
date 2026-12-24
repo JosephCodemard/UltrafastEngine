@@ -226,7 +226,7 @@ def test_native_library_parses_transform_and_exprIm():
         pytest.skip("only the hosted engine is built here (the NativeAOT library: python tools/build_engine.py --aot)")
     res = uf.run(plate_system("lossy", {"lossy": {"index": {"kind": "expression", "expr": "1.45", "exprIm": "1e-6"}}}),
                  linear_spec([b.override("material:lossy", "index", "n_engine + 0.001*lambda_um", mode="transform")]))
-    prov = [p for p in res.provenance() if p.get("target") == "material:lossy" and p.get("property") == "index"]
+    prov = [p for p in res.provenance if p.get("target") == "material:lossy" and p.get("property") == "index"]
     assert prov and "transform expression" in prov[0]["value"] and "1e-6" in prov[0]["value"]
 
 

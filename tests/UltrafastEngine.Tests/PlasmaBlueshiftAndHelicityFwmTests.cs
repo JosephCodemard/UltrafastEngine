@@ -173,6 +173,14 @@ namespace UltrafastEngine.Tests
             Assert.Less(eo / same600, 2e-3, "no idler for opposite helicity");
         }
 
+        private static JsonObject Part(string id, double lengthM, bool first)
+        {
+            var e = O("id", id, "type", "bulk", "material", "air", "lengthM", lengthM, "nonlinear", true, "ionization", true,
+                "transverse", O("model", "radial", "points", 256, "radiusM", 2e-3));
+            if (first) e.Set("beam", O("kind", "gaussian", "w0M", 0.5e-3, "zWaistM", 0.0));
+            return e;
+        }
+
         [Test(Slow = true,
             Reference = "intensity clamping of a femtosecond filament in air at 800 nm: 'balance clamps the filaments intensity to typically 50 TW/cm2' (= 5e13 W/cm2), Mongin, Schubert, Berti, Kasparian and Wolf, arXiv:1704.04015 (2016), introduction, citing Kasparian, Sauerbrey and Chin, Appl. Phys. B 71, 877 (2000) and Becker et al., Appl. Phys. B 73, 287 (2001) (read 2026-12-21; Couairon and Mysyrowicz, Phys. Rep. 441, 47 (2007) was not reachable). " +
             "The value depends on the model: the ionisation rate (ADK here), the pulse, the focusing and the intensity proxy (peak fluence / (1.064 tau) of the input pulse length, which neglects the plasma's shortening of the pulse), so the gate is a loose range",
@@ -180,16 +188,19 @@ namespace UltrafastEngine.Tests
         public void Filament_InAir_IntensityIsClampedNearThePublishedValue()
         {
             var peaks = new System.Collections.Generic.List<double>(); double rho = 0;
-            foreach (double len in new[] { 0.55, 0.6, 0.65 })
+            // one propagation read at 0.55, 0.60 and 0.65 m: the cell is cut there (the field carries over; the plasma starts afresh at each time window, so
+            // nothing is remembered from one part to the next), instead of three runs from 0 (1.8 m of propagation for 0.65 m)
+            var o = O("format", "ultrafast-system", "version", 2, "name", "fil");
+            o.Set("elements", A(Part("s", 0.55, true), Part("s2", 0.05, false), Part("s3", 0.05, false)));
+            var run = O("format", "ultrafast-run", "version", 2);
+            run.Set("pulse", O("shape", "gaussian", "centerWavelengthM", 800e-9, "durationFwhmS", 40e-15, "energyJ", 1e-3));
+            var records = Simulation.Run(SystemDescription.FromJson(o), Specs.RunSpec.FromJson(run)).Records;
+            double z = 0;
+            foreach (var (rec, len) in records.Zip(new[] { 0.55, 0.05, 0.05 }, (r, l) => (r, l)))
             {
-                var o = O("format", "ultrafast-system", "version", 2, "name", "fil");
-                o.Set("elements", A(O("id", "s", "type", "bulk", "material", "air", "lengthM", len, "nonlinear", true, "ionization", true,
-                    "beam", O("kind", "gaussian", "w0M", 0.5e-3, "zWaistM", 0.0), "transverse", O("model", "radial", "points", 256, "radiusM", 2e-3))));
-                var run = O("format", "ultrafast-run", "version", 2);
-                run.Set("pulse", O("shape", "gaussian", "centerWavelengthM", 800e-9, "durationFwhmS", 40e-15, "energyJ", 1e-3));
-                var rec = Simulation.Run(SystemDescription.FromJson(o), Specs.RunSpec.FromJson(run)).Records[0];
-                double iWcm2 = rec.Values["peakFluenceOutJPerM2"] / (1.064 * 40e-15) * 1e-4; rho = rec.Values["peakElectronDensityM3"];
-                Console.WriteLine($"    L {len} m: peak intensity (proxy) {iWcm2:E3} W/cm2, peak electron density {rho:E2} m^-3");
+                z += len;
+                double iWcm2 = rec.Values["peakFluenceOutJPerM2"] / (1.064 * 40e-15) * 1e-4; rho = Math.Max(rho, rec.Values["peakElectronDensityM3"]);
+                Console.WriteLine($"    L {z:F2} m: peak intensity (proxy) {iWcm2:E3} W/cm2, peak electron density {rec.Values["peakElectronDensityM3"]:E2} m^-3");
                 peaks.Add(iWcm2);
             }
             double mean = peaks.Average();

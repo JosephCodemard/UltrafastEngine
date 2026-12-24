@@ -225,7 +225,7 @@ def test_engine_accepts_the_built_coatings_in_strict_mode(monkeypatch):
     }
     for name, c in coatings.items():
         sysd = b.system("s", [b.mirror("m", coating=c, aoi_deg=10.0)])
-        res = uf.run(sysd, b.run_spec(b.pulse(1.03e-6, 200e-15, energy=1e-6), grid={"points": 256, "windowS": 4e-12}))
+        res = uf.run(sysd, b.run_spec(b.pulse(1.03e-6, 200e-15, energy=1e-6), grid={"n": 256, "windowS": 4e-12}))
         assert res.summary["energyOutJ"] > 0 if "energyOutJ" in res.summary else res is not None, name
 
 

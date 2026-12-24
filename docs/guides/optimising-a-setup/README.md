@@ -295,16 +295,15 @@ python compare.py    # optional: 15 to 30 minutes
 | pattern_search (yours) | 69 | 54 | 1.957 | -1023 | 3.611 | 8.98 | finished |
 | nelderMead | 300 | 62 | 1.962 | -1019 | 3.617 | 9.00 | maxEvaluations |
 | bayesian | 281 | 92 | 1.962 | -1021 | 3.617 | 9.00 | converged |
+| multistart | 300 | 98 | 1.962 | -1016 | 3.617 | 9.00 | maxEvaluations |
 | lbfgsb | 303 | 171 | 1.961 | -1022 | 3.616 | 9.00 | maxEvaluations |
 | cmaes | 301 | 225 | 1.954 | -1062 | 3.603 | 8.96 | converged |
 | de | 300 | 300 | 1.950 | -1077 | 3.596 | 8.95 | maxEvaluations |
 | EvolutionStrategy (yours) | 304 | - | 1.906 | -1109 | 3.541 | 8.74 | maxEvaluations |
-| multistart | 320 | - | 1.752 | -1000 | 3.301 | 8.03 | maxEvaluations |
 
 * With two parameters and a smooth merit, the local solvers are enough. The global solvers (`cmaes`, `de`) spend their budget exploring; use them when a scan shows several maxima.
 * "maxEvaluations" does not mean a wrong answer: the constraint is handled by rounds of the solver on an augmented Lagrangian, which keep refining after the optimum is found. Read the value and the constraint.
-* It can mean one: `multistart` ends 9 % short here, well inside the constraint. With a constraint each round gets about a quarter of the remaining budget, which is too little for its eight local searches. With
-  `max_evaluations=1200` it reaches 3.616 GW. Give `multistart` several times the budget of a local solver.
+* With a constraint, `multistart` searches the box in the first round with half the budget, then refines the best point with its local solver. With 200 evaluations it reaches 3.610 GW on this problem.
 * Time goes by runs, not by solver. One point takes about 0.5 to 0.9 s on one thread (Apple M3). `nelderMead` and `bayesian` ask one point at a time; `cmaes` and `de` ask batches, which
   `parallel` runs together and finish 300 evaluations about two and a half times sooner. Wall times on a busy machine vary by a factor of two, so the table counts runs.
 

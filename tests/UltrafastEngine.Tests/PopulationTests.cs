@@ -187,6 +187,29 @@ namespace UltrafastEngine.Tests
             Assert.Close(lost, booked, 0, 1e-11 * ein, "input - output = booked losses");
         }
 
+        [Test(Reference = "a gain population (negative absorbedPower) in a bulk element keeps its sign in the ledger: alone, P = P0 exp(g z) and it is booked the whole (negative) change; beside an absorbing population a I, P = P0 exp(-(a - g) z) and the two take a / (a - g) and -g / (a - g) of the net loss", Tolerance = "1e-6 (transmission), 1e-5 (shares), 1e-11 (ledger)")]
+        public void GainPopulation_InABulkElement_IsBookedWithItsSign()
+        {
+            double a = 5000, g = 2000, L = 1e-4;
+            JsonValue Model(string label, double k) => O("states", O("X_" + label, 0.0), "rates", O("X_" + label, "0*I"), "absorbedPower", "k*I", "params", O("k", k), "label", label);
+            RunResult Cell(params JsonValue[] rules)
+            {
+                var o = O("format", "ultrafast-system", "version", 2, "name", "t", "materials", O("m", FlatMaterial(0.0, 1.45)));
+                o.Set("elements", A(O("id", "plate", "type", "bulk", "material", "m", "lengthM", L, "beam", O("kind", "constant", "areaM2", 1e-8))));
+                return Go(SystemDescription.FromJson(o), Spec(Gauss(800e-9, 100e-15, 1e-9), O("physics", O("selfSteepening", false, "raman", false), "compute", O("backend", "cpu"),
+                    "grid", O("auto", false, "n", 1024, "windowS", 2e-12), "stepper", O("method", "rk4ip", "steps", 16), "overrides", A(rules))));
+            }
+            void Check(RunResult r, double net, params (string Label, double K)[] pops)
+            {
+                double ein = r.Input.TotalEnergyJ(), lost = ein - r.Output.TotalEnergyJ();
+                Assert.Close(Math.Exp(-net * L), 1 - lost / ein, 1e-6, 0, "transmission");
+                Assert.Close(lost, r.Records.Sum(x => x.LossJ.Values.Sum()), 0, 1e-11 * ein, "input - output = booked");
+                foreach (var (label, k) in pops) Assert.Close(k / net * lost, r.Records[0].LossJ["population " + label + ": absorbed"], 1e-5, 0, label + ": share");
+            }
+            Check(Cell(Rule("element:plate", Model("gn", -g))), -g, ("gn", -g));
+            Check(Cell(Rule("element:plate", Model("es", a)), Rule("element:plate", Model("gn", -g))), a - g, ("es", a), ("gn", -g));
+        }
+
         [Test(Reference = "quadrature: the population's estimate integrates over z; exp(-z / l) sampled at unequal positions (dense near 0, sparse near L, duplicates as the stages of a step) against l (1 - exp(-L / l)); a quadratic exactly", Tolerance = "2e-5 (composite Simpson on these spacings: sum of h^5 f/90 about 1e-5 of the integral); 1e-12 (quadratic)")]
         public void EstimateAlongZ_IntegratesUnequallySpacedSamples()
         {

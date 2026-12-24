@@ -2,6 +2,16 @@
 
 ## 1.0.0 (2026-12-04)
 
+**Optimiser, ledger, native library and adapter fixes**
+- Fixed (NativeAOT library, which the platform wheels ship): `study` and `optimize` outputs read by name (`pulse:end/energyJ`, `record:...`) failed with "unknown field" because trimming removed the members; a merit callback that returned nothing was not reported (the point scored infinity); `uf.capabilities()` did not list the element types of the compiled-in plugins. The native library is built and tested on macOS arm64.
+- Fixed: a population whose `absorbedPower` is negative (gain) in a bulk element was left out of the loss ledger; it now keeps its negative share, as in coating layers.
+- Fixed: a population in an absorbing coating layer (a metal) made its permittivity change from the real part of the layer index only (about 30 times too small for silver), and the change of that layer's own absorption was booked with the transmitted light. Both now agree with the quasi-static transfer matrix of the n + ik + dN stack.
+- Fixed: `multistart` under constraints ended 9 % short on the optimisation guide's problem at 300 evaluations. It now searches in the first augmented-Lagrangian round and refines the best point with its local solver afterwards; the minima of the search are listed. Results without constraints are unchanged.
+- Fixed: a `user` element with a strong chirp and no mean delay could wrap round the time window without a warning; the check now looks at the group delay of each frequency.
+- Fixed: the nevergrad adapter sets a mutation width that fits the scaled box, and says what to do when nevergrad's own surrogate model fails (nevergrad 1.0.12 with NumPy 2.5).
+- Fixed: `BeamSplitterElement.Coefficients` returns zero, not NaN, at frequencies at or below zero.
+- Tests: `PopulationTests.GainPopulation_*`, `LayerTimeVaryingTests.AbsorbingBaseLayer_Population*`, `OptimisationTests.Constrained_Multistart_*`, `ReviewFixTests.UserElementChirp_*`, `SplitterCoatingTests.Coefficients_*`, `test_optimise.py` (nevergrad); the flaky time ratio of `GpuTests.CoatingCell_46Passes` takes the shortest of three runs.
+
 **Luna parity follow-ups: ionisation rates, H2 Q branch, high harmonics, shock delay, centred transforms**
 - Checked: the ADK and PPT rates against Luna.jl's published regression values. ADK helium (1e10, 2e10 V/m) and argon 3p (7e9, 8e9 V/m), and PPT helium at 800 nm (1e10, 1.3e10 V/m), agree to 1e-6 once the conventions are converted: occupancy 2, l* = 0 in the coefficient, no 2l + 1 factor, the cycle-averaging factor, the Ilkov Coulomb factor (1 + γ²)^(−n*) instead of Popov's (1 + 2γ/e)^(−2n*) (6.4 % at γ = 3.9) and Luna's Stark shift of Ip. The engine's rate is unchanged; `ionization.md` lists the conventions.
 - Changed: H2 vibrational Raman. The Q branch is now one line per J (eight lines at room temperature) at the Huber and Herzberg positions, each holding the thermal population of J (Q(1) 65.8 % at 298 K). Before, every molecule sat in the Q(1) line, so the narrowband Stokes gain was 1.52 times too high (5.16 cm/GW at 532 nm and high density, against Bischel and Dyer's measured 2.94). It is now 3.40 cm/GW, 15.5 % high (a recorded finding: ∂α/∂Q or the collisional width). A pulse much shorter than 5.6 ps still sees the whole branch at first.

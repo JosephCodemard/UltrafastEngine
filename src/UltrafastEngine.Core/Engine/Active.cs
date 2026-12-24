@@ -100,8 +100,8 @@ namespace UltrafastEngine.Engine
         public double ArrivalS { get; set; }
         public string ElementId { get; set; }
         public string ParamsJson { get; set; }
-        /// <summary>True in the second, diagnostic call the engine makes when the callback changes the group delay: the grid is eight times
-        /// finer about the spectral peak (the time window eight times longer) and the returned field is only used to look for a wrapped
+        /// <summary>True in the second, diagnostic call the engine makes when the callback changes the group delay: the grid is up to eight times
+        /// finer about the spectral peak (the time window as many times longer) and the returned field is only used to look for a wrapped
         /// delay. A callback that keeps state, counts calls or records data must leave it unchanged when this is true.</summary>
         public bool IsProbe { get; set; }
         public int N => Omega?.Length ?? 0;
@@ -139,8 +139,9 @@ namespace UltrafastEngine.Engine
         }
 
         /// <summary>A delay outside the time window wraps, and on the run's own frequency samples it cannot be told from a shorter one.
-        /// When the callback changes the group delay, it is called once more on a grid eight times finer about the spectral peak (window
-        /// eight times longer); a delay beyond half the run's window is reported. The result of the run is not changed.</summary>
+        /// When the callback changes the group delay, it is called once more on a grid up to eight times finer about the spectral peak (window
+        /// as many times longer; four or two for a spectrum wider than n/8 bins); a delay beyond half the run's window is reported, of the
+        /// pulse as a whole or of more than 1e-3 of its energy (a strong chirp). The result of the run is not changed.</summary>
         private void CheckDelay(ActiveContext ctx, PulseField p, UserElementContext first, Complex[] ax, Complex[] ay)
         {
             int n = p.Grid.N;
@@ -160,23 +161,41 @@ namespace UltrafastEngine.Engine
                 }
                 return sum.Magnitude > 0 ? sum.Phase / step : 0;
             }
-            if (Math.Abs(Delay(input, useY ? ay : ax, dw)) <= 2 * dt) return;
+            // rms group delay over the spectrum, weighted by |H_k| |H_k-1|: a chirp with no mean delay changes the delay too
+            double Spread(Complex[] a, Complex[] o)
+            {
+                double sum = 0, weight = 0;
+                for (int i = 1; i < a.Length; i++)
+                {
+                    var h = o[i] * Complex.Conjugate(a[i]) * Complex.Conjugate(o[i - 1] * Complex.Conjugate(a[i - 1]));
+                    double m = h.Magnitude, tauI = h.Phase / dw;
+                    sum += m * tauI * tauI; weight += m;
+                }
+                return weight > 0 ? Math.Sqrt(sum / weight) : 0;
+            }
+            var output = useY ? ay : ax;
+            if (Math.Abs(Delay(input, output, dw)) <= 2 * dt && Spread(input, output) <= 2 * dt) return;
 
-            int peak = 0;
-            for (int i = 1; i < n; i++) if (input[i].Magnitude > input[peak].Magnitude) peak = i;
+            int peak = 0; double top = 0;
+            for (int i = 0; i < n; i++) if (input[i].Magnitude > input[peak].Magnitude) peak = i;
+            top = input[peak].Magnitude * input[peak].Magnitude;
+            // the finest probe (up to 8 times) whose n samples still cover the spectrum above 1e-4 of its peak
+            int reach = 0;
+            for (int i = 0; i < n; i++) if (input[i].Magnitude * input[i].Magnitude > 1e-4 * top) reach = Math.Max(reach, Math.Abs(i - peak));
+            int fineness = reach <= n / 16 ? 8 : reach <= n / 8 ? 4 : 2;
             var w = p.Grid.OmegaAbsolute;
             var fine = new double[n]; var re = new[] { new double[n], new double[n] }; var im = new[] { new double[n], new double[n] };
             for (int i = 0; i < n; i++)
             {
-                double at = Math.Max(0, Math.Min(n - 1, peak + (i - n / 2) / 8.0));
+                double at = Math.Max(0, Math.Min(n - 1, peak + (i - n / 2) / (double)fineness));
                 int k = Math.Min(n - 2, (int)Math.Floor(at)); double u = at - k;
-                fine[i] = w[peak] + (i - n / 2) * dw / 8;
+                fine[i] = w[peak] + (i - n / 2) * dw / fineness;
                 var x = p.Ax[k] * (1 - u) + p.Ax[k + 1] * u; var y = p.Ay[k] * (1 - u) + p.Ay[k + 1] * u;
                 re[0][i] = x.Real; im[0][i] = x.Imaginary; re[1][i] = y.Real; im[1][i] = y.Imaginary;
             }
             var probe = new UserElementContext
             {
-                Omega = fine, T = p.Grid.Time.Select(t => 8 * t).ToArray(), Omega0 = first.Omega0, DtS = 8 * dt,
+                Omega = fine, T = p.Grid.Time.Select(t => fineness * t).ToArray(), Omega0 = first.Omega0, DtS = fineness * dt,
                 AxRe = (double[])re[0].Clone(), AxIm = (double[])im[0].Clone(), AyRe = (double[])re[1].Clone(), AyIm = (double[])im[1].Clone(),
                 ArrivalS = first.ArrivalS, ElementId = first.ElementId, ParamsJson = first.ParamsJson, IsProbe = true
             };
@@ -190,10 +209,26 @@ namespace UltrafastEngine.Engine
                 before[i] = new Complex(re[c][i], im[c][i]);
                 after[i] = useY ? new Complex(probe.AyRe[i], probe.AyIm[i]) : new Complex(probe.AxRe[i], probe.AxIm[i]);
             }
-            double tau = Delay(before, after, dw / 8);
-            if (!(Math.Abs(tau) > window / 2)) return;
-            string msg = string.Format(CultureInfo.InvariantCulture, "the user callback @{0} delays the pulse by about {1:G3} ps, more than half the {2:G3} ps time window, so it has wrapped round to the wrong time; set grid.windowS to at least {3:G3} (seconds)",
-                _name, tau * 1e12, window * 1e12, 2.5 * Math.Abs(tau));
+            double step = dw / fineness, tau = Delay(before, after, step);
+            // the delay of each pair of samples: a delay that varies with frequency (a chirp) wraps the wings while the mean stays inside
+            var each = new double[n]; var power = new double[n]; double total = 0, outside = 0, largest = 0;
+            for (int i = 1; i < n; i++)
+            {
+                var h = after[i] * Complex.Conjugate(before[i]) * Complex.Conjugate(after[i - 1] * Complex.Conjugate(before[i - 1]));
+                each[i] = h.Phase / step;
+                power[i] = after[i].Real * after[i].Real + after[i].Imaginary * after[i].Imaginary;
+                total += power[i];
+                // an isolated jump (a phase step or a sign change) is not a delay: the neighbouring pair must agree
+                if (i > 1 && Math.Abs(each[i] - each[i - 1]) < window / 4 && Math.Abs(each[i]) > window / 2) { outside += power[i]; largest = Math.Max(largest, Math.Abs(each[i])); }
+            }
+            string msg;
+            if (Math.Abs(tau) > window / 2)
+                msg = string.Format(CultureInfo.InvariantCulture, "the user callback @{0} delays the pulse by about {1:G3} ps, more than half the {2:G3} ps time window, so it has wrapped round to the wrong time; set grid.windowS to at least {3:G3} (seconds)",
+                    _name, tau * 1e12, window * 1e12, 2.5 * Math.Abs(tau));
+            else if (outside > 1e-3 * total)
+                msg = string.Format(CultureInfo.InvariantCulture, "the user callback @{0} spreads the pulse over group delays up to {1:G3} ps: {2:G3} % of the energy is delayed by more than half the {3:G3} ps time window, so it has wrapped round to the wrong time; set grid.windowS to at least {4:G3} (seconds)",
+                    _name, largest * 1e12, 100 * outside / total, window * 1e12, 2.5 * largest);
+            else return;
             if (!ctx.Record.TermWarnings.Contains(msg)) { ctx.Record.TermWarnings.Add(msg); ctx.Record.Notes.Add(msg); }
         }
     }

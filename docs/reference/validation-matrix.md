@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **1991 tests** in 221 classes. **1591** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **68** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **1996 tests** in 221 classes. **1596** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **68** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -133,7 +133,7 @@ Every C# test of the engine: **1991 tests** in 221 classes. **1591** of them che
 | [Overrides: coating layers (index, extinction, n2) in the transfer matrix](#layeroverridetests) | `LayerOverrideTests` | 9 | 5 |
 | [Overrides: time-dependent coating layers, ramps and the nonlinear key](#layerrampreferencetests) | `LayerRampReferenceTests` | 2 | 2 |
 | [Overrides: time-dependent coating layers in the coatings plugin's Levels 2 and 3](#layertimevaryinglevelstests) | `LayerTimeVaryingLevelsTests` | 7 | 7 |
-| [Overrides: time-dependent coating layers in reflection (first-order term)](#layertimevaryingtests) | `LayerTimeVaryingTests` | 15 | 13 |
+| [Overrides: time-dependent coating layers in reflection (first-order term)](#layertimevaryingtests) | `LayerTimeVaryingTests` | 16 | 14 |
 | [Lens sampling warning](#lenssamplingtests) | `LensSamplingTests` | 1 | 1 |
 | [Component sheet: linear elements and splitters at 515 nm / 1030 nm / 2 um, 1 ps / 10 fs, Sequential = Branched](#linearcomponenttests) | `LinearComponentTests` | 5 | 4 |
 | [Loss budget and overrides](#lossandoverridetests) | `LossAndOverrideTests` | 4 | 1 |
@@ -159,7 +159,7 @@ Every C# test of the engine: **1991 tests** in 221 classes. **1591** of them che
 | [Regressions from the open-bug sweep](#openbugregressiontests) | `OpenBugRegressionTests` | 11 | 8 |
 | [Studies: merit functions and constraints](#optimisationmerittests) | `OptimisationMeritTests` | 11 | 10 |
 | [Studies: optimisation speed (caches, threads, warm start)](#optimisationspeedtests) | `OptimisationSpeedTests` | 5 | 5 |
-| [Optimisation: core solvers, constraints, determinism, checkpoints](#optimisationtests) | `OptimisationTests` | 15 | 15 |
+| [Optimisation: core solvers, constraints, determinism, checkpoints](#optimisationtests) | `OptimisationTests` | 16 | 16 |
 | [Overrides: every numeric element key is overridable or on the reasoned allow-list](#overridablepropertiestests) | `OverridablePropertiesTests` | 9 | 9 |
 | [Overrides: complex index, n2, field profiles and Raman in add / transform mode](#overridemodeextendedtests) | `OverrideModeExtendedTests` | 8 | 7 |
 | [Overrides: modes add and transform on index and attenuation](#overridemodetests) | `OverrideModeTests` | 9 | 6 |
@@ -177,7 +177,7 @@ Every C# test of the engine: **1991 tests** in 221 classes. **1591** of them che
 | [Plugins: registration, installation, versions, cameras](#plugintests) | `PluginTests` | 8 | 2 |
 | [Polarisation: waveplates, Brewster windows, basis transport](#polarizationtests) | `PolarizationTests` | 4 | 3 |
 | [Photo-ionisation and plasma](#populationpersisttests) | `PopulationPersistTests` | 8 | 7 |
-| [Photo-ionisation and plasma](#populationtests) | `PopulationTests` | 13 | 13 |
+| [Photo-ionisation and plasma](#populationtests) | `PopulationTests` | 14 | 14 |
 | [Transverse profile between its stored frequencies](#profilespectralinterpolationtests) | `ProfileSpectralInterpolationTests` | 4 | 4 |
 | [Nonlinear envelope propagation](#propagationtests) | `PropagationTests` | 12 | 8 |
 | [Pulse calculator: time-bandwidth product, transform limit, chirp](#pulsecalculatortests) | `PulseCalculatorTests` | 7 | 6 |
@@ -187,7 +187,7 @@ Every C# test of the engine: **1991 tests** in 221 classes. **1591** of them che
 | [Instrument axes, resolution and measured-data resolution](#resolutiontests) | `ResolutionTests` | 7 | 1 |
 | [Resource limits (threads, memory, GPU caps)](#resourcelimittests) | `ResourceLimitTests` | 7 | 7 |
 | [Pulse retrieval (FROG, d-scan)](#retrievaltests) | `RetrievalTests` | 3 | 3 |
-| [Studies and optimisation: review regressions](#reviewfixtests) | `ReviewFixTests` | 9 | 1 |
+| [Studies and optimisation: review regressions](#reviewfixtests) | `ReviewFixTests` | 10 | 2 |
 | [Regressions from the review: M^2, second moments, packets at ports, steady-state loops](#reviewregressiontests) | `ReviewRegressionTests` | 8 | 8 |
 | [Identical elements (sameAs) with transverse models](#sameastests) | `SameAsTests` | 1 | 1 |
 | [Photo-ionisation and plasma](#saturableabsorbertests) | `SaturableAbsorberTests` | 9 | 8 |
@@ -203,7 +203,7 @@ Every C# test of the engine: **1991 tests** in 221 classes. **1591** of them che
 | [Large spatial runs: frequency streaming, profile retention, cylindrical lens, full-panel budget](#spatialstreamingtests) | `SpatialStreamingTests` | 7 | 7 |
 | [Spatial (transverse) models](#spatialtests) | `SpatialTests` | 11 | 10 |
 | [FFTs, SIMD kernels and studies](#speedstudytests) | `SpeedStudyTests` | 6 | 2 |
-| [Branched systems: splitters and chirped mirrors with a coating stack](#splittercoatingtests) | `SplitterCoatingTests` | 12 | 12 |
+| [Branched systems: splitters and chirped mirrors with a coating stack](#splittercoatingtests) | `SplitterCoatingTests` | 13 | 13 |
 | [Branched systems: glass in beam splitters and polarising splitters](#splitterglasstests) | `SplitterGlassTests` | 8 | 7 |
 | [Photo-ionisation and plasma](#staterateoverridetests) | `StateRateOverrideTests` | 11 | 11 |
 | [Study grid union and point cache](#studycachetests) | `StudyCacheTests` | 3 | 0 |
@@ -2340,6 +2340,7 @@ Overrides: time-dependent coating layers in reflection (first-order term).
 |---|---|---|
 | `AbsorbingBaseLayer_ChangeAcrossThePulse_BooksTheSilversOwnAbsorptionAsAbsorption_SAndP` | Quasi-static transfer matrix (Abeles) of the n + i k + dN(t) stack: reflected, transmitted and absorbed energy of each time sample; first-order transmission by Lorentz reciprocity (field of the reversed stack lit from the substrate) | 2e-2 of each booked part (the change is quasi-static to 1 / (omega tau) = 4e-4 and first order in \|dN / N\| ~ 1e-4; measured below 3e-3); the ledger closes to 1e-9 of the input |
 | `AbsorbingBaseLayer_ChangeAtTheArrival_BooksTheAbsorptionOfTheChangedStack` | Transfer matrix (Abeles, coatings.response): absorptance and reflectance of the protected silver stack with and without the change | 1e-6 relative; closure 1e-9 of the input |
+| `AbsorbingBaseLayer_PopulationAcrossThePulse_BooksTheSilversOwnAbsorptionAsAbsorption_SAndP` | Quasi-static transfer matrix (Abeles) of the n + i k + dN(t) stack, the change written as a population in the silver (index and indexIm of the lab time) instead of a layer rule: the same booked parts, the population's direct absorption and the silver's own together | 2e-3 of the input for each booked part; the ledger closes to 1e-9 of the input |
 | `AbsorbingBaseLayer_SlowChange_EqualsTheQuasiStaticTransferMatrixOfTheComplexStack_SAndP` | Quasi-static transfer matrix (Abeles) of the n + i k stack; first-order perturbation d r = i k0^2/(2 beta0) int d eps E^2 dz with d eps = 2 (n + i k) dN | 1e-3 of the change of the field |
 | `ChangePresentAtTheArrival_EqualsTheStaticTransferMatrix_Exactly_SAndP` | Transfer matrix (Abeles) r(n + d) / r(n) of the stack at the arrival | 1e-9 of the field (round-off) |
 | `FastChange_BeyondTheSolvedBand_Warns` | Warning: share of the spectrum of d eps(t) a(t) outside the solved band | warning present above 1e-3, absent for a slow change |
@@ -2748,6 +2749,7 @@ Optimisation: core solvers, constraints, determinism, checkpoints.
 |---|---|---|
 | `Branin_Bayesian_ReachesTheMinimumIn60Evaluations` | Branin-Hoo: global minimum 0.397887 (Dixon and Szego 1978) in at most 60 evaluations | 1e-2 absolute |
 | `Checkpoint_KillAndResume_EqualsTheUninterruptedRun` | a run killed after some batches and resumed from its checkpoint equals the uninterrupted run | bit for bit |
+| `Constrained_Multistart_ReachesTheOptimumWithinASmallBudget` | Rosenbrock with x <= 0.5: the minimum is on the bound, (0.5, 0.25), f = 0.25; multistart (8 starts) under the augmented Lagrangian reaches it with 300 evaluations, the budget a local solver needs, and lists the minima of its search | x within 2e-3 |
 | `ConstraintModeAndResidualRequirements_AreChecked` | feasibilityFirst is differential evolution's; lm needs residuals | -- |
 | `DiscConstrainedRosenbrock_DeAndAugmentedLagrangian_FindTheBoundaryMinimum` | Rosenbrock on the disc x^2 + y^2 <= 2: minimum 0 at (1, 1) on the boundary | x within 2e-3, f below 1e-5 |
 | `Himmelblau_Multistart_FindsAllFourMinima` | Himmelblau: four minima of value 0 (Himmelblau 1972) | each minimum within 1e-3 (L-BFGS-B) / 2e-2 (Nelder-Mead) |
@@ -3005,6 +3007,7 @@ Photo-ionisation and plasma.
 | `Errors_NameTheFix` | errors: a population on a mirror without a coating is refused, couplesTo without photo-ionisation, an unknown rate key, a taken state name, a missing callback | exact |
 | `EstimateAlongZ_IntegratesUnequallySpacedSamples` | quadrature: the population's estimate integrates over z; exp(-z / l) sampled at unequal positions (dense near 0, sparse near L, duplicates as the stages of a step) against l (1 - exp(-L / l)); a quadratic exactly | 2e-5 (composite Simpson on these spacings: sum of h^5 f/90 about 1e-5 of the integral); 1e-12 (quadratic) |
 | `ExponentialDecay_Rk4_MatchesTheClosedForm` | dN/dt = -N/tau: N0 exp(-t/tau) (classical RK4 on samples dt = 0.01 tau; at the sub-step limit RK4 leaves about T h^4 / 120, below 1e-8 here) | 1e-8 |
+| `GainPopulation_InABulkElement_IsBookedWithItsSign` | a gain population (negative absorbedPower) in a bulk element keeps its sign in the ledger: alone, P = P0 exp(g z) and it is booked the whole (negative) change; beside an absorbing population a I, P = P0 exp(-(a - g) z) and the two take a / (a - g) and -g / (a - g) of the net loss | 1e-6 (transmission), 1e-5 (shares), 1e-11 (ledger) |
 | `HistoryCallback_EqualsTheExpressions` | identity: a history callback that returns the histories of the same expressions gives the same output field and absorbed energy as the expressions | 1e-15 (field), 1e-12 (absorbed) |
 | `ImpulsiveExcitation_EmittedFraction_MatchesTheClosedForm` | impulsively excited state: G(t) = G0 exp(-t^2/s^2), absorbed K hbar omega0 G, decay 1/tau = 1/tau_rad + 1/tau_nr: emitted in the window / absorbed = tau_nr/(tau_rad + tau_nr) (1 - exp(-T/tau) exp(s^2/(4 tau^2))) hbar omega_em / (K hbar omega0) (the Gaussian's exact correction); emitting more than absorbed warns | 1e-6 |
 | `Ledger_Closes_AndTheSplitAddsUpToTheAbsorbedEnergy` | energy ledger: two-photon excitation (absorbedPower beta I^2, G = beta I^2 / (2 hbar omega0)), fluorescence X/tau_rad at 600 nm, Kerr on: input - output = booked losses; emitted + stored + heat = absorbed | 1e-11 of the input (ledger), 1e-12 (split) |
@@ -3155,6 +3158,7 @@ Studies and optimisation: review regressions.
 | `Lbfgsb_FailedProbes_DoNotReportConvergence` | -- | -- |
 | `MeritCallbackWithoutAValue_IsAnError` | -- | -- |
 | `TwoPlugins_OneElementType_Warns` | -- | -- |
+| `UserElementChirp_OutsideTheWindow_Warns` | a chirp phi2 delays the colour at W from the carrier by phi2 W: a 100 fs Gaussian has its intensity spectrum of sigma 11.8 rad/ps, so phi2 = 4e5 fs^2 puts delays beyond +-2.1 ps (half the 4.27 ps window) at \|W\| > 5.3 rad/ps (two thirds of the energy) with no mean delay; 2e4 fs^2 reaches 2.1 ps only at 107 rad/ps (no energy) | -- |
 | `UserElementDelay_OutsideTheWindow_Warns` | a delay tau is the spectral phase (omega - omega0) tau; beyond half the window it wraps | -- |
 | `UserElementDelay_ProbeCall_IsFlaggedAndNoted` | -- | -- |
 
@@ -3398,6 +3402,7 @@ Branched systems: splitters and chirped mirrors with a coating stack.
 |---|---|---|
 | `AbsorbingStack_RPlusTPlusAIsOne` | an absorbing stack (k 0.01 in its second layer): R + T + A = 1 with A the energy booked as "coating", Sequential (either continuing port) and Branched (both outputs delivered); A > 0 and A = 1 - \|r\|^2 - \|t\|^2 integrated over the spectrum | 1e-12 of the input energy |
 | `ChirpedMirrorAndLeakMirror_WithACoating_AreTheStack` | a chirped mirror with a coating, 3 bounces at 10 deg (s along y): output / input = r(omega)^3 of the transfer matrix up to the frame (a constant phase and a delay): \|out / in\| = \|r\|^3 and the phase residual after removing a line in omega; the reflection loss is booked as "coating" and the budget closes; and a leakMirror with a coating continues on its reflected port (out) with r and leaks t | 1e-12 (magnitude), 1e-9 rad (phase), budget 1e-12 |
+| `Coefficients_AtNonPositiveFrequency_AreZero` | contract: there is no light at omega <= 0, so a coating splitter's coefficients are zero there (not NaN), from both ports, also when asked directly | exact |
 | `Conflicts_AreErrors_NamingBothKeys` | contract: a coating with a parametric ratio key (beamSplitter reflectivity, polarizingSplitter transmissionP, dichroic edgeWavelengthM, leakMirror transmission / gddFs2) is an error naming both; substrate or aoiDeg without a coating is an error; planeOfIncidenceDeg 45 with a coating is an error; a chirpedMirror coating with gddFs2 is an error naming both; a coating with "nonlinear" on a splitter is an error | message text |
 | `Dichroic_GroupDelay_IsTheTransferMatrix` | a dichroic with an edge stack, reflected port at 45 deg (p): output / input at every bin = r_p(omega) of ThinFilm.Evaluate; its group delay from the output field (central difference of arg over neighbouring bins) = the central difference of the transfer matrix's arg r at the same frequencies; the record's GDD = the second difference of arg r (h = 1e-5 omega) | field 1e-12; group delay 1e-6; GDD 1e-6 |
 | `GroupDelaySign_OfASingleLayer_IsTheClosedForm_AndDelaysThePulse` | the absolute sign of the group delay (E = Re{A exp(-i omega0 t)}: a delay tau multiplies the spectrum by exp(+i omega tau), so a positive d arg r / d omega puts the pulse later; docs/concepts.md): a single layer (n 2.1, 21 quarter waves at 1030 nm) on glass (n 1.5) as a beamSplitter at normal incidence, reflected port: the output's temporal centroid minus the input's = the closed-form group delay of the layer (SingleLayerGroupDelay) averaged over the reflected spectrum \|r A\|^2; at the carrier the closed form is positive here, and the pulse leaves later. And a one-layer quarter wave: the closed form at the carrier against the transfer matrix (central difference) | centroid 1e-6 of the delay; closed form vs transfer matrix 1e-7 |

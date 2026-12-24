@@ -295,8 +295,9 @@ namespace UltrafastEngine.Engine
         /// <summary>True: complex coefficients (a coating stack); false: the parametric splitter.</summary>
         public bool IsComplex => _complex != null;
 
-        /// <summary>The complex coefficients at <paramref name="omega"/> (memoised per frequency; a run evaluates the same grid on every packet).</summary>
-        public SplitterCoefficients Coefficients(double omega) => _memo.GetOrAdd(omega, _complex);
+        /// <summary>The complex coefficients at <paramref name="omega"/> (memoised per frequency; a run evaluates the same grid on every packet).
+        /// There is no light at omega &lt;= 0 (the envelope's grid can reach it), and a material has no index there: all coefficients are zero.</summary>
+        public SplitterCoefficients Coefficients(double omega) => omega > 0 ? _memo.GetOrAdd(omega, _complex) : new SplitterCoefficients { StokesDefect = double.NaN };
 
         /// <summary>Glass on the transmitted (a -> c, b -> d) and reflected (a -> d, b -> c) paths, applied after the 2x2 split as the
         /// terms of a plate would be (co-moving frame). Empty: no glass, and the element runs exactly as without it.</summary>

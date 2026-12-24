@@ -200,7 +200,7 @@ namespace UltrafastEngine.Native
                 if (json == null) throw new ArgumentException("json_out is null");
                 var reg = ModelRegistry.CreateDefault();
                 var o = new JsonObject().Set("version", EngineInfo.Version).Set("models", reg.Describe())
-                    .Set("elementTypes", JsonValue.FromArray(Compiler.ElementTypes))
+                    .Set("elementTypes", JsonValue.FromArray(Compiler.ElementTypes.Concat(UltrafastEngine.Plugins.PluginManager.ElementTypes)))
                     .Set("materials", JsonValue.FromArray(MaterialLibrary.BuiltInNames))
                     .Set("instruments", JsonValue.FromArray(InstrumentFactory.Known))
                     .Set("crystals", JsonValue.FromArray(Crystals.CrystalLibrary.Names))

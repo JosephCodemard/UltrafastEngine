@@ -87,7 +87,7 @@ namespace UltrafastEngine.Physics
                     for (int t = 0; t < N; t++) { dn[t] += h.Dn[t]; dk[t] += h.Dk[t]; }
                 }
                 Complex[] de = null;
-                var nz = new Complex(n, 0);
+                var nz = new Complex(n, f.LayerExtinction[j]);   // the complex index of the layer: d eps = (N + dN)^2 - N^2 (a metal: N is mostly imaginary)
                 for (int t = 0; t < N; t++)
                 {
                     if (dn[t] == 0 && dk[t] == 0) continue;

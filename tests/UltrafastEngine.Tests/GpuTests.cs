@@ -870,6 +870,12 @@ namespace UltrafastEngine.Tests
             sw.Restart();
             Go(Sys(els1), Specs.RunSpec.FromJson(Run(O("backend", "cpu"))));
             double tCpu1 = sw.Elapsed.TotalSeconds;
+            // the ratio is of the two shortest of three runs each, taken in turn: load from other processes only adds time
+            for (int k = 0; k < 2; k++)
+            {
+                sw.Restart(); Go(sys, Specs.RunSpec.FromJson(Run(O("backend", "cpu")))); tCpu = Math.Min(tCpu, sw.Elapsed.TotalSeconds);
+                sw.Restart(); Go(Sys(els1), Specs.RunSpec.FromJson(Run(O("backend", "cpu")))); tCpu1 = Math.Min(tCpu1, sw.Elapsed.TotalSeconds);
+            }
             Console.WriteLine(string.Format(System.Globalization.CultureInfo.InvariantCulture, "    46-pass cell on the CPU: Level 1.5 carriers {0:F2} s, Level 1 carriers {1:F2} s (ratio {2:F2})", tCpu, tCpu1, tCpu / tCpu1));
             Assert.Less(tCpu / tCpu1, 3.5, "Level 1.5 within about 3 times Level 1's time");
             double bCoat = cpu.Records.Where(r => r.Id.StartsWith("m")).Sum(r => r.BIntegralRad), bAir = cpu.Records.Where(r => r.Id.StartsWith("gap")).Sum(r => r.BIntegralRad);

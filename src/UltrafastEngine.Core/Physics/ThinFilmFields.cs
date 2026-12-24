@@ -552,7 +552,7 @@ namespace UltrafastEngine.Physics
     {
         public int Samples => Layer.Length;
         /// <summary>Per sample: stack layer index, depth from the layer bottom (m), quadrature weight (m), the layer's index at the carrier.</summary>
-        public int[] Layer; public double[] DepthM, WeightM, LayerIndex;
+        public int[] Layer; public double[] DepthM, WeightM, LayerIndex, LayerExtinction;
         /// <summary>Per sample, per bin of the band (index k - <see cref="BandFirst"/>): the x and z components (z null for s light).</summary>
         public Complex[][] Ex, Ez;
         /// <summary>The fields that read the index change out (null: <see cref="Ex"/>, <see cref="Ez"/>; set by <see cref="InstantaneousLimit"/>).</summary>
@@ -616,7 +616,7 @@ namespace UltrafastEngine.Physics
             int ns = dep.Count;
             var res = new CoatingDepthFields
             {
-                Layer = dep.Select(x => x.l).ToArray(), DepthM = dep.Select(x => x.y).ToArray(), WeightM = dep.Select(x => x.w).ToArray(), LayerIndex = dep.Select(x => x.n).ToArray(),
+                Layer = dep.Select(x => x.l).ToArray(), DepthM = dep.Select(x => x.y).ToArray(), WeightM = dep.Select(x => x.w).ToArray(), LayerIndex = dep.Select(x => x.n).ToArray(), LayerExtinction = dep.Select(x => ThinFilm.ComplexIndex(layers[x.l].Material, omegaC).Imaginary).ToArray(),
                 ThicknessM = thick, Ex = new Complex[ns][], Ez = p ? new Complex[ns][] : null, CarrierX = new Complex[ns], CarrierZ = new Complex[ns], R = new Complex[nb],
                 N0 = incident.IndexAt(omegaC), Cos0 = cos0, OmegaC = omegaC, IsP = p, BandFirst = k0, BandCount = nband
             };

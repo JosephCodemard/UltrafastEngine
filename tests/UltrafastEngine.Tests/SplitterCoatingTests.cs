@@ -225,6 +225,18 @@ namespace UltrafastEngine.Tests
             Assert.Equal("out", lm.ContinuingPort, "the reflected port continues");
         }
 
+        [Test(Category = "branches", Reference = "contract: there is no light at omega <= 0, so a coating splitter's coefficients are zero there (not NaN), from both ports, also when asked directly", Tolerance = "exact")]
+        public void Coefficients_AtNonPositiveFrequency_AreZero()
+        {
+            var bs = Element(O("id", "bs", "type", "beamSplitter", "coating", Stack(), "substrate", "glass", "aoiDeg", 45.0));
+            foreach (var w in new[] { 0.0, -W0, double.NaN })
+            {
+                var k = bs.Coefficients(w);
+                foreach (var z in new[] { k.Rx, k.Ry, k.Tx, k.Ty, k.R2x, k.R2y, k.T2x, k.T2y }) Assert.Equal(Complex.Zero, z, "omega = " + w);
+                Assert.True(k.FromSubstrateError == null, "no error text at omega = " + w);
+            }
+        }
+
         // ------------------------------------------------------------------------------------------ follow-ups of the physics review
 
         [Test(Category = "branches", Reference = "contract: a stack splitter whose medium (n 1.5) is denser than its substrate (Air) at aoiDeg 45: n_medium sin(aoi) = 1.06 >= n_substrate, so light from the substrate has no propagating angle (total internal reflection). Port a works (a note; |r|^2 = 1 for the lossless stack); light on the substrate side (side 2) is an error naming the element, the medium, the substrate, aoiDeg and the fix (aoiDeg below asin(n_s / n_medium) = 41.8 deg)", Tolerance = "message text; |r|^2 1e-12")]

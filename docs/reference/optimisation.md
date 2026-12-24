@@ -55,6 +55,8 @@ A constraint is a value g that must stay at or below zero. The library handles t
 * **augmented Lagrangian** (every other solver, the default there): rounds of the solver on
   F + sum (mu / 2) (max(0, g + lambda / mu)^2 - (lambda / mu)^2), each started at the previous round's best, the multipliers
   lambda updated between rounds and mu raised tenfold when the violation does not fall fast enough;
+  With `multistart` inside, the starts search in the first round only; the later rounds run its local solver from the best point,
+  and the minima listed are those of the first round;
 * **penalty**: one run on F + w sum max(0, g)^2 with a fixed weight (default 1e6).
 
 A point is feasible when every g is at most 1e-6. The reported optimum is the lowest value among the feasible points evaluated; when
@@ -199,7 +201,9 @@ of the variable), `curvature`, `step` (`sensitivity_step`, 1e-3 of the range) an
 in `evaluations`); at a range end the difference is one-sided and the curvature is not a number.
 
 **SciPy and nevergrad.** `ultrafast.optim.adapters.scipy("Powell")` and `adapters.nevergrad("NGOpt", budget=200, seed=1)` wrap them;
-both search the ranges scaled to [0, 1]. Neither is installed with UltrafastEngine; the adapter says which package to install.
+both search the ranges scaled to [0, 1]. Neither is installed with UltrafastEngine; the adapter says which package to install. With
+nevergrad 1.0.12 and NumPy 2.5 the surrogate-model step of `NGOpt` fails inside nevergrad; the adapter then says so: install
+`numpy<2.5`, or name an optimiser without a model (`OnePlusOne`, `TwoPointsDE`).
 
 ## Evaluate
 

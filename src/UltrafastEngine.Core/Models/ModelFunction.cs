@@ -223,10 +223,11 @@ namespace UltrafastEngine.Models
         }
 
         /// <summary>The pre-filled output of a merit call: a NaN with its own bit pattern, so that a NaN returned on purpose differs.</summary>
-        private static readonly double NoValue = BitConverter.Int64BitsToDouble(0x7FF8000000000BADL);
+        // the pattern is kept as an integer and made a double at run time: held as a double field, NativeAOT did not keep its payload
+        private const long NoValueBits = 0x7FF8000000000BADL;
 
         /// <summary>True when a merit call returned without writing a value.</summary>
-        internal static bool IsNoValue(double v) => BitConverter.DoubleToInt64Bits(v) == BitConverter.DoubleToInt64Bits(NoValue);
+        internal static bool IsNoValue(double v) => BitConverter.DoubleToInt64Bits(v) == NoValueBits;
 
         /// <summary>Call <paramref name="fn"/> once. <paramref name="baseRe"/> (and <paramref name="baseIm"/>, index and plasmaIndex only) are the
         /// engine's values (not modified). Returns the call; its OutRe / OutIm hold the result (pre-filled as described on <see cref="ModelCall"/>).</summary>
@@ -239,7 +240,7 @@ namespace UltrafastEngine.Models
             if (complexOut) bim = baseIm != null ? (double[])baseIm.Clone() : new double[n];
             var outRe = mode == OverrideMode.Transform ? (double[])bre.Clone() : new double[n];
             // a merit function that writes nothing must not read as 0
-            if (category == ModelCategory.Merit) for (int i = 0; i < n; i++) outRe[i] = NoValue;
+            if (category == ModelCategory.Merit) for (int i = 0; i < n; i++) outRe[i] = BitConverter.Int64BitsToDouble(NoValueBits);
             double[] outIm = null;
             if (complexOut) outIm = mode == OverrideMode.Transform ? (double[])bim.Clone() : new double[n];
             var call = new ModelCall

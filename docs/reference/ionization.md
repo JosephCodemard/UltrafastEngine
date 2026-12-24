@@ -780,7 +780,7 @@ the positions of the propagation steps along the element, weighted by the distan
 mechanism. Either way input − output equals the booked losses. A population that gives energy to the field (a negative
 `absorbedPower` or `indexIm`: gain) books nothing under its label; the energy it gives stays in the element's other
 mechanism (`absorption` or the energy change of the nonlinear segment), so the ledger still closes, but the gain is not
-reported separately. In a coating layer a gain population keeps a negative share of the booked energy, and the shares add up to the net absorbed energy. The record's values split the absorbed energy exactly: `populationEmittedJ.LABEL` (re-emitted in the time
+reported separately. In a bulk element or a coating layer a gain population keeps a negative share of the booked energy, and the shares add up to the net absorbed energy. The record's values split the absorbed energy exactly: `populationEmittedJ.LABEL` (re-emitted in the time
 window), `populationStoredJ.LABEL` (the change of Σ `energyJ` N_s over the window), `populationHeatJ.LABEL` (the rest), with
 `populationAbsorbedJ.LABEL` = emitted + stored + heat. `populationEmittedAfterWindowJ.LABEL` is the part of the stored
 energy that emitting states re-emit after the window when they decay linearly with the light off (computed analytically,

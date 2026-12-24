@@ -356,11 +356,13 @@ with mode `"reflect"`) at Level 1.5. The model is the one of [User populations](
   linear intensity of the Level 1.5 field at that depth, integrated with RK4 from the start of the time window. The states
   are reset at every reflection. The index change dn + i dk of the states enters the first-order depth sum of
   [time-dependent layers](#time-dependent-layers), with the same weight ω/ω0 on the read-out, so a population whose change
-  is dn(t) gives the reflected field of a layer rule with that dn(t) to second order in dn.
+  is dn(t) gives the reflected field of a layer rule with that dn(t) to second order in dn. The permittivity change uses the
+  complex index of the layer, so this holds in a metal too.
 * **Beam area.** The intensity needs a beam size: give the coating `nonlinear.areaM2` (or a beam radius, a tracked beam or
   an input beam). A coating with only populations has no Kerr term (n2 = 0 there unless the coating gives one).
 * **Energy.** The imaginary part is booked as `population LABEL: absorbed`, then split into emitted, stored and heat as in a
-  bulk element. Input minus output equals the booked losses.
+  bulk element. In a stack with an absorbing layer, the change of that layer's own absorption through the change of the field is
+  booked as `absorption`, as for [time-dependent layers](#time-dependent-layers). Input minus output equals the booked losses.
 * **Levels and faces.** Level 1 (`carriers.model` `"level1"`) has no field at each depth: the run stops and says to use
   Level 1.5. A face in transmission refuses populations. The coatings plugin's commands `coatings.nonlinear_tmm`,
   `coatings.fdtd` and `coatings.nonlinear_compare` take them at Levels 2 and 3

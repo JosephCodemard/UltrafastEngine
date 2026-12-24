@@ -116,7 +116,7 @@ namespace UltrafastEngine.Tests
         private static JsonObject RunJson() => O("format", "ultrafast-run", "version", 2, "physics", O("selfSteepening", false, "raman", false),
             "pulse", O("shape", "gaussian", "centerWavelengthM", 1030e-9, "durationFwhmS", 200e-15, "peakPowerW", 2e6));
 
-        private static string[] DelayWarnings(double delayS, System.Collections.Generic.List<bool> probes = null, System.Collections.Generic.List<string> notes = null)
+        private static string[] DelayWarnings(double delayS, System.Collections.Generic.List<bool> probes = null, System.Collections.Generic.List<string> notes = null, double gddS2 = 0)
         {
             var reg = ModelRegistry.CreateDefault();
             reg.RegisterCallback("late", (ElementCallback)(c =>
@@ -124,7 +124,7 @@ namespace UltrafastEngine.Tests
                 probes?.Add(c.IsProbe);
                 for (int i = 0; i < c.N; i++)
                 {
-                    var z = new System.Numerics.Complex(c.AxRe[i], c.AxIm[i]) * System.Numerics.Complex.FromPolarCoordinates(1, (c.Omega[i] - c.Omega0) * delayS);
+                    var z = new System.Numerics.Complex(c.AxRe[i], c.AxIm[i]) * System.Numerics.Complex.FromPolarCoordinates(1, (c.Omega[i] - c.Omega0) * delayS + 0.5 * gddS2 * (c.Omega[i] - c.Omega0) * (c.Omega[i] - c.Omega0));
                     c.AxRe[i] = z.Real; c.AxIm[i] = z.Imaginary;
                 }
             }));
@@ -140,6 +140,14 @@ namespace UltrafastEngine.Tests
         {
             Assert.True(DelayWarnings(5e-12).Length == 1, "5 ps in a 4.27 ps window warns");
             Assert.True(DelayWarnings(0.5e-12).Length == 0, "0.5 ps does not");
+        }
+
+        [Test(Category = "study", Reference = "a chirp phi2 delays the colour at W from the carrier by phi2 W: a 100 fs Gaussian has its intensity spectrum of sigma 11.8 rad/ps, so phi2 = 4e5 fs^2 puts delays beyond +-2.1 ps (half the 4.27 ps window) at |W| > 5.3 rad/ps (two thirds of the energy) with no mean delay; 2e4 fs^2 reaches 2.1 ps only at 107 rad/ps (no energy)")]
+        public void UserElementChirp_OutsideTheWindow_Warns()
+        {
+            var w = DelayWarnings(0, gddS2: 4e5 * 1e-30);
+            Assert.True(w.Length == 1 && w[0].Contains("group delays"), "4e5 fs^2 warns: " + string.Join(" | ", w));
+            Assert.True(DelayWarnings(0, gddS2: 2e4 * 1e-30).Length == 0, "2e4 fs^2 does not");
         }
 
         [Test(Category = "study")]

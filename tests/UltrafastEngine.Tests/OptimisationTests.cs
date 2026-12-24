@@ -210,6 +210,16 @@ namespace UltrafastEngine.Tests
             }
         }
 
+        [Test(Category = "optimisation", Reference = "Rosenbrock with x <= 0.5: the minimum is on the bound, (0.5, 0.25), f = 0.25; multistart (8 starts) under the augmented Lagrangian reaches it with 300 evaluations, the budget a local solver needs, and lists the minima of its search", Tolerance = "x within 2e-3")]
+        public void Constrained_Multistart_ReachesTheOptimumWithinASmallBudget()
+        {
+            var p = Box(2, -2, 2, x => new EvalResult { F = Rosen(x), G = new[] { x[0] - 0.5 } }, new[] { -1.2, 1.0 }, constraints: 1);
+            var r = Run("multistart", p, null, new Budget { MaxEvaluations = 300 });
+            Table("Rosenbrock, x <= 0.5", r, r.F, Dist(r.X, new[] { 0.5, 0.25 }));
+            Assert.Less(Dist(r.X, new[] { 0.5, 0.25 }), 2e-3, "optimum on the bound");
+            Assert.True(r.Minima != null && r.Minima.Count > 0, "the minima of the multistart search are reported");
+        }
+
         [Test(Category = "optimisation", Reference = "feasibilityFirst is differential evolution's; lm needs residuals")]
         public void ConstraintModeAndResidualRequirements_AreChecked()
         {

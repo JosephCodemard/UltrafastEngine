@@ -27,8 +27,9 @@ spec to a window that holds the pulse after the element (here `"grid": { "window
 
 <a id="the-second-call-of-a-user-element"></a>
 **The second call of a user element.** On the run's own frequency samples a wrapped delay cannot be told from a shorter one. So when the callback changes the group delay by
-more than two time steps, the engine calls it once more, on a grid eight times finer about the spectral peak (a time window eight times longer). The result of the run does not
-use that call, and the element's notes say that it happened. In it `ctx.is_probe` (Python), `ctx.IsProbe` (C#) or `ctx->is_probe` (C) is true:
+more than two time steps (on average, or as an rms over the spectrum, as a chirp does), the engine calls it once more, on a grid eight times finer about the spectral peak
+(a time window eight times longer; four or two times when the spectrum is too wide for that). It warns when the pulse is delayed by more than half the run's window, or when more
+than 0.1 % of its energy is. A delay beyond the probe's own window is still not seen. The result of the run does not use that call, and the element's notes say that it happened. In it `ctx.is_probe` (Python), `ctx.IsProbe` (C#) or `ctx->is_probe` (C) is true:
 
 * a callback that keeps state, counts calls, draws random numbers or records data must leave these unchanged;
 * a callback that holds its own array on the run's frequency grid must evaluate it at `ctx.omega` instead, or the check is not meaningful.

@@ -214,6 +214,22 @@ def test_nevergrad_adapter_runs_its_budget():
     assert r.evaluations == 20
 
 
+def test_nevergrad_adapter_reaches_the_optimum():
+    pytest.importorskip("nevergrad")
+    r = uf.optimize(SYSTEM, RUN, VARS, MERIT, method=adapters.nevergrad("OnePlusOne", budget=40, seed=1), sensitivity=False)
+    assert r.x[KEY] == pytest.approx(TREACY, rel=1e-3)
+
+
+def test_nevergrad_default_runs_or_says_why():
+    pytest.importorskip("nevergrad")
+    try:
+        r = uf.optimize(SYSTEM, RUN, VARS, MERIT, method=adapters.nevergrad(budget=40, seed=1), sensitivity=False)
+    except (RuntimeError, uf.UltrafastError) as e:
+        assert "numpy<2.5" in str(e)
+    else:
+        assert r.x[KEY] == pytest.approx(TREACY, rel=1e-3)
+
+
 def test_warm_start_from_an_earlier_result_starts_at_its_optimum(tmp_path):
     first = uf.optimize(SYSTEM, RUN, VARS, MERIT, method="cmaes", max_evaluations=24, seed=2, sensitivity=False)
     # x0 from the result: the first point of every method is the earlier optimum

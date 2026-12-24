@@ -414,15 +414,23 @@ namespace UltrafastEngine.Tests
         // r(omega) of the unchanged stack books ("coating": (1 - R0) of the changed spectrum a'): absorption = dA - sum A0 (|a'|^2 - |S|^2) and
         // transmitted = dT - sum T0 (|a'|^2 - |S|^2), with a' = F[rho] / r0.
         [Test(Reference = "Quasi-static transfer matrix (Abeles) of the n + i k + dN(t) stack: reflected, transmitted and absorbed energy of each time sample; first-order transmission by Lorentz reciprocity (field of the reversed stack lit from the substrate)", Tolerance = "2e-2 of each booked part (the change is quasi-static to 1 / (omega tau) = 4e-4 and first order in |dN / N| ~ 1e-4; measured below 3e-3); the ledger closes to 1e-9 of the input")]
-        public void AbsorbingBaseLayer_ChangeAcrossThePulse_BooksTheSilversOwnAbsorptionAsAbsorption_SAndP()
+        public void AbsorbingBaseLayer_ChangeAcrossThePulse_BooksTheSilversOwnAbsorptionAsAbsorption_SAndP() => SilverAcrossThePulse(false);
+
+        [Test(Reference = "Quasi-static transfer matrix (Abeles) of the n + i k + dN(t) stack, the change written as a population in the silver (index and indexIm of the lab time) instead of a layer rule: the same booked parts, the population's direct absorption and the silver's own together", Tolerance = "2e-3 of the input for each booked part; the ledger closes to 1e-9 of the input")]
+        public void AbsorbingBaseLayer_PopulationAcrossThePulse_BooksTheSilversOwnAbsorptionAsAbsorption_SAndP() => SilverAcrossThePulse(true);
+
+        private static void SilverAcrossThePulse(bool population)
         {
             const double d = 1e-2, tau = 1e-12, theta = Math.PI / 4;
             JsonArray LayersAg(double dn, double dk) => A(O("n", 1.46, "thicknessM", 140e-9, "name", "cap"), O("n", 0.13 + dn, "k", 4.0 + dk, "thicknessM", 60e-9, "name", "Ag"));
             var rule = Rule("index", O("kind", "expression", "expr", "step(t_lab - 5e-10)*d*(t/tau)*(t/tau)", "exprIm", "step(t_lab - 5e-10)*d*(t/tau)*(t/tau)", "params", O("d", d, "tau", tau)), "Ag");
+            if (population)
+                rule = Rule("population", O("states", O("X", 0.0), "rates", O("X", "0*X"), "index", "step(t_lab - 5e-10)*d*(t/tau)*(t/tau)", "indexIm", "step(t_lab - 5e-10)*d*(t/tau)*(t/tau)",
+                    "params", O("d", d, "tau", tau)), "Ag");
             foreach (double poi in new[] { 0.0, 90.0 })
             {
             bool isP = poi == 90.0; string pol = isP ? "p" : "s";
-            var run = Go(Mirror(poi, O("kind", "stack", "name", "ag", "layers", LayersAg(0, 0))), Linear(A(rule)));
+            var run = Go(Mirror(poi, O("kind", "stack", "name", "ag", "layers", LayersAg(0, 0), "nonlinear", O("areaM2", 1e-4, "selfSteepening", false))), Linear(A(rule)));
             var rec = run.Records.First(x => x.Id == "M1");
             Console.WriteLine("    " + pol + ": " + string.Join(" ", rec.Notes.Where(x => x.Contains("own absorption")).Select(x => x.Substring(x.IndexOf("absorbed")))));
             Console.WriteLine("    booked: " + string.Join(", ", rec.LossJ.Select(kv => kv.Key + " " + (kv.Value / rec.EnergyInJ).ToString("G6"))));
@@ -460,7 +468,7 @@ namespace UltrafastEngine.Tests
             }
             double scale = rec.EnergyInJ / ein;
             double expectT = (dT - shareT) * scale, expectA = (-dR - dT - shareA) * scale;
-            double bookedA = rec.LossJ.TryGetValue("absorption", out var ba) ? ba : 0, bookedT = rec.LossJ.TryGetValue("transmitted (time-varying layer index)", out var bt) ? bt : 0;
+            double bookedA = rec.LossJ.Where(kv => kv.Key == "absorption" || kv.Key.StartsWith("population ")).Sum(kv => kv.Value), bookedT = rec.LossJ.TryGetValue("transmitted (time-varying layer index)", out var bt) ? bt : 0;
             double work = rec.LossJ.TryGetValue("time-varying index", out var bw) ? bw : 0;
             Console.WriteLine($"    absorption {bookedA / rec.EnergyInJ:G6} (quasi-static {expectA / rec.EnergyInJ:G6}), transmitted {bookedT / rec.EnergyInJ:G6} (quasi-static {expectT / rec.EnergyInJ:G6}), work {work / rec.EnergyInJ:G3}");
             Assert.Greater(Math.Abs(expectA), 1e-5 * rec.EnergyInJ, "a measurable change of the absorption");

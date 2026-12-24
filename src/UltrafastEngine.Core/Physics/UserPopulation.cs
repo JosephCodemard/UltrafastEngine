@@ -1030,15 +1030,22 @@ namespace UltrafastEngine.Physics
             var pops = In(m);
             if (pops.Count == 0) return lostJ;
             var tot = pops.Select(p => p.Totals()).ToArray();
-            var est = pops.Select(p => Math.Max(0, p.EstimatedAbsorbedJ(lengthM))).ToArray();
-            double sum = est.Sum();
+            // signed: a population whose absorbedPower is negative (gain) gives energy to the field and keeps its negative share
+            var est = pops.Select(p => p.EstimatedAbsorbedJ(lengthM)).ToArray();
+            double sum = est.Sum(), gain = est.Where(x => x < 0).Sum(), taken = est.Where(x => x > 0).Sum();
             var booked = new double[pops.Count];
-            if (!(sum > 0)) { /* nothing absorbed: the populations take no energy */ }
-            else if (!othersTakeEnergy) for (int k = 0; k < pops.Count; k++) booked[k] = lostJ * est[k] / sum;
+            if (!othersTakeEnergy)
+            {
+                if (gain < 0 && taken > 0)
+                    for (int k = 0; k < pops.Count; k++) booked[k] = est[k] + (lostJ - sum) * Math.Abs(est[k]) / (taken - gain);   // the solver's residue by size
+                else if (sum != 0)
+                    for (int k = 0; k < pops.Count; k++) booked[k] = lostJ * est[k] / sum;
+            }
             else
             {
-                double scale = lostJ > 0 && sum > lostJ ? lostJ / sum : lostJ > 0 ? 1 : 0;
-                for (int k = 0; k < pops.Count; k++) booked[k] = est[k] * scale;
+                // the other mechanisms only take energy: a gain keeps its estimate, and the absorbing ones take no more than the field lost plus the gain
+                double available = lostJ - gain, scale = taken > available ? Math.Max(0, available) / taken : 1;
+                for (int k = 0; k < pops.Count; k++) booked[k] = est[k] > 0 ? est[k] * scale : est[k];
             }
             double rest = lostJ;
             for (int k = 0; k < pops.Count; k++)
@@ -1055,8 +1062,8 @@ namespace UltrafastEngine.Physics
                 values["populationEmittedAfterWindowJ." + label] = after;
                 values["populationHeatJ." + label] = heat;
                 if (a != 0)
-                    notes.Add(string.Format(CultureInfo.InvariantCulture, "population {0}: the field lost {1:G4} J to it{2}: re-emitted (fluorescence) {3:G4} J, stored (change over the window) {4:G4} J (of which re-emitted after the window {5:G4} J), heat {6:G4} J",
-                        label, a, othersTakeEnergy ? " (its own estimate: the absorbed power over time and beam, integrated over the propagation steps along the element; the element's other losses keep their mechanisms)" : "", em, st, after, heat));
+                    notes.Add(string.Format(CultureInfo.InvariantCulture, "population {0}: the field {6} {1:G4} J {7} it{2}: re-emitted (fluorescence) {3:G4} J, stored (change over the window) {4:G4} J (of which re-emitted after the window {5:G4} J), heat {6:G4} J",
+                        label, Math.Abs(a), othersTakeEnergy ? " (its own estimate: the absorbed power over time and beam, integrated over the propagation steps along the element; the element's other losses keep their mechanisms)" : "", em, st, after, heat, a > 0 ? "lost" : "gained", a > 0 ? "to" : "from"));
                 foreach (var n in p.Notes()) notes.Add(n);
             }
             return rest;
