@@ -342,7 +342,7 @@ FP32 study's criteria:
   1e-7 rounding of the state can still be met; the reductions use Kahan sums.
 
 As for `mixed`: a run whose instruments ask for more than 70 dB of dynamic range is refused; every run warns with the expected error;
-studies do not form device ensembles (measured slower in single precision, [GPU](../plugins/gpu.md)); 1-D elements with a plasma, PPT / ADK ionisation and coefficients outside the
+studies do not form device ensembles (measured slower in single precision, [GPU](../plugins/gpu.md)); 1-D elements with a plasma, PPT ionisation and coefficients outside the
 single-precision range run in double on a device with double precision and on the CPU on an FP32-only device (the notes say so,
 [single-precision terms](../plugins/gpu.md#single-precision-terms)); the CPU back-end ignores the key with a warning.
 Runs in double precision never use an FP32-only device.

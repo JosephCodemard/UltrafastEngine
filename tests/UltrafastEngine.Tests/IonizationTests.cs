@@ -113,13 +113,13 @@ namespace UltrafastEngine.Tests
             Assert.Less(full.Records[0].Values["peakElectronDensityM3"], skipped.Records[0].Values["ionizationDensityBoundM3"], "the bound is above the density the full run found");
         }
 
-        [Test(Reference = "the exact rate models (PPT, Keldysh, MPI) against their ln W / ln I table (PlasmaDeviceSpec.RateFromTable, the device's arithmetic): the ionised density int W(I(t)) dt of Gaussian pulses", Tolerance = "1e-12 for MPI (a straight line in the table); 1e-5 for PPT and Keldysh (kinks where a multiphoton channel closes: local rate error up to 1.4e-2, ionised density 4e-6)")]
+        [Test(Reference = "the exact rate models (ADK, Keldysh, MPI) against their ln W / ln I table (PlasmaDeviceSpec.RateFromTable, the arithmetic of the single-precision device kernels): the ionised density int W(I(t)) dt of Gaussian pulses; PPT is not read from the table", Tolerance = "1e-12 for MPI (a straight line in the table); 1e-5 for ADK and Keldysh")]
         public void PlasmaDeviceTable_ReproducesTheIonisedDensity()
         {
             double w0 = W(800e-9);
             var rates = new (string name, IIonizationRate r)[]
             {
-                ("PPT argon", new PptRate(15.760, w0, 1, 1)),
+                ("ADK argon", new AdkRate(15.760)),
                 ("Keldysh fused silica", new KeldyshRate(9.0, 0.635, w0, 2.2e28, 1.45)),
                 ("MPI K = 6", new MpiRate(1e-80, 6, 9.0)),
             };
@@ -140,8 +140,20 @@ namespace UltrafastEngine.Tests
                     if (se > 0) worst = Math.Max(worst, Math.Abs(st / se - 1));
                 }
                 Console.WriteLine("    " + name + ": worst local rate error " + worstLocal.ToString("E2") + ", worst density error " + worst.ToString("E2"));
+                Assert.Greater(worst, 0, name + ": the densities were compared");
                 Assert.Less(worst, name.StartsWith("MPI") ? 1e-12 : 1e-5, name + ": ionised density from the table");
             }
+            // PPT has a square-root kink at every channel closing, which the table misses (7e-4 in the ionised density of a pulse): the device
+            // evaluates it in closed form in double and refuses it in single precision
+            var ppt = new PlasmaResponse(); ppt.Channels.Add(new PlasmaResponse.Channel { Name = "Ar", Rate = new PptRate(15.760, w0, 1, 1), DensityM3 = 1e25 });
+            Assert.Equal(PlasmaDeviceSpec.RateKindPpt, ppt.DeviceForm(w0, new[] { w0 }).RateParameters[0], "PPT in closed form on the device");
+        }
+
+        [Test(Reference = "limit: the PPT rate vanishes with the field; an intensity small enough that the Keldysh parameter overflows (the far wing of a pulse) has rate 0, not NaN")]
+        public void Ppt_VanishingIntensity_HasZeroRate()
+        {
+            var ppt = new PptRate(15.760, W(800e-9), 1, 1);
+            foreach (double i in new[] { 0.0, 1e-320, 1e-300, 1e-200, 1e-30 }) Assert.Equal(0.0, ppt.Rate(i), "I = " + i);
         }
 
         [Test]

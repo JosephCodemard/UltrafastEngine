@@ -1,9 +1,9 @@
 // SpatialStepper.cs -- spatio-temporal propagation on a device: SpatialEnvelopeProblem (Kerr, Raman, orientational and user responses,
 // photo-ionisation and plasma (WP MB4), cubic anisotropy, UPPE factor, a static per-point n2 scale such as the glass thickness t(x, y) / d) and the transverse transforms shared with spatial chi(2) crystals
 // (Chi2Stepper). compute.precision mixed / single (WP G7): the operator -- transverse transforms, row FFTs, Kerr and Raman -- from the
-// single-precision program; with single also the state and the linear step. A PPT / ADK ionisation table keeps the element in double
+// single-precision program; with single also the state and the linear step. PPT or a user ionisation rate keeps the element in double
 // (SupportsReduced). The plasma: one density history per transverse point
-// (uf_sp_plasma_rate / _scan; MPI and Keldysh rates in closed form, PPT / ADK from the ln W table), the Drude term at every frequency
+// (uf_sp_plasma_rate / _scan; MPI, Keldysh, PPT and ADK rates in closed form (single precision: ADK, MPI, Keldysh from the ln W table)), the Drude term at every frequency
 // (uf_sp_plasma_dprod, uf_plasma_dadd) or at the carrier.
 //
 // Classes: DeviceTransverse (ToSpace(src, dst), ToK(data, dst): radial Hankel matrix or cartesian 2-D FFT, in either precision),
@@ -136,15 +136,18 @@ namespace UltrafastEngine.Plugins.Gpu
         private double _invI = 1, _h4, _h6;         // the scaled higher-order coefficients (Prepare)
 
         /// <summary>Whether every ionisation channel has a rate the single-precision kernels reproduce within their acceptance limits: MPI and
-        /// Keldysh. The PPT / ADK table is not accepted: against the CPU it is 1.7e-6 out in energy (limit 1e-6), the same table error as in double.</summary>
+        /// Keldysh and ADK (from the table in single). The PPT table is not accepted: its kinks at the channel closings give 1.7e-6 in energy (limit 1e-6).</summary>
         private static bool SingleRates(PlasmaDeviceSpec pl)
         {
             if (pl == null) return true;
-            for (int k = 0; k < pl.Channels; k++) if (pl.RateParameters[k * PlasmaDeviceSpec.RateStride] == PlasmaDeviceSpec.RateKindTable) return false;
+            for (int k = 0; k < pl.Channels; k++) {
+                double kind = pl.RateParameters[k * PlasmaDeviceSpec.RateStride];
+                if (kind == PlasmaDeviceSpec.RateKindTable || kind == PlasmaDeviceSpec.RateKindPpt) return false;
+            }
             return true;
         }
 
-        /// <summary>Whether <paramref name="p"/> can run in reduced (mixed or single) precision: not with a PPT / ADK ionisation table, with power-of-two sizes (the built-in FFT, also across a cartesian grid and of the padded orientational convolution).</summary>
+        /// <summary>Whether <paramref name="p"/> can run in reduced (mixed or single) precision: not with a PPT or user ionisation rate, with power-of-two sizes (the built-in FFT, also across a cartesian grid and of the padded orientational convolution).</summary>
         public static bool SupportsReduced(SpatialDeviceSpec p) => SingleRates(p.Plasma) && GpuFft.BuiltInSupports(p.N)
             && (p.RotationalKernelFreq == null || GpuFft.BuiltInSupports(p.RotationalKernelFreq.Length))
             && (!p.Cartesian || (GpuFft.BuiltInSupports(p.Nx) && (p.Ny == 1 || GpuFft.BuiltInSupports(p.Ny))));
@@ -315,7 +318,7 @@ namespace UltrafastEngine.Plugins.Gpu
                 // the plasma term (SpatialEnvelopeProblem.Nonlinear -> PlasmaResponse.Run at every transverse point): rates in parallel over
                 // (point, sample), then one density scan per point in time order
                 int K = _pl.Channels, drift = _plLnF != null ? 1 : 0;
-                S.Launch("uf_sp_plasma_rate", C.Groups(_block), _X, _block, _p.Vector ? 1 : 0, K, _plPrm, _plTab, PlasmaDeviceSpec.TableN, PlasmaDeviceSpec.LnIMin, _pl.DLnI,
+                S.Launch("uf_sp_plasma_rate", C.Groups(_block), _X, _block, _p.Vector ? 1 : 0, 1.0, K, _plPrm, _plTab, PlasmaDeviceSpec.TableN, PlasmaDeviceSpec.LnIMin, _pl.DLnI,
                     _plI, _plW, drift, _plLnF ?? _plTab, BirthPhase.TableN, BirthPhase.DLnI, _plDef ?? _plW);
                 S.Launch("uf_sp_plasma_scan", C.Groups(_M), _plI, _plW, _n, _M, K, _plDens, _plEnergy, _plDt, _pl.Drude, _pl.OmegaTauC, _pl.K0, _pl.Sigma, _pl.UMean,
                     _pl.Avalanche ? 1 : 0, _pl.Absorption ? 1 : 0, _pl.RecombinationRatePerS, _pl.RecombinationBetaM3PerS, _pl.InitialDensityM3,
@@ -383,7 +386,7 @@ namespace UltrafastEngine.Plugins.Gpu
             if (_pl != null)
             {
                 int K = _pl.Channels, drift = _plLnF != null ? 1 : 0;
-                S.Launch("uf_sp_plasma_rate" + f, C.Groups(_block), _X, _block, _p.Vector ? 1 : 0, K, _plPrm, _plTab, PlasmaDeviceSpec.TableN, (float)PlasmaDeviceSpec.LnIMin, (float)_pl.DLnI,
+                S.Launch("uf_sp_plasma_rate" + f, C.Groups(_block), _X, _block, _p.Vector ? 1 : 0, 1.0f, K, _plPrm, _plTab, PlasmaDeviceSpec.TableN, (float)PlasmaDeviceSpec.LnIMin, (float)_pl.DLnI,
                     _plI, _plW, drift, _plLnF ?? _plTab, BirthPhase.TableN, (float)BirthPhase.DLnI, _plDef ?? _plW);
                 S.Launch("uf_sp_plasma_scan" + f, C.Groups(_M), _plI, _plW, _n, _M, K, _plDens, _plEnergy, (float)_plDt, (float)(_pl.Drude * _plScale), (float)_pl.OmegaTauC, (float)_pl.K0,
                     (float)_pl.Sigma, (float)_pl.UMean, _pl.Avalanche ? 1 : 0, _pl.Absorption ? 1 : 0, (float)_pl.RecombinationRatePerS, (float)(_pl.RecombinationBetaM3PerS * _plScale),

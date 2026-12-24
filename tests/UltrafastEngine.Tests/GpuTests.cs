@@ -327,15 +327,18 @@ namespace UltrafastEngine.Tests
             MeetsFp32(co => Responses(co, "x", O("model", "radial", "points", 24, "radiusM", 0.3e-3)), "expression radial", failures);
             MeetsFp32(co => Responses(co, O("angleDeg", 10.0, "ellipticity", 0.2), O("model", "cartesian", "nx", 16, "ny", 16, "halfWidthM", 0.3e-3)), "expression cartesian vector", failures);
             // photo-ionisation and plasma, spatial: compensated density sums, rates from the ln table; also the peak density to 1e-4
-            var plasma = SpatialPlasmaCases().Where(x => x.Exact).Select(x => (x.Name, x.Run)).ToList();
-            // the PPT table is not accepted in single precision (1.7e-6 in energy against the CPU): it keeps refusing
-            var ppt = SpatialPlasmaCases().First(x => !x.Exact);
+            var plasma = SpatialPlasmaCases().Where(x => !x.Name.Contains("PPT")).Select(x => (x.Name, x.Run)).ToList();
+            // ADK from the table is smooth, so it passes in single precision
+            plasma.Add(("argon ADK (table), radial 16 points", co => SpatialPlasmaPlate(co, "argon", O("argon", O("gas", O("species", "Ar", "pressureBar", 1.0))),
+                O("skipNegligible", false, "model", "adk"), "x", 0.5e-3, 800e-9, 5e-3, 60e-6, O("model", "radial", "points", 16, "radiusM", 240e-6))));
+            // the PPT table is not accepted in single precision (square-root kinks where a multiphoton channel closes): it keeps refusing
+            var ppt = SpatialPlasmaCases().First(x => x.Name.Contains("PPT"));
             var pptCpu = ppt.Run(O("backend", "cpu"));
             foreach (var (b, dev) in SingleDevicesAndMetal())
             {
                 var r = ppt.Run(On(b, O("precision", "single", "device", dev)));
                 Assert.False(Notes(r).Contains(GpuBackend.SingleNote), b.Name + " #" + dev + " PPT: not in single precision: " + Notes(r));
-                Assert.True(Notes(r).Contains("PPT / ADK") || Notes(r).Contains("does not have"), b.Name + " #" + dev + " PPT: says why: " + Notes(r));
+                Assert.True(Notes(r).Contains("PPT ionisation") || Notes(r).Contains("does not have"), b.Name + " #" + dev + " PPT: says why: " + Notes(r));
                 Assert.Less(Diff(r, pptCpu), 1e-4, b.Name + " #" + dev + " PPT: the double-precision result");
             }
             foreach (var (name, sys, spec) in Chi2IonizationTests.SpatialCases()) plasma.Add((name, co => Simulation.Run(sys, spec(co))));
@@ -626,7 +629,7 @@ namespace UltrafastEngine.Tests
             return Simulation.Run(Systems.SystemDescription.FromJson(s), Specs.RunSpec.FromJson(run));
         }
 
-        [Test(Category = "gpu", Reference = "cross-check: the CPU solver (PlasmaResponse.Run, DispersiveResponses.AddRate); the device takes the rate from a ln W / ln I table (PlasmaDeviceSpec)", Tolerance = "1e-12 with an exact table (MPI); 1e-4 field, 1e-3 peak density and B for PPT / Keldysh (table at channel kinks, step path)")]
+        [Test(Category = "gpu", Reference = "cross-check: the CPU solver (PlasmaResponse.Run, DispersiveResponses.AddRate); the device evaluates MPI, Keldysh and PPT in closed form (PlasmaDeviceSpec)", Tolerance = "1e-12 MPI; 1e-9 PPT / Keldysh")]
         public void Plasma_IonisationDrudeAndAvalanche_MatchTheCpu()
         {
             // an ionising air gap used to send the element back to the CPU (20x slower in a 46-pass cell)
@@ -634,7 +637,7 @@ namespace UltrafastEngine.Tests
             var cases = new (string name, string mat, JsonObject mats, JsonObject ion, JsonValue pol, double e, double lam)[]
             {
                 ("argon PPT, Drude at every frequency", "argon", argon, O("skipNegligible", false), "x", 4e-3, 800e-9),
-                ("argon MPI (exact power law in the table), Drude at every frequency", "argon", argon, O("skipNegligible", false, "model", "mpi", "sigmaK", 1e-186, "photons", 11), "x", 4e-3, 800e-9),
+                ("argon MPI, Drude at every frequency", "argon", argon, O("skipNegligible", false, "model", "mpi", "sigmaK", 1e-186, "photons", 11), "x", 4e-3, 800e-9),
                 ("argon PPT, Drude at the carrier", "argon", argon, O("skipNegligible", false, "frequencyResolved", false), "x", 1e-3, 800e-9),
                 ("air (N2 + O2, rotational Raman), vector, avalanche", "Air", null, O("skipNegligible", false, "collisionTimeS", 350e-15), O("angleDeg", 20.0, "ellipticity", 0.2), 1.5e-3, 1030e-9),
                 ("fused silica Keldysh + avalanche", "FusedSilica", null, O("skipNegligible", false), "x", 3e-4, 800e-9),
@@ -651,15 +654,12 @@ namespace UltrafastEngine.Tests
                     string label = b.Name + " " + name;
                     Assert.True(OnDevice(d), label + " ran on the device: " + Notes(d));
                     Console.WriteLine("    " + label + ": rel. field error " + Diff(d, c).ToString("E2") + ", peak density " + rho.ToString("E3") + " (device " + d.Records[0].Values["peakElectronDensityM3"].ToString("E3") + ") /m^3, B " + c.Records[0].BIntegralRad.ToString("F3") + " rad, steps " + c.Records[0].Steps.Accepted + " / " + d.Records[0].Steps.Accepted);
-                    // the MPI case has an exact table (a power law is a straight line in ln W / ln I): the kernel itself must match to 1e-12;
-                    // PPT and Keldysh have kinks where a multiphoton channel closes, the cubic table is off there by up to 1e-2 locally (4e-6 in the
-                    // ionised density) and the adaptive stepper may then take one step more or less (5e-5 in the field for argon PPT)
-                    bool exactTable = name.Contains("MPI");
-                    Assert.Less(Diff(d, c), exactTable ? 1e-12 : 1e-4, label + ": output field");
-                    Assert.Close(c.Output.TotalEnergyJ(), d.Output.TotalEnergyJ(), exactTable ? 1e-12 : 1e-5, 0, label + ": energy (ionisation and inverse-bremsstrahlung loss)");
-                    // the peak density is the largest seen in any evaluation (trial stages included), so a different step path moves it (2e-4 for argon PPT)
-                    Assert.Close(rho, d.Records[0].Values["peakElectronDensityM3"], exactTable ? 1e-12 : 1e-3, 0, label + ": peak electron density");
-                    Assert.Close(c.Records[0].BIntegralRad, d.Records[0].BIntegralRad, exactTable ? 1e-12 : 1e-3, 0, label + ": B-integral (a sum over the steps: step path)");
+                    // every rate is the CPU's closed form on the device (a ln W / ln I table was 1e-2 out locally at the PPT channel closings)
+                    double tol = name.Contains("MPI") ? 1e-12 : 1e-9;
+                    Assert.Less(Diff(d, c), tol, label + ": output field");
+                    Assert.Close(c.Output.TotalEnergyJ(), d.Output.TotalEnergyJ(), tol, 0, label + ": energy (ionisation and inverse-bremsstrahlung loss)");
+                    Assert.Close(rho, d.Records[0].Values["peakElectronDensityM3"], tol, 0, label + ": peak electron density");
+                    Assert.Close(c.Records[0].BIntegralRad, d.Records[0].BIntegralRad, tol, 0, label + ": B-integral");
                 }
             }
         }
@@ -1112,12 +1112,12 @@ namespace UltrafastEngine.Tests
                 ("fused silica Keldysh with a two-photon-absorption time response (user kernel, the plasma adds to its U), radial 16 points", true,
                     c => SpatialPlasmaPlate(c, "FusedSilica", null, O("skipNegligible", false), "x", 6e-6, 800e-9, 0.3e-3, 20e-6, Radial(16, 80e-6), 50e-15,
                         O("timeResponse", O("kind", "twoPhotonAbsorption", "beta", 1e-11)))),
-                ("argon PPT (table), Drude at every frequency, radial 16 points", false,
+                ("argon PPT, Drude at every frequency, radial 16 points", true,
                     c => SpatialPlasmaPlate(c, "argon", argon, O("skipNegligible", false), "x", 0.5e-3, 800e-9, 5e-3, 60e-6, Radial(16, 240e-6))),
             };
         }
 
-        [Test(Category = "gpu", Reference = "cross-check against the CPU solver (SpatialEnvelopeProblem.Nonlinear with PlasmaResponse.Run at every transverse point, DispersiveResponses.AddRate); the device evaluates MPI and Keldysh in closed form, PPT from the ln W / ln I table", Tolerance = "1e-9 (MPI, Keldysh; 1e-15 typical); 1e-4 field, 3e-3 peak density for PPT (table at channel kinks, as the 1-D device path; one step more or less)")]
+        [Test(Category = "gpu", Reference = "cross-check against the CPU solver (SpatialEnvelopeProblem.Nonlinear with PlasmaResponse.Run at every transverse point, DispersiveResponses.AddRate); the device evaluates MPI, Keldysh and PPT in closed form", Tolerance = "1e-9 (1e-15 to 3e-12 typical)")]
         public void SpatialPlasma_IonisationInGlassAndGas_MatchesTheCpu()
         {
             // a plate with ionization in the radial model used to run on the CPU (hours for a converged grid)
@@ -1136,13 +1136,12 @@ namespace UltrafastEngine.Tests
                     Assert.True(OnDevice(d), label + " ran on the device: " + Notes(d));
                     Console.WriteLine("    " + label + ": rel. field error " + Diff(d, c).ToString("E2") + ", peak density " + rho.ToString("E3") + " (device "
                         + rd.Values["peakElectronDensityM3"].ToString("E3") + ") /m^3, loss " + (rc.EnergyInJ - rc.EnergyOutJ).ToString("E3") + " J, B " + rc.BIntegralRad.ToString("F3") + " rad, steps " + rc.Steps.Accepted + " / " + rd.Steps.Accepted);
-                    double tol = exact ? 1e-9 : 1e-4;
+                    double tol = 1e-9;
                     Assert.Less(Diff(d, c), tol, label + ": output field");
-                    Assert.Close(c.Output.TotalEnergyJ(), d.Output.TotalEnergyJ(), exact ? 1e-9 : 1e-5, 0, label + ": energy");
-                    // the peak density is the largest seen in any evaluation (trial stages included): a different step path moves it (1.2e-3 for argon PPT)
-                    Assert.Close(rho, rd.Values["peakElectronDensityM3"], exact ? 1e-9 : 3e-3, 0, label + ": peak electron density");
-                    Assert.Close(rc.BIntegralRad, rd.BIntegralRad, exact ? 1e-9 : 1e-3, 0, label + ": B-integral (with the Drude term)");
-                    if (exact) Assert.Equal(rc.Steps.Accepted, rd.Steps.Accepted, label + ": same steps");
+                    Assert.Close(c.Output.TotalEnergyJ(), d.Output.TotalEnergyJ(), 1e-9, 0, label + ": energy");
+                    Assert.Close(rho, rd.Values["peakElectronDensityM3"], 1e-9, 0, label + ": peak electron density");
+                    Assert.Close(rc.BIntegralRad, rd.BIntegralRad, 1e-9, 0, label + ": B-integral (with the Drude term)");
+                    Assert.Equal(rc.Steps.Accepted, rd.Steps.Accepted, label + ": same steps");
                 }
             }
         }

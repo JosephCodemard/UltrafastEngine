@@ -320,7 +320,7 @@ namespace UltrafastEngine.Plugins.Gpu
         private readonly GpuBuffer _U, _tn, _Fl;
         // plasma (PlasmaDeviceSpec): intensity, rates per channel, table, channel data, Drude term, product for the spectral Drude term,
         // spectral factor, work space and the peak density
-        private readonly GpuBuffer _plI, _plW, _plTab, _plDens, _plU, _plD, _plP, _plS, _plIon, _plPeak, _plEnergy, _plLnF, _plDef;
+        private readonly GpuBuffer _plI, _plW, _plTab, _plPrm, _plDens, _plU, _plD, _plP, _plS, _plIon, _plPeak, _plEnergy, _plLnF, _plDef;
         private readonly PlasmaDeviceSpec _pl;
         private readonly double _dtResp, _lambda0;
         private readonly double _cc0;
@@ -409,6 +409,7 @@ namespace UltrafastEngine.Plugins.Gpu
                 int K = Math.Max(1, _pl.Channels);
                 _plI = Buf(_n * 8L); _plW = Buf((long)K * _n * 8L);
                 _plTab = Buf(Math.Max(1, _pl.LnRate.Length) * 8L); if (_pl.LnRate.Length > 0) S.Write(_plTab, _pl.LnRate);
+                _plPrm = Buf(Math.Max(1, _pl.RateParameters.Length) * 8L); if (_pl.RateParameters.Length > 0) S.Write(_plPrm, _pl.RateParameters);
                 var dens = new double[K]; var en = new double[K];
                 for (int k = 0; k < _pl.Channels; k++) { dens[k] = _pl.DensityM3[k]; en[k] = _pl.EnergyJ[k]; }
                 _plDens = Buf(K * 8L); S.Write(_plDens, dens);
@@ -449,7 +450,7 @@ namespace UltrafastEngine.Plugins.Gpu
             if (p.Plasma != null)
             {
                 int K = Math.Max(1, p.Plasma.Channels);
-                plasma = 8L * (p.N + (long)K * p.N + p.Plasma.LnRate.Length + 3L * K + 1) + (p.Responses == null ? 16L * p.N : 0)
+                plasma = 8L * (p.N + (long)K * p.N + p.Plasma.LnRate.Length + p.Plasma.RateParameters.Length + 3L * K + 1) + (p.Responses == null ? 16L * p.N : 0)
                        + (p.Plasma.DriftLnF != null ? 8L * (p.Plasma.DriftLnF.Length + (long)K * p.N) : 0)
                        + (p.Plasma.FrequencyResolved ? 16L * (2L * p.N + len) : 0);
             }
@@ -582,7 +583,7 @@ namespace UltrafastEngine.Plugins.Gpu
                 // the plasma term (PlasmaResponse.Run): rates in parallel, then the density scan in time order by one work-item
                 int K = _pl.Channels;
                 int drift = _plLnF != null ? 1 : 0;
-                S.Launch("uf_plasma_rate", _gN, _T, _n, _p.Scalar ? 1 : 0, invA, K, _plTab, PlasmaDeviceSpec.TableN, PlasmaDeviceSpec.LnIMin, _pl.DLnI, _plI, _plW,
+                S.Launch("uf_sp_plasma_rate", _gN, _T, _n, _p.Scalar ? 0 : 1, invA, K, _plPrm, _plTab, PlasmaDeviceSpec.TableN, PlasmaDeviceSpec.LnIMin, _pl.DLnI, _plI, _plW,
                     drift, _plLnF ?? _plTab, BirthPhase.TableN, BirthPhase.DLnI, _plDef ?? _plW);
                 S.Launch("uf_plasma_scan", 1, _plI, _plW, _n, K, _plDens, _plEnergy, _dtResp, _pl.Drude, _pl.OmegaTauC, _pl.K0, _pl.Sigma, _pl.UMean,
                     _pl.Avalanche ? 1 : 0, _pl.Absorption ? 1 : 0, _pl.RecombinationRatePerS, _pl.RecombinationBetaM3PerS, _pl.InitialDensityM3,

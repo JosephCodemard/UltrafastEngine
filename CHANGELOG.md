@@ -6,7 +6,9 @@
 - New: rotational Raman, `timeResponse` expressions (with the running fluence), the cubic Kerr anisotropy and, in spatial elements, plasma with MPI or Keldysh rates run in `mixed` and `single` on OpenCL, CUDA (unverified) and Metal; they ran in double or on the CPU.
 - Study points still run one by one in `single` precision: a single-precision ensemble was built and was slower on an Apple M3 (32 points of 16384 samples: 3.5 s against 0.86 s).
 - New: a time response whose coefficients overflow single precision, or differ from double by more than 1e-4, is refused with the response and the intensity; it runs in double or on the CPU.
-- Still double precision only: a 1-D plasma, and PPT / ADK ionisation (the rate table is 1.7e-6 out in energy against the CPU, limit 1e-6).
+- Still double precision only: a 1-D plasma, and PPT ionisation (the rate table is 1.7e-6 out in energy against the CPU, limit 1e-6). ADK runs in single precision.
+- Fixed: in double precision the device kernels evaluate PPT and ADK in closed form, as they do MPI and Keldysh. The ln W / ln I table missed the PPT channel closings by up to 12 % locally (1.2e-3 in the peak density of an argon plate; the documentation claimed 4e-6). Only user ionisation rates use the table now; 1-D envelope elements also gain closed forms for Keldysh.
+- Fixed: `PPT` returns 0, not NaN, for an intensity so small (below about 1e-180 W/m^2) that its Keldysh parameter overflows.
 - Tests: `GpuTests` (`SinglePrecision_GasUserCubicPlasma_*`, `SinglePrecision_DynamicRange_*`), `MetalTests.Metal_GasUserCubicPlasma_*`.
 
 **Full-model gain pass on a device**
@@ -18,6 +20,7 @@
 - Tests: `GpuTests`, `PropagationTests.FieldProblem_DeviceSpec_ReproducesTheCpuRate`.
 
 **CPU maths libraries**
+- Fixed: a thread no longer keeps the work buffers of a large cartesian or radial transform after the run (a 2048 x 1280 grid left 336 MB on a pool thread); buffers above 4 MB are held weakly.
 - New: `compute.cpuMath` (`auto`, `managed`, `accelerate`; `ULTRAFAST_CPU_MATH`; Python `compute(cpu_math=...)` and `set_default_backend(cpu_math=...)`). `auto` is Apple's Accelerate on macOS: its FFT, BLAS `dgemm` for the radial (Hankel) transform and the vDSP 2-D FFT for cartesian grids. `ultrafast devices` and `summary.json` name the library ([speed](docs/reference/speed.md#what-runs-where)).
 - Changed: on macOS a 1-D transform of 65536 points or more uses the multi-threaded managed FFT (`auto` was up to 1.5 times slower than `managed` there); batched read-outs transform their rows in parallel; the cartesian 2-D transform gathers eight samples at a time. Results agree with the earlier ones to rounding.
 - Tests: `CpuMathTests`.

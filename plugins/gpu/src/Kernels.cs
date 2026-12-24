@@ -885,46 +885,10 @@ KERNEL void UF(uf_rot_mul)(G cplx* Q, G const cplx* K, int m, int nsig)
 
 
 /* ---- plasma (PlasmaResponse, envelope mode; Physics.PlasmaDeviceSpec) ----
-   uf_plasma_rate: intensity and the ionisation rate of each channel per sample (natural order), from the ln W / ln I table
-   (Catmull-Rom, the same arithmetic as PlasmaDeviceSpec.RateFromTable). */
-KERNEL void uf_plasma_rate(G const cplx* T, int n, int scalar, double invA, int K, G const double* lnw, int tn, double lnI0, double dlnI,
-                           G double* I, G double* W, int drift, G const double* lnf, int fn, double dlnf, G double* D)
-{
-    for (int i = GID; i < n; i += GSZ) {
-        double it = (cabs2(T[i]) + (scalar ? 0.0 : cabs2(T[n + i]))) * invA;
-        I[i] = it;
-        for (int k = 0; k < K; k++) {
-            double w = 0.0;
-            if (it > 0.0) {
-                double x = (log(it) - lnI0) / dlnI;
-                if (x >= 0.0) {
-                    int o = k * tn;
-                    if (x >= (double)(tn - 1)) { double sl = lnw[o + tn - 1] - lnw[o + tn - 2]; w = exp(lnw[o + tn - 1] + sl * (x - (double)(tn - 1))); }
-                    else {
-                        int j = (int)x; double f = x - (double)j;
-                        double p1 = lnw[o + j], p2 = lnw[o + j + 1];
-                        double p0 = j > 0 ? lnw[o + j - 1] : 2.0 * p1 - p2;
-                        double p3 = j + 2 < tn ? lnw[o + j + 2] : 2.0 * p2 - p1;
-                        w = exp(p1 + 0.5 * f * (p2 - p0 + f * (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3 + f * (3.0 * (p1 - p2) + p3 - p0))));
-                    }
-                }
-            }
-            W[k * n + i] = w;
-            if (drift) {   /* birth phase (Physics.BirthPhase.FromTable): D = 1 - f(I), ln f linear between nodes */
-                int o = k * fn; double lf = lnf[o];
-                if (it > 0.0) {
-                    double x = (log(it) - lnI0) / dlnf;
-                    if (x >= (double)(fn - 1)) lf = lnf[o + fn - 1];
-                    else if (x > 0.0) { int j = (int)x; double t = x - (double)j; lf = lnf[o + j] + t * (lnf[o + j + 1] - lnf[o + j]); }
-                }
-                D[k * n + i] = 1.0 - exp(lf);
-            }
-        }
-    }
-}
+   the intensity and the rates of every path come from uf_sp_plasma_rate (1-D: one point, invA = 1 / A_eff). */
 
 #endif
-/* W(I) from a ln W / ln I table (Catmull-Rom, as uf_plasma_rate): 0 below the table, linear in ln-ln above it */
+/* W(I) from a ln W / ln I table (Catmull-Rom, as PlasmaDeviceSpec.RateFromTable): 0 below the table, linear in ln-ln above it */
 DEVFN real UF(uf_lnrate)(G const real* lnw, int tn, real lnI0, real dlnI, real it)
 {
 #ifdef UF_SINGLE
@@ -1044,8 +1008,44 @@ DEVFN double uf_dawson(double x)
     return 0.5641895835 * (x > 0.0 ? 1.0 : (x < 0.0 ? -1.0 : 0.0)) * exp(-xp * xp) * sum;
 }
 
+/* PptRate.Rate (Physics/Ionization.cs), same terms in the same order; slots of PlasmaDeviceSpec.RateParameters */
+DEVFN double uf_ppt_rate(G const double* q, double I)
+{
+    const double PI_ = 3.141592653589793;
+    double F = sqrt(2.0 * fmax(I, 0.0) / (q[2] * q[23] * q[22])) / q[7];
+    if (F <= 0.0) return 0.0;
+    double l = q[1], w = q[3], ip = q[4], c2 = q[5], ns = q[6], kappa = sqrt(2.0 * ip);
+    double k3 = kappa * kappa * kappa, g = w * kappa / F;
+    if (g >= 1e100) return 0.0;
+    double asg = log(g + sqrt(1.0 + g * g)), sq = sqrt(1.0 + g * g);
+    double gg = 3.0 / (2.0 * g) * ((1.0 + 1.0 / (2.0 * g * g)) * asg - sq / (2.0 * g));
+    double alpha = 2.0 * (asg - g / sq), beta = 2.0 * g / sq, nu = ip / w * (1.0 + 1.0 / (2.0 * g * g));
+    double sum = 0.0, k0 = ceil(nu);
+    for (int j = 0; j < 20000; j++) {
+        double d = k0 + j - nu, term = exp(-alpha * d) * uf_dawson(sqrt(beta * d));
+        sum += term;
+        if (j > 10 && term < 1e-10 * sum) break;
+    }
+    double A0 = 4.0 / sqrt(3.0 * PI_) * g * g / (1.0 + g * g) * sum;
+    double logW = 0.5 * log(6.0 / PI_) + log(c2 * (2.0 * l + 1.0) * ip) + (2.0 * ns - 1.5) * log(2.0 * k3 / F) + 0.75 * log(1.0 + g * g) + log(fmax(A0, 1e-300))
+        - 2.0 * k3 / (3.0 * F) * gg - 2.0 * ns * log(1.0 + 2.0 * g / 2.718281828459045);
+    return exp(logW) / q[20];
+}
+
+/* AdkRate.Rate: the static rate at the peak field times sqrt(3 F / (pi kappa^3)) */
+DEVFN double uf_adk_rate(G const double* q, double I)
+{
+    double E = sqrt(2.0 * fmax(I, 0.0) / (q[2] * q[23] * q[22])), F = E / q[7];
+    if (F <= 0.0) return 0.0;
+    double l = q[1], ip = q[4], c2 = q[5], ns = q[6], k3 = pow(2.0 * ip, 1.5);
+    double w = exp(log(c2 * (2.0 * l + 1.0) * ip) + (2.0 * ns - 1.0) * log(2.0 * k3 / F) - 2.0 * k3 / (3.0 * F)) / q[20];
+    return sqrt(3.0 * F / (3.141592653589793 * k3)) * w;
+}
+
 DEVFN double uf_ion_rate(G const double* q, double I)
 {
+    if (q[0] == 3.0) return uf_ppt_rate(q, I);
+    if (q[0] == 4.0) return uf_adk_rate(q, I);
     if (q[0] == 0.0) return q[1] * pow(fmax(I, 0.0), q[2]);
     const double PI_ = 3.141592653589793;
     double Ef = sqrt(2.0 * fmax(I, 0.0) / (q[7] * q[23] * q[22]));
@@ -1187,14 +1187,15 @@ KERNEL void UF(uf_chi2_plasma_add)(G const cplx* T, int n, int K, G const real* 
 
 /* ---- plasma in spatial envelope elements (Transverse.SpatialEnvelopeProblem.Nonlinear with PlasmaResponse.Run per transverse point;
    Physics.PlasmaDeviceSpec). Layout: point m, sample i at m n + i (block = M n); the intensity is |Ex|^2 + |Ey|^2 (W/m^2, no area).
-   uf_sp_plasma_rate: per (point, sample) the intensity and the rate of each channel: closed form for MPI and Keldysh (uf_ion_rate, prm: 24
-   doubles per channel, slot 0 = kind 0 MPI / 1 Keldysh / 2 table), else the ln W / ln I table (Catmull-Rom, as uf_plasma_rate); with drift
+   uf_sp_plasma_rate: per (point, sample) the intensity (|E|^2 invA) and the rate of each channel: closed form for MPI, Keldysh, PPT and ADK
+   (uf_ion_rate, prm: 24 doubles per channel, slot 0 = kind 0 MPI / 1 Keldysh / 2 table / 3 PPT / 4 ADK), else and in single precision the
+   ln W / ln I table (Catmull-Rom, as PlasmaDeviceSpec.RateFromTable); with drift
    the birth-phase deficit 1 - f(I) per channel (Physics.BirthPhase.FromTable). */
-KERNEL void UF(uf_sp_plasma_rate)(G const cplx* T, int block, int vector, int K, G const real* prm, G const real* lnw, int tn, real lnI0, real dlnI,
+KERNEL void UF(uf_sp_plasma_rate)(G const cplx* T, int block, int vector, real invA, int K, G const real* prm, G const real* lnw, int tn, real lnI0, real dlnI,
                               G real* I, G real* W, int drift, G const real* lnf, int fn, real dlnf, G real* D)
 {
     for (int i = GID; i < block; i += GSZ) {
-        real it = cabs2(T[i]) + (vector ? cabs2(T[block + i]) : RL(0.0));
+        real it = (cabs2(T[i]) + (vector ? cabs2(T[block + i]) : RL(0.0))) * invA;
         I[i] = it;
         for (int k = 0; k < K; k++) {
             G const real* q = prm + 24 * k;

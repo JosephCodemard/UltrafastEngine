@@ -119,25 +119,15 @@ namespace UltrafastEngine.Physics
         /// <summary>Called by the device back-end with the peak electron density it found (the CPU path records it itself).</summary>
         public Action<double> ReportPeakDensity;
 
-        /// <summary>Closed-form rate of each channel (WP MB4, the spatial device path): <see cref="RateStride"/> doubles per channel in the slot
-        /// layout of <c>Crystals.Chi2PlasmaDeviceSpec</c> (0 kind, 1 sigma_K, 2 K, 3 omega, 4 m*, 5 Ug, 6 rho_n, 7 n0, 20 e, 21 hbar, 22 eps0, 23 c).
-        /// Kinds <see cref="RateKindMpi"/> and <see cref="RateKindKeldysh"/> are evaluated in closed form with the CPU's arithmetic (the device
-        /// then equals <c>MpiRate.Rate</c> / <c>KeldyshRate.Rate</c> to rounding); <see cref="RateKindTable"/> (PPT, ADK) takes the rate from
-        /// <see cref="LnRate"/>, as the 1-D device path does for every channel.</summary>
+        /// <summary>The rate of each channel on a device: <see cref="RateStride"/> doubles per channel (slot 0 kind; for MPI and Keldysh the slot
+        /// layout of <c>Crystals.Chi2PlasmaDeviceSpec</c>: 1 sigma_K, 2 K, 3 omega, 4 m*, 5 Ug, 6 rho_n, 7 n0, 20 e, 21 hbar, 22 eps0, 23 c; for
+        /// PPT and ADK: 1 l, 2 n0, 3 omega (a.u., PPT), 4 Ip (a.u.), 5 C^2, 6 n*, 7 atomic field unit, 20 atomic time unit, 22 eps0, 23 c).
+        /// Every kind but <see cref="RateKindTable"/> (user rates, MO-ADK) is evaluated in closed form in double with the CPU's arithmetic, so the
+        /// device equals the CPU rate to rounding. The single-precision kernels take every channel from <see cref="LnRate"/>; that table is not
+        /// accurate enough for PPT (square-root kinks where a multiphoton channel closes: 1.2e-3 in the peak density), which is refused there.</summary>
         public double[] RateParameters;
         public const int RateStride = 24;
-        public const double RateKindMpi = 0, RateKindKeldysh = 1, RateKindTable = 2;
-
-        /// <summary>True when every channel's rate is evaluated in closed form on the spatial device path (no table interpolation).</summary>
-        public bool AllClosedForm
-        {
-            get
-            {
-                if (RateParameters == null) return false;
-                for (int k = 0; k < Channels; k++) if (RateParameters[k * RateStride] == RateKindTable) return false;
-                return true;
-            }
-        }
+        public const double RateKindMpi = 0, RateKindKeldysh = 1, RateKindTable = 2, RateKindPpt = 3, RateKindAdk = 4;
 
         public double DLnI => (LnIMax - LnIMin) / (TableN - 1);
 

@@ -108,11 +108,19 @@ namespace UltrafastEngine.Physics
         }
         public string Description => string.Format(CultureInfo.InvariantCulture, "PPT (Ip = {0:G4} eV, Z = {1:G3}, l = {2})", IpAu * Au.Energy / Au.Ev, Z, L);
 
+        /// <summary>The parameters of the closed form for a device kernel (slots of <see cref="PlasmaDeviceSpec.RateParameters"/>).</summary>
+        internal void DeviceParameters(double[] p, int o)
+        {
+            p[o] = PlasmaDeviceSpec.RateKindPpt; p[o + 1] = L; p[o + 2] = N0; p[o + 3] = OmegaAu; p[o + 4] = IpAu; p[o + 5] = _c2; p[o + 6] = _ns;
+            p[o + 7] = Au.Field; p[o + 20] = Au.Time;
+        }
+
         public double Rate(double intensity)
         {
             double F = Au.FieldFromIntensity(intensity, N0) / Au.Field;
             if (F <= 0) return 0;
             double k3 = _kappa * _kappa * _kappa, w = OmegaAu, g = w * _kappa / F;
+            if (g >= 1e100) return 0;   // a field this weak (I below about 1e-180 W/m^2) has no rate in double; g^2 would overflow to a NaN
             double asg = Math.Log(g + Math.Sqrt(1 + g * g)), sq = Math.Sqrt(1 + g * g);
             double gg = 3 / (2 * g) * ((1 + 1 / (2 * g * g)) * asg - sq / (2 * g));
             double alpha = 2 * (asg - g / sq), beta = 2 * g / sq, nu = IpAu / w * (1 + 1 / (2 * g * g));
@@ -148,6 +156,13 @@ namespace UltrafastEngine.Physics
             _c2 = Math.Exp(2 * _ns * Math.Log(2) - Math.Log(_ns) - IonizationMath.LogGamma(_ns + ls + 1) - IonizationMath.LogGamma(_ns - ls));
         }
         public string Description => string.Format(CultureInfo.InvariantCulture, "ADK (Ip = {0:G4} eV)", _ip * Au.Energy / Au.Ev);
+
+        /// <summary>The parameters of the closed form for a device kernel (slots of <see cref="PlasmaDeviceSpec.RateParameters"/>).</summary>
+        internal void DeviceParameters(double[] p, int o)
+        {
+            p[o] = PlasmaDeviceSpec.RateKindAdk; p[o + 1] = _l; p[o + 2] = _n0; p[o + 4] = _ip; p[o + 5] = _c2; p[o + 6] = _ns;
+            p[o + 7] = Au.Field; p[o + 20] = Au.Time;
+        }
 
         internal static double Static(double field, double ip, double ns, double c2, int l)
         {
@@ -816,6 +831,8 @@ namespace UltrafastEngine.Physics
                 }
                 else s.RateParameters[o] = PlasmaDeviceSpec.RateKindTable;
                 s.RateParameters[o + 20] = Au.E; s.RateParameters[o + 21] = Au.Hbar; s.RateParameters[o + 22] = Au.Eps0; s.RateParameters[o + 23] = PhysicalConstants.SpeedOfLightMPerS;
+                if (rate is PptRate ppt) ppt.DeviceParameters(s.RateParameters, o);
+                if (rate is AdkRate adk) adk.DeviceParameters(s.RateParameters, o);
             }
             if (FrequencyResolved && Channels.Any(ch => BirthPhase.Applies(ch.Rate)))
             {

@@ -63,8 +63,8 @@ CPU (`cuda: small problem (4096 samples < gpuMinPoints 8192); ran on the CPU`).
 | spectral weights: a fibre [`effectiveArea`](../reference/fibers.md#frequency-dependent-effective-area) table and [`n2Spectrum`](../reference/nonlinear.md#n2-across-the-spectrum) (1-D and spatial), in double, `mixed` and `single`. Checked on PoCL (FP64) and the Apple GPU (FP32); not verified on CUDA hardware. Not in a study ensemble. `n2Spectrum` together with terms it does not act on (n4, n6, user or plasma responses) runs on the CPU with a note | yes |
 | rotational (orientational) Raman of molecular gases (N2, O2, CO2, air, mixtures; `n2Scale`), 1-D and spatial: the causal response is a zero-padded linear convolution, done with the same kernel spectrum as the CPU | yes |
 | `timeResponse` models `expression`, `twoPhotonAbsorption` and `kerr` (any number, summed in order; every variable, including the running fluence `F`), 1-D and spatial: each element's responses are translated to C and compiled into a kernel of their own the first time they are seen (NVRTC or the OpenCL compiler), then cached per device | yes |
-| `ionization` (photo-ionisation, avalanche, recombination, Drude index at the carrier or at every frequency) in 1-D envelope elements: rates from a table of ln W / ln I (exact for MPI, 4e-6 in the ionised density for PPT / Keldysh), the density integrated in time order by one work-item ([ionisation](../reference/ionization.md)) | yes |
-| `ionization` in spatial (radial / cartesian) envelope (bulk) elements: the intensity at every transverse point, the MPI and Keldysh rates in closed form (the device equals the CPU to rounding) and PPT / ADK from the table, one density history per transverse point, the Drude index at the carrier or at every frequency; also in `mixed` and `single` with MPI or Keldysh rates (from the table, the density sums compensated); with PPT / ADK double precision only, because the table is 1.7e-6 out in energy against the CPU ([single precision](#single-precision-terms)) ([ionisation](../reference/ionization.md)) | yes |
+| `ionization` (photo-ionisation, avalanche, recombination, Drude index at the carrier or at every frequency) in 1-D envelope elements: the MPI, Keldysh, PPT and ADK rates in closed form (the device equals the CPU to rounding; a user rate from a table of ln W / ln I), the density integrated in time order by one work-item ([ionisation](../reference/ionization.md)) | yes |
+| `ionization` in spatial (radial / cartesian) envelope (bulk) elements: the intensity at every transverse point, the MPI, Keldysh, PPT and ADK rates in closed form (the device equals the CPU to rounding), one density history per transverse point, the Drude index at the carrier or at every frequency; also in `mixed` and `single` with MPI, Keldysh or ADK rates (from a ln W / ln I table, the density sums compensated); with PPT double precision only, because the table is 1.7e-6 out in energy against the CPU ([single precision](#single-precision-terms)) ([ionisation](../reference/ionization.md)) | yes |
 | spatial elements with a static n2 scale per transverse point: an `n2Scale` that does not vary along z, and the glass thickness t(x, y) / d of a nonlinear piece with curved `faces` (the Kerr kernel scales the Kerr, Raman and orientational terms of each point, not the user or plasma responses, as the CPU does); the face screens of the piece are applied on the host before and after the device propagation. Curved faces of 1-D elements change only the tracked beam, so they need nothing on the device | yes |
 | `timeResponse` callbacks (user code); a position-dependent index change or absorption on a spatial element (`indexProfile`, `absorptionProfile`, the absorbing layer of `transverse.absorbingBoundary`), an `n2Scale` that varies along z | CPU (the note names the reason and the keys) |
 | the pointwise thin screen of a nonlinear coating, `kerr` or `freeCarriers` on an exact carried profile ([nonlinear thin screens](../reference/transverse.md#nonlinear-thin-screens)) | CPU, also in a GPU run; the element note says `the pointwise screen ran on the CPU, not on the opencl back-end ...`, and the other elements of the run still use the device |
@@ -117,8 +117,9 @@ Apple M3 through OpenCL and Metal; not verified on CUDA hardware. Three things s
 the CPU (on an FP32-only device), with a note:
 
 * a 1-D envelope element or 1-D crystal with a plasma;
-* PPT / ADK ionisation: the ln W / ln I table gives 1.7e-6 in energy and 1.2e-3 in peak density against the CPU for the argon
-  test case, the same difference as in double precision;
+* PPT ionisation: single precision takes the rate from a ln W / ln I table, and PPT has a square-root kink wherever a
+  multiphoton channel closes, which the table smooths (up to 12 % locally: 1.7e-6 in energy and 1.2e-3 in peak density for
+  the argon test case). ADK is smooth and passes (energy 1.4e-7, peak density 1.3e-5 on an Apple M3);
 * a time response whose coefficients do not fit single precision. Before the run, every response is evaluated at the entry peak
   intensity and at 1e-6 of it, with every value rounded to float; an overflow, or a difference from double above 1e-4 of the
   response, refuses the element with the response and the intensity in the note. The device's own `exp`, `log`, `pow`, ... are
@@ -169,7 +170,7 @@ Apple GPUs have no double-precision arithmetic and CUDA does not exist on macOS:
 `single precision only (no FP64): not usable`, and runs in double precision never use it. With
 `"compute": {"backend": "opencl", "precision": "single"}` envelope and χ(2) elements, 1-D and spatial, run on it in single precision
 (the element notes say `single precision only, used because compute.precision is "single"`); 1-D elements with a plasma and
-PPT / ADK ionisation stay on the CPU ([single-precision terms](#single-precision-terms)). Otherwise the CPU with Apple's Accelerate FFT (`"fft": "auto"`)
+PPT ionisation stay on the CPU ([single-precision terms](#single-precision-terms)). Otherwise the CPU with Apple's Accelerate FFT (`"fft": "auto"`)
 is the fast path on a Mac: [single precision](../reference/speed.md#single-precision-on-the-gpu) has the timings.
 
 The `metal` back-end reaches the same GPU through Metal instead of OpenCL, with the same kernels and the same results to FP32
@@ -246,7 +247,7 @@ log must show `GpuTests` passing, not skipped) before relying on it. The Windows
 
 Not on Metal (they stay on the CPU with the reason in the element notes):
 
-* a 1-D envelope element or crystal with a plasma, PPT / ADK ionisation;
+* a 1-D envelope element or crystal with a plasma, PPT ionisation;
 * `"precision": "double"` and `"mixed"` (`mixed` needs the double program);
 * study ensembles, instrument read-outs and rate equations (double only); vendor FFTs (the built-in Stockham FFT runs).
 

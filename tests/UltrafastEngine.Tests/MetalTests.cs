@@ -333,7 +333,7 @@ namespace UltrafastEngine.Tests
                 ("user expression with fluence, 1-D vector", c => GpuTests.Responses(c, O("angleDeg", 25.0, "ellipticity", 0.3), null)),
                 ("user expression, radial", c => GpuTests.Responses(c, "x", O("model", "radial", "points", 24, "radiusM", 0.3e-3))),
             };
-            foreach (var x in GpuTests.SpatialPlasmaCases()) if (x.Exact) cases.Add((x.Name, x.Run));
+            foreach (var x in GpuTests.SpatialPlasmaCases()) if (!x.Name.Contains("PPT")) cases.Add((x.Name, x.Run));
             foreach (var (name, sys, spec) in Chi2IonizationTests.SpatialCases()) cases.Add((name, c => Simulation.Run(sys, spec(c))));
             SameAsOpenClSingle(cases, MetalDevice(), OpenClAppleGpu());
         }

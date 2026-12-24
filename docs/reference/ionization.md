@@ -225,7 +225,7 @@ pulse at 2 um in argon on the default 2.5 fs grid it gives 117.97 eV per electro
 reference (Euler: 109.25 eV, 7.4 % low). It needs the built-in avalanche and recombination: with user recombination,
 avalanche or population rules the element refuses with a message naming `rk4`. An element with `exponential` runs on the
 CPU and in the three device plasma kernels (1-D envelope, spatial and chi(2) crystal), with the same step: a device run equals the
-CPU run to 1e-9 in the field and the peak density (1e-4 and 1e-3 where the rate comes from the PPT table).
+CPU run to 1e-9 in the field and the peak density.
 
 Every element reports `peakElectronDensityM3` and `peakIonizationFraction`.
 
@@ -242,12 +242,13 @@ gives the density bound (`ionizationDensityBoundM3` in the record). The field th
 tolerance. A prepared plasma is never skipped. In a 46-pass multipass cell with ionisation on every air gap the skip
 removes a 20 × slow-down, with no change in the result.
 
-**On a GPU** (1-D envelope elements) the plasma term runs on the device: the rates are evaluated in parallel from a
-table of ln W against ln I (16384 nodes from 10⁸ to 10²² W/m², cubic between nodes, built once per rate model), then one
-work-item integrates the density along the pulse as the CPU does, and the frequency-resolved Drude term is applied with
-one more FFT. With an MPI rate (a straight line in the table) the device equals the CPU to 1e-16. PPT and Keldysh have
-kinks where a multiphoton channel closes; there the table is off by up to 1e-2 locally and the ionised density of a
-pulse by up to 4e-6, far below the uncertainty of the rate models themselves.
+**On a GPU** (1-D envelope elements) the plasma term runs on the device: the rates are evaluated in parallel by the
+kernel itself (the same arithmetic as the CPU models for MPI, Keldysh, PPT and ADK, so the device equals the CPU to
+rounding), then one work-item integrates the density along the pulse as the CPU does, and the frequency-resolved Drude
+term is applied with one more FFT. A user rate is read from a table of ln W against ln I (16384 nodes from 10⁸ to
+10²² W/m², cubic between nodes, built once per rate model). Single precision (spatial elements) takes every rate from
+that table: it is accurate for MPI, Keldysh and ADK, not for PPT, whose square-root kinks where a multiphoton channel
+closes are off by up to 12 % locally; PPT therefore stays in double precision.
 
 **On a GPU in a χ(2) crystal** (1-D coupled waves) the plasma term runs on the device too. There the rates are not
 tabulated: the kernel evaluates the MPI and the Keldysh formulas themselves (the same arithmetic as the CPU models), so
@@ -259,10 +260,9 @@ single-precision-only device does not take it.
 **On a GPU in a spatial (radial or cartesian) bulk element** the plasma term runs on the device as well: the
 intensity |E|² at every transverse point and time sample, the rate of every channel in parallel, one work-item per
 transverse point integrating that point's density along the pulse (as `PlasmaResponse.Run` does at each point on the
-CPU), and the Drude term at every frequency with one more batch of row FFTs. The MPI and Keldysh rates (glasses, crystals,
-`model: "mpi"`) are evaluated in closed form, so the device equals the CPU to rounding (1e-15 in the field, the same
-steps, on PoCL); PPT and ADK (gases) come from the ln W / ln I table of the 1-D path (4e-5 in the field for argon). The
-element runs in double; under `mixed` or `single` it says so, and a single-precision-only device (the Apple GPU under
+CPU), and the Drude term at every frequency with one more batch of row FFTs. The MPI, Keldysh, PPT and ADK rates are
+evaluated in closed form, so the device equals the CPU to rounding (1e-15 to 3e-12 in the field, the same steps, on
+PoCL). The element runs in double; under `mixed` or `single` it says so, and a single-precision-only device (the Apple GPU under
 `opencl` or `metal`) leaves it on the CPU with the reason in the notes.
 
 **Carrier-resolved mode** (`physics.fieldMode: "carrier"`). PPT and ADK use the quasi-static rate at the instantaneous
@@ -984,7 +984,7 @@ focused; for paraxial beams it agrees with the envelope model.
 * `GpuTests.SpatialPlasma_IonisationInGlassAndGas_MatchesTheCpu`: spatial plates of fused silica (Keldysh with
   avalanche, radial; Keldysh with recombination, elliptical vector field and UPPE coupling; MPI with a prepared plasma and
   the Drude term at the carrier, cartesian) on the device against the CPU: field, energy, peak density and B-integral
-  to 1e-9 with the same steps (measured 1e-15 on PoCL); an argon cell with PPT from the table to 1e-4 (measured 4e-5);
+  to 1e-9 with the same steps (measured 1e-15 on PoCL), and an argon plate with PPT the same (measured 3e-12);
   `SpatialPlasma_ChangesTheField_AndRunsInDoubleUnderMixed`.
 * `IonizationTests.Keldysh_FusedSilica_AgainstThePublishedRatioToTheKdpRate`: the Keldysh rate of fused silica (9 eV,
   m* = 0.635, 2.1 × 10²² cm⁻³, 800 nm) is on average 64.7 times σ₅ I⁵ (σ₅ = 10⁻⁵⁹ s⁻¹ cm¹⁰ W⁻⁵) over 10-200 TW/cm²;
