@@ -400,7 +400,14 @@ namespace UltrafastEngine.Physics
             get
             {
                 if (Channels.Any(ch => ch.Rate is YudinIvanovRate)) return "ionization.subCycle \"yudinIvanov\", which the device plasma kernel does not have; the CPU runs the element";
-                if (Populations.Count > 0) return Populations[0].DeviceReason;
+                if (Populations.Count > 0)
+                {
+                    var why = Populations.Select(p => p.SpatialDeviceReason).FirstOrDefault(x => x != null);
+                    if (why != null) return why;
+                    if (Persistence != null) return "a plasma with coupled populations that persists between passes; the CPU runs the element";
+                    if (1 + Channels.Count + (HasIons || Holes ? 1 : 0) + (ElectronTemperature != null ? 2 : 0) + Populations.Sum(p => p.Model.StateNames.Length) > PopulationDeviceSpec.MaxCoupledStates)
+                        return "more than " + PopulationDeviceSpec.MaxCoupledStates + " rate states per point; the CPU runs the element";
+                }
                 if (Hooks != null && !Hooks.IsEmpty) return Hooks.DeviceReason;
                 if (HasIndexHooks) return IndexHooks.DeviceReason;
                 if (Integrator == RateIntegrator.Rk4 && 1 + Channels.Count + (HasIons || Holes ? 1 : 0) + (ElectronTemperature != null ? 2 : 0) > PlasmaDeviceSpec.MaxChannels)
@@ -858,7 +865,8 @@ namespace UltrafastEngine.Physics
                 Holes = Holes, ElectronTrappingRatePerS = !Holes || double.IsInfinity(ElectronTrappingTimeS) ? 0 : 1 / ElectronTrappingTimeS,
                 HoleTrappingRatePerS = !Holes || double.IsInfinity(HoleTrappingTimeS) ? 0 : 1 / HoleTrappingTimeS,
                 InitialHoleDensityM3 = !Holes ? 0 : double.IsNaN(InitialHoleDensityM3) ? InitialDensityM3 : InitialHoleDensityM3,
-                Rk4 = Integrator == RateIntegrator.Rk4, HotElectrons = ElectronTemperature != null
+                Rk4 = Integrator == RateIntegrator.Rk4, HotElectrons = ElectronTemperature != null,
+                Populations = Populations.Count > 0 ? Populations.Select(p => p.DeviceForm(omega0)).ToArray() : null
             };
             if (ElectronTemperature != null)
             {

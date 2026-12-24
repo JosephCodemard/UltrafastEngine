@@ -129,10 +129,10 @@ namespace UltrafastEngine.Tests
         }
 
         /// <summary>A fused silica plate on a cartesian 16 x 16 grid with a population rule (and, when given, photo-ionisation).</summary>
-        private static RunResult PopulationPlate(JsonObject compute, JsonObject population, JsonObject ionization)
+        private static RunResult PopulationPlate(JsonObject compute, JsonObject population, JsonObject ionization, int nx = 16)
         {
             var el = O("id", "p", "type", "bulk", "material", "FusedSilica", "lengthM", 0.3e-3, "beam", O("kind", "gaussian", "w0M", 20e-6),
-                "transverse", O("model", "cartesian", "nx", 16, "ny", 16, "halfWidthM", 60e-6));
+                "transverse", O("model", "cartesian", "nx", nx, "ny", nx, "halfWidthM", 60e-6));
             if (ionization != null) el.Set("ionization", ionization);
             var s = O("format", "ultrafast-system", "version", 2, "name", "spatial population", "elements", A(el));
             var run = O("format", "ultrafast-run", "version", 2, "pulse", O("shape", "gaussian", "centerWavelengthM", 800e-9, "durationFwhmS", 50e-15, "energyJ", 2e-6),
@@ -162,6 +162,25 @@ namespace UltrafastEngine.Tests
                     var d = PopulationPlate(On(b), model, ion);
                     Assert.Equal(string.Join("|", c.Warnings.Where(w => w.Contains("population")).OrderBy(w => w)), string.Join("|", d.Warnings.Where(w => w.Contains("population")).OrderBy(w => w)), name + ": warnings");
                 }
+            }
+        }
+
+        [Test(Category = "gpu", Reference = "cross-check against the CPU solver (PlasmaRates.Derivative and MaxRate with the coupled populations' states, their rate on rho, and PopulationRun.Finish from the recorded rho, G_ion, G_aval): the trap preset (also with the electron temperature) and a two-state model with absorption and emission. CUDA unverified", Tolerance = "1e-9")]
+        public void CartesianPopulation_CoupledToThePlasma_MatchesTheCpu()
+        {
+            var trap = O("preset", "trap", "params", O("tauTrapS", 80e-15, "tMaxM3", 1e27, "tauReleaseS", 1e-12, "sigmaTM2", 1e-21, "aTM3", -1e-29), "label", "trap");
+            var two = O("couplesTo", "plasma", "states", O("A", O("initialM3", 0.0, "energyJ", "hbar*omega0"), "B", 0.0),
+                "rates", O("A", "0.5*G_ion + 0.1*G_aval + rho/t1 - A/t2", "B", "A/t2 - B/t3", "rho", "-rho/t1"),
+                "absorbedPower", "1e-22*I*A", "index", "-1e-30*A", "indexIm", "1e-23*B/(2*k0)",
+                "emission", O("A", O("rate", "A/t2", "photonEnergyJ", "0.4*hbar*omega0")), "params", O("t1", 100e-15, "t2", 60e-15, "t3", 2e-12), "label", "two");
+            var plain = O("skipNegligible", false, "recombinationTimeS", 500e-15);
+            var hot = O("skipNegligible", false, "electronTemperature", O("electronPhononTimeS", 0.5e-12));
+            foreach (var (name, model, ion, label) in new[] { ("trap", trap, plain, "trap"), ("two states", two, plain, "two"), ("trap, hot electrons", trap, hot, "trap") })
+            {
+                var c = PopulationPlate(O("backend", "cpu"), model, ion, 8);
+                var keys = c.Records[0].Values.Where(kv => (kv.Key.StartsWith("population") || kv.Key.StartsWith("peakElectron")) && kv.Value != 0).Select(kv => kv.Key).ToArray();
+                Assert.True(keys.Contains("populationAbsorbedJ." + label) && keys.Contains("peakElectronDensityM3"), name + ": exercised: " + string.Join(", ", keys));
+                MatchesOnDevices(name, co => PopulationPlate(co, model, ion, 8), keys);
             }
         }
 

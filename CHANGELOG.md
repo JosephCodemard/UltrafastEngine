@@ -4,7 +4,7 @@
 
 **Spatial plasma extensions on a device**
 - New: radial and cartesian elements with charge stages, attachment and ion-ion recombination, electron and hole densities, MO-ADK, the `rk4` integrator, a hot-electron temperature or a persisting plasma run on CUDA (unverified) and OpenCL in double precision; they ran on the CPU. `"auto"` uses a device for them from 256 transverse points.
-- New: uncoupled populations (user rate equations) of radial and cartesian elements run on the device, with the energy ledger of the CPU.
+- New: populations (user rate equations, uncoupled or coupled to the plasma) of radial and cartesian elements run on the device, with the energy ledger of the CPU.
 - Fixed: the spatial device plasma books ionisation loss only above 1e-6 of the peak intensity, as the CPU does, and takes the mean ionisation energy of the first stages.
 - Tests: `GpuTests.SpatialPlasma_*`, `Auto_SpatialPlasmaExtensions_FewPoints_StayOnTheCpu`.
 

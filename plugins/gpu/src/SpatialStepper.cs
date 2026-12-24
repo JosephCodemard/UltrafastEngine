@@ -135,12 +135,18 @@ namespace UltrafastEngine.Plugins.Gpu
         private readonly string[] _pop;                    // the generated kernel of each uncoupled population (PopulationKernel)
         private readonly GpuBuffer[] _popRes;
         private readonly double[][] _popHost;
-        private readonly GpuBuffer _popTime, _popX, _popY;
+        private GpuBuffer _popTime, _popX, _popY;
         private readonly bool _plExt;                     // the extended kernel (stages, ions, holes, persistence, MO-ADK)
         private readonly GpuBuffer _plC, _plCh, _plInit, _plEnds, _plTally, _plDh, _plSh;
         private readonly double[] _plEndsHost;
         private readonly GpuBuffer _plHeat;
         private readonly double[] _plHeatHost;
+        private readonly string _cplRk4;                   // the generated rk4 kernel of coupled populations, their output kernels and buffers
+        private readonly string[] _cpl;
+        private readonly GpuBuffer _cplRec, _cplErr;
+        private readonly GpuBuffer[] _cplRes;
+        private readonly double[][] _cplHost;
+        private readonly double[] _cplErrHost;
         private readonly double _plScale;
         private readonly double _plDt;
         private readonly GpuBuffer _Wi;             // SpatialDeviceSpec.SpectrumWeight on the field, operator precision, or null (the rate's is in _F)
@@ -299,6 +305,23 @@ namespace UltrafastEngine.Plugins.Gpu
                     _plEnds = Buf(8L * init.Length); _plEndsHost = _pl.Persist ? new double[init.Length] : null;
                     var tally = new double[_M * (4 + _pl.Channels)];
                     if (_pl.HotElectrons) { _plHeatHost = new double[2 * _M]; _plHeat = Buf(16L * _M); }
+                    if (_pl.Populations != null)
+                    {
+                        var pops = _pl.Populations;
+                        int P = pops.Sum(q => q.States.Length), record = 3 + P;
+                        _cplRk4 = PopulationKernel.PrepareCoupled(s, pops, 1 + _pl.Channels + (_pl.Ions || _pl.Holes ? 1 : 0) + (_pl.HotElectrons ? 2 : 0));
+                        _cplRec = Buf(8L * record * _block); _cplErr = Buf(8L * _M); _cplErrHost = new double[_M];
+                        _cpl = new string[pops.Length]; _cplRes = new GpuBuffer[pops.Length]; _cplHost = new double[pops.Length][];
+                        for (int j = 0, at = 0; j < pops.Length; at += pops[j++].States.Length)
+                        {
+                            _cpl[j] = PopulationKernel.Prepare(s, pops[j], record, at);
+                            _cplHost[j] = new double[_M * pops[j].Stride];
+                            _cplRes[j] = Buf(8L * _cplHost[j].Length);
+                        }
+                        _popTime = Buf(8L * _n); S.WriteReal(_popTime, p.Time, _op);
+                        _popX = Buf(8L * _M); S.WriteReal(_popX, p.PointX, _op);
+                        _popY = Buf(8L * _M); S.WriteReal(_popY, p.PointY, _op);
+                    }
                     _plTally = Buf(8L * tally.Length); S.Write(_plTally, tally);
                 }
             }
@@ -327,6 +350,8 @@ namespace UltrafastEngine.Plugins.Gpu
             }
             if (p.Populations != null)
                 plasma += (p.Responses == null && p.Plasma == null ? 16L * block : 0) + 8L * (p.N + 2L * p.M + 4096) + p.Populations.Sum(q => 8L * p.M * q.Stride);
+            if (p.Plasma?.Populations != null)
+                plasma += 8L * (block * (3 + p.Plasma.Populations.Sum(q => q.States.Length)) + p.N + 3L * p.M + 4096) + p.Plasma.Populations.Sum(q => 8L * p.M * q.Stride);
             return 16L * (len * 17 + nsig * block * 2 + rot + user) + 8L * (3 * block + (long)p.M * p.M + user + 4L * p.M + p.N) + plasma + (p.SpectrumWeight != null ? 8L * p.N : 0);
         }
 
@@ -383,7 +408,26 @@ namespace UltrafastEngine.Plugins.Gpu
                 if (_pl.Persist) S.Write(_plInit, _pl.PersistInitial(z));
                 S.Launch("uf_sp_plasma_rate", C.Groups(_block), _X, _block, _p.Vector ? 1 : 0, 1.0, K, _plPrm, _plTab, PlasmaDeviceSpec.TableN, PlasmaDeviceSpec.LnIMin, _pl.DLnI,
                     _plI, _plW, drift, _plLnF ?? _plTab, BirthPhase.TableN, BirthPhase.DLnI, _plDef ?? _plW);
-                if (_plExt && _pl.Rk4)
+                if (_cplRk4 != null)
+                {
+                    double tArr = _p.TArrivalAtStart + _p.ElementCarrierGroupDelay * (z / _p.LengthM);
+                    double k0r = _p.ResponseOmega0 / UltrafastEngine.Numerics.PhysicalConstants.SpeedOfLightMPerS;
+                    S.Launch(_cplRk4, C.Groups(_M), _plI, _plW, _n, _M, K, _plC, _plCh, _pl.Avalanche ? 1 : 0, _pl.Absorption ? 1 : 0, _pl.FrequencyResolved ? 1 : 0,
+                        _user != null ? 1 : 0, drift, _pl.Ions ? 1 : 0, _pl.Holes ? 1 : 0, _pl.HotElectrons ? 1 : 0, _U, _plD ?? _U, _plDh ?? _U,
+                        _plInit, _plEnds, _plTally, _plHeat ?? _plEnds, _plDef ?? _plW, _plRef, _plPrm, _plTab, PlasmaDeviceSpec.TableN, PlasmaDeviceSpec.LnIMin, _pl.DLnI,
+                        _popTime, tArr, z, _p.ResponseOmega0, k0r, _popX, _popY, _cplRec, _cplErr);
+                    S.Read(_cplErr, _cplErrHost, 0, _M);
+                    foreach (var e in _cplErrHost) if (e != 0) throw new GpuException("population: a rate is not a finite number");
+                    // the populations' index is added after the plasma term (frequency-resolved: U holds the rest of the index)
+                    for (int j = 0; j < _cpl.Length; j++)
+                    {
+                        var q = _pl.Populations[j];
+                        S.Launch(_cpl[j], C.Groups(_M), _X, _n, _M, _p.Vector ? 1 : 0, _popTime, tArr, _plDt, z, _p.ResponseOmega0, k0r, q.N0, _popX, _popY, _plRef, 1, _U, _cplRes[j], _cplRec);
+                        Book(q, _cplRes[j], _cplHost[j], z);
+                    }
+                    if (_pl.HotElectrons) { S.Read(_plHeat, _plHeatHost, 0, _plHeatHost.Length); _pl.ReportHeat(z, _plHeatHost); }
+                }
+                else if (_plExt && _pl.Rk4)
                 {
                     S.Launch("uf_sp_plasma_rk4", C.Groups(_M), _plI, _plW, _n, _M, K, _plC, _plCh, _pl.Avalanche ? 1 : 0, _pl.Absorption ? 1 : 0, _pl.FrequencyResolved ? 1 : 0,
                         _user != null ? 1 : 0, drift, _pl.Ions ? 1 : 0, _pl.Holes ? 1 : 0, _pl.HotElectrons ? 1 : 0, _U, _plD ?? _U, _plDh ?? _U,
@@ -525,12 +569,16 @@ namespace UltrafastEngine.Plugins.Gpu
                 var p = _p.Populations[j];
                 S.Launch(_pop[j], C.Groups(_M), _X, _n, _M, _p.Vector ? 1 : 0, _popTime, tArr, dt, z, _p.ResponseOmega0, k0, p.N0, _popX, _popY, _plRef,
                     accumulate || j > 0 ? 1 : 0, _U, _popRes[j]);
-                var r = _popHost[j];
-                S.Read(_popRes[j], r, 0, r.Length);
-                for (int m = 0; m < _M; m++)
-                    if (r[m * p.Stride + 8] != 0) throw new GpuException("population: a rate or output expression is not a finite number");
-                p.Report(z, r);
+                Book(p, _popRes[j], _popHost[j], z);
             }
+        }
+
+        private void Book(PopulationDeviceSpec p, GpuBuffer res, double[] r, double z)
+        {
+            S.Read(res, r, 0, r.Length);
+            for (int m = 0; m < _M; m++)
+                if (r[m * p.Stride + 8] != 0) throw new GpuException("population: a rate or output expression is not a finite number");
+            p.Report(z, r);
         }
 
         public override void Dispose()

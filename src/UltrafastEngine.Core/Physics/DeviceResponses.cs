@@ -146,7 +146,9 @@ namespace UltrafastEngine.Physics
         public double LatticeK, BirthK, ElectronPhononTimeS, AvalancheShare = 1, HeatingPerElectron;
         /// <summary>Set by the spatial problem with a temperature: per point {end electron energy, lattice heat} of one evaluation at depth z.</summary>
         public Action<double, double[]> ReportHeat;
-        public bool UsesExtensions => HasStages || Ions || Holes || Persist || TableRate || Rk4 || HotElectrons;
+        /// <summary>The populations coupled to this plasma, whose states extend the rk4 state, or null.</summary>
+        public PopulationDeviceSpec[] Populations;
+        public bool UsesExtensions => HasStages || Ions || Holes || Persist || TableRate || Rk4 || HotElectrons || Populations != null;
         /// <summary>Set by the spatial problem with <see cref="Persist"/>: the state at the start of the window for every transverse point
         /// (M x <see cref="StateSize"/>) at depth z, and the end states of one evaluation to keep.</summary>
         public Func<double, double[]> PersistInitial;

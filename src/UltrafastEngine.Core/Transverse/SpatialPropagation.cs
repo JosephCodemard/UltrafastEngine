@@ -339,14 +339,15 @@ namespace UltrafastEngine.Transverse
                 KerrSaturationIntensityWPerM2 = _m.HasHigherOrderKerr ? _m.KerrSaturationIntensityWPerM2 : double.NaN,
                 SpectrumWeight = _kerrQ == null ? null : (double[])_kerrQ.Clone(), CheckInitialState = CheckInitialState, EntryPeakIntensityWPerM2 = EntryPeakIntensity
             };
+            Physics.PopulationDeviceSpec Booked(Physics.PopulationResponse p, Physics.PopulationDeviceSpec d)
+            {
+                d.Report = (z, v) => { for (int m = 0; m < _b.M; m++) p.TallyDevice(v, m, _b.X[m], _b.Y[m], z, _b.Weights[m] > 0 && !double.IsInfinity(_b.Weights[m]) ? _b.Weights[m] : 1, _g.N, _g.Time); };
+                return d;
+            }
             var pops = _m.ExtraResponses.OfType<Physics.PopulationResponse>().ToList();
-            if (pops.Count > 0)
-                spec.Populations = pops.Select(p =>
-                {
-                    var d = p.DeviceForm(_g.ReportOmega);
-                    d.Report = (z, v) => { for (int m = 0; m < _b.M; m++) p.TallyDevice(v, m, _b.X[m], _b.Y[m], z, _b.Weights[m] > 0 && !double.IsInfinity(_b.Weights[m]) ? _b.Weights[m] : 1, _g.N, _g.Time); };
-                    return d;
-                }).ToArray();
+            if (pops.Count > 0) spec.Populations = pops.Select(p => Booked(p, p.DeviceForm(_g.ReportOmega))).ToArray();
+            if (spec.Plasma?.Populations != null)
+                for (int j = 0; j < spec.Plasma.Populations.Length; j++) Booked(plasma.Populations[j], spec.Plasma.Populations[j]);
             if (plasma != null && plasma.Persistence != null) Persisting(spec.Plasma, plasma.Persistence);
             if (plasma != null && spec.Plasma.HotElectrons)
                 spec.Plasma.ReportHeat = (z, v) => { for (int m = 0; m < _b.M; m++) plasma.TallyHot(_b.X[m], _b.Y[m], z, LengthM, _b.Weights[m] > 0 && !double.IsInfinity(_b.Weights[m]) ? _b.Weights[m] : 1, v[2 * m + 1], v[2 * m]); };

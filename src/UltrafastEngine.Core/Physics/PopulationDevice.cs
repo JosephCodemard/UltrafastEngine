@@ -1,4 +1,4 @@
-// PopulationDevice.cs -- an uncoupled user population (PopulationResponse) of a spatial element in device form: the C source of its
+// PopulationDevice.cs -- a user population (PopulationResponse) of a spatial element in device form, uncoupled or coupled to the plasma: the C source of its
 // expressions (CompiledExpression.ToC; variables written v_name) and the constants, for a device kernel that integrates the states at
 // every transverse point as PopulationRun.IntegrateAlone / Finish do.
 //
@@ -19,6 +19,8 @@ namespace UltrafastEngine.Physics
         /// <summary>C expressions in the variables v_name (null: zero / no emission). <see cref="Variables"/> lists every variable.</summary>
         public string[] Rates, Emission, EmissionEnergy;
         public string Index, IndexIm, Absorbed;
+        /// <summary>Coupled to the plasma: what the states add to d rho / dt (C expression, null for none).</summary>
+        public string RhoRate;
         public string[] Variables;
         public double[] InitialM3, StateEnergy;
         /// <summary>The index n0 of the expressions.</summary>
@@ -29,6 +31,8 @@ namespace UltrafastEngine.Physics
         public const int Head = 9;
         /// <summary>The most states a device runs (the non-linear after-window bit mask and the private state arrays).</summary>
         public const int MaxStates = 16;
+        /// <summary>The most states of the coupled rk4 system (plasma and populations).</summary>
+        public const int MaxCoupledStates = 32;
         public int Stride => Head + 2 * States.Length;
         /// <summary>Set by the spatial problem: books the per-point results of one evaluation at depth z.</summary>
         public Action<double, double[]> Report;
@@ -44,7 +48,6 @@ namespace UltrafastEngine.Physics
                 const string cpu = "; the CPU runs the element";
                 string what = "a population (" + Model.Label + ") ";
                 if (Model.IsCallback) return what + "from a history callback" + cpu;
-                if (Model.CouplesToPlasma) return DeviceReason;
                 if (Model.Persist) return what + "that persists between passes" + cpu;
                 if (KeyByDepth) return what + "in a coating layer" + cpu;
                 if (Model.StateNames.Length > PopulationDeviceSpec.MaxStates) return what + "with more than " + PopulationDeviceSpec.MaxStates + " states" + cpu;
@@ -70,7 +73,7 @@ namespace UltrafastEngine.Physics
                 States = Model.StateNames, Variables = Model.Variables, InitialM3 = (double[])Model.InitialM3.Clone(), N0 = N0,
                 StateEnergy = Model.StateEnergy.Select(e => e != null ? e.Evaluate(b, 1)[0] : 0).ToArray(),
                 Rates = Model.Rates.Select(C).ToArray(), Index = C(Model.Index), IndexIm = C(Model.IndexIm), Absorbed = C(Model.Absorbed),
-                Emission = Model.EmissionRate.Select(C).ToArray(), EmissionEnergy = Model.EmissionEnergy.Select(C).ToArray()
+                RhoRate = C(Model.RhoRate), Emission = Model.EmissionRate.Select(C).ToArray(), EmissionEnergy = Model.EmissionEnergy.Select(C).ToArray()
             };
         }
 
