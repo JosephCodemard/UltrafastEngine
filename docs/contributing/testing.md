@@ -315,8 +315,8 @@ Framework 4.8/Mono). In Visual Studio set it as start-up project and press Ctrl+
 `--shard i/n` (1 <= i <= n) runs the tests whose name `Class.Method` hashes (FNV-1a, so the same on every platform and run) to shard `i`.
 The shards partition the test set exactly (checked by `FoundationTests.TestShards_PartitionTheTestSetExactly`), have about equal
 numbers of tests and do not move when other tests are added. It combines with a filter and with `--slow`; `--list` prints the selected
-names without running them. CI uses 5 shards for the coverage run, 3 for the slow suite on Mono (net48) and 2 for the slow suite on
-net10.0, so no job runs longer than about 40 minutes. A run without `--shard` runs everything.
+names without running them. CI uses 5 shards for the coverage run, 8 for the slow suite on Mono (net48) and 4 for the slow suite on
+net10.0. A run without `--shard` runs everything.
 
 ## Coverage
 
@@ -329,8 +329,8 @@ that did not attach cannot pass as 100 %.
 
 | suite | lines | branches | how measured |
 |---|---|---|---|
-| C# tests | 86.2 % | 73.0 % | CI job `coverage` on Linux, 2026-12-01, commit `c25253f` (net10.0, slow tests not included; `dotnet-coverage` cannot attach its profiler on the maintainer's Mac, so the number comes from CI) |
-| Python tests (`python/src/ultrafast`) | 90.4 % | not measured | the same CI run (pyNLO and LightPipes cross-checks left out); 90.2 % locally on macOS arm64 before |
+| C# tests | 89.1 % | 80.5 % | CI job `coverage` on Linux, 2026-12-25, commit `02216584` (net10.0, slow tests not included; `dotnet-coverage` cannot attach its profiler on the maintainer's Mac, so the number comes from CI) |
+| Python tests (`python/src/ultrafast`) | 91.5 % | not measured | the same CI run (pyNLO and LightPipes cross-checks left out) |
 
 To measure Python yourself: `pip install pytest-cov` and, in `python/`, `python -m pytest tests -k "not pynlo and not lightpipes" --cov=ultrafast --cov-report=term`.
 
