@@ -39,29 +39,26 @@ machine has with `./setup.sh --doctor`.
 
 ## Install from PyPI
 
-`pip install ultrafast-engine` installs the core engine and **no plugin**. Name the plugins you want as extras; pip then
-installs exactly those:
+`pip install ultrafast-engine` installs the engine **and all seven plugins**: they are in the one wheel.
 
 ```bash
 python -m venv .venv && . .venv/bin/activate          # Windows: .venv\Scripts\activate
-pip install ultrafast-engine                          # the core: the managed engine (needs the .NET 10 runtime, https://dotnet.microsoft.com/download), NumPy, Matplotlib
-pip install "ultrafast-engine[coatings,hitran]"       # the core and the coatings and hitran plugins
-pip install "ultrafast-engine[plugins]"               # the core and every plugin
-pip install "ultrafast-engine[paper,animate]"         # other extras: paper (SciencePlots), animate (Pillow), all (both and every plugin), test (pytest)
+pip install ultrafast-engine                          # the managed engine and plugins (needs the .NET 10 runtime, https://dotnet.microsoft.com/download), NumPy, Matplotlib
+pip install "ultrafast-engine[paper,animate]"         # optional extras: paper (SciencePlots), animate (Pillow), all (both), test (pytest)
 python -c "import ultrafast as uf; print(uf.version()); print([p.id for p in uf.plugins.installed()])"
 ultrafast plugins list                                 # the command-line program, with the same plugins
 ultrafast-mcp --help                                   # the MCP server for agents (docs/contributing/agents.md)
 ```
 
-| extra | plugin | adds | needs |
-|---|---|---|---|
-| `fitting` | fitting | `transform` elements, `fit`, `backward`; Python `ultrafast_fitting` | |
-| `coatings` | coatings | the `coatings.*` commands (`ultrafast command coatings.response`); Python `ultrafast_coatings` | |
-| `hitran` | hitran | the air index model `"kind": "hitran"`; Python `ultrafast_hitran` | `pip install hitran-api` to download line lists (never shipped) |
-| `ao` | ao | `deformableMirror`, `slm`, `spectralShaper`, `aopdf`; Python `ultrafast_ao` | |
-| `twin` | twin (and fitting) | `ultrafast twin`; Python `ultrafast_twin` | |
-| `gpu`, `cuda`, `opencl` or `metal` | gpu | the `cuda`, `opencl` and `metal` compute back-ends (each of the four names installs all three) | a GPU driver ([graphics cards](#graphics-cards-the-gpu-plugin)) |
-| `zemax` | zemax | `zemax-build`, `zemax-replay`, `zemax-demo` (no OpticStudio extension) | OpticStudio for real exports; the ZOS-API is never shipped |
+| plugin | adds | needs |
+|---|---|---|
+| `fitting` | `transform` elements, `fit`, `backward`; Python `ultrafast_fitting` | |
+| `coatings` | the `coatings.*` commands (`ultrafast command coatings.response`); Python `ultrafast_coatings` | |
+| `hitran` | the air index model `"kind": "hitran"`; Python `ultrafast_hitran` | `pip install hitran-api` to download line lists (never shipped) |
+| `ao` | `deformableMirror`, `slm`, `spectralShaper`, `aopdf`; Python `ultrafast_ao` | |
+| `twin` | `ultrafast twin`; Python `ultrafast_twin` | |
+| `gpu` | the `cuda`, `opencl` and `metal` compute back-ends | a GPU driver ([graphics cards](#graphics-cards-the-gpu-plugin)) |
+| `zemax` | `zemax-build`, `zemax-replay`, `zemax-demo` (no OpticStudio extension) | OpticStudio for real exports; the ZOS-API is never shipped |
 
 !!! note "Apple Accelerate and Intel MKL need no extra"
     There is no `[accelerate]` or `[mkl]` extra. **Apple Accelerate is used by default** on macOS (it is part of the system;
@@ -70,34 +67,29 @@ ultrafast-mcp --help                                   # the MCP server for agen
     used automatically:** set `ULTRAFAST_FFTW_LIBRARY=mkl_rt` to use it for the FFT. Version 1.1.0 will use MKL by default when it
     is installed. `ultrafast devices` shows the FFT and the CPU maths library in use ([speed](reference/speed.md#what-runs-where)).
 
-Change the set with another `pip install "ultrafast-engine[...]"` (it adds) or `pip uninstall ultrafast-engine-hitran` (it removes one).
-Each plugin is a wheel of its own (`ultrafast-engine-<id>`, at exactly the engine's version); you never type those names.
-A missing plugin is named in the error, with the line that installs it:
-`the fitting plugin is not installed: pip install "ultrafast-engine[fitting]", or install.sh --plugins fitting`.
+There is nothing to add or remove: you cannot pick plugins with pip. The older extra names (`[coatings]`, `[hitran]`, `[gpu]`,
+`[cuda]`, `[plugins]` and so on) are still accepted and add nothing. `ULTRAFAST_NO_PLUGINS=1` runs the bare core. To install only
+some plugins, use [`install.sh`](#install-with-the-scripts), [`install.py`](#install-a-release-no-compiling) or a [source build](#build-from-source).
 
-The package name on PyPI is **`ultrafast-engine`**; the module you import is `ultrafast`. The wheels are platform-independent: the core wheel holds
+The package name on PyPI is **`ultrafast-engine`**; the module you import is `ultrafast`. The wheels are platform-independent: the wheel holds
 the managed engine, which needs the .NET 10 runtime (`clr_loader`, which starts it, is a default dependency; `[hosted]` and `[plot]` are kept for
 older instructions), and the command-line program `ultrafast`, which runs with the same runtime (`dotnet` from `DOTNET_ROOT`, the `PATH` or the
-default install folder). No plugin is compiled into it. The NativeAOT engine, which needs no .NET, is not on PyPI: it is the release asset
+default install folder). The plugins are folders in the wheel (`ultrafast_plugins/<id>`), not compiled into the engine. The NativeAOT engine, which needs no .NET, is not on PyPI: it is the release asset
 `python-native`, or build it with `./setup.sh --python --python-engine native`. There is no source distribution: the package needs the compiled engine.
 Plugins that need a vendor library (CUDA, OpenCL) load it from your computer. The OpticStudio extension is never in a wheel.
 
 ### pipx
 
 With pipx the package gets its own environment and `ultrafast`, `ultrafast-agent`, `ultrafast-mcp` and `ultrafast-plot` are put on your path.
-Plugins are named as extras at install time, or injected afterwards as plugin wheels:
+The plugins come with the package:
 
 ```bash
-pipx install "ultrafast-engine[coatings]"                       # the core and the coatings plugin
-pipx inject ultrafast-engine ultrafast-engine-hitran            # add a plugin (ultrafast-engine-<id>)
-pipx upgrade --include-injected ultrafast-engine                # upgrade the core, its extras and the injected plugins
-pipx uninject ultrafast-engine ultrafast-engine-hitran          # remove an injected plugin
-pipx install --force "ultrafast-engine[coatings,fitting]"       # or install again with the set you want
+pipx install ultrafast-engine                                   # the engine and every plugin
+pipx upgrade ultrafast-engine
 pipx uninstall ultrafast-engine
 ```
 
-Keep `--include-injected`: without it `pipx upgrade` leaves an injected plugin at its old version, and each plugin wheel is built for exactly
-one engine version. These commands were tested on macOS (Apple silicon, Python 3.12, pipx 1.22) with wheels built from this repository and
+These commands were tested on macOS (Apple silicon, Python 3.12, pipx 1.22) with wheels built from this repository and
 installed from a folder (`--pip-args="--no-index --find-links <folder>"`, the folder also holding the dependencies), not from PyPI. They have
 not been tested on Linux or Windows. If both pip (or pipx) and [`install.sh`](#install-with-the-scripts) put an `ultrafast` on your path, the
 first one on the `PATH` runs: `ultrafast plugins paths` shows which.
@@ -115,8 +107,8 @@ python install.py --preset python                # the Python package (needs the
 python install.py --preset python-native         # the Python package with the NativeAOT engine (no .NET needed, no plugin folders)
 python install.py --preset full                  # program, plugins, Python package, schemas, docs, examples
 python install.py --include cli plugins.fitting python examples.GettingStarted --dest ~/uf   # pick exactly
-python install.py --include python --plugins coatings hitran     # the Python package and two plugins by name (--all-plugins: every plugin)
-python install.py --find-links ./wheels --plugins coatings       # no release: pip install "ultrafast-engine[coatings]" from a folder of wheels (python build/package.py --python)
+python install.py --include python --plugins coatings hitran     # the program with two plugins, and the Python package (its wheel holds every plugin)
+python install.py --find-links ./wheels --plugins coatings       # no release: pip install the wheel (every plugin) from a folder (python build/package.py --python)
 python install.py --uninstall --include examples                                             # remove part (or all)
 ```
 
@@ -223,7 +215,7 @@ The Python package loads the engine as a native library. Two builds exist:
 | | hosted (default) | native (`--python-engine native`) |
 |---|---|---|
 | needs at run time | the .NET 10 runtime and `clr_loader` | nothing |
-| plugins | as folders or plugin wheels; none compiled in | `gpu`, `hitran`, `ao`, `fitting`, `coatings` compiled in, no others |
+| plugins | as folders (the pip wheel holds all seven); none compiled in | `gpu`, `hitran`, `ao`, `fitting`, `coatings` compiled in, no others |
 | build | any OS, fast | a C toolchain, slower |
 | use it for | development, the pip wheel | the C API, `python-native` |
 
@@ -233,9 +225,9 @@ Python-side details: [Python](reference/python.md).
 
 ### Pip
 
-The pip-installable wheels are release artifacts: `./build.sh --python --plugins all` writes `dist/.../python/` with the core wheel
-`ultrafast_engine-<version>-py3-none-any.whl` and one plugin wheel per plugin `ultrafast_engine_<id>-<version>-py3-none-any.whl`; install from that folder with
-`pip install --find-links dist/.../python "ultrafast-engine[coatings]"`. Maintainers publish them to PyPI with the release workflow ([Releasing](contributing/releasing.md)).
+The pip-installable wheel is a release artefact: `./build.sh --python --plugins all` writes `dist/.../python/` with
+`ultrafast_engine-<version>-py3-none-any.whl`, which holds every plugin; install it from that folder with
+`pip install --find-links dist/.../python ultrafast-engine`. Maintainers publish it to PyPI with the release workflow ([Releasing](contributing/releasing.md)).
 
 ## Plugin folders: check, install, find
 
@@ -305,7 +297,7 @@ overrides the copy that ships with the engine.
 | | folder |
 |---|---|
 | 1 | `ULTRAFAST_PLUGIN_PATH` |
-| 2 | plugin wheels installed by pip (`site-packages/ultrafast_plugins/<id>`, found through the entry points `ultrafast.plugins`); the Python package puts their folder first on `ULTRAFAST_PLUGIN_PATH` before the engine starts, and so does the `ultrafast` command of the pip package |
+| 2 | the plugins of the pip wheel (`site-packages/ultrafast_plugins/<id>`, found through the entry points `ultrafast.plugins`); the Python package puts their folder first on `ULTRAFAST_PLUGIN_PATH` before the engine starts, and so does the `ultrafast` command of the pip package |
 | 3 | `plugins/` next to the engine assembly (the CLI's folder; `ultrafast/bin/hosted/plugins` in a source build of the Python package) |
 | 4 | `artifacts/plugins` of a source checkout (the Python package used from the checkout) |
 | 5 | the user folder: `$ULTRAFAST_HOME/plugins`, default `~/.ultrafast/plugins` |
@@ -315,7 +307,7 @@ overrides the copy that ships with the engine.
 ### Plugins in Python
 
 The Python package imports the Python module of every loaded plugin that declares one (`"python": {"module": ...}`
-in `plugin.json`), from the plugin's `python/` folder, or, for a plugin wheel, from site-packages (there `import ultrafast_coatings`
+in `plugin.json`), from the plugin's `python/` folder, or, for a plugin of the pip wheel, from site-packages (there `import ultrafast_coatings`
 works directly). Its figures join `ultrafast-plot` and its builders become
 available:
 
@@ -431,9 +423,8 @@ More: [Testing](contributing/testing.md), [Releasing](contributing/releasing.md)
 | `.NET 10 SDK is required` | install it from dotnet.microsoft.com; `global.json` pins 10.0.x |
 | `import ultrafast` fails to find a library | no engine is built: `./setup.sh --python`; or set `ULTRAFAST_LIBRARY` |
 | Python runs an old engine (`uf.version()` is not the repository version), or a function is missing, or `dlsym ... symbol not found` | a stale NativeAOT library `python/src/ultrafast/bin/native` is loaded before your new build: `./setup.sh --python --clean-native` |
-| pip install: `the <id> plugin is not installed` | add its extra: `pip install "ultrafast-engine[<id>]"` |
+| pip install: `the <id> plugin is not installed` | unset `ULTRAFAST_NO_PLUGINS`; if the NativeAOT wheel or an old `bin/native` library is in use, it cannot load plugin folders: `pip install -U ultrafast-engine` |
 | pip install: `ultrafast: the command-line program needs the .NET 10 runtime` | install the runtime from dotnet.microsoft.com, or set `DOTNET_ROOT`; or use the self-contained CLI of `install.sh` |
-| `plugin '<id>': ultrafast-engine-<id> X is installed with ultrafast-engine Y` | the plugin and core wheels are released together: `pip install -U "ultrafast-engine[<id>]"` |
 | `uf.plugins.installed()` lists plugins you did not build | the checkout's `artifacts/plugins` is scanned; delete the folders you do not want |
 | net48 build errors on macOS / Linux | install Mono, or skip net48 (the default for `setup.py`) |
 | NativeAOT publish fails | install a C toolchain (Xcode command line tools, `build-essential`, MSVC) |

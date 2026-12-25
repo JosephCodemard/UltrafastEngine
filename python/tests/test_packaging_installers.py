@@ -6,12 +6,12 @@ Opt-in like ``test_packaging_wheels.py``: set ``UF_WHEEL_DIR`` to the folder of 
 ``UF_WHEEL_PIP_ARGS`` says otherwise (``--no-index --find-links <wheelhouse>``). Every case uses a fresh virtual environment, an empty working
 folder and a private ``ULTRAFAST_HOME`` and ``HOME``.
 
-* ``install.py --find-links <wheels> --plugins coatings``: the core wheel and the coatings wheel (nothing else), ``ultrafast command coatings.bragg`` and
+* ``install.py --find-links <wheels> --plugins coatings``: the one wheel (it holds every plugin), ``ultrafast command coatings.bragg`` and
   ``coatings.response`` (15 quarter-wave pairs of explicit indices against the closed form, 1e-9), ``import ultrafast_coatings``, and ``test_coatings_plugin.py`` run against the installed packages
   (``ULTRAFAST_TEST_INSTALLED=1``).
-* ``--all-plugins`` installs all seven, an unknown plugin is an error, the core alone names the extra for a missing plugin.
+* Without ``--plugins`` the wheel still brings every plugin, and an unknown plugin name is still an error.
 * A real release folder (``build/package.py --components cli python plugins.coatings``, ``release_components.py checksums``) installed by ``install.sh``
-  (the program and the plugin folder, no Python) and by ``install.py --include python --plugins coatings`` (the wheels): both answer ``coatings.response``.
+  (the program and the plugin folder, no Python) and by ``install.py --include python --plugins coatings`` (the wheel): both answer ``coatings.response``.
 """
 from __future__ import annotations
 
@@ -71,25 +71,35 @@ def _bragg_peak(exe: Path, cwd: Path, env: dict) -> float:
     return reply["s"]["reflectance"][0]
 
 
-def _pip_names(py: Path, env: dict) -> set:
+def _pip_names(py: Path, env: dict) -> list:
     out = subprocess.run([str(py), "-m", "pip", "list", "--format", "json"], capture_output=True, text=True, check=True, env=env).stdout
-    return {d["name"].lower()[len("ultrafast-engine-"):] for d in json.loads(out) if d["name"].lower().startswith("ultrafast-engine-")}
+    return [d["name"].lower() for d in json.loads(out) if d["name"].lower().startswith("ultrafast")]
 
 
-def test_install_py_find_links_installs_exactly_the_coatings_plugin(tmp_path):
+def _plugins(py: Path, env: dict, cwd: Path) -> list:
+    r = subprocess.run([str(py), "-I", "-c", "import ultrafast, json; print(json.dumps(sorted(p.id for p in ultrafast.plugins.installed())))"],
+                       cwd=cwd, env=env, capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr[-2000:]
+    return json.loads(r.stdout.strip().splitlines()[-1])
+
+
+ALL = sorted(["fitting", "coatings", "hitran", "ao", "twin", "gpu", "zemax"])
+
+
+def test_install_py_find_links_with_a_plugin_name_installs_a_working_plugin(tmp_path):
     py, bindir = _venv(tmp_path)
     env, cwd = _env(tmp_path), tmp_path / "work"
     cwd.mkdir()
     r = _install_py(["--find-links", WHEELS, "--plugins", "coating"], py, env, cwd)          # an alias works too
     assert r.returncode == 0, r.stdout[-2000:] + r.stderr[-2000:]
     assert "ultrafast-engine[coatings]" in r.stdout
-    assert _pip_names(py, env) == {"coatings"}
+    assert _pip_names(py, env) == ["ultrafast-engine"]
     exe = bindir / ("ultrafast.exe" if os.name == "nt" else "ultrafast")
     assert abs(_bragg_peak(exe, cwd, env) - BRAGG_R) < 1e-9
     probe = subprocess.run([str(py), "-I", "-c", "import ultrafast, ultrafast_coatings as co; print(ultrafast.__file__); print(sorted(p.id for p in ultrafast.plugins.installed()))"],
                            cwd=cwd, env=env, capture_output=True, text=True)
     assert probe.returncode == 0, probe.stderr[-2000:]
-    assert str(tmp_path) in probe.stdout and "['coatings']" in probe.stdout
+    assert str(tmp_path) in probe.stdout and "'coatings'" in probe.stdout
     # the plugin's own tests, against the installed packages and not the checkout
     pt = subprocess.run([str(py), "-m", "pip", "install", "-q", "--disable-pip-version-check", *shlex.split(os.environ.get("UF_WHEEL_PIP_ARGS", "")), "pytest"],
                         capture_output=True, text=True, env=env)
@@ -104,7 +114,7 @@ def test_install_py_find_links_installs_exactly_the_coatings_plugin(tmp_path):
         assert " passed" in res.stdout and "skipped" not in res.stdout.splitlines()[-1]
 
 
-def test_install_py_find_links_all_plugins_unknown_names_and_the_core_alone(tmp_path):
+def test_install_py_find_links_without_plugin_names_and_unknown_names(tmp_path):
     py, bindir = _venv(tmp_path)
     env, cwd = _env(tmp_path), tmp_path / "work"
     cwd.mkdir()
@@ -112,14 +122,10 @@ def test_install_py_find_links_all_plugins_unknown_names_and_the_core_alone(tmp_
     assert bad.returncode == 2 and "unknown plugin 'nonsense'" in bad.stderr
     empty = _install_py(["--find-links", str(tmp_path), "--plugins", "coatings"], py, env, cwd)
     assert empty.returncode == 2 and "holds no ultrafast_engine" in empty.stderr
-    assert _install_py(["--find-links", WHEELS], py, env, cwd).returncode == 0                       # the core alone
-    assert _pip_names(py, env) == set()
-    exe = bindir / ("ultrafast.exe" if os.name == "nt" else "ultrafast")
-    (cwd / "b.json").write_text('{"pairs": 15, "lambda0M": 8e-7}')
-    r = subprocess.run([str(exe), "command", "coatings.bragg", "b.json"], cwd=cwd, env=env, capture_output=True, text=True)
-    assert r.returncode != 0 and "coatings" in (r.stdout + r.stderr)
+    assert _install_py(["--find-links", WHEELS], py, env, cwd).returncode == 0
+    assert _pip_names(py, env) == ["ultrafast-engine"] and _plugins(py, env, cwd) == ALL
     assert _install_py(["--find-links", WHEELS, "--all-plugins"], py, env, cwd).returncode == 0
-    assert _pip_names(py, env) == {"fitting", "coatings", "hitran", "ao", "twin", "gpu", "zemax"}
+    assert _plugins(py, env, cwd) == ALL
 
 
 @pytest.mark.skipif(shutil.which("dotnet") is None, reason="needs the .NET SDK to build a release folder")
@@ -147,5 +153,5 @@ def test_a_release_folder_installs_with_install_sh_and_with_install_py(tmp_path)
     py, bindir = _venv(tmp_path / "pyenv") if (tmp_path / "pyenv").mkdir() is None else (None, None)
     r = _install_py(["--include", "python", "--plugins", "coatings", "--base-url", str(folder), "--dest", str(tmp_path / "dest")], py, env, cwd)
     assert r.returncode == 0, r.stdout[-2500:] + r.stderr[-2500:]
-    assert _pip_names(py, env) == {"coatings"}
+    assert _pip_names(py, env) == ["ultrafast-engine"] and _plugins(py, env, cwd) == ALL
     assert abs(_bragg_peak(bindir / ("ultrafast.exe" if os.name == "nt" else "ultrafast"), cwd, env) - BRAGG_R) < 1e-9

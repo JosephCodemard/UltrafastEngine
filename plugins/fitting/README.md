@@ -1,6 +1,6 @@
 # fitting plugin
 
-Install: `pip install "ultrafast-engine[fitting]"`, or from a release `sh install.sh --plugins fitting` (Windows: `install.bat --plugins fitting`) or `python install.py --include python --plugins fitting`. Details: [docs/install.md](../../docs/install.md).
+Install: `pip install ultrafast-engine` (every plugin is in the wheel), or from a release `sh install.sh --plugins fitting` (Windows: `install.bat --plugins fitting`) or `python install.py --include python --plugins fitting`. Details: [docs/install.md](../../docs/install.md).
 
 Makes the model reproduce your lab, then reuses what it learned.
 

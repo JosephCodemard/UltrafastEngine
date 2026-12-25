@@ -8,7 +8,7 @@
     python install.py --include examples.Branched.pump-probe          # one example (shared helpers come with it)
     python install.py --include all --exclude media                   # everything that is built for this platform
     python install.py --include python --plugins coatings hitran      # the Python package and plugins by name (--all-plugins: every plugin)
-    python install.py --find-links DIR --plugins coatings             # no release: pip install "ultrafast-engine[coatings]" from a local wheel folder
+    python install.py --find-links DIR --plugins coatings             # no release: pip install the engine wheel (all plugins) from a local folder
     python install.py --uninstall --include tests                     # remove part ...
     python install.py --uninstall                                     # ... or all
     python install.py --include docs examples --source git            # source folders by git partial clone
@@ -72,8 +72,8 @@ def plugin_id(name: str) -> str:
 
 
 def install_wheels(find_links: str, plugins: list[str], python: str | None = None, dry_run: bool = False, log=print) -> str:
-    """Wheels only, no release: ``pip install --pre --find-links <folder> ultrafast-engine[<plugins>]`` (the folder holds the core wheel and one
-    wheel per plugin, as ``build/package.py --python`` writes it). Returns the requirement. ``--pre`` because an alpha or release-candidate folder is
+    """Wheels only, no release: ``pip install --pre --find-links <folder> ultrafast-engine[<plugins>]`` (the folder holds the one wheel, which contains
+    every plugin whatever is named here, as ``build/package.py --python`` writes it). Returns the requirement. ``--pre`` because an alpha or release-candidate folder is
     a pre-release; pip still takes dependencies (numpy ...) from the index unless ``PIP_NO_INDEX`` / ``PIP_FIND_LINKS`` say otherwise."""
     folder = Path(find_links).expanduser().resolve()
     if not folder.is_dir() or not list(folder.glob("ultrafast_engine-*.whl")):
@@ -334,7 +334,7 @@ def _pip(python: str, args: list[str], log, dry: bool) -> None:
 
 def _pip_spec(spec: str, plan) -> str:
     """The pip requirement of a wheel component, with the extra of every selected plugin (``plugins.coatings`` ->
-    ``ultrafast-engine[hosted,coatings]``): the core wheel has no plugin; each plugin is a wheel of its own in the same folder."""
+    ``ultrafast-engine[hosted,coatings]``): the extras add nothing, since the wheel holds every plugin."""
     ids = sorted(n.split(".", 1)[1] for n in plan if n.startswith("plugins."))
     m = re.match(r"^(ultrafast-engine)(?:\[([^\]]*)\])?$", spec)
     if not ids or not m:

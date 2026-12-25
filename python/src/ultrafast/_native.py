@@ -254,8 +254,8 @@ class Library:
 
 
 def hand_over_plugin_path() -> None:
-    """Put the plugin wheels' folders (``pip install "ultrafast-engine[coatings]"``) on ``ULTRAFAST_PLUGIN_PATH`` before the
-    managed engine starts, so its plugin search (C# ``PluginManager.SearchPaths``) sees exactly the installed plugin wheels.
+    """Put the plugin folders of the installed wheel (``pip install ultrafast-engine``) on ``ULTRAFAST_PLUGIN_PATH`` before the
+    managed engine starts, so its plugin search (C# ``PluginManager.SearchPaths``) sees the same plugins.
     Subprocesses (the ``ultrafast`` command, the MCP server) inherit it. ``ULTRAFAST_NO_PLUGINS=1`` leaves it unchanged."""
     if os.environ.get("ULTRAFAST_NO_PLUGINS") == "1":
         return

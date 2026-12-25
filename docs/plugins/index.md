@@ -1,7 +1,7 @@
 # Plugins
 
 The core engine is complete on its own. Capabilities that not everyone needs, or that depend on outside software,
-ship as **plugins**: installed separately, loaded through public interfaces, never required by the core.
+ship as **plugins**: folders of their own, loaded through public interfaces, never required by the core.
 
 | plugin | what it adds | page |
 |---|---|---|
@@ -13,7 +13,7 @@ ship as **plugins**: installed separately, loaded through public interfaces, nev
 | `gpu` | compute back-ends `cuda` (NVIDIA), `opencl` (any double-precision OpenCL GPU) and `metal` (Apple, single precision): 1-D, spatial and carrier-resolved propagation, crystals and gain on the GPU, used by `"compute": {"backend": "auto"}`; `ultrafast devices` | [GPU](gpu.md) |
 | `hitran` | the air index model `"kind": "hitran"`: Voigt absorption lines and Kramers-Kronig-consistent dispersion of H2O, CO2 and O2 from HITRAN data you download (`python -m ultrafast_hitran download H2O`); with `grid.tail` the ring-down of the lines is carried on a long linear grid | [HITRAN](hitran.md) |
 
-All seven ship with the engine and are installed in the CLI's and the Python package's `plugins/` folders by every build.
+`pip install ultrafast-engine` brings all seven. All seven ship with the engine and are installed in the CLI's and the Python package's `plugins/` folders by every build.
 How to install plugins elsewhere, check them and fix loading problems: [Installing plugins](../install.md#plugin-folders-check-install-find). How
 plugins are written: [Plugin system](../reference/plugins.md).
 

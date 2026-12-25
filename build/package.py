@@ -229,7 +229,6 @@ class Builder:
         self._plugins_built = False
         self._core_built = False
         self._hosted_wheel = None
-        self._plugin_wheels: list[Path] = []
         self._aot = {}
 
     # plugins -------------------------------------------------------------------------------------
@@ -327,16 +326,6 @@ class Builder:
         """Likewise the fitting plugin (transform elements, fits, backward propagation)."""
         return [] if "fitting" in self.a.plugins else ["-p:UF_WITH_FITTING=false"]
 
-    def plugin_wheels(self) -> list[Path]:
-        """One ``ultrafast_engine_<id>-<ver>-py3-none-any.whl`` per selected plugin (build_plugin_wheel)."""
-        if not self.a.plugins:
-            return []
-        self.build_plugins()
-        if Log.dry:
-            return []
-        out = self.cache / "wheel-plugins"
-        return [build_plugin_wheel(pid, out) for pid in self.a.plugins]
-
     def _compiled_in_flags(self):
         return self._gpu_flag() + self._hitran_flag() + self._ao_flag() + self._fitting_flag() + self._coatings_flag()
 
@@ -378,11 +367,9 @@ class Builder:
         if engine == "hosted":
             if self._hosted_wheel is None:
                 self._hosted_wheel = self._wheel("hosted", None)
-                self._plugin_wheels = self.plugin_wheels()
             if self._hosted_wheel and not Log.dry:
                 dst.mkdir(parents=True, exist_ok=True)
-                for w in [self._hosted_wheel] + self._plugin_wheels:
-                    shutil.copy2(w, dst / w.name)
+                shutil.copy2(self._hosted_wheel, dst / self._hosted_wheel.name)
         else:
             left = [p for p in self.a.plugins if p not in ("gpu", "hitran", "ao", "fitting", "coatings")]
             if left:
@@ -409,7 +396,7 @@ class Builder:
         binp = pkg / "bin"
         if engine == "hosted":
             # core only: no plugin compiled in (UF_NO_AOT; the csproj compiles plugins in only for NativeAOT) and no plugin
-            # folder; plugins come from the plugin wheels (build_plugin_wheel), selected by the extras of python/pyproject.toml
+            # folder next to it; the selected plugins (default: all) go into the wheel as ultrafast_plugins/<id>/ (stage_plugin)
             run(["dotnet", "build", NATIVE, "-c", "Release", "-nologo", "-p:UF_NO_AOT=true", "-p:GenerateDocumentationFile=false", "-o", binp / "hosted"]
                 + ["-p:UF_WITH_%s=false" % pid.upper() for pid in COMPILED_IN])
             # the `ultrafast` console script (ultrafast._cli) runs this framework-dependent CLI with the .NET 10 runtime
@@ -429,9 +416,17 @@ class Builder:
                     if p.suffix in (".dll", ".so", ".dylib") and p.stem.replace("lib", "", 1) == "ultrafast":
                         name = p.name if os_of(rid) == "win" or p.name.startswith("lib") else "lib" + p.name
                         shutil.copy2(p, binp / "native" / name)
+        entry_points = {}
+        if engine == "hosted" and self.a.plugins:
+            self.build_plugins()
+            if not Log.dry:
+                for pid in self.a.plugins:
+                    stage_plugin(pid, stage)
+                entry_points = {"ultrafast.plugins": {pid: "ultrafast_plugins." + pid for pid in self.a.plugins}}
         if Log.dry:
             return None
-        return build_wheel(stage, self.cache / ("wheel-" + engine + ("-" + rid if rid else "")), "any" if engine == "hosted" else wheel_platform(rid))
+        return build_wheel(stage, self.cache / ("wheel-" + engine + ("-" + rid if rid else "")), "any" if engine == "hosted" else wheel_platform(rid),
+                           entry_points=entry_points)
 
     # OpticStudio extension ---------------------------------------------------------------------------
     def zemax(self, rid, root: Path):
@@ -541,12 +536,7 @@ def _pyproject():
     if v:
         if not re.match(r"^\d+\.\d+\.\d+((?:a|rc)\d+)?$", v) or not v.startswith(d["version"]):
             raise SystemExit("UF_WHEEL_VERSION=%s: expected %s optionally followed by aN or rcN" % (v, d["version"]))
-        base = d["version"]
         d["version"] = v
-        # the extras pin the plugin wheels at exactly the base version: an alpha base must pin alpha plugins
-        pin = re.compile(r"^(ultrafast-engine-[a-z0-9]+)==" + re.escape(base) + "$")
-        d["optional-dependencies"] = {k: [pin.sub(r"\g<1>==" + v, dep) for dep in deps]
-                                      for k, deps in (d.get("optional-dependencies") or {}).items()}
     return d
 
 
@@ -630,58 +620,39 @@ def build_wheel(stage: Path, out: Path, plat: str, meta=None, readme=None, entry
     return whl
 
 
-# ---------------------------------------------------------------------------------------------------- plugin wheels
-def plugin_dist(pid: str) -> str:
-    """The internal pip distribution of a plugin (never typed by users: ``pip install "ultrafast-engine[<id>]"``)."""
-    return "ultrafast-engine-" + pid
-
-
-def build_plugin_wheel(pid: str, out: Path, src: Path | None = None) -> Path:
-    """``ultrafast_engine_<id>-<ver>-py3-none-any.whl`` from the laid-out plugin folder ``src`` (default
-    ``artifacts/plugins/<id>``, written by build/Plugin.targets). Layout (docs/contributing/releasing.md):
+# ---------------------------------------------------------------------------------------------------- plugins of the wheel
+def stage_plugin(pid: str, stage: Path, src: Path | None = None) -> None:
+    """Lay the built plugin folder ``src`` (default ``artifacts/plugins/<id>``, written by build/Plugin.targets) into the
+    wheel folder ``stage``. Layout (docs/contributing/releasing.md):
 
         ultrafast_plugins/<id>/plugin.json, README.md, lib/net10.0/*.dll   (namespace package: no __init__.py)
         <python module>/...                                                 (top level, from <src>/python; if any)
-        entry point [ultrafast.plugins] <id> = ultrafast_plugins.<id>
 
-    net10.0 only (net48 is for OpticStudio / .NET Framework hosts: the plugins.<id> release asset), no .pdb / .xml, never a
-    ZOS-API file. Requires-Dist: numpy when the plugin has a Python module, the plugins named in ``plugin.json`` "requires"
-    (twin -> fitting) at the same version; **never** ultrafast-engine (the base pulls plugins through its extras: no cycle)."""
+    The wheel names each in the entry point [ultrafast.plugins] <id> = ultrafast_plugins.<id>. net10.0 only (net48 is for
+    OpticStudio / .NET Framework hosts: the plugins.<id> release asset), no .pdb / .xml, never a ZOS-API file. The plugins
+    need no third-party package beyond the wheel's own dependencies (hitran-api, to download line lists, is the user's)."""
     src = Path(src) if src else REPO / "artifacts" / "plugins" / pid
     man = json.loads((src / "plugin.json").read_text(encoding="utf-8"))
     if man.get("id") != pid:
         raise SystemExit("%s: plugin.json id is %r, expected %r" % (src, man.get("id"), pid))
-    ver = _pyproject()["version"]
-    stage = Path(tempfile.mkdtemp(prefix="uf-plugin-wheel-"))
-    try:
-        dst = stage / "ultrafast_plugins" / pid
-        dst.mkdir(parents=True)
-        for n in ("plugin.json", "README.md"):
-            if (src / n).is_file():
-                shutil.copy2(src / n, dst / n)
-        lib = src / "lib" / "net10.0"
-        if not lib.is_dir():
-            raise SystemExit("plugin %s has no lib/net10.0 in %s: build it first (dotnet build %s)" % (pid, src, PLUGINS.get(pid, ("?",))[0]))
-        copy_tree(lib, dst / "lib" / "net10.0", symbols=False, exclude=("*.xml",))
-        module = (man.get("python") or {}).get("module")
-        deps = []
-        if module:
-            pysrc = src / "python" / module
-            if not pysrc.is_dir():
-                raise SystemExit("plugin %s names the Python module %s, which is not in %s" % (pid, module, src / "python"))
-            shutil.copytree(pysrc, stage / module, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
-            deps.append("numpy>=1.21")
-        deps += ["%s==%s" % (plugin_dist(r), ver) for r in man.get("requires") or []]
-        bad = [p for p in stage.rglob("*") if rc.forbidden(p.name)]
-        if bad:
-            raise SystemExit("ZOS-API files in the %s plugin wheel (Ansys property, never packaged): %s" % (pid, ", ".join(map(str, bad))))
-        meta = {"name": plugin_dist(pid), "version": ver, "requires-python": ">=3.10", "dependencies": deps,
-                "description": "%s: plugin of UltrafastEngine; install it with pip install \"ultrafast-engine[%s]\"" % (man.get("name", pid), pid)}
-        readme = src / "README.md"
-        return build_wheel(stage, Path(out), "any", meta=meta, readme=readme if readme.is_file() else None,
-                           entry_points={"ultrafast.plugins": {pid: "ultrafast_plugins." + pid}})
-    finally:
-        shutil.rmtree(stage, ignore_errors=True)
+    dst = stage / "ultrafast_plugins" / pid
+    dst.mkdir(parents=True)
+    for n in ("plugin.json", "README.md"):
+        if (src / n).is_file():
+            shutil.copy2(src / n, dst / n)
+    lib = src / "lib" / "net10.0"
+    if not lib.is_dir():
+        raise SystemExit("plugin %s has no lib/net10.0 in %s: build it first (dotnet build %s)" % (pid, src, PLUGINS.get(pid, ("?",))[0]))
+    copy_tree(lib, dst / "lib" / "net10.0", symbols=False, exclude=("*.xml",))
+    module = (man.get("python") or {}).get("module")
+    if module:
+        pysrc = src / "python" / module
+        if not pysrc.is_dir():
+            raise SystemExit("plugin %s names the Python module %s, which is not in %s" % (pid, module, src / "python"))
+        shutil.copytree(pysrc, stage / module, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+    bad = [p for p in stage.rglob("*") if rc.forbidden(p.name)]
+    if bad:
+        raise SystemExit("ZOS-API files in the %s plugin of the wheel (Ansys property, never packaged): %s" % (pid, ", ".join(map(str, bad))))
 
 
 # ---------------------------------------------------------------------------------------------------- examples wheel
@@ -814,14 +785,14 @@ endif()
 PY_README = """# UltrafastEngine {ver} for Python ({engine} engine)
 
 ```bash
-pip install --find-links . "ultrafast-engine[coatings,hitran]"    # the engine and only the plugins named (or [plugins]: all)
+pip install --find-links . ultrafast-engine
 python -c "import ultrafast as uf; print(uf.version())"
 ultrafast plugins list
 ```
 
 * **hosted** (`ultrafast_engine-{ver}-py3-none-any.whl`, any OS): needs the .NET 10 runtime (https://dotnet.microsoft.com/download).
-  No plugin is built in: each plugin is its own wheel (`ultrafast_engine_<id>-{ver}-py3-none-any.whl`), installed by the extra of
-  the same name. Includes the `ultrafast` command (framework-dependent).
+  The wheel holds the engine and the plugins (`ultrafast_plugins/<id>/`), none compiled in. Includes the `ultrafast` command
+  (framework-dependent).
 * **native** wheel (this platform only, release asset python-native): the NativeAOT engine, no .NET needed; the gpu, hitran, ao,
   coatings and fitting plugins are compiled in, no others; no `ultrafast` command, no plugin Python modules.
 

@@ -1,11 +1,11 @@
 """The ``ultrafast`` command of the pip package: runs the command-line program shipped in the wheel.
 
 What it does: finds ``ultrafast/bin/cli/ultrafast.dll`` (the framework-dependent CLI, its own copy of the engine), finds
-the ``dotnet`` host (``DOTNET_ROOT``, then ``PATH``, then the default install folders), hands the plugin wheels' folders
+the ``dotnet`` host (``DOTNET_ROOT``, then ``PATH``, then the default install folders), hands the wheel's plugin folders
 to the engine through ``ULTRAFAST_PLUGIN_PATH`` (as the Python package does, ``plugins.engine_plugin_path``) and runs
 ``dotnet ultrafast.dll <args>`` with the same exit status (``ULTRAFAST_PYTHON``, unless set, names this interpreter for
-verbs that start Python, such as ``ultrafast twin``). So ``pip install "ultrafast-engine[coatings]"`` gives
-``ultrafast command coatings.response ...`` and ``ultrafast plugins list`` shows exactly the installed plugin wheels.
+verbs that start Python, such as ``ultrafast twin``). So ``pip install ultrafast-engine`` gives
+``ultrafast command coatings.response ...`` and ``ultrafast plugins list`` shows the plugins of the wheel.
 
 Needs the .NET 10 runtime (https://dotnet.microsoft.com/download/dotnet/10.0); the CLI from ``install.sh`` /
 ``install.bat`` is self-contained instead (docs/install.md). ``ULTRAFAST_CLI`` selects another ``ultrafast.dll``.

@@ -345,7 +345,7 @@ Each folder under `plugins/` holds a `plugin.json` (id, entry class, `requires`)
 
 | module | what it does |
 |---|---|
-| `ultrafast/_native.py` | finds and loads the engine library; hands the plugin wheels' folders to the engine (`ULTRAFAST_PLUGIN_PATH`) |
+| `ultrafast/_native.py` | finds and loads the engine library; hands the wheel's plugin folders to the engine (`ULTRAFAST_PLUGIN_PATH`) |
 | `ultrafast/_cli.py` | the `ultrafast` console script of the pip package: runs `bin/cli/ultrafast.dll` with the .NET 10 runtime |
 | `ultrafast/components/` | `optics.py`, `media.py`, `polarisation.py`, `crystals.py`, `fibres.py`, `amplifiers.py`, `splitters.py`: the builders by kind |
 | `ultrafast/laser.py`, `materials.py`, `measured.py`, `plugins.py` | oscillator builders; the material library; recorded data and comparisons; installed plugins (folders and plugin wheels, entry points `ultrafast.plugins`) and their Python parts |

@@ -78,7 +78,7 @@ figure, is the [Python quick start](https://josephcodemard.github.io/UltrafastEn
 
 ## Extras
 
-`pip install ultrafast-engine` is enough to **simulate and plot**. It installs NumPy, `clr_loader` (which starts the engine on .NET)
+`pip install ultrafast-engine` is enough to **simulate and plot**. It installs the engine with all seven plugins, NumPy, `clr_loader` (which starts the engine on .NET)
 and Matplotlib. Extras add optional features; combine them with commas, for example `pip install "ultrafast-engine[paper,animate]"`.
 
 | you want to ... | install | adds |

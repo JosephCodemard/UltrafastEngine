@@ -9,7 +9,7 @@ The line data are **not** part of the plugin or the engine: HITRAN has its own t
 
 ## Install and get the data
 
-Install it with `pip install "ultrafast-engine[hitran]"` or `install.sh --plugins hitran` (source builds: `--plugins hitran`; the NativeAOT C
+It comes with `pip install ultrafast-engine`; otherwise use `install.sh --plugins hitran` (source builds: `--plugins hitran`; the NativeAOT C
 library has it compiled in). Download the lines with the HITRAN API (`pip install hitran-api`; the module is
 `hapi`, or `hapi2` in the newer release). **You download the data yourself, under HITRAN's terms of use** ([hitran.org](https://hitran.org));
 this project never redistributes them and the repository holds none:

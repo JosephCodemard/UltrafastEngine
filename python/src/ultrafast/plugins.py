@@ -6,14 +6,14 @@ assemblies itself; this module finds the same folders and imports each plugin's 
 given id):
 
 1. ``ULTRAFAST_PLUGIN_PATH`` (folders separated by ``os.pathsep``)
-2. plugin wheels installed by pip (``pip install "ultrafast-engine[coatings]"`` installs ``ultrafast-engine-coatings``):
+2. the plugins inside the installed wheel (``pip install ultrafast-engine`` brings all of them):
    the entry points of group ``ultrafast.plugins`` (``coatings = ultrafast_plugins.coatings``), then any
    ``<sys.path entry>/ultrafast_plugins/<id>/plugin.json`` (an implicit namespace package, no ``__init__.py``)
 3. ``plugins/`` next to the hosted engine of this package (``ultrafast/bin/hosted/plugins``)
 4. ``artifacts/plugins`` of the source checkout this package lives in (development)
 5. the user folder: ``$ULTRAFAST_HOME/plugins`` or ``~/.ultrafast/plugins``
 
-Set ``ULTRAFAST_NO_PLUGINS=1`` to skip them. A plugin wheel's Python module is a top-level package of site-packages
+Set ``ULTRAFAST_NO_PLUGINS=1`` to skip them. A wheel plugin's Python module is a top-level package of site-packages
 (``import ultrafast_coatings`` works directly); a plugin folder's module is imported from ``<folder>/python``.
 Before the hosted engine starts, :func:`engine_plugin_path` hands the wheel plugin folders to the C# engine through
 ``ULTRAFAST_PLUGIN_PATH`` (``_native.py``, ``_cli.py``), so Python and the engine see the same plugins.
@@ -55,11 +55,11 @@ class PluginInfo:
     folder: Path
     python_module: Optional[str] = None
     commands: List[str] = field(default_factory=list)
-    distribution: Optional[str] = None    # the pip distribution (``ultrafast-engine-coatings``) for a wheel plugin, else None
+    distribution: Optional[str] = None    # the pip distribution (``ultrafast-engine``) for a wheel plugin, else None
 
 
 def wheel_plugin_folders() -> List[Path]:
-    """Plugin folders installed by pip (plugin wheels), in a stable order: the entry points of group
+    """Plugin folders installed by pip (inside the wheel), in a stable order: the entry points of group
     ``ultrafast.plugins`` (located without importing anything), then ``<sys.path entry>/ultrafast_plugins/<id>/``."""
     out: List[Path] = []
     try:
@@ -148,7 +148,7 @@ def installed() -> List[PluginInfo]:
                 continue
             found[pid] = PluginInfo(pid, m.get("name", pid), m.get("version", "0"), m.get("description", ""), sub,
                                     (m.get("python") or {}).get("module"), list(m.get("commands") or []),
-                                    "ultrafast-engine-" + pid if sub.parent.name == NAMESPACE else None)
+                                    "ultrafast-engine" if sub.parent.name == NAMESPACE else None)
     return list(found.values())
 
 
@@ -167,13 +167,11 @@ def load_python_plugins() -> Dict[str, ModuleType]:
         if not p.python_module:
             continue
         pydir = p.folder / "python"
-        if p.distribution is not None:
-            _check_version(p)
-        elif pydir.is_dir():
+        if p.distribution is None:            # a plugin folder; a wheel plugin's module is already in site-packages
+            if not pydir.is_dir():
+                continue
             if str(pydir) not in sys.path:
                 sys.path.insert(0, str(pydir))
-        else:
-            continue
         try:
             mod = importlib.import_module(p.python_module)
             if hasattr(mod, "register"):
@@ -182,18 +180,6 @@ def load_python_plugins() -> Dict[str, ModuleType]:
         except Exception as e:  # noqa: BLE001 -- a broken plugin must not break the engine
             warnings.warn(f"plugin '{p.id}': Python module {p.python_module} not loaded ({e})")
     return dict(_loaded)
-
-
-def _check_version(p: PluginInfo) -> None:
-    """Warn when a plugin wheel's version is not this package's (the extras pin them equal)."""
-    try:
-        from . import __version__ as base
-        ver = importlib.metadata.version(p.distribution or "")
-    except Exception:  # noqa: BLE001
-        return
-    if ver != base:
-        warnings.warn(f"plugin '{p.id}': {p.distribution} {ver} is installed with ultrafast-engine {base}; they are released "
-                      f"together. Update both: pip install -U \"ultrafast-engine[{p.id}]\"")
 
 
 def module(plugin_id: str) -> Optional[ModuleType]:

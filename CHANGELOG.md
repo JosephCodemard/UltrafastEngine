@@ -2,6 +2,9 @@
 
 ## 1.0.0 (2026-12-25)
 
+**One PyPI distribution**
+- Changed: `pip install ultrafast-engine` installs the engine and all seven plugins (fitting, coatings, hitran, ao, twin, gpu, zemax) from one wheel; there are no `ultrafast-engine-<id>` distributions. The extra names (`[coatings]`, `[plugins]` ...) are still accepted and add nothing. Source builds (`--plugins`) and the release installers still select plugins; `ULTRAFAST_NO_PLUGINS=1` runs the bare core.
+
 **.NET Framework 4.8 and Mono: blown-up fields are refused**
 - Fixed: the dispersive bidirectional solver reported convergence when the field had become NaN. It now refuses the case, as it refuses other cases that do not converge.
 - Fixed: an ionisation rate that blows up the field gave "Function does not accept floating point Not-a-Number values" on some runtimes; it now gives the same explanation as elsewhere.

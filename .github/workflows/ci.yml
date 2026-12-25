@@ -234,7 +234,7 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      - name: Build the core wheel and the seven plugin wheels
+      - name: Build the wheel (engine and all seven plugins)
         run: python build/package.py --python --plugins all --platform portable --no-archive --out dist
       - name: Install pytest
         run: python -m pip install pytest

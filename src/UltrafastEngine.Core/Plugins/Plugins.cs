@@ -212,12 +212,12 @@ namespace UltrafastEngine.Plugins
         /// <summary>Is a plugin with this id loaded?</summary>
         public static bool Has(string id) { EnsureLoaded(); lock (Lock) return _ids.Contains(id); }
 
-        /// <summary>Ids of the first-party plugins (plugins/&lt;id&gt; in the repository); each has the pip extra of the same name.</summary>
+        /// <summary>Ids of the first-party plugins (plugins/&lt;id&gt; in the repository); the pip wheel holds all of them.</summary>
         public static readonly IReadOnlyList<string> FirstPartyIds = new[] { "fitting", "coatings", "hitran", "ao", "twin", "gpu", "zemax" };
 
-        /// <summary>How to install a missing plugin, for error messages: <c>the &lt;id&gt; plugin is not installed: pip install "ultrafast-engine[&lt;id&gt;]", or install.sh --plugins &lt;id&gt; (docs/install.md)</c>.</summary>
+        /// <summary>How to install a missing plugin, for error messages: <c>the &lt;id&gt; plugin is not installed: pip install ultrafast-engine (the wheel holds every plugin), or install.sh --plugins &lt;id&gt; (docs/install.md)</c>.</summary>
         public static string MissingPluginHint(string id)
-            => "the " + id + " plugin is not installed: pip install \"ultrafast-engine[" + id + "]\", or install.sh --plugins " + id + " (docs/install.md)";
+            => "the " + id + " plugin is not installed: pip install ultrafast-engine (the wheel holds every plugin), or install.sh --plugins " + id + " (docs/install.md)";
 
         /// <summary>The first-party plugin that provides a JSON command or CLI verb (<c>coatings.response</c> -> coatings,
         /// <c>hitran.fid</c> -> hitran, <c>twin</c> -> twin, <c>zemax-build</c> -> zemax), or null.</summary>

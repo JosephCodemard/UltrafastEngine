@@ -6,7 +6,7 @@ repository.** HITRAN is distributed under its own [terms of use](https://hitran.
 redistributes it. You download the lines yourself, once:
 
 ```bash
-pip install hitran-api                          # or: pip install "ultrafast-engine[hitran]"
+pip install hitran-api                          # the HITRAN API is not a dependency of ultrafast-engine
 python3 docs/assets/hitran/fetch_subset.py      # needs a network connection
 ```
 

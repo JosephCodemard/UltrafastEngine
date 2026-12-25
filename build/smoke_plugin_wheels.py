@@ -10,10 +10,10 @@ source exist, and that every public function has a readable signature. A missing
 package list therefore fails.
 
 How a plugin is installed (first route that applies; the script says which it used):
-  * ``--wheel-dir DIR`` holding ``ultrafast_engine_<id>-*.whl``: ``pip install --no-deps`` of that wheel (the release wheels);
-  * ``artifacts/plugins/<id>/lib/net10.0`` laid out by a plugin build: the plugin wheel is built with
-    ``build/package.py build_plugin_wheel`` (the PyPI layout: ``ultrafast_plugins/<id>/`` + the top-level module) and installed
-    with ``pip install --no-deps``;
+  * ``--wheel-dir DIR`` holding ``ultrafast_engine-*.whl``: the release wheel, which holds every plugin, is installed instead of
+    the base package;
+  * ``artifacts/plugins/<id>/lib/net10.0`` laid out by a plugin build: the plugin is laid into the environment as the wheel
+    holds it (``build/package.py stage_plugin``: ``ultrafast_plugins/<id>/`` + the top-level module);
   * otherwise (no .NET build, e.g. the release light-tests job): a plugin folder install. ``plugins/<id>/`` is copied into
     the environment's ``plugins/<id>/`` folder and its ``python/`` folder is put on the path with a ``.pth`` file, which is how
     plugin folders work (``ultrafast.plugins``).
@@ -118,28 +118,28 @@ def stage_base(tmp: Path) -> Path:
     return dst
 
 
-def install_plugin(pid: str, py: Path, site: Path, tmp: Path, wheel_dir: Path | None = None):
+def install_plugin(pid: str, py: Path, site: Path, tmp: Path, wheel: Path | None = None):
     src = PLUGINS / pid
-    wheels = sorted(wheel_dir.glob("ultrafast_engine_%s-*.whl" % pid)) if wheel_dir else []
-    if wheels:
-        r = run([py, "-m", "pip", "install", "--no-deps", "--quiet", wheels[-1]])
-        return "wheel %s" % wheels[-1].name, r
+    ok = subprocess.CompletedProcess([], 0, "", "")
+    if wheel:
+        return "wheel %s" % wheel.name, ok                # installed with the base
     if (REPO / "artifacts" / "plugins" / pid / "lib" / "net10.0").is_dir():
         sys.path.insert(0, str(REPO / "build"))
-        import package                                   # noqa: E402 -- the packager's own plugin wheel
-        whl = package.build_plugin_wheel(pid, tmp / "wheels")
-        r = run([py, "-m", "pip", "install", "--no-deps", "--quiet", whl])
-        return "plugin wheel built from artifacts/plugins", r
+        import package                                   # noqa: E402 -- the packager's own wheel layout
+        stage = tmp / "stage" / pid
+        package.stage_plugin(pid, stage)
+        shutil.copytree(stage, site, dirs_exist_ok=True)
+        return "wheel layout from artifacts/plugins", ok
     dst = tmp / "plugins" / pid
     shutil.copytree(src, dst, ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "src", "tools", "lib"))
     (site / f"uf_plugin_{pid}.pth").write_text(str(dst / "python") + "\n", encoding="utf-8")
-    return "plugin folder install (no pyproject.toml yet)", subprocess.CompletedProcess([], 0, "", "")
+    return "plugin folder install", ok
 
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--plugins", nargs="+", metavar="ID", help="only these plugins (default: every plugin with Python)")
-    ap.add_argument("--wheel-dir", type=Path, help="install the plugin wheels found here (ultrafast_engine_<id>-*.whl)")
+    ap.add_argument("--wheel-dir", type=Path, help="install the wheel found here (ultrafast_engine-*.whl) instead of the base package")
     ap.add_argument("--keep", action="store_true", help="keep the temporary folder and print its path")
     ap.add_argument("--list", action="store_true", help="list the plugins that ship Python and exit")
     a = ap.parse_args(argv)
@@ -162,8 +162,14 @@ def main(argv=None) -> int:
             print("cannot create a virtual environment:\n" + r.stderr, file=sys.stderr)
             return 2
         py = venv_python(venv)
-        base = stage_base(tmp)
-        r = run([py, "-m", "pip", "install", "--quiet", "--disable-pip-version-check", base])
+        wheel = None
+        if a.wheel_dir:
+            found = sorted(a.wheel_dir.glob("ultrafast_engine-*.whl"))
+            if not found:
+                print(f"no ultrafast_engine-*.whl in {a.wheel_dir}", file=sys.stderr)
+                return 1
+            wheel = found[-1].resolve()
+        r = run([py, "-m", "pip", "install", "--quiet", "--disable-pip-version-check", wheel or stage_base(tmp)])
         if r.returncode:
             print("cannot install the base package (no network?):\n" + r.stderr[-1500:], file=sys.stderr)
             return 2
@@ -172,7 +178,7 @@ def main(argv=None) -> int:
         neutral.mkdir()
         failed = 0
         for pid in ids:
-            route, r = install_plugin(pid, py, site, tmp, a.wheel_dir)
+            route, r = install_plugin(pid, py, site, tmp, wheel)
             if r.returncode:
                 print(f"FAIL {pid}: install ({route}) failed:\n{r.stderr[-1500:]}")
                 failed += 1

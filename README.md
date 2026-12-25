@@ -45,7 +45,7 @@ pip install ultrafast-engine
 ```
 
 Python 3.10 or newer. The package runs the engine on the free [.NET 10 runtime](https://dotnet.microsoft.com/download/dotnet/10.0),
-so install that once. The command line, a source build, the C API and the individual plugins are described in
+so install that once. It brings the command-line program and all seven plugins. A source build, the C API and installing selected plugins are described in
 [Install and build](docs/install.md).
 
 ## Quick start

@@ -998,7 +998,7 @@ An installed plugin folder (from its ``plugin.json``).
 
 ### `wheel_plugin_folders() -> List[Path]`
 
-Plugin folders installed by pip (plugin wheels), in a stable order: the entry points of group ``ultrafast.plugins`` (located without importing anything), then ``<sys.path entry>/ultrafast_plugins/<id>/``.
+Plugin folders installed by pip (inside the wheel), in a stable order: the entry points of group ``ultrafast.plugins`` (located without importing anything), then ``<sys.path entry>/ultrafast_plugins/<id>/``.
 
 ### `engine_plugin_path(env: Optional[Dict[str, str]] = None) -> Optional[str]`
 
