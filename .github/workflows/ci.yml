@@ -130,11 +130,11 @@ jobs:
     name: C# tests, .NET Framework 4.8 build on Mono, including slow
     if: github.event_name != 'push' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
+    timeout-minutes: 180
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-dotnet@v6
@@ -146,8 +146,8 @@ jobs:
         run: sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 install -y pocl-opencl-icd ocl-icd-libopencl1 clinfo
       - name: Build everything
         run: dotnet build UltrafastEngine.sln -c Release
-      - name: C# tests, .NET Framework 4.8 build on Mono, including slow (shard ${{ matrix.shard }} of 5)
-        run: mono tests/UltrafastEngine.Tests/bin/Release/net48/UltrafastEngine.Tests.exe --slow --shard ${{ matrix.shard }}/5
+      - name: C# tests, .NET Framework 4.8 build on Mono, including slow (shard ${{ matrix.shard }} of 8)
+        run: mono tests/UltrafastEngine.Tests/bin/Release/net48/UltrafastEngine.Tests.exe --slow --shard ${{ matrix.shard }}/8
 
   tests-macos-windows:
     name: C# and Python tests (per operating system)

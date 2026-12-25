@@ -148,6 +148,9 @@ namespace UltrafastEngine.Engine
             }
         }
 
+        /// <summary>The larger of two values, NaN if either is (Math.Max does not promise that on every runtime: Mono).</summary>
+        private static double MaxKeepingNaN(double max, double value) => double.IsNaN(value) || value > max ? value : max;
+
         /// <summary>Adds the Kerr phase g w (|a|^2 + 2 |other|^2) to a wave at a plane: returns the change of its spectrum and records |a|^2.</summary>
         private static void Kick(Complex[] spectrum, Complex[] work, double[] own, double[] other, double gammaW, Complex[] increment)
         {
@@ -220,7 +223,7 @@ namespace UltrafastEngine.Engine
                 for (int i = 0; i < n; i++)
                 {
                     var next = (s.Tf[i] * s.Input[i] + s.Rf[i] * eta[0][i] + inc[i]) / (1 - s.Rf[i] * rho[0][i]);
-                    change = Math.Max(change, Sq(next - f[0][i])); size = Math.Max(size, Sq(next));
+                    change = MaxKeepingNaN(change, Sq(next - f[0][i])); size = MaxKeepingNaN(size, Sq(next));
                     f[0][i] = next; q[0][i] = inc[i];
                 }
                 for (int k = 0; k < m; k++)
@@ -236,11 +239,12 @@ namespace UltrafastEngine.Engine
                     for (int i = 0; i < n; i++)
                     {
                         var next = wave[i] + inc[i];
-                        change = Math.Max(change, Sq(next - f[k + 1][i])); size = Math.Max(size, Sq(next));
+                        change = MaxKeepingNaN(change, Sq(next - f[k + 1][i])); size = MaxKeepingNaN(size, Sq(next));
                         f[k + 1][i] = next; q[k + 1][i] = inc[i];
                     }
                 }
-                double relative = size > 0 ? Math.Sqrt(change / size) : 0;
+                // a field that has blown up to NaN is not converged: only a field that is zero everywhere changes by exactly 0
+                double relative = size > 0 ? Math.Sqrt(change / size) : size == 0 && change == 0 ? 0 : double.NaN;
                 r.Iterations = iteration;
                 rising = iteration > 10 && !(relative <= r.LastChange) ? rising + 1 : 0;
                 r.LastChange = relative;
