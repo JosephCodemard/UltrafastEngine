@@ -1,0 +1,14 @@
+{
+  "title": "A Bragg mirror and an anti-reflection coat",
+  "summary": "A 25-layer Ta2O5 / SiO2 quarter-wave mirror reflects R = 0.999721 and a single quarter wave of MgF2 takes a BK7 face from 4.09 % to 1.25 %, both equal to their closed forms, and a mirror followed by the coated window transmits 97.49 % in a run.",
+  "group": "Coatings",
+  "script": "bragg_ar.py",
+  "plugins": [
+    "coatings"
+  ],
+  "figures": [
+    "hero.png"
+  ],
+  "wave": 2,
+  "python": true
+}

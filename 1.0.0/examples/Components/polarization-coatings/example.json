@@ -1,0 +1,10 @@
+{
+  "title": "Polarisation, coatings and Fresnel losses",
+  "summary": "A 30 degree linear pulse meets a 45 degree dielectric mirror, a Brewster window, a half-wave plate and a thin-film polariser; the s/p decomposition at every surface turns it slightly elliptical, rotates it towards x (azimuth 26.8 degrees) and leaves 91.7 % of the energy.",
+  "group": "Components",
+  "script": "run.json",
+  "plugins": [],
+  "figures": ["hero.png"],
+  "wave": 2,
+  "python": true
+}

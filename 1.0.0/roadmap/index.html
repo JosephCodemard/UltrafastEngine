@@ -1,0 +1,820 @@
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" >
+<head>
+  
+    <meta charset="utf-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><link rel="canonical" href="https://josephcodemard.github.io/UltrafastEngine/1.0.0/roadmap/" />
+      <link rel="shortcut icon" href="../img/favicon.ico" />
+  <meta name="description" content="Roadmap This page lists what version 1.0.0 contains and what comes next. What the engine can do is in Capabilities and limitations; the physics it reproduc..." />
+
+  <title>Roadmap - UltrafastEngine</title>
+
+    <link rel="stylesheet" href="../css/theme.css" />
+    <link rel="stylesheet" href="../css/theme_extra.css" />
+        <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/styles/github.min.css" />
+        <link href="../css/brand.css" rel="stylesheet" />
+        <link href="../css/version-select.css" rel="stylesheet" />
+    
+      <script>
+        // Current page data
+        var mkdocs_page_name = "Roadmap";
+        var mkdocs_page_input_path = "roadmap.md";
+        var mkdocs_page_url = "/UltrafastEngine/1.0.0/roadmap/";
+      </script>
+    
+    <!--[if lt IE 9]>
+      <script src="../js/html5shiv.min.js"></script>
+    <![endif]-->
+      <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/highlight.min.js"></script>
+      <script>hljs.highlightAll();</script>
+  <meta name="google-site-verification" content="D7wRiV-lpCwgb9zVk3nzp52nuFzSXqOo_zTuV4VQ9Dg" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="UltrafastEngine" />
+  <meta property="og:title" content="Roadmap - UltrafastEngine" />
+  <meta property="og:description" content="Roadmap This page lists what version 1.0.0 contains and what comes next. What the engine can do is in Capabilities and limitations; the physics it reproduc..." />
+  <meta property="og:url" content="https://josephcodemard.github.io/UltrafastEngine/1.0.0/roadmap/" />
+  <meta property="og:image" content="https://josephcodemard.github.io/UltrafastEngine/1.0.0img/logo/social-preview.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="UltrafastEngine logo" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:image" content="https://josephcodemard.github.io/UltrafastEngine/1.0.0img/logo/social-preview.png" />
+  <meta name="twitter:title" content="Roadmap - UltrafastEngine" />
+  <meta name="twitter:description" content="Roadmap This page lists what version 1.0.0 contains and what comes next. What the engine can do is in Capabilities and limitations; the physics it reproduc..." />
+
+</head>
+
+<body class="wy-body-for-nav" role="document">
+
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side stickynav">
+    <div class="wy-side-scroll">
+      <div class="wy-side-nav-search">
+          <a href="..">
+          <img src="../img/logo/ultrafast-logo-large-dark.svg" class="logo" alt="Logo"/>
+        </a>
+  <div role="search">
+  <form id ="rtd-search-form" class="wy-form" action="../search.html" method="get">
+      <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" title="Type search term here" />
+  </form>
+</div>
+  <div class="uf-version" id="uf-version" hidden>
+    <label for="uf-version-select">Version</label>
+    <select id="uf-version-select" aria-label="Documentation version"></select>
+  </div>
+  <script>
+  (function () {
+    try {
+      var root = new URL('../', window.location.href);          // this version's root folder
+      var top = new URL('../', root);                                              // site root: versions.json, one folder per version
+      var here = root.pathname.replace(/\/+$/, '').split('/').pop();             // folder name of this version
+      var page = window.location.pathname.slice(root.pathname.length);             // page path inside the version
+      if (!here) { return; }
+      fetch(new URL('versions.json', top), { cache: 'no-cache' }).then(function (r) {
+        return r.ok ? r.json() : [];
+      }).then(function (list) {
+        var sel = document.getElementById('uf-version-select');
+        if (!sel || !Array.isArray(list) || !list.length) { return; }
+        var found = false;
+        list.forEach(function (v) {
+          var o = document.createElement('option');
+          var aliases = (v.aliases || []);
+          o.value = v.version;
+          o.textContent = (v.title || v.version) + (aliases.length ? ' (' + aliases.join(', ') + ')' : '');
+          if (v.version === here || aliases.indexOf(here) >= 0) { o.selected = true; found = true; }
+          sel.appendChild(o);
+        });
+        if (!found) { return; }
+        sel.addEventListener('change', function () {
+          var base = new URL(sel.value + '/', top);
+          var target = new URL(page, base);
+          fetch(target, { method: 'HEAD' }).then(function (r) {
+            window.location.href = (r.ok ? target : base).href + (r.ok ? window.location.hash : '');
+          }).catch(function () { window.location.href = base.href; });
+        });
+        document.getElementById('uf-version').hidden = false;
+      }).catch(function () { /* no versions.json: stay hidden */ });
+    } catch (e) { /* the selector is optional */ }
+  })();
+  </script>
+
+      </div>
+
+      <div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption"><span class="caption-text">Start</span></p>
+              <ul class="current">
+                  <li class="toctree-l1"><a class="reference internal" href="..">Home</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../install/">Install and build</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../getting-started/">Getting started</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../concepts/">Concepts</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../guides/optimising-a-setup/">Optimising a setup</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../capabilities/">Capabilities and limits</a>
+                  </li>
+                  <li class="toctree-l1 current"><a class="reference internal current" href="#">Roadmap</a>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Tutorials</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../tutorials/">Overview</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../tutorials/01-your-first-simulation/">1. First simulation</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../tutorials/02-units-grids-checks/">2. Units and grids</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../tutorials/03-glass-and-dispersion/">3. Glass and dispersion</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../tutorials/04-self-phase-modulation/">4. Self-phase modulation</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../tutorials/05-seeing-the-pulse/">5. Seeing the pulse</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../tutorials/06-a-multipass-cell/">6. A multipass cell</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../tutorials/07-your-own-data/">7. Your own data</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../tutorials/08-many-runs-fast/">8. Many runs, fast</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../tutorials/09-a-coated-mirror/">9. A coated mirror</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../tutorials/10-air-delayed-light-contrast/">10. Air and contrast</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../tutorials/files/">Tutorial files</a>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Examples</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../examples/">Overview</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../gallery/">Gallery</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Getting started</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/GettingStarted/quickstart/">Python quick start</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/GettingStarted/calculators/">Calculators</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/GettingStarted/spm-plate/">SPM in a plate</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/GettingStarted/custom-index-python/">Custom n(t, I)</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/GettingStarted/user-element/">User element</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/GettingStarted/custom-nonlinear-medium/">Custom medium</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/GettingStarted/overriding/">Overriding</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Components</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/Components/polarization-coatings/">Polarisation and coatings</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/Components/components/">Components and beam tracking</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/Components/thick-lens/">Thick lens</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/Components/brewster-polariser/">Brewster polariser</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/Components/lens-radial-b/">Convex plate, B across the aperture</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Diagnostics</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/Diagnostics/instrument-tour/">Instrument tour</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/Diagnostics/modelled-autocorrelator/">Modelled autocorrelator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/Diagnostics/modelled-instruments/">Modelled instruments</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/Diagnostics/third-order-cross-correlator/">Third-order correlator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/Diagnostics/noncollinear-correlators/">Non-collinear correlators</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/Diagnostics/measured-data/">Measured data</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/Diagnostics/delayed-light/">Delayed light</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Fibres</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/Fibres/">Overview</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/Fibres/soliton-breathing/">Soliton breathing</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/Fibres/raman-soliton-shift/">Raman soliton shift</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/Fibres/spm-compression/">SPM compression</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Nonlinear</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/Nonlinear/mpc-argon/">Argon MPC</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/Nonlinear/hybrid-air-glass-mpc/">Air-glass MPC</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/Nonlinear/carrier-resolved/">Carrier-resolved</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/Nonlinear/spatial-kerr/">Spatial Kerr</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/Nonlinear/filament/">Filament in air</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/Nonlinear/supercontinuum/">Supercontinuum</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/Nonlinear/ner-measured-input/">NER, measured input</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/Nonlinear/small-scale-self-focusing/">Small-scale self-focusing</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/Nonlinear/ppln-dfg/">PPLN DFG</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Laser systems</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/LaserSystems/stretcher-compressor/">Stretcher and compressor</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/LaserSystems/yb-multipass-cpa/">Yb multipass CPA</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/LaserSystems/ti-sapphire-regen/">Ti:sapphire regen</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/LaserSystems/ti-sapphire-klm-haus/">Ti:sapphire KLM oscillator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/LaserSystems/yb-laser-system/">Yb laser system</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/LaserSystems/four-grating-compressor/">Four-grating compressor</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/LaserSystems/shg-lbo/">SHG in LBO</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/LaserSystems/nopcpa-bbo/">OPCPA in BBO</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/LaserSystems/noncollinear-opa/">Non-collinear OPA</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/LaserSystems/contrast-chain/">Contrast chain</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Diffraction</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/Diffraction/iris-diffraction/">Iris diffraction</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/Diffraction/tilt-fringes/">Tilt fringes</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/Diffraction/structured-beams/">Structured beams</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Wavefronts</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/Wavefronts/position-dependent-index/">Position-dependent index</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/Wavefronts/spatial-gain-thermal-lens/">Gain and thermal lens</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Branched systems</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/Branched/cavity-and-coherence/">Cavity and coherence</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/Branched/interferometers/">Interferometers</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/Branched/f2f-cep/">f-2f and CEP</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/Branched/system-schematics/">Schematics</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/Branched/pump-probe/">Pump-probe</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Coatings</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/Coatings/">Overview</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/Coatings/bragg-ar/">Bragg mirror and AR coat</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/Coatings/gires-tournois/">Gires-Tournois</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/Coatings/monte-carlo-tolerance/">Manufacturing tolerances</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/Coatings/chirped-mirror-nonlinear/">Chirped mirror</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/Coatings/coatings-reverse-engineering/">Mirror reverse engineering</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/Coatings/nonlinear-mirror-mpc/">Nonlinear cavity mirrors</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/Coatings/coating-in-ner/">Coatings and ellipse rotation</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/Coatings/coating-kerr-lens/">Coating Kerr lens</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/Coatings/ar-coated-crystal/">AR-coated crystal</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/Coatings/capacitor-stack-voltage/">Voltage over a capacitor stack</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/Coatings/thermal-mirror/">Thermal mirror</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Digital twin</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/DigitalTwin/">Overview</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/DigitalTwin/transforms/">Transforms</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/DigitalTwin/build-the-twin/">Build the twin</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/DigitalTwin/dependence-models/">Dependence models</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/DigitalTwin/explore-the-twin/">Explore the twin</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Adaptive optics</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/AdaptiveOptics/">Overview</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/AdaptiveOptics/dm-correction/">DM correction</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/AdaptiveOptics/aberrated-high-power/">Aberrated high-power beam</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/AdaptiveOptics/sensorless-correction/">Sensorless AO</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/AdaptiveOptics/slm-beam-shaping/">SLM beam shaping</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/AdaptiveOptics/complex-field-slm/">Complex-field SLM</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/AdaptiveOptics/temporal-shaping/">Temporal shaping</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/AdaptiveOptics/tiled-array/">Tiled array</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/AdaptiveOptics/scatterer-focusing/">Scatterer focusing</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/AdaptiveOptics/component-gallery/">AO elements</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Computing</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/Computing/">Overview</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/Computing/4f-correlator/">4f correlator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/Computing/optical-convolution/">Optical convolution</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/Computing/matrix-vector/">Matrix-vector product</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/Computing/parallelism-and-time/">Parallelism and time</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Interop</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/Interop/cpp/">C++ API</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../examples/Interop/zemax-workflow/">Zemax workflow</a>
+                </li>
+    </ul>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Plugins</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../plugins/">Overview</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Writing your own</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../plugins/guides/python-user-element/">A Python user element</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../plugins/guides/model-from-data/">A material from a formula or a table</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../plugins/guides/csharp-element/">A C# plugin element</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../plugins/guides/sharing/">Sharing a plugin</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../plugins/fitting/">Fitting</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../plugins/ao/">Adaptive optics</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../plugins/twin/">Digital twin</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../plugins/zemax/">Zemax OpticStudio</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../plugins/gpu/">GPU</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../plugins/hitran/">HITRAN</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../plugins/coatings/">Coatings</a>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Reference</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" >Engine and physics</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../reference/system-file/">System file</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../reference/run-spec/">Run spec</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../reference/model-levels/">Model levels</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../reference/models/">Models and overrides</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../reference/overriding/">Overriding anything</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../reference/nonlinear/">Nonlinear physics</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../reference/ionization/">Ionisation and plasma</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../reference/thz/">THz generation and dispersion</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../reference/bidirectional/">Backward waves (bidirectional element)</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../reference/transverse/">Spatial models</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../reference/spatial-properties/">Position-dependent properties</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../reference/delayed-light/">Delayed light</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../reference/branches/">Branched systems</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../reference/studies/">Parameter studies</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../reference/optimisation/">Optimisation</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Elements and instruments</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../reference/components/">Optical components</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../reference/coatings/">Surfaces and losses</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../reference/materials/">Materials</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../reference/materials-catalogue/">Material catalogue</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../reference/gases/">Gases</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../reference/fibers/">Fibres and waveguides</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../reference/crystals/">Crystals (chi2)</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../reference/gain/">Gain and amplifiers</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../reference/oscillators/">Oscillators</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../reference/active-elements/">Active elements</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../reference/modulator/">Modulator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../reference/instruments/">Instruments</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Results and data</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../reference/results/">Results</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../reference/measured-data/">Measured data</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../reference/measured-data-import/">Importing measured data</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../reference/retrieval/">Pulse retrieval</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../reference/plotting/">Plotting</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../reference/validation-matrix/">Validation matrix</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../assets/">Synthetic data (assets)</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../assets/hitran/">HITRAN test lines</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Tools</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../reference/cli/">Command line</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../reference/python/">Python</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../reference/python-api/">Python API</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../reference/c-api/">C API</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../reference/mcp/">MCP server</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../reference/calculators/">Calculators</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../reference/pulse-calculator/">Pulse calculator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../reference/options/">Option reference</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../reference/schema/">Schemas and migrations</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../reference/plugins/">Plugin system</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../reference/extending/">Extending</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../reference/writing-plugins/">Writing a plugin or element</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../reference/custom-limits/">Limits of custom elements</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Speed and hardware</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../reference/speed/">Speed and back-ends</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../reference/memory/">Memory</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../reference/fidelity/">Fidelity</a>
+                </li>
+    </ul>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Papers</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../papers/">Overview</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../papers/kane-1993-frog/">Kane 1993: FROG</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../papers/kida-2014-double-frog/">Kida 2014: double FROG</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../papers/michelson-1887-ether-null/">Michelson 1887</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../papers/perot-1899-multiple-beam-interference/">Perot 1899: etalon</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../papers/treacy-1969-grating-pulse-compression/">Treacy 1969: gratings</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../papers/shimizu-1967-cs2-broadening/">Shimizu 1967: CS2</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../papers/liu-2013-ner-cs2-pulse-cleaner/">Liu 2013: NER cleaner</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../papers/schulte-2016-mpc-fused-silica/">Schulte 2016: MPC</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../papers/kaur-2024-mpc-ner-xpw/">Kaur 2024: MPC NER</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../papers/ma-2018-single-shot-cross-correlator/">Ma 2018: cross-correlator</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../papers/maker-1962-dispersion-focusing-harmonics/">Maker 1962: fringes</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../papers/dubietis-1992-chirped-pulse-parametric-amplification/">Dubietis 1992: OPCPA</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../papers/vendor-mirror-curves/">Vendor mirror curves</a>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Contributing</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../contributing/agents/">For AI agents</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../contributing/claude-code/">Claude Code</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../contributing/style/">Style guide</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../contributing/testing/">Testing</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../contributing/component-tests/">Component tests</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../contributing/releasing/">Releasing</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../architecture/">Architecture</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../architecture/code-map/">Code map</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../architecture/processes/">Key processes</a>
+                  </li>
+              </ul>
+      </div>
+    </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap">
+      <nav class="wy-nav-top" role="navigation" aria-label="Mobile navigation menu">
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="..">UltrafastEngine</a>
+        
+      </nav>
+      <div class="wy-nav-content">
+        <div class="rst-content"><div role="navigation" aria-label="breadcrumbs navigation">
+  <ul class="wy-breadcrumbs">
+    <li><a href=".." class="icon icon-home" aria-label="Docs"></a></li>
+          <li class="breadcrumb-item">Start</li>
+      <li class="breadcrumb-item active">Roadmap</li>
+    <li class="wy-breadcrumbs-aside">
+          <a href="https://github.com/JosephCodemard/UltrafastEngine/edit/main/docs/roadmap.md" class="icon icon-github"> Edit on GitHub</a>
+    </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+            <div class="section" itemprop="articleBody">
+              
+  <div class="uf-banner"><a href="../index.html"><img src="../img/logo/ultrafast-logo-long.svg" alt="UltrafastEngine"></a></div>
+  
+                <h1 id="roadmap">Roadmap<a class="headerlink" href="#roadmap" title="Permanent link">&para;</a></h1>
+<p>This page lists what version 1.0.0 contains and what comes next. What the engine can do is in
+<a href="../capabilities/">Capabilities and limitations</a>; the physics it reproduces is shown in the <a href="../papers/">paper replications</a> and the
+<a href="../examples/">examples</a>; the history of every change is in the <a href="https://github.com/JosephCodemard/UltrafastEngine/blob/main/CHANGELOG.md">changelog</a>.
+Fitting, coatings, Zemax, hitran, GPU, adaptive optics and the digital twin are <em>plugins</em>: installed separately, loaded through public
+interfaces, and never required by the core. Dates are not promised; order is.</p>
+<h2 id="version-100-current">Version 1.0.0 (current)<a class="headerlink" href="#version-100-current" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Core:</strong> the envelope, carrier-resolved and spatial (radial and cartesian) pulse models; Kerr, Raman and plasma nonlinearities; χ(2)
+  crystals; gain media and oscillators; single-mode fibres, including hollow capillaries and their tapers; gases; branched systems and
+  cavities; delayed light (ghosts, echoes, scatter); instruments (spectrometer, autocorrelators, FROG, d-scan, cross-correlators,
+  polarimeter, cameras, wavefront sensor) with resolution and detector models; measured data compared with the simulation.</li>
+<li><strong>Overrides:</strong> any material, layer or element property can be replaced, added to or transformed by data, an expression, a function or a
+  time signal. Signals are named functions of time (constant, table, expression, callback) that expressions and model functions read. The
+  refractive index can vary with time.</li>
+<li><strong>Backward waves:</strong> the <code>bidirectional</code> element: reflecting faces, a Bragg grating (uniform, chirped or apodised) and a counter-propagating pulse in one dimension,
+  with the material's full dispersion or the group velocity only, and instantaneous Kerr (<a href="../reference/bidirectional/">Backward waves</a>).</li>
+<li><strong>Optimisation library:</strong> several solvers, merit functions and constraints, and a Python user solver.</li>
+<li><strong>Nonlinear gas physics:</strong> vibrational Raman scattering of molecular gases with density-dependent dephasing; plasma in the vector,
+  carrier-resolved model for circular and elliptical drivers; accurate plasma and avalanche integration; quantum-noise seeding where it
+  was missing; a true UPPE for free-space propagation with the exact non-paraxial nonlinear prefactor; a documented recipe for higher-order Kerr terms.</li>
+<li><strong>Coatings:</strong> oblique-incidence Jones matrices and further film effects.</li>
+<li><strong>Nonlinear physics and retrieval:</strong> with beam tracking on, the Kerr-lensed beam of a <code>kerrLens</code> element is carried to the later
+  elements, including couplings and spatial elements; <code>cellMode</code> gives the Kerr-matched mode of a two-mirror multipass cell, also at an angle of incidence, as a command, a Python function and a
+  beam model; the two-trace <code>multiFrog</code> retrieval (reference SHG with XFROG) checks the time direction of a run that has not converged.</li>
+<li><strong>Single-shot cross-correlator:</strong> <code>singleShotCorrelator</code> maps delay to position across one camera frame, with the analytic model or the crystal propagated, face reflections, a stripe filter, air scatter and a fibre-array readout.</li>
+<li><strong>Calculators and interfaces:</strong> the design and check calculators, the <code>ultrafast</code> command line, the Python package
+  (<code>pip install ultrafast-engine</code>), a C API, any .NET language, and a Model Context Protocol server with 16 tools for AI agents.</li>
+<li><strong>Tutorials:</strong> how to write custom elements.</li>
+<li><strong>Plugins:</strong> fitting (transforms, fits to recorded data with several estimators, backward propagation), coatings (reflection, group delay and
+  dispersion of multilayer stacks, design generators, Monte Carlo tolerances), hitran (gas lines), gpu (CUDA, OpenCL and Apple Metal for
+  1-D, spatial and carrier-resolved propagation, crystals and gain),
+  zemax (export from OpticStudio), ao (adaptive optics) and twin (digital twin).</li>
+<li><strong>Fast CPU:</strong> Apple Accelerate on macOS for the FFT, matrix products and vector maths.</li>
+<li><strong>Validation:</strong> component checks against analytic answers, published experiments replicated, cross-checks against pyNLO, LightPipes
+  and HAPI, Python and C# test suites, and worked examples re-run in CI. The <a href="../contributing/testing/">testing page</a> has the current counts.</li>
+<li><strong>Stable formats:</strong> system files (format 3) and run specs (format 2), with migrations of older files on load.</li>
+</ul>
+<h2 id="version-110-optimisation-core-physics-cuda-and-onemkl-update">Version 1.1.0: optimisation, core physics, CUDA and oneMKL update<a class="headerlink" href="#version-110-optimisation-core-physics-cuda-and-onemkl-update" title="Permanent link">&para;</a></h2>
+<p><strong>Optimisation</strong></p>
+<p>The optimisation library of 1.0.0 grows to include:</p>
+<ul>
+<li>Pareto fronts and multi-objective methods.</li>
+<li>Simulated annealing and integer variables.</li>
+<li>Adjoint and analytic gradients.</li>
+<li>Multi-host evaluation.</li>
+<li>The adaptive-optics optimisers, moved into the same library.</li>
+<li><strong>Fitting estimators:</strong> ensemble Kalman filtering and spatio-temporal transform operators.</li>
+</ul>
+<p><strong>Recommendation:</strong> build the Pareto front first. Users ask for trade-offs between duration and energy.</p>
+<p><strong>CUDA and Intel oneMKL support</strong></p>
+<p>Developed and verified on a Windows computer with an NVIDIA GPU and an Intel CPU.</p>
+<ul>
+<li><code>pip install "ultrafast-engine[cuda]"</code> also brings NVIDIA's CUDA compiler, FFT and BLAS wheels, so no CUDA toolkit is needed.</li>
+<li>Intel oneMKL on the CPU, in double precision: FFT, matrix products and vector maths, used by default when it is installed (as Apple Accelerate is on a Mac). It is not an extra, and <code>ultrafast devices</code> and the install page say which library is in use.</li>
+<li>Wider (AVX2) CPU kernels on x86-64, if a measurement shows a gain.</li>
+<li>Every device path, including those added in 1.0.0, checked on NVIDIA hardware, and the transverse-point threshold of the spatial
+  plasma and population kernels measured there.</li>
+<li>Performance work on CUDA, with benchmarks on a data-centre GPU at the full double-precision rate, and device timings of the
+  rate-equation gain, added to the <a href="../reference/speed/#benchmarks">speed</a> page.</li>
+</ul>
+<p><strong>Switching and electro-optics</strong></p>
+<ul>
+<li>A <code>pockelsCell</code> element and a pulse picker for repetition-rate studies.</li>
+<li>A time-varying index driven by electro-optic tensors.</li>
+</ul>
+<p><strong>Propagation</strong></p>
+<ul>
+<li><strong>Backward waves beyond the first version:</strong> dispersion in strongly nonlinear resonances, material absorption, Raman, plasma, χ(2),
+  higher-order Kerr, self-steepening, vector, spatial and carrier-resolved propagation in the
+  <a href="../reference/bidirectional/">bidirectional element</a>, layered interiors, and grating phase shifts or a changing mean index.</li>
+<li><strong>State kept between passes:</strong> populations and plasma that persist in coating layers, in oscillator and resonator models and with
+  history callbacks.</li>
+<li>Four-wave mixing between crystal fields in non-collinear beams.</li>
+<li>Cross-beam energy transfer (two-beam coupling). Two crossing beams exchange energy through a grating or an ion-acoustic wave, and the
+  energy that moves between the beams is booked to the medium. It needs a second field and a plasma or ion-acoustic state.</li>
+<li><strong>Curved faces on the transverse field:</strong> a ray-angle-dependent model, so the spherical aberration of a lens depends on its bending (the thin
+  sag screen gives 2.14 and 0.556 of the Seidel value for a plano-convex lens with the curved or the flat face first); a tilt linear phase for
+  tilted curved faces on spatial grids; and sag screens for the spatial grids of crystals and gain media. For conic mirrors, the exact ray optical
+  path difference in place of the projected sag (for a paraboloid, -k (√(f² + r²) − f)), so that a paraboloid is free of spherical aberration
+  under the exact propagator. In a nonlinear curved piece, the plasma, user responses and bulk absorption scaled
+  by the glass thickness t / d as the third-order terms are (today they act over the full length at every point).</li>
+</ul>
+<p><strong>Gain and thermal</strong></p>
+<ul>
+<li>Thermo-optic lensing and cumulative heating over a pulse train.</li>
+<li>Thermal-stress birefringence of gain rods.</li>
+<li>Ray-based ASE for bulk crystals and disks, with parasitic lasing.</li>
+<li>Larger grids for delayed light.</li>
+</ul>
+<p><strong>Crystals and data</strong></p>
+<ul>
+<li>Built-in THz material data for ZnTe and LiNbO₃ (version 1.1.0; GaP ships); for other materials the THz index is given by the user.</li>
+<li>Custom crystals from index data and quasi-phase-matching domain engineering, emitting ordinary system-file objects that the core checks.</li>
+<li>Measured constants: crystal band gaps from published optical-gap measurements (BBO, LBO, KDP, KTP, LiNbO₃); the CS₂ and BaF₂ nonlinear
+  values and the rotational Raman constants of N₂, O₂, CO₂ and H₂ checked against their sources; the LBO and LiNbO₃ extraordinary-ray forms.</li>
+<li>More published results in <a href="../papers/"><code>papers</code></a>, by topic: multipass-cell compression and NER, Yb lasers, Ti:sapphire oscillators
+  and amplifiers, OPA and OPCPA, χ(2) mixing, filaments, contrast and d-scan.</li>
+</ul>
+<p><strong>OpticStudio</strong></p>
+<ul>
+<li>The <a href="../plugins/zemax/">hardware checklist</a> run on a licensed OpticStudio installation.</li>
+<li>Zernike aberrations, paraxial ABCD matrices from operands, prism pairs and Martinez stretchers, and crystal surfaces.</li>
+<li>A menu-integrated extension.</li>
+</ul>
+<h2 id="version-120-full-fibre-support">Version 1.2.0: full fibre support<a class="headerlink" href="#version-120-full-fibre-support" title="Permanent link">&para;</a></h2>
+<p>Fibre modelling beyond the single-mode elements of 1.0.0:</p>
+<ul>
+<li>Multimode propagation with intermodal coupling and arbitrary, non-symmetric mode shapes (a multimode generalised NLSE).</li>
+<li>A mode solver.</li>
+<li>Vector modal fields, and modal decomposition of results.</li>
+<li>Marcatili modes beyond EH11: the TE, TM and HE families.</li>
+<li>Antiresonant, step-index, rectangular and photonic-crystal fibres.</li>
+<li>Radius and core index that change along z in one element.</li>
+<li>Pressure gradients as a first-class capillary feature.</li>
+<li>Dispersion that changes along z.</li>
+<li>A fibre database.</li>
+<li><strong>Stimulated Raman scattering across separate bands.</strong> A second envelope for a widely spaced Stokes band, driven by the vibrational
+  response of a gas or a fibre. Today the Raman response acts inside one envelope, so a Stokes band far from the pump is not modelled.</li>
+<li><strong>Stimulated Brillouin scattering.</strong> The pump travels forward, the Stokes wave backward, and an acoustic envelope couples them. The
+  model covers the power limit of fibre amplifiers and Brillouin compressors. For femtosecond pulses the Brillouin gain is negligible,
+  and the model warns.</li>
+<li>A comparison of the fibre amplifier rate equations with published amplifiers.</li>
+</ul>
+<h2 id="version-130-coatingsml">Version 1.3.0: coatingsML<a class="headerlink" href="#version-130-coatingsml" title="Permanent link">&para;</a></h2>
+<p>Machine-learning inverse design of dielectric stacks, for example the reverse design of a stack from a target reflectance and group
+delay. It is an alternative solver beside the built-in design generators and <code>fit_stack</code> of the coatings plugin, not a replacement. It is
+developed as a stand-alone project first and is included in the engine if it proves itself against the built-in design on the same
+targets.</p>
+<h2 id="version-140-graphical-user-interface-and-tooling">Version 1.4.0: graphical user interface and tooling<a class="headerlink" href="#version-140-graphical-user-interface-and-tooling" title="Permanent link">&para;</a></h2>
+<p>A graphical user interface that hides the complexity of system files and run specs: build a system from elements, run it, and read the results
+without writing JSON. It writes and reads the same files as the command line.</p>
+<p>Interfaces and tooling in the same update:</p>
+<ul>
+<li>All seven agent evals scored with a live agent.</li>
+<li>A third agent family (Codex, Cursor) through its transcript adapter.</li>
+<li>A live-data plugin.</li>
+<li>A NuGet package of the engine.</li>
+<li>An OpticStudio User Extension for one-click use.</li>
+</ul>
+              
+
+            </div>
+          </div>
+  <footer>
+    <div class="rst-footer-buttons" role="navigation" aria-label="Footer Navigation">
+        <a href="../capabilities/" class="btn btn-neutral float-left" title="Capabilities and limits"><span class="icon icon-circle-arrow-left"></span> Previous</a>
+        <a href="../tutorials/" class="btn btn-neutral float-right" title="Overview">Next <span class="icon icon-circle-arrow-right"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <!-- Copyright etc -->
+  </div>
+
+  Built with <a href="https://www.mkdocs.org/">MkDocs</a> using a <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a> provided by <a href="https://readthedocs.org">Read the Docs</a>.
+</footer>
+  <p class="uf-build" style="text-align: center; margin: 1em 0 0; font-size: 85%; opacity: 0.75;">
+    Built from commit <a href="https://github.com/JosephCodemard/UltrafastEngine/commit/4b72c360a0f1c5df97a487fd774b5d1642d1e4c6"><code>4b72c36</code></a> (2026-12-25 09:26 UTC); site built 2026-12-25 09:45 UTC.
+  </p>
+  <p style="text-align: center; margin: 1.6em 0 0.4em;">
+    <a href="https://github.com/JosephCodemard/UltrafastEngine"><img src="../img/logo/ultrafast-logo-long.svg" alt="UltrafastEngine" height="40"></a>
+  </p>
+
+        </div>
+      </div>
+
+    </section>
+
+  </div>
+
+  <div class="rst-versions" role="note" aria-label="Versions">
+  <span class="rst-current-version" data-toggle="rst-current-version">
+    
+        <span>
+          <a href="https://github.com/JosephCodemard/UltrafastEngine" class="fa fa-github" style="color: #fcfcfc"> GitHub</a>
+        </span>
+    
+    
+      <span><a href="../capabilities/" style="color: #fcfcfc">&laquo; Previous</a></span>
+    
+    
+      <span><a href="../tutorials/" style="color: #fcfcfc">Next &raquo;</a></span>
+    
+  </span>
+</div>
+    <script src="../js/jquery-3.6.0.min.js"></script>
+    <script>var base_url = "..";</script>
+    <script src="../js/theme_extra.js"></script>
+    <script src="../js/theme.js"></script>
+      <script src="../search/main.js"></script>
+      <script src="../js/version-select.js"></script>
+    <script>
+        jQuery(function () {
+            SphinxRtdTheme.Navigation.enable(true);
+        });
+    </script>
+
+</body>
+</html>

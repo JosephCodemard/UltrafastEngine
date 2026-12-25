@@ -1,0 +1,12 @@
+{
+  "title": "A user element in Python: a programmable pulse shaper",
+  "summary": "A Python callback registered as a user element pre-compensates 25 mm of SF11 plus 1 m of air (GDD 4711 fs^2, TOD 3111 fs^3): the 25 fs pulse that leaves the glass at 523 fs leaves it at 25.1 fs, and an added 40 nm window costs 22 % of the energy.",
+  "group": "GettingStarted",
+  "script": "dazzler.py",
+  "plugins": [],
+  "figures": [
+    "hero.png"
+  ],
+  "wave": 2,
+  "python": true
+}

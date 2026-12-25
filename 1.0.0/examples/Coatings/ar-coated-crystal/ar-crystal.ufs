@@ -1,0 +1,18 @@
+{
+  // A 20 mm crystal (constant index 1.8, n2 = 5e-20 m^2/W) with a single-layer MgF2 (n = 1.38) anti-reflection coating on both flat faces.
+  // The beam is not given: the crystal takes the tracked beam inside its front face, which is what sets the intensity and so B.
+  "$schema": "../../../../schemas/ufs.schema.json",
+  "format": "ultrafast-system",
+  "version": 2,
+  "name": "ar-crystal",
+  "materials": {
+    "xtal": { "index": { "kind": "constant", "value": 1.8 }, "n2": 5e-20 }
+  },
+  "coatings": {
+    // quarter-wave at 1030 nm: 1030 nm / (4 * 1.38) = 186.6 nm
+    "AR": { "kind": "stack", "layers": [ { "n": 1.38, "thicknessM": 186.594e-9 } ] }
+  },
+  "elements": [
+    { "id": "crystal", "type": "bulk", "material": "xtal", "lengthM": 0.02, "faces": { "coating": "AR" } }
+  ]
+}

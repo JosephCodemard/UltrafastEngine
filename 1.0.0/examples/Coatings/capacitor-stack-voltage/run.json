@@ -1,0 +1,18 @@
+{
+  "$schema": "../../../../schemas/run.schema.json",
+  "format": "ultrafast-run", "version": 2,
+  "name": "capacitor-stack-voltage",
+  "pulse": { "shape": "gaussian", "centerWavelengthM": 800e-9, "durationFwhmS": 200e-15, "energyJ": 1e-9, "polarization": "x" },
+  "physics": { "nonlinear": false },
+  "signals": {
+    // 50 V pulse of 0.5 ps (1/e half width) whose maximum comes 0.4 ps after the optical pulse: the voltage rises while the pulse reflects
+    "V": { "kind": "expression", "expr": "V0*exp(-((t - 1e-9 - 0.4e-12)/T)^2)", "params": { "V0": 50, "T": 0.5e-12 } }
+  },
+  "overrides": [
+    // dn = (1/2) n^3 r E_j with E_j = V / (eps_j S), S = sum d_i / eps_i (series capacitors), r = 30 pm/V (sign: index rises)
+    { "target": "element:M1", "layer": "E1", "property": "index", "mode": "add", "model": "1.33e-4*V" },
+    { "target": "element:M1", "layer": "E2", "property": "index", "mode": "add", "model": "2.79e-4*V" },
+    { "target": "element:M1", "layer": "E3", "property": "index", "mode": "add", "model": "1.33e-4*V" }
+  ],
+  "instruments": [ { "kind": "pulseSummary", "at": "end" } ]
+}

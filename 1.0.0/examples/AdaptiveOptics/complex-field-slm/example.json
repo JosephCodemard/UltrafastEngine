@@ -1,0 +1,14 @@
+{
+  "title": "Complex-field shaping with a phase-only SLM",
+  "summary": "A phase-only SLM with 256 grey levels delivers a target with amplitude and phase (a vortex, a pi-step): the overlap with the target is 0.997 and 0.984 with a Bolduc hologram and 1.000 with a double-phase hologram, against 0.809 and 0.689 when only the phase is written.",
+  "group": "AdaptiveOptics",
+  "script": "complex_field.py",
+  "plugins": [
+    "ao"
+  ],
+  "figures": [
+    "hero.png"
+  ],
+  "wave": 2,
+  "python": true
+}

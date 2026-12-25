@@ -1,0 +1,1286 @@
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" >
+<head>
+  
+    <meta charset="utf-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><link rel="canonical" href="https://josephcodemard.github.io/UltrafastEngine/1.0.0/reference/coatings/" />
+      <link rel="shortcut icon" href="../../img/favicon.ico" />
+  <meta name="description" content="Surfaces: coatings, losses and polarisation An interface (mirror, grating) element is the place where a beam meets a surface. The engine computes the s and..." />
+
+  <title>Surfaces and losses - UltrafastEngine</title>
+
+    <link rel="stylesheet" href="../../css/theme.css" />
+    <link rel="stylesheet" href="../../css/theme_extra.css" />
+        <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/styles/github.min.css" />
+        <link href="../../css/brand.css" rel="stylesheet" />
+        <link href="../../css/version-select.css" rel="stylesheet" />
+    
+      <script>
+        // Current page data
+        var mkdocs_page_name = "Surfaces and losses";
+        var mkdocs_page_input_path = "reference/coatings.md";
+        var mkdocs_page_url = "/UltrafastEngine/1.0.0/reference/coatings/";
+      </script>
+    
+    <!--[if lt IE 9]>
+      <script src="../../js/html5shiv.min.js"></script>
+    <![endif]-->
+      <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/highlight.min.js"></script>
+      <script>hljs.highlightAll();</script>
+  <meta name="google-site-verification" content="D7wRiV-lpCwgb9zVk3nzp52nuFzSXqOo_zTuV4VQ9Dg" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="UltrafastEngine" />
+  <meta property="og:title" content="Surfaces and losses - UltrafastEngine" />
+  <meta property="og:description" content="Surfaces: coatings, losses and polarisation An interface (mirror, grating) element is the place where a beam meets a surface. The engine computes the s and..." />
+  <meta property="og:url" content="https://josephcodemard.github.io/UltrafastEngine/1.0.0/reference/coatings/" />
+  <meta property="og:image" content="https://josephcodemard.github.io/UltrafastEngine/1.0.0img/logo/social-preview.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="UltrafastEngine logo" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:image" content="https://josephcodemard.github.io/UltrafastEngine/1.0.0img/logo/social-preview.png" />
+  <meta name="twitter:title" content="Surfaces and losses - UltrafastEngine" />
+  <meta name="twitter:description" content="Surfaces: coatings, losses and polarisation An interface (mirror, grating) element is the place where a beam meets a surface. The engine computes the s and..." />
+
+</head>
+
+<body class="wy-body-for-nav" role="document">
+
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side stickynav">
+    <div class="wy-side-scroll">
+      <div class="wy-side-nav-search">
+          <a href="../..">
+          <img src="../../img/logo/ultrafast-logo-large-dark.svg" class="logo" alt="Logo"/>
+        </a>
+  <div role="search">
+  <form id ="rtd-search-form" class="wy-form" action="../../search.html" method="get">
+      <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" title="Type search term here" />
+  </form>
+</div>
+  <div class="uf-version" id="uf-version" hidden>
+    <label for="uf-version-select">Version</label>
+    <select id="uf-version-select" aria-label="Documentation version"></select>
+  </div>
+  <script>
+  (function () {
+    try {
+      var root = new URL('../../', window.location.href);          // this version's root folder
+      var top = new URL('../', root);                                              // site root: versions.json, one folder per version
+      var here = root.pathname.replace(/\/+$/, '').split('/').pop();             // folder name of this version
+      var page = window.location.pathname.slice(root.pathname.length);             // page path inside the version
+      if (!here) { return; }
+      fetch(new URL('versions.json', top), { cache: 'no-cache' }).then(function (r) {
+        return r.ok ? r.json() : [];
+      }).then(function (list) {
+        var sel = document.getElementById('uf-version-select');
+        if (!sel || !Array.isArray(list) || !list.length) { return; }
+        var found = false;
+        list.forEach(function (v) {
+          var o = document.createElement('option');
+          var aliases = (v.aliases || []);
+          o.value = v.version;
+          o.textContent = (v.title || v.version) + (aliases.length ? ' (' + aliases.join(', ') + ')' : '');
+          if (v.version === here || aliases.indexOf(here) >= 0) { o.selected = true; found = true; }
+          sel.appendChild(o);
+        });
+        if (!found) { return; }
+        sel.addEventListener('change', function () {
+          var base = new URL(sel.value + '/', top);
+          var target = new URL(page, base);
+          fetch(target, { method: 'HEAD' }).then(function (r) {
+            window.location.href = (r.ok ? target : base).href + (r.ok ? window.location.hash : '');
+          }).catch(function () { window.location.href = base.href; });
+        });
+        document.getElementById('uf-version').hidden = false;
+      }).catch(function () { /* no versions.json: stay hidden */ });
+    } catch (e) { /* the selector is optional */ }
+  })();
+  </script>
+
+      </div>
+
+      <div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption"><span class="caption-text">Start</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../..">Home</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../install/">Install and build</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../getting-started/">Getting started</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../concepts/">Concepts</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../guides/optimising-a-setup/">Optimising a setup</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../capabilities/">Capabilities and limits</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../roadmap/">Roadmap</a>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Tutorials</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/">Overview</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/01-your-first-simulation/">1. First simulation</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/02-units-grids-checks/">2. Units and grids</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/03-glass-and-dispersion/">3. Glass and dispersion</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/04-self-phase-modulation/">4. Self-phase modulation</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/05-seeing-the-pulse/">5. Seeing the pulse</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/06-a-multipass-cell/">6. A multipass cell</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/07-your-own-data/">7. Your own data</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/08-many-runs-fast/">8. Many runs, fast</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/09-a-coated-mirror/">9. A coated mirror</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/10-air-delayed-light-contrast/">10. Air and contrast</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/files/">Tutorial files</a>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Examples</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../../examples/">Overview</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../gallery/">Gallery</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Getting started</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/quickstart/">Python quick start</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/calculators/">Calculators</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/spm-plate/">SPM in a plate</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/custom-index-python/">Custom n(t, I)</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/user-element/">User element</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/custom-nonlinear-medium/">Custom medium</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/overriding/">Overriding</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Components</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Components/polarization-coatings/">Polarisation and coatings</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Components/components/">Components and beam tracking</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Components/thick-lens/">Thick lens</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Components/brewster-polariser/">Brewster polariser</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Components/lens-radial-b/">Convex plate, B across the aperture</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Diagnostics</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/instrument-tour/">Instrument tour</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/modelled-autocorrelator/">Modelled autocorrelator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/modelled-instruments/">Modelled instruments</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/third-order-cross-correlator/">Third-order correlator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/noncollinear-correlators/">Non-collinear correlators</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/measured-data/">Measured data</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/delayed-light/">Delayed light</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Fibres</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Fibres/">Overview</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Fibres/soliton-breathing/">Soliton breathing</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Fibres/raman-soliton-shift/">Raman soliton shift</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Fibres/spm-compression/">SPM compression</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Nonlinear</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/mpc-argon/">Argon MPC</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/hybrid-air-glass-mpc/">Air-glass MPC</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/carrier-resolved/">Carrier-resolved</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/spatial-kerr/">Spatial Kerr</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/filament/">Filament in air</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/supercontinuum/">Supercontinuum</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/ner-measured-input/">NER, measured input</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/small-scale-self-focusing/">Small-scale self-focusing</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/ppln-dfg/">PPLN DFG</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Laser systems</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/stretcher-compressor/">Stretcher and compressor</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/yb-multipass-cpa/">Yb multipass CPA</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/ti-sapphire-regen/">Ti:sapphire regen</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/ti-sapphire-klm-haus/">Ti:sapphire KLM oscillator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/yb-laser-system/">Yb laser system</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/four-grating-compressor/">Four-grating compressor</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/shg-lbo/">SHG in LBO</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/nopcpa-bbo/">OPCPA in BBO</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/noncollinear-opa/">Non-collinear OPA</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/contrast-chain/">Contrast chain</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Diffraction</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diffraction/iris-diffraction/">Iris diffraction</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diffraction/tilt-fringes/">Tilt fringes</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diffraction/structured-beams/">Structured beams</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Wavefronts</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Wavefronts/position-dependent-index/">Position-dependent index</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Wavefronts/spatial-gain-thermal-lens/">Gain and thermal lens</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Branched systems</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Branched/cavity-and-coherence/">Cavity and coherence</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Branched/interferometers/">Interferometers</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Branched/f2f-cep/">f-2f and CEP</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Branched/system-schematics/">Schematics</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Branched/pump-probe/">Pump-probe</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Coatings</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Coatings/">Overview</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Coatings/bragg-ar/">Bragg mirror and AR coat</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Coatings/gires-tournois/">Gires-Tournois</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Coatings/monte-carlo-tolerance/">Manufacturing tolerances</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Coatings/chirped-mirror-nonlinear/">Chirped mirror</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Coatings/coatings-reverse-engineering/">Mirror reverse engineering</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Coatings/nonlinear-mirror-mpc/">Nonlinear cavity mirrors</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Coatings/coating-in-ner/">Coatings and ellipse rotation</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Coatings/coating-kerr-lens/">Coating Kerr lens</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Coatings/ar-coated-crystal/">AR-coated crystal</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Coatings/capacitor-stack-voltage/">Voltage over a capacitor stack</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Coatings/thermal-mirror/">Thermal mirror</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Digital twin</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/DigitalTwin/">Overview</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/DigitalTwin/transforms/">Transforms</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/DigitalTwin/build-the-twin/">Build the twin</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/DigitalTwin/dependence-models/">Dependence models</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/DigitalTwin/explore-the-twin/">Explore the twin</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Adaptive optics</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/">Overview</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/dm-correction/">DM correction</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/aberrated-high-power/">Aberrated high-power beam</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/sensorless-correction/">Sensorless AO</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/slm-beam-shaping/">SLM beam shaping</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/complex-field-slm/">Complex-field SLM</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/temporal-shaping/">Temporal shaping</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/tiled-array/">Tiled array</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/scatterer-focusing/">Scatterer focusing</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/component-gallery/">AO elements</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Computing</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Computing/">Overview</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Computing/4f-correlator/">4f correlator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Computing/optical-convolution/">Optical convolution</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Computing/matrix-vector/">Matrix-vector product</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Computing/parallelism-and-time/">Parallelism and time</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Interop</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Interop/cpp/">C++ API</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Interop/zemax-workflow/">Zemax workflow</a>
+                </li>
+    </ul>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Plugins</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/">Overview</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Writing your own</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../plugins/guides/python-user-element/">A Python user element</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../plugins/guides/model-from-data/">A material from a formula or a table</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../plugins/guides/csharp-element/">A C# plugin element</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../plugins/guides/sharing/">Sharing a plugin</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/fitting/">Fitting</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/ao/">Adaptive optics</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/twin/">Digital twin</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/zemax/">Zemax OpticStudio</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/gpu/">GPU</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/hitran/">HITRAN</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/coatings/">Coatings</a>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Reference</span></p>
+              <ul class="current">
+                  <li class="toctree-l1"><a class="reference internal" >Engine and physics</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../system-file/">System file</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../run-spec/">Run spec</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../model-levels/">Model levels</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../models/">Models and overrides</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../overriding/">Overriding anything</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../nonlinear/">Nonlinear physics</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../ionization/">Ionisation and plasma</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../thz/">THz generation and dispersion</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../bidirectional/">Backward waves (bidirectional element)</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../transverse/">Spatial models</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../spatial-properties/">Position-dependent properties</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../delayed-light/">Delayed light</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../branches/">Branched systems</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../studies/">Parameter studies</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../optimisation/">Optimisation</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1 current"><a class="reference internal current" >Elements and instruments</a>
+    <ul class="current">
+                <li class="toctree-l2"><a class="reference internal" href="../components/">Optical components</a>
+                </li>
+                <li class="toctree-l2 current"><a class="reference internal current" href="#">Surfaces and losses</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../materials/">Materials</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../materials-catalogue/">Material catalogue</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../gases/">Gases</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../fibers/">Fibres and waveguides</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../crystals/">Crystals (chi2)</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../gain/">Gain and amplifiers</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../oscillators/">Oscillators</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../active-elements/">Active elements</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../modulator/">Modulator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../instruments/">Instruments</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Results and data</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../results/">Results</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../measured-data/">Measured data</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../measured-data-import/">Importing measured data</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../retrieval/">Pulse retrieval</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../plotting/">Plotting</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../validation-matrix/">Validation matrix</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../assets/">Synthetic data (assets)</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../assets/hitran/">HITRAN test lines</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Tools</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../cli/">Command line</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../python/">Python</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../python-api/">Python API</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../c-api/">C API</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../mcp/">MCP server</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../calculators/">Calculators</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../pulse-calculator/">Pulse calculator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../options/">Option reference</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../schema/">Schemas and migrations</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../plugins/">Plugin system</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../extending/">Extending</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../writing-plugins/">Writing a plugin or element</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../custom-limits/">Limits of custom elements</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Speed and hardware</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../speed/">Speed and back-ends</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../memory/">Memory</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../fidelity/">Fidelity</a>
+                </li>
+    </ul>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Papers</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/">Overview</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/kane-1993-frog/">Kane 1993: FROG</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/kida-2014-double-frog/">Kida 2014: double FROG</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/michelson-1887-ether-null/">Michelson 1887</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/perot-1899-multiple-beam-interference/">Perot 1899: etalon</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/treacy-1969-grating-pulse-compression/">Treacy 1969: gratings</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/shimizu-1967-cs2-broadening/">Shimizu 1967: CS2</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/liu-2013-ner-cs2-pulse-cleaner/">Liu 2013: NER cleaner</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/schulte-2016-mpc-fused-silica/">Schulte 2016: MPC</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/kaur-2024-mpc-ner-xpw/">Kaur 2024: MPC NER</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/ma-2018-single-shot-cross-correlator/">Ma 2018: cross-correlator</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/maker-1962-dispersion-focusing-harmonics/">Maker 1962: fringes</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/dubietis-1992-chirped-pulse-parametric-amplification/">Dubietis 1992: OPCPA</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/vendor-mirror-curves/">Vendor mirror curves</a>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Contributing</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../../contributing/agents/">For AI agents</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../contributing/claude-code/">Claude Code</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../contributing/style/">Style guide</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../contributing/testing/">Testing</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../contributing/component-tests/">Component tests</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../contributing/releasing/">Releasing</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../architecture/">Architecture</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../architecture/code-map/">Code map</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../architecture/processes/">Key processes</a>
+                  </li>
+              </ul>
+      </div>
+    </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap">
+      <nav class="wy-nav-top" role="navigation" aria-label="Mobile navigation menu">
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../..">UltrafastEngine</a>
+        
+      </nav>
+      <div class="wy-nav-content">
+        <div class="rst-content"><div role="navigation" aria-label="breadcrumbs navigation">
+  <ul class="wy-breadcrumbs">
+    <li><a href="../.." class="icon icon-home" aria-label="Docs"></a></li>
+          <li class="breadcrumb-item">Reference</li>
+          <li class="breadcrumb-item">Elements and instruments</li>
+      <li class="breadcrumb-item active">Surfaces and losses</li>
+    <li class="wy-breadcrumbs-aside">
+          <a href="https://github.com/JosephCodemard/UltrafastEngine/edit/main/docs/reference/coatings.md" class="icon icon-github"> Edit on GitHub</a>
+    </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+            <div class="section" itemprop="articleBody">
+              
+  <div class="uf-banner"><a href="../../index.html"><img src="../../img/logo/ultrafast-logo-long.svg" alt="UltrafastEngine"></a></div>
+  
+                <h1 id="surfaces-coatings-losses-and-polarisation">Surfaces: coatings, losses and polarisation<a class="headerlink" href="#surfaces-coatings-losses-and-polarisation" title="Permanent link">&para;</a></h1>
+<p>An <code>interface</code> (<code>mirror</code>, <code>grating</code>) element is the place where a beam meets a surface. The engine computes the s and p
+amplitude coefficients from the media on both sides, the angle of incidence (per wavelength when traced) and the
+coating, and applies them as a Jones matrix in the transported x/y basis. Coatings are defined by name under the system
+file's <code>coatings</code> (or inline on the element). This page also lists the loss mechanisms of the energy budget, the damage
+(LIDT) report and the polarisation model.</p>
+<h2 id="keys">Keys<a class="headerlink" href="#keys" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>key</th>
+<th>where</th>
+<th>what it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>coating</code></td>
+<td><code>interface</code>, <code>mirror</code>, <code>grating</code>, <code>plate</code> (also <code>coatingFront</code> / <code>coatingBack</code>)</td>
+<td>a coating name from <code>coatings</code>, or an inline coating (<a href="#coating-kinds">Coating kinds</a>); none = bare Fresnel</td>
+</tr>
+<tr>
+<td><code>faces</code></td>
+<td><code>bulk</code>, <code>crystal</code>, <code>gain</code>, <code>amplifier</code>, <code>lens</code>, <code>waveplate</code>, <code>faradayRotator</code>, <code>polarizer</code>, <code>plate</code>, <code>ndFilter</code></td>
+<td>the two end faces of the element, each a coating or bare Fresnel, at normal incidence; layers listed from the outside medium inward (<a href="../components/#faces">Faces</a>)</td>
+</tr>
+<tr>
+<td><code>substrate</code></td>
+<td><code>mirror</code></td>
+<td>the substrate behind the coating (<a href="#substrate-echoes">Substrate echoes</a>)</td>
+</tr>
+<tr>
+<td><code>ripple</code></td>
+<td><code>mirror</code>, <code>interface</code></td>
+<td>random phase and amplitude ripple of the coating (<a href="#coating-ripple">Coating ripple</a>)</td>
+</tr>
+<tr>
+<td><code>delayedScatter</code></td>
+<td><code>mirror</code>, <code>interface</code>, <code>plate</code></td>
+<td>scattered light returned late (<a href="#delayed-scatter">Delayed scatter</a>)</td>
+</tr>
+<tr>
+<td><code>lidt</code></td>
+<td>a coating or a material</td>
+<td>damage threshold (<a href="#damage-lidt">Damage</a>); keys in <a href="../options/#lidt">lidt</a></td>
+</tr>
+<tr>
+<td><code>planeOfIncidenceDeg</code></td>
+<td>surfaces</td>
+<td>angle of the s direction from x (90, the default, folds in the x-z plane)</td>
+</tr>
+<tr>
+<td><code>physics.angleResolvedCoatings</code></td>
+<td>run spec</td>
+<td><code>true</code> (default): a carried transverse profile feels the angle dependence of the coating (<a href="#angle-dependence-on-a-transverse-profile">below</a>)</td>
+</tr>
+<tr>
+<td><code>physics.polarization</code></td>
+<td>run spec</td>
+<td><code>"jones"</code> (default) or <code>"scalar"</code> (<a href="#polarisation">Polarisation</a>)</td>
+</tr>
+</tbody>
+</table>
+<p>The element keys are in the generated <a href="../options/#elements">option reference</a> (<code>interface</code>, <code>mirror</code>, <code>plate</code>); the coating
+kinds below are declared there too (<code>model:coating</code>), so the option reference and the schema list their keys.</p>
+<h2 id="model">Model<a class="headerlink" href="#model" title="Permanent link">&para;</a></h2>
+<p>The coefficients are <strong>power-normalised</strong>: |r|² = R and |t|² = T, with the Re(n cos θ) / Re(n cos θ) factor included in t.
+Convention: E(t) = Re{A(t) exp(−iω₀t)}; r_s = r_p at normal incidence (a mirror does not swap the x/y labels); a coating
+phase φ(ω) multiplies the amplitude by exp(+iφ), so a positive dφ/dω is a delay (light that penetrates a dielectric stack
+is delayed) and a positive d²φ/dω² is positive GDD (red first, like glass).</p>
+<h2 id="coating-kinds">Coating kinds<a class="headerlink" href="#coating-kinds" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>kind</th>
+<th>keys and defaults</th>
+<th>what it is</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>none</code> (also <code>bare</code>)</td>
+<td></td>
+<td>bare Fresnel interface with the complex indices of both media, so total internal reflection and metals work</td>
+</tr>
+<tr>
+<td><code>stack</code></td>
+<td><code>layers: [{material, thicknessM}</code> or <code>{material, qwot}]</code> (<code>qwot</code> in quarter waves, default 1; <code>{n, k, thicknessM}</code> instead of <code>material</code> gives a constant-index layer), <code>designWavelengthM</code> (default the carrier), <code>name</code></td>
+<td>physical multilayer, transfer-matrix method</td>
+</tr>
+<tr>
+<td><code>quarterWave</code></td>
+<td><code>design: "(HL)^12 H 2L"</code>, <code>designWavelengthM</code> (default the carrier), <code>H</code> (default <code>Ta2O5</code>), <code>L</code> (default <code>SiO2_film</code>), <code>M</code> (no default)</td>
+<td>quarter-wave notation expanded to a <code>stack</code>: a letter is one quarter wave, a numeric prefix multiplies it, <code>(...)^n</code> repeats</td>
+</tr>
+<tr>
+<td><code>ideal</code></td>
+<td><code>R</code> (default 1) or <code>Rs</code>, <code>Rp</code>; <code>T</code> (default 1 − R) or <code>Ts</code>, <code>Tp</code>; <code>phaseRad</code> (default 0); a reflectance band: <code>bandwidthThz</code>, <code>bandShape</code> (<code>gaussian</code> default, or <code>lorentzian</code>), <code>centreWavelengthM</code> (default the carrier), <code>RoutOfBand</code> (default 0); <code>minimumPhase</code> (default false)</td>
+<td>without <code>bandwidthThz</code>: wavelength-independent; <code>phaseRad</code> is added to the <strong>reflection</strong> only (the transmission phase is 0). With <code>bandwidthThz</code>: R(ω) = <code>RoutOfBand</code> + (R − <code>RoutOfBand</code>) S(ω), S = 1 at the centre and falls with the full width at half maximum <code>bandwidthThz</code> in frequency (Gaussian exp(−4 ln 2 x²), Lorentzian 1/(1 + 4x²), x = Δν/FWHM), T = 1 − R(ω). <code>minimumPhase</code> gives the reflection the causal phase of that</td>
+</tr>
+<tr>
+<td><code>ar</code></td>
+<td><code>R</code> (default 0.0025), and the other keys of <code>ideal</code> (constant reflectance); or <code>layers: 1</code> with <code>designWavelengthM</code> (default the carrier), <code>designAngleRad</code> (default 0), <code>incident</code> (default <code>Air</code>), <code>substrate</code> (default <code>FusedSilica</code>), <code>layerIndex</code>, <code>name</code></td>
+<td><code>layers</code> 0 (default): residual reflectance per surface, as <code>ideal</code>. <code>layers: 1</code>: one lossless quarter-wave layer, a <code>stack</code> of one layer (<a href="#single-layer-anti-reflection">Single-layer anti-reflection</a>)</td>
+</tr>
+<tr>
+<td><code>gdd</code></td>
+<td><code>R</code> (default 0.999), <code>gddS2</code>, <code>todS3</code>, <code>fodS4</code>, <code>referenceWavelengthM</code> (default the carrier)</td>
+<td>ideal dispersive mirror: φ(ω) = gddS2 Δω²/2 + todS3 Δω³/6 + fodS4 Δω⁴/24 on the reflection, Δω = ω − ω_ref; T = 1 − R</td>
+</tr>
+<tr>
+<td><code>gddRipple</code> (also <code>chirped</code>)</td>
+<td><code>R</code> (default 0.998), <code>gddS2</code> or <code>gddFs2</code>, <code>todS3</code> or <code>todFs3</code>, <code>rippleGddS2</code> or <code>rippleGddFs2</code>, <code>ripplePeriodNm</code>, <code>ripplePeriodThz</code> or <code>ripplePeriodRadPerS</code> (one is required with a ripple), <code>ripplePhaseRad</code>, <code>reflectanceRipple</code>, <code>referenceWavelengthM</code></td>
+<td>dispersive mirror with a sinusoidal GDD ripple: φ = gdd Δω²/2 + tod Δω³/6 − A (Ω/2π)² sin(2π Δω/Ω + φ₀), and R(ω) = R (1 + <code>reflectanceRipple</code> sin(2π Δω/Ω + φ₀)); the same law as the <a href="../components/#gdd-ripple"><code>chirpedMirror</code> element</a></td>
+</tr>
+<tr>
+<td><code>table</code></td>
+<td><code>wavelengthsM</code>, <code>wavelengthsNm</code> or <code>wavelengthsUm</code>; <code>R</code> / <code>Rs</code> / <code>Rp</code>; <code>T</code> / <code>Ts</code> / <code>Tp</code> (default 1 − R); phases <code>phaseR</code>, <code>phaseRs</code>, <code>phaseRp</code>, <code>phaseT</code>, <code>phaseTs</code>, <code>phaseTp</code> (rad), or group delays <code>groupDelayRS</code>, <code>groupDelayRsS</code>, ... (s, integrated to a phase)</td>
+<td>measured or vendor data; exported OpticStudio coatings. R and T are interpolated linearly in ω and held at the end values; phases use a natural cubic spline (four or more points) with linear extrapolation; <code>minimumPhase: true</code> (eight or more points) takes the reflection phases from the reflectance table (<a href="#minimum-phase">Minimum phase</a>) unless the table gives them</td>
+</tr>
+<tr>
+<td><code>efficiency</code></td>
+<td><code>s</code>, <code>p</code>, or one <code>efficiency</code> for both (default 1)</td>
+<td>grating diffraction efficiency: power only, phase 0</td>
+</tr>
+</tbody>
+</table>
+<p>All kinds take an optional <code>lidt</code>. On a mirror, <code>nonlinear.thermal</code> adds the steady heating at the pulse's average power
+(<a href="../../plugins/coatings/#thermal-effect-of-a-mirror">Thermal effect of a mirror</a>). A <code>stack</code> or <code>quarterWave</code> takes a <code>nonlinear</code> object on a mirror, an interface in reflection or an
+element's face (<a href="../components/#nonlinear-coating-on-a-mirror">Nonlinear coating on a mirror</a>, <a href="../components/#nonlinear-faces">Nonlinear faces</a>). Example:</p>
+<pre class="highlight"><code class="language-json">"coatings": {
+  "HR1030@45": { "kind": "quarterWave", "design": "(HL)^14 H", "designWavelengthM": 1.13e-6, "H": "Ta2O5", "L": "SiO2_film" },
+  "CM": { "kind": "gdd", "R": 0.999, "gddS2": -100e-30, "lidt": { "fluenceJPerCm2": 0.4, "pulseDurationS": 1e-12 } }
+}</code></pre>
+<p>The design wavelength of <code>HR1030@45</code> (1130 nm) is above 1030 nm because the band of a stack moves to shorter wavelengths
+at 45° (the phase thickness of each layer scales with cos θ inside it); <code>designWavelengthM</code> is the normal-incidence centre.</p>
+<h3 id="single-layer-anti-reflection">Single-layer anti-reflection<a class="headerlink" href="#single-layer-anti-reflection" title="Permanent link">&para;</a></h3>
+<p><code>{"kind": "ar", "layers": 1}</code> designs one quarter-wave layer for the medium it comes from (<code>incident</code>) and the one it lies on (<code>substrate</code>),
+with indices n0 and ns at the design wavelength λ0 and the design angle θ0 (<code>designAngleRad</code>, in the incident medium). With
+n0 sin θ0 = ns sin θs, the layer index is n1² = n0² sin² θ0 + n0 ns cos θ0 cos θs and its thickness d = λ0 / (4 √(n1² − n0² sin² θ0)),
+that is a quarter wave of optical thickness along the ray inside the layer. This matches the s admittance, η1² = η0 ηs with η = n cos θ, so
+<strong>the s reflectance is exactly 0 at λ0 and θ0</strong>; the p reflectance is not 0 at an oblique design angle. At normal incidence n1 = √(n0 ns) for
+both polarisations. <code>layerIndex</code> replaces n1 by the index of a real film (for example 1.38); the reflectance at λ0 is then
+((n1² − n0 ns) / (n1² + n0 ns))² at normal incidence. The kind is the physical alternative to the residual reflectance <code>R</code>; a broadband
+anti-reflection coating with a stated residual is <code>ar</code> with <code>R</code>, and a designed stack comes from the coatings plugin and goes in with
+<code>to_coating</code> (<a href="../../plugins/coatings/#stack-and-core-coating">plugin page</a>).</p>
+<h3 id="minimum-phase">Minimum phase<a class="headerlink" href="#minimum-phase" title="Permanent link">&para;</a></h3>
+<p>An <code>ideal</code> coating with <code>minimumPhase</code> and a <code>table</code> with <code>minimumPhase</code> give the reflection the phase that causality forces on a response
+with the given |r| = √R and no zeros in the upper half plane (E ~ exp(−iωt)): φ(ω) = −(2ω/π) PV ∫₀^∞ ln|r(ω′)| / (ω′² − ω²) dω′. The group delay
+dφ/dω is the delay the magnitude alone requires; a reflectance peak delays the light at its centre. The
+transmission phase stays 0. For <code>ideal</code> the integral is done on 4096 points over ±8 band widths (±100 for the Lorentzian) with ln|r| = ½ ln(R(ω)/<code>RoutOfBand</code>), so
+the far wings carry no phase and the group delay stays at its edge value outside that range. For a <code>table</code> the reflectance is taken as 1 outside the table.
+A real coating can add a non-minimum-phase part (a pure delay or an all-pass phase) that no reflectance can reveal. Checked against the exact phase of
+H = (ω0² − ω² − iωγa)/(ω0² − ω² − iωγb) and an independent quadrature for a Gaussian band (<a href="../../contributing/testing/">testing</a>).</p>
+<h2 id="substrate-echoes">Substrate echoes<a class="headerlink" href="#substrate-echoes" title="Permanent link">&para;</a></h2>
+<p>A <code>mirror</code> with a <code>substrate</code> adds the echo of the light that leaks through the coating, reflects from the back face of the
+substrate and returns after 2 n_g d cos θ_t / c, θ_t the internal angle (62 / 93 / 124 ps for 6.35 / 9.5 / 12.7 mm of fused silica at 1030 nm). The
+transfer is exact in n(ω), the leakage follows the coating's T(λ), and the back face may be bare, AR-coated or wedged.
+Keys, the catalogue of substrates and the physics: <a href="../delayed-light/#mirror-substrate-echoes">Delayed light</a>.</p>
+<pre class="highlight"><code class="language-jsonc">{ "id": "m1", "type": "mirror", "coating": "HR1030", "substrate": "FS-12.7mm" }</code></pre>
+<h2 id="coating-ripple">Coating ripple<a class="headerlink" href="#coating-ripple" title="Permanent link">&para;</a></h2>
+<p><code>"ripple": {"phaseRmsRad": 0.03, "amplitudeRms": 0.01, "maxDelayS": 5e-12, "seed": 7}</code> on a mirror or interface multiplies the
+reflection by a random phase and amplitude ripple made of <code>components</code> sinusoids (default 64). Its pedestal lies within
+±<code>maxDelayS</code> (default 5 ps); to first order it holds the fraction φ_rms² of the energy from the phase ripple (the element's note gives it), plus about amplitudeRms² from the amplitude ripple. The
+<code>seed</code> defaults to a number derived from the element id, so the ripple is reproducible and differs between elements.
+Measured ripple is a <code>table</code> coating. See <a href="../delayed-light/#coating-ripple">Delayed light</a>.</p>
+<h2 id="delayed-scatter">Delayed scatter<a class="headerlink" href="#delayed-scatter" title="Permanent link">&para;</a></h2>
+<p><code>"delayedScatter": {"fraction": 1e-4, "delay": {"kind": "uniform", "maxS": 40e-12}, "spectralExponent": 4}</code> returns a fraction of
+the power as incoherent delayed light instead of losing it (<code>roughnessRmsM</code> below books the lost part).</p>
+<table>
+<thead>
+<tr>
+<th><code>delay.kind</code></th>
+<th>keys</th>
+<th>delay distribution</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>uniform</code> (default)</td>
+<td><code>minS</code> (0), <code>maxS</code></td>
+<td>flat between <code>minS</code> and <code>maxS</code></td>
+</tr>
+<tr>
+<td><code>exponential</code></td>
+<td><code>tauS</code> (required), <code>maxS</code> (default 8 <code>tauS</code>)</td>
+<td>exp(−t/τ), cut at <code>maxS</code></td>
+</tr>
+<tr>
+<td><code>table</code></td>
+<td><code>delaysS</code>, <code>weights</code></td>
+<td>the given distribution</td>
+</tr>
+</tbody>
+</table>
+<p><code>spectralExponent</code> (default 0) sets the spectral weighting of the scattered light (4 for Rayleigh-like scatter). On a plate
+the default <code>maxS</code> is 2 n_g d cos θ_t / c; a mirror or interface has no default and needs <code>delay.maxS</code>. <code>"model": "surface"</code>
+derives the fraction from <code>roughnessRmsM</code> and <code>correlationLengthM</code> (total integrated scatter, and the share 1 − exp(−(l/w)²)
+that stays in the mode). See <a href="../delayed-light/#delayed-scatter">Delayed light</a>.</p>
+<h2 id="angle-dependence-on-a-transverse-profile">Angle dependence on a transverse profile<a class="headerlink" href="#angle-dependence-on-a-transverse-profile" title="Permanent link">&para;</a></h2>
+<p>The 1-D spectrum takes r(ω) (or t(ω)) at the central angle of incidence θ₀. When the pulse also carries an exact transverse
+profile (<a href="../transverse/">spatial models</a>), each plane-wave component of the beam meets the surface at its own angle. The
+engine applies H(ω, k) = J(ω, θ(k)) J(ω, θ₀)⁻¹ to the profile, J the 2 × 2 Jones matrix of the surface. It acts on mirrors,
+refracting and reflecting interfaces, plates and element faces. This gives:</p>
+<ul>
+<li>a lateral shift of the reflected or transmitted beam, D = −(1/k) dφ/dθ (Artmann 1948), positive towards the p axis of the
+  surface (a component tilted towards +p has the larger angle; with the default <code>planeOfIncidenceDeg</code> 90, p is −x);</li>
+<li>a spatial chirp where D depends on the frequency (a Gires–Tournois mirror, a thin-film polariser near its edge);</li>
+<li>filtering of the angular spectrum (a Brewster face, a mirror at its band edge);</li>
+<li>a small depolarisation from the turn of the plane of incidence across the beam.</li>
+</ul>
+<p>The energy it adds or removes is booked as <code>coating</code>. Set <code>"physics": {"angleResolvedCoatings": false}</code> to use the value
+at θ₀ at every point of the beam.</p>
+<ul>
+<li>It needs a transverse profile. Without one (a 1-D run, or a mirror before the first spatial element) nothing changes.</li>
+<li>An oblique face of a spatial bulk element (cartesian grid) is applied to the element's own (k, ω) field at entry and exit,
+  exact at every frequency of the grid. This includes the front face of the element that creates the profile. At normal
+  incidence such a front face takes only the value at θ₀.</li>
+<li>At oblique incidence it needs a cartesian grid. A radial grid warns and keeps the uniform value. At normal incidence a
+  radial grid takes the s/p average per |k|.</li>
+<li>The profile is held at its stored frequencies. A coating with features finer than their spacing is resolved only in the
+  1-D spectrum, not in the change across the beam.</li>
+<li>The coefficients are those of each plane-wave component's own angle. A grid of more than 128 transverse points uses a table over the beam's
+  angular spread: cubic pieces, halved until they agree with the exact coefficient to 1e-10 at their midpoint; next to a critical angle, where no
+  cubic does, the components are evaluated one by one.</li>
+</ul>
+<h2 id="loss-mechanisms">Loss mechanisms<a class="headerlink" href="#loss-mechanisms" title="Permanent link">&para;</a></h2>
+<p>Every energy change is booked under a mechanism name in <code>summary.json → lossBudget</code> (each mechanism's total in J and as a
+fraction of the input) and per element in <code>lossJ</code>. The main names:</p>
+<table>
+<thead>
+<tr>
+<th>mechanism</th>
+<th>where it comes from</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>fresnel</code></td>
+<td>a bare interface (no coating)</td>
+</tr>
+<tr>
+<td><code>coating</code></td>
+<td>a coated surface in reflection or refraction, chirped mirrors; the <a href="#angle-dependence-on-a-transverse-profile">angle dependence</a> across a carried profile (any surface)</td>
+</tr>
+<tr>
+<td><code>grating</code></td>
+<td>a coated surface in <code>diffract</code> mode: the diffraction efficiency</td>
+</tr>
+<tr>
+<td><code>clip</code></td>
+<td>a hard aperture. Gaussian beam on a circular aperture of radius a: T = 1 − exp(−2a²/w²); an elliptical beam wx × wy gives the exact integral over the disk, (1/(π wx wy)) ∫ (1 − exp(−a² q)) / q dφ with q = 2 (cos²φ / wx² + sin²φ / wy²); an erf product for a rectangular aperture; per wavelength when the beam size is; chief-ray vignetting from OpticStudio. Also the cell-edge loss of a <a href="../modulator/#how-a-cell-reaches-the-grid">modulator</a></td>
+</tr>
+<tr>
+<td><code>scatter</code></td>
+<td>total integrated scatter of rough surfaces: reflection (4π σ n cos θ / λ)², transmission (2π σ |n cos θ − n′ cos θ′| / λ)², with n, θ before and n′, θ′ after the surface</td>
+</tr>
+<tr>
+<td><code>absorption</code></td>
+<td>material attenuation, internal transmission, absorbing time responses, <code>absorptionProfile</code></td>
+</tr>
+<tr>
+<td><code>dispersion</code></td>
+<td>the default name of a linear term (normally no energy change)</td>
+</tr>
+<tr>
+<td><code>filter</code>, <code>transmission</code>, <code>custom</code></td>
+<td>filters and tabulated transmissions (the element's <code>mechanism</code> / <code>lossMechanism</code> key renames them)</td>
+</tr>
+<tr>
+<td><code>polarization</code></td>
+<td>polarisers</td>
+</tr>
+<tr>
+<td><code>ghost</code></td>
+<td>ghost replicas of plates and end faces</td>
+</tr>
+<tr>
+<td><code>ndFilter (reflected)</code></td>
+<td>the light a reflective ND filter sends back</td>
+</tr>
+<tr>
+<td><code>saturable absorption</code>, <code>gain (from inversion)</code>, <code>ASE (spontaneous emission)</code>, <code>oscillator (new beam)</code></td>
+<td>active media and lasers (<a href="../gain/">Gain media</a>, <a href="../oscillators/">Oscillators</a>)</td>
+</tr>
+<tr>
+<td><code>from &lt;role&gt; (aux)</code>, <code>to &lt;field&gt;</code></td>
+<td>energy brought in by aux beams and carried away as by-products (<a href="../active-elements/">Active elements</a>)</td>
+</tr>
+<tr>
+<td><code>ionisation and plasma absorption</code></td>
+<td>photo-ionisation in a crystal (<a href="../ionization/">Ionisation</a>)</td>
+</tr>
+<tr>
+<td><code>user</code></td>
+<td>a <a href="../active-elements/#user-elements">user element</a></td>
+</tr>
+<tr>
+<td><code>raman+numerical</code>, <code>numerical</code>, <code>grid boundary</code>, <code>harmonics (out of band)</code>, <code>low frequencies (out of band)</code>, <code>spectrum at non-positive frequency</code>, <code>delayed light (tail)</code></td>
+<td>energy changes inside nonlinear and spatial segments, numerical residuals, light leaving the grid</td>
+</tr>
+</tbody>
+</table>
+<p>Gain, ASE, oscillator and aux entries are <strong>negative</strong> (energy brought in). With these negative entries included, the
+budget closes on input − output energy (for passive losses: <code>SystemTests.LossBudget_ClipFresnelScatterAddUp</code>).</p>
+<h2 id="damage-lidt">Damage (LIDT)<a class="headerlink" href="#damage-lidt" title="Permanent link">&para;</a></h2>
+<p>For surfaces with a beam size, the engine reports the peak fluence F = 2E / (π wx wy), the coating's (or material's) LIDT
+scaled to the pulse duration at that point, F_LIDT (τ / τ_ref)^exponent, and <code>lidtMargin</code> = F_LIDT / F, with a warning
+below 1. It also reports the peak intensity. The <code>lidt</code> object: <code>fluenceJPerM2</code> or <code>fluenceJPerCm2</code> (one is required),
+<code>pulseDurationS</code> (τ_ref, default 10 ns), <code>scalingExponent</code> (default 0.5), <code>wavelengthM</code>, <code>notes</code>.</p>
+<h2 id="polarisation">Polarisation<a class="headerlink" href="#polarisation" title="Permanent link">&para;</a></h2>
+<p><code>physics.polarization: "jones"</code> (default) keeps x and y fields and applies 2 × 2 Jones matrices:</p>
+<ul>
+<li>surfaces: J = Bᵀ diag(a_s, a_p) B, where B rotates the transported (x, y) basis onto (s, p);</li>
+<li><code>waveplate</code> (retardance proportional to ω for a zero-order plate), <code>polarizer</code> (extinction ratio),
+  <code>rotator</code>; birefringent group delay via <code>groupDelayYS</code> on sampled elements.</li>
+</ul>
+<p><strong>Basis transport.</strong> With traced vectors (<code>kIn</code>, <code>kOut</code>, <code>normal</code>, exported by the Zemax binding) the local basis is carried
+along the folded 3-D path by the rigid rotation that maps (s, p_in, k_in) to (s, p_out, k_out), so "x" at the output is the
+transported image of the input x axis (a periscope rotates it, as in the lab). Without vectors, each surface's plane of
+incidence is given by <code>planeOfIncidenceDeg</code> (90 = folding in the x-z plane, the default). <code>physics.polarization: "scalar"</code>
+averages s and p.</p>
+<p>The nonlinear coupling of x and y in isotropic media is the full χ(3) vector form (cross-phase 2/3 plus the coherent term),
+so circular light sees 2/3 of the linear SPM (<a href="../nonlinear/">Nonlinear physics</a>).</p>
+<h2 id="overriding-layers">Overriding layers<a class="headerlink" href="#overriding-layers" title="Permanent link">&para;</a></h2>
+<p>The forms, modes, signals and callbacks of every override are in <a href="../overriding/">Overriding anything</a>.</p>
+<p>An override rule with <code>layer</code> changes the index, the extinction coefficient k or n2 of chosen layers of a <code>stack</code> or
+<code>quarterWave</code> coating, in the transfer matrix that gives r and t (and in everything built on the same stack: the
+nonlinear coating's layer fields, the coatings plugin's commands). The rule has the usual keys
+(<a href="../models/#layer-overrides">Models and overrides</a>) plus:</p>
+<table>
+<thead>
+<tr>
+<th>key</th>
+<th>meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>target</code></td>
+<td><code>element:ID</code> (every coating of the element), <code>type:TYPE</code> (every element of the type) or <code>coating:NAME</code> (a coating of the file's <code>coatings</code>, or one with that <code>name</code>)</td>
+</tr>
+<tr>
+<td><code>layer</code></td>
+<td>the layer: its <code>name</code> (for a <code>quarterWave</code> design also <code>H</code>, <code>L</code>, <code>M</code>), its material name, a catalogue alias of the material, or its index from 0 at the incident side; or an array of them</td>
+</tr>
+<tr>
+<td><code>face</code></td>
+<td><code>front</code> or <code>back</code>: only the coating of that face of the element (<code>faces.front</code> / <code>faces.back</code>, <code>coatingFront</code> / <code>coatingBack</code>)</td>
+</tr>
+<tr>
+<td><code>property</code></td>
+<td><code>index</code> (n, and k with <code>exprIm</code>), <code>extinction</code> (k alone) or <code>n2</code> (m^2/W)</td>
+</tr>
+<tr>
+<td><code>mode</code></td>
+<td><code>replace</code>, <code>add</code> or <code>transform</code></td>
+</tr>
+<tr>
+<td><code>slices</code></td>
+<td>sublayers for a depth profile (below); 0 = automatic</td>
+</tr>
+</tbody>
+</table>
+<pre class="highlight"><code class="language-json">{"overrides": [
+  {"target": "element:M1", "layer": "H", "property": "index", "mode": "add", "value": 0.01},
+  {"target": "coating:hr800", "layer": [0, 1], "property": "extinction", "mode": "add", "value": 1e-4},
+  {"target": "element:w", "face": "back", "layer": "L", "property": "index", "mode": "transform", "model": "base * 1.002"}
+]}</code></pre>
+<ul>
+<li>Each layer the rule addresses gets its own copy of the material: the catalogue and the file's materials stay as they
+  are, so the other layers (and other elements) of the same material are not changed.</li>
+<li><code>base</code> is the layer's own dispersive index n(omega) (for <code>extinction</code>, its k); <code>n_engine</code> and <code>k_engine</code> as for a
+  material's index. An <code>exprIm</code> (or a complex model function) adds to or sets k; the light it absorbs is booked as the
+  coating's absorption, so R + T + A = 1 still holds.</li>
+<li><strong>Depth profile.</strong> An <code>index</code> or <code>extinction</code> expression may read <code>z_layer</code> (m, depth inside the layer from its
+  incident-side boundary) and <code>d_layer</code> (m, the layer's thickness). A rule that reads <code>z_layer</code> cuts the layer into
+  <code>slices</code> sublayers of equal thickness, each with the profile at its centre; the error falls as 1/N^2 with the number
+  of sublayers N. Without <code>slices</code> the count is automatic: 64 per quarter-wave of optical thickness at the carrier
+  (at least 16, at most 4096). Sublayers keep the layer's name. A depth profile on a coating with <code>nonlinear</code> is an
+  error for now (its <code>n2M2PerW</code> and <code>carriers</code> keys count the written layers).</li>
+<li>A key that names no layer is an error that lists the valid layer and material names (for <code>element:ID</code> and
+  <code>coating:NAME</code> targets); a <code>type:</code> or wildcard target skips a stack without that layer, and warns that it matched
+  nothing when no stack has it. A layer rule on a coating without layers (<code>ideal</code>, <code>gdd</code>, <code>table</code>, ...) is an error.</li>
+<li>Time: an expression of <code>t</code> or <code>t_lab</code> (a signal of time, or a model function with <code>timeDependent</code>) acts only in the
+  reflection of a mirror or of an interface with mode <code>"reflect"</code> (<a href="#time-dependent-layers">Time-dependent layers</a>) and
+  in the coatings plugin's nonlinear levels (<code>nonlinear_tmm</code>, <code>fdtd</code>, <code>nonlinear_compare</code>); on a face, an interface in
+  transmission and in the plugin's other commands it is an error. A model function registered with
+  the (s, p) pair flag is refused: one index serves both polarisations in the transfer matrix.</li>
+<li>Every rule gives one warning <code>User override active: ...</code> and a provenance entry per layer, for example
+  <code>element:M1</code> / <code>coating.layers[0].index</code>. A callback in a layer rule makes the element volatile
+  (<a href="../models/#callbacks-and-caches">Callbacks and caches</a>); the nonlinear coating's caches are keyed by the rules.</li>
+</ul>
+<p><strong>In the coatings plugin.</strong> The commands that read a <code>stack</code> (<code>coatings.response</code>, <code>field_map</code>, <code>penetration</code>,
+<code>emulate_measurement</code>, <code>n2leff</code>, <code>monte_carlo</code>, <code>nonlinear_tmm</code>, <code>fdtd</code>, <code>nonlinear_compare</code>, <code>admittance</code>,
+<code>ellipsometry</code>, <code>map</code>, <code>band_average</code>, <code>loss_budget</code>, <code>lidt_ranking</code>) take the same rules as <code>"overrides"</code>, with
+<code>"target": "coating:*"</code> (or <code>coating:NAME</code> when the stack has that <code>name</code>). The carrier of automatic slicing is the
+request's <code>wavelengthM</code> (or its first <code>wavelengthsM</code>, or the stack's <code>designWavelengthM</code>). The reply lists one
+<code>User override active</code> line per rule in <code>warnings</code>; another command refuses <code>overrides</code>. Of these commands only
+<code>nonlinear_tmm</code>, <code>fdtd</code> and <code>nonlinear_compare</code> take a rule that reads time (<a href="../../plugins/coatings/#time-dependent-layers-in-levels-2-and-3">Time-dependent layers in Levels 2 and
+3</a>).</p>
+<pre class="highlight"><code class="language-python">import ultrafast as uf
+from ultrafast import build as b
+stack = {"kind": "quarterWave", "design": "(HL)^8", "designWavelengthM": 800e-9}
+r = uf.command({"command": "coatings.response", "stack": stack, "wavelengthsM": [800e-9],
+                "overrides": [b.override("coating:*", "index", 0.01, mode="add", layer="H")]})</code></pre>
+<h3 id="time-dependent-layers">Time-dependent layers<a class="headerlink" href="#time-dependent-layers" title="Permanent link">&para;</a></h3>
+<p>A layer rule that reads <code>t</code> or <code>t_lab</code> (or a signal of time, or a model function with <code>"timeDependent": true</code>) on the
+coating of a mirror, or of an interface with mode <code>"reflect"</code>, changes the layer during the pulse. The engine splits it
+in two parts:</p>
+<ul>
+<li>the <strong>static part</strong>, the layer at t = 0 and <code>t_lab</code> = 0, is in the transfer matrix that gives the reflection r(ω), as
+  for any layer rule;</li>
+<li>the <strong>change already present when the pulse arrives</strong> (the layer at t = 0, <code>t_lab</code> = the arrival time) is taken
+  exactly: the spectrum is multiplied by r_a(ω) / r(ω), r_a the transfer matrix of the stack frozen at that moment (at
+  every frequency of the pulse's band). A large slow drift is therefore not a first-order term. The record carries
+  <code>coatingLayerChangeAtArrival</code> (the largest |Δn + iΔk| at the carrier) and a note;</li>
+<li>the <strong>change across the pulse</strong>, from that moment, ΔN_j(t) = [n_j(ω0, t) − n_j(ω0, ref)] + i [k_j(ω0, t) − k_j(ω0, ref)]
+  at the carrier, acts as a first-order term on the reflected pulse. It enters the first-order reflection formula of a
+  thin film, dr(ω) = i k0² / (2β0) ∫ dε E² dz, with the permittivity change about the layer's complex index
+  N_j = n_j + i k_j, dε_j(t) = (N_j + ΔN_j(t))² − N_j² = 2 N_j ΔN_j + ΔN_j² (for an absorbing layer, a metal such as
+  silver with n 0.13 and k 4, the k_j terms dominate): the polarisation dε_j(t) e_j(t) of the linear internal field at
+  the sample depths of the changed layers (fields of the stack at the arrival) is read out at every frequency with that
+  frequency's field (the Level 1.5 read-out of the <a href="../../plugins/coatings/#level-1-nonlinear-coating">nonlinear coating</a>).
+  With <code>carriers.model</code> <code>"level1"</code> on the coating the carrier standing wave is used instead (a stack that answers at
+  once). A positive imaginary part is absorption (fields go as e^{−iωt}).</li>
+</ul>
+<p><code>t</code> is the co-moving time (0 at the centre of the pulse frame) and <code>t_lab</code> = t + the time the frame reaches the mirror.
+The change is evaluated once per reflection for the whole time window, on the calling thread (a model function or a
+callback signal is never called from a worker thread); the sum over the depths gives the same result with one thread
+and with many.</p>
+<pre class="highlight"><code class="language-json">{"signals": {"V": {"kind": "table", "timesS": [0, 1e-9, 2e-9], "values": [0, 100, 0]}},
+ "overrides": [{"target": "element:M1", "layer": "H", "property": "index", "mode": "add", "model": "2e-7*V"}]}</code></pre>
+<ul>
+<li><strong>A coating without <code>nonlinear</code>.</strong> The mirror gets a segment that holds only the change (no Kerr effect, no
+  carriers, no beam area needed); a change that is 0 at every time leaves the output bit for bit as without the rule.
+  With <code>nonlinear</code> the change runs after the Kerr and carrier parts of the same reflection (all are first order, so their
+  order does not matter at that order).</li>
+<li><strong><code>physics.nonlinear</code> false.</strong> The change still acts: it does not depend on the intensity, and it is never dropped
+  silently (as a <a href="../models/#time-in-the-index">time-varying index</a> in a bulk element). The Kerr and carrier parts of
+  <code>nonlinear</code> are not affected by this rule.</li>
+<li><strong>The field, not the frame.</strong> The carrier phase and group delay of every linear term go to the co-moving frame. The
+  change is not a linear term: a change that is constant during the pulse moves its phase and delay in the field
+  itself, by r(n + Δn)/r(n) at each frequency (exactly, since it is present at the arrival). A static rule with the same
+  value changes the frame instead.</li>
+<li><strong>Energy.</strong> The change present at the arrival books, as <code>absorption</code>, what the changed stack absorbs beyond what the
+  surface's own reflection books on the changed spectrum. For the change across the pulse the work of the induced
+  current on the field is split: the part of Im dε is booked as <code>absorption</code>, the part of Re dε (energy exchanged with
+  the modulation) as <code>time-varying index</code>, and the change of the light that leaves through the substrate as
+  <code>transmitted (time-varying layer index)</code> (beyond what the surface's own transmission takes from the changed
+  spectrum). In a stack with an absorbing layer (a metal under a protective layer) the change of the field also changes
+  that layer's own absorption, Im(ε) d|E|²: the transmitted change is found by reciprocity (the field of the stack lit
+  from the substrate at the depths of the change), and the rest is booked as <code>absorption</code>. A protected silver mirror
+  whose silver index changes across the pulse agrees with the quasi-static transfer matrix of the n + ik + Δn stack to
+  3e-4 of each part, s and p. The ledger closes.</li>
+<li><strong>Validity.</strong> First order in the change across the pulse: the run warns when it changes the reflected field by more
+  than 5 %. The change must be slower than a tenth of the carrier frequency (the run warns otherwise). The depth fields
+  are solved on the pulse's band (the spectrum above 1e-10 of its peak, widened): the sidebands of a faster change that
+  fall outside it are dropped, and the run warns with their share when it exceeds 1e-3. Level 1.5 holds for a change on
+  the scale of the pulse; Level 1 also needs a change slow against the stack's response time (its group delay).</li>
+<li><strong>Carrier phase and delay of a change present at the arrival.</strong> A change that is already there when the pulse arrives is
+  taken exactly, and its carrier phase and group delay stay in the stored field. The same value written as a static layer
+  rule moves them into the frame (the path ledger), so the stored envelopes of the two differ by an overall phase and
+  a delay (the true fields are equal; the magnitudes are). Compare the two through the frame, not envelope against envelope.</li>
+<li><strong>Grid.</strong> A coating with a <code>nonlinear</code> key is a nonlinear run for the grid planner (room for new frequencies), so it gets a
+  finer time step than the same coating without the key even when <code>n2</code> is 0. On the same grid the two give the same field.</li>
+<li><strong>No <code>pass</code>.</strong> A coating layer has no pass count: a layer rule that reads <code>pass</code> is an error. Use <code>t_lab</code> (the lab time
+  of each reflection) or a signal of time to change a layer from one reflection to the next.</li>
+<li><strong>Both polarisations.</strong> A pulse with s and p components is accepted up to 5° of incidence (the s fields serve both);
+  above, it is an error: make the light s or p at the mirror.</li>
+<li><strong>Caches and user code.</strong> A model function or callback in a layer rule makes the element volatile
+  (<a href="../models/#callbacks-and-caches">Callbacks and caches</a>); the coating's own solution and depth fields are then solved
+  again at every reflection (a note starting <code>callback: not cached</code>), and its loops over frequencies run on the calling
+  thread. Expressions and tables keep every cache.</li>
+<li><strong>Checked against Levels 2 and 3.</strong> The coatings plugin's <code>nonlinear_tmm</code> (quasi-static transfer matrix with the
+  sublayer index n + Δn(t)) and <code>fdtd</code> (Maxwell's equations with a time-dependent permittivity) solve the same change
+  without the first-order step (<a href="../../plugins/coatings/#time-dependent-layers-in-levels-2-and-3">Time-dependent layers in Levels 2 and
+  3</a>).</li>
+<li><strong>Not yet.</strong> A face in transmission, an interface with mode <code>"refract"</code>, the coatings plugin's linear commands and
+  the fitting plugin's <code>coating</code> operator refuse a time-dependent layer rule.</li>
+</ul>
+<h3 id="populations-in-coating-layers">Populations in coating layers<a class="headerlink" href="#populations-in-coating-layers" title="Permanent link">&para;</a></h3>
+<p>The override property <code>population</code> with a <code>layer</code> selector adds named states to the layers of a mirror (or an interface
+with mode <code>"reflect"</code>) at Level 1.5. The model is the one of <a href="../ionization/#user-populations">User populations</a> (<code>states</code>,
+<code>rates</code>, <code>index</code>, <code>indexIm</code>, <code>absorbedPower</code>, <code>emission</code>, <code>label</code>, <code>params</code>) or one of the
+<a href="../ionization/#population-presets">population presets</a>.</p>
+<pre class="highlight"><code class="language-json">{ "target": "element:M1", "property": "population", "mode": "add", "layer": "H",
+  "model": { "preset": "excitedState", "label": "es",
+             "params": { "order": 2, "betaK": 2e-18, "tauRadS": 1e-12, "sigmaEsaM2": 1e-22 } } }</code></pre>
+<ul>
+<li><strong>One state vector per depth.</strong> Every depth sample of the selected layers carries its own states, driven by the local
+  linear intensity of the Level 1.5 field at that depth, integrated with RK4 from the start of the time window. The states
+  are reset at every reflection. The index change dn + i dk of the states enters the first-order depth sum of
+  <a href="#time-dependent-layers">time-dependent layers</a>, with the same weight ω/ω0 on the read-out, so a population whose change
+  is dn(t) gives the reflected field of a layer rule with that dn(t) to second order in dn. The permittivity change uses the
+  complex index of the layer, so this holds in a metal too.</li>
+<li><strong>Beam area.</strong> The intensity needs a beam size: give the coating <code>nonlinear.areaM2</code> (or a beam radius, a tracked beam or
+  an input beam). A coating with only populations has no Kerr term (n2 = 0 there unless the coating gives one).</li>
+<li><strong>Energy.</strong> The imaginary part is booked as <code>population LABEL: absorbed</code>, then split into emitted, stored and heat as in a
+  bulk element. In a stack with an absorbing layer, the change of that layer's own absorption through the change of the field is
+  booked as <code>absorption</code>, as for <a href="#time-dependent-layers">time-dependent layers</a>. Input minus output equals the booked losses.</li>
+<li><strong>Levels and faces.</strong> Level 1 (<code>carriers.model</code> <code>"level1"</code>) has no field at each depth: the run stops and says to use
+  Level 1.5. A face in transmission refuses populations. The coatings plugin's commands <code>coatings.nonlinear_tmm</code>,
+  <code>coatings.fdtd</code> and <code>coatings.nonlinear_compare</code> take them at Levels 2 and 3
+  (<a href="../../plugins/coatings/#populations-in-levels-2-and-3">populations in Levels 2 and 3</a>); the linear commands refuse them.</li>
+<li><strong>Populations coupled to the plasma.</strong> A population with <code>couplesTo: "plasma"</code> (the <code>trap</code> preset) runs with the free
+  carriers of the layers it selects, at Level 1.5: the coating needs <code>carriers</code>, and at every depth the carriers' rate
+  equation and the population's states are integrated together (classical RK4, driven by that depth's linear intensity).
+  The states take carriers from the density and their index change and absorption act at the carrier frequency, like the
+  ionisation loss. A coupled population without <code>carriers</code> is refused with the fix. The plugin's Level 2 and 3 commands
+  take uncoupled populations only.</li>
+</ul>
+<h2 id="validation">Validation<a class="headerlink" href="#validation" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>check</th>
+<th>reference</th>
+<th>test</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Fresnel energy conservation, normal incidence and Brewster's angle</td>
+<td>Fresnel equations</td>
+<td><code>FoundationTests.Fresnel_EnergyConservationNormalIncidenceAndBrewster</code></td>
+</tr>
+<tr>
+<td>quarter-wave AR coating and Bragg mirror</td>
+<td>thin-film theory</td>
+<td><code>FoundationTests.ThinFilm_QuarterWaveArAndBraggMirror</code></td>
+</tr>
+<tr>
+<td>Brewster window transmits p only; circular light reflected at an angle becomes elliptical</td>
+<td>Fresnel equations</td>
+<td><code>SystemTests.BrewsterWindow_TransmitsPOnly</code>, <code>SystemTests.CircularLight_ReflectedAtAnAngle_BecomesElliptical_AsFresnelSays</code></td>
+</tr>
+<tr>
+<td>GDD and reflectance of a <code>gdd</code> coating add per bounce (1e-9, 0.1 %)</td>
+<td>sum per bounce</td>
+<td><code>PropagationTests.ChirpedMirrorCoating_GddAccumulatesPerBounce</code></td>
+</tr>
+<tr>
+<td>clip, Fresnel and scatter entries add up to the loss</td>
+<td>energy closure</td>
+<td><code>SystemTests.LossBudget_ClipFresnelScatterAddUp</code></td>
+</tr>
+<tr>
+<td>a circular aperture on an elliptical beam</td>
+<td>the 2-D integral</td>
+<td><code>GridSolverTests.CircularAperture_OnAnEllipticalBeam_IsTheTwoDimensionalIntegral</code></td>
+</tr>
+<tr>
+<td>coating ripple: pedestal energy within <code>maxDelayS</code>; amplitude ripple only removes light; reproducible from the seed</td>
+<td>first-order theory</td>
+<td><code>DelayedLightTests.CoatingRipple_*</code></td>
+</tr>
+<tr>
+<td>surface scatter: loss is the TIS outside the mode and follows λ⁻²</td>
+<td>TIS formula</td>
+<td><code>DelayedLightTests.SurfaceScatter_LossIsTheTisOutsideTheMode_AndFollowsLambdaMinusTwo</code></td>
+</tr>
+<tr>
+<td>mirror echo follows the coating's transmission and the back face</td>
+<td>2 n_g d cos θ_t / c</td>
+<td><code>DelayedLightTests.MirrorEcho_LeakageFollowsTheCoatingTransmissionAndTheBackFace</code></td>
+</tr>
+<tr>
+<td>two polarisations: the Jones Kerr weights of the isotropic film tensor, first order against the sliced permittivity tensor (reflection and transmission, 30 and 45 deg); 1 : 2/3 : 1/3 at normal incidence; energy and photon number</td>
+<td>Berreman 4x4 matrix; Boyd, Nonlinear Optics 4.2</td>
+<td><code>CoatingJonesTests</code>, <code>BerremanTests</code></td>
+</tr>
+<tr>
+<td>Film laws: n4 Leff of a half-wave layer on a perfect conductor = 20 n4 L (1e-6); circular light 0.4 of linear (1e-10); delayed Raman of a matched layer = the core bulk term, one and two polarisations (1e-8), photon number with self-steepening (1e-12); two-photon transmission series (1e-6) and absorption on a perfect conductor, 6 beta I L (Level 1 1e-6, Level 1.5 1e-3); Keldysh slope in the multiphoton limit and density against the depth quadrature of the core rate (1e-6)</td>
+<td>analytic; Sutherland, two-photon absorption; Keldysh 1965; the core vector Raman term</td>
+<td><code>CoatingFilmLawTests</code></td>
+</tr>
+<tr>
+<td>Level 1.5 with s and p light at oblique incidence: one-photon densities of s and p add (1e-10); a layer change present at the arrival is the transfer-matrix ratio for each (1e-12); the carrier change of a long pulse against the Berreman matrix of the carrier permittivity (4e-4)</td>
+<td>additivity, transfer matrix, Berreman 4x4</td>
+<td><code>CoatingObliqueCarrierTests</code></td>
+</tr>
+<tr>
+<td>layer overrides: a constant dn equals a layer of index n + dn (r and t, s and p, 0 and 45 deg); zero change bit for bit; an imaginary dn absorbed in its layer only; a linear dn(z) converges as 1/N^2</td>
+<td>transfer matrix, midpoint rule</td>
+<td><code>LayerOverrideTests</code></td>
+</tr>
+<tr>
+<td>time-dependent layers: a slow dn(t) gives the phase of the quasi-static transfer matrix (Level 1.5 over the band, Level 1 at the carrier; s and p at 45 deg, 1e-3); a zero change is bit for bit; a change present at the arrival equals r(n + dn) / r(n) to round-off (also a drift of 0.05, with a slow ramp on top: 1e-4 of the change); the first-order term alone equals it to second order; an imaginary change is booked as the absorptance of the n + i k stack (1e-6) and the ledger closes; a silver base layer (n 0.13, k 4): the first-order term with d eps = 2 (n + i k) dN equals the quasi-static transfer matrix (1e-3), and the absorption of the changed stack is booked (1e-6); a change beyond the solved band warns; <code>pass</code> is refused; 1 thread = all threads; a model function equals the expression</td>
+<td>transfer matrix, first-order perturbation</td>
+<td><code>LayerTimeVaryingTests</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="limits">Limits<a class="headerlink" href="#limits" title="Permanent link">&para;</a></h2>
+<ul>
+<li>Faces (<code>faces</code>) are flat and at normal incidence; one isotropic index inside (a crystal's x index); the old plate keys
+  evaluate a back-face stack in the order given (<a href="../components/#faces">Faces</a>).</li>
+<li><code>ideal</code>, <code>ar</code>, <code>gdd</code> and <code>gddRipple</code> coatings do not depend on the angle of incidence; use <code>stack</code>, <code>quarterWave</code> or a
+  <code>table</code> for that.</li>
+<li>A <code>table</code> coating is held at its end values outside its wavelength range (the phase is extrapolated linearly).</li>
+<li>The LIDT scaling with exponent 0.5 is the usual rule for long pulses; for short pulses give the threshold measured at
+  your pulse duration as <code>pulseDurationS</code>.</li>
+<li><code>"scalar"</code> polarisation averages s and p: it cannot show polarisation changes at folded surfaces.</li>
+</ul>
+              
+
+            </div>
+          </div>
+  <footer>
+    <div class="rst-footer-buttons" role="navigation" aria-label="Footer Navigation">
+        <a href="../components/" class="btn btn-neutral float-left" title="Optical components"><span class="icon icon-circle-arrow-left"></span> Previous</a>
+        <a href="../materials/" class="btn btn-neutral float-right" title="Materials">Next <span class="icon icon-circle-arrow-right"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <!-- Copyright etc -->
+  </div>
+
+  Built with <a href="https://www.mkdocs.org/">MkDocs</a> using a <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a> provided by <a href="https://readthedocs.org">Read the Docs</a>.
+</footer>
+  <p class="uf-build" style="text-align: center; margin: 1em 0 0; font-size: 85%; opacity: 0.75;">
+    Built from commit <a href="https://github.com/JosephCodemard/UltrafastEngine/commit/4b72c360a0f1c5df97a487fd774b5d1642d1e4c6"><code>4b72c36</code></a> (2026-12-25 09:26 UTC); site built 2026-12-25 09:45 UTC.
+  </p>
+  <p style="text-align: center; margin: 1.6em 0 0.4em;">
+    <a href="https://github.com/JosephCodemard/UltrafastEngine"><img src="../../img/logo/ultrafast-logo-long.svg" alt="UltrafastEngine" height="40"></a>
+  </p>
+
+        </div>
+      </div>
+
+    </section>
+
+  </div>
+
+  <div class="rst-versions" role="note" aria-label="Versions">
+  <span class="rst-current-version" data-toggle="rst-current-version">
+    
+        <span>
+          <a href="https://github.com/JosephCodemard/UltrafastEngine" class="fa fa-github" style="color: #fcfcfc"> GitHub</a>
+        </span>
+    
+    
+      <span><a href="../components/" style="color: #fcfcfc">&laquo; Previous</a></span>
+    
+    
+      <span><a href="../materials/" style="color: #fcfcfc">Next &raquo;</a></span>
+    
+  </span>
+</div>
+    <script src="../../js/jquery-3.6.0.min.js"></script>
+    <script>var base_url = "../..";</script>
+    <script src="../../js/theme_extra.js"></script>
+    <script src="../../js/theme.js"></script>
+      <script src="../../search/main.js"></script>
+      <script src="../../js/version-select.js"></script>
+    <script>
+        jQuery(function () {
+            SphinxRtdTheme.Navigation.enable(true);
+        });
+    </script>
+
+</body>
+</html>

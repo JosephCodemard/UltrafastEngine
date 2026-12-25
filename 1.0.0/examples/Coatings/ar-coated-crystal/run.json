@@ -1,0 +1,10 @@
+{
+  "$schema": "../../../../schemas/run.schema.json",
+  "format": "ultrafast-run", "version": 2,
+  "name": "ar-crystal",
+  "pulse": { "shape": "gaussian", "centerWavelengthM": 1.03e-6, "durationFwhmS": 200e-15, "energyJ": 0.06e-6, "polarization": "x" },
+  // a waist of 50 um on the front face: the Rayleigh range inside the crystal is n pi w0^2 / lambda = 13.7 mm, shorter than the 20 mm of the crystal
+  "inputBeam": { "kind": "gaussian", "w0M": 50e-6, "zWaistM": 0.0 },
+  "physics": { "selfSteepening": false, "raman": false },
+  "instruments": [ { "kind": "pulseSummary", "at": "end" } ]
+}

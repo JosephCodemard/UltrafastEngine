@@ -1,0 +1,14 @@
+{
+  "title": "Nonlinear cavity mirrors: B and the three levels",
+  "summary": "Ten bounces on a nonlinear 25-layer mirror at 1.6e14 W/m^2 give B = 1.451 mrad, equal to (2 pi / lambda) n2 Leff I0 summed with the mirror losses, and on one bounce Levels 1, 2 and 3 of the coating model agree to 0.1 % at 300 fs and to 5 % at 30 fs.",
+  "group": "Coatings",
+  "script": "nonlinear_mirror.py",
+  "plugins": [
+    "coatings"
+  ],
+  "figures": [
+    "hero.png"
+  ],
+  "wave": 2,
+  "python": true
+}

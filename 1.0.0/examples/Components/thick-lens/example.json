@@ -1,0 +1,10 @@
+{
+  "title": "A thick lens from its radii",
+  "summary": "A biconvex lens (n = 1.5, R = ±0.1 m, 10 mm thick) needs no focal length: the engine returns f = 101.695 mm, a back focal length of 98.305 mm and a rear principal plane 3.390 mm inside the back vertex, and a collimated beam focuses 98.305 mm behind the back vertex, where the lensmaker's equation says, not 101.695 mm behind it, where a thin lens of the same f puts it.",
+  "group": "Components",
+  "script": "thick_lens.py",
+  "plugins": [],
+  "figures": ["hero.png"],
+  "wave": 2,
+  "python": true
+}

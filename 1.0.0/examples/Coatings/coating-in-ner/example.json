@@ -1,0 +1,14 @@
+{
+  "title": "Coatings in a nonlinear ellipse rotation line",
+  "summary": "A 0.5 mm silica plate and ten bounces on a nonlinear mirror turn the ellipse of a 1 ps pulse (azimuth 45 degrees) to 39.287 degrees, as B sin(2 chi) / 3 predicts, and the coatings add 0.578 degrees to the 5.1 degrees of the plate.",
+  "group": "Coatings",
+  "script": "coating_in_ner.py",
+  "plugins": [
+    "coatings"
+  ],
+  "figures": [
+    "hero.png"
+  ],
+  "wave": 2,
+  "python": true
+}

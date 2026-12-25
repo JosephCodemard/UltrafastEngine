@@ -1,0 +1,9 @@
+{
+  "title": "The OpticStudio workflow",
+  "summary": "Export an OpticStudio system to a system file, run it anywhere and re-export it without Zemax. The runnable part uses the built-in fake argon multipass cell (18 elements, no OpticStudio needed): a 200 uJ, 200 fs pulse leaves with 99.2 % of its energy, a B-integral of 2.23 rad and a 147.6 fs duration.",
+  "group": "Interop",
+  "script": "run.json",
+  "plugins": ["zemax"],
+  "figures": ["hero.png"],
+  "wave": 3
+}

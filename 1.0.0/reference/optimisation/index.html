@@ -1,0 +1,1516 @@
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" >
+<head>
+  
+    <meta charset="utf-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><link rel="canonical" href="https://josephcodemard.github.io/UltrafastEngine/1.0.0/reference/optimisation/" />
+      <link rel="shortcut icon" href="../../img/favicon.ico" />
+  <meta name="description" content="Optimisation The engine has one optimiser library, used by optimize studies, by the fitting plugin&#39;s estimators and from C#. It holds seven solvers behind ..." />
+
+  <title>Optimisation - UltrafastEngine</title>
+
+    <link rel="stylesheet" href="../../css/theme.css" />
+    <link rel="stylesheet" href="../../css/theme_extra.css" />
+        <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/styles/github.min.css" />
+        <link href="../../css/brand.css" rel="stylesheet" />
+        <link href="../../css/version-select.css" rel="stylesheet" />
+    
+      <script>
+        // Current page data
+        var mkdocs_page_name = "Optimisation";
+        var mkdocs_page_input_path = "reference/optimisation.md";
+        var mkdocs_page_url = "/UltrafastEngine/1.0.0/reference/optimisation/";
+      </script>
+    
+    <!--[if lt IE 9]>
+      <script src="../../js/html5shiv.min.js"></script>
+    <![endif]-->
+      <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/highlight.min.js"></script>
+      <script>hljs.highlightAll();</script>
+  <meta name="google-site-verification" content="D7wRiV-lpCwgb9zVk3nzp52nuFzSXqOo_zTuV4VQ9Dg" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="UltrafastEngine" />
+  <meta property="og:title" content="Optimisation - UltrafastEngine" />
+  <meta property="og:description" content="Optimisation The engine has one optimiser library, used by optimize studies, by the fitting plugin&#39;s estimators and from C#. It holds seven solvers behind ..." />
+  <meta property="og:url" content="https://josephcodemard.github.io/UltrafastEngine/1.0.0/reference/optimisation/" />
+  <meta property="og:image" content="https://josephcodemard.github.io/UltrafastEngine/1.0.0img/logo/social-preview.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="UltrafastEngine logo" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:image" content="https://josephcodemard.github.io/UltrafastEngine/1.0.0img/logo/social-preview.png" />
+  <meta name="twitter:title" content="Optimisation - UltrafastEngine" />
+  <meta name="twitter:description" content="Optimisation The engine has one optimiser library, used by optimize studies, by the fitting plugin&#39;s estimators and from C#. It holds seven solvers behind ..." />
+
+</head>
+
+<body class="wy-body-for-nav" role="document">
+
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side stickynav">
+    <div class="wy-side-scroll">
+      <div class="wy-side-nav-search">
+          <a href="../..">
+          <img src="../../img/logo/ultrafast-logo-large-dark.svg" class="logo" alt="Logo"/>
+        </a>
+  <div role="search">
+  <form id ="rtd-search-form" class="wy-form" action="../../search.html" method="get">
+      <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" title="Type search term here" />
+  </form>
+</div>
+  <div class="uf-version" id="uf-version" hidden>
+    <label for="uf-version-select">Version</label>
+    <select id="uf-version-select" aria-label="Documentation version"></select>
+  </div>
+  <script>
+  (function () {
+    try {
+      var root = new URL('../../', window.location.href);          // this version's root folder
+      var top = new URL('../', root);                                              // site root: versions.json, one folder per version
+      var here = root.pathname.replace(/\/+$/, '').split('/').pop();             // folder name of this version
+      var page = window.location.pathname.slice(root.pathname.length);             // page path inside the version
+      if (!here) { return; }
+      fetch(new URL('versions.json', top), { cache: 'no-cache' }).then(function (r) {
+        return r.ok ? r.json() : [];
+      }).then(function (list) {
+        var sel = document.getElementById('uf-version-select');
+        if (!sel || !Array.isArray(list) || !list.length) { return; }
+        var found = false;
+        list.forEach(function (v) {
+          var o = document.createElement('option');
+          var aliases = (v.aliases || []);
+          o.value = v.version;
+          o.textContent = (v.title || v.version) + (aliases.length ? ' (' + aliases.join(', ') + ')' : '');
+          if (v.version === here || aliases.indexOf(here) >= 0) { o.selected = true; found = true; }
+          sel.appendChild(o);
+        });
+        if (!found) { return; }
+        sel.addEventListener('change', function () {
+          var base = new URL(sel.value + '/', top);
+          var target = new URL(page, base);
+          fetch(target, { method: 'HEAD' }).then(function (r) {
+            window.location.href = (r.ok ? target : base).href + (r.ok ? window.location.hash : '');
+          }).catch(function () { window.location.href = base.href; });
+        });
+        document.getElementById('uf-version').hidden = false;
+      }).catch(function () { /* no versions.json: stay hidden */ });
+    } catch (e) { /* the selector is optional */ }
+  })();
+  </script>
+
+      </div>
+
+      <div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption"><span class="caption-text">Start</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../..">Home</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../install/">Install and build</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../getting-started/">Getting started</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../concepts/">Concepts</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../guides/optimising-a-setup/">Optimising a setup</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../capabilities/">Capabilities and limits</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../roadmap/">Roadmap</a>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Tutorials</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/">Overview</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/01-your-first-simulation/">1. First simulation</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/02-units-grids-checks/">2. Units and grids</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/03-glass-and-dispersion/">3. Glass and dispersion</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/04-self-phase-modulation/">4. Self-phase modulation</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/05-seeing-the-pulse/">5. Seeing the pulse</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/06-a-multipass-cell/">6. A multipass cell</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/07-your-own-data/">7. Your own data</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/08-many-runs-fast/">8. Many runs, fast</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/09-a-coated-mirror/">9. A coated mirror</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/10-air-delayed-light-contrast/">10. Air and contrast</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/files/">Tutorial files</a>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Examples</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../../examples/">Overview</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../gallery/">Gallery</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Getting started</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/quickstart/">Python quick start</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/calculators/">Calculators</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/spm-plate/">SPM in a plate</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/custom-index-python/">Custom n(t, I)</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/user-element/">User element</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/custom-nonlinear-medium/">Custom medium</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/overriding/">Overriding</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Components</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Components/polarization-coatings/">Polarisation and coatings</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Components/components/">Components and beam tracking</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Components/thick-lens/">Thick lens</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Components/brewster-polariser/">Brewster polariser</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Components/lens-radial-b/">Convex plate, B across the aperture</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Diagnostics</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/instrument-tour/">Instrument tour</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/modelled-autocorrelator/">Modelled autocorrelator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/modelled-instruments/">Modelled instruments</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/third-order-cross-correlator/">Third-order correlator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/noncollinear-correlators/">Non-collinear correlators</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/measured-data/">Measured data</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/delayed-light/">Delayed light</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Fibres</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Fibres/">Overview</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Fibres/soliton-breathing/">Soliton breathing</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Fibres/raman-soliton-shift/">Raman soliton shift</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Fibres/spm-compression/">SPM compression</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Nonlinear</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/mpc-argon/">Argon MPC</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/hybrid-air-glass-mpc/">Air-glass MPC</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/carrier-resolved/">Carrier-resolved</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/spatial-kerr/">Spatial Kerr</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/filament/">Filament in air</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/supercontinuum/">Supercontinuum</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/ner-measured-input/">NER, measured input</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/small-scale-self-focusing/">Small-scale self-focusing</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/ppln-dfg/">PPLN DFG</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Laser systems</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/stretcher-compressor/">Stretcher and compressor</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/yb-multipass-cpa/">Yb multipass CPA</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/ti-sapphire-regen/">Ti:sapphire regen</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/ti-sapphire-klm-haus/">Ti:sapphire KLM oscillator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/yb-laser-system/">Yb laser system</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/four-grating-compressor/">Four-grating compressor</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/shg-lbo/">SHG in LBO</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/nopcpa-bbo/">OPCPA in BBO</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/noncollinear-opa/">Non-collinear OPA</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/contrast-chain/">Contrast chain</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Diffraction</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diffraction/iris-diffraction/">Iris diffraction</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diffraction/tilt-fringes/">Tilt fringes</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diffraction/structured-beams/">Structured beams</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Wavefronts</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Wavefronts/position-dependent-index/">Position-dependent index</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Wavefronts/spatial-gain-thermal-lens/">Gain and thermal lens</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Branched systems</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Branched/cavity-and-coherence/">Cavity and coherence</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Branched/interferometers/">Interferometers</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Branched/f2f-cep/">f-2f and CEP</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Branched/system-schematics/">Schematics</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Branched/pump-probe/">Pump-probe</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Coatings</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Coatings/">Overview</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Coatings/bragg-ar/">Bragg mirror and AR coat</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Coatings/gires-tournois/">Gires-Tournois</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Coatings/monte-carlo-tolerance/">Manufacturing tolerances</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Coatings/chirped-mirror-nonlinear/">Chirped mirror</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Coatings/coatings-reverse-engineering/">Mirror reverse engineering</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Coatings/nonlinear-mirror-mpc/">Nonlinear cavity mirrors</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Coatings/coating-in-ner/">Coatings and ellipse rotation</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Coatings/coating-kerr-lens/">Coating Kerr lens</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Coatings/ar-coated-crystal/">AR-coated crystal</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Coatings/capacitor-stack-voltage/">Voltage over a capacitor stack</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Coatings/thermal-mirror/">Thermal mirror</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Digital twin</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/DigitalTwin/">Overview</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/DigitalTwin/transforms/">Transforms</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/DigitalTwin/build-the-twin/">Build the twin</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/DigitalTwin/dependence-models/">Dependence models</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/DigitalTwin/explore-the-twin/">Explore the twin</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Adaptive optics</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/">Overview</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/dm-correction/">DM correction</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/aberrated-high-power/">Aberrated high-power beam</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/sensorless-correction/">Sensorless AO</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/slm-beam-shaping/">SLM beam shaping</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/complex-field-slm/">Complex-field SLM</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/temporal-shaping/">Temporal shaping</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/tiled-array/">Tiled array</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/scatterer-focusing/">Scatterer focusing</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/component-gallery/">AO elements</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Computing</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Computing/">Overview</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Computing/4f-correlator/">4f correlator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Computing/optical-convolution/">Optical convolution</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Computing/matrix-vector/">Matrix-vector product</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Computing/parallelism-and-time/">Parallelism and time</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Interop</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Interop/cpp/">C++ API</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Interop/zemax-workflow/">Zemax workflow</a>
+                </li>
+    </ul>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Plugins</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/">Overview</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Writing your own</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../plugins/guides/python-user-element/">A Python user element</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../plugins/guides/model-from-data/">A material from a formula or a table</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../plugins/guides/csharp-element/">A C# plugin element</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../plugins/guides/sharing/">Sharing a plugin</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/fitting/">Fitting</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/ao/">Adaptive optics</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/twin/">Digital twin</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/zemax/">Zemax OpticStudio</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/gpu/">GPU</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/hitran/">HITRAN</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/coatings/">Coatings</a>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Reference</span></p>
+              <ul class="current">
+                  <li class="toctree-l1 current"><a class="reference internal current" >Engine and physics</a>
+    <ul class="current">
+                <li class="toctree-l2"><a class="reference internal" href="../system-file/">System file</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../run-spec/">Run spec</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../model-levels/">Model levels</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../models/">Models and overrides</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../overriding/">Overriding anything</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../nonlinear/">Nonlinear physics</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../ionization/">Ionisation and plasma</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../thz/">THz generation and dispersion</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../bidirectional/">Backward waves (bidirectional element)</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../transverse/">Spatial models</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../spatial-properties/">Position-dependent properties</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../delayed-light/">Delayed light</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../branches/">Branched systems</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../studies/">Parameter studies</a>
+                </li>
+                <li class="toctree-l2 current"><a class="reference internal current" href="#">Optimisation</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Elements and instruments</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../components/">Optical components</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../coatings/">Surfaces and losses</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../materials/">Materials</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../materials-catalogue/">Material catalogue</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../gases/">Gases</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../fibers/">Fibres and waveguides</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../crystals/">Crystals (chi2)</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../gain/">Gain and amplifiers</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../oscillators/">Oscillators</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../active-elements/">Active elements</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../modulator/">Modulator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../instruments/">Instruments</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Results and data</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../results/">Results</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../measured-data/">Measured data</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../measured-data-import/">Importing measured data</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../retrieval/">Pulse retrieval</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../plotting/">Plotting</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../validation-matrix/">Validation matrix</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../assets/">Synthetic data (assets)</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../assets/hitran/">HITRAN test lines</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Tools</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../cli/">Command line</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../python/">Python</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../python-api/">Python API</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../c-api/">C API</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../mcp/">MCP server</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../calculators/">Calculators</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../pulse-calculator/">Pulse calculator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../options/">Option reference</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../schema/">Schemas and migrations</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../plugins/">Plugin system</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../extending/">Extending</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../writing-plugins/">Writing a plugin or element</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../custom-limits/">Limits of custom elements</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Speed and hardware</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../speed/">Speed and back-ends</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../memory/">Memory</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../fidelity/">Fidelity</a>
+                </li>
+    </ul>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Papers</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/">Overview</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/kane-1993-frog/">Kane 1993: FROG</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/kida-2014-double-frog/">Kida 2014: double FROG</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/michelson-1887-ether-null/">Michelson 1887</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/perot-1899-multiple-beam-interference/">Perot 1899: etalon</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/treacy-1969-grating-pulse-compression/">Treacy 1969: gratings</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/shimizu-1967-cs2-broadening/">Shimizu 1967: CS2</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/liu-2013-ner-cs2-pulse-cleaner/">Liu 2013: NER cleaner</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/schulte-2016-mpc-fused-silica/">Schulte 2016: MPC</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/kaur-2024-mpc-ner-xpw/">Kaur 2024: MPC NER</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/ma-2018-single-shot-cross-correlator/">Ma 2018: cross-correlator</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/maker-1962-dispersion-focusing-harmonics/">Maker 1962: fringes</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/dubietis-1992-chirped-pulse-parametric-amplification/">Dubietis 1992: OPCPA</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/vendor-mirror-curves/">Vendor mirror curves</a>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Contributing</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../../contributing/agents/">For AI agents</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../contributing/claude-code/">Claude Code</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../contributing/style/">Style guide</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../contributing/testing/">Testing</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../contributing/component-tests/">Component tests</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../contributing/releasing/">Releasing</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../architecture/">Architecture</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../architecture/code-map/">Code map</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../architecture/processes/">Key processes</a>
+                  </li>
+              </ul>
+      </div>
+    </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap">
+      <nav class="wy-nav-top" role="navigation" aria-label="Mobile navigation menu">
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../..">UltrafastEngine</a>
+        
+      </nav>
+      <div class="wy-nav-content">
+        <div class="rst-content"><div role="navigation" aria-label="breadcrumbs navigation">
+  <ul class="wy-breadcrumbs">
+    <li><a href="../.." class="icon icon-home" aria-label="Docs"></a></li>
+          <li class="breadcrumb-item">Reference</li>
+          <li class="breadcrumb-item">Engine and physics</li>
+      <li class="breadcrumb-item active">Optimisation</li>
+    <li class="wy-breadcrumbs-aside">
+          <a href="https://github.com/JosephCodemard/UltrafastEngine/edit/main/docs/reference/optimisation.md" class="icon icon-github"> Edit on GitHub</a>
+    </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+            <div class="section" itemprop="articleBody">
+              
+  <div class="uf-banner"><a href="../../index.html"><img src="../../img/logo/ultrafast-logo-long.svg" alt="UltrafastEngine"></a></div>
+  
+                <h1 id="optimisation">Optimisation<a class="headerlink" href="#optimisation" title="Permanent link">&para;</a></h1>
+<p>The engine has one optimiser library, used by <code>optimize</code> studies, by the fitting plugin's estimators and from C#. It holds seven solvers
+behind one ask / tell interface: the solver asks for a batch of points, the caller evaluates the whole batch (in parallel, as a device
+ensemble, through the caches) and tells the results back. This page says which solver to choose, what each costs, how constraints,
+determinism and checkpoints work, and how to call the library from C#. To optimise a simulated setup, write an <code>optimize</code>
+<a href="../studies/#optimiser">study</a>; <a href="../../guides/optimising-a-setup/">Optimising a setup</a> is a worked example.</p>
+<h2 id="choosing-a-solver">Choosing a solver<a class="headerlink" href="#choosing-a-solver" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>method</th>
+<th>kind</th>
+<th>use it for</th>
+<th>cost</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>nelderMead</code> (default)</td>
+<td>local, no gradients</td>
+<td>a few parameters, a smooth objective, a start close to the answer</td>
+<td>n + 1 runs, then 1 to n per iteration</td>
+</tr>
+<tr>
+<td><code>lbfgsb</code></td>
+<td>local, quasi-Newton with central-difference gradients</td>
+<td>smooth objectives, up to about 15 parameters; respects the bounds</td>
+<td>2 n runs per gradient plus the line search</td>
+</tr>
+<tr>
+<td><code>lm</code></td>
+<td>local least squares (Levenberg-Marquardt)</td>
+<td><code>goal: "target"</code> and fits; fastest when it applies</td>
+<td>n runs per Jacobian plus one per trial step</td>
+</tr>
+<tr>
+<td><code>cmaes</code></td>
+<td>global, evolution strategy</td>
+<td>several minima, noisy objectives, more than 15 parameters</td>
+<td>one population (4 + 3 ln n) per generation, often thousands of runs</td>
+</tr>
+<tr>
+<td><code>de</code></td>
+<td>global, differential evolution (jDE)</td>
+<td>several minima, rugged objectives; handles constraints natively</td>
+<td>one population (10 n, 20 to 200) per generation</td>
+</tr>
+<tr>
+<td><code>multistart</code></td>
+<td>global, a local solver from several starts</td>
+<td>listing the distinct minima, not only the best</td>
+<td>the local solver's cost times <code>starts</code></td>
+</tr>
+<tr>
+<td><code>bayesian</code></td>
+<td>global, Gaussian-process surrogate</td>
+<td>costly runs and a budget of a few dozen</td>
+<td>one run per step plus the surrogate fit (grows as the cube of the points)</td>
+</tr>
+</tbody>
+</table>
+<p>Every solver works on the box of the parameters. In a study the box is the parameter ranges scaled to [0, 1] (log and logit parameters on
+their scale), so the settings that are fractions (<code>sigma0</code>, <code>fdStep</code>) are fractions of each range.</p>
+<p>Finite differences cost n or 2 n runs per gradient and lose to CMA-ES for more than about 15 parameters or for a noisy objective (a
+simulation with an adaptive step size or a grid that changes between points is noisy at the level of its tolerances). With
+<code>freezeGrid</code> (the default) every point of a study runs on the same samples, which keeps the objective smooth enough for <code>lbfgsb</code> and <code>lm</code>.</p>
+<h2 id="solvers">Solvers<a class="headerlink" href="#solvers" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>method</th>
+<th>settings (study key) and defaults</th>
+<th>stops when</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>nelderMead</code></td>
+<td><code>tolerance</code> 1e-4</td>
+<td>the simplex values agree to <code>tolerance</code> (relative) and its vertices lie within 1e-3 of the box; or at <code>maxEvaluations</code> (the iteration in progress finishes)</td>
+</tr>
+<tr>
+<td><code>lbfgsb</code></td>
+<td><code>fdStep</code> 1e-3 of the box; memory 10 pairs; <code>tolerance</code> 1e-10</td>
+<td>the relative decrease of F in an iteration is below <code>tolerance</code>, the projected gradient falls below 1e-9 of its first value, or the line search finds no decrease</td>
+</tr>
+<tr>
+<td><code>lm</code></td>
+<td><code>fdStep</code> 1e-3 of the box; <code>tolerance</code> 1e-4; 20 iterations</td>
+<td>the relative decrease of the cost is below <code>tolerance</code>, the step is below 1e-6, or no step improves</td>
+</tr>
+<tr>
+<td><code>cmaes</code></td>
+<td><code>population</code> 4 + 3 ln n, <code>sigma0</code> 0.3, <code>tolerance</code> 1e-6</td>
+<td>the relative spread of a generation's values is below <code>tolerance</code> or the step size below 1e-8; then a Levenberg-Marquardt polish when the objective gives residuals (<code>goal: "target"</code>)</td>
+</tr>
+<tr>
+<td><code>de</code></td>
+<td><code>population</code> 10 n (20 to 200), <code>tolerance</code> 1e-8</td>
+<td>the spread of the population's values is below <code>tolerance</code> times the best value, or the population spread is below 1e-8 of the box</td>
+</tr>
+<tr>
+<td><code>multistart</code></td>
+<td><code>starts</code> 8, <code>local</code> <code>lbfgsb</code></td>
+<td>every local search has stopped; minima closer than 1 % of the box (every coordinate) are one minimum</td>
+</tr>
+<tr>
+<td><code>bayesian</code></td>
+<td>budget = <code>maxEvaluations</code> (60 without one); first design max(5, 5 n) points</td>
+<td>the expected improvement falls below 1e-6 standard deviations of the data</td>
+</tr>
+</tbody>
+</table>
+<p>The algorithms: Nelder-Mead (Nelder and Mead, Computer Journal 7, 308 (1965)); L-BFGS with an active set and a projected Armijo line
+search, in the spirit of L-BFGS-B (Byrd, Lu, Nocedal and Zhu, SIAM J. Sci. Comput. 16, 1190 (1995)) but without its generalised Cauchy
+point; Levenberg-Marquardt with a scaled diagonal damping; CMA-ES (Hansen, arXiv:1604.00772); jDE, DE/rand/1/bin with self-adapted F and
+CR (Brest et al., IEEE Trans. Evol. Comput. 10, 646 (2006)); a Matern 5/2 Gaussian process with expected improvement.</p>
+<p>Every solver checks <code>maxEvaluations</code> at the end of an iteration, so a run can use a few evaluations more than the budget (at most one
+iteration's worth: one point for Nelder-Mead, one population for CMA-ES and differential evolution). <code>maxSeconds</code>, <code>stall</code> and a stop
+from a progress callback are checked between batches.</p>
+<h2 id="constraints">Constraints<a class="headerlink" href="#constraints" title="Permanent link">&para;</a></h2>
+<p>A constraint is a value g that must stay at or below zero. The library handles them in three ways:</p>
+<ul>
+<li><strong>feasibility first</strong> (differential evolution, the default there): a feasible point beats an infeasible one, two infeasible points
+  compare by their violation (Deb, Comput. Methods Appl. Mech. Eng. 186, 311 (2000));</li>
+<li><strong>augmented Lagrangian</strong> (every other solver, the default there): rounds of the solver on
+  F + sum (mu / 2) (max(0, g + lambda / mu)^2 - (lambda / mu)^2), each started at the previous round's best, the multipliers
+  lambda updated between rounds and mu raised tenfold when the violation does not fall fast enough;
+  With <code>multistart</code> inside, the starts search in the first round only; the later rounds run its local solver from the best point,
+  and the minima listed are those of the first round;</li>
+<li><strong>penalty</strong>: one run on F + w sum max(0, g)^2 with a fixed weight (default 1e6).</li>
+</ul>
+<p>A point is feasible when every g is at most 1e-6. The reported optimum is the lowest value among the feasible points evaluated; when
+there is none, the point of least violation, with a warning. In a study, list the bounds in
+<a href="#constraints-in-a-study"><code>constraints</code></a>; from C# set <code>Problem.Constraints</code> and return <code>EvalResult.G</code>.</p>
+<h2 id="merit-functions">Merit functions<a class="headerlink" href="#merit-functions" title="Permanent link">&para;</a></h2>
+<p>An <code>optimize</code> <a href="../studies/#optimiser">study</a> minimises either one <code>objective</code> or a list <code>merit</code> of terms (not both). The merit is the sum
+over the terms of</p>
+<table>
+<thead>
+<tr>
+<th>goal</th>
+<th>contribution of a value y</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>min</code> (default)</td>
+<td>weight * y / scale</td>
+</tr>
+<tr>
+<td><code>max</code></td>
+<td>- weight * y / scale</td>
+</tr>
+<tr>
+<td><code>target</code></td>
+<td>weight * ((y - target) / scale)^2</td>
+</tr>
+</tbody>
+</table>
+<p><code>objective</code> is the one-term case with weight 1 and scale 1, and gives the same points. Give <code>scale</code> the size of a change that matters, in
+the unit of the output (1e-15 for a width in seconds): the solvers' tolerances then mean the same for every term.</p>
+<p>Each term takes its value from exactly one of:</p>
+<table>
+<thead>
+<tr>
+<th>key</th>
+<th>value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>output</code></td>
+<td>any <a href="../studies/#outputs">study output</a>: <code>pulse:</code>, <code>record:</code>, <code>instrument:</code>, <code>energy:</code>, <code>comparison:</code> or <code>summary:</code></td>
+</tr>
+<tr>
+<td><code>compare</code></td>
+<td><code>"instrument/chi2"</code> or <code>"instrument/rms"</code>: the distance to the instrument's <a href="../measured-data/">measured data</a> (the output <code>comparison:instrument/chi2</code>)</td>
+</tr>
+<tr>
+<td><code>expr</code></td>
+<td>an expression (the syntax of <a href="../models/#expression-variables">model expressions</a>) over the names of <code>vars</code> and of earlier terms</td>
+</tr>
+<tr>
+<td><code>callback</code></td>
+<td>a model function <code>f(base, **context)</code> registered with the engine's model registry</td>
+</tr>
+</tbody>
+</table>
+<p><code>vars</code> maps names to outputs, <code>params</code> gives constants, and <code>name</code> lets later terms read a value. A term of weight 0 only names a value.
+An expression can only read names, not output strings.</p>
+<pre class="highlight"><code class="language-jsonc">"merit": [
+  {"name": "width", "output": "pulse:end/fwhmS", "scale": 1e-15},
+  {"expr": "p / 1e9", "vars": {"p": "pulse:end/peakPowerW"}, "goal": "max", "weight": 0.5}
+]</code></pre>
+<p>A callback gets <code>base</code> = 0, the same names as an expression (each an array of one value) and <code>params</code>, and returns the value. It runs
+after the simulation, on the calling thread, one point at a time, so the caches and the determinism of the study are unaffected. It
+can be used where the study is run with a registry: from <a href="#from-python">Python</a>, from the C API (<code>uf_run_command</code> after
+<code>uf_register_model_callback</code>) and from C# (<code>Studies.Run(system, run, spec, registry)</code> after <code>registry.RegisterFunction</code>). A study file
+run from the command line uses expressions. An exception raised by a Python or C callback ends the study and reaches the caller; in C#,
+throw a <code>UserCallbackException</code> for the same effect (any other exception marks the point as failed).</p>
+<p>A point where a term is not a number counts as failed (value +infinity) and the row records why. <code>lm</code> needs every term to have goal
+<code>target</code>: the residual of a term is sqrt(weight) (y - target) / scale.</p>
+<p><code>analysis.value</code> is the merit at the optimum and <code>analysis.merit</code> lists each term's <code>name</code>, <code>value</code> (in the unit of the output), <code>goal</code>,
+<code>weight</code>, <code>scale</code> and <code>contribution</code>.</p>
+<h2 id="constraints-in-a-study">Constraints in a study<a class="headerlink" href="#constraints-in-a-study" title="Permanent link">&para;</a></h2>
+<pre class="highlight"><code class="language-jsonc">"constraints": [
+  {"output": "summary:totals/bIntegralRad", "max": 3.0},
+  {"output": "energy:end", "min": 90e-6},
+  {"output": "pulse:end/spectralFwhmM", "min": 30e-9},
+  {"output": "record:mirror/PeakFluenceJPerM2", "max": 2e3}
+]</code></pre>
+<p>Each entry reads one quantity (<code>output</code>, <code>expr</code> or <code>callback</code>, with <code>vars</code> and <code>params</code> as above; an expression can also read the names
+of merit terms) and bounds it with exactly one of <code>max</code>, <code>min</code> or <code>equals</code>. Two bounds are two entries.</p>
+<table>
+<thead>
+<tr>
+<th>key</th>
+<th>default</th>
+<th>meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>tol</code></td>
+<td>0; <code>equals</code>: 1e-3 of the value</td>
+<td>allowed excess, in the unit of the quantity</td>
+</tr>
+<tr>
+<td><code>scale</code></td>
+<td>magnitude of the bound (1 for a zero bound)</td>
+<td>the excess is divided by this before the solver sees it, so the feasibility tolerance 1e-6 is relative</td>
+</tr>
+<tr>
+<td><code>name</code></td>
+<td>the output</td>
+<td>name in the report</td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th>quantity</th>
+<th>output</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>energy</td>
+<td><code>energy:end</code>, or <code>pulse:LOC/energyJ</code></td>
+</tr>
+<tr>
+<td>B-integral</td>
+<td><code>summary:totals/bIntegralRad</code>, or <code>record:ID/BIntegralRad</code></td>
+</tr>
+<tr>
+<td>bandwidth</td>
+<td><code>pulse:LOC/spectralFwhmM</code> or <code>spectralRmsWidthM</code></td>
+</tr>
+<tr>
+<td>damage</td>
+<td><code>record:ID/PeakFluenceJPerM2</code>, or <code>record:ID/LidtMargin</code> (threshold over peak fluence; keep it at 1 or more)</td>
+</tr>
+</tbody>
+</table>
+<p>The fluence and the damage margin are read on surface elements (mirrors, interfaces, gratings, coatings) whose beam radius is known; the
+margin also needs damage data (<code>lidt</code>). Elsewhere the reading is not a number and the point counts as infeasible.</p>
+<p><code>optimiser.constraintMode</code> is <code>augmentedLagrangian</code>, <code>penalty</code> or <code>feasibility</code> (<code>de</code> only); the default is feasibility first for <code>de</code> and
+the augmented Lagrangian otherwise. <code>analysis.constraints</code> gives for each entry its <code>value</code>, bound, <code>tol</code>, <code>violation</code> (in the unit of the
+quantity) and <code>satisfied</code>; <code>analysis.feasible</code> says whether all of them hold at the optimum. An augmented-Lagrangian or penalty run
+approaches an active bound from both sides and reports the best point that satisfies it, so the reported value can lie slightly inside.</p>
+<p><strong>Several objectives.</strong> To trade one quantity against another, optimise the first and bound the second (the epsilon-constraint method);
+repeating the study with other bounds traces the trade-off. To see the whole Pareto front at once, run a
+<a href="../studies/#modes">scan</a> with <code>"sampling": "sobol"</code>, record both quantities as <code>outputs</code>, and keep the rows that no other row beats in
+both. There is no Pareto optimiser.</p>
+<h2 id="from-python">From Python<a class="headerlink" href="#from-python" title="Permanent link">&para;</a></h2>
+<p><code>ultrafast.optimize(system, run, variables, merit, ...)</code> minimises a merit function and returns an <code>OptimiseResult</code>: <code>x</code> (by parameter
+name), <code>f</code>, <code>history</code> (every evaluation), <code>stop_reason</code>, <code>evaluations</code>, <code>notes</code>, <code>merit</code> and <code>constraints</code> at the optimum, <code>feasible</code>,
+<code>sensitivity</code> and <code>plot()</code>.</p>
+<pre class="highlight"><code class="language-python">import ultrafast as uf
+from ultrafast import build as b
+
+system = b.system("compressor", [b.grating_pair("comp", 1000.0, 31.0, 0.1)])
+run = b.run_spec(b.pulse(1.03e-6, 500e-15, energy=1e-9, chirp={"gddS2": 1e-24}))
+r = uf.optimize(system, run,
+                [b.variable("element:comp/separationM", 0.05, 0.3)],
+                [b.merit_term("pulse:end/pulseGddS2", goal="target", target=0.0, scale=1e-24)])
+print(r.x, r.stop_reason, r.evaluations)</code></pre>
+<p><code>method</code> chooses who searches:</p>
+<table>
+<thead>
+<tr>
+<th><code>method</code></th>
+<th>who drives</th>
+<th>notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>a solver name (default <code>"nelderMead"</code>)</td>
+<td>the engine</td>
+<td>the same rows as an <code>optimize</code> study; <code>tolerance</code>, <code>stall</code> and <code>optimiser={...}</code> (the other keys of the <a href="../studies/#optimiser">optimiser block</a>) apply</td>
+</tr>
+<tr>
+<td>a callable <code>minimize(f, x0, bounds)</code></td>
+<td>Python</td>
+<td><code>f(x)</code> takes one point (or a 2-D array of points, evaluated as one batch); the return value of <code>minimize</code> is not used</td>
+</tr>
+<tr>
+<td>an object with <code>ask()</code> and <code>tell(points, values)</code> (<code>ultrafast.optim.Optimiser</code>)</td>
+<td>Python</td>
+<td>optional <code>start(x0, bounds)</code>; an empty <code>ask()</code> or <code>done</code> ends the search</td>
+</tr>
+</tbody>
+</table>
+<p>An external optimiser works in the units of the variables, inside their ranges (points outside are moved onto the range ends, with a
+note). With constraints it is told the merit plus 1e6 times the sum of the squared excesses (the penalty mode above); a failed point is
++inf. <code>max_evaluations</code> (default 200) and <code>max_seconds</code> bound every method; the last batch or iteration finishes. <code>seed</code> seeds the
+engine's solvers: the same seed gives the same history; an external optimiser has its own seed.</p>
+<p><code>progress(p)</code> is called after every batch with <code>p.evaluations</code>, <code>p.f</code> and <code>p.x</code> (the best so far); returning <code>False</code> stops the search
+(<code>stop_reason</code> <code>"stopped"</code>). This differs from <code>Run.execute</code>, where returning <code>True</code> cancels.</p>
+<p>A <code>callback</code> of a merit term or constraint may be the Python function itself, or a name given in <code>functions={...}</code>;
+<code>uf.study(..., functions={...})</code> accepts the same. A callback must return a
+number. A checkpoint resumed by a study with callbacks warns, because an edited callback cannot be detected: delete
+the checkpoint file after changing one. Python user elements of the system are passed as <code>elements={name: f}</code> to
+<code>uf.optimize</code>, <code>uf.study</code> and <code>uf.estimate_memory</code>.</p>
+<pre class="highlight"><code class="language-python">def width_fs(base, width):
+    return width * 1e15
+
+merit = [b.merit_term(callback=width_fs, vars={"width": "pulse:end/fwhmS"})]</code></pre>
+<p><code>sensitivity</code> (on by default) gives for each variable the central difference of the merit at the optimum: <code>derivative</code> (merit per unit
+of the variable), <code>curvature</code>, <code>step</code> (<code>sensitivity_step</code>, 1e-3 of the range) and <code>change</code>. It costs 2 n + 1 further runs (not counted
+in <code>evaluations</code>); at a range end the difference is one-sided and the curvature is not a number.</p>
+<p><strong>SciPy and nevergrad.</strong> <code>ultrafast.optim.adapters.scipy("Powell")</code> and <code>adapters.nevergrad("NGOpt", budget=200, seed=1)</code> wrap them;
+both search the ranges scaled to [0, 1]. Neither is installed with UltrafastEngine; the adapter says which package to install. With
+nevergrad 1.0.12 and NumPy 2.5 the surrogate-model step of <code>NGOpt</code> fails inside nevergrad; the adapter then says so: install
+<code>numpy&lt;2.5</code>, or name an optimiser without a model (<code>OnePlusOne</code>, <code>TwoPointsDE</code>).</p>
+<h2 id="evaluate">Evaluate<a class="headerlink" href="#evaluate" title="Permanent link">&para;</a></h2>
+<p>The <code>evaluate</code> command gives the merit at points the caller chooses, for an optimiser in another process or language. It takes the
+<code>system</code>, the <code>run</code>, a <code>study</code> object with the keys of an <code>optimize</code> study (without <code>optimiser</code>) and <code>points</code>, a list of points with one
+value per parameter in the parameter's own unit:</p>
+<pre class="highlight"><code class="language-jsonc">{"command": "evaluate", "system": "system.ufs", "run": "run.json", "open": true, "points": [],
+ "study": {"parameters": [{"path": "element:comp/separationM", "min": 0.05, "max": 0.3}],
+           "merit": [{"output": "pulse:end/fwhmS", "scale": 1e-15}]}}</code></pre>
+<p>The reply holds <code>results</code> (per point <code>x</code>, <code>f</code>, <code>g</code>, <code>terms</code>, <code>constrained</code>, <code>feasible</code>, <code>outputs</code>, <code>error</code>), <code>parameters</code>, <code>x0</code>,
+<code>lower</code>, <code>upper</code>, <code>terms</code>, <code>constraints</code>, <code>notes</code> and, with <code>"open": true</code>, a <code>session</code>. Later requests are
+<code>{"command": "evaluate", "session": ..., "points": [...]}</code> and reuse the prepared study (one frozen grid, the same caches);
+<code>{"command": "evaluate", "session": ..., "close": true}</code> releases it. A point outside a parameter's range is refused, because the grid
+is frozen for the ranges. A session lives in the process that opened it.</p>
+<h2 id="evaluation-counts">Evaluation counts<a class="headerlink" href="#evaluation-counts" title="Permanent link">&para;</a></h2>
+<p>Seeded runs of <code>OptimisationTests</code> on published test functions (analytic objectives, so the wall time is the solver's own overhead,
+measured once on an Apple-silicon laptop; with a simulation the time is about evaluations x run time / <code>parallel</code>). f is the value at the
+result, error the largest coordinate distance to the known optimum. The tests assert the optimum; the counts are not limits.</p>
+<table>
+<thead>
+<tr>
+<th>problem</th>
+<th>method</th>
+<th>evaluations</th>
+<th>wall time (ms)</th>
+<th>f at the result</th>
+<th>error in x</th>
+<th>stop</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Rosenbrock 2-D, start (-1.2, 1), box [-2, 2]</td>
+<td><code>nelderMead</code> (tolerance 1e-10)</td>
+<td>333</td>
+<td>0.4</td>
+<td>0</td>
+<td>0</td>
+<td>converged</td>
+</tr>
+<tr>
+<td></td>
+<td><code>lbfgsb</code></td>
+<td>204</td>
+<td>0.2</td>
+<td>1.6e-17</td>
+<td>6.4e-9</td>
+<td>converged</td>
+</tr>
+<tr>
+<td></td>
+<td><code>lm</code> (residual form)</td>
+<td>63</td>
+<td>0.2</td>
+<td>1.1e-17</td>
+<td>6.7e-9</td>
+<td>converged</td>
+</tr>
+<tr>
+<td></td>
+<td><code>cmaes</code></td>
+<td>1261</td>
+<td>1.1</td>
+<td>4.3e-27</td>
+<td>1.0e-13</td>
+<td>converged</td>
+</tr>
+<tr>
+<td></td>
+<td><code>de</code></td>
+<td>2540</td>
+<td>1.0</td>
+<td>2.2e-18</td>
+<td>2.2e-9</td>
+<td>converged</td>
+</tr>
+<tr>
+<td>Rosenbrock 10-D, start 0, box [-5, 5]</td>
+<td><code>lbfgsb</code></td>
+<td>1677</td>
+<td>1.8</td>
+<td>1.3e-19</td>
+<td>6.1e-10</td>
+<td>converged</td>
+</tr>
+<tr>
+<td></td>
+<td><code>lm</code> (residual form)</td>
+<td>278</td>
+<td>3.3</td>
+<td>1.0e-15</td>
+<td>5.6e-8</td>
+<td>converged</td>
+</tr>
+<tr>
+<td></td>
+<td><code>cmaes</code> (sigma0 0.05)</td>
+<td>7261</td>
+<td>38.8</td>
+<td>4.7e-15</td>
+<td>4.8e-8</td>
+<td>converged</td>
+</tr>
+<tr>
+<td></td>
+<td><code>de</code></td>
+<td>200000</td>
+<td>188.7</td>
+<td>1.6e-22</td>
+<td>2.6e-12</td>
+<td>budget</td>
+</tr>
+<tr>
+<td>Rastrigin 5-D, start (3, ..., 3), box [-5.12, 5.12]</td>
+<td><code>de</code></td>
+<td>12850</td>
+<td>8.2</td>
+<td>2.8e-14</td>
+<td>1.2e-8</td>
+<td>converged</td>
+</tr>
+<tr>
+<td></td>
+<td><code>cmaes</code> (population 200)</td>
+<td>15201</td>
+<td>44.1</td>
+<td>0</td>
+<td>3.6e-9</td>
+<td>converged</td>
+</tr>
+<tr>
+<td>Himmelblau, box [-5, 5], 16 starts</td>
+<td><code>multistart</code> with <code>lbfgsb</code></td>
+<td>910</td>
+<td>1.5</td>
+<td>4 minima found</td>
+<td></td>
+<td>converged</td>
+</tr>
+<tr>
+<td></td>
+<td><code>multistart</code> with <code>nelderMead</code></td>
+<td>6892</td>
+<td>16.1</td>
+<td>4 minima found</td>
+<td></td>
+<td>budget</td>
+</tr>
+<tr>
+<td>sphere 5-D with uniform noise of half-width 1e-3</td>
+<td><code>cmaes</code> (no polish)</td>
+<td>6001</td>
+<td>18.8</td>
+<td>1.3e-4 (true)</td>
+<td>7.3e-3</td>
+<td>budget</td>
+</tr>
+<tr>
+<td></td>
+<td><code>de</code></td>
+<td>6000</td>
+<td>3.6</td>
+<td>2.7e-5 (true)</td>
+<td>4.6e-3</td>
+<td>budget</td>
+</tr>
+<tr>
+<td>Branin-Hoo (minimum 0.397887)</td>
+<td><code>bayesian</code></td>
+<td>60</td>
+<td>83.7</td>
+<td>0.398</td>
+<td></td>
+<td>budget</td>
+</tr>
+<tr>
+<td>Rosen-Suzuki (minimum -44 at (0, 1, 2, -1))</td>
+<td><code>de</code> (feasibility first)</td>
+<td>20440</td>
+<td>20.2</td>
+<td>-44</td>
+<td>1.1e-6</td>
+<td>converged</td>
+</tr>
+<tr>
+<td></td>
+<td><code>lbfgsb</code> (augmented Lagrangian)</td>
+<td>799</td>
+<td>1.1</td>
+<td>-44</td>
+<td>4.5e-5</td>
+<td>converged</td>
+</tr>
+<tr>
+<td></td>
+<td><code>nelderMead</code> (augmented Lagrangian)</td>
+<td>6183</td>
+<td>13.1</td>
+<td>-44</td>
+<td>4.6e-6</td>
+<td>20 rounds</td>
+</tr>
+<tr>
+<td>Rosenbrock on the disc x^2 + y^2 &lt;= 2 (minimum 0 at (1, 1))</td>
+<td><code>de</code> (feasibility first)</td>
+<td>3480</td>
+<td>1.3</td>
+<td>1.9e-19</td>
+<td>1.6e-11</td>
+<td>converged</td>
+</tr>
+<tr>
+<td></td>
+<td><code>lbfgsb</code> (augmented Lagrangian)</td>
+<td>274</td>
+<td>1.4</td>
+<td>5.7e-17</td>
+<td>1.0e-8</td>
+<td>converged</td>
+</tr>
+<tr>
+<td></td>
+<td><code>cmaes</code> (augmented Lagrangian)</td>
+<td>2318</td>
+<td>3.7</td>
+<td>8.1e-26</td>
+<td>2.6e-13</td>
+<td>converged</td>
+</tr>
+</tbody>
+</table>
+<p>What the table shows: for a smooth objective with a few parameters the local solvers need tens to hundreds of runs, the global ones
+thousands; a least-squares objective (<code>lm</code>) is cheapest of all. On a multimodal objective (Rastrigin) only the global solvers reach the
+global minimum. Differential evolution converges slowly on the narrow Rosenbrock valley in 10 dimensions (it used its whole budget).</p>
+<h2 id="speed">Speed<a class="headerlink" href="#speed" title="Permanent link">&para;</a></h2>
+<p>An <code>optimize</code> study hands every batch of solver points to the study runner at once. The points of a batch run in parallel (<code>parallel</code>,
+capped by <code>compute.threads</code> and <code>compute.memoryLimitBytes</code>) or as one device ensemble with a GPU back-end, and every point goes through the
+study caches (<a href="../studies/#speed">Parameter studies</a>):</p>
+<ul>
+<li>the <strong>prefix cache</strong>: when the variables act only on late elements, each point restarts at the first varied element from the nominal
+  run's pulse;</li>
+<li>the <strong>point cache</strong> (<code>cache</code>: a folder): a rerun, or a study resumed after an interruption, reads finished points instead of running them;</li>
+<li><strong>repeated points</strong>: a point bit-identical to one already run in the study is not run again; it gets the earlier point's outputs
+  and its own row (below: 21 of 87 multistart points, 3 of 66 Nelder-Mead points).</li>
+</ul>
+<p><code>analysis.cache</code> says what each of these saved (<code>points</code>, <code>simulated</code>, <code>repeated</code>, <code>pointCache</code>, <code>prefixCache.points</code>) and
+<code>analysis.batches</code> how many batches the solver asked for. None of this changes a result: the rows are those of a study without the caches
+or with one thread (<code>OptimisationSpeedTests</code>).</p>
+<p><strong>How many points a batch holds</strong> decides what <code>parallel</code> and ensembles can gain:</p>
+<table>
+<thead>
+<tr>
+<th>method</th>
+<th>points per batch</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>cmaes</code>, <code>de</code></td>
+<td>the population (<code>population</code>; defaults <code>cmaes</code> 4 + 3 ln n, <code>de</code> 10 n between 20 and 200)</td>
+</tr>
+<tr>
+<td><code>multistart</code></td>
+<td>one point per active start (the starts run in lock-step)</td>
+</tr>
+<tr>
+<td><code>lbfgsb</code></td>
+<td>2 n per gradient (central differences; one-sided second-order next to a bound), then one point per line-search step</td>
+</tr>
+<tr>
+<td><code>lm</code></td>
+<td>n per Jacobian (forward differences), then one point per trial step</td>
+</tr>
+<tr>
+<td><code>nelderMead</code></td>
+<td>one point: the simplex is sequential (its reflection, expansion and contraction each depend on the last value)</td>
+</tr>
+<tr>
+<td><code>bayesian</code></td>
+<td>the initial design (max(5, 5 n) points) once, then one point per step (each step refits the surrogate)</td>
+</tr>
+</tbody>
+</table>
+<p>Nelder-Mead and Bayesian optimisation therefore use one thread for most of their runs, whatever <code>parallel</code> is. That is the algorithm,
+not a limit of the runner, and their histories are pinned (<code>StudyOptimizePinTests</code>); with spare cores and a budget of more than a few
+dozen runs, <code>cmaes</code>, <code>de</code> or <code>multistart</code> finish sooner.</p>
+<p>Finite-difference gradients cost n (<code>lm</code>) or 2 n (<code>lbfgsb</code>) runs per gradient, all in one batch; the sensitivities that
+<code>ultrafast.optimize</code> reports at the optimum are 2 n + 1 more runs, also one batch. <code>lbfgsb</code> uses central differences (error second order in the step); forward differences would halve the runs per gradient
+with an error first order in the step, and are not offered.</p>
+<h3 id="measured">Measured<a class="headerlink" href="#measured" title="Permanent link">&para;</a></h3>
+<p><code>python3 python/tools/bench_optimise.py</code> (run with nothing else running), 2026-12-22, Apple M3 (4 performance and 4 efficiency cores),
+16 GB, macOS, .NET 10, Accelerate FFT, Release build. The system is two Kerr plates (fused silica, 6 mm each, self-steepening and
+Raman, 250 fs at 1030 nm, 4 uJ; N = 8192, adaptive steps at 1e-8) followed by a grating compressor; the variables are the compressor's
+separation and angle (the last element), the merit is the output FWHM. One point without the prefix cache takes about 0.1 s on one
+thread. Study time is <code>elapsedS</code> (nominal run, grid planning and all points).</p>
+<table>
+<thead>
+<tr>
+<th>case</th>
+<th>study time</th>
+<th>simulated points</th>
+<th>gain</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>cmaes</code>, 64 evaluations, prefix cache off, <code>parallel</code> 1</td>
+<td>6.97 s</td>
+<td>65</td>
+<td>1</td>
+</tr>
+<tr>
+<td>the same, <code>parallel</code> 8</td>
+<td>2.22 s</td>
+<td>65</td>
+<td>3.2 (same rows)</td>
+</tr>
+<tr>
+<td>the same, <code>parallel</code> 8, prefix cache on (every point starts at the compressor)</td>
+<td>0.64 s</td>
+<td>65</td>
+<td>3.5 over <code>parallel</code> 8 alone</td>
+</tr>
+<tr>
+<td><code>cmaes</code>, <code>parallel</code> 8, point cache: first run</td>
+<td>2.25 s</td>
+<td>65</td>
+<td></td>
+</tr>
+<tr>
+<td>the same study again</td>
+<td>0.45 s</td>
+<td>0 (65 read from the cache)</td>
+<td>5.0 (same rows)</td>
+</tr>
+</tbody>
+</table>
+<p>Every solver with 80 evaluations, <code>parallel</code> 8, prefix cache off:</p>
+<table>
+<thead>
+<tr>
+<th>method</th>
+<th>points</th>
+<th>batches</th>
+<th>points per batch</th>
+<th>repeated (not run)</th>
+<th>simulated</th>
+<th>study time</th>
+<th>best FWHM (100 fs)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>nelderMead</code> (converged)</td>
+<td>66</td>
+<td>63</td>
+<td>1.0</td>
+<td>3</td>
+<td>63</td>
+<td>6.89 s</td>
+<td>1.411</td>
+</tr>
+<tr>
+<td><code>cmaes</code> (population 8)</td>
+<td>81</td>
+<td>11</td>
+<td>7.4</td>
+<td>0</td>
+<td>81</td>
+<td>2.80 s</td>
+<td>1.426</td>
+</tr>
+<tr>
+<td><code>de</code> (population 16)</td>
+<td>80</td>
+<td>5</td>
+<td>16.0</td>
+<td>0</td>
+<td>80</td>
+<td>2.59 s</td>
+<td>1.412</td>
+</tr>
+<tr>
+<td><code>lbfgsb</code></td>
+<td>84</td>
+<td>36</td>
+<td>2.3</td>
+<td>0</td>
+<td>84</td>
+<td>4.48 s</td>
+<td>1.411</td>
+</tr>
+<tr>
+<td><code>multistart</code> (4 starts, <code>lbfgsb</code>)</td>
+<td>87</td>
+<td>12</td>
+<td>7.2</td>
+<td>21</td>
+<td>66</td>
+<td>2.94 s</td>
+<td>1.411</td>
+</tr>
+<tr>
+<td><code>bayesian</code></td>
+<td>80</td>
+<td>71</td>
+<td>1.1</td>
+<td>0</td>
+<td>80</td>
+<td>8.28 s</td>
+<td>1.411</td>
+</tr>
+</tbody>
+</table>
+<p>With 2 variables every solver reaches about the same compressor setting, and the time follows the points per batch. 21 of multistart's
+87 points (24 %) repeated earlier points and were not run again.</p>
+<p>Device ensembles, a 16-point scan of the same study (prefix cache off): the CPU with 8 points at once took 0.88 s; the OpenCL back-end on
+the Portable Computing Language CPU device (this Mac's only double-precision OpenCL device) ran the points as one ensemble (32 element
+propagations in 2 launches) in 1.64 s, with outputs equal to the CPU's to 1.2e-15; Metal (<code>precision: "single"</code>, the Apple M3 GPU) took
+1.35 s, within 3.0e-8 of the CPU, and runs the points one by one because ensembles need double precision. No CUDA device was available,
+so the gain of an ensemble on a double-precision GPU is not measured here; see <a href="../speed/#device-ensembles-for-studies">Speed</a> for
+measured ensemble gains. With a GPU back-end, a population at least as large as <code>ensemble</code> (default 64) fills the launches.</p>
+<h3 id="warm-start-and-surrogate-reuse">Warm start and surrogate reuse<a class="headerlink" href="#warm-start-and-surrogate-reuse" title="Permanent link">&para;</a></h3>
+<ul>
+<li><code>optimiser.warmStart</code> starts a study at the optimum of an earlier <code>study.json</code>, or at the best point of a checkpoint of a study with the
+  same parameters; <code>ultrafast.optimize(..., x0=earlier_result)</code> does the same from Python for every method (it sets the variables'
+  <code>nominal</code>). Only the start moves; a resumed checkpoint is the way to reuse the earlier evaluations themselves.</li>
+<li><code>bayesian</code> reuses its surrogate data on a checkpoint resume (the replayed points are its data, nothing is run again). A warm start
+  only moves the first point of its initial design: seeding the Gaussian process with another study's points is not built.</li>
+</ul>
+<h2 id="determinism-and-checkpoints">Determinism and checkpoints<a class="headerlink" href="#determinism-and-checkpoints" title="Permanent link">&para;</a></h2>
+<p>Every random choice of a solver comes from one random-number generator seeded with <code>seed</code>, and the results of a batch are told back in
+the order of its points, whatever order they finish in. The same seed therefore gives the same history (every point and value, bit for
+bit) with any number of threads (<code>SameSeed_OneAndEightThreads_GiveTheSameHistory</code>).</p>
+<p>The state of a solver is the list of batches it has been told. A checkpoint file stores them with every number as its exact 64-bit
+pattern; resuming replays them (the solver asks for the same points again and gets the stored results without a run), so a run that was
+stopped or killed continues exactly as if it had not been interrupted (<code>Checkpoint_KillAndResume_EqualsTheUninterruptedRun</code>). A state
+that does not fit (another problem, method or seed, or a solver that asks other points) is refused.</p>
+<h2 id="from-c">From C#<a class="headerlink" href="#from-c" title="Permanent link">&para;</a></h2>
+<p>The library is <code>UltrafastEngine.Optimisation</code> in the core:</p>
+<pre class="highlight"><code class="language-csharp">using UltrafastEngine.Optimisation;
+
+var problem = new Problem
+{
+    N = 2, Lower = new[] { -2.0, -2.0 }, Upper = new[] { 2.0, 2.0 }, X0 = new[] { -1.2, 1.0 },
+    // batched: all points of one ask together; here a plain function on up to 4 threads
+    Objective = new DelegateObjective(x =&gt; new EvalResult(Math.Pow(1 - x[0], 2) + 100 * Math.Pow(x[1] - x[0] * x[0], 2)), parallel: 4),
+};
+OptimResult r = Optimisers.Minimise(problem, "lbfgsb", new OptimiserSettings { Seed = 1 }, new Budget { MaxEvaluations = 2000 },
+    new MinimiseOptions { Checkpoint = "optim.state.json" });
+// r.X, r.F, r.Evaluations, r.History, r.StopReason, r.Notes; r.ToJson()</code></pre>
+<ul>
+<li><code>EvalResult</code>: <code>F</code> (the value; NaN counts as a failed point, +infinity), <code>R</code> (residuals, for <code>lm</code>), <code>G</code> (constraints, g at most 0),
+  <code>Error</code>, <code>Outputs</code> (values kept with the point and written into checkpoints).</li>
+<li><code>IObjective.Evaluate(points, results)</code> gets the whole batch; <code>DelegateObjective</code> and <code>BatchDelegateObjective</code> wrap functions.</li>
+<li><code>IOptimiser</code>: <code>Start(problem, settings, budget)</code>, <code>Ask()</code>, <code>Tell(points, results)</code>, <code>Done</code>, <code>Report</code>, <code>SaveState()</code>, <code>LoadState(state)</code>.
+  Drive one yourself when the evaluations happen elsewhere (a lab, another process); <code>Optimisers.Minimise</code> is the usual driver.</li>
+<li><code>Optimisers.Register(name, factory, description, aliases)</code> adds a solver; a class deriving from <code>IteratedOptimiser</code> writes the
+  algorithm as a sequential iterator that yields the points it needs, and gets <code>SaveState</code> / <code>LoadState</code> for free.</li>
+<li><code>Variable</code> maps a physical range to [0, 1] on a linear, log or logit scale; <code>Problem.FromVariables(variables, objective)</code> builds the
+  unit-box problem.</li>
+</ul>
+<p>The fitting plugin's estimators <code>levenbergMarquardt</code>, <code>cmaes</code> and <code>bayesian</code> run these solvers (same options, same results as before);
+its <code>mcmc</code> estimator, the covariance and profile work stay in the plugin. The coating-stack fit of the coatings plugin and the pulse
+retrieval keep their own Levenberg-Marquardt loops.</p>
+<h2 id="validation">Validation<a class="headerlink" href="#validation" title="Permanent link">&para;</a></h2>
+<ul>
+<li><code>OptimisationTests</code>: each solver on Rosenbrock (2-D, 10-D), Rastrigin 5-D, Himmelblau (multistart finds all four minima), a noisy
+  sphere, Branin-Hoo, Rosen-Suzuki and the disc-constrained Rosenbrock against their published optima; the same history with 1 and 8
+  threads; checkpoint, kill and resume equal to an uninterrupted run; the <code>optimize</code> study with every solver against B = gamma P L, and its
+  checkpoint resume.</li>
+<li><code>OptimisationMeritTests</code>: a grating pair's separation that removes an input chirp agrees with Treacy's GDD to 0.1 %; an argon pressure
+  for a target B-integral agrees with k0 n2 I0 L to 1e-3; weighted sums, constraints, expression equal to callback, <code>objective</code> equal to
+  a one-term merit, a length recovered from measured data.</li>
+<li><code>python/tests/test_optimise.py</code>: <code>optimize</code> with a named solver gives the rows of the study; a named solver, a callable and an ask /
+  tell object reach the separation of a grating pair that Treacy's GDD gives; progress stop, budgets, Python callbacks (equal to the
+  expression, exceptions reach the caller), the same seed gives the same history. <code>OptimisationMeritTests</code> covers <code>evaluate</code>.</li>
+<li><code>OptimisationSpeedTests</code>: a repeated point is run once and its reused outputs equal a fresh run bit for bit; a rerun with the point
+  cache runs no simulation and gives the same rows (<code>nelderMead</code>, <code>cmaes</code>, <code>lbfgsb</code>); with the variable on the last element every point
+  starts there; <code>parallel</code> 1 and 4 give the same study for <code>cmaes</code>, <code>de</code>, <code>lbfgsb</code>, <code>multistart</code> and <code>bayesian</code>; a warm start from a <code>study.json</code> or a checkpoint
+  starts at the earlier optimum.</li>
+<li><code>StudyOptimizePinTests</code>: the <code>optimize</code> study's default Nelder-Mead gives the rows and optimum it gave before the library existed, bit
+  for bit.</li>
+<li><code>FittingEstimatorPinTests</code>: the fitting estimators give the results (values, cost histories, iterations, simulation counts) they gave
+  before their solvers moved into the library, bit for bit.</li>
+</ul>
+<h2 id="limits">Limits<a class="headerlink" href="#limits" title="Permanent link">&para;</a></h2>
+<ul>
+<li>No integer or categorical variables, no simulated annealing, no Pareto optimiser (combine objectives into one value, bound all but
+  one, or scan).</li>
+<li><code>lm</code> uses one residual per merit term (a <code>compare</code> term is not expanded into the residuals of its curve; fit data with the
+  <a href="../../plugins/fitting/">fitting plugin</a>).</li>
+<li><code>callback</code> terms need a registry, so a study file run from the command line cannot use them.</li>
+<li>Gradients are finite differences (no adjoints): 2 n runs per gradient for <code>lbfgsb</code>.</li>
+<li><code>nelderMead</code> and <code>bayesian</code> (after its initial design) ask one point at a time, so <code>parallel</code> and device ensembles do not speed them up.</li>
+<li>Device ensembles need a double-precision GPU (CUDA, or OpenCL with FP64); Metal runs study points one by one.</li>
+<li>The <code>bayesian</code> surrogate fit grows as the cube of the evaluated points: keep its budget to a few hundred.</li>
+<li>Multistart uses a Sobol sequence for its starts up to 16 parameters, uniform random points beyond.</li>
+</ul>
+              
+
+            </div>
+          </div>
+  <footer>
+    <div class="rst-footer-buttons" role="navigation" aria-label="Footer Navigation">
+        <a href="../studies/" class="btn btn-neutral float-left" title="Parameter studies"><span class="icon icon-circle-arrow-left"></span> Previous</a>
+        <a href="../components/" class="btn btn-neutral float-right" title="Optical components">Next <span class="icon icon-circle-arrow-right"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <!-- Copyright etc -->
+  </div>
+
+  Built with <a href="https://www.mkdocs.org/">MkDocs</a> using a <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a> provided by <a href="https://readthedocs.org">Read the Docs</a>.
+</footer>
+  <p class="uf-build" style="text-align: center; margin: 1em 0 0; font-size: 85%; opacity: 0.75;">
+    Built from commit <a href="https://github.com/JosephCodemard/UltrafastEngine/commit/4b72c360a0f1c5df97a487fd774b5d1642d1e4c6"><code>4b72c36</code></a> (2026-12-25 09:26 UTC); site built 2026-12-25 09:45 UTC.
+  </p>
+  <p style="text-align: center; margin: 1.6em 0 0.4em;">
+    <a href="https://github.com/JosephCodemard/UltrafastEngine"><img src="../../img/logo/ultrafast-logo-long.svg" alt="UltrafastEngine" height="40"></a>
+  </p>
+
+        </div>
+      </div>
+
+    </section>
+
+  </div>
+
+  <div class="rst-versions" role="note" aria-label="Versions">
+  <span class="rst-current-version" data-toggle="rst-current-version">
+    
+        <span>
+          <a href="https://github.com/JosephCodemard/UltrafastEngine" class="fa fa-github" style="color: #fcfcfc"> GitHub</a>
+        </span>
+    
+    
+      <span><a href="../studies/" style="color: #fcfcfc">&laquo; Previous</a></span>
+    
+    
+      <span><a href="../components/" style="color: #fcfcfc">Next &raquo;</a></span>
+    
+  </span>
+</div>
+    <script src="../../js/jquery-3.6.0.min.js"></script>
+    <script>var base_url = "../..";</script>
+    <script src="../../js/theme_extra.js"></script>
+    <script src="../../js/theme.js"></script>
+      <script src="../../search/main.js"></script>
+      <script src="../../js/version-select.js"></script>
+    <script>
+        jQuery(function () {
+            SphinxRtdTheme.Navigation.enable(true);
+        });
+    </script>
+
+</body>
+</html>

@@ -1,0 +1,9 @@
+{
+  "title": "C++ example",
+  "summary": "Drive the engine from C or C++ through the C API (ultrafast.h): load a system and a run spec, register a C++ time-response callback and a progress callback, run, read the summary JSON and an array, and list or self-test the compute devices (CPU, CUDA, OpenCL). It needs a C++ build, so it is not run by the documentation checks.",
+  "group": "Interop",
+  "script": "run_system.cpp",
+  "plugins": [],
+  "figures": ["hero.png"],
+  "wave": 3
+}

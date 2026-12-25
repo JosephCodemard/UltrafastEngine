@@ -1,0 +1,8 @@
+{
+  "$schema": "../../../../schemas/run.schema.json",
+  "format": "ultrafast-run", "version": 2,
+  "name": "coating-kerr-lens",
+  "pulse": { "shape": "gaussian", "centerWavelengthM": 1.03e-6, "durationFwhmS": 100e-15, "energyJ": 82e-6, "polarization": "x" },
+  "physics": { "selfSteepening": false, "raman": false },
+  "instruments": [ { "kind": "beamProfile", "name": "after_gap", "at": "gap" }, { "kind": "pulseSummary", "at": "end" } ]
+}

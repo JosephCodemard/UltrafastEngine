@@ -1,0 +1,8 @@
+{
+  "$schema": "../../../../schemas/run.schema.json",
+  "format": "ultrafast-run", "version": 2,
+  "name": "thermal-mirror",
+  "pulse": { "shape": "gaussian", "centerWavelengthM": 1.03e-6, "durationFwhmS": 500e-15, "energyJ": 500e-6, "repRateHz": 1e6 },
+  "inputBeam": { "kind": "gaussian", "w0M": 1e-3, "zWaistM": 0.0 },
+  "instruments": [ { "kind": "pulseSummary", "at": "end" } ]
+}

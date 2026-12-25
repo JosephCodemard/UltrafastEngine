@@ -1,0 +1,575 @@
+{
+  "$schema": "../../../../schemas/ufs.schema.json",
+  "format": "ultrafast-system",
+  "version": 2,
+  "name": "hybrid-mpc",
+  "description": "12-pass Herriott cell in air, R = 1.0 m, L = 0.500 m, 1.0 mm fused-silica plate at the waist",
+  "coatings": {
+    "mpc_mirror": {
+      "kind": "gdd",
+      "R": 0.9995,
+      "gddS2": -5e-29
+    },
+    "ar": {
+      "kind": "ar",
+      "R": 0.002
+    }
+  },
+  "elements": [
+    {
+      "id": "p01a",
+      "type": "bulk",
+      "material": "Air",
+      "lengthM": 0.24949999999999994,
+      "beam": {
+        "kind": "gaussian",
+        "w0M": 0.00037678533752139487,
+        "zWaistM": 0.24999999999999994,
+        "m2": 1.0
+      }
+    },
+    {
+      "id": "p01plate",
+      "type": "plate",
+      "material": "FusedSilica",
+      "thicknessM": 0.001,
+      "ghosts": true,
+      "coating": "ar",
+      "beam": {
+        "kind": "gaussian",
+        "w0M": 0.00037678533752139487,
+        "zWaistM": 0.0005,
+        "m2": 1.0
+      }
+    },
+    {
+      "id": "p01b",
+      "type": "bulk",
+      "material": "Air",
+      "lengthM": 0.24949999999999994,
+      "beam": {
+        "kind": "gaussian",
+        "w0M": 0.00037678533752139487,
+        "zWaistM": -0.0004999999999999996,
+        "m2": 1.0
+      }
+    },
+    {
+      "id": "m01",
+      "type": "mirror",
+      "before": "Air",
+      "aoiDeg": 0.0,
+      "coating": "mpc_mirror",
+      "semiDiameterM": 0.0127,
+      "beamRadiusM": 0.0004350742320893626
+    },
+    {
+      "id": "p02a",
+      "type": "bulk",
+      "material": "Air",
+      "lengthM": 0.24949999999999994,
+      "beam": {
+        "kind": "gaussian",
+        "w0M": 0.00037678533752139487,
+        "zWaistM": 0.24999999999999994,
+        "m2": 1.0
+      }
+    },
+    {
+      "id": "p02plate",
+      "type": "plate",
+      "material": "FusedSilica",
+      "thicknessM": 0.001,
+      "ghosts": true,
+      "coating": "ar",
+      "beam": {
+        "kind": "gaussian",
+        "w0M": 0.00037678533752139487,
+        "zWaistM": 0.0005,
+        "m2": 1.0
+      }
+    },
+    {
+      "id": "p02b",
+      "type": "bulk",
+      "material": "Air",
+      "lengthM": 0.24949999999999994,
+      "beam": {
+        "kind": "gaussian",
+        "w0M": 0.00037678533752139487,
+        "zWaistM": -0.0004999999999999996,
+        "m2": 1.0
+      }
+    },
+    {
+      "id": "m02",
+      "type": "mirror",
+      "before": "Air",
+      "aoiDeg": 0.0,
+      "coating": "mpc_mirror",
+      "semiDiameterM": 0.0127,
+      "beamRadiusM": 0.0004350742320893626
+    },
+    {
+      "id": "p03a",
+      "type": "bulk",
+      "material": "Air",
+      "lengthM": 0.24949999999999994,
+      "beam": {
+        "kind": "gaussian",
+        "w0M": 0.00037678533752139487,
+        "zWaistM": 0.24999999999999994,
+        "m2": 1.0
+      }
+    },
+    {
+      "id": "p03plate",
+      "type": "plate",
+      "material": "FusedSilica",
+      "thicknessM": 0.001,
+      "ghosts": true,
+      "coating": "ar",
+      "beam": {
+        "kind": "gaussian",
+        "w0M": 0.00037678533752139487,
+        "zWaistM": 0.0005,
+        "m2": 1.0
+      }
+    },
+    {
+      "id": "p03b",
+      "type": "bulk",
+      "material": "Air",
+      "lengthM": 0.24949999999999994,
+      "beam": {
+        "kind": "gaussian",
+        "w0M": 0.00037678533752139487,
+        "zWaistM": -0.0004999999999999996,
+        "m2": 1.0
+      }
+    },
+    {
+      "id": "m03",
+      "type": "mirror",
+      "before": "Air",
+      "aoiDeg": 0.0,
+      "coating": "mpc_mirror",
+      "semiDiameterM": 0.0127,
+      "beamRadiusM": 0.0004350742320893626
+    },
+    {
+      "id": "p04a",
+      "type": "bulk",
+      "material": "Air",
+      "lengthM": 0.24949999999999994,
+      "beam": {
+        "kind": "gaussian",
+        "w0M": 0.00037678533752139487,
+        "zWaistM": 0.24999999999999994,
+        "m2": 1.0
+      }
+    },
+    {
+      "id": "p04plate",
+      "type": "plate",
+      "material": "FusedSilica",
+      "thicknessM": 0.001,
+      "ghosts": true,
+      "coating": "ar",
+      "beam": {
+        "kind": "gaussian",
+        "w0M": 0.00037678533752139487,
+        "zWaistM": 0.0005,
+        "m2": 1.0
+      }
+    },
+    {
+      "id": "p04b",
+      "type": "bulk",
+      "material": "Air",
+      "lengthM": 0.24949999999999994,
+      "beam": {
+        "kind": "gaussian",
+        "w0M": 0.00037678533752139487,
+        "zWaistM": -0.0004999999999999996,
+        "m2": 1.0
+      }
+    },
+    {
+      "id": "m04",
+      "type": "mirror",
+      "before": "Air",
+      "aoiDeg": 0.0,
+      "coating": "mpc_mirror",
+      "semiDiameterM": 0.0127,
+      "beamRadiusM": 0.0004350742320893626
+    },
+    {
+      "id": "p05a",
+      "type": "bulk",
+      "material": "Air",
+      "lengthM": 0.24949999999999994,
+      "beam": {
+        "kind": "gaussian",
+        "w0M": 0.00037678533752139487,
+        "zWaistM": 0.24999999999999994,
+        "m2": 1.0
+      }
+    },
+    {
+      "id": "p05plate",
+      "type": "plate",
+      "material": "FusedSilica",
+      "thicknessM": 0.001,
+      "ghosts": true,
+      "coating": "ar",
+      "beam": {
+        "kind": "gaussian",
+        "w0M": 0.00037678533752139487,
+        "zWaistM": 0.0005,
+        "m2": 1.0
+      }
+    },
+    {
+      "id": "p05b",
+      "type": "bulk",
+      "material": "Air",
+      "lengthM": 0.24949999999999994,
+      "beam": {
+        "kind": "gaussian",
+        "w0M": 0.00037678533752139487,
+        "zWaistM": -0.0004999999999999996,
+        "m2": 1.0
+      }
+    },
+    {
+      "id": "m05",
+      "type": "mirror",
+      "before": "Air",
+      "aoiDeg": 0.0,
+      "coating": "mpc_mirror",
+      "semiDiameterM": 0.0127,
+      "beamRadiusM": 0.0004350742320893626
+    },
+    {
+      "id": "p06a",
+      "type": "bulk",
+      "material": "Air",
+      "lengthM": 0.24949999999999994,
+      "beam": {
+        "kind": "gaussian",
+        "w0M": 0.00037678533752139487,
+        "zWaistM": 0.24999999999999994,
+        "m2": 1.0
+      }
+    },
+    {
+      "id": "p06plate",
+      "type": "plate",
+      "material": "FusedSilica",
+      "thicknessM": 0.001,
+      "ghosts": true,
+      "coating": "ar",
+      "beam": {
+        "kind": "gaussian",
+        "w0M": 0.00037678533752139487,
+        "zWaistM": 0.0005,
+        "m2": 1.0
+      }
+    },
+    {
+      "id": "p06b",
+      "type": "bulk",
+      "material": "Air",
+      "lengthM": 0.24949999999999994,
+      "beam": {
+        "kind": "gaussian",
+        "w0M": 0.00037678533752139487,
+        "zWaistM": -0.0004999999999999996,
+        "m2": 1.0
+      }
+    },
+    {
+      "id": "m06",
+      "type": "mirror",
+      "before": "Air",
+      "aoiDeg": 0.0,
+      "coating": "mpc_mirror",
+      "semiDiameterM": 0.0127,
+      "beamRadiusM": 0.0004350742320893626
+    },
+    {
+      "id": "p07a",
+      "type": "bulk",
+      "material": "Air",
+      "lengthM": 0.24949999999999994,
+      "beam": {
+        "kind": "gaussian",
+        "w0M": 0.00037678533752139487,
+        "zWaistM": 0.24999999999999994,
+        "m2": 1.0
+      }
+    },
+    {
+      "id": "p07plate",
+      "type": "plate",
+      "material": "FusedSilica",
+      "thicknessM": 0.001,
+      "ghosts": true,
+      "coating": "ar",
+      "beam": {
+        "kind": "gaussian",
+        "w0M": 0.00037678533752139487,
+        "zWaistM": 0.0005,
+        "m2": 1.0
+      }
+    },
+    {
+      "id": "p07b",
+      "type": "bulk",
+      "material": "Air",
+      "lengthM": 0.24949999999999994,
+      "beam": {
+        "kind": "gaussian",
+        "w0M": 0.00037678533752139487,
+        "zWaistM": -0.0004999999999999996,
+        "m2": 1.0
+      }
+    },
+    {
+      "id": "m07",
+      "type": "mirror",
+      "before": "Air",
+      "aoiDeg": 0.0,
+      "coating": "mpc_mirror",
+      "semiDiameterM": 0.0127,
+      "beamRadiusM": 0.0004350742320893626
+    },
+    {
+      "id": "p08a",
+      "type": "bulk",
+      "material": "Air",
+      "lengthM": 0.24949999999999994,
+      "beam": {
+        "kind": "gaussian",
+        "w0M": 0.00037678533752139487,
+        "zWaistM": 0.24999999999999994,
+        "m2": 1.0
+      }
+    },
+    {
+      "id": "p08plate",
+      "type": "plate",
+      "material": "FusedSilica",
+      "thicknessM": 0.001,
+      "ghosts": true,
+      "coating": "ar",
+      "beam": {
+        "kind": "gaussian",
+        "w0M": 0.00037678533752139487,
+        "zWaistM": 0.0005,
+        "m2": 1.0
+      }
+    },
+    {
+      "id": "p08b",
+      "type": "bulk",
+      "material": "Air",
+      "lengthM": 0.24949999999999994,
+      "beam": {
+        "kind": "gaussian",
+        "w0M": 0.00037678533752139487,
+        "zWaistM": -0.0004999999999999996,
+        "m2": 1.0
+      }
+    },
+    {
+      "id": "m08",
+      "type": "mirror",
+      "before": "Air",
+      "aoiDeg": 0.0,
+      "coating": "mpc_mirror",
+      "semiDiameterM": 0.0127,
+      "beamRadiusM": 0.0004350742320893626
+    },
+    {
+      "id": "p09a",
+      "type": "bulk",
+      "material": "Air",
+      "lengthM": 0.24949999999999994,
+      "beam": {
+        "kind": "gaussian",
+        "w0M": 0.00037678533752139487,
+        "zWaistM": 0.24999999999999994,
+        "m2": 1.0
+      }
+    },
+    {
+      "id": "p09plate",
+      "type": "plate",
+      "material": "FusedSilica",
+      "thicknessM": 0.001,
+      "ghosts": true,
+      "coating": "ar",
+      "beam": {
+        "kind": "gaussian",
+        "w0M": 0.00037678533752139487,
+        "zWaistM": 0.0005,
+        "m2": 1.0
+      }
+    },
+    {
+      "id": "p09b",
+      "type": "bulk",
+      "material": "Air",
+      "lengthM": 0.24949999999999994,
+      "beam": {
+        "kind": "gaussian",
+        "w0M": 0.00037678533752139487,
+        "zWaistM": -0.0004999999999999996,
+        "m2": 1.0
+      }
+    },
+    {
+      "id": "m09",
+      "type": "mirror",
+      "before": "Air",
+      "aoiDeg": 0.0,
+      "coating": "mpc_mirror",
+      "semiDiameterM": 0.0127,
+      "beamRadiusM": 0.0004350742320893626
+    },
+    {
+      "id": "p10a",
+      "type": "bulk",
+      "material": "Air",
+      "lengthM": 0.24949999999999994,
+      "beam": {
+        "kind": "gaussian",
+        "w0M": 0.00037678533752139487,
+        "zWaistM": 0.24999999999999994,
+        "m2": 1.0
+      }
+    },
+    {
+      "id": "p10plate",
+      "type": "plate",
+      "material": "FusedSilica",
+      "thicknessM": 0.001,
+      "ghosts": true,
+      "coating": "ar",
+      "beam": {
+        "kind": "gaussian",
+        "w0M": 0.00037678533752139487,
+        "zWaistM": 0.0005,
+        "m2": 1.0
+      }
+    },
+    {
+      "id": "p10b",
+      "type": "bulk",
+      "material": "Air",
+      "lengthM": 0.24949999999999994,
+      "beam": {
+        "kind": "gaussian",
+        "w0M": 0.00037678533752139487,
+        "zWaistM": -0.0004999999999999996,
+        "m2": 1.0
+      }
+    },
+    {
+      "id": "m10",
+      "type": "mirror",
+      "before": "Air",
+      "aoiDeg": 0.0,
+      "coating": "mpc_mirror",
+      "semiDiameterM": 0.0127,
+      "beamRadiusM": 0.0004350742320893626
+    },
+    {
+      "id": "p11a",
+      "type": "bulk",
+      "material": "Air",
+      "lengthM": 0.24949999999999994,
+      "beam": {
+        "kind": "gaussian",
+        "w0M": 0.00037678533752139487,
+        "zWaistM": 0.24999999999999994,
+        "m2": 1.0
+      }
+    },
+    {
+      "id": "p11plate",
+      "type": "plate",
+      "material": "FusedSilica",
+      "thicknessM": 0.001,
+      "ghosts": true,
+      "coating": "ar",
+      "beam": {
+        "kind": "gaussian",
+        "w0M": 0.00037678533752139487,
+        "zWaistM": 0.0005,
+        "m2": 1.0
+      }
+    },
+    {
+      "id": "p11b",
+      "type": "bulk",
+      "material": "Air",
+      "lengthM": 0.24949999999999994,
+      "beam": {
+        "kind": "gaussian",
+        "w0M": 0.00037678533752139487,
+        "zWaistM": -0.0004999999999999996,
+        "m2": 1.0
+      }
+    },
+    {
+      "id": "m11",
+      "type": "mirror",
+      "before": "Air",
+      "aoiDeg": 0.0,
+      "coating": "mpc_mirror",
+      "semiDiameterM": 0.0127,
+      "beamRadiusM": 0.0004350742320893626
+    },
+    {
+      "id": "p12a",
+      "type": "bulk",
+      "material": "Air",
+      "lengthM": 0.24949999999999994,
+      "beam": {
+        "kind": "gaussian",
+        "w0M": 0.00037678533752139487,
+        "zWaistM": 0.24999999999999994,
+        "m2": 1.0
+      }
+    },
+    {
+      "id": "p12plate",
+      "type": "plate",
+      "material": "FusedSilica",
+      "thicknessM": 0.001,
+      "ghosts": true,
+      "coating": "ar",
+      "beam": {
+        "kind": "gaussian",
+        "w0M": 0.00037678533752139487,
+        "zWaistM": 0.0005,
+        "m2": 1.0
+      }
+    },
+    {
+      "id": "p12b",
+      "type": "bulk",
+      "material": "Air",
+      "lengthM": 0.24949999999999994,
+      "beam": {
+        "kind": "gaussian",
+        "w0M": 0.00037678533752139487,
+        "zWaistM": -0.0004999999999999996,
+        "m2": 1.0
+      }
+    }
+  ]
+}

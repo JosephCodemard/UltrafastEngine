@@ -1,0 +1,15 @@
+{
+  "title": "Which model of an unknown law should a twin use?",
+  "summary": "Five models of a saturating energy law are fitted to the same five training energies and judged only on two energies they were not fitted to: only the Chebyshev series passes both (chi² per point 1 and 1.1), and the validation report flags every other model.",
+  "group": "DigitalTwin",
+  "script": "compare.py",
+  "plugins": [
+    "twin",
+    "fitting"
+  ],
+  "figures": [
+    "hero.png"
+  ],
+  "wave": 1,
+  "python": true
+}

@@ -1,0 +1,263 @@
+{
+  "$schema": "../../../../schemas/ufs.schema.json",
+  "format": "ultrafast-system",
+  "version": 2,
+  "name": "empty-mpc",
+  "description": "12-pass Herriott cell in air, R = 1.0 m, L = 0.500 m, no plate",
+  "coatings": {
+    "mpc_mirror": {
+      "kind": "gdd",
+      "R": 0.9995,
+      "gddS2": -5e-29
+    },
+    "ar": {
+      "kind": "ar",
+      "R": 0.002
+    }
+  },
+  "elements": [
+    {
+      "id": "p01",
+      "type": "bulk",
+      "material": "Air",
+      "lengthM": 0.4999999999999999,
+      "beam": {
+        "kind": "gaussian",
+        "w0M": 0.00037678533752139487,
+        "zWaistM": 0.24999999999999994,
+        "m2": 1.0
+      }
+    },
+    {
+      "id": "m01",
+      "type": "mirror",
+      "before": "Air",
+      "aoiDeg": 0.0,
+      "coating": "mpc_mirror",
+      "semiDiameterM": 0.0127,
+      "beamRadiusM": 0.0004350742320893626
+    },
+    {
+      "id": "p02",
+      "type": "bulk",
+      "material": "Air",
+      "lengthM": 0.4999999999999999,
+      "beam": {
+        "kind": "gaussian",
+        "w0M": 0.00037678533752139487,
+        "zWaistM": 0.24999999999999994,
+        "m2": 1.0
+      }
+    },
+    {
+      "id": "m02",
+      "type": "mirror",
+      "before": "Air",
+      "aoiDeg": 0.0,
+      "coating": "mpc_mirror",
+      "semiDiameterM": 0.0127,
+      "beamRadiusM": 0.0004350742320893626
+    },
+    {
+      "id": "p03",
+      "type": "bulk",
+      "material": "Air",
+      "lengthM": 0.4999999999999999,
+      "beam": {
+        "kind": "gaussian",
+        "w0M": 0.00037678533752139487,
+        "zWaistM": 0.24999999999999994,
+        "m2": 1.0
+      }
+    },
+    {
+      "id": "m03",
+      "type": "mirror",
+      "before": "Air",
+      "aoiDeg": 0.0,
+      "coating": "mpc_mirror",
+      "semiDiameterM": 0.0127,
+      "beamRadiusM": 0.0004350742320893626
+    },
+    {
+      "id": "p04",
+      "type": "bulk",
+      "material": "Air",
+      "lengthM": 0.4999999999999999,
+      "beam": {
+        "kind": "gaussian",
+        "w0M": 0.00037678533752139487,
+        "zWaistM": 0.24999999999999994,
+        "m2": 1.0
+      }
+    },
+    {
+      "id": "m04",
+      "type": "mirror",
+      "before": "Air",
+      "aoiDeg": 0.0,
+      "coating": "mpc_mirror",
+      "semiDiameterM": 0.0127,
+      "beamRadiusM": 0.0004350742320893626
+    },
+    {
+      "id": "p05",
+      "type": "bulk",
+      "material": "Air",
+      "lengthM": 0.4999999999999999,
+      "beam": {
+        "kind": "gaussian",
+        "w0M": 0.00037678533752139487,
+        "zWaistM": 0.24999999999999994,
+        "m2": 1.0
+      }
+    },
+    {
+      "id": "m05",
+      "type": "mirror",
+      "before": "Air",
+      "aoiDeg": 0.0,
+      "coating": "mpc_mirror",
+      "semiDiameterM": 0.0127,
+      "beamRadiusM": 0.0004350742320893626
+    },
+    {
+      "id": "p06",
+      "type": "bulk",
+      "material": "Air",
+      "lengthM": 0.4999999999999999,
+      "beam": {
+        "kind": "gaussian",
+        "w0M": 0.00037678533752139487,
+        "zWaistM": 0.24999999999999994,
+        "m2": 1.0
+      }
+    },
+    {
+      "id": "m06",
+      "type": "mirror",
+      "before": "Air",
+      "aoiDeg": 0.0,
+      "coating": "mpc_mirror",
+      "semiDiameterM": 0.0127,
+      "beamRadiusM": 0.0004350742320893626
+    },
+    {
+      "id": "p07",
+      "type": "bulk",
+      "material": "Air",
+      "lengthM": 0.4999999999999999,
+      "beam": {
+        "kind": "gaussian",
+        "w0M": 0.00037678533752139487,
+        "zWaistM": 0.24999999999999994,
+        "m2": 1.0
+      }
+    },
+    {
+      "id": "m07",
+      "type": "mirror",
+      "before": "Air",
+      "aoiDeg": 0.0,
+      "coating": "mpc_mirror",
+      "semiDiameterM": 0.0127,
+      "beamRadiusM": 0.0004350742320893626
+    },
+    {
+      "id": "p08",
+      "type": "bulk",
+      "material": "Air",
+      "lengthM": 0.4999999999999999,
+      "beam": {
+        "kind": "gaussian",
+        "w0M": 0.00037678533752139487,
+        "zWaistM": 0.24999999999999994,
+        "m2": 1.0
+      }
+    },
+    {
+      "id": "m08",
+      "type": "mirror",
+      "before": "Air",
+      "aoiDeg": 0.0,
+      "coating": "mpc_mirror",
+      "semiDiameterM": 0.0127,
+      "beamRadiusM": 0.0004350742320893626
+    },
+    {
+      "id": "p09",
+      "type": "bulk",
+      "material": "Air",
+      "lengthM": 0.4999999999999999,
+      "beam": {
+        "kind": "gaussian",
+        "w0M": 0.00037678533752139487,
+        "zWaistM": 0.24999999999999994,
+        "m2": 1.0
+      }
+    },
+    {
+      "id": "m09",
+      "type": "mirror",
+      "before": "Air",
+      "aoiDeg": 0.0,
+      "coating": "mpc_mirror",
+      "semiDiameterM": 0.0127,
+      "beamRadiusM": 0.0004350742320893626
+    },
+    {
+      "id": "p10",
+      "type": "bulk",
+      "material": "Air",
+      "lengthM": 0.4999999999999999,
+      "beam": {
+        "kind": "gaussian",
+        "w0M": 0.00037678533752139487,
+        "zWaistM": 0.24999999999999994,
+        "m2": 1.0
+      }
+    },
+    {
+      "id": "m10",
+      "type": "mirror",
+      "before": "Air",
+      "aoiDeg": 0.0,
+      "coating": "mpc_mirror",
+      "semiDiameterM": 0.0127,
+      "beamRadiusM": 0.0004350742320893626
+    },
+    {
+      "id": "p11",
+      "type": "bulk",
+      "material": "Air",
+      "lengthM": 0.4999999999999999,
+      "beam": {
+        "kind": "gaussian",
+        "w0M": 0.00037678533752139487,
+        "zWaistM": 0.24999999999999994,
+        "m2": 1.0
+      }
+    },
+    {
+      "id": "m11",
+      "type": "mirror",
+      "before": "Air",
+      "aoiDeg": 0.0,
+      "coating": "mpc_mirror",
+      "semiDiameterM": 0.0127,
+      "beamRadiusM": 0.0004350742320893626
+    },
+    {
+      "id": "p12",
+      "type": "bulk",
+      "material": "Air",
+      "lengthM": 0.4999999999999999,
+      "beam": {
+        "kind": "gaussian",
+        "w0M": 0.00037678533752139487,
+        "zWaistM": 0.24999999999999994,
+        "m2": 1.0
+      }
+    }
+  ]
+}

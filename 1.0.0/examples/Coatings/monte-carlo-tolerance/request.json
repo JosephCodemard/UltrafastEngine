@@ -1,0 +1,8 @@
+{
+  "stack": { "incident": "Air", "substrate": "BK7", "designWavelengthM": 1.03e-6,
+             "layers": [ { "material": "MgF2", "qwot": 1 } ] },
+  "wavelengthsM": [8.0e-7, 1.03e-6],
+  "thicknessErrorRel": 0.02,
+  "n": 20000,
+  "seed": 1
+}

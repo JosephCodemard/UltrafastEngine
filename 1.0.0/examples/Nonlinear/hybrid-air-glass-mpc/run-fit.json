@@ -1,0 +1,15 @@
+{
+  "$schema": "../../../../schemas/run.schema.json",
+  "format": "ultrafast-run", "version": 2,
+  "name": "hybrid-mpc-calibration",
+  // the energy at the cell input is known only from a power meter upstream: start at 5 uJ and fit a factor on it
+  "pulse": { "shape": "sech2", "centerWavelengthM": 1.03e-6, "durationFwhmS": 250e-15, "energyJ": 5e-6, "polarization": "x" },
+  "probes": [],
+  "fit": { "parameters": [ { "name": "energy scale", "path": "pulse/energyScale", "min": 0.5, "max": 2.0 } ], "maxIterations": 15 },
+  "instruments": [
+    { "kind": "spectrometer", "name": "spec", "resolutionM": 0.1e-9, "axis": { "from": 1000e-9, "to": 1100e-9, "step": 0.1e-9 },
+      "measured": { "file": "data/spectrum_out.csv", "background": "auto", "sigma": 0.02 } },
+    { "kind": "powerMeter", "name": "power",
+      "measured": { "file": "data/power_out.json", "valueSigma": 0.03 } }
+  ]
+}

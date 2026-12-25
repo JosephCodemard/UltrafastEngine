@@ -1,0 +1,1004 @@
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" >
+<head>
+  
+    <meta charset="utf-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><link rel="canonical" href="https://josephcodemard.github.io/UltrafastEngine/1.0.0/guides/optimising-a-setup/" />
+      <link rel="shortcut icon" href="../../img/favicon.ico" />
+  <meta name="description" content="Optimising a setup You have a 200 µJ, 220 fs pulse at 1030 nm, a 20-pass argon multipass cell and a dispersive-mirror compressor. Which argon pressure and ..." />
+
+  <title>Optimising a setup - UltrafastEngine</title>
+
+    <link rel="stylesheet" href="../../css/theme.css" />
+    <link rel="stylesheet" href="../../css/theme_extra.css" />
+        <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/styles/github.min.css" />
+        <link href="../../css/brand.css" rel="stylesheet" />
+        <link href="../../css/version-select.css" rel="stylesheet" />
+    
+      <script>
+        // Current page data
+        var mkdocs_page_name = "Optimising a setup";
+        var mkdocs_page_input_path = "guides/optimising-a-setup/README.md";
+        var mkdocs_page_url = "/UltrafastEngine/1.0.0/guides/optimising-a-setup/";
+      </script>
+    
+    <!--[if lt IE 9]>
+      <script src="../../js/html5shiv.min.js"></script>
+    <![endif]-->
+      <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/highlight.min.js"></script>
+      <script>hljs.highlightAll();</script>
+  <meta name="google-site-verification" content="D7wRiV-lpCwgb9zVk3nzp52nuFzSXqOo_zTuV4VQ9Dg" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="UltrafastEngine" />
+  <meta property="og:title" content="Optimising a setup - UltrafastEngine" />
+  <meta property="og:description" content="Optimising a setup You have a 200 µJ, 220 fs pulse at 1030 nm, a 20-pass argon multipass cell and a dispersive-mirror compressor. Which argon pressure and ..." />
+  <meta property="og:url" content="https://josephcodemard.github.io/UltrafastEngine/1.0.0/guides/optimising-a-setup/" />
+  <meta property="og:image" content="https://josephcodemard.github.io/UltrafastEngine/1.0.0img/logo/social-preview.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="UltrafastEngine logo" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:image" content="https://josephcodemard.github.io/UltrafastEngine/1.0.0img/logo/social-preview.png" />
+  <meta name="twitter:title" content="Optimising a setup - UltrafastEngine" />
+  <meta name="twitter:description" content="Optimising a setup You have a 200 µJ, 220 fs pulse at 1030 nm, a 20-pass argon multipass cell and a dispersive-mirror compressor. Which argon pressure and ..." />
+
+</head>
+
+<body class="wy-body-for-nav" role="document">
+
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side stickynav">
+    <div class="wy-side-scroll">
+      <div class="wy-side-nav-search">
+          <a href="../..">
+          <img src="../../img/logo/ultrafast-logo-large-dark.svg" class="logo" alt="Logo"/>
+        </a>
+  <div role="search">
+  <form id ="rtd-search-form" class="wy-form" action="../../search.html" method="get">
+      <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" title="Type search term here" />
+  </form>
+</div>
+  <div class="uf-version" id="uf-version" hidden>
+    <label for="uf-version-select">Version</label>
+    <select id="uf-version-select" aria-label="Documentation version"></select>
+  </div>
+  <script>
+  (function () {
+    try {
+      var root = new URL('../../', window.location.href);          // this version's root folder
+      var top = new URL('../', root);                                              // site root: versions.json, one folder per version
+      var here = root.pathname.replace(/\/+$/, '').split('/').pop();             // folder name of this version
+      var page = window.location.pathname.slice(root.pathname.length);             // page path inside the version
+      if (!here) { return; }
+      fetch(new URL('versions.json', top), { cache: 'no-cache' }).then(function (r) {
+        return r.ok ? r.json() : [];
+      }).then(function (list) {
+        var sel = document.getElementById('uf-version-select');
+        if (!sel || !Array.isArray(list) || !list.length) { return; }
+        var found = false;
+        list.forEach(function (v) {
+          var o = document.createElement('option');
+          var aliases = (v.aliases || []);
+          o.value = v.version;
+          o.textContent = (v.title || v.version) + (aliases.length ? ' (' + aliases.join(', ') + ')' : '');
+          if (v.version === here || aliases.indexOf(here) >= 0) { o.selected = true; found = true; }
+          sel.appendChild(o);
+        });
+        if (!found) { return; }
+        sel.addEventListener('change', function () {
+          var base = new URL(sel.value + '/', top);
+          var target = new URL(page, base);
+          fetch(target, { method: 'HEAD' }).then(function (r) {
+            window.location.href = (r.ok ? target : base).href + (r.ok ? window.location.hash : '');
+          }).catch(function () { window.location.href = base.href; });
+        });
+        document.getElementById('uf-version').hidden = false;
+      }).catch(function () { /* no versions.json: stay hidden */ });
+    } catch (e) { /* the selector is optional */ }
+  })();
+  </script>
+
+      </div>
+
+      <div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption"><span class="caption-text">Start</span></p>
+              <ul class="current">
+                  <li class="toctree-l1"><a class="reference internal" href="../..">Home</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../install/">Install and build</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../getting-started/">Getting started</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../concepts/">Concepts</a>
+                  </li>
+                  <li class="toctree-l1 current"><a class="reference internal current" href="#">Optimising a setup</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../capabilities/">Capabilities and limits</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../roadmap/">Roadmap</a>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Tutorials</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/">Overview</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/01-your-first-simulation/">1. First simulation</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/02-units-grids-checks/">2. Units and grids</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/03-glass-and-dispersion/">3. Glass and dispersion</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/04-self-phase-modulation/">4. Self-phase modulation</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/05-seeing-the-pulse/">5. Seeing the pulse</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/06-a-multipass-cell/">6. A multipass cell</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/07-your-own-data/">7. Your own data</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/08-many-runs-fast/">8. Many runs, fast</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/09-a-coated-mirror/">9. A coated mirror</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/10-air-delayed-light-contrast/">10. Air and contrast</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../tutorials/files/">Tutorial files</a>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Examples</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../../examples/">Overview</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../gallery/">Gallery</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Getting started</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/quickstart/">Python quick start</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/calculators/">Calculators</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/spm-plate/">SPM in a plate</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/custom-index-python/">Custom n(t, I)</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/user-element/">User element</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/custom-nonlinear-medium/">Custom medium</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/GettingStarted/overriding/">Overriding</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Components</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Components/polarization-coatings/">Polarisation and coatings</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Components/components/">Components and beam tracking</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Components/thick-lens/">Thick lens</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Components/brewster-polariser/">Brewster polariser</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Components/lens-radial-b/">Convex plate, B across the aperture</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Diagnostics</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/instrument-tour/">Instrument tour</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/modelled-autocorrelator/">Modelled autocorrelator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/modelled-instruments/">Modelled instruments</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/third-order-cross-correlator/">Third-order correlator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/noncollinear-correlators/">Non-collinear correlators</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/measured-data/">Measured data</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diagnostics/delayed-light/">Delayed light</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Fibres</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Fibres/">Overview</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Fibres/soliton-breathing/">Soliton breathing</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Fibres/raman-soliton-shift/">Raman soliton shift</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Fibres/spm-compression/">SPM compression</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Nonlinear</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/mpc-argon/">Argon MPC</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/hybrid-air-glass-mpc/">Air-glass MPC</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/carrier-resolved/">Carrier-resolved</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/spatial-kerr/">Spatial Kerr</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/filament/">Filament in air</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/supercontinuum/">Supercontinuum</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/ner-measured-input/">NER, measured input</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/small-scale-self-focusing/">Small-scale self-focusing</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Nonlinear/ppln-dfg/">PPLN DFG</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Laser systems</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/stretcher-compressor/">Stretcher and compressor</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/yb-multipass-cpa/">Yb multipass CPA</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/ti-sapphire-regen/">Ti:sapphire regen</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/ti-sapphire-klm-haus/">Ti:sapphire KLM oscillator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/yb-laser-system/">Yb laser system</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/four-grating-compressor/">Four-grating compressor</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/shg-lbo/">SHG in LBO</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/nopcpa-bbo/">OPCPA in BBO</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/noncollinear-opa/">Non-collinear OPA</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/LaserSystems/contrast-chain/">Contrast chain</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Diffraction</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diffraction/iris-diffraction/">Iris diffraction</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diffraction/tilt-fringes/">Tilt fringes</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Diffraction/structured-beams/">Structured beams</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Wavefronts</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Wavefronts/position-dependent-index/">Position-dependent index</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Wavefronts/spatial-gain-thermal-lens/">Gain and thermal lens</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Branched systems</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Branched/cavity-and-coherence/">Cavity and coherence</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Branched/interferometers/">Interferometers</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Branched/f2f-cep/">f-2f and CEP</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Branched/system-schematics/">Schematics</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Branched/pump-probe/">Pump-probe</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Coatings</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Coatings/">Overview</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Coatings/bragg-ar/">Bragg mirror and AR coat</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Coatings/gires-tournois/">Gires-Tournois</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Coatings/monte-carlo-tolerance/">Manufacturing tolerances</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Coatings/chirped-mirror-nonlinear/">Chirped mirror</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Coatings/coatings-reverse-engineering/">Mirror reverse engineering</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Coatings/nonlinear-mirror-mpc/">Nonlinear cavity mirrors</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Coatings/coating-in-ner/">Coatings and ellipse rotation</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Coatings/coating-kerr-lens/">Coating Kerr lens</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Coatings/ar-coated-crystal/">AR-coated crystal</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Coatings/capacitor-stack-voltage/">Voltage over a capacitor stack</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Coatings/thermal-mirror/">Thermal mirror</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Digital twin</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/DigitalTwin/">Overview</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/DigitalTwin/transforms/">Transforms</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/DigitalTwin/build-the-twin/">Build the twin</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/DigitalTwin/dependence-models/">Dependence models</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/DigitalTwin/explore-the-twin/">Explore the twin</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Adaptive optics</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/">Overview</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/dm-correction/">DM correction</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/aberrated-high-power/">Aberrated high-power beam</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/sensorless-correction/">Sensorless AO</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/slm-beam-shaping/">SLM beam shaping</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/complex-field-slm/">Complex-field SLM</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/temporal-shaping/">Temporal shaping</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/tiled-array/">Tiled array</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/scatterer-focusing/">Scatterer focusing</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/AdaptiveOptics/component-gallery/">AO elements</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Computing</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Computing/">Overview</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Computing/4f-correlator/">4f correlator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Computing/optical-convolution/">Optical convolution</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Computing/matrix-vector/">Matrix-vector product</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Computing/parallelism-and-time/">Parallelism and time</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Interop</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Interop/cpp/">C++ API</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../examples/Interop/zemax-workflow/">Zemax workflow</a>
+                </li>
+    </ul>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Plugins</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/">Overview</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Writing your own</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../plugins/guides/python-user-element/">A Python user element</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../plugins/guides/model-from-data/">A material from a formula or a table</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../plugins/guides/csharp-element/">A C# plugin element</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../plugins/guides/sharing/">Sharing a plugin</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/fitting/">Fitting</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/ao/">Adaptive optics</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/twin/">Digital twin</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/zemax/">Zemax OpticStudio</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/gpu/">GPU</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/hitran/">HITRAN</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../plugins/coatings/">Coatings</a>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Reference</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" >Engine and physics</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/system-file/">System file</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/run-spec/">Run spec</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/model-levels/">Model levels</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/models/">Models and overrides</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/overriding/">Overriding anything</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/nonlinear/">Nonlinear physics</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/ionization/">Ionisation and plasma</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/thz/">THz generation and dispersion</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/bidirectional/">Backward waves (bidirectional element)</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/transverse/">Spatial models</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/spatial-properties/">Position-dependent properties</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/delayed-light/">Delayed light</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/branches/">Branched systems</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/studies/">Parameter studies</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/optimisation/">Optimisation</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Elements and instruments</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/components/">Optical components</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/coatings/">Surfaces and losses</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/materials/">Materials</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/materials-catalogue/">Material catalogue</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/gases/">Gases</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/fibers/">Fibres and waveguides</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/crystals/">Crystals (chi2)</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/gain/">Gain and amplifiers</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/oscillators/">Oscillators</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/active-elements/">Active elements</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/modulator/">Modulator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/instruments/">Instruments</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Results and data</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/results/">Results</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/measured-data/">Measured data</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/measured-data-import/">Importing measured data</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/retrieval/">Pulse retrieval</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/plotting/">Plotting</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/validation-matrix/">Validation matrix</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../assets/">Synthetic data (assets)</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../assets/hitran/">HITRAN test lines</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Tools</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/cli/">Command line</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/python/">Python</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/python-api/">Python API</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/c-api/">C API</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/mcp/">MCP server</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/calculators/">Calculators</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/pulse-calculator/">Pulse calculator</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/options/">Option reference</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/schema/">Schemas and migrations</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/plugins/">Plugin system</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/extending/">Extending</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/writing-plugins/">Writing a plugin or element</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/custom-limits/">Limits of custom elements</a>
+                </li>
+    </ul>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" >Speed and hardware</a>
+    <ul>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/speed/">Speed and back-ends</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/memory/">Memory</a>
+                </li>
+                <li class="toctree-l2"><a class="reference internal" href="../../reference/fidelity/">Fidelity</a>
+                </li>
+    </ul>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Papers</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/">Overview</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/kane-1993-frog/">Kane 1993: FROG</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/kida-2014-double-frog/">Kida 2014: double FROG</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/michelson-1887-ether-null/">Michelson 1887</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/perot-1899-multiple-beam-interference/">Perot 1899: etalon</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/treacy-1969-grating-pulse-compression/">Treacy 1969: gratings</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/shimizu-1967-cs2-broadening/">Shimizu 1967: CS2</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/liu-2013-ner-cs2-pulse-cleaner/">Liu 2013: NER cleaner</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/schulte-2016-mpc-fused-silica/">Schulte 2016: MPC</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/kaur-2024-mpc-ner-xpw/">Kaur 2024: MPC NER</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/ma-2018-single-shot-cross-correlator/">Ma 2018: cross-correlator</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/maker-1962-dispersion-focusing-harmonics/">Maker 1962: fringes</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/dubietis-1992-chirped-pulse-parametric-amplification/">Dubietis 1992: OPCPA</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../papers/vendor-mirror-curves/">Vendor mirror curves</a>
+                  </li>
+              </ul>
+              <p class="caption"><span class="caption-text">Contributing</span></p>
+              <ul>
+                  <li class="toctree-l1"><a class="reference internal" href="../../contributing/agents/">For AI agents</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../contributing/claude-code/">Claude Code</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../contributing/style/">Style guide</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../contributing/testing/">Testing</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../contributing/component-tests/">Component tests</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../contributing/releasing/">Releasing</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../architecture/">Architecture</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../architecture/code-map/">Code map</a>
+                  </li>
+                  <li class="toctree-l1"><a class="reference internal" href="../../architecture/processes/">Key processes</a>
+                  </li>
+              </ul>
+      </div>
+    </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap">
+      <nav class="wy-nav-top" role="navigation" aria-label="Mobile navigation menu">
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../..">UltrafastEngine</a>
+        
+      </nav>
+      <div class="wy-nav-content">
+        <div class="rst-content"><div role="navigation" aria-label="breadcrumbs navigation">
+  <ul class="wy-breadcrumbs">
+    <li><a href="../.." class="icon icon-home" aria-label="Docs"></a></li>
+          <li class="breadcrumb-item">Start</li>
+      <li class="breadcrumb-item active">Optimising a setup</li>
+    <li class="wy-breadcrumbs-aside">
+          <a href="https://github.com/JosephCodemard/UltrafastEngine/edit/main/docs/guides/optimising-a-setup/README.md" class="icon icon-github"> Edit on GitHub</a>
+    </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+            <div class="section" itemprop="articleBody">
+              
+  <div class="uf-banner"><a href="../../index.html"><img src="../../img/logo/ultrafast-logo-long.svg" alt="UltrafastEngine"></a></div>
+  
+                <h1 id="optimising-a-setup">Optimising a setup<a class="headerlink" href="#optimising-a-setup" title="Permanent link">&para;</a></h1>
+<p>You have a 200 µJ, 220 fs pulse at 1030 nm, a 20-pass argon multipass cell and a dispersive-mirror compressor. Which argon pressure and compressor group-delay dispersion (GDD) give the highest peak power while the
+B-integral stays at 9 rad or less? This guide answers that from the command line and from Python, then replaces the built-in solver with two of your own, and compares them all.</p>
+<p>You need the <code>ultrafast</code> command line and the Python package (<a href="../../install/">Install</a>). Run the commands in this folder. Each optimisation runs a few hundred simulations and takes some minutes.</p>
+<h2 id="the-setup">The setup<a class="headerlink" href="#the-setup" title="Permanent link">&para;</a></h2>
+<p><code>make_cell.py</code> writes <code>cell.ufs</code>: twenty 0.55 m passes of argon (the Kerr medium, waist radius 150 µm), 19 cell mirrors of -30 fs² each, and one chirped mirror (<code>compressor</code>) whose GDD stands for the whole compressor.
+The file is already in the folder.</p>
+<!-- file: make_cell.py -->
+<pre class="highlight"><code class="language-python">"""Write cell.ufs: a 20-pass argon Herriott cell followed by a chirped-mirror compressor, with the Python builders.
+
+    python make_cell.py
+"""
+import math
+
+from ultrafast import build as b
+
+PASSES, L, W0, M2, WAVELENGTH = 20, 0.55, 150e-6, 1.1, 1.03e-6
+zr = math.pi * W0**2 / (M2 * WAVELENGTH)
+on_mirror = W0 * math.sqrt(1 + (0.5 * L / zr) ** 2)          # beam radius on the mirrors (m)
+
+elements = []
+for k in range(1, PASSES + 1):
+    elements.append(b.bulk(f"pass{k:02d}", "argon", L, beam=b.gaussian_beam(W0, 0.5 * L, M2)))
+    if k &lt; PASSES:
+        elements.append(b.mirror(f"m{k:02d}", coating="cellMirror", medium="argon", beamRadiusM=on_mirror))
+elements.append(b.chirped_mirror("compressor", -500e-30, reflectance=0.99))
+
+b.save(b.system("argon-cell-and-compressor", elements,
+                materials={"argon": b.material(gas=b.gas("Ar", 2.0))},
+                coatings={"cellMirror": {"kind": "gdd", "R": 0.999, "gddS2": -30e-30}}), "cell.ufs")
+print(f"wrote cell.ufs: {len(elements)} elements")</code></pre>
+<!-- file: run.json -->
+<pre class="highlight"><code class="language-json">{
+  "format": "ultrafast-run", "version": 2, "name": "argon-cell",
+  "pulse": { "shape": "sech2", "centerWavelengthM": 1.03e-6, "durationFwhmS": 220e-15, "energyJ": 200e-6, "polarization": "x" },
+  "physics": { "raman": false },
+  "grid": { "n": 2048 }
+}</code></pre>
+<pre class="highlight"><code class="language-bash">python make_cell.py
+ultrafast run cell.ufs run.json -o results-plugin/start</code></pre>
+<pre class="highlight"><code>energy 0.0001943 J (T = 97.14 %), FWHM 33.76 fs (TL 32.19 fs), peak 2.74E+09 W, B = 9.17 rad</code></pre>
+<p>The file starts at 2 bar and -500 fs²: the pulse is 33.76 fs long with 2.74 GW peak power and a B-integral of 9.17 rad.</p>
+<h2 id="check-the-grid-first">Check the grid first<a class="headerlink" href="#check-the-grid-first" title="Permanent link">&para;</a></h2>
+<p><code>grid.n</code> in <code>run.json</code> is not decoration. The engine sizes its automatic grid from the input pulse: for this run it has 1024 samples over 11.5 ps (11 fs apart), enough for 220 fs but only three samples across the 34 fs
+output. The reported peak power is the largest sample, so on that grid it reads 3.47 GW at the optimum found below, where 2048 and 8192 samples give 3.62 GW. No warning says so. A search on such a grid follows the sample
+positions as much as the physics. Before you optimise on a peak or a width, double <code>grid.n</code> at one good point and see that the value stays.</p>
+<h2 id="optimise-from-the-command-line">Optimise from the command line<a class="headerlink" href="#optimise-from-the-command-line" title="Permanent link">&para;</a></h2>
+<p>An <a href="../../reference/studies/#optimiser"><code>optimize</code> study</a> names the parameters and their ranges, the <a href="../../reference/optimisation/#merit-functions">merit</a> (maximise the peak power, in units of 1 GW), the
+<a href="../../reference/optimisation/#constraints-in-a-study">constraint</a> on the B-integral and the solver:</p>
+<!-- file: study.json -->
+<pre class="highlight"><code class="language-json">{
+  "format": "ultrafast-study",
+  "system": "cell.ufs", "run": "run.json",
+  "mode": "optimize",
+  "parallel": 8,
+  "parameters": [
+    { "path": "system/materials/argon/gas/pressureBar", "min": 0.5, "max": 3.0, "nominal": 1.0 },
+    { "path": "element:compressor/gddS2", "min": -2000e-30, "max": 0.0, "nominal": -500e-30 }
+  ],
+  "merit": [ { "output": "pulse:end/peakPowerW", "goal": "max", "scale": 1e9 } ],
+  "constraints": [ { "output": "summary:totals/bIntegralRad", "max": 9.0 } ],
+  "outputs": ["pulse:end/fwhmS"],
+  "optimiser": { "method": "nelderMead", "maxEvaluations": 150 }
+}</code></pre>
+<!-- file: show.py -->
+<pre class="highlight"><code class="language-python">"""Print the optimum of results-plugin/optimise/study.json."""
+import json
+
+with open("results-plugin/optimise/study.json") as f:
+    a = json.load(f)["analysis"]
+pressure, gdd = a["optimum"].values()
+print(f"pressure {pressure:.2f} bar, compressor GDD {gdd * 1e30:.0f} fs^2")
+print(f"peak {-a['value']:.3f} GW, B = {a['constraints'][0]['value']:.2f} rad, feasible: {a['feasible']}")
+print(f"{a['evaluations']} evaluations, stop: {a['stopReason']}")</code></pre>
+<pre class="highlight"><code class="language-bash">ultrafast study study.json -o results-plugin/optimise
+python show.py</code></pre>
+<pre class="highlight"><code>pressure 1.96 bar, compressor GDD -1017 fs^2
+peak 3.616 GW, B = 9.00 rad, feasible: True
+132 evaluations, stop: converged</code></pre>
+<p>The B-integral bound decides the pressure: the peak power keeps rising with pressure, so the optimum sits on the constraint. The GDD then has one best value. A grid scan of 341 points around the answer
+(2.5 mbar and 5 fs² steps) puts the best feasible point at 1.960 bar, -1025 fs², 3.614 GW.</p>
+<h2 id="optimise-from-python">Optimise from Python<a class="headerlink" href="#optimise-from-python" title="Permanent link">&para;</a></h2>
+<p><a href="../../reference/optimisation/#from-python"><code>ultrafast.optimize</code></a> takes the same variables, merit and constraint. It also returns the sensitivity of the merit at the optimum: here the curvature in the GDD, turned into
+the cost of a 10 fs² error.</p>
+<!-- file: optimise.py -->
+<pre class="highlight"><code class="language-python">"""The same optimisation from Python: ultrafast.optimize, with the sensitivity at the optimum."""
+import ultrafast as uf
+from ultrafast import build as b
+
+system = uf.System.load("cell.ufs")
+variables = [b.variable("system/materials/argon/gas/pressureBar", 0.5, 3.0, nominal=1.0),
+             b.variable("element:compressor/gddS2", -2000e-30, 0.0, nominal=-500e-30)]
+limit = [b.constraint("summary:totals/bIntegralRad", max=9.0)]
+r = uf.optimize(system, "run.json", variables, [b.merit_term("pulse:end/peakPowerW", goal="max", scale=1e9)],
+                constraints=limit, max_evaluations=150, parallel=8)
+pressure, gdd = r.x.values()
+print(f"pressure {pressure:.2f} bar, compressor GDD {gdd * 1e30:.0f} fs^2")
+print(f"peak {-r.f:.3f} GW, B = {r.constraints[0]['value']:.2f} rad, feasible: {r.feasible}")
+print(f"{r.evaluations} evaluations, stop: {r.stop_reason}")
+s = r.sensitivity["element:compressor/gddS2"]
+print(f"10 fs^2 off in the compressor costs {0.5 * s.curvature * 10e-30**2:.4f} GW")</code></pre>
+<pre class="highlight"><code class="language-bash">python optimise.py</code></pre>
+<pre class="highlight"><code>pressure 1.96 bar, compressor GDD -1017 fs^2
+peak 3.616 GW, B = 9.00 rad, feasible: True
+132 evaluations, stop: converged
+10 fs^2 off in the compressor costs 0.0003 GW</code></pre>
+<p>The result is the study's: the same solver on the same points.</p>
+<h2 id="a-merit-function-of-your-own">A merit function of your own<a class="headerlink" href="#a-merit-function-of-your-own" title="Permanent link">&para;</a></h2>
+<p>A <code>callback</code> term is a Python function of study outputs. This one multiplies the peak power by peak × FWHM / energy, which is large when the energy sits in the main peak and small when it sits in a pedestal.</p>
+<!-- file: callback.py -->
+<pre class="highlight"><code class="language-python">"""A merit of your own: peak power weighted by how much of the energy is in the main peak."""
+import ultrafast as uf
+from ultrafast import build as b
+
+
+def clean_peak(base, peak, width, energy):
+    """peak x (peak x FWHM / energy), in GW, negated because the engine minimises. A clean sech^2 pulse has 0.88."""
+    return -(peak / 1e9) * (peak * width / energy)
+
+
+system = uf.System.load("cell.ufs")
+variables = [b.variable("system/materials/argon/gas/pressureBar", 0.5, 3.0, nominal=1.0),
+             b.variable("element:compressor/gddS2", -2000e-30, 0.0, nominal=-500e-30)]
+merit = [b.merit_term(callback=clean_peak, vars={"peak": "pulse:end/peakPowerW", "width": "pulse:end/fwhmS",
+                                                 "energy": "pulse:end/energyJ"})]
+limit = [b.constraint("summary:totals/bIntegralRad", max=9.0)]
+r = uf.optimize(system, "run.json", variables, merit, constraints=limit, max_evaluations=150, parallel=8,
+                outputs=["pulse:end/peakPowerW", "pulse:end/fwhmS", "pulse:end/energyJ"], sensitivity=False)
+pressure, gdd = r.x.values()
+print(f"pressure {pressure:.2f} bar, compressor GDD {gdd * 1e30:.0f} fs^2, merit {r.f:.3f}, B = {r.constraints[0]['value']:.2f} rad")</code></pre>
+<pre class="highlight"><code class="language-bash">python callback.py</code></pre>
+<pre class="highlight"><code>pressure 1.96 bar, compressor GDD -1075 fs^2, merit -2.273, B = 9.00 rad</code></pre>
+<p>The pressure stays on the constraint. The compressor moves by about 60 fs², from 3.614 to 3.606 GW of peak power, and the ratio rises from 0.625 to 0.630: the two goals nearly agree for this cell. A callback term needs
+Python (or C#, or the C API); a study file run from the command line uses <code>expr</code> terms instead (<a href="../../reference/optimisation/#merit-functions">Merit functions</a>).</p>
+<h2 id="your-own-solver-instead-of-a-built-in-one">Your own solver instead of a built-in one<a class="headerlink" href="#your-own-solver-instead-of-a-built-in-one" title="Permanent link">&para;</a></h2>
+<p><code>method</code> accepts two kinds of your own <a href="../../reference/optimisation/#from-python">optimiser</a>:</p>
+<ul>
+<li>a callable <code>minimize(f, x0, bounds)</code>: you hold the loop and call <code>f</code>, with one point or with a batch of points that run in parallel;</li>
+<li>an object with <code>ask()</code> and <code>tell(points, values)</code> (optionally <code>start(x0, bounds)</code>): the engine holds the loop and asks you for points.</li>
+</ul>
+<p>Either one works in the units of the variables. With a constraint it sees the merit plus a penalty of 1e6 times the squared relative excess. <code>solvers.py</code> has one of each:</p>
+<!-- file: solvers.py -->
+<pre class="highlight"><code class="language-python">"""Two optimisers of your own for ultrafast.optimize: a callable and an ask / tell object. Both search the ranges scaled to [0, 1]."""
+import numpy as np
+
+
+def pattern_search(f, x0, bounds, step=0.25, tolerance=2e-3):
+    """A callable minimize(f, x0, bounds): try +- step along each axis (one batch); move to the best point, else halve the step."""
+    low, high = np.array(bounds).T
+    u = (x0 - low) / (high - low)
+    best = f(x0)
+    while step &gt; tolerance:
+        trials = np.array([np.clip(u + sign * step * axis, 0.0, 1.0) for axis in np.eye(len(u)) for sign in (1, -1)])
+        values = f(low + trials * (high - low))       # a 2-D array of points is one batch, evaluated in parallel
+        i = int(np.argmin(values))
+        if values[i] &lt; best:
+            u, best = trials[i], values[i]
+        else:
+            step /= 2
+
+
+class EvolutionStrategy:
+    """An ask / tell object: sample around a mean, move to the better half, take the width of the next generation from it."""
+
+    def __init__(self, population=8, seed=1, tolerance=2e-3):
+        self.population, self.tolerance = population, tolerance
+        self.rng = np.random.default_rng(seed)
+
+    def start(self, x0, bounds):
+        self.low, self.high = np.array(bounds).T
+        self.mean = (x0 - self.low) / (self.high - self.low)
+        self.sigma = np.full(len(x0), 0.3)
+
+    def ask(self):
+        if self.sigma.max() &lt; self.tolerance:
+            return []                                 # an empty list ends the search
+        u = np.clip(self.mean + self.sigma * self.rng.standard_normal((self.population, len(self.mean))), 0.0, 1.0)
+        return self.low + u * (self.high - self.low)
+
+    def tell(self, points, values):
+        u = (np.asarray(points) - self.low) / (self.high - self.low)
+        elite = u[np.argsort(values)[: self.population // 2]]
+        spread = np.sqrt(np.mean((elite - self.mean) ** 2, axis=0))       # spread about the old mean
+        self.sigma = 0.5 * self.sigma + 0.5 * spread                      # damped, or the search shrinks too early
+        self.mean = elite.mean(axis=0)</code></pre>
+<!-- file: own.py -->
+<pre class="highlight"><code class="language-python">"""The same problem with two optimisers of your own (solvers.py) instead of a built-in one."""
+import ultrafast as uf
+from ultrafast import build as b
+
+from solvers import EvolutionStrategy, pattern_search
+
+system = uf.System.load("cell.ufs")
+variables = [b.variable("system/materials/argon/gas/pressureBar", 0.5, 3.0, nominal=1.0),
+             b.variable("element:compressor/gddS2", -2000e-30, 0.0, nominal=-500e-30)]
+merit = [b.merit_term("pulse:end/peakPowerW", goal="max", scale=1e9)]
+limit = [b.constraint("summary:totals/bIntegralRad", max=9.0)]
+for name, method in (("pattern search", pattern_search), ("evolution strategy", EvolutionStrategy())):
+    r = uf.optimize(system, "run.json", variables, merit, constraints=limit, method=method, max_evaluations=300,
+                    parallel=8, sensitivity=False)
+    pressure, gdd = r.x.values()
+    print(f"{name}: pressure {pressure:.2f} bar, GDD {gdd * 1e30:.0f} fs^2, peak {-r.f:.3f} GW, "
+          f"{r.evaluations} evaluations, stop: {r.stop_reason}")</code></pre>
+<pre class="highlight"><code class="language-bash">python own.py</code></pre>
+<pre class="highlight"><code>pattern search: pressure 1.96 bar, GDD -1023 fs^2, peak 3.611 GW, 69 evaluations, stop: finished
+evolution strategy: pressure 1.91 bar, GDD -1109 fs^2, peak 3.541 GW, 304 evaluations, stop: maxEvaluations</code></pre>
+<p>The pattern search finds the optimum. The evolution strategy stops 2 % short at its budget; without the damping line in <code>tell</code> it shrank its search width early and stopped at 1.34 bar and 2.74 GW. A solver of your own
+needs the same check as a built-in one: compare it with another. SciPy and nevergrad solvers come with adapters (<a href="../../reference/optimisation/#from-python">SciPy and nevergrad</a>).</p>
+<h2 id="comparing-solvers">Comparing solvers<a class="headerlink" href="#comparing-solvers" title="Permanent link">&para;</a></h2>
+<p><code>compare.py</code> runs every solver on this problem with a budget of 300 evaluations and seed 1, <code>parallel</code> 8:</p>
+<pre class="highlight"><code class="language-bash">python compare.py    # optional: 15 to 30 minutes</code></pre>
+<p>"Within 0.5 %" is the first evaluation that reached 0.5 % of the grid scan's 3.614 GW with the constraint satisfied (a dash: never).</p>
+<table>
+<thead>
+<tr>
+<th>method</th>
+<th>evaluations</th>
+<th>within 0.5 %</th>
+<th>pressure (bar)</th>
+<th>GDD (fs²)</th>
+<th>peak (GW)</th>
+<th>B (rad)</th>
+<th>stop</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>pattern_search (yours)</td>
+<td>69</td>
+<td>54</td>
+<td>1.957</td>
+<td>-1023</td>
+<td>3.611</td>
+<td>8.98</td>
+<td>finished</td>
+</tr>
+<tr>
+<td>nelderMead</td>
+<td>300</td>
+<td>62</td>
+<td>1.962</td>
+<td>-1019</td>
+<td>3.617</td>
+<td>9.00</td>
+<td>maxEvaluations</td>
+</tr>
+<tr>
+<td>bayesian</td>
+<td>281</td>
+<td>92</td>
+<td>1.962</td>
+<td>-1021</td>
+<td>3.617</td>
+<td>9.00</td>
+<td>converged</td>
+</tr>
+<tr>
+<td>multistart</td>
+<td>300</td>
+<td>98</td>
+<td>1.962</td>
+<td>-1016</td>
+<td>3.617</td>
+<td>9.00</td>
+<td>maxEvaluations</td>
+</tr>
+<tr>
+<td>lbfgsb</td>
+<td>303</td>
+<td>171</td>
+<td>1.961</td>
+<td>-1022</td>
+<td>3.616</td>
+<td>9.00</td>
+<td>maxEvaluations</td>
+</tr>
+<tr>
+<td>cmaes</td>
+<td>301</td>
+<td>225</td>
+<td>1.954</td>
+<td>-1062</td>
+<td>3.603</td>
+<td>8.96</td>
+<td>converged</td>
+</tr>
+<tr>
+<td>de</td>
+<td>300</td>
+<td>300</td>
+<td>1.950</td>
+<td>-1077</td>
+<td>3.596</td>
+<td>8.95</td>
+<td>maxEvaluations</td>
+</tr>
+<tr>
+<td>EvolutionStrategy (yours)</td>
+<td>304</td>
+<td>-</td>
+<td>1.906</td>
+<td>-1109</td>
+<td>3.541</td>
+<td>8.74</td>
+<td>maxEvaluations</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>With two parameters and a smooth merit, the local solvers are enough. The global solvers (<code>cmaes</code>, <code>de</code>) spend their budget exploring; use them when a scan shows several maxima.</li>
+<li>"maxEvaluations" does not mean a wrong answer: the constraint is handled by rounds of the solver on an augmented Lagrangian, which keep refining after the optimum is found. Read the value and the constraint.</li>
+<li>With a constraint, <code>multistart</code> searches the box in the first round with half the budget, then refines the best point with its local solver. With 200 evaluations it reaches 3.610 GW on this problem.</li>
+<li>Time goes by runs, not by solver. One point takes about 0.5 to 0.9 s on one thread (Apple M3). <code>nelderMead</code> and <code>bayesian</code> ask one point at a time; <code>cmaes</code> and <code>de</code> ask batches, which
+  <code>parallel</code> runs together and finish 300 evaluations about two and a half times sooner. Wall times on a busy machine vary by a factor of two, so the table counts runs.</li>
+</ul>
+<h2 id="explore-in-quick-confirm-in-full">Explore in quick, confirm in full<a class="headerlink" href="#explore-in-quick-confirm-in-full" title="Permanent link">&para;</a></h2>
+<p>For slow models (spatial, carrier-resolved), search with <code>"fidelity": "quick"</code> and run the optimum again in full (<a href="../../reference/fidelity/">Fidelity</a>). This guide stays in full fidelity: the model is 1-D, a quick
+point is no faster, and quick drops self-steepening. At 1.962 bar and -1020 fs² quick gives 3.623 GW and full gives 3.617 GW.</p>
+<h2 id="limits">Limits<a class="headerlink" href="#limits" title="Permanent link">&para;</a></h2>
+<ul>
+<li>The n2 of argon in the catalogue is approximate (about 20 %; the run says so). The optimum pressure for a given B-integral scales inversely with it.</li>
+<li>The cell is a 1-D model with a fixed beam: it has no self-focusing, no beam distortion and no mirror damage check.</li>
+<li>The compressor is a pure GDD. Real dispersive mirrors add third-order dispersion and ripple (<a href="../../reference/components/">Optical components</a>).</li>
+</ul>
+              
+
+            </div>
+          </div>
+  <footer>
+    <div class="rst-footer-buttons" role="navigation" aria-label="Footer Navigation">
+        <a href="../../concepts/" class="btn btn-neutral float-left" title="Concepts"><span class="icon icon-circle-arrow-left"></span> Previous</a>
+        <a href="../../capabilities/" class="btn btn-neutral float-right" title="Capabilities and limits">Next <span class="icon icon-circle-arrow-right"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <!-- Copyright etc -->
+  </div>
+
+  Built with <a href="https://www.mkdocs.org/">MkDocs</a> using a <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a> provided by <a href="https://readthedocs.org">Read the Docs</a>.
+</footer>
+  <p class="uf-build" style="text-align: center; margin: 1em 0 0; font-size: 85%; opacity: 0.75;">
+    Built from commit <a href="https://github.com/JosephCodemard/UltrafastEngine/commit/4b72c360a0f1c5df97a487fd774b5d1642d1e4c6"><code>4b72c36</code></a> (2026-12-25 09:26 UTC); site built 2026-12-25 09:45 UTC.
+  </p>
+  <p style="text-align: center; margin: 1.6em 0 0.4em;">
+    <a href="https://github.com/JosephCodemard/UltrafastEngine"><img src="../../img/logo/ultrafast-logo-long.svg" alt="UltrafastEngine" height="40"></a>
+  </p>
+
+        </div>
+      </div>
+
+    </section>
+
+  </div>
+
+  <div class="rst-versions" role="note" aria-label="Versions">
+  <span class="rst-current-version" data-toggle="rst-current-version">
+    
+        <span>
+          <a href="https://github.com/JosephCodemard/UltrafastEngine" class="fa fa-github" style="color: #fcfcfc"> GitHub</a>
+        </span>
+    
+    
+      <span><a href="../../concepts/" style="color: #fcfcfc">&laquo; Previous</a></span>
+    
+    
+      <span><a href="../../capabilities/" style="color: #fcfcfc">Next &raquo;</a></span>
+    
+  </span>
+</div>
+    <script src="../../js/jquery-3.6.0.min.js"></script>
+    <script>var base_url = "../..";</script>
+    <script src="../../js/theme_extra.js"></script>
+    <script src="../../js/theme.js"></script>
+      <script src="../../search/main.js"></script>
+      <script src="../../js/version-select.js"></script>
+    <script>
+        jQuery(function () {
+            SphinxRtdTheme.Navigation.enable(true);
+        });
+    </script>
+
+</body>
+</html>

@@ -1,0 +1,12 @@
+{
+  "title": "A modelled autocorrelator",
+  "summary": "A splitter, a delay stage and a BBO crystal built as a Branched system read the autocorrelation width of a pulse to 0.1 % for a thin crystal (141.6 fs against the ideal 141.4 fs for 100 fs) and about 5 % too long for 15 fs in 1 mm of BBO (22.2 fs against 21.2 fs).",
+  "group": "Diagnostics",
+  "script": "autocorrelator.py",
+  "plugins": [],
+  "figures": [
+    "autocorrelator.png"
+  ],
+  "wave": 2,
+  "python": true
+}

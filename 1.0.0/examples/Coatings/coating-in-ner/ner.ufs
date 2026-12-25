@@ -1,0 +1,25 @@
+{
+  // Nonlinear ellipse rotation in a 0.5 mm fused-silica plate and on ten bounces of a nonlinear quarter-wave mirror (Ta2O5 / SiO2 films).
+  // Beam radius 0.3 mm on the plate and on the mirrors. Coating layers are listed from the air side inward.
+  "$schema": "../../../../schemas/ufs.schema.json",
+  "format": "ultrafast-system",
+  "version": 2,
+  "name": "coating-in-ner",
+  "coatings": {
+    "hr": { "kind": "quarterWave", "design": "(HL)^12 H", "H": "Ta2O5_film", "L": "SiO2_film", "designWavelengthM": 1.03e-6,
+            "nonlinear": { "n2M2PerW": { "Ta2O5_film": 6.2e-19, "SiO2_film": 2.2e-20 }, "beamRadiusM": 0.3e-3 } }
+  },
+  "elements": [
+    { "id": "plate", "type": "bulk", "material": "FusedSilica", "lengthM": 0.5e-3, "beam": { "kind": "constant", "radiusM": 0.3e-3 } },
+    { "id": "m01", "type": "mirror", "after": "FusedSilica", "coating": "hr" },
+    { "id": "m02", "sameAs": "m01" },
+    { "id": "m03", "sameAs": "m01" },
+    { "id": "m04", "sameAs": "m01" },
+    { "id": "m05", "sameAs": "m01" },
+    { "id": "m06", "sameAs": "m01" },
+    { "id": "m07", "sameAs": "m01" },
+    { "id": "m08", "sameAs": "m01" },
+    { "id": "m09", "sameAs": "m01" },
+    { "id": "m10", "sameAs": "m01" }
+  ]
+}

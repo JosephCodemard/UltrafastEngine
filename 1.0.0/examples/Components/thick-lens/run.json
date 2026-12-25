@@ -1,0 +1,9 @@
+{
+  "$schema": "../../../../schemas/run.schema.json",
+  "format": "ultrafast-run", "version": 2,
+  "name": "thick-lens",
+  "pulse": { "shape": "gaussian", "centerWavelengthM": 1.03e-6, "durationFwhmS": 200e-15, "energyJ": 1e-9, "polarization": "x" },
+  // a collimated beam of 5 mm radius (waist at the lens): the focus is 6.7 um wide and the beam is far from the Rayleigh range of the lens
+  "inputBeam": { "kind": "gaussian", "w0M": 5e-3, "zWaistM": 0.0 },
+  "instruments": [ { "kind": "pulseSummary", "at": "end" } ]
+}

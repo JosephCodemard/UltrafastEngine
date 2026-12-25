@@ -1,0 +1,13 @@
+{
+  "title": "Parallelism and time",
+  "summary": "The same Gaussian blur on N x N pixels for N from 64 to 1024, done by the engine, by numpy FFTs and by the time light needs (4 f / c, 0.43 ns to 6.83 ns): a direct digital convolution costs N\u2074 multiply-accumulates, and the engine's wall time is the cost of simulating the light, not the physical time.",
+  "group": "Computing",
+  "script": "scaling.py",
+  "plugins": [],
+  "figures": [
+    "hero.png",
+    "animation.gif"
+  ],
+  "wave": 2,
+  "python": true
+}
