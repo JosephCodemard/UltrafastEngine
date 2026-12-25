@@ -611,5 +611,9 @@ def test_release_workflow_marks_prereleases_gives_notes_and_gates_uploads_on_the
     assert step["with"]["draft"] is True and step["with"]["body_path"] == "release-notes.md"
     assert "is_prerelease" in str(step["with"]["prerelease"])
     assert any("release-notes" in str(s.get("run", "")) for s in jobs["publish"]["steps"])
-    for j in ("pypi", "testpypi"):
+    assert "pypi-plugins" in jobs["pypi"]["needs"], "the base goes after the plugins"
+    plugins = jobs["pypi-plugins"]
+    assert plugins["environment"]["name"] == "pypi-${{ matrix.plugin }}", "one environment each: PyPI takes one pending publisher per environment"
+    assert set(plugins["strategy"]["matrix"]["plugin"]) == {"fitting", "coatings", "hitran", "ao", "twin", "gpu", "zemax"}
+    for j in ("pypi", "pypi-plugins", "testpypi"):
         assert "installer-smoke" in jobs[j]["needs"], j

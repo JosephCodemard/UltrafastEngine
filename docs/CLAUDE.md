@@ -9,5 +9,5 @@
   physics, defaults or comparisons change.
 * Examples (`examples/<Group>/<name>/`, groups listed in `examples/README.md` with the old 00-42 numbers): a README with the commands and the expected output, a `.ufs`, `run*.json`; they
   run with `ULTRAFAST_STRICT_OPTIONS=1`. `LaserSystems/nopcpa-bbo` needs `LaserSystems/shg-lbo`'s results in its folder; `DigitalTwin/transforms`'
-  `run-new-input.json` / `run-backward.json` use `results-fit/fitted-system.ufs`; tutorial specs use `plate.ufs`
-  except `run-cpa.json` (`cpa.ufs`).
+  `run-new-input.json` / `run-backward.json` use `results-fit/fitted-system.ufs`; the tutorials' files are in
+  `tutorials/files/` (`bench-NN.ufs` with `run-NN.json`; the page names the pair).

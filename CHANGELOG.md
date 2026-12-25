@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.0.0 (2026-12-04)
+## 1.0.0 (2026-12-25)
 
 **.NET Framework 4.8 and Mono: blown-up fields are refused**
 - Fixed: the dispersive bidirectional solver reported convergence when the field had become NaN. It now refuses the case, as it refuses other cases that do not converge.

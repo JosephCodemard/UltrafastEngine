@@ -343,9 +343,39 @@ jobs:
           packages-dir: dist/base
           skip-existing: true
 
+  # PyPI allows one PENDING trusted publisher per repository + workflow + environment, so each plugin (a new project name) has its own
+  # environment, pypi-<id>; the base keeps `pypi`. The plugins go first: the base never appears with extras that cannot be resolved.
+  pypi-plugins:
+    name: Upload to PyPI, plugin ${{ matrix.plugin }} (final and alpha tags)
+    needs: [version, publish, installer-smoke]
+    if: startsWith(github.ref, 'refs/tags/v') && needs.version.outputs.is_rc == 'false'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        plugin: [fitting, coatings, hitran, ao, twin, gpu, zemax]
+    environment:
+      name: pypi-${{ matrix.plugin }}
+      url: https://pypi.org/project/ultrafast-engine-${{ matrix.plugin }}/
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: pypi-wheels
+          path: dist
+      - name: Take this plugin's wheel
+        run: mkdir one && cp dist/plugins/ultrafast_engine_${{ matrix.plugin }}-*.whl one/
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: one
+          skip-existing: true      # a partial failure: re-run the failed jobs
+
   pypi:
     name: Upload to PyPI (final and alpha tags; protected environment pypi)
-    needs: [version, publish, installer-smoke]
+    needs: [version, publish, installer-smoke, pypi-plugins]
     if: startsWith(github.ref, 'refs/tags/v') && needs.version.outputs.is_rc == 'false'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -359,10 +389,6 @@ jobs:
         with:
           name: pypi-wheels
           path: dist
-      - uses: pypa/gh-action-pypi-publish@release/v1      # plugin wheels first, the base last (see testpypi)
-        with:
-          packages-dir: dist/plugins
-          skip-existing: true
       - uses: pypa/gh-action-pypi-publish@release/v1
         with:
           packages-dir: dist/base

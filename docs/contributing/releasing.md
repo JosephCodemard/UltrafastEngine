@@ -203,12 +203,19 @@ NativeAOT components for macOS are not built by the workflow: build them on a Ma
 One-time setup (once per repository):
 
 * **Name:** `ultrafast-engine` is yours on PyPI and TestPyPI (`ultrafast` is taken on TestPyPI, so it cannot be rehearsed there).
-* **Trusted publishers** (16 entries), on both [pypi.org](https://pypi.org/manage/account/publishing/) and [test.pypi.org](https://test.pypi.org/manage/account/publishing/)
-  ("Add a new pending publisher", or "Add publisher" on a project that exists), one per distribution: `ultrafast-engine`, `ultrafast-engine-fitting`,
-  `ultrafast-engine-coatings`, `ultrafast-engine-hitran`, `ultrafast-engine-ao`, `ultrafast-engine-twin`, `ultrafast-engine-gpu`, `ultrafast-engine-zemax`;
-  owner `JosephCodemard`, repository `UltrafastEngine`, workflow `release.yml`, environment `pypi` (PyPI) / `testpypi` (TestPyPI). One OIDC exchange in
-  the upload job covers every project with a matching publisher. Registering the seven plugin names also keeps them from being taken by others.
-* **GitHub environments** (Settings, Environments): create `testpypi` and `pypi`, add yourself as a required reviewer, restrict deployment to tags `v*`.
+* **Trusted publishers**, one per distribution, on [pypi.org](https://pypi.org/manage/account/publishing/) ("Add a new pending publisher" for a name
+  that is not on PyPI yet, "Add publisher" on the project's own page for one that is); owner `JosephCodemard`, repository `UltrafastEngine`, workflow
+  `release.yml`. PyPI allows only one pending publisher per repository, workflow and environment, so each plugin has its own environment:
+
+  | PyPI project | environment |
+  |---|---|
+  | `ultrafast-engine` | `pypi` |
+  | `ultrafast-engine-fitting`, `-coatings`, `-hitran`, `-ao`, `-twin`, `-gpu`, `-zemax` | `pypi-fitting`, `pypi-coatings`, `pypi-hitran`, `pypi-ao`, `pypi-twin`, `pypi-gpu`, `pypi-zemax` |
+
+  A pending publisher does not reserve the name; the first upload does. A release-candidate rehearsal also needs publishers on
+  [test.pypi.org](https://test.pypi.org/manage/account/publishing/) with environment `testpypi` (there only one pending name at a time).
+* **GitHub environments** (Settings, Environments): the jobs create them on first use; add yourself as a required reviewer of `pypi` if a tag should
+  wait for approval, and restrict deployment to tags `v*`.
 * **Documentation site:** the two steps under Documentation above.
 
 For each release:
