@@ -1,9 +1,11 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using UltrafastEngine.Engine;
 using UltrafastEngine.Materials;
+using UltrafastEngine.Models;
 using UltrafastEngine.Retrieval;
 using UltrafastEngine.Serialization;
 using UltrafastEngine.Specs;
@@ -17,14 +19,16 @@ namespace UltrafastEngine
     /// </summary>
     public static class Commands
     {
-        public static JsonObject Execute(JsonObject request, string baseDirectory = null)
+        /// <param name="registry">Model functions for merit and constraint callbacks and for the runs of a study (null: the built-in models).</param>
+        public static JsonObject Execute(JsonObject request, string baseDirectory = null, ModelRegistry registry = null)
         {
             string cmd = request.GetRequiredString("command", "request");
             switch (cmd.ToLowerInvariant())
             {
-                case "study": return Study(request, baseDirectory);
+                case "study": return Study(request, baseDirectory, registry);
+                case "evaluate": return Evaluate(request, baseDirectory, registry);
                 case "retrieve": return Retrieve(request, baseDirectory);
-                case "memory": return Memory(request, baseDirectory);
+                case "memory": return Memory(request, baseDirectory, registry);
                 case "cellmode": return Lasers.CellModeSolver.Solve(request);
                 case "materials.list": return MaterialsList();
                 case "materials.show": return MaterialsShow(request.GetRequiredString("name", "materials.show"), baseDirectory);
@@ -32,16 +36,34 @@ namespace UltrafastEngine
                 case "devices": return Devices(request.GetBool("selftest", false), request.GetBool("benchmark", false), request.GetString("backend", null), request.GetInt("device", -1));
                 case "compute.default":
                     if (request.Has("backend")) Numerics.ComputeBackends.DefaultName = request.GetString("backend", null);
-                    if (request.Has("fft")) { var note = Numerics.FftProviders.Select(request.GetString("fft", "auto")); if (note != null) return new JsonObject().Set("backend", Numerics.ComputeBackends.DefaultName).Set("fft", Numerics.Fft.Provider.Name).Set("warning", note); }
-                    return new JsonObject().Set("backend", Numerics.ComputeBackends.DefaultName).Set("fft", Numerics.Fft.Provider.Name);
+                {
+                    var notes = new List<string>();
+                    if (request.Has("cpuMath")) { var n1 = Numerics.CpuMath.Select(request.GetString("cpuMath", "auto")); if (n1 != null) notes.Add(n1); }
+                    if (request.Has("fft")) { var n2 = Numerics.FftProviders.Select(request.GetString("fft", "auto")); if (n2 != null) notes.Add(n2); }
+                    var settings = new JsonObject().Set("backend", Numerics.ComputeBackends.DefaultName).Set("fft", Numerics.Fft.Provider.Name).Set("cpuMath", Numerics.CpuMath.Current.Name);
+                    if (notes.Count > 0) settings.Set("warning", string.Join("; ", notes));
+                    return settings;
+                }
                 default:
                 {
                     Plugins.PluginManager.EnsureLoaded();
                     if (PluginHandlers.TryGetValue(cmd, out var handler)) return handler(request, baseDirectory);
-                    throw new JsonException("unknown command \"" + cmd + "\" (study, retrieve, memory, cellMode, materials.list, materials.show, materials.import, devices, compute.default"
+                    var owner = Plugins.PluginManager.PluginOfCommand(cmd);
+                    if (owner != null && !Plugins.PluginManager.Has(owner))
+                        throw new JsonException("command \"" + cmd + "\" is provided by the " + owner + " plugin; " + Plugins.PluginManager.MissingPluginHint(owner) + ".");
+                    throw new JsonException("unknown command \"" + cmd + "\" (study, evaluate, retrieve, memory, cellMode, materials.list, materials.show, materials.import, devices, compute.default"
                         + (PluginHandlers.Count > 0 ? ", " + string.Join(", ", PluginHandlers.Keys.OrderBy(k => k, StringComparer.OrdinalIgnoreCase)) : "") + ")");
                 }
             }
+        }
+
+        private static readonly string[] CoreNames = { "study", "evaluate", "retrieve", "memory", "cellMode", "materials.list", "materials.show", "materials.import", "devices", "compute.default" };
+
+        /// <summary>Every command name <see cref="Execute"/> accepts: the built-in ones and those the installed plugins registered (loads the plugins).</summary>
+        public static IReadOnlyList<string> Names()
+        {
+            Plugins.PluginManager.EnsureLoaded();
+            return CoreNames.Concat(PluginHandlers.Keys.OrderBy(k => k, StringComparer.OrdinalIgnoreCase)).ToArray();
         }
 
         /// <summary>JSON commands added by plugins (<c>PluginContext.RegisterJsonCommand</c>), e.g. the coatings plugin's "coatings.response".</summary>
@@ -52,14 +74,15 @@ namespace UltrafastEngine
 
         /// <summary>
         /// {"command": "devices", "selftest": false, "benchmark": false, "backend": null, "device": -1}: the compute
-        /// back-ends and their devices (the CPU first), the CPU FFT provider and the default back-end; with selftest,
+        /// back-ends and their devices (the CPU first), the CPU FFT provider, the CPU maths library and the default back-end; with selftest,
         /// each device back-end (or only <paramref name="backend"/>) compares its device with the CPU on standard
         /// problems, and with benchmark also times both.
         /// </summary>
         public static JsonObject Devices(bool selftest = false, bool benchmark = false, string backend = null, int device = -1)
         {
             var res = new JsonObject();
-            res.Set("defaultBackend", Numerics.ComputeBackends.DefaultName).Set("fft", Numerics.Fft.Provider.Name);
+            res.Set("defaultBackend", Numerics.ComputeBackends.DefaultName).Set("fft", Numerics.Fft.Provider.Name)
+               .Set("cpuMath", Numerics.CpuMath.Current.Name).Set("cpuMathDescription", Numerics.CpuMath.Current.Description);
             var backs = new List<JsonValue>();
             foreach (var b in Numerics.ComputeBackends.Available.OrderBy(x => x.Name))
             {
@@ -96,7 +119,7 @@ namespace UltrafastEngine
         /// {"estimate": {totalBytes, pulseBytes, profileBytes, workspaceBytes, tailBytes, ...}, "summary": "...", "availableBytes",
         /// "limitBytes", "exceedsLimit", "warning"}. The run is compiled (not executed); compute.memoryLimitBytes is reported, not enforced.
         /// </summary>
-        public static JsonObject Memory(JsonObject r, string baseDirectory)
+        public static JsonObject Memory(JsonObject r, string baseDirectory, ModelRegistry registry = null)
         {
             var sv = r["system"] ?? throw new JsonException("memory: \"system\" (file or object) is required");
             var rv = r["run"] ?? throw new JsonException("memory: \"run\" (file or object) is required");
@@ -106,7 +129,7 @@ namespace UltrafastEngine
             else run = RunSpec.FromJson(rv.AsObject(), baseDirectory);
             long limit = run.MemoryLimitBytes;
             run.MemoryLimitBytes = 0;   // report, do not refuse
-            var cr = Compiler.Compile(sys, run);
+            var cr = Compiler.Compile(sys, run, registry);
             var m = cr.Memory;
             string msg = m.Check(limit, out bool isError);
             return new JsonObject().Set("estimate", m.ToJson()).Set("summary", m.Summary()).Set("totalBytes", (double)m.TotalBytes)
@@ -114,11 +137,39 @@ namespace UltrafastEngine
                 .Set("warning", msg ?? "");
         }
 
-        public static JsonObject Study(JsonObject r, string baseDirectory)
+        /// <summary>The study command. With "history": true an optimize study also returns "history": [{x, f, g, error}] in evaluation order.
+        /// "progressCallback" names a model function called after every batch of an optimize study (variables evaluations, f, x);
+        /// returning 0 stops it.</summary>
+        public static JsonObject Study(JsonObject r, string baseDirectory, ModelRegistry registry = null)
+        {
+            var (sys, run, spec, studyWarnings) = ReadStudy(r, baseDirectory, "study");
+            string progress = r.GetString("progressCallback", null);
+            if (progress != null) spec.OnBatch = ProgressFunction(registry, progress);
+            var res = Studies.Run(sys, run, spec, registry);
+            res.Notes.InsertRange(0, studyWarnings);
+            var outDir = r.GetString("output");
+            if (outDir != null) res.Write(Abs(outDir, baseDirectory));
+            var o = res.ToJson();
+            if (r.GetBool("history", false))
+            {
+                var h = new JsonArray();
+                foreach (var e in res.History)
+                {
+                    var j = new JsonObject().Set("x", JsonValue.FromArray(e.X)).Set("f", e.Result.F);
+                    if (e.Result.G != null) j.Set("g", JsonValue.FromArray(e.Result.G));
+                    if (e.Result.Error != null) j.Set("error", e.Result.Error);
+                    h.Add(j);
+                }
+                o.Set("history", h);
+            }
+            return o;
+        }
+
+        private static (SystemDescription, RunSpec, StudySpec, List<string>) ReadStudy(JsonObject r, string baseDirectory, string command)
         {
             SystemDescription sys; RunSpec run;
-            var sv = r["system"] ?? throw new JsonException("study: \"system\" (file or object) is required");
-            var rv = r["run"] ?? throw new JsonException("study: \"run\" (file or object) is required");
+            var sv = r["system"] ?? throw new JsonException(command + ": \"system\" (file or object) is required");
+            var rv = r["run"] ?? throw new JsonException(command + ": \"run\" (file or object) is required");
             if (sv.Kind == JsonKind.String) sys = SystemDescription.Load(Abs(sv.AsString(), baseDirectory)); else sys = SystemDescription.FromJson(sv.AsObject(), baseDirectory);
             string fid = r.GetString("fidelity", null);
             if (rv.Kind == JsonKind.String)
@@ -138,14 +189,76 @@ namespace UltrafastEngine
                 run = RunSpec.FromJson(ro, baseDirectory);
             }
             var so = r.GetObject("study") ?? r;
-            var studyWarnings = Schema.Validator.CheckStudy(so, ReferenceEquals(so, r));
+            if (command == "evaluate" && !so.Has("mode"))
+            {
+                so = (JsonObject)JsonValue.Parse(so.ToJson(false));
+                so.Set("mode", "optimize");
+            }
+            bool inline = r.GetObject("study") == null;
+            var checkedKeys = so;
+            if (!inline)
+            {
+                // the study schema describes a study file, which names its system and run: here they are keys of the request
+                checkedKeys = (JsonObject)JsonValue.Parse(so.ToJson(false));
+                foreach (var key in new[] { "system", "run" }) if (!checkedKeys.Has(key)) checkedKeys.Set(key, r[key]);
+            }
+            var studyWarnings = Schema.Validator.CheckStudy(checkedKeys, inline);
             if (studyWarnings.Count > 0 && Environment.GetEnvironmentVariable("ULTRAFAST_STRICT_OPTIONS") == "1") throw new JsonException(string.Join("\n", studyWarnings));
             var spec = StudySpec.FromJson(so);
-            var res = Studies.Run(sys, run, spec);
-            res.Notes.InsertRange(0, studyWarnings);
-            var outDir = r.GetString("output");
-            if (outDir != null) res.Write(Abs(outDir, baseDirectory));
-            return res.ToJson();
+            return (sys, run, spec, studyWarnings);
+        }
+
+        private static Func<int, double, double[], bool> ProgressFunction(ModelRegistry registry, string name)
+        {
+            if (registry == null || !registry.TryGetFunction(name, out var fn, out var flags))
+                throw new JsonException("progressCallback: no model function named \"" + name + "\" is registered");
+            return (n, f, x) =>
+            {
+                double v = ModelFunctions.Invoke(fn, flags, ModelCategory.Merit, OverrideMode.Replace, 1, null, null,
+                    new Dictionary<string, double[]> { ["evaluations"] = new double[] { n }, ["f"] = new[] { f }, ["x"] = x }, null, "", registry.SignalValues).OutRe[0];
+                return v != 0 && !ModelFunctions.IsNoValue(v);   // no value stops, as 0 does
+            };
+        }
+
+        // ------------------------------------------------------------------------------------------ evaluate
+
+        private static readonly ConcurrentDictionary<string, StudyEvaluator> Sessions = new ConcurrentDictionary<string, StudyEvaluator>();
+
+        /// <summary>Drop the evaluate sessions opened with <paramref name="registry"/> (the C API calls this when a run is released, so that
+        /// no session keeps callbacks of a released run).</summary>
+        public static void DropSessions(ModelRegistry registry)
+        {
+            foreach (var kv in Sessions) if (registry != null && ReferenceEquals(kv.Value.Registry, registry)) Sessions.TryRemove(kv.Key, out _);
+        }
+
+        /// <summary>{"command": "evaluate", "system", "run", "study": {the keys of an optimize study}, "points": [[v1, ...], ...]}: the merit,
+        /// the constraints and the outputs at the given points (parameter values in their own units), for an optimiser outside the engine
+        /// (Engine/StudyEvaluation.cs). With "open": true the prepared study is kept and the reply names it ("session"); later requests are
+        /// {"command": "evaluate", "session": id, "points": [...]}, and {"session": id, "close": true} releases it.</summary>
+        public static JsonObject Evaluate(JsonObject r, string baseDirectory, ModelRegistry registry = null)
+        {
+            string id = r.GetString("session", null);
+            if (id != null && r.GetBool("close", false)) return new JsonObject().Set("closed", Sessions.TryRemove(id, out _));
+            StudyEvaluator ev;
+            var notes = new List<string>();
+            if (id != null)
+            {
+                if (!Sessions.TryGetValue(id, out ev)) throw new JsonException("evaluate: no session \"" + id + "\" (closed, or never opened)");
+            }
+            else
+            {
+                var (sys, run, spec, warnings) = ReadStudy(r, baseDirectory, "evaluate");
+                ev = new StudyEvaluator(sys, run, spec, registry);
+                notes.AddRange(warnings);
+                if (r.GetBool("open", false)) Sessions[id = Guid.NewGuid().ToString("N")] = ev;
+            }
+            var points = new List<double[]>();
+            foreach (var p in r.GetArray("points") ?? new JsonArray()) points.Add(p.AsArray().Select(v => v.AsDouble()).ToArray());
+            var o = ev.Evaluate(points);
+            notes.AddRange(ev.TakeNotes());
+            o.Set("notes", JsonValue.FromArray(notes));
+            if (id != null) o.Set("session", id);
+            return o;
         }
 
         // ------------------------------------------------------------------------------------------ retrieval

@@ -2,7 +2,7 @@
 
 A spectral shaper and an AOPDF make double pulses and pulse trains, show the side pulses of pixel gaps, restore a narrowed spectrum and find an unknown chirp in a closed loop.
 
-**The story.** Between a laser and an experiment sits a pulse shaper: a 4f line with a programmable mask, or an acousto-optic
+Between a laser and an experiment sits a pulse shaper: a 4f line with a programmable mask, or an acousto-optic
 programmable dispersive filter (AOPDF). Whatever you write into the spectrum is a pulse shape in time. The `ao` plugin has both as
 elements (`spectralShaper`, `aopdf`). Here they make a double pulse, a three-pulse train and a stretched pulse; they show the
 **side pulses** of a pixelated, gapped mask at `2π / pixel bandwidth` (Weiner); they restore a spectrum that gain narrowing has
@@ -15,9 +15,13 @@ squeezed; and a **closed loop** finds an unknown chirp (GDD and TOD) from the pe
 *The animation: each sweep of the modal search moves the AOPDF's GDD and TOD closer to minus the chirp; the pulse returns to the
 transform limit.*
 
-**Layout** (`temporal_shaping.py`): a 30 fs, 800 nm Gaussian pulse and the 1-D spectral transfer functions of the `spectralShaper` and `aopdf` elements; six small cases, each checked against a formula, then a closed loop that finds an unknown GDD and TOD. A few seconds.
+## What it models
 
-**Run it** in the example folder. The CLI tab runs the example's script (which also checks its results); the Python tab is its core, with the same output.
+In `temporal_shaping.py`: a 30 fs, 800 nm Gaussian pulse and the 1-D spectral transfer functions of the `spectralShaper` and `aopdf` elements; six small cases, each checked against a formula, then a closed loop that finds an unknown GDD and TOD. A few seconds.
+
+## Run it
+
+Run it in the example folder. The CLI tab runs the example's script (which also checks its results); the Python tab is its core, with the same output.
 
 === "CLI"
 
@@ -174,7 +178,7 @@ transform limit.*
     checks passed
     ```
 
-**What it shows.**
+## What you get
 
 * **Double pulse**: an AOPDF replica (`replicaAmplitude` 1, delay 150 fs) gives two equal pulses 150 fs apart.
 * **Pulse train**: the shaper's mask is the transfer function `Σ_k exp(iωkτ)/3` (a phase and an amplitude per pixel, 1024
@@ -189,6 +193,8 @@ transform limit.*
 * **Closed loop**: the unknown chirp is 900 fs² of GDD and 4000 fs³ of TOD; eight sweeps of modal search on the peak power find
   -900 fs² and -4170 fs³ (the peak power reaches 1.00 of the transform limit).
 
-**Limits.** The shaper is the 1-D spectral transfer function (no spatial chirp), with a field-overlap model of the spot
+## Limits
+
+The shaper is the 1-D spectral transfer function (no spatial chirp), with a field-overlap model of the spot
 (the Weiner test checks the implementation, not the choice). FROG or d-scan is not wired in as the closed-loop metric; any function
 of a run works, here the peak power.

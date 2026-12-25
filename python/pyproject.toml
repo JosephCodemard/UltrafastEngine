@@ -35,9 +35,24 @@ plot = ["matplotlib>=3.5"]
 paper = ["matplotlib>=3.5", "SciencePlots>=2.1"]      # plotting style "science" (the look of SciencePlots; without it "paper" is used)
 animate = ["matplotlib>=3.5", "pillow>=9"]            # plotting.animate writes GIFs with Pillow
 all = ["matplotlib>=3.5", "SciencePlots>=2.1", "pillow>=9"]
-test = ["pytest>=7"]
+test = ["pytest>=7", "pyyaml>=6"]                        # pyyaml: the tests read the CI workflows
+# Plugins: the wheel holds all of them (build/package.py), so these extras add nothing. The names stay so that older
+# instructions such as `pip install "ultrafast-engine[coatings,hitran]"` keep working.
+# hitran: the line data are never shipped; ultrafast_hitran downloads them with the HITRAN API (`pip install hitran-api`).
+fitting  = []
+coatings = []
+hitran   = []
+ao       = []
+twin     = []
+gpu      = []
+cuda     = []
+opencl   = []
+metal    = []
+zemax    = []
+plugins  = []
 
 [project.scripts]
+ultrafast = "ultrafast._cli:main"                # the command-line program: runs bin/cli/ultrafast.dll with the .NET 10 runtime
 ultrafast-plot = "ultrafast.plot:main"
 ultrafast-mcp = "ultrafast.mcp.server:main"
 ultrafast-agent = "ultrafast.agents:main"

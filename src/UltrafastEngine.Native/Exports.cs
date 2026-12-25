@@ -42,9 +42,45 @@ namespace UltrafastEngine.Native
         public double* AxRe, AxIm, AyRe, AyIm;
         public double Arrival;
         public byte* ElementId, ParamsJson;
+        public int IsProbe;
     }
 
-    internal sealed class CallbackException : Exception
+    /// <summary>Layout-compatible with uf_model_ctx in include/ultrafast.h (fields are only ever appended).</summary>
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct UfModelCtx
+    {
+        public int N;
+        public double* BaseRe, BaseIm;
+        public int NVars;
+        public byte** Names;
+        public double** Values;
+        public int* Lengths;
+        public int Category;
+        public byte* ElementId;
+        public int Layer, Pass;
+        public byte* ParamsJson;
+        public int Mode, Flags;
+    }
+
+    /// <summary>Layout-compatible with uf_population_ctx in include/ultrafast.h (fields are only ever appended).</summary>
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct UfPopulationCtx
+    {
+        public int N;
+        public int NVars;
+        public byte** Names;
+        public double** Values;
+        public int* Lengths;
+        public int NStates;
+        public byte** StateNames;
+        public double* InitialM3;
+        public double** States;
+        public double* Dn, Dk, Absorbed, Emitted;
+        public byte* ElementId, ParamsJson;
+        public int Pass;
+    }
+
+    internal sealed class CallbackException : UserCallbackException
     {
         public CallbackException(string m) : base(m) { }
     }
@@ -108,7 +144,8 @@ namespace UltrafastEngine.Native
             SetError(ex.Message);
             switch (ex)
             {
-                case CallbackException _: return E_CALLBACK;
+                case UserCallbackException _: return E_CALLBACK;
+                case AggregateException ae when ae.InnerExceptions.Count > 0: return Fail(ae.Flatten().InnerExceptions[0]);
                 case OperationCanceledException _: return E_CANCELLED;
                 case JsonException _: case FormatException _: return E_PARSE;
                 case ModelException _: return E_MODEL;
@@ -147,7 +184,13 @@ namespace UltrafastEngine.Native
         public static void Free(IntPtr p) { if (p != IntPtr.Zero) Marshal.FreeCoTaskMem(p); }
 
         [UnmanagedCallersOnly(EntryPoint = "uf_release", CallConvs = new[] { typeof(CallConvCdecl) })]
-        public static void Release(IntPtr h) { if (h != IntPtr.Zero) GCHandle.FromIntPtr(h).Free(); }
+        public static void Release(IntPtr h)
+        {
+            if (h == IntPtr.Zero) return;
+            var g = GCHandle.FromIntPtr(h);
+            if (g.Target is NativeRun r) UltrafastEngine.Commands.DropSessions(r.Registry);
+            g.Free();
+        }
 
         [UnmanagedCallersOnly(EntryPoint = "uf_capabilities", CallConvs = new[] { typeof(CallConvCdecl) })]
         public static int Capabilities(byte** json)
@@ -157,11 +200,12 @@ namespace UltrafastEngine.Native
                 if (json == null) throw new ArgumentException("json_out is null");
                 var reg = ModelRegistry.CreateDefault();
                 var o = new JsonObject().Set("version", EngineInfo.Version).Set("models", reg.Describe())
-                    .Set("elementTypes", JsonValue.FromArray(Compiler.ElementTypes))
+                    .Set("elementTypes", JsonValue.FromArray(Compiler.ElementTypes.Concat(UltrafastEngine.Plugins.PluginManager.ElementTypes)))
                     .Set("materials", JsonValue.FromArray(MaterialLibrary.BuiltInNames))
                     .Set("instruments", JsonValue.FromArray(InstrumentFactory.Known))
                     .Set("crystals", JsonValue.FromArray(Crystals.CrystalLibrary.Names))
-                    .Set("fft", Numerics.Fft.Provider.Name);
+                    .Set("fft", Numerics.Fft.Provider.Name)
+                    .Set("cpuMath", Numerics.CpuMath.Current.Name);
                 *json = OutStr(o.ToJson(true));
                 return Ok();
             }
@@ -177,6 +221,22 @@ namespace UltrafastEngine.Native
                 if (json == null) throw new ArgumentException("result_json_out is null");
                 var req = JsonValue.Parse(Str(request) ?? throw new ArgumentException("request_json is null")).AsObject();
                 *json = OutStr(UltrafastEngine.Commands.Execute(req, req.GetString("baseDirectory")).ToJson(false));
+                return Ok();
+            }
+            catch (Exception ex) { return Fail(ex); }
+        }
+
+        /// <summary>uf_command with the model functions registered on a run (uf_register_model_callback): merit and constraint callbacks of
+        /// an optimize study or of "evaluate", and "@name" models of the study's runs. The request names its own system and run.</summary>
+        [UnmanagedCallersOnly(EntryPoint = "uf_run_command", CallConvs = new[] { typeof(CallConvCdecl) })]
+        public static int RunCommand(IntPtr run, byte* request, byte** json)
+        {
+            try
+            {
+                if (json == null) throw new ArgumentException("result_json_out is null");
+                var r = Get<NativeRun>(run);
+                var req = JsonValue.Parse(Str(request) ?? throw new ArgumentException("request_json is null")).AsObject();
+                *json = OutStr(UltrafastEngine.Commands.Execute(req, req.GetString("baseDirectory"), r.Registry).ToJson(false));
                 return Ok();
             }
             catch (Exception ex) { return Fail(ex); }
@@ -337,6 +397,120 @@ namespace UltrafastEngine.Native
             catch (Exception ex) { return Fail(ex); }
         }
 
+        /// <summary>uf_register_model_callback: one function for index, attenuation, n2, field, delayedResponse and callback signals (Models/ModelFunction.cs, Models/Signals.cs).
+        /// The variable names are fixed per category (ModelCall.VariableNames) and kept alive by the closure; the call marshals pointers only.</summary>
+        [UnmanagedCallersOnly(EntryPoint = "uf_register_model_callback", CallConvs = new[] { typeof(CallConvCdecl) })]
+        public static int RegisterModelCallback(IntPtr run, byte* name, IntPtr fn, IntPtr user, int flags)
+        {
+            try
+            {
+                var r = Get<NativeRun>(run); string n = Str(name);
+                if (fn == IntPtr.Zero || string.IsNullOrEmpty(n)) throw new ArgumentException("name and fn are required");
+                if ((flags & ~7) != 0) throw new ArgumentException("unknown model callback flags " + flags + " (UF_MODEL_CARRIER_RESOLVED 1, UF_MODEL_COMPLEX 2, UF_MODEL_SP_PAIR 4)");
+                var f = (delegate* unmanaged[Cdecl]<IntPtr, UfModelCtx*, double*, double*, int>)fn;
+                r.Registry.RegisterFunction(n, call => InvokeModel(f, user, flags, n, call), (ModelFunctionFlags)flags);
+                return Ok();
+            }
+            catch (Exception ex) { return Fail(ex); }
+        }
+
+        /// <summary>uf_register_population_callback: a population history callback (Physics/UserPopulation.cs), one call per evaluation.</summary>
+        [UnmanagedCallersOnly(EntryPoint = "uf_register_population_callback", CallConvs = new[] { typeof(CallConvCdecl) })]
+        public static int RegisterPopulationCallback(IntPtr run, byte* name, IntPtr fn, IntPtr user)
+        {
+            try
+            {
+                var r = Get<NativeRun>(run); string n = Str(name);
+                if (fn == IntPtr.Zero || string.IsNullOrEmpty(n)) throw new ArgumentException("name and fn are required");
+                var f = (delegate* unmanaged[Cdecl]<IntPtr, UfPopulationCtx*, int>)fn;
+                r.Registry.RegisterPopulationFunction(n, call => InvokePopulation(f, user, n, call));
+                return Ok();
+            }
+            catch (Exception ex) { return Fail(ex); }
+        }
+
+        private static void InvokePopulation(delegate* unmanaged[Cdecl]<IntPtr, UfPopulationCtx*, int> f, IntPtr user, string name, Physics.PopulationCall call)
+        {
+            var varNames = call.VariableOrder.Where(call.Vars.ContainsKey).ToArray();
+            var names = varNames.Concat(call.Signals.Keys.Select(k => "signal:" + k)).ToArray();
+            var arrays = varNames.Select(k => call.Vars[k]).Concat(call.Signals.Values).ToArray();
+            int nv = names.Length, ns = call.StateNames.Length;
+            var handles = new List<GCHandle>();
+            IntPtr Pin(object o) { var h = GCHandle.Alloc(o, GCHandleType.Pinned); handles.Add(h); return h.AddrOfPinnedObject(); }
+            try
+            {
+                var namePtrs = names.Select(x => Pin(Encoding.UTF8.GetBytes(x + "\0"))).ToArray();
+                var valuePtrs = arrays.Select(a => Pin(a)).ToArray();
+                var lengths = arrays.Select(a => a.Length).ToArray();
+                var stateNamePtrs = call.StateNames.Select(x => Pin(Encoding.UTF8.GetBytes(x + "\0"))).ToArray();
+                var statePtrs = call.States.Select(a => Pin(a)).ToArray();
+                var id = Encoding.UTF8.GetBytes((call.ElementId ?? "") + "\0");
+                var pj = Encoding.UTF8.GetBytes((call.ParamsJson ?? "{}") + "\0");
+                fixed (IntPtr* pn = namePtrs, pv = valuePtrs, psn = stateNamePtrs, pst = statePtrs)
+                fixed (int* pl = lengths)
+                fixed (double* pi0 = call.InitialM3, pdn = call.Dn, pdk = call.Dk, pab = call.AbsorbedWPerM3, pem = call.EmittedWPerM3)
+                fixed (byte* pid = id, ppj = pj)
+                {
+                    var c = new UfPopulationCtx
+                    {
+                        N = call.N, NVars = nv, Names = (byte**)pn, Values = (double**)pv, Lengths = pl, NStates = ns, StateNames = (byte**)psn, InitialM3 = pi0,
+                        States = (double**)pst, Dn = pdn, Dk = pdk, Absorbed = pab, Emitted = pem, ElementId = pid, ParamsJson = ppj, Pass = call.Pass
+                    };
+                    Check(f(user, &c), name);
+                }
+            }
+            finally
+            {
+                foreach (var h in handles) if (h.IsAllocated) h.Free();
+            }
+        }
+
+        private static void InvokeModel(delegate* unmanaged[Cdecl]<IntPtr, UfModelCtx*, double*, double*, int> f, IntPtr user, int flags, string name, ModelCall call)
+        {
+            // the category's variables in their fixed order (ModelCall.VariableNames), then signals as "signal:<name>"
+            var fixedNames = ModelCall.VariableNames(call.Category);
+            var varNames = fixedNames.Where(call.Vars.ContainsKey).Concat(call.Vars.Keys.Where(k => Array.IndexOf(fixedNames, k) < 0)).ToArray();
+            var names = varNames.Concat(call.Signals.Keys.Select(k => "signal:" + k)).ToArray();
+            var arrays = varNames.Select(k => call.Vars[k]).Concat(call.Signals.Values).ToArray();
+            int nv = names.Length;
+            var nameBytes = new byte[nv][];
+            var handles = new GCHandle[2 * nv];
+            var namePtrs = new IntPtr[nv]; var valuePtrs = new IntPtr[nv]; var lengths = new int[nv];
+            var id = Encoding.UTF8.GetBytes((call.ElementId ?? "") + "\0");
+            var pj = Encoding.UTF8.GetBytes(call.ParamsJson + "\0");
+            try
+            {
+                for (int i = 0; i < nv; i++)
+                {
+                    nameBytes[i] = Encoding.UTF8.GetBytes(names[i] + "\0");
+                    handles[2 * i] = GCHandle.Alloc(nameBytes[i], GCHandleType.Pinned);
+                    handles[2 * i + 1] = GCHandle.Alloc(arrays[i], GCHandleType.Pinned);
+                    namePtrs[i] = handles[2 * i].AddrOfPinnedObject();
+                    valuePtrs[i] = handles[2 * i + 1].AddrOfPinnedObject();
+                    lengths[i] = arrays[i].Length;
+                }
+                // out_im only for an index registered as complex (UF_MODEL_COMPLEX); NULL otherwise
+                var outIm = (flags & 2) != 0 ? call.OutIm : null;
+                fixed (double* bre = call.BaseRe, bim = call.BaseIm, ore = call.OutRe, oim = outIm)
+                fixed (IntPtr* pn = namePtrs, pv = valuePtrs)
+                fixed (int* pl = lengths)
+                fixed (byte* pid = id, ppj = pj)
+                {
+                    var c = new UfModelCtx
+                    {
+                        N = call.N, BaseRe = bre, BaseIm = bim, NVars = nv, Names = (byte**)pn, Values = (double**)pv, Lengths = pl,
+                        Category = (int)call.Category, ElementId = pid, Layer = call.Layer, Pass = call.Pass, ParamsJson = ppj,
+                        Mode = (int)call.Mode, Flags = flags
+                    };
+                    Check(f(user, &c, ore, oim), name);
+                }
+            }
+            finally
+            {
+                foreach (var h in handles) if (h.IsAllocated) h.Free();
+            }
+        }
+
         [UnmanagedCallersOnly(EntryPoint = "uf_run_set_index_callback", CallConvs = new[] { typeof(CallConvCdecl) })]
         public static int SetIndex(IntPtr run, byte* name, IntPtr fn, IntPtr user)
         {
@@ -419,7 +593,7 @@ namespace UltrafastEngine.Native
                     fixed (double* w = ctx.Omega, t = ctx.T, xr = ctx.AxRe, xi = ctx.AxIm, yr = ctx.AyRe, yi = ctx.AyIm)
                     fixed (byte* pid = id, ppj = pj)
                     {
-                        var c = new UfElementCtx { N = ctx.N, Omega = w, T = t, Omega0 = ctx.Omega0, Dt = ctx.DtS, AxRe = xr, AxIm = xi, AyRe = yr, AyIm = yi, Arrival = ctx.ArrivalS, ElementId = pid, ParamsJson = ppj };
+                        var c = new UfElementCtx { N = ctx.N, Omega = w, T = t, Omega0 = ctx.Omega0, Dt = ctx.DtS, AxRe = xr, AxIm = xi, AyRe = yr, AyIm = yi, Arrival = ctx.ArrivalS, ElementId = pid, ParamsJson = ppj, IsProbe = ctx.IsProbe ? 1 : 0 };
                         Check(f(user, &c), n);
                     }
                 }));

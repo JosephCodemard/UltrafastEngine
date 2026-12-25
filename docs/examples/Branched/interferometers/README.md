@@ -2,13 +2,17 @@
 
 A Mach-Zehnder and a loop etalon written as branched systems reproduce their analytic results: port c carries 0.5004 of the input against 0.5004 analytic, and the etalon follows the Airy function to 3.3e-08.
 
-**The story.** Branched systems with a known answer, written with the Python API ([Branched systems](../../../reference/branches.md)). In a Mach-Zehnder with one arm 300 fs longer, port `c` holds (1 − cos ω τ) / 2 of each frequency; the other port is a declared virtual output. An etalon of two mirrors with R = 0.8, joined by a loop, transmits the Airy function (1 − R)² / (1 + R² − 2 R cos δ) when a path moves over one wavelength.
+Branched systems with a known answer, written with the Python API ([Branched systems](../../../reference/branches.md)). In a Mach-Zehnder with one arm 300 fs longer, port `c` holds (1 − cos ω τ) / 2 of each frequency; the other port is a declared virtual output. An etalon of two mirrors with R = 0.8, joined by a loop, transmits the Airy function (1 − R)² / (1 + R² − 2 R cos δ) when a path moves over one wavelength.
 
 ![Spectral fringes of the Mach-Zehnder, and the etalon against the Airy function](interferometers.png)
 
-**Layout** (`interferometers.py`): Mach-Zehnder: two 50:50 splitters, arms `armA` and `armB` with 0 and 300 fs delay, a 100 fs, 1 nJ pulse at 1030 nm, 8192 points over 20 ps. Etalon: two mirrors of R = 0.8, 10 mm gaps, a cw source of 1 W; the link from `back` to `m1:2` closes the loop (`ringDown`, tolerance 1e-16). A study moves the `back` gap over one wavelength in 81 points. About 2 s.
+## What it models
 
-**Run it** in the example folder. The CLI tab runs the example's script, which also draws `interferometers.png`; the Python tab is its builder core (no plotting), with the same output.
+In `interferometers.py`: Mach-Zehnder: two 50:50 splitters, arms `armA` and `armB` with 0 and 300 fs delay, a 100 fs, 1 nJ pulse at 1030 nm, 8192 points over 20 ps. Etalon: two mirrors of R = 0.8, 10 mm gaps, a cw source of 1 W; the link from `back` to `m1:2` closes the loop (`ringDown`, tolerance 1e-16). A study moves the `back` gap over one wavelength in 81 points. About 2 s.
+
+## Run it
+
+Run it in the example folder. The CLI tab runs the example's script, which also draws `interferometers.png`; the Python tab is its builder core (no plotting), with the same output.
 
 === "CLI"
 
@@ -79,6 +83,10 @@ A Mach-Zehnder and a loop etalon written as branched systems reproduce their ana
     etalon           peak 0.9996   Airy 0.9996, largest error 3.3e-08
     ```
 
-**What it shows.** The Mach-Zehnder output spectrum equals the input times (1 − cos ω τ) / 2 to rounding error, and the energy budget of the graph closes. The Airy function uses the grid's carrier, `summary["outputGrid"]["omega0"]`; a cw source sits exactly on the requested wavelength, so it is that wavelength. The etalon peak is 0.9996, not 1, because the 81 scan points do not fall exactly on the resonance (the round trip is about 19 400 waves long, so the position of the peak within the scan depends on the sixth digit of the carrier). Engine and Airy function agree equally well at every point.
+## What you get
 
-**Limits.** Mirrors are lossless splitters without dispersion and the beams are plane; no mode matching or alignment error is modelled. Related: [Pump-probe](../pump-probe/README.md), [Branched systems](../../../reference/branches.md).
+The Mach-Zehnder output spectrum equals the input times (1 − cos ω τ) / 2 to rounding error, and the energy budget of the graph closes. The Airy function uses the grid's carrier, `summary["outputGrid"]["omega0"]`; a cw source sits exactly on the requested wavelength, so it is that wavelength. The etalon peak is 0.9996, not 1, because the 81 scan points do not fall exactly on the resonance (the round trip is about 19 400 waves long, so the position of the peak within the scan depends on the sixth digit of the carrier). Engine and Airy function agree equally well at every point.
+
+## Limits
+
+Mirrors are lossless splitters without dispersion and the beams are plane; no mode matching or alignment error is modelled. Related: [Pump-probe](../pump-probe/README.md), [Branched systems](../../../reference/branches.md).

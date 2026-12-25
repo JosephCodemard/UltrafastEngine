@@ -1,4 +1,4 @@
-"""Release system (WP8): component resolution, install.py against a local fake release, the ZOS-API gate, the git sparse path.
+"""Release system: component resolution, install.py against a local fake release, the ZOS-API gate, the git sparse path.
 
 Everything runs on small synthetic releases in a temporary folder (no network, no .NET): the assets are written by the real
 ``build/release_components.py`` writer, the manifest by its ``manifest()``, and the installer is the real ``install.py``.
@@ -467,7 +467,7 @@ def test_the_workflow_assembles_instead_of_guessing_paths():
 
 def test_every_workflow_job_that_runs_a_tool_installs_it():
     """The publish job of the first alpha tag ran `python -m pytest` without installing pytest. Jobs that call pytest, twine or mkdocs must pip-install them."""
-    yaml = pytest.importorskip("yaml")
+    import yaml
     for wf in sorted((REPO / ".github" / "workflows").glob("*.yml")):
         doc = yaml.safe_load(wf.read_text(encoding="utf-8"))
         for job_id, job in (doc.get("jobs") or {}).items():
@@ -477,3 +477,143 @@ def test_every_workflow_job_that_runs_a_tool_installs_it():
                 used = any(("python -m %s" % tool in r or r.strip().startswith(tool + " ") or ("\n" + tool + " ") in r) for r in runs)
                 installed = any("pip install" in r and (pkg in r or (pkg == "pytest" and re.search(r"[\[,]test[\],]", r))) for r in runs)      # the package extra "test" brings pytest or "setup.sh" in blob or "setup.py" in blob or "requirements" in blob
                 assert not used or installed, "%s: job %r runs %s but never installs it" % (wf.name, job_id, tool)
+
+
+# ----------------------------------------------------------------- release_components full / add-assets / checksums (release.yml, job publish)
+def _tar_gz(path, members):
+    with tarfile.open(path, "w:gz") as tf:
+        for name, payload in members.items():
+            ti = tarfile.TarInfo(name)
+            ti.size = len(payload)
+            tf.addfile(ti, io.BytesIO(payload))
+
+
+def _real_job(parts, job, archives):
+    """Like _job_artifact but with real .tar.gz archives (``archives``: (name, platform, {member: bytes}))."""
+    import hashlib
+    folder = parts / job / "release-1.0.0"
+    folder.mkdir(parents=True)
+    comps = {}
+    for name, platform, members in archives:
+        f = folder / ("%s-1.0.0-%s.tar.gz" % (name, platform) if platform != "any" else "%s-1.0.0.tar.gz" % name)
+        _tar_gz(f, members)
+        b = f.read_bytes()
+        comps.setdefault(name, {"kind": "built", "description": "d " + name, "requires": [], "assets": []})["assets"].append(
+            {"platform": platform, "file": f.name, "size": len(b), "sha256": hashlib.sha256(b).hexdigest()})
+    (folder / "manifest.json").write_text(json.dumps({"version": "1.0.0", "components": comps}), encoding="utf-8")
+    (folder / "install.py").write_bytes(b"print('install')\n")
+
+
+def test_full_assembles_adds_the_installers_and_writes_the_checksums(tmp_path):
+    parts = tmp_path / "parts"
+    _real_job(parts, "a", [("cli", "linux-x64", {"bin/ultrafast": b"x"}), ("plugins.coatings", "any", {"bin/plugins/coatings/plugin.json": b"{}"})])
+    scripts = tmp_path / "scripts"
+    scripts.mkdir()
+    (scripts / "install.sh").write_text("#!/bin/sh\n")
+    (scripts / "install.bat").write_text("@echo off\n")
+    out = tmp_path / "release"
+    m = rc.full(parts, out, [scripts / "install.sh", scripts / "install.bat"])
+    assert set(m["components"]) == {"cli", "plugins.coatings"}
+    sums = {line.split("  ")[1]: line.split("  ")[0] for line in (out / "SHA256SUMS").read_text().splitlines()}
+    assert {"install.sh", "install.bat", "install.py", "manifest.json", "cli-1.0.0-linux-x64.tar.gz", "plugins.coatings-1.0.0.tar.gz"} <= set(sums)
+    assert "SHA256SUMS" not in sums and "components.tsv" not in sums
+    tsv = (out / "components.tsv").read_text().splitlines()
+    assert tsv[0] == "# ultrafast 1.0.0" and len(tsv) == 3 and tsv[1].split("\t")[0] == "cli"
+    # the command line does the same
+    out2 = tmp_path / "release2"
+    r = subprocess.run([sys.executable, str(REPO / "build" / "release_components.py"), "full", str(parts), str(out2), "--installers", str(scripts / "install.sh")],
+                       capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    assert (out2 / "install.sh").is_file() and (out2 / "SHA256SUMS").is_file()
+
+
+def test_full_refuses_a_zosapi_file_in_an_archive_and_as_an_asset(tmp_path):
+    parts = tmp_path / "parts"
+    _real_job(parts, "a", [("cli", "linux-x64", {"bin/ultrafast": b"x", "bin/ZOSAPI.dll": b"ansys"})])
+    with pytest.raises(SystemExit, match="ZOS-API"):
+        rc.full(parts, tmp_path / "o1")
+    assert not (tmp_path / "o1" / "SHA256SUMS").exists()
+    f = tmp_path / "ZOSAPI_Interfaces.dll"
+    f.write_bytes(b"x")
+    (tmp_path / "rel").mkdir()
+    with pytest.raises(SystemExit, match="ZOS-API"):
+        rc.add_assets(tmp_path / "rel", [f])
+    with pytest.raises(SystemExit, match="not a file"):
+        rc.add_assets(tmp_path / "rel", [tmp_path / "missing.sh"])
+
+
+def test_every_archive_of_the_release_folder_is_free_of_zosapi_files():
+    """release.yml, job publish: UF_RELEASE_DIR is the assembled release folder. Every member of every .tar.gz, .zip and wheel (also a wheel inside
+    an archive) is looked at by name; without UF_RELEASE_DIR the test checks the gate on a planted archive instead."""
+    import zipfile
+    folder = os.environ.get("UF_RELEASE_DIR")
+    if not folder:
+        pytest.skip("set UF_RELEASE_DIR to the assembled release folder (release.yml sets it)")
+    root = Path(folder)
+    archives = sorted(p for p in root.rglob("*") if p.is_file() and p.name.endswith((".tar.gz", ".zip", ".whl")))
+    assert archives, "no archive in %s" % root
+    names = []
+    for a in archives:
+        if a.name.endswith(".tar.gz"):
+            with tarfile.open(a) as tf:
+                for m in tf.getmembers():
+                    names.append((a.name, m.name))
+                    if m.name.endswith(".whl") and m.isfile():
+                        names += [(a.name + ":" + m.name, n) for n in zipfile.ZipFile(io.BytesIO(tf.extractfile(m).read())).namelist()]
+        else:
+            names += [(a.name, n) for n in zipfile.ZipFile(a).namelist()]
+    bad = [(a, n) for a, n in names if "zosapi" in n.replace("\\", "/").rsplit("/", 1)[-1].lower() and n.lower().endswith((".dll", ".xml", ".pdb"))]
+    assert not bad, "ZOS-API files in the release (Ansys property): %s" % bad
+
+
+# ---------------------------------------------------------------------------------------------------- pre-release tags and release notes
+@pytest.mark.skipif(os.name == "nt", reason="install.sh needs a POSIX shell")
+def test_install_sh_accepts_the_prerelease_form_of_the_release_version(tmp_path):
+    # a tag v1.0.0a4 publishes a release folder whose files carry 1.0.0: --version 1.0.0a4 (or rc / b) installs it, another version does not
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from test_install_scripts import make_release, run_sh
+    rel = make_release(tmp_path)
+    for i, v in enumerate(("1.0.0", "1.0.0a4", "1.0.0rc1", "1.0.0b2")):
+        run_sh(tmp_path, rel, "--version", v, "--list", prefix=tmp_path / ("p%d" % i))
+    for i, v in enumerate(("1.0.1a4", "1.0.0a", "1.0.0ax", "1.0.0.post1", "1.0.00", "11.0.0a1")):
+        r = run_sh(tmp_path, rel, "--version", v, "--list", prefix=tmp_path / ("q%d" % i), expect=1)
+        assert "release holds version 1.0.0" in r.stderr
+
+
+def test_install_bat_accepts_the_prerelease_form_of_the_release_version():
+    text = (REPO / "install.bat").read_bytes().decode("ascii")
+    assert 'call :prerelease_of "!VERSION!" "!REL_VERSION!"' in text and "\r\n:prerelease_of\r\n" in text
+    assert '/c:"a[0-9][0-9]*" /c:"b[0-9][0-9]*" /c:"rc[0-9][0-9]*"' in text
+
+
+def test_install_py_finds_the_release_of_a_prerelease_tag():
+    assert inst.base_url_for("1.0.0a4", "https://github.com/o/r") == "https://github.com/o/r/releases/download/v1.0.0a4"
+
+
+def test_release_notes_are_the_top_changelog_section_cut_to_the_github_limit():
+    log = "# Changelog\n\n## 1.0.0 (2026-12-04)\n\n**First**\n- a\n- b\n\n**Second**\n- " + "x" * 300 + "\n\n# History\n\n## 0.9\n- old\n"
+    short = rc.release_notes(log, "L")
+    assert short.startswith("**First**") and "**Second**" in short and "old" not in short and "## " not in short
+    cut = rc.release_notes(log, "https://example.org/CHANGELOG.md", limit=230)
+    assert len(cut.encode("utf-8")) <= 230 and "**Second**" not in cut and cut.startswith("**First**\n- a\n- b")
+    assert cut.rstrip().endswith("https://example.org/CHANGELOG.md") and "notes are cut here" in cut
+    # the real changelog: within GitHub's 125000 characters, every character counted as at least one byte
+    real = rc.release_notes((REPO / "CHANGELOG.md").read_text(encoding="utf-8"), "L")
+    assert len(real.encode("utf-8")) <= rc.GITHUB_RELEASE_BODY_LIMIT and len(real) > 1000
+
+
+def test_release_workflow_marks_prereleases_gives_notes_and_gates_uploads_on_the_installers():
+    yaml = pytest.importorskip("yaml")
+    wf = yaml.safe_load((REPO / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8"))
+    jobs = wf["jobs"]
+    assert "is_prerelease" in jobs["version"]["outputs"]
+    step = next(s for s in jobs["publish"]["steps"] if "action-gh-release" in str(s.get("uses", "")))
+    assert step["with"]["draft"] is True and step["with"]["body_path"] == "release-notes.md"
+    assert "is_prerelease" in str(step["with"]["prerelease"])
+    assert any("release-notes" in str(s.get("run", "")) for s in jobs["publish"]["steps"])
+    assert "pypi-plugins" not in jobs, "one distribution: the wheel holds the plugins"
+    for j in ("pypi", "testpypi"):
+        uploads = [s for s in jobs[j]["steps"] if "gh-action-pypi-publish" in str(s.get("uses", ""))]
+        assert len(uploads) == 1 and uploads[0]["with"]["packages-dir"] == "dist", j
+    for j in ("pypi", "testpypi"):
+        assert "installer-smoke" in jobs[j]["needs"], j

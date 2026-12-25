@@ -81,11 +81,11 @@ namespace UltrafastEngine.Engine
         public double CenterOmega()
         {
             // the exact nominal carrier, not the fed grid's snapped one; but what actually arrived wins if they really differ
-            if (Supplied != null && (double.IsNaN(NominalOmega) || Math.Abs(Supplied.Grid.OmegaCenter - NominalOmega) > 1e-3 * NominalOmega)) return Supplied.Grid.OmegaCenter;
+            if (Supplied != null && (double.IsNaN(NominalOmega) || Math.Abs(Supplied.Grid.CarrierOmega - NominalOmega) > 1e-3 * NominalOmega)) return Supplied.Grid.CarrierOmega;
             if (!double.IsNaN(NominalOmega)) return NominalOmega;
             if (Pulse != null) return 2 * Math.PI * PhysicalConstants.SpeedOfLightMPerS / Pulse.ResolveCenterWavelengthM();
             var s = LoadSaved();
-            return s.Grid.OmegaCenter;
+            return s.Grid.CarrierOmega;
         }
 
         /// <summary>Transform-limited duration estimate (s), for grid sizing.</summary>

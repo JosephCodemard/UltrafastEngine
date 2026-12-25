@@ -11,6 +11,7 @@ key says what a correct analysis must find).
 | `dscan_800nm.npz` + `dscan_800nm_fundamental.csv` | glass-insertion d-scan (fused silica, -2 ... +4 mm) of a 25 fs pulse at 800 nm with residual GDD, and its spectrum | `ultrafast retrieve dscan dscan_800nm.npz --fundamental dscan_800nm_fundamental.csv --material FusedSilica -o dscan-result` |
 | `crosscorrelation_1030nm.csv` | third-order cross-correlation, 100 dB dynamic range: a pre-pulse, a post-pulse, an exponential pedestal | read it, find the satellites and their levels (compare with [Instruments: crossCorrelator](../reference/instruments.md#crosscorrelator)) |
 | `spm_spectrum.csv` + `spm_autocorrelation.csv` | spectrum and autocorrelation after a 6.35 mm fused-silica plate; the pulse energy is unknown | `ultrafast run spm_plate.ufs spm_fit.json -o fit-result` |
+| `single_shot_scatter.csv` + `single_shot_ghosts.csv` | measured detection data of a single-shot correlator: a scatter shape and two ghosts of the pulse under test | the `scatterTable` and `ghostTable` keys of [singleShotCorrelator](../reference/instruments.md#single-shot-detection) |
 | `answer_key.json` | the true parameters and what a correct analysis finds | |
 | `make_assets.py` | regenerates everything (fixed random seed) | `python make_assets.py` |
 
@@ -27,6 +28,9 @@ Run the commands from this folder.
   and a third feature at -35 ps near -80 dB that is **not** in the pulse: the correlator's gate artefact of the
   post-pulse (ε²). Noise floor about -99 dB. The pedestal is exponential (1.5 ps rise, 2 ps fall, 10⁻⁵ at the peak).
 * **SPM**: the fit finds 5.85 ± 0.07 µJ (true value 6 µJ, B ≈ 1 rad) in 11 runs.
+
+* **Single-shot detection data**: the scatter shape is a two-sided exponential of 1/e length 0.3 mm on ±1.5 mm; the ghosts are post-pulses
+  at +2 ps (10⁻⁴) and +4.5 ps (3·10⁻⁶).
 
 ## Formats
 

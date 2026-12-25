@@ -33,6 +33,8 @@ namespace UltrafastEngine.Schema
         public string[] Enum;
         /// <summary>For enum parameters: true / false are accepted too (legacy boolean form; documented in the description).</summary>
         public bool AllowBool;
+        /// <summary>An object parameter that may also be a list of objects of this spec.</summary>
+        public string ListRef;
         /// <summary>For Number / NumberOrArray parameters: an object is accepted too -- a fit parameter
         /// <c>{"value": ..., "fit": true, "min": ..., "max": ..., "prior": ...}</c> (fitting plugin); its spec is
         /// <see cref="ObjectRef"/> when registered.</summary>
@@ -46,6 +48,9 @@ namespace UltrafastEngine.Schema
         /// <summary>Set when the parameter is deprecated: the replacement (shown in docs and warnings).</summary>
         public string DeprecatedBy;
         public string[] Aliases = new string[0];
+        /// <summary>For Object parameters with <see cref="ObjectRef"/>: a map from names to values, each a number, a string or an object of
+        /// that spec ("signals": name -> signal).</summary>
+        public bool IsMap;
         /// <summary>For Array parameters without <see cref="ObjectRef"/>: the JSON type of the items ("string", "number"), or null.</summary>
         public string ItemType;
 
@@ -111,6 +116,12 @@ namespace UltrafastEngine.Schema
             Params.Add(new ParamSpec { Name = name, Type = type, Description = description, FreeForm = true });
             return this;
         }
+        /// <summary>A map from names to values: each a number, a string or an object of the spec <paramref name="objectRef"/>.</summary>
+        public ComponentSpec MapOf(string name, string objectRef, string description)
+        {
+            Params.Add(new ParamSpec { Name = name, Type = ParamType.Object, ObjectRef = objectRef, Description = description, IsMap = true });
+            return this;
+        }
         public ComponentSpec ListOf(string name, string objectRef, string description, bool required = false)
         {
             Params.Add(new ParamSpec { Name = name, Type = ParamType.Array, ObjectRef = objectRef, Description = description, Required = required });
@@ -129,6 +140,8 @@ namespace UltrafastEngine.Schema
         }
         /// <summary>The last parameter (an enum) also accepts true / false.</summary>
         public ComponentSpec OrBool() { Params[Params.Count - 1].AllowBool = true; return this; }
+        /// <summary>The last parameter (an object with a spec) also accepts a list of <paramref name="itemRef"/> objects.</summary>
+        public ComponentSpec OrList(string itemRef) { Params[Params.Count - 1].ListRef = itemRef; return this; }
         /// <summary>The last parameter may also be a fit-parameter object (<paramref name="objectRef"/>, default "fitting:value").</summary>
         public ComponentSpec Fittable(string objectRef = "fitting:value") { var p = Params[Params.Count - 1]; p.Fittable = true; p.ObjectRef = objectRef; return this; }
         /// <summary>Mark the last added parameter as deprecated in favour of <paramref name="replacement"/>.</summary>

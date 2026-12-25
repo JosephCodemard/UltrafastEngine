@@ -10,7 +10,7 @@
 Functions: :func:`b_coating_vs_air` (B of one bounce next to B of the air path), :func:`damage_margin` (threshold / peak layer fluence, the
 threshold scaled with the pulse duration), :func:`carrier_density` (K-photon free-carrier density from an intensity trace),
 :func:`drude_index_change` (index change of a free-carrier density), :func:`blue_shift_estimate` (frequency shift from a time-dependent
-index change), :func:`layers_from_field_map`, :func:`mirror_report` (all of them for one bounce, the per-mirror report of work package K8b).
+index change), :func:`layers_from_field_map`, :func:`mirror_report` (all of them for one bounce, the per-mirror report).
 
 **No invented numbers.** The calculators take every material number as an argument: the Kerr index ``n2`` of each film, the damage
 threshold and its reference duration, the multiphoton coefficient ``beta_K`` (``beta_k_si``) and order ``K``, the effective mass. The film

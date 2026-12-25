@@ -108,6 +108,21 @@ key["assets"]["spm_spectrum.csv"] = {
     "expect": "a fit of pulse/energyJ (fitting plugin, docs/plugins/fitting.md) finds 6 uJ within ~5 %",
 }
 
+# 5. measured detection data of the single-shot correlator: a scatter shape and a ghost table (written directly, no engine run) ------
+x = np.arange(-30, 31) * 0.05
+write_csv(os.path.join(HERE, "single_shot_scatter.csv"), ["offset_mm", "level"], [x, np.exp(-np.abs(x) / 0.3)])
+write_csv(os.path.join(HERE, "single_shot_ghosts.csv"), ["delay_ps", "intensity"], [np.array([2.0, 4.5]), np.array([1e-4, 3e-6])])
+key["assets"]["single_shot_scatter.csv"] = {
+    "what": "scatter shape of a single-shot correlator, for scatterTable of singleShotCorrelator",
+    "truth": {"shape": "two-sided exponential", "oneOverELengthM": 3e-4, "rangeM": [-1.5e-3, 1.5e-3]},
+    "expect": "the kernel of scatterKernel kind exponential, widthM 3e-4, cut at +- 1.5 mm",
+}
+key["assets"]["single_shot_ghosts.csv"] = {
+    "what": "ghosts of the pulse under test, for ghostTable.pt of singleShotCorrelator",
+    "truth": {"delayS": [2e-12, 4.5e-12], "intensity": [1e-4, 3e-6]},
+    "expect": "post-pulses at +2 ps and +4.5 ps, -40 dB and -55 dB",
+}
+
 with open(os.path.join(HERE, "answer_key.json"), "w") as f:
     json.dump(key, f, indent=2)
 print("wrote", ", ".join(sorted(key["assets"])), "and answer_key.json")

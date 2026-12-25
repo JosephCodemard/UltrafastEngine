@@ -100,6 +100,102 @@ A Python callback registered as a user element pre-compensates 25 mm of SF11 plu
 
 ![Figure of the example 'A user element in Python: a programmable pulse shaper': A Python callback registered as a user element pre-compensates 25 mm of SF11 plus 1 m of air (GDD 4711 fs^2, TOD 3111 fs^3): the 25 fs pulse that...](examples/GettingStarted/user-element/hero.png)
 
+## Components
+
+### [A Brewster plate as a polariser](examples/Components/brewster-polariser/README.md)
+
+A 20 mm glass plate (n = 1.5) cut at Brewster's angle passes p light with T = 1.000000 and s light with T = 0.72633 (Fresnel 0.72633), magnifies the beam in the plane of incidence by cos θ2 / cos θ1 = 1.4996, and gets B = 0.2702 rad (p) and 0.2303 rad (s) from the beam inside, equal to the closed form to 1e-5, where the entrance beam would give 0.4051 rad.
+
+![Figure of the example 'A Brewster plate as a polariser': A 20 mm glass plate (n = 1.5) cut at Brewster's angle passes p light with T = 1.000000 and s light with T = 0.72633 (Fresnel 0.72633), magnifies the...](examples/Components/brewster-polariser/hero.png)
+
+### [Optical components and beam tracking](examples/Components/components/README.md)
+
+One beam line with the optical-component models: two off-axis mirrors make a 1.0 mm beam astigmatic (1.156 / 1.134 mm), a lens focuses it to 0.14 mm in a fused-silica plate, and the polarisation optics, Faraday rotator, wavefront error and chirped mirrors each read as worked out by hand (B = 0.46 rad, 20 % of the energy transmitted).
+
+![Figure of the example 'Optical components and beam tracking': One beam line with the optical-component models: two off-axis mirrors make a 1.0 mm beam astigmatic (1.156 / 1.134 mm), a lens focuses it to 0.14 mm...](examples/Components/components/hero.png)
+
+### [B across the aperture of a convex plate](examples/Components/lens-radial-b/README.md)
+
+In the spatial model a plano-convex plate (R = 0.1 m, d = 0.2 mm, beam radius 3 mm) gives each radius its own glass thickness: the B-integral read from the local spectrum at r = 0.75, 1.5 and 2.25 mm is t(r) / d times that of a flat plate to 0.3 %, and the on-axis B equals the 1-D value (4.056 against 4.056 rad, 7e-5 apart).
+
+![Figure of the example 'B across the aperture of a convex plate': In the spatial model a plano-convex plate (R = 0.1 m, d = 0.2 mm, beam radius 3 mm) gives each radius its own glass thickness: the B-integral read...](examples/Components/lens-radial-b/hero.png)
+
+### [Polarisation, coatings and Fresnel losses](examples/Components/polarization-coatings/README.md)
+
+A 30 degree linear pulse meets a 45 degree dielectric mirror, a Brewster window, a half-wave plate and a thin-film polariser; the s/p decomposition at every surface turns it slightly elliptical, rotates it towards x (azimuth 26.8 degrees) and leaves 91.7 % of the energy.
+
+![Figure of the example 'Polarisation, coatings and Fresnel losses': A 30 degree linear pulse meets a 45 degree dielectric mirror, a Brewster window, a half-wave plate and a thin-film polariser; the s/p decomposition...](examples/Components/polarization-coatings/hero.png)
+
+### [A thick lens from its radii](examples/Components/thick-lens/README.md)
+
+A biconvex lens (n = 1.5, R = ±0.1 m, 10 mm thick) needs no focal length: the engine returns f = 101.695 mm, a back focal length of 98.305 mm and a rear principal plane 3.390 mm inside the back vertex, and a collimated beam focuses 98.305 mm behind the back vertex, where the lensmaker's equation says, not 101.695 mm behind it, where a thin lens of the same f puts it.
+
+![Figure of the example 'A thick lens from its radii': A biconvex lens (n = 1.5, R = ±0.1 m, 10 mm thick) needs no focal length: the engine returns f = 101.695 mm, a back focal length of 98.305 mm and a...](examples/Components/thick-lens/hero.png)
+
+## Diagnostics
+
+### [Delayed light on the tail grid](examples/Diagnostics/delayed-light/README.md)
+
+A 100 fs pulse crosses a fused-silica window and reflects from an HR mirror on a 12.7 mm substrate; the delayed light (a window ghost at +48.8 ps, a mirror echo at +124 ps and a coating pedestal within 5 ps) sits 52 to 59 dB below the peak and is carried on the tail grid while the nonlinear grid stays 4.3 ps long.
+
+![Figure of the example 'Delayed light on the tail grid': A 100 fs pulse crosses a fused-silica window and reflects from an HR mirror on a 12.7 mm substrate; the delayed light (a window ghost at +48.8 ps, a...](examples/Diagnostics/delayed-light/hero.png)
+
+### [A tour of every instrument](examples/Diagnostics/instrument-tour/README.md)
+
+Every instrument kind is used once along one beam line: a 30 fs, 50 nJ pulse at 800 nm crosses a Kerr plate, air, chirped mirrors, a waveplate, a polariser and a parametric amplifier, and the readings agree with the numbers worked out by hand (an 8:1 interferometric autocorrelation, a Kerr-lens radius of curvature of 20.8 m, a 70-fold gain to 3.5 µJ).
+
+![Figure of the example 'A tour of every instrument': Every instrument kind is used once along one beam line: a 30 fs, 50 nJ pulse at 800 nm crosses a Kerr plate, air, chirped mirrors, a waveplate, a...](examples/Diagnostics/instrument-tour/hero.png)
+
+### [Measured data: compare, calibrate, predict](examples/Diagnostics/measured-data/README.md)
+
+A few-cycle line is compared with four recordings (rms errors 0.9 to 4.7 % with our first guesses), its three uncertain numbers are fitted to all of them at once (chi² 9346 to 1611; chirp 464 ± 9 fs² against a true 450 fs²), and the fit predicts what instruments with no data would read, with error bars.
+
+![Figure of the example 'Measured data: compare, calibrate, predict': A few-cycle line is compared with four recordings (rms errors 0.9 to 4.7 % with our first guesses), its three uncertain numbers are fitted to all of...](examples/Diagnostics/measured-data/hero.png)
+
+## Fibres
+
+### [Solitons in a fibre: shape-keeping and breathing](examples/Fibres/soliton-breathing/README.md)
+
+An N = 1 soliton keeps its shape and an N = 3 soliton breathes and returns after exactly one soliton period z0 = (pi/2) L_D.
+
+![Figure of the example 'Solitons in a fibre: shape-keeping and breathing': An N = 1 soliton keeps its shape and an N = 3 soliton breathes and returns after exactly one soliton period z0 = (pi/2) L_D.](examples/Fibres/soliton-breathing/hero.png)
+
+![Animation of the example 'Solitons in a fibre: shape-keeping and breathing': An N = 1 soliton keeps its shape and an N = 3 soliton breathes and returns after exactly one soliton period z0 = (pi/2) L_D.](examples/Fibres/soliton-breathing/animation.gif)
+
+*Plot style: `science`.*
+
+## Nonlinear
+
+### [Carrier-resolved propagation](examples/Nonlinear/carrier-resolved/README.md)
+
+A 60 fs, 0.1 µJ pulse at 800 nm crosses 0.2 mm of fused silica whose index is modulated at 60 THz; the engine propagates the real optical field instead of the envelope, and the modulation puts sidebands about 45 and 50 dB below the peak near 689 nm and 952 nm.
+
+![Figure of the example 'Carrier-resolved propagation': A 60 fs, 0.1 µJ pulse at 800 nm crosses 0.2 mm of fused silica whose index is modulated at 60 THz; the engine propagates the real optical field...](examples/Nonlinear/carrier-resolved/hero.png)
+
+### [Air at a focus: rotational Raman, ionisation and pulse retrieval](examples/Nonlinear/filament/README.md)
+
+A 0.4 mJ, 40 fs pulse at 800 nm focused (w0 = 100 µm) in the middle of 1 m of air gains B = 6.65 rad, loses 8.1 % of its energy to photo-ionisation and shifts its spectral centroid from 800 nm to 815 nm; a simulated SHG-FROG of the output retrieves a 50.0 fs pulse (50.9 fs simulated).
+
+![Figure of the example 'Air at a focus: rotational Raman, ionisation and pulse retrieval': A 0.4 mJ, 40 fs pulse at 800 nm focused (w0 = 100 µm) in the middle of 1 m of air gains B = 6.65 rad, loses 8.1 % of its energy to photo-ionisation...](examples/Nonlinear/filament/hero.png)
+
+### [Hybrid air-glass multipass cell](examples/Nonlinear/hybrid-air-glass-mpc/README.md)
+
+A 250 fs, 6.5 µJ pulse crosses a 12-pass Herriott cell in air (mirrors R = 1 m, spacing 0.5 m, waist 0.38 mm) with a 1 mm fused-silica plate at the waist: the plate more than doubles the B-integral (0.342 rad against 0.155 rad), shortens the compressed pulse from 249.8 fs to 235.6 fs and, through 12 coherent AR ghosts, puts a post-pulse of -32.4 dB at +9.75 ps behind it.
+
+![Figure of the example 'Hybrid air-glass multipass cell': A 250 fs, 6.5 µJ pulse crosses a 12-pass Herriott cell in air (mirrors R = 1 m, spacing 0.5 m, waist 0.38 mm) with a 1 mm fused-silica plate at the...](examples/Nonlinear/hybrid-air-glass-mpc/hero.png)
+
+### [Mid-IR difference-frequency generation in MgO:PPLN](examples/Nonlinear/ppln-dfg/README.md)
+
+A 1064 nm pump (1 µJ, 1 ps) and a 1550 nm signal (10 nJ) generate 212 nJ of 3.39 µm idler in 5 mm of periodically poled MgO:LiNbO3 (type 0, d33, QPM period 30.6 µm), with 67 % of the pump depleted.
+
+![Figure of the example 'Mid-IR difference-frequency generation in MgO:PPLN': A 1064 nm pump (1 µJ, 1 ps) and a 1550 nm signal (10 nJ) generate 212 nJ of 3.39 µm idler in 5 mm of periodically poled MgO:LiNbO3 (type 0, d33, QPM...](examples/Nonlinear/ppln-dfg/hero.png)
+
+### [Small-scale self-focusing in a 2-D plate](examples/Nonlinear/small-scale-self-focusing/README.md)
+
+A 300 fs, 130 µJ pulse crosses 10 mm of fused silica in a flat-top beam of radius 0.3 mm at 96.5 times the critical power; 1 % seeded noise grows 3.13 times in the plate (B = 4.27 rad) and is not yet saturated.
+
+![Figure of the example 'Small-scale self-focusing in a 2-D plate': A 300 fs, 130 µJ pulse crosses 10 mm of fused silica in a flat-top beam of radius 0.3 mm at 96.5 times the critical power; 1 % seeded noise grows...](examples/Nonlinear/small-scale-self-focusing/hero.png)
+
 ## LaserSystems
 
 ### [A four-grating compressor, grating by grating](examples/LaserSystems/four-grating-compressor/README.md)
@@ -116,41 +212,9 @@ A 1030 nm pulse is doubled in BBO, the 515 nm pump reaches a second BBO crystal 
 
 ### [A complete Yb laser system: oscillator, stretcher, amplifier, compressor](examples/LaserSystems/yb-laser-system/README.md)
 
-A SESAM mode-locked Yb:YAG oscillator (1.08 W, 871 fs) feeds a grating stretcher, an 8-pass Yb:YAG amplifier at 10 kHz and a compressor, and the system delivers 198 µJ in 1.08 ps, at the transform limit of the amplified spectrum.
+A SESAM mode-locked Yb:YAG oscillator (1.08 W, 886 fs) feeds a grating stretcher, an 8-pass Yb:YAG amplifier at 10 kHz and a compressor, and the system delivers 198 µJ in 1.09 ps, at the transform limit of the amplified spectrum.
 
-![Figure of the example 'A complete Yb laser system: oscillator, stretcher, amplifier, compressor': A SESAM mode-locked Yb:YAG oscillator (1.08 W, 871 fs) feeds a grating stretcher, an 8-pass Yb:YAG amplifier at 10 kHz and a compressor, and the...](examples/LaserSystems/yb-laser-system/hero.png)
-
-## Nonlinear
-
-### [Carrier-resolved propagation](examples/Nonlinear/carrier-resolved/README.md)
-
-A 60 fs, 0.1 µJ pulse at 800 nm crosses 0.2 mm of fused silica whose index is modulated at 60 THz; the engine propagates the real optical field instead of the envelope, and the modulation puts sidebands about 46 dB below the peak near 691 nm and 951 nm.
-
-![Figure of the example 'Carrier-resolved propagation': A 60 fs, 0.1 µJ pulse at 800 nm crosses 0.2 mm of fused silica whose index is modulated at 60 THz; the engine propagates the real optical field...](examples/Nonlinear/carrier-resolved/hero.png)
-
-### [Air at a focus: rotational Raman, ionisation and pulse retrieval](examples/Nonlinear/filament/README.md)
-
-A 0.4 mJ, 40 fs pulse at 800 nm focused (w0 = 100 µm) in the middle of 1 m of air gains B = 6.65 rad, loses 8.1 % of its energy to photo-ionisation and shifts its spectral centroid from 800 nm to 815 nm; a simulated SHG-FROG of the output retrieves a 50.0 fs pulse (50.9 fs simulated).
-
-![Figure of the example 'Air at a focus: rotational Raman, ionisation and pulse retrieval': A 0.4 mJ, 40 fs pulse at 800 nm focused (w0 = 100 µm) in the middle of 1 m of air gains B = 6.65 rad, loses 8.1 % of its energy to photo-ionisation...](examples/Nonlinear/filament/hero.png)
-
-### [Hybrid air-glass multipass cell](examples/Nonlinear/hybrid-air-glass-mpc/README.md)
-
-A 250 fs, 6.5 µJ pulse crosses a 12-pass Herriott cell in air (mirrors R = 1 m, spacing 0.5 m, waist 0.38 mm) with a 1 mm fused-silica plate at the waist: the plate more than doubles the B-integral (0.342 rad against 0.155 rad), shortens the compressed pulse from 249.8 fs to 235.6 fs and, through 12 coherent AR ghosts, puts a post-pulse of -32.4 dB at +9.75 ps behind it.
-
-![Hybrid air-glass multipass cell: figure](examples/Nonlinear/hybrid-air-glass-mpc/hero.png)
-
-### [Mid-IR difference-frequency generation in MgO:PPLN](examples/Nonlinear/ppln-dfg/README.md)
-
-A 1064 nm pump (1 µJ, 1 ps) and a 1550 nm signal (10 nJ) generate 212 nJ of 3.39 µm idler in 5 mm of periodically poled MgO:LiNbO3 (type 0, d33, QPM period 30.6 µm), with 68 % of the pump depleted.
-
-![Figure of the example 'Mid-IR difference-frequency generation in MgO:PPLN': A 1064 nm pump (1 µJ, 1 ps) and a 1550 nm signal (10 nJ) generate 212 nJ of 3.39 µm idler in 5 mm of periodically poled MgO:LiNbO3 (type 0, d33, QPM...](examples/Nonlinear/ppln-dfg/hero.png)
-
-### [Small-scale self-focusing in a 2-D plate](examples/Nonlinear/small-scale-self-focusing/README.md)
-
-A 300 fs, 130 µJ pulse crosses 10 mm of fused silica in a flat-top beam of radius 0.3 mm at 96.5 times the critical power; 1 % seeded noise grows 3.13 times in the plate (B = 4.27 rad) and is not yet saturated.
-
-![Figure of the example 'Small-scale self-focusing in a 2-D plate': A 300 fs, 130 µJ pulse crosses 10 mm of fused silica in a flat-top beam of radius 0.3 mm at 96.5 times the critical power; 1 % seeded noise grows...](examples/Nonlinear/small-scale-self-focusing/hero.png)
+![Figure of the example 'A complete Yb laser system: oscillator, stretcher, amplifier, compressor': A SESAM mode-locked Yb:YAG oscillator (1.08 W, 886 fs) feeds a grating stretcher, an 8-pass Yb:YAG amplifier at 10 kHz and a compressor, and the...](examples/LaserSystems/yb-laser-system/hero.png)
 
 ## Diffraction
 
@@ -188,85 +252,103 @@ ultrafast.plotting draws a Mach-Zehnder and a resonator with a loop as determini
 
 ![Figure of the example 'Drawing branched systems: schematics and plot styles': ultrafast.plotting draws a Mach-Zehnder and a resonator with a loop as deterministic schematics in four plot styles: default, dark, paper and science.](examples/Branched/system-schematics/hero.png)
 
-## Diagnostics
+## Coatings
 
-### [Delayed light on the tail grid](examples/Diagnostics/delayed-light/README.md)
+### [An AR-coated crystal and the beam inside its front face](examples/Coatings/ar-coated-crystal/README.md)
 
-A 100 fs pulse crosses a fused-silica window and reflects from an HR mirror on a 12.7 mm substrate; the delayed light (a window ghost at +48.8 ps, a mirror echo at +124 ps and a coating pedestal within 5 ps) sits 52 to 59 dB below the peak and is carried on the tail grid while the nonlinear grid stays 4.3 ps long.
+A 20 mm crystal (n = 1.8, n2 = 5e-20 m^2/W) behind a 50 µm waist gets B = 0.291 rad with MgF2 anti-reflection coatings and 0.268 rad bare, and 0.362 rad when its front face is curved (R = +0.02 m); all three equal the closed form for the beam inside the front face to 1e-4, while holding the entrance beam over the crystal would give 0.437 rad.
 
-![Figure of the example 'Delayed light on the tail grid': A 100 fs pulse crosses a fused-silica window and reflects from an HR mirror on a 12.7 mm substrate; the delayed light (a window ghost at +48.8 ps, a...](examples/Diagnostics/delayed-light/hero.png)
+![Figure of the example 'An AR-coated crystal and the beam inside its front face': A 20 mm crystal (n = 1.8, n2 = 5e-20 m^2/W) behind a 50 µm waist gets B = 0.291 rad with MgF2 anti-reflection coatings and 0.268 rad bare, and 0.362...](examples/Coatings/ar-coated-crystal/hero.png)
 
-### [A tour of every instrument](examples/Diagnostics/instrument-tour/README.md)
+### [A Bragg mirror and an anti-reflection coat](examples/Coatings/bragg-ar/README.md)
 
-Every instrument kind is used once along one beam line: a 30 fs, 50 nJ pulse at 800 nm crosses a Kerr plate, air, chirped mirrors, a waveplate, a polariser and a parametric amplifier, and the readings agree with the numbers worked out by hand (an 8:1 interferometric autocorrelation, a Kerr-lens radius of curvature of 20.8 m, a 70-fold gain to 3.5 µJ).
+A 25-layer Ta2O5 / SiO2 quarter-wave mirror reflects R = 0.999721 and a single quarter wave of MgF2 takes a BK7 face from 4.09 % to 1.25 %, both equal to their closed forms, and a mirror followed by the coated window transmits 97.49 % in a run.
 
-![Figure of the example 'A tour of every instrument': Every instrument kind is used once along one beam line: a 30 fs, 50 nJ pulse at 800 nm crosses a Kerr plate, air, chirped mirrors, a waveplate, a...](examples/Diagnostics/instrument-tour/hero.png)
+![Figure of the example 'A Bragg mirror and an anti-reflection coat': A 25-layer Ta2O5 / SiO2 quarter-wave mirror reflects R = 0.999721 and a single quarter wave of MgF2 takes a BK7 face from 4.09 % to 1.25 %, both...](examples/Coatings/bragg-ar/hero.png)
 
-### [Measured data: compare, calibrate, predict](examples/Diagnostics/measured-data/README.md)
+### [A voltage pulse over a three-layer capacitor stack](examples/Coatings/capacitor-stack-voltage/README.md)
 
-A few-cycle line is compared with four recordings (rms errors 0.9 to 4.7 % with our first guesses), its three uncertain numbers are fitted to all of them at once (chi² 9346 to 1611; chirp 464 ± 9 fs² against a true 450 fs²), and the fit predicts what instruments with no data would read, with error bars.
+A 50 V pulse over three electro-optic layers at the top of a dielectric mirror changes their indices by up to 1.3e-3 to 2.8e-3 while the pulse reflects; the reflected pulse gains a phase of 8.91 mrad at its peak and its spectrum shifts by -2.74e10 rad/s, and the core's Level 1.5, the coatings plugin's quasi-static Level 2 and its Maxwell Level 3 agree to 0.5 %.
 
-![Figure of the example 'Measured data: compare, calibrate, predict': A few-cycle line is compared with four recordings (rms errors 0.9 to 4.7 % with our first guesses), its three uncertain numbers are fitted to all of...](examples/Diagnostics/measured-data/hero.png)
+![Figure of the example 'A voltage pulse over a three-layer capacitor stack': A 50 V pulse over three electro-optic layers at the top of a dielectric mirror changes their indices by up to 1.3e-3 to 2.8e-3 while the pulse...](examples/Coatings/capacitor-stack-voltage/hero.png)
 
-## Components
-
-### [A chirped mirror from design to nonlinear numbers](examples/Components/chirped-mirror-nonlinear/README.md)
+### [A chirped mirror from design to nonlinear numbers](examples/Coatings/chirped-mirror-nonlinear/README.md)
 
 A 60-layer double-chirped mirror gives 0.011 rad of B per bounce for a 300 fs, 40 uJ pulse (a quarter of the B of 1.3 m of air next to it), and the three levels of the nonlinear coating agree to 2 % there but not for a 30 fs pulse.
 
-![Figure of the example 'A chirped mirror from design to nonlinear numbers': A 60-layer double-chirped mirror gives 0.011 rad of B per bounce for a 300 fs, 40 uJ pulse (a quarter of the B of 1.3 m of air next to it), and the...](examples/Components/chirped-mirror-nonlinear/hero.png)
+![Figure of the example 'A chirped mirror from design to nonlinear numbers': A 60-layer double-chirped mirror gives 0.011 rad of B per bounce for a 300 fs, 40 uJ pulse (a quarter of the B of 1.3 m of air next to it), and the...](examples/Coatings/chirped-mirror-nonlinear/hero.png)
 
-### [Reverse engineering a mirror: an ensemble of stacks and the spread of gamma_c](examples/Components/coatings-reverse-engineering/README.md)
+### [Coatings in a nonlinear ellipse rotation line](examples/Coatings/coating-in-ner/README.md)
+
+A 0.5 mm silica plate and ten bounces on a nonlinear mirror turn the ellipse of a 1 ps pulse (azimuth 45 degrees) to 39.287 degrees, as B sin(2 chi) / 3 predicts, and the coatings add 0.578 degrees to the 5.1 degrees of the plate.
+
+![Figure of the example 'Coatings in a nonlinear ellipse rotation line': A 0.5 mm silica plate and ten bounces on a nonlinear mirror turn the ellipse of a 1 ps pulse (azimuth 45 degrees) to 39.287 degrees, as B sin(2 chi)...](examples/Coatings/coating-in-ner/hero.png)
+
+### [The Kerr lens of a nonlinear coating](examples/Coatings/coating-kerr-lens/README.md)
+
+A nonlinear coating (n2 Leff = 2.5e-23 m^3/W) on a carried Gaussian beam of 0.5 mm radius makes a Kerr lens of focal length k w^2 / (4 B0) = 1.274 m for B0 = 0.299 rad, equal to the engine's report to 5 digits, and the beam radius after one Rayleigh length (0.673 mm against 0.707 mm free) is that of a thin lens of 4 sqrt(2) f (0.671 mm), not of f (0.539 mm), as the moment theorem predicts.
+
+![Figure of the example 'The Kerr lens of a nonlinear coating': A nonlinear coating (n2 Leff = 2.5e-23 m^3/W) on a carried Gaussian beam of 0.5 mm radius makes a Kerr lens of focal length k w^2 / (4 B0) = 1.274 m...](examples/Coatings/coating-kerr-lens/hero.png)
+
+### [Reverse engineering a mirror: an ensemble of stacks and the spread of gamma_c](examples/Coatings/coatings-reverse-engineering/README.md)
 
 From a mirror's reflectance and GDD curves, `fit_stack` returns 17 stacks that all fit; their layers differ from the hidden mirror by 15 nm rms, yet the hidden gamma_c lies within 0.8 standard deviations of their mean at every wavelength from 840 to 1000 nm.
 
-![Figure of the example 'Reverse engineering a mirror: an ensemble of stacks and the spread of gamma_c': From a mirror's reflectance and GDD curves, `fit_stack` returns 17 stacks that all fit; their layers differ from the hidden mirror by 15 nm rms, yet...](examples/Components/coatings-reverse-engineering/hero.png)
+![Figure of the example 'Reverse engineering a mirror: an ensemble of stacks and the spread of gamma_c': From a mirror's reflectance and GDD curves, `fit_stack` returns 17 stacks that all fit; their layers differ from the hidden mirror by 15 nm rms, yet...](examples/Coatings/coatings-reverse-engineering/hero.png)
 
-### [Optical components and beam tracking](examples/Components/components/README.md)
+### [A Gires-Tournois mirror](examples/Coatings/gires-tournois/README.md)
 
-One beam line with the optical-component models: two off-axis mirrors make a 1.0 mm beam astigmatic (1.156 / 1.134 mm), a lens focuses it to 0.14 mm in a fused-silica plate, and the polarisation optics, Faraday rotator, wavefront error and chirped mirrors each read as worked out by hand (B = 0.46 rad, 20 % of the energy transmitted).
+A Gires-Tournois mirror with a 0.2 top reflector swings its group delay by 164.8 fs, equal to the Airy formula to 0.1 % once the round trip includes the penetration into the reflectors (73.66 fs against 68.71 fs for the spacer alone), and four bounces stretch a 200 fs pulse to 307 fs, as r(omega)^4 computed in numpy does.
 
-![Figure of the example 'Optical components and beam tracking': One beam line with the optical-component models: two off-axis mirrors make a 1.0 mm beam astigmatic (1.156 / 1.134 mm), a lens focuses it to 0.14 mm...](examples/Components/components/hero.png)
+![Figure of the example 'A Gires-Tournois mirror': A Gires-Tournois mirror with a 0.2 top reflector swings its group delay by 164.8 fs, equal to the Airy formula to 0.1 % once the round trip includes...](examples/Coatings/gires-tournois/hero.png)
 
-### [Polarisation, coatings and Fresnel losses](examples/Components/polarization-coatings/README.md)
+### [Manufacturing tolerances by Monte Carlo](examples/Coatings/monte-carlo-tolerance/README.md)
 
-A 30 degree linear pulse meets a 45 degree dielectric mirror, a Brewster window, a half-wave plate and a thin-film polariser; the s/p decomposition at every surface turns it slightly elliptical, rotates it towards x (azimuth 26.8 degrees) and leaves 91.7 % of the energy.
+With 2 % thickness errors a single MgF2 layer on BK7 has R = 1.820 +- 0.094 % at 800 nm, equal to the Airy formula averaged by quadrature, and the delta method gives the same 0.094 % there but 0 at the 1030 nm quarter wave, where the true spread is 0.0042 %; near a Gires-Tournois resonance it is wrong by a factor of two.
 
-![Figure of the example 'Polarisation, coatings and Fresnel losses': A 30 degree linear pulse meets a 45 degree dielectric mirror, a Brewster window, a half-wave plate and a thin-film polariser; the s/p decomposition...](examples/Components/polarization-coatings/hero.png)
+![Figure of the example 'Manufacturing tolerances by Monte Carlo': With 2 % thickness errors a single MgF2 layer on BK7 has R = 1.820 +- 0.094 % at 800 nm, equal to the Airy formula averaged by quadrature, and the...](examples/Coatings/monte-carlo-tolerance/hero.png)
 
-## Computing
+### [Nonlinear cavity mirrors: B and the three levels](examples/Coatings/nonlinear-mirror-mpc/README.md)
 
-### [Matrix-vector multiplication by light](examples/Computing/matrix-vector/README.md)
+Ten bounces on a nonlinear 25-layer mirror at 1.6e14 W/m^2 give B = 1.451 mrad, equal to (2 pi / lambda) n2 Leff I0 summed with the mirror losses, and on one bounce Levels 1, 2 and 3 of the coating model agree to 0.1 % at 300 fs and to 5 % at 30 fs.
 
-y = A x by light: one lens is the DFT matrix and a 4f system is a circulant matrix, and the camera's |y|² agrees with |A x|² from numpy to a relative l2 error below 0.02 (lens) and 0.005 (4f).
+![Figure of the example 'Nonlinear cavity mirrors: B and the three levels': Ten bounces on a nonlinear 25-layer mirror at 1.6e14 W/m^2 give B = 1.451 mrad, equal to (2 pi / lambda) n2 Leff I0 summed with the mirror losses,...](examples/Coatings/nonlinear-mirror-mpc/hero.png)
 
-![Figure of the example 'Matrix-vector multiplication by light': y = A x by light: one lens is the DFT matrix and a 4f system is a circulant matrix, and the camera's |y|² agrees with |A x|² from numpy to a relative...](examples/Computing/matrix-vector/hero.png)
+### [Thermal effect of a mirror at high average power](examples/Coatings/thermal-mirror/README.md)
 
-![Animation of the example 'Matrix-vector multiplication by light': y = A x by light: one lens is the DFT matrix and a 4f system is a circulant matrix, and the camera's |y|² agrees with |A x|² from numpy to a relative...](examples/Computing/matrix-vector/animation.gif)
+500 W on a mirror whose layers absorb 1.4e-4 of the light heats it by 20.8 K and bends it into a convex mirror of 93.6 m radius, equal to the half-space formulas, and the beam 10 m behind grows from 3.428 mm to 3.496 mm.
 
-### [Optical convolution](examples/Computing/optical-convolution/README.md)
+![Figure of the example 'Thermal effect of a mirror at high average power': 500 W on a mirror whose layers absorb 1.4e-4 of the light heats it by 20.8 K and bends it into a convex mirror of 93.6 m radius, equal to the...](examples/Coatings/thermal-mirror/hero.png)
 
-The 4f layout as a convolution engine: a Gaussian blur, an edge detector and a motion blur are each a filter in the Fourier plane, and the output intensity agrees with numpy's FFT, multiply, inverse FFT to a relative l2 error below 0.005.
+## DigitalTwin
 
-![Figure of the example 'Optical convolution': The 4f layout as a convolution engine: a Gaussian blur, an edge detector and a motion blur are each a filter in the Fourier plane, and the output...](examples/Computing/optical-convolution/hero.png)
+### [Which model of an unknown law should a twin use?](examples/DigitalTwin/dependence-models/README.md)
 
-![Animation of the example 'Optical convolution': The 4f layout as a convolution engine: a Gaussian blur, an edge detector and a motion blur are each a filter in the Fourier plane, and the output...](examples/Computing/optical-convolution/animation.gif)
+Five models of a saturating energy law are fitted to the same five training energies and judged only on two energies they were not fitted to: only the Chebyshev series passes both (chi² per point 1 and 1.1), and the validation report flags every other model.
 
-### [Parallelism and time](examples/Computing/parallelism-and-time/README.md)
+![Figure of the example 'Which model of an unknown law should a twin use?': Five models of a saturating energy law are fitted to the same five training energies and judged only on two energies they were not fitted to: only...](examples/DigitalTwin/dependence-models/hero.png)
 
-The same Gaussian blur on N x N pixels for N from 64 to 1024, done by the engine, by numpy FFTs and by the time light needs (4 f / c, 0.43 ns to 6.83 ns): a direct digital convolution costs N⁴ multiply-accumulates, and the engine's wall time is the cost of simulating the light, not the physical time.
+### [Explore the twin without beam time](examples/DigitalTwin/explore-the-twin/README.md)
 
-![Figure of the example 'Parallelism and time': The same Gaussian blur on N x N pixels for N from 64 to 1024, done by the engine, by numpy FFTs and by the time light needs (4 f / c, 0.43 ns to 6.83...](examples/Computing/parallelism-and-time/hero.png)
+A fitted twin answers what-if questions with credible bands, ranks the next measurement by information gain and follows a drifting filter with an ensemble Kalman filter.
 
-![Animation of the example 'Parallelism and time': The same Gaussian blur on N x N pixels for N from 64 to 1024, done by the engine, by numpy FFTs and by the time light needs (4 f / c, 0.43 ns to 6.83...](examples/Computing/parallelism-and-time/animation.gif)
+![Figure of the example 'Explore the twin without beam time': A fitted twin answers what-if questions with credible bands, ranks the next measurement by information gain and follows a drifting filter with an...](examples/DigitalTwin/explore-the-twin/hero.png)
+
+![Animation of the example 'Explore the twin without beam time': A fitted twin answers what-if questions with credible bands, ranks the next measurement by information gain and follows a drifting filter with an...](examples/DigitalTwin/explore-the-twin/animation.gif)
+
+### [Transforms: fit what the design does not know, then reuse it](examples/DigitalTwin/transforms/README.md)
+
+A transform element (residual dispersion, gain narrowing, post-pulse, ASE pedestal) is fitted to a spectrum, a d-scan, a cross-correlator trace and a power reading (chi² 93 000 to 4158; GDD 818 ± 35 fs² against a true 800 fs²), then the fitted line is run on a new seed and the measured output field is propagated back to the seed (105 fs and 0.998 mJ against 100 fs and 1 mJ).
+
+![Figure of the example 'Transforms: fit what the design does not know, then reuse it': A transform element (residual dispersion, gain narrowing, post-pulse, ASE pedestal) is fitted to a spectrum, a d-scan, a cross-correlator trace and a...](examples/DigitalTwin/transforms/hero.png)
 
 ## AdaptiveOptics
 
 ### [An aberrated high-power beam: what a deformable mirror does for the nonlinear phase](examples/AdaptiveOptics/aberrated-high-power/README.md)
 
-A deformable mirror removes the hot spots of an aberrated 2 GW beam and cuts the peak nonlinear phase in a Kerr plate from 1.55 to 0.69 rad.
+A deformable mirror removes the hot spots of an aberrated 2 GW beam and cuts the peak nonlinear phase in a Kerr plate from 1.55 to 0.70 rad.
 
-![Figure of the example 'An aberrated high-power beam: what a deformable mirror does for the nonlinear phase': A deformable mirror removes the hot spots of an aberrated 2 GW beam and cuts the peak nonlinear phase in a Kerr plate from 1.55 to 0.69 rad.](examples/AdaptiveOptics/aberrated-high-power/hero.png)
+![Figure of the example 'An aberrated high-power beam: what a deformable mirror does for the nonlinear phase': A deformable mirror removes the hot spots of an aberrated 2 GW beam and cuts the peak nonlinear phase in a Kerr plate from 1.55 to 0.70 rad.](examples/AdaptiveOptics/aberrated-high-power/hero.png)
 
 ### [Complex-field shaping with a phase-only SLM](examples/AdaptiveOptics/complex-field-slm/README.md)
 
@@ -312,39 +394,31 @@ Seven and 61 coherent beams combine to N times the peak; piston and delay errors
 
 ![Animation of the example 'Coherent tiled-aperture combining': Seven and 61 coherent beams combine to N times the peak; piston and delay errors cost what theory says, and SPGD locks the phases.](examples/AdaptiveOptics/tiled-array/animation.gif)
 
-## DigitalTwin
+## Computing
 
-### [Which model of an unknown law should a twin use?](examples/DigitalTwin/dependence-models/README.md)
+### [Matrix-vector multiplication by light](examples/Computing/matrix-vector/README.md)
 
-Five models of a saturating energy law are fitted to the same five training energies and judged only on two energies they were not fitted to: only the Chebyshev series passes both (chi² per point 1 and 1.1), and the validation report flags every other model.
+y = A x by light: one lens is the DFT matrix and a 4f system is a circulant matrix, and the camera's |y|² agrees with |A x|² from numpy to a relative l2 error below 0.02 (lens) and 0.005 (4f).
 
-![Figure of the example 'Which model of an unknown law should a twin use?': Five models of a saturating energy law are fitted to the same five training energies and judged only on two energies they were not fitted to: only...](examples/DigitalTwin/dependence-models/hero.png)
+![Figure of the example 'Matrix-vector multiplication by light': y = A x by light: one lens is the DFT matrix and a 4f system is a circulant matrix, and the camera's |y|² agrees with |A x|² from numpy to a relative...](examples/Computing/matrix-vector/hero.png)
 
-### [Explore the twin without beam time](examples/DigitalTwin/explore-the-twin/README.md)
+![Animation of the example 'Matrix-vector multiplication by light': y = A x by light: one lens is the DFT matrix and a 4f system is a circulant matrix, and the camera's |y|² agrees with |A x|² from numpy to a relative...](examples/Computing/matrix-vector/animation.gif)
 
-A fitted twin answers what-if questions with credible bands, ranks the next measurement by information gain and follows a drifting filter with an ensemble Kalman filter.
+### [Optical convolution](examples/Computing/optical-convolution/README.md)
 
-![Figure of the example 'Explore the twin without beam time': A fitted twin answers what-if questions with credible bands, ranks the next measurement by information gain and follows a drifting filter with an...](examples/DigitalTwin/explore-the-twin/hero.png)
+The 4f layout as a convolution engine: a Gaussian blur, an edge detector and a motion blur are each a filter in the Fourier plane, and the output intensity agrees with numpy's FFT, multiply, inverse FFT to a relative l2 error below 0.005.
 
-![Animation of the example 'Explore the twin without beam time': A fitted twin answers what-if questions with credible bands, ranks the next measurement by information gain and follows a drifting filter with an...](examples/DigitalTwin/explore-the-twin/animation.gif)
+![Figure of the example 'Optical convolution': The 4f layout as a convolution engine: a Gaussian blur, an edge detector and a motion blur are each a filter in the Fourier plane, and the output...](examples/Computing/optical-convolution/hero.png)
 
-### [Transforms: fit what the design does not know, then reuse it](examples/DigitalTwin/transforms/README.md)
+![Animation of the example 'Optical convolution': The 4f layout as a convolution engine: a Gaussian blur, an edge detector and a motion blur are each a filter in the Fourier plane, and the output...](examples/Computing/optical-convolution/animation.gif)
 
-A transform element (residual dispersion, gain narrowing, post-pulse, ASE pedestal) is fitted to a spectrum, a d-scan, a cross-correlator trace and a power reading (chi² 93 000 to 4158; GDD 818 ± 35 fs² against a true 800 fs²), then the fitted line is run on a new seed and the measured output field is propagated back to the seed (105 fs and 0.998 mJ against 100 fs and 1 mJ).
+### [Parallelism and time](examples/Computing/parallelism-and-time/README.md)
 
-![Figure of the example 'Transforms: fit what the design does not know, then reuse it': A transform element (residual dispersion, gain narrowing, post-pulse, ASE pedestal) is fitted to a spectrum, a d-scan, a cross-correlator trace and a...](examples/DigitalTwin/transforms/hero.png)
+The same Gaussian blur on N x N pixels for N from 64 to 1024, done by the engine, by numpy FFTs and by the time light needs (4 f / c, 0.43 ns to 6.83 ns): a direct digital convolution costs N⁴ multiply-accumulates, and the engine's wall time is the cost of simulating the light, not the physical time.
 
-## Fibres
+![Figure of the example 'Parallelism and time': The same Gaussian blur on N x N pixels for N from 64 to 1024, done by the engine, by numpy FFTs and by the time light needs (4 f / c, 0.43 ns to 6.83...](examples/Computing/parallelism-and-time/hero.png)
 
-### [Solitons in a fibre: shape-keeping and breathing](examples/Fibres/soliton-breathing/README.md)
-
-An N = 1 soliton keeps its shape and an N = 3 soliton breathes and returns after exactly one soliton period z0 = (pi/2) L_D.
-
-![Figure of the example 'Solitons in a fibre: shape-keeping and breathing': An N = 1 soliton keeps its shape and an N = 3 soliton breathes and returns after exactly one soliton period z0 = (pi/2) L_D.](examples/Fibres/soliton-breathing/hero.png)
-
-![Animation of the example 'Solitons in a fibre: shape-keeping and breathing': An N = 1 soliton keeps its shape and an N = 3 soliton breathes and returns after exactly one soliton period z0 = (pi/2) L_D.](examples/Fibres/soliton-breathing/animation.gif)
-
-*Plot style: `science`.*
+![Animation of the example 'Parallelism and time': The same Gaussian blur on N x N pixels for N from 64 to 1024, done by the engine, by numpy FFTs and by the time light needs (4 f / c, 0.43 ns to 6.83...](examples/Computing/parallelism-and-time/animation.gif)
 
 ## Interop
 

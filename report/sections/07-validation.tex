@@ -5,20 +5,23 @@
 A physics change enters the engine only with a test against an analytic result, a published value or another code.
 The evidence has five layers.
 \begin{itemize}
-\item \textbf{Unit and physics tests.} More than 1100 C\# test methods on .NET~10 (and the same suite on .NET Framework 4.8),
-  and more than 570 Python tests including the pyNLO cross-checks. The generated validation matrix lists, for every
-  test, the analytic result, published value or other code it is checked against.
+\item \textbf{Unit and physics tests.} About 2000 C\# tests on .NET~10 (the same suite on .NET Framework 4.8 runs in
+  continuous integration) and more than 900 Python tests including the pyNLO cross-checks. The generated validation
+  matrix lists every C\# test with the analytic result, published value or other code it is checked against; about 1600
+  of them check the engine against something outside it.
 \item \textbf{Component checks.} Ten families of scripts, covering linear optics, splitters, polarisation, crystals,
   nonlinear media, spatial components and instruments, check 1695 of 1695 quantities against analytic answers and
   produce plots in an HTML gallery.
 \item \textbf{Cross-code checks.} The engine's fibre and difference-frequency models are compared with pyNLO \citep{pynlo}.
-\item \textbf{Paper replications.} Twelve folders reproduce the headline numbers of published papers, or model one real
-  beamline, and compare them with the published values (Section~\ref{sec:papers}).
+\item \textbf{Paper replications.} Twelve folders take the headline numbers of published papers and compare them with the published values (Section~\ref{sec:papers}).
 \item \textbf{Examples that check themselves.} Every example and tutorial is rerun in continuous integration with unknown
   keys treated as errors, and the numbers its README quotes are compared with the fresh run.
 \end{itemize}
-Continuous integration builds both runtimes, runs the C\# and Python tests on Linux, a coverage job and the strict
-documentation build. Device back-ends are checked against the CPU on every machine that has a usable device
+A push to a development branch runs a fast tier (both runtimes compiled, the quick C\# and Python tests, the strict
+documentation build). A change to the main branch also runs the slow tests on .NET~10 and on the .NET Framework build
+under Mono, the tests on Linux arm64 and Windows, pyNLO, coverage, the component checks, the paper replications and every
+example. No macOS runner is available to the repository, so macOS is verified by hand; OpticStudio cannot run in
+continuous integration. Device back-ends are checked against the CPU on every machine that has a usable device
 (Section~\ref{sec:bench}).
 
 \subsection{Analytic and published references}
@@ -63,6 +66,11 @@ instruments & autocorrelation deconvolution, 8:1 interferometric ratio, spectrom
 polarisation & waveplates, polariser leakage, Brewster window, periscope basis transport & $10^{-3}$ to $10^{-12}$ \\
 coatings & Bragg $R$ and band edge, Wigner relation, Gires--Tournois Airy formula, FDTD against transfer matrix & $10^{-12}$ to $10^{-3}$ \\
 retrieval & PG and SD trace tilts $2b/3$, $4b/3$; chirp recovery; Gerchberg--Saxton phase & 2\,\%; 3--6\,\%; 0.1\,rad \\
+gases & rotational revivals; isolated-molecule orientational $n_2$; vibrational line shape and steady-state Raman gain; H$_2$ narrowband gain against measurement & 1--5\,\%; 15.5\,\% high \\
+backward waves & Airy function, Fresnel echo train, coupled-mode grating reflectance, chirped grating against a transfer matrix, Landau--Zener, counter-propagating cross-phase modulation & see the tests \\
+THz & linear Lorentz filter, optical-rectification mismatch factor, plasma current of a thin slab, tilted-front phase matching & see the tests \\
+high harmonics & cut-off $3.17U_p+1.32I_p$ (flat top); band-energy knee against the half-cycle sum & 2 orders; 0.05 order \\
+ionisation rates & ADK and PPT against Luna.jl regression values, conventions converted & $10^{-6}$ \\
 GPU & device against CPU: field, B-integral, step count & $10^{-15}$ (double) \\
 \bottomrule
 \end{longtable}
@@ -70,9 +78,9 @@ GPU & device against CPU: field, B-integral, step count & $10^{-15}$ (double) \\
 \subsection{Cross-code checks}
 
 \code{python/tests/test_pynlo.py} runs the same fibre through pyNLO's split-step solver and through the \code{fiber}
-element: a higher-order soliton ($N\approx2.4$) with Blow--Wood Raman, with the Lin--Agrawal model and with
-30\,m$^{-1}$ flat gain. Temporal profiles and spectra agree to 0.3\,\% (L$^1$ distance) with either Raman model and
-to 0.5\,\% with gain, and the reported soliton number matches $\sqrt{\gamma P_0T_0^2/|\beta_2|}$ to 2\,\%. One
+element: a higher-order soliton ($N\approx2.4$) with and without Raman, with the Lin--Agrawal model and with
+30\,m$^{-1}$ flat gain. Temporal profiles and spectra agree to better than 0.3\,\% (L$^1$ distance) with and without
+Raman and to better than 0.5\,\% with Lin--Agrawal and gain, and the reported soliton number matches $\sqrt{\gamma P_0T_0^2/|\beta_2|}$ to 2\,\%. One
 documented difference: the pinned pyNLO commit writes the oscillator part of the Lin--Agrawal response with a
 misprinted, unit-dependent normalisation, so the comparison reproduces pyNLO's weights explicitly while the engine
 follows the paper. Difference-frequency generation in MgO:PPLN agrees with pyNLO to 0.1--0.7\,\% in the small-signal
@@ -80,8 +88,8 @@ regime and 0.5\,\% at a gain of 50.
 
 \subsection{Replicated papers}\label{sec:papers}
 
-Each folder in the repository's paper directory reproduces the headline results of one paper, or models one real
-beamline, and records what agrees, what does not and why. The papers' own figures are never reproduced; the plots carry
+Each folder in the repository's paper directory reproduces the headline results of one paper, in full or in part, and
+records what agrees, what does not and why. The papers' own figures are never reproduced; the plots carry
 the published numbers or formula. Where a paper does not give its inputs, the folder lists the assumption.
 Table~\ref{tab:papers} gives published and engine values side by side; all rows are kept, including those that differ.
 
@@ -102,7 +110,7 @@ Kane and Trebino 1993 \citep{kane1993} & PG, SD trace chirp-rate slopes & $2/3$,
 Kida et al.\ 2014 \citep{kida2014} & double FROG time direction & 6 of 6 & 16 of 16 starts (partly by construction) \\
  & XFROG error ratio, wrong / right reference & 1.8--2.5 & 2.06 \\
  & substrate GDD & 25.6\,fs$^2$ (path not specified) & 18.2\,fs$^2$ \\
- & two-trace retrieval in the twin & --- & 13 of 16 starts \\
+ & two-trace retrieval (paper: twin at random) & random & 16 of 16 right (direction check) \\
 \addlinespace
 Michelson and Morley 1887 \citep{michelson1887} & fringe shift, $D=11\unit{m}$ & 0.4 fringe & 0.4000; equal arms 0 (the null is built in) \\
 \addlinespace
@@ -122,12 +130,12 @@ Liu et al.\ 2013 \citep{liu2013} & maximum NER transmissivity & about 0.66 & 0.6
  & contrast gain & 3.7 orders & 3.9 orders \\
  & cleaned width & about 60\,fs & 158\,fs (CS$_2$ GDD in the 1-D model) \\
 \addlinespace
-Schulte et al.\ 2016 \citep{schulte2016} & bandwidth at 354 / 375 / 446\,W & 13.4 / 13.5 / 16.1\,nm & 13.6 / 14.1 / 17.2\,nm \\
- & autocorrelation FWHM & 200\,fs & 207\,fs \\
- & energy in main peak & about 75\,\% & 79\,\% \\
- & B-integral at maximum power & about $5\pi$ & $6.7\pi$ \\
+Schulte et al.\ 2016 \citep{schulte2016} & bandwidth at 354 / 375 / 446\,W & 13.4 / 13.5 / 16.1\,nm & 13.7 / 14.3 / 17.1\,nm (cell geometry assumed) \\
+ & autocorrelation FWHM & 200\,fs & 205\,fs \\
+ & energy in main peak & about 75\,\% & 78\,\% \\
+ & B-integral at maximum power & about $5\pi$ & $6.8\pi$ (on-axis peak) \\
 \addlinespace
-Kaur et al.\ 2024 \citep{kaur2024} & NER efficiency ceiling, $\varepsilon=0.25$ / 0.18 & 58 / 69\,\% & analytic 60 / 68\,\% \\
+Kaur et al.\ 2024 \citep{kaur2024} & NER efficiency ceiling, $\varepsilon=0.25$ / 0.18 & 58 / 69\,\% & 57 / 68\,\% (analytic 60 / 68\,\%) \\
  & pressure and B of the optimum & about 350\,mbar, $B\approx6$ & differ with the assumed cell \\
  & XPW peak input angle ([011] cut) & 64.5$^\circ$ from [01$\bar1$] & 25.5$^\circ$ from [100] (the same) \\
  & XPW internal efficiency, 16 passes & 57--65\,\% & 26--53\,\% depending on the assumed beam radius \\
@@ -151,7 +159,8 @@ Dubietis et al.\ 1992 \citep{dubietis1992} & transform limit, 155\,cm$^{-1}$ & 6
 \end{longtable}
 
 Several of the older papers are scans, and numbers that could not be read reliably are marked as soft checks in the
-folder: reported, never failing. The differences have identifiable causes: an input the paper does not state (the
+folder: reported, never failing. Several rows disagree, and they are kept. The differences have identifiable causes: an input the paper does not state (the
 Schulte cell geometry, the Shimizu intensity, the Ma plate angle), a printed number that disagrees with the paper's own
 equation (Treacy's 0.58\,ps/cm against eq.~5a, which gives 0.610), or a model limit (the 1-D model's CS$_2$ GDD in the
-Liu pulse cleaner). Each folder ends with a per-quantity account of how well the science matched and the most likely reason.
+Liu pulse cleaner). Not every one is settled: the Dubietis stretcher and compressor numbers and the Maker focusing gain
+are unexplained in part. Each folder ends with a per-quantity account of how well the science matched and the most likely reason.

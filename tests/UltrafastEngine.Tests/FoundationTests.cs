@@ -114,6 +114,41 @@ namespace UltrafastEngine.Tests
             Assert.Close(tau, U.TemporalCentroid(q) - U.TemporalCentroid(p), 1e-3, 0, "delay");
         }
 
+        [Test(Reference = "direct centred DFT A~(W_k) = sum_n A(t_n) exp(+i W_k t_n), t_n = (n - N/2) dt, W_k = (k - N/2) 2 pi / (N dt); numpy.fft.fftshift / ifftshift index maps", Tolerance = "1e-12 of the largest bin")]
+        public void CentredTransforms_OddAndEvenLengths_EqualTheDirectSum()
+        {
+            // The shifts were a swap of halves, which is fftshift and ifftshift only for even N (for odd N, fftshift moved every sample one bin off).
+            var rnd = new Random(3);
+            foreach (int n in new[] { 1, 2, 3, 5, 8, 9, 15, 64, 77 })
+            {
+                var x = Enumerable.Range(0, n).Select(_ => new Complex(rnd.NextDouble() - 0.5, rnd.NextDouble() - 0.5)).ToArray();
+                var direct = new Complex[n];
+                for (int k = 0; k < n; k++)
+                    for (int j = 0; j < n; j++) direct[k] += x[j] * Complex.FromPolarCoordinates(1, 2 * Math.PI * (double)(k - n / 2) * (j - n / 2) / n);
+                double scale = direct.Max(c => c.Magnitude);
+                var f = SpectralTransform.TimeToFreq(x);
+                Assert.Less(f.Zip(direct, (a, b) => (a - b).Magnitude).Max(), 1e-12 * scale, "TimeToFreq at N = " + n);
+                var back = SpectralTransform.FreqToTime(f);
+                Assert.Less(back.Zip(x, (a, b) => (a - b).Magnitude).Max(), 1e-12, "round trip at N = " + n);
+                var inPlace = (Complex[])x.Clone(); SpectralTransform.TimeToFreqInPlace(inPlace);
+                Assert.Less(inPlace.Zip(direct, (a, b) => (a - b).Magnitude).Max(), 1e-12 * scale, "TimeToFreqInPlace at N = " + n);
+                SpectralTransform.FreqToTimeInPlace(inPlace);
+                Assert.Less(inPlace.Zip(x, (a, b) => (a - b).Magnitude).Max(), 1e-12, "in-place round trip at N = " + n);
+                var rows = x.Concat(x).ToArray(); BatchTransforms.TimeToFreqRows(rows, 2, n);
+                Assert.Less(rows.Skip(n).Zip(direct, (a, b) => (a - b).Magnitude).Max(), 1e-12 * scale, "TimeToFreqRows at N = " + n);
+                // index maps of numpy: fftshift moves sample i to (i + N/2) mod N, ifftshift to (i - N/2) mod N, and they invert each other
+                var idx = Enumerable.Range(0, n).Select(i => new Complex(i, 0)).ToArray();
+                var fs = ArrayShift.FftShift(idx); var ifs = ArrayShift.IfftShift(idx);
+                for (int i = 0; i < n; i++) { Assert.Equal(i, (int)fs[(i + n / 2) % n].Real, "fftshift at N = " + n); Assert.Equal(i, (int)ifs[((i - n / 2) % n + n) % n].Real, "ifftshift at N = " + n); }
+                var both = ArrayShift.IfftShift(ArrayShift.FftShift(idx));
+                for (int i = 0; i < n; i++) Assert.Equal(i, (int)both[i].Real, "ifftshift(fftshift) at N = " + n);
+                var ip = (Complex[])idx.Clone(); ArrayShift.FftShiftInPlace(ip);
+                for (int i = 0; i < n; i++) Assert.Equal(fs[i].Real, ip[i].Real, "FftShiftInPlace at N = " + n);
+                ip = (Complex[])idx.Clone(); ArrayShift.IfftShiftInPlace(ip);
+                for (int i = 0; i < n; i++) Assert.Equal(ifs[i].Real, ip[i].Real, "IfftShiftInPlace at N = " + n);
+            }
+        }
+
         [Test(Reference = "known polynomial phase", Tolerance = "1e-09, 1e-06, 0.01 %")]
         public void DispersionMath_RecoversPolynomialPhase()
         {

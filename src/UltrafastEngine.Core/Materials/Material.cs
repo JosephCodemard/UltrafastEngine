@@ -54,6 +54,13 @@ namespace UltrafastEngine.Materials
         public double N2 { get; set; }
         /// <summary>Cubic anisotropy sigma = (chi1111 - 3 chi1122) / chi1111 of the electronic Kerr response (cubic crystals, e.g. BaF2); 0 = isotropic.</summary>
         public double KerrAnisotropy { get; set; }
+        /// <summary>Higher-order Kerr coefficients n4 (m^4/W^2) and n6 (m^6/W^3): Delta n also holds n4 I^2 + n6 I^3. 0: none (no catalogue values).</summary>
+        public double N4 { get; set; }
+        public double N6 { get; set; }
+        /// <summary>The shape of n2 across the spectrum (null: constant); the value at the carrier stays <see cref="N2"/>.</summary>
+        public IKerrSpectrum N2Spectrum { get; set; }
+        /// <summary>Saturation intensity (W/m^2) of the instantaneous Kerr term; NaN: none.</summary>
+        public double KerrSaturationIntensityWPerM2 { get; set; } = double.NaN;
         /// <summary>Delayed (Raman) fraction f_R of the Kerr response.</summary>
         public double RamanFraction { get; set; }
         public IDelayedResponse Raman { get; set; }
@@ -67,6 +74,13 @@ namespace UltrafastEngine.Materials
         public (string Species, double Fraction)[] GasMixture { get; set; }
         public double GasPressureBar { get; set; } = double.NaN;
         public double GasTemperatureK { get; set; } = double.NaN;
+        /// <summary>Real-gas number density divided by the ideal-gas one at <see cref="GasPressureBar"/> and <see cref="GasTemperatureK"/>
+        /// ("densityModel": "virial"); 1 for the ideal gas (the default).</summary>
+        public double GasDensityRatio { get; set; } = 1.0;
+        /// <summary>"ideal" or "virial": how the density of the gas was found from its pressure and temperature.</summary>
+        public string GasDensityModel { get; set; } = "ideal";
+        /// <summary>Warnings found while building the material (for example a virial density beyond its range); the compiler adds them to the run's warnings.</summary>
+        public List<string> Warnings { get; } = new List<string>();
         /// <summary>Photo-ionisation data of a solid (band gap etc.), used by the plasma model; null for gases (taken from GasData).</summary>
         public SolidIonizationData Ionization { get; set; }
         public string Notes { get; set; }
@@ -99,10 +113,12 @@ namespace UltrafastEngine.Materials
         {
             var copy = new Material
             {
-                Name = Name, Index = Index, IndexReference = IndexReference, Attenuation = Attenuation, N2 = N2, KerrAnisotropy = KerrAnisotropy,
+                Name = Name, Index = Index, IndexReference = IndexReference, Attenuation = Attenuation, N2 = N2, KerrAnisotropy = KerrAnisotropy, N4 = N4, N6 = N6, KerrSaturationIntensityWPerM2 = KerrSaturationIntensityWPerM2, N2Spectrum = N2Spectrum,
                 RamanFraction = RamanFraction, Raman = Raman, Lidt = Lidt, IsGas = IsGas, Notes = Notes,
-                Rotational = Rotational, GasSpecies = GasSpecies, GasMixture = GasMixture, GasPressureBar = GasPressureBar, GasTemperatureK = GasTemperatureK, Ionization = Ionization
+                Rotational = Rotational, GasSpecies = GasSpecies, GasMixture = GasMixture, GasPressureBar = GasPressureBar, GasTemperatureK = GasTemperatureK, Ionization = Ionization,
+                GasDensityRatio = GasDensityRatio, GasDensityModel = GasDensityModel
             };
+            copy.Warnings.AddRange(Warnings);
             foreach (var kv in Provenance) copy.Provenance[kv.Key] = kv.Value;
             foreach (var kv in Used) copy.Used[kv.Key] = kv.Value;
             return copy;

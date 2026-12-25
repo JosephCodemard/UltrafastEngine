@@ -1,6 +1,6 @@
 # Vendor mirror curves
 
-Digitised manufacturer curves of two mirrors, used by the [coatings reverse-engineering example](../../examples/Components/coatings-reverse-engineering/README.md).
+Digitised manufacturer curves of two mirrors, used by the [coatings reverse-engineering example](../../examples/Coatings/coatings-reverse-engineering/README.md).
 The two `PC1611` files have two columns and no header: wavelength in nm, then the value. The gold file has a header row, wavelength in µm and reflectance in per cent for P, S and unpolarised light.
 
 | file | content |

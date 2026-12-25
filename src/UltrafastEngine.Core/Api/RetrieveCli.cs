@@ -29,7 +29,7 @@ namespace UltrafastEngine.Api
             return r;
         }
 
-        /// <summary>The request for the command line <paramref name="args"/> (everything after "retrieve"); the second value is the base directory for relative paths.</summary>
+        /// <summary>The request for the command line <paramref name="a"/> (everything after "retrieve"); the second value is the base directory for relative paths.</summary>
         public static JsonObject BuildRequest(string[] a, out string baseDirectory)
         {
             baseDirectory = null;

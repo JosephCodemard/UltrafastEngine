@@ -224,7 +224,7 @@ namespace UltrafastEngine.Instruments
             var sysJson = new JsonObject().Set("format", "ultrafast-system").Set("version", 2).Set("name", "gate-arm").Set("elements", arm["elements"]);
             if (arm.Has("materials")) sysJson.Set("materials", arm["materials"]);
             var sys = Systems.SystemDescription.FromJson(sysJson);
-            double w2 = 2 * g.OmegaCenter, lam2 = 2 * Math.PI * PhysicalConstants.SpeedOfLightMPerS / w2;
+            double w2 = 2 * g.CarrierOmega, lam2 = 2 * Math.PI * PhysicalConstants.SpeedOfLightMPerS / w2;
             var runJson = new JsonObject().Set("format", "ultrafast-run").Set("version", 2)
                 .Set("pulse", new JsonObject().Set("shape", "gaussian").Set("centerWavelengthM", lam2).Set("durationFwhmS", 50 * g.DTime).Set("energyJ", 1e-9))
                 .Set("grid", new JsonObject().Set("auto", false).Set("n", n).Set("windowS", n * g.DTime));

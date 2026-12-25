@@ -4,9 +4,6 @@
     python run.py --tier fast            # a few thousand cw runs, about a minute (CI)
     python run.py --tier full --figures  # finer scans, committed figures
 
-NOTE: the PDF supplied as "Michelson 1892" is this paper (A. Perot and C. Fabry, Astrophys. J. 9, 87 (1899); the header and
-the author line say so). Nothing of Michelson's 1892 paper was available to read.
-
 The etalon is two mirrors of power reflectance R joined by a loop (the setup of the engine's FabryPerot test, docs/examples/32):
 beamSplitter m1 -> gap -> beamSplitter m2 (entered at its port b, so both mirrors reflect the inside wave alike) -> gap -> m1 port b,
 with a single-frequency source. The path difference of the interfering beams is Delta = forth + back, the paper's 2 e cos i at
@@ -57,7 +54,7 @@ class Etalon:
     def __init__(self, lam, r, forth):
         self.r, self.forth = r, forth
         self.system = etalon(r, forth)
-        self.run = b.run_spec(b.cw(lam, 1.0), grid=b.grid(window_s=1e-6))      # a 1 us window puts the carrier within 1e-9 of the request. Still needed after the 2026-11 grid fix: that fix builds PULSES at the requested
+        self.run = b.run_spec(b.cw(lam, 1.0), grid=b.grid(window_s=1e-6))      # a 1 us window puts the carrier within 1e-9 of the request. Still needed after the grid fix: that fix builds PULSES at the requested
         # carrier, but a cw source is one line of the frequency grid, so it still sits on the nearest bin (2.8e-7 off at the default window; checked, snapCarrier:false does not change it)
         s = uf.run(self.system, self.run).summary
         self.omega0 = s["outputGrid"]["omega0"]

@@ -2,7 +2,7 @@
 
 One beam line with the optical-component models: two off-axis mirrors make a 1.0 mm beam astigmatic (1.156 / 1.134 mm), a lens focuses it to 0.14 mm in a fused-silica plate, and the polarisation optics, Faraday rotator, wavefront error and chirped mirrors each read as worked out by hand (B = 0.46 rad, 20 % of the energy transmitted).
 
-**The story.** A real beam line is a chain of components, each with its own physics: mirrors that focus differently in the two planes
+A real beam line is a chain of components, each with its own physics: mirrors that focus differently in the two planes
 when used off axis, waveplates whose retardance depends on the wavelength, a thin-film polariser, a Faraday rotator, a
 wavefront error, dispersive mirrors and a lens. This example puts one of each ([Optical components](../../../reference/components.md))
 on one line and lets the engine track a Gaussian beam through it. No element has a `beam` of its own: the run's `inputBeam`
@@ -15,14 +15,18 @@ exp(-(2π σ/λ)²).
 
 *The overview figure of this example's run (`python make_figures.py` redraws it; the file is `hero.png`).*
 
-**Layout** (`components.ufs`, `run.json`): a 120 fs, 20 µJ pulse at 1030 nm polarised along x, and an `inputBeam` with w0M = 1.0e-3 at
+## What it models
+
+In `components.ufs`, `run.json`: a 120 fs, 20 µJ pulse at 1030 nm polarised along x, and an `inputBeam` with w0M = 1.0e-3 at
 zWaistM = 0. The line: two R = 2 m mirrors at `aoiDeg` = 8 separated by 2 m (a 1:1 telescope), a 10th-order quartz half-wave plate at
 22.5°, a thin-film polariser (HfO2/SiO2 stack at 56°, keeps p), a 20 mm TGG Faraday rotator (45°), a neutral-density filter (OD 0.3),
 a wavefront element (0.1 wave rms of astigmatism over a 3 mm radius), four dispersive-mirror bounces (-200 fs² each, ±40 fs² ripple in
 complementary pairs), a lens (f = 0.5 m) and a 3 mm fused-silica plate near the focus. Instruments: two polarimeters, an energy meter at the
 polariser, a spectrometer and a pulse summary. About 0.1 s.
 
-**Run it** in the example folder. The two tabs run the same simulation; the Python tab also prints the key readings quoted below.
+## Run it
+
+Run it in the example folder. The two tabs run the same simulation; the Python tab also prints the key readings quoted below.
 
 === "CLI"
 
@@ -80,7 +84,9 @@ polariser, a spectrometer and a pulse summary. About 0.1 s.
     B-integral: plate 0.43 of 0.46 rad
     ```
 
-**What it shows.** Readings in `results/summary.json`:
+## What you get
+
+Readings in `results/summary.json`:
 
 * **Beam tracking.** `elements[].values.trackedBeamRadiusXM` / `YM`: the two R = 2 m mirrors at 8° focus x and y differently
   (f_t = 0.990 m, f_s = 1.010 m, see their notes), so the beam leaves the telescope slightly astigmatic (1.156 / 1.134 mm); the
@@ -101,6 +107,8 @@ polariser, a spectrometer and a pulse summary. About 0.1 s.
 Try: remove `"inputBeam"` from `run.json` (`input_beam=` in Python): tracking switches off and the plate is propagated linearly (no
 beam), with a warning; or set `"aoiDeg": 30` on the mirrors and watch the astigmatism grow.
 
-**Limits.** The peak power in the plate is 6.9 times the critical power for self-focusing and the engine warns that Kerr lensing is
+## Limits
+
+The peak power in the plate is 6.9 times the critical power for self-focusing and the engine warns that Kerr lensing is
 not modelled in 1-D; add a `transverse` model to the plate to resolve it. The n2 values come from the catalogue and are about 30 %
 uncertain (the run notes say so).

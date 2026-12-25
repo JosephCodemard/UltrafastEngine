@@ -2,7 +2,7 @@
 
 A scene of five letters on a clutter background and a matched filter for the letter T in the Fourier plane of a 4f system: one pass of light puts a peak at the centre of both T copies, and the engine's map agrees with the correlation theorem in numpy to the pixel.
 
-**The story.** Finding a pattern in a scene is a correlation, which costs N⁴ multiply-accumulates on N x N pixels when done directly. A
+Finding a pattern in a scene is a correlation, which costs N⁴ multiply-accumulates on N x N pixels when done directly. A
 4f system does it in one pass of light: the first lens takes the scene to the Fourier plane, a mask there multiplies it by the conjugate
 transform of the pattern (a matched filter), and the second lens takes the product back. Where the pattern sits in the scene, the output
 has a bright peak. The engine's output is checked against the correlation theorem (FFT, multiply by H, inverse FFT) in numpy.
@@ -14,11 +14,15 @@ has a bright peak. The engine's output is checked against the correlation theore
 *The animation opens the Fourier-plane aperture from 3 % to 100 % of the Nyquist frequency: the output forms, and the peak of the T
 against the strongest decoy sharpens.*
 
-**Layout** (`correlator.py`): object (256 x 256 pixels of 20 µm, 800 nm) → gap f → lens f → gap f (Fourier plane) → **mask** → gap f → lens f → gap f →
+## What it models
+
+In `correlator.py`: object (256 x 256 pixels of 20 µm, 800 nm) → gap f → lens f → gap f (Fourier plane) → **mask** → gap f → lens f → gap f →
 image, with f = N dx² / λ = 128 mm. The mask is H = conj(FFT(pattern)), written as a `mask` of kind `file` (amplitude and `phase_rad`).
 Two Fourier transforms in a row invert the image; `upright()` undoes that so peaks line up with the scene. About 1 s.
 
-**Run it** in the example folder. The scene and the filter are made by `correlator.py`; the CLI tab runs the whole script (checks included) and the
+## Run it
+
+Run it in the example folder. The scene and the filter are made by `correlator.py`; the CLI tab runs the whole script (checks included) and the
 Python tab is its core with the system written out with the builders. Both print the same lines.
 
 === "CLI"
@@ -109,7 +113,9 @@ Python tab is its core with the system written out with the builders. Both print
 
 To draw the figures: `python make_figures.py` (optional).
 
-**What it shows.** Both T copies are the two highest peaks, at their true centres (offset 0, 0 pixels); the nearest decoy (the E)
+## What you get
+
+Both T copies are the two highest peaks, at their true centres (offset 0, 0 pixels); the nearest decoy (the E)
 reaches 0.64 of the weaker T. Peak positions agree with numpy to the pixel and heights to 0.5 %. The relative l2 error of the whole
 map is about 4 % (printed as a bound, 5 %): the mask carries a different phase at every pixel, and the engine samples it on the grid.
 
@@ -117,6 +123,8 @@ map is about 4 % (printed as a bound, 5 %): the mask carries a different phase a
 system once: 4 f / c = 1.7 ns. See [parallelism-and-time](../parallelism-and-time/README.md) for how this scales, and for what the
 engine's own run time means.
 
-**Limits.** The mask is passive: |H| cannot exceed 1, so the largest value is scaled to 1 (only the overall brightness changes). The sampling
+## Limits
+
+The mask is passive: |H| cannot exceed 1, so the largest value is scaled to 1 (only the overall brightness changes). The sampling
 rule f = N dx² / λ keeps the lens phase and the Fourier plane inside the grid; a scene that fills the grid right to its edge would wrap
 around. The peak heights are three-digit values that depend on the clutter seed and on how the mask phase is sampled.

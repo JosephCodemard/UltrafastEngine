@@ -46,6 +46,7 @@ option reference cannot show; they do not repeat every key.
 | `polarization` | default `"x"`; `"x"`, `"y"`, `"45"`, `"-45"`, `"rcp"`, `"lcp"`, `{ "angleDeg", "ellipticity" }`, or `[exRe, exIm, eyRe, eyIm]` |
 | `spectrum` | a measured spectrum: `{ "wavelengthsM", "intensity", "phaseRad" }` or `{ "csv": "file.csv", "wavelengthUnit": "nm" }` (columns: wavelength, intensity per unit wavelength, optional phase); `wavelengthsNm`, `wavelengthUnit` (default `nm`), `background` (a number, `"auto"`, `"min"` or `"none"`, the default), `threshold`, `resolutionM` (the recording spectrometer's FWHM), `deconvolve` (remove it by Richardson–Lucy, `deconvolveIterations`, default 30) and `extrapolate` (`"zero"`: no light outside the measured wavelengths, default; `"gaussian"`: Gaussian tails fitted to the data). Rows are sorted, repeated wavelengths merged, non-finite rows dropped. See [Measured data](measured-data.md#measured-input-spectra) |
 | `delayS` | time offset |
+| `secondColour` | a second pulse at a harmonic of the carrier (two-colour input, [THz](thz.md#two-colour-input)) |
 | `pedestal` | list of contrast components added to the pulse ([below](#pedestal)) |
 
 A measured spectrum is known only over the wavelengths it covers and at the resolution it was recorded with. The run
@@ -144,8 +145,11 @@ error, and `tail` carries the satellites on a second, long, linear grid instead 
 | `fieldMode` | `auto` | `envelope`, `carrier` (real field everywhere), `auto` (where a model asks) |
 | `fieldHarmonic` | 3 | highest harmonic the carrier-resolved grid holds |
 | `absoluteIndex` | true | add air dispersion to air paths quoted relative to air |
+| `thzSplitHz` | 0 (off) | THz split frequency of carrier-resolved propagation ([THz](thz.md)) |
+| `carryThz` | false | carry the THz field to the later elements ([THz](thz.md#carrying-the-thz-to-later-elements)) |
 | `polarization` | `jones` | or `scalar` (s/p averaged) |
 | `losses` | true | `false` removes flat loss terms (quick "what if lossless") |
+| `angleResolvedCoatings` | true | coatings and interfaces act on a carried transverse profile with r(ω, k) ([Coatings](coatings.md#angle-dependence-on-a-transverse-profile)) |
 | `beamTracking` | `auto` | Gaussian beam (q) tracking through the system: `auto` (on when there is a Gaussian `inputBeam`), `on`, `off` ([Components](components.md#gaussian-beam-tracking)) |
 | `spatioTemporal` | `auto` | angular / spatial dispersion and pulse-front tilt carried with the tracked beam: `auto` (their group-delay dispersion applied unless an element has traced `groupDelayS`), `on`, `track` (reported only), `profile` (carried by a cartesian profile), `off` ([Components](components.md#spatio-temporal-couplings)) |
 | `ionization` | false | photo-ionisation and plasma in every nonlinear bulk element: `true` or `{ "model": "ppt", ... }` ([Ionisation](ionization.md)) |
@@ -236,6 +240,16 @@ relative to the peak, interpolated linearly in the logarithm) T is the measured 
 times the simulated source must be scaled to explain the measurement (0.5: the real ghost is half as strong as modelled). A synthetic pedestal built
 as 0.5 times the input source plus 2 times the ghosts is recovered as 0.5 and 2 to 1e-6. The relative weights keep the weak far pedestal from being
 ignored next to the strong near one; `weightFloor` (default 1e-3) stops noise-level samples from dominating.
+
+**Scale not available.** A source whose alone trace adds no energy to the fitted samples (for example the ghosts when no ghost reaches a window) has
+no defined scale: any value fits equally well. The engine leaves it out of the fit and writes `null` in `fit.scales` (shown as n/a) with a note, instead of a
+huge arbitrary number. Python reads it as `None`; test `scales[source] is None` before dividing by it.
+
+**Ghost inside a window.** A ghost that arrives inside a window interferes with the other light there (the FID of the air lines, a pre-pulse). Their
+cross term lands in `interactionJ` and can be several times the share of the weaker source (with the ghost of a 3 mm plate at 29 ps in a window of 20 to 100 ps,
+2.5 times the water share), so the shares of the other sources in that window are not reliable. The window gets `ghostInWindow: true` in its output when the
+ghost's alone energy there exceeds 1e-6 of the window's energy, and the run warns with the window and the fix: choose windows that no ghost reaches, and
+list every source of ghosts (plate faces, filters, windows) so none is missed.
 
 **Limits.**
 

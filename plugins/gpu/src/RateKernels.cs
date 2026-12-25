@@ -1,4 +1,4 @@
-// RateKernels.cs -- device kernels and host side of the rate-equation gain jobs (WP G5; core: Numerics/RateEquationDevice.cs).
+// RateKernels.cs -- device kernels and host side of the rate-equation gain jobs (core: Numerics/RateEquationDevice.cs).
 //
 // What it does. The jobs of FiberRateEquations and GainCrystal run here with the same arithmetic as the CPU code, in double precision
 // (the block is compiled only into the default program, not the single-precision one, so FP32-only devices and Metal never see it):
@@ -25,7 +25,7 @@ namespace UltrafastEngine.Plugins.Gpu
         /// <summary>The kernels (appended to <see cref="Kernels.Source"/>; double precision only).</summary>
         public const string Body = @"
 #ifndef UF_SINGLE
-/* ---------------------------------------------------------------- rate-equation gain (WP G5): double precision only */
+/* ---------------------------------------------------------------- rate-equation gain: double precision only */
 #ifdef UF_OPENCL
 #define LPTR __local
 #define GSYNC() barrier(CLK_LOCAL_MEM_FENCE | CLK_GLOBAL_MEM_FENCE)
@@ -278,8 +278,8 @@ DEVFN double uf_fn_scale(double fluence, double fsat, double g0)
 {
     if (!(g0 > 0.0) || fabs(log(g0)) < 1e-12 || !(fsat > 0.0)) return 1.0;
     double x = fluence / fsat;
-    if (x < 1e-9) return 1.0;
-    double lnArg = x < 700.0 ? log(1.0 + g0 * (exp(x) - 1.0)) : x + log(g0);
+    if (!(x > 0.0)) return 1.0;
+    double lnArg = x < 700.0 ? log1p(g0 * expm1(x)) : x + log(g0);   /* log1p / expm1: no cancellation for small x (as the CPU) */
     if (!(lnArg > 0.0)) return 1.0;
     double lnG = log(lnArg / x);
     double s = lnG / log(g0);
@@ -332,6 +332,7 @@ KERNEL void uf_gc_fastpass(int Nz, int C, int c, int reverse, int nb, G const do
                 case FiberMarchJob j: March(s, j); break;
                 case CrystalPumpJob j: Pump(s, j); break;
                 case CrystalPassJob j: Pass(s, j); break;
+                case CrystalFullPassJob j: GainPass.Run(s, j); break;
                 default: throw new GpuException("unknown rate-equation job " + job.GetType().Name);
             }
         }

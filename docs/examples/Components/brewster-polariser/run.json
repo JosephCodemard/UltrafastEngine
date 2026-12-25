@@ -1,0 +1,9 @@
+{
+  "$schema": "../../../../schemas/run.schema.json",
+  "format": "ultrafast-run", "version": 2,
+  "name": "brewster-plate",
+  "pulse": { "shape": "gaussian", "centerWavelengthM": 1.03e-6, "durationFwhmS": 200e-15, "energyJ": 2e-6, "polarization": "x" },
+  "inputBeam": { "kind": "gaussian", "w0M": 0.3e-3, "zWaistM": 0.0 },
+  "physics": { "selfSteepening": false, "raman": false },
+  "instruments": [ { "kind": "pulseSummary", "at": "end" } ]
+}

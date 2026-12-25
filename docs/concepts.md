@@ -21,6 +21,10 @@ e(t) = sqrt(2) Re{a(t) exp(-i omega0 t)} so that the cycle average of e^2 is the
 * positive GDD puts red first; Kerr SPM is +i gamma |A|^2 A; self-steepening is (1 + Omega/omega0);
   Raman red-shifts. The test-suite checks all of these directions explicitly.
 
+**Noise is off unless asked for.** A pulse without a `noise` key carries no shot noise and the run is deterministic. With a `noise` object the kind defaults to
+`onePhotonPerMode` and the seed to 1. Switch it on for modulation instability, noise-seeded supercontinuum, Raman from vacuum and soliton-fission seeding
+([Shot noise and determinism](reference/nonlinear.md#shot-noise-and-determinism)).
+
 ## Co-moving frame and lab time
 
 Each element's carrier phase and carrier group delay are removed before it is applied, i.e. the pulse is
@@ -60,7 +64,9 @@ they are placed.
 Every linear term carries a **mechanism** tag -- `dispersion`, `absorption`, `fresnel`, `coating`, `clip`,
 `scatter`, `grating`, `filter`, `polarization`, `transmission`, `ghost`, `custom` -- and the energy each removes is
 booked to it. Inside nonlinear segments the energy change is booked as `absorption` (absorbing medium or
-user responses), `raman+numerical` or `numerical`. Other entries have their own names: `ASE (spontaneous emission)`
+user responses), `raman+numerical` or `numerical`, with `time-varying index+` in front when a real time-varying index
+override shifts the frequency of the light (`time-varying index+numerical`, `time-varying index+raman+numerical`); a Kerr-only nonlinear coating books its change as `self-steepening` (it keeps the
+photon number, not the energy) or, without self-steepening, `numerical`. Other entries have their own names: `ASE (spontaneous emission)`
 and `from pump (aux)` (energy brought in, negative), `harmonics (out of band)` (carrier-resolved field), `to <field>`
 (by-products of a crystal), `mode mismatch`, `virtual output <port>`, `left in loop` and `earlier passes` (loops) in
 Branched systems. The sum of the loss budget equals the input minus output energy exactly.
@@ -143,7 +149,7 @@ this costs, and report spatial chirp, angular dispersion and pulse-front tilt. T
 `physics.fieldMode` is `auto`, `envelope` or `carrier`. In `carrier` mode (or `auto` when a time response declares
 `carrierResolved`) the element propagates the real field on a finer grid reaching `physics.fieldHarmonic` times the
 carrier frequency, so third-harmonic generation, broadband chi(2) and optical-cycle effects emerge without envelope
-approximations. The mode is scalar and runs on the CPU ([Nonlinear physics](reference/nonlinear.md#carrier-resolved-field-model)).
+approximations. The mode is scalar unless a cubic Kerr anisotropy or a plasma with a y component needs both; the scalar form also runs on a [GPU](plugins/gpu.md) ([Nonlinear physics](reference/nonlinear.md#carrier-resolved-field-model)).
 
 ## Measured data
 
@@ -174,4 +180,4 @@ The `physics` object of the run spec switches model ingredients without editing 
 
 The table lists the main switches; the full list with defaults is in the [option reference](reference/options.md).
 
-**Where next.** Worked examples for every topic are listed in [Examples](examples/README.md) (65 folders in 13 groups); what each plugin checks is in its page under "What is checked" ([plugins](plugins/index.md)) and in [Testing](testing.md).
+**Where next.** Worked examples for every topic are listed in [Examples](examples/README.md) (65 folders in 13 groups); what each plugin checks is in its page under "What is checked" ([plugins](plugins/index.md)) and in [Testing](contributing/testing.md).

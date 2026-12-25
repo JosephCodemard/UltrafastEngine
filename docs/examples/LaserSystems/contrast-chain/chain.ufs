@@ -1,5 +1,5 @@
 {
-  // Example 22: how a post-pulse becomes a pre-pulse in a CPA chain (tutorial 5).
+  // Example 22: how a post-pulse becomes a pre-pulse in a CPA chain.
   // Stretcher -> uncoated window (its ghost is a post-pulse) -> Kerr medium (a YAG rod standing in for the
   // amplifier) -> compressor. The Kerr medium turns the ghost into a pre-pulse after compression.
   "$schema": "../../../../schemas/ufs.schema.json",

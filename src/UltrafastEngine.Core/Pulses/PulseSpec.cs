@@ -68,6 +68,26 @@ namespace UltrafastEngine.Pulses
         public List<string> PedestalWarnings { get; } = new List<string>();
         /// <summary>Quantum noise added to the input: {"kind": "onePhotonPerMode" | "none", "seed": n, "polarization": "same" | "both"}.</summary>
         public JsonObject Noise { get; set; }
+        /// <summary>A second colour at a harmonic of the carrier (pulse.secondColour), or null.</summary>
+        public SecondColourSpec SecondColour { get; set; }
+
+        /// <summary>E2 cos(Harmonic w0 t + RelativePhaseRad) beside the pulse: <see cref="EnergyFraction"/> of the total energy.</summary>
+        public sealed class SecondColourSpec
+        {
+            public int Harmonic = 2;
+            public double EnergyFraction;
+            public double RelativePhaseRad;
+            public double DurationFwhmS = double.NaN;
+            public double DelayS;
+        }
+
+        /// <summary>The intensity FWHM of the second colour (default: the pulse's transform-limited FWHM / sqrt 2).</summary>
+        public double SecondColourDurationS(double mainDurationS) => !double.IsNaN(SecondColour.DurationFwhmS) ? SecondColour.DurationFwhmS : mainDurationS / Math.Sqrt(2);
+
+        /// <summary>The half-band (rad/s, from the carrier) a grid needs to hold the second colour: (harmonic - 1) w0 plus twice the -40 dB
+        /// half-width of its Gaussian spectrum; 0 without a second colour.</summary>
+        public double SecondColourHalfBandRad(double omega0, double mainDurationS) =>
+            SecondColour == null ? 0 : (SecondColour.Harmonic - 1) * omega0 + 2 * 2 * Math.Sqrt(Math.Log(2) * Math.Log(1e4)) / SecondColourDurationS(mainDurationS);
 
         public static PulseSpec FromJson(JsonObject o, string baseDirectory, string origin = "pulse")
         {
@@ -89,6 +109,20 @@ namespace UltrafastEngine.Pulses
             var ch = o.GetObject("chirp");
             if (ch != null) { p.Gdd = ch.GetDouble("gddS2", ch.GetDouble("gddFs2", 0) * 1e-30); p.Tod = ch.GetDouble("todS3", ch.GetDouble("todFs3", 0) * 1e-45); p.Fod = ch.GetDouble("fodS4", ch.GetDouble("fodFs4", 0) * 1e-60); }
             if (o.Has("polarization")) { p.Polarization = ParsePolarization(o["polarization"], origin); p.PolarizationText = o["polarization"].ToJson(false); }
+            var sc = o.GetObject("secondColour");
+            if (sc != null)
+            {
+                p.SecondColour = new SecondColourSpec
+                {
+                    Harmonic = sc.GetInt("harmonic", 2), EnergyFraction = sc.GetDouble("energyFraction", double.NaN), RelativePhaseRad = sc.GetDouble("relativePhaseRad", 0),
+                    DurationFwhmS = sc.GetDouble("durationFwhmS", double.NaN), DelayS = sc.GetDouble("delayS", 0)
+                };
+                if (p.SecondColour.Harmonic < 2) throw new JsonException(origin + ".secondColour.harmonic must be an integer of at least 2.");
+                if (!(p.SecondColour.EnergyFraction > 0 && p.SecondColour.EnergyFraction < 1)) throw new JsonException(origin + ".secondColour.energyFraction (required) must lie between 0 and 1.");
+                if (!double.IsNaN(p.SecondColour.DurationFwhmS) && !(p.SecondColour.DurationFwhmS > 0)) throw new JsonException(origin + ".secondColour.durationFwhmS must be > 0.");
+                if (o.GetString("shape", "gaussian").Equals("cw", StringComparison.OrdinalIgnoreCase)) throw new JsonException(origin + ".secondColour needs a pulsed source (shape cw is a single line).");
+                if (double.IsNaN(p.EnergyJ) && double.IsNaN(p.AveragePowerW)) throw new JsonException(origin + ".secondColour needs energyJ, or averagePowerW + repRateHz (a peak power does not fix the energy of a two-colour pulse).");
+            }
             if (o.TryGet("noise", out var nv) && !nv.IsNull)
             {
                 p.Noise = nv.Kind == JsonKind.Object ? nv.AsObject() : nv.Kind == JsonKind.String ? new JsonObject().Set("kind", nv.AsString()) : null;
@@ -288,12 +322,13 @@ namespace UltrafastEngine.Pulses
             if (shape != "cw")
             {
                 double wc = 2 * Math.PI * PhysicalConstants.SpeedOfLightMPerS / ResolveCenterWavelengthM();
-                if (Math.Abs(wc - grid.OmegaCenter) <= grid.DOmega) carrierShift = wc - grid.OmegaCenter;
+                // on a grid whose centre was moved off the carrier the offset is large; a pulse of another colour is built at the grid's carrier
+                carrierShift = Math.Abs(wc - grid.CarrierOmega) <= grid.DOmega ? wc - grid.OmegaCenter : grid.CarrierOmega - grid.OmegaCenter;
             }
             if (shape == "cw")
             {
                 int best = 0;
-                for (int i = 1; i < n; i++) if (Math.Abs(grid.OmegaOffset[i]) < Math.Abs(grid.OmegaOffset[best])) best = i;
+                for (int i = 1; i < n; i++) if (Math.Abs(grid.CarrierOffset[i]) < Math.Abs(grid.CarrierOffset[best])) best = i;
                 a[best] = Complex.One;
             }
             else if (shape == "spectrum")
@@ -373,8 +408,9 @@ namespace UltrafastEngine.Pulses
                     a[i] *= Complex.FromPolarCoordinates(1, Gdd * d * d / 2 + Tod * d * d * d / 6 + Fod * d * d * d * d / 24);
                 }
             if (shape == "spectrum" && DelayS != 0)
-                for (int i = 0; i < n; i++) a[i] *= Complex.FromPolarCoordinates(1, grid.OmegaOffset[i] * DelayS);
+                for (int i = 0; i < n; i++) a[i] *= Complex.FromPolarCoordinates(1, grid.CarrierOffset[i] * DelayS);
 
+            if (SecondColour != null) a = AddSecondColour(grid, a, carrierShift);
             var ax = new Complex[n]; var ay = new Complex[n];
             for (int i = 0; i < n; i++) { ax[i] = a[i] * pol.Ex; ay[i] = a[i] * pol.Ey; }
             var pulse = new PulseField(grid, ax, ay, RepRateHz);
@@ -390,6 +426,32 @@ namespace UltrafastEngine.Pulses
             var built = new PulseField(grid, ax, ay, RepRateHz);
             if (Pedestal.Count > 0) built = Pedestals.Apply(built, Pedestal, pol);
             return Noise != null && withNoise ? Pedestals.QuantumNoise(built, Noise) : built;
+        }
+
+        /// <summary>Adds the second colour to the main envelope spectrum <paramref name="main"/> (unit polarisation): both parts are scaled to their
+        /// share of the same energy, so that the common scaling that follows sets the total. Its field is E2 cos(h w0 t + phi), with w0 the
+        /// pulse carrier.</summary>
+        private Complex[] AddSecondColour(FrequencyGrid grid, Complex[] main, double carrierShift)
+        {
+            int n = grid.N;
+            double wc = grid.OmegaCenter + carrierShift;                       // the pulse carrier on this grid
+            double offset = SecondColour.Harmonic * wc - grid.OmegaCenter;     // A2 exp(-i offset t) is the harmonic on the grid's frame
+            double mainTl = double.IsNaN(ResolveDurationS()) ? 0 : ResolveDurationS();
+            if (mainTl <= 0 && double.IsNaN(SecondColour.DurationFwhmS)) throw new JsonException("pulse.secondColour.durationFwhmS is required when the pulse has no durationFwhmS (measured spectrum).");
+            double tau = SecondColourDurationS(mainTl), sigma = tau / (2 * Math.Sqrt(2 * Math.Log(2)));
+            var t2 = new Complex[n];
+            for (int i = 0; i < n; i++)
+            {
+                double t = grid.Time[i] - DelayS - SecondColour.DelayS;
+                t2[i] = Complex.FromPolarCoordinates(Math.Exp(-t * t / (4 * sigma * sigma)), -offset * grid.Time[i] - SecondColour.RelativePhaseRad);
+            }
+            var second = SpectralTransform.TimeToFreq(t2);
+            double e1 = 0, e2 = 0;
+            for (int i = 0; i < n; i++) { e1 += main[i].Real * main[i].Real + main[i].Imaginary * main[i].Imaginary; e2 += second[i].Real * second[i].Real + second[i].Imaginary * second[i].Imaginary; }
+            double f = SecondColour.EnergyFraction, s1 = Math.Sqrt((1 - f) / e1), s2 = Math.Sqrt(f / e2);
+            var sum = new Complex[n];
+            for (int i = 0; i < n; i++) sum[i] = s1 * main[i] + s2 * second[i];
+            return sum;
         }
 
         /// <summary>The share of the measured spectrum's energy that falls inside the grid's band (the part of the data range the grid covers).
@@ -552,6 +614,7 @@ namespace UltrafastEngine.Pulses
                 d += pr.PhaseRad != null ? ", with phase" : ", flat phase";
                 d += SpectrumExtrapolate == "gaussian" ? ", Gaussian tails outside)" : ", no light outside)";
             }
+            if (SecondColour != null) d += string.Format(ci, ", second colour: harmonic {0}, {1:G3} of the energy, phase {2:G4} rad", SecondColour.Harmonic, SecondColour.EnergyFraction, SecondColour.RelativePhaseRad);
             if (Gdd != 0) d += ", GDD " + (Gdd * 1e30).ToString("G4", ci) + " fs^2";
             if (Tod != 0) d += ", TOD " + (Tod * 1e45).ToString("G4", ci) + " fs^3";
             d += ", pol " + PolarizationText;

@@ -1,0 +1,14 @@
+{
+  "title": "Manufacturing tolerances by Monte Carlo",
+  "summary": "With 2 % thickness errors a single MgF2 layer on BK7 has R = 1.820 +- 0.094 % at 800 nm, equal to the Airy formula averaged by quadrature, and the delta method gives the same 0.094 % there but 0 at the 1030 nm quarter wave, where the true spread is 0.0042 %; near a Gires-Tournois resonance it is wrong by a factor of two.",
+  "group": "Coatings",
+  "script": "monte_carlo.py",
+  "plugins": [
+    "coatings"
+  ],
+  "figures": [
+    "hero.png"
+  ],
+  "wave": 2,
+  "python": true
+}

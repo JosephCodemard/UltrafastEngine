@@ -1,7 +1,7 @@
 """Deterministic layout of a branched system's graph (no drawing, no matplotlib): layers, lanes, grouped runs, loop arcs, orthogonal routes.
 
 ``layout_graph(summary)`` reads ``summary["elements"]`` and ``summary["graph"]`` (links, loops, virtual ports) and returns a
-:class:`GraphLayout` of plain dicts, so the same system always gives the same picture (decision V2) and tests can assert on positions.
+:class:`GraphLayout` of plain dicts, so the same system always gives the same picture and tests can assert on positions.
 
     nodes   [{"id", "type", "members": [ids], "repeat", "layer", "x", "y"}]       one per box; a run of identical elements is one node (xN)
     edges   [{"from", "port", "to", "kind", "points": [(x, y), ...], "label_at", ...}]

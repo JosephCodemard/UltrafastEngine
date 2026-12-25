@@ -130,7 +130,7 @@ namespace UltrafastEngine.Numerics
         public static List<ComputeDeviceInfo> AllDevices()
         {
             var l = new List<ComputeDeviceInfo> { new ComputeDeviceInfo { Backend = "cpu", Index = 0, Name = Environment.ProcessorCount + " cores", DoublePrecision = true,
-                Notes = "SIMD " + (ComplexKernels.Accelerated ? "on" : "off") + ", FFT " + Fft.Provider.Name } };
+                Notes = "SIMD " + (ComplexKernels.Accelerated ? "on" : "off") + ", FFT " + Fft.Provider.Name + ", CPU maths " + CpuMath.Current.Name } };
             foreach (var b in Available.OfType<IDeviceBackend>()) l.AddRange(b.Devices);
             return l;
         }

@@ -181,7 +181,7 @@
    "key": "eng_two_both_correct_fraction",
    "expected": 0.5,
    "tolerance": 0.2,
-   "source": "p. 3009: twin appears randomly; ours is biased to the wrong direction (repro_2.py)",
+   "source": "p. 3009: twin appears randomly; ours is right in every start through the direction check, so this soft check fails (repro_2.py)",
    "hard": false
   }
  ]

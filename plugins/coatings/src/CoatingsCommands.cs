@@ -1,7 +1,12 @@
 // CoatingsCommands.cs -- the JSON face of the coatings plugin: request in, reply out (units in the key names).
 //
+// "overrides" (the commands in TakeOverrides): layer rules on the request's stack (Physics/LayerOverrides.cs), target "coating:*"; the reply
+// gets one "User override active" line per rule in "warnings".
 //   coatings.response            {stack, wavelengthsM, aoiDeg = 0, pol = "both" | "s" | "p", holdKx = false}
 //                                -> per polarisation: reflectance, transmittance, absorptance, phaseRad, groupDelayFs, gddFs2, todFs3, reRe/reIm, spPhaseRad
+//                                optional "substrateSlab": {thicknessM, back?: {layers | quarterWave design, medium?}}: also per polarisation "incoherent": {reflectance,
+//                                transmittance, absorptance, frontReflectance, ..., singlePassTransmission} with the substrate as a thick slab (incoherent sum, SubstrateAnalysis.cs)
+// Calculators (CalculatorCommands.cs): coatings.material, .admittance, .ellipsometry, .map, .band_average, .loss_budget, .lidt_ranking.
 //   coatings.field_map           {stack, wavelengthM, aoiDeg, pol, pointsPerLayer = 64, incidentPoints = 0}
 //                                -> layers[]: material, thicknessM, zM[] (depth from the top), intensityRel[], integralIntensityM, storedEnergyS, absorbedFraction,
 //                                   kerrWeightM, peakLocalIntensityRel (the Level 1 Kerr weight int eta w dz per unit n2 and the largest local intensity eta; WP K8b; absent for r = 0)
@@ -9,6 +14,7 @@
 //   coatings.penetration         {stack, wavelengthM, aoiDeg, pol} -> per material: storedEnergyFs, effectiveDepthM, intensityWeightedPathM; wignerDelayFs, groupDelayFs
 //   coatings.emulate_measurement {stack, wavelengthsM, aoiDeg, pol, instrument: {resolutionM, windowFs, smoothingM}}
 //   coatings.causal_complete     {wavelengthsM, reflectance} -> phaseRad, groupDelayFs, gddFs2 (minimum phase by Kramers-Kronig)
+//   coatings.to_coating, .from_coating   a stack <-> a core `coating` of kind `stack` (CoatingExchange.cs)
 // WP K6 (Design.cs, Tolerances.cs): design generators and tolerances; each design returns {stack, info} with a stack that the commands above read.
 //   coatings.bragg               {H, L, pairs, lambda0M, aoiDeg, pol, endWithH = true, incident, substrate}
 //   coatings.chirped             {H, L, lambdaStartM, lambdaEndM, layers, law = "linear" | "quadratic", chirpQuadraticFraction = 0.5, matchingPairs = 0, arLayers = 0, arQwot[], aoiDeg, pol, ...}
@@ -24,6 +30,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using UltrafastEngine.Models;
 using UltrafastEngine.Numerics;
 using UltrafastEngine.Physics;
 using UltrafastEngine.Serialization;
@@ -34,10 +41,33 @@ namespace UltrafastEngine.Plugins.Coatings
     {
         public static readonly string[] Names = { "coatings.response", "coatings.field_map", "coatings.n2leff", "coatings.penetration", "coatings.emulate_measurement", "coatings.causal_complete",
             "coatings.bragg", "coatings.chirped", "coatings.double_chirped", "coatings.gti", "coatings.monte_carlo",
-            "coatings.nonlinear_tmm", "coatings.fdtd", "coatings.nonlinear_compare", "coatings.fit_stack" };
+            "coatings.nonlinear_tmm", "coatings.fdtd", "coatings.nonlinear_compare", "coatings.fit_stack",
+            "coatings.material", "coatings.admittance", "coatings.ellipsometry", "coatings.map", "coatings.band_average", "coatings.loss_budget", "coatings.lidt_ranking",
+            "coatings.to_coating", "coatings.from_coating", "coatings.thermal" };
         private const double C = PhysicalConstants.SpeedOfLightMPerS;
 
+        /// <summary>Commands whose "stack" takes the request's "overrides" (layer rules, docs/reference/coatings.md#overriding-layers).</summary>
+        public static readonly string[] TakeOverrides = { "coatings.response", "coatings.field_map", "coatings.penetration", "coatings.emulate_measurement", "coatings.n2leff",
+            "coatings.monte_carlo", "coatings.nonlinear_tmm", "coatings.fdtd", "coatings.nonlinear_compare", "coatings.admittance", "coatings.ellipsometry", "coatings.map",
+            "coatings.band_average", "coatings.loss_budget", "coatings.lidt_ranking", "coatings.thermal" };
+
         public static JsonObject Run(string name, JsonObject req)
+        {
+            var ov = req.GetArray("overrides");
+            if (ov == null || ov.Count == 0) return RunCore(name, req);
+            if (!TakeOverrides.Contains(name))
+                throw new JsonException(name + ": \"overrides\" is not read by this command. Commands that take layer overrides: " + string.Join(", ", TakeOverrides) + ".");
+            var reply = RunCore(name, req);
+            // one "user override active" line per rule (as in a run's warnings)
+            var rules = OverrideSet.Parse(ov, Models.ModelSource.RunOverride, "request");
+            var w = reply.GetArray("warnings") ?? new JsonArray();
+            foreach (var r in rules)
+                w.Add("User override active: " + r.Target + " / " + r.Property + " (" + Models.OverrideRule.ModeName(r.Mode) + ", " + r.Origin + ") on layer " + r.Layer.ToJson(false) + ".");
+            reply.Set("warnings", w);
+            return reply;
+        }
+
+        private static JsonObject RunCore(string name, JsonObject req)
         {
             switch (name)
             {
@@ -47,15 +77,25 @@ namespace UltrafastEngine.Plugins.Coatings
                 case "coatings.penetration": return Penetration(req);
                 case "coatings.emulate_measurement": return Emulate(req);
                 case "coatings.causal_complete": return CausalComplete(req);
+                case "coatings.to_coating": return CoatingExchange.ToCoating(req);
+                case "coatings.from_coating": return CoatingExchange.FromCoating(req);
                 case "coatings.bragg": return Design.Bragg(req);
                 case "coatings.chirped": return Design.Chirped(req, false);
                 case "coatings.double_chirped": return Design.Chirped(req, true);
                 case "coatings.gti": return Design.Gti(req);
                 case "coatings.monte_carlo": return Tolerances.MonteCarlo(req);
                 case "coatings.fit_stack": return FitStack.Run(req);
+                case "coatings.thermal": return ThermalCommands.Thermal(req);
                 case "coatings.nonlinear_tmm":
                 case "coatings.fdtd":
                 case "coatings.nonlinear_compare": return NonlinearValidationCommands.Run(name, req);
+                case "coatings.material":
+                case "coatings.admittance":
+                case "coatings.ellipsometry":
+                case "coatings.map":
+                case "coatings.band_average":
+                case "coatings.loss_budget":
+                case "coatings.lidt_ranking": return CalculatorCommands.Run(name, req);
                 default: throw new JsonException("unknown coatings command " + name);
             }
         }
@@ -70,15 +110,16 @@ namespace UltrafastEngine.Plugins.Coatings
 
         public static JsonObject Response(JsonObject req)
         {
-            var stack = Stack.FromJson(req.GetObject("stack"));
+            var stack = Stack.FromRequest(req);
             var wl = req.GetDoubleArray("wavelengthsM") ?? throw new JsonException("coatings.response needs wavelengthsM (m).");
             double th = req.GetDouble("aoiDeg", 0) * Math.PI / 180;
             bool hold = req.GetBool("holdKx", false);
             var o = new JsonObject().Set("wavelengthsM", JsonValue.FromArray(wl));
+            var slab = req.GetObject("substrateSlab") is JsonObject so ? SubstrateSlab.Parse(so, stack) : null;
             foreach (var (pn, p) in Pols(req))
             {
                 var pts = wl.Select(l => StackAnalysis.Response(stack, l, th, p, hold)).ToArray();
-                o.Set(pn, new JsonObject()
+                var po = new JsonObject()
                     .Set("reflectance", JsonValue.FromArray(pts.Select(x => x.Reflectance)))
                     .Set("transmittance", JsonValue.FromArray(pts.Select(x => x.Transmittance)))
                     .Set("absorptance", JsonValue.FromArray(pts.Select(x => x.Absorptance)))
@@ -87,7 +128,23 @@ namespace UltrafastEngine.Plugins.Coatings
                     .Set("phaseRad", JsonValue.FromArray(pts.Select(x => x.PhaseRad)))
                     .Set("groupDelayFs", JsonValue.FromArray(pts.Select(x => x.GroupDelayS * 1e15)))
                     .Set("gddFs2", JsonValue.FromArray(pts.Select(x => x.GddS2 * 1e30)))
-                    .Set("todFs3", JsonValue.FromArray(pts.Select(x => x.TodS3 * 1e45))));
+                    .Set("todFs3", JsonValue.FromArray(pts.Select(x => x.TodS3 * 1e45)));
+                if (slab != null)
+                {
+                    var sp = wl.Select(l => slab.Evaluate(l, th, p)).ToArray();
+                    po.Set("incoherent", new JsonObject()
+                        .Set("reflectance", JsonValue.FromArray(sp.Select(x => x.Reflectance)))
+                        .Set("transmittance", JsonValue.FromArray(sp.Select(x => x.Transmittance)))
+                        .Set("absorptance", JsonValue.FromArray(sp.Select(x => x.Absorptance)))
+                        .Set("frontReflectance", JsonValue.FromArray(sp.Select(x => x.FrontReflectance)))
+                        .Set("frontTransmittance", JsonValue.FromArray(sp.Select(x => x.FrontTransmittance)))
+                        .Set("frontReflectanceFromSubstrate", JsonValue.FromArray(sp.Select(x => x.FrontReflectanceFromSubstrate)))
+                        .Set("frontTransmittanceFromSubstrate", JsonValue.FromArray(sp.Select(x => x.FrontTransmittanceFromSubstrate)))
+                        .Set("backReflectance", JsonValue.FromArray(sp.Select(x => x.BackReflectance)))
+                        .Set("backTransmittance", JsonValue.FromArray(sp.Select(x => x.BackTransmittance)))
+                        .Set("singlePassTransmission", JsonValue.FromArray(sp.Select(x => x.SinglePassTransmission))));
+                }
+                o.Set(pn, po);
             }
             if (Pols(req).Count() == 2) o.Set("spPhaseRad", JsonValue.FromArray(wl.Select(l => StackAnalysis.SpPhaseDifference(stack, l, th))));
             return o;
@@ -95,7 +152,7 @@ namespace UltrafastEngine.Plugins.Coatings
 
         private static (PolSolution sol, Stack stack, double lambda, string pol) One(JsonObject req)
         {
-            var stack = Stack.FromJson(req.GetObject("stack"));
+            var stack = Stack.FromRequest(req);
             double l = req.GetRequiredDouble("wavelengthM", "request");
             double th = req.GetDouble("aoiDeg", 0) * Math.PI / 180;
             string pol = req.GetString("pol", "s").ToLowerInvariant();
@@ -198,7 +255,7 @@ namespace UltrafastEngine.Plugins.Coatings
 
         public static JsonObject Emulate(JsonObject req)
         {
-            var stack = Stack.FromJson(req.GetObject("stack"));
+            var stack = Stack.FromRequest(req);
             var wl = req.GetDoubleArray("wavelengthsM") ?? throw new JsonException("coatings.emulate_measurement needs wavelengthsM (m).");
             double th = req.GetDouble("aoiDeg", 0) * Math.PI / 180;
             var ins = req.GetObject("instrument") ?? new JsonObject();

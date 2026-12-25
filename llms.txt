@@ -2,27 +2,31 @@
 
 > C# engine for nonlinear ultrafast pulse propagation through optical systems (stretchers, compressors, plates, gas cells, crystals, amplifiers, oscillators, interferometers; table-top optics with some fibre support), with a CLI, a C API, a Python package and plugins. Inputs: a system file (.ufs) and a run spec (run.json); outputs: summary.json, result.npz. Version 1.0.0 (`pip install --pre ultrafast-engine`).
 
-Start with docs/agents.md (how to drive the engine) and AGENTS.md (how to change the code; Claude Code: CLAUDE.md). Every option with units and defaults: docs/reference/options.md.
+Start with docs/contributing/agents.md (how to drive the engine) and AGENTS.md (how to change the code; Claude Code: CLAUDE.md). Every option with units and defaults: docs/reference/options.md.
 
 ## Guides
 - [Home](docs/index.md)
-- [Install and build](docs/install.md): which command for which goal (release install, source build, Python, C API, plugins), AI-agent steps
-- [Installing on Windows](docs/install-windows.md): pip, release install, setup.bat, NativeAOT with the Visual C++ tools and vswhere, GPU, Zemax
+- [Install and build](docs/install.md): which command for which goal (pip, pipx, release scripts, source build, C API, plugins), Windows, plugin folders and where they are found, AI-agent steps
 - [Getting started](docs/getting-started.md)
 - [Capabilities and limitations: supported elements, what is modelled, what is not, known limitations](docs/capabilities.md#known-limitations)
 
 ## Tutorials
 - [Overview](docs/tutorials/index.md)
-- [1. Your first simulation](docs/tutorials/01-first-run.md)
-- [2. Diagnostics](docs/tutorials/02-diagnostics.md)
-- [3. Larger systems](docs/tutorials/03-larger-systems.md)
-- [4. Your own measured data](docs/tutorials/04-measured-data.md)
-- [5. Contrast of an amplifier chain](docs/tutorials/05-contrast.md)
-- [6. Diffraction by an iris](docs/tutorials/06-diffraction.md)
+- [1. Your first simulation](docs/tutorials/01-your-first-simulation.md)
+- [2. Units, grids and what the engine checks](docs/tutorials/02-units-grids-checks.md)
+- [3. Glass and dispersion](docs/tutorials/03-glass-and-dispersion.md)
+- [4. Self-phase modulation in a gas cell](docs/tutorials/04-self-phase-modulation.md)
+- [5. Seeing the pulse](docs/tutorials/05-seeing-the-pulse.md)
+- [6. A multipass cell](docs/tutorials/06-a-multipass-cell.md)
+- [7. Your own data](docs/tutorials/07-your-own-data.md)
+- [8. Many runs, fast](docs/tutorials/08-many-runs-fast.md)
+- [9. A coated mirror](docs/tutorials/09-a-coated-mirror.md)
+- [10. Air, delayed light and contrast](docs/tutorials/10-air-delayed-light-contrast.md)
+- [Optimising a setup: compressor and argon cell, CLI and Python, your own solver, solver comparison](docs/guides/optimising-a-setup/README.md)
+- [Tutorial files](docs/tutorials/files/README.md): the system files and run specs the tutorials use
 
 ## Examples and concepts
-- [Diagnosing a temporal pedestal](docs/diagnosing-a-pedestal.md): sources of light before and after the pulse by signature, TOCC artefacts, pedestal decomposition, route from a trace to the sources
-- [Importing measured data](docs/measured-data-import.md): floors, zeros, spectra, TOCC trace to intensity, checks after the import
+- [Importing measured data](docs/reference/measured-data-import.md): floors, zeros, spectra, TOCC trace to intensity, checks after the import
 - [Examples](docs/examples/README.md)
 - [Hybrid air-glass multipass cell (example)](docs/examples/Nonlinear/hybrid-air-glass-mpc/README.md): mode matching, plate vs no plate, energy calibration, TOCC pedestal decomposition
 - [Computing examples (4f correlator, convolution, matrix-vector, scaling)](docs/examples/Computing/README.md)
@@ -32,12 +36,13 @@ Start with docs/agents.md (how to drive the engine) and AGENTS.md (how to change
 - [Gallery](docs/gallery.md)
 - [Assets (synthetic data with answer keys)](docs/assets/README.md)
 - [Concepts](docs/concepts.md)
-- [Model levels](docs/model-levels.md)
+- [Model levels](docs/reference/model-levels.md)
 
 ## Reference
 - [System file: keys, element types, topology, identical elements, air, substrates](docs/reference/system-file.md)
 - [Run spec: pulse, grid, physics, stepper, instruments, fidelity, outputs](docs/reference/run-spec.md)
 - [Models & overrides](docs/reference/models.md)
+- [Overriding anything: forms, modes, signals, callbacks, layer rules, plasma hooks, back-ends, limits](docs/reference/overriding.md)
 - [Materials](docs/reference/materials.md)
 - [Material catalogue: every material number with its source and status](docs/reference/materials-catalogue.md)
 - [Gases (rotational Raman)](docs/reference/gases.md)
@@ -46,6 +51,8 @@ Start with docs/agents.md (how to drive the engine) and AGENTS.md (how to change
 - [Delayed light: tail grid, window warnings, ghosts, mirror substrate echoes, coating ripple, delayed scatter](docs/reference/delayed-light.md)
 - [Nonlinear physics & solvers: envelope model, B-integral, Raman, NER, XPW, critical power, carrier-resolved field, steppers](docs/reference/nonlinear.md)
 - [Ionisation & plasma](docs/reference/ionization.md)
+- [THz generation and dispersion](docs/reference/thz.md)
+- [Backward waves: the bidirectional element (faces, Bragg grating, counter-propagating pulses)](docs/reference/bidirectional.md)
 - [Fibres & waveguides](docs/reference/fibers.md)
 - [Active elements, aux beams and by-products](docs/reference/active-elements.md)
 - [Crystals (χ(2))](docs/reference/crystals.md)
@@ -62,6 +69,7 @@ Start with docs/agents.md (how to drive the engine) and AGENTS.md (how to change
 - [Measured data: input spectra and comparison with recordings](docs/reference/measured-data.md)
 - [Pulse retrieval](docs/reference/retrieval.md)
 - [Parameter studies](docs/reference/studies.md)
+- [Optimisation: seven solvers behind one ask / tell interface, constraints, checkpoints, evaluation counts](docs/reference/optimisation.md)
 - [Fidelity: quick, standard, full](docs/reference/fidelity.md)
 - [Speed & compute back-ends](docs/reference/speed.md)
 - [Memory: what a run keeps, the estimate, compute.memoryLimitBytes, what to change when it is too large](docs/reference/memory.md)
@@ -77,10 +85,16 @@ Start with docs/agents.md (how to drive the engine) and AGENTS.md (how to change
 - [Python API (generated)](docs/reference/python-api.md)
 - [C API (C/C++)](docs/reference/c-api.md)
 - [Extending](docs/reference/extending.md)
+- [Writing and installing your own plugin or element](docs/reference/writing-plugins.md): three levels, a minimal C# plugin with a new element, a Python user element, testing and limits
+- [What a custom element cannot do: energy tags, delay and the time window, studies and the command line, GPU, NativeAOT](docs/reference/custom-limits.md)
 
 ## Plugins
 - [Overview](docs/plugins/index.md)
-- [Installing plugins](docs/plugins/installing.md)
+- [Guide: your own element in Python](docs/plugins/guides/python-user-element/README.md)
+- [Guide: a material from a formula or a table](docs/plugins/guides/model-from-data/README.md)
+- [Guide: your own element in a C# plugin, `ultrafast plugins new`](docs/plugins/guides/csharp-element/README.md)
+- [Guide: share a plugin with colleagues](docs/plugins/guides/sharing/README.md)
+- [Installing plugins](docs/install.md#plugin-folders-check-install-find)
 - [Fitting (transforms, measured data, fitting, backward propagation)](docs/plugins/fitting.md)
 - [Adaptive optics: deformable mirror, SLM, tiled apertures, spectral shaper, AOPDF, holograms, sensorless optimisers](docs/plugins/ao.md)
 - [Digital twin: projects, fit across conditions, validation, experiment design, drift tracking](docs/plugins/twin.md)
@@ -90,15 +104,15 @@ Start with docs/agents.md (how to drive the engine) and AGENTS.md (how to change
 - [Coatings: response, group delay and GDD, field map, stored energy, measurement emulation, design generators, reverse engineering, nonlinear levels 1-3, worked examples](docs/plugins/coatings.md)
 
 ## Testing, roadmap, agents
-- [Testing & validation](docs/testing.md)
-- [Component verification: every component alone against its analytic answer, with plots (tests/components/)](docs/component-tests.md)
+- [Testing & validation](docs/contributing/testing.md)
+- [Component verification: every component alone against its analytic answer, with plots (tests/components/)](docs/contributing/component-tests.md)
 - [Validation matrix (generated: every test and its reference)](docs/reference/validation-matrix.md)
 - [Paper replications](docs/papers/README.md): published results reproduced with the engine, with plots and commentary
 - [Roadmap](docs/roadmap.md)
-- [For AI agents](docs/agents.md): includes the MCP server `ultrafast-mcp` (16 tools: describe, validate, run, scan, explain_warning, compare_to_measured, fit, study, backward, plot and six twin tools)
-- [Claude Code setup](docs/claude-code.md): CLAUDE.md files, commands, subagents, skills, hooks
-- [Style guide](docs/style.md): voice, British spelling word list, term list, units and numbers, warning / error messages, templates for reference pages, examples and tutorials
-- [Releasing](docs/releasing.md): build.sh / build.bat release packages, release components, `install.py` (selective install / uninstall)
+- [For AI agents](docs/contributing/agents.md): includes the MCP server `ultrafast-mcp` (16 tools: describe, validate, run, scan, explain_warning, compare_to_measured, fit, study, backward, plot and six twin tools)
+- [Claude Code setup](docs/contributing/claude-code.md): CLAUDE.md files, commands, subagents, skills, hooks
+- [Style guide](docs/contributing/style.md): voice, British spelling word list, term list, units and numbers, warning / error messages, templates for reference pages, examples and tutorials
+- [Releasing](docs/contributing/releasing.md): build.sh / build.bat release packages, release components, `install.py` (selective install / uninstall)
 
 ## Architecture
 - [Architecture](docs/architecture/index.md)
@@ -111,4 +125,3 @@ Start with docs/agents.md (how to drive the engine) and AGENTS.md (how to change
 - [System file schema](schemas/ufs.schema.json): JSON Schema; schemas/run.schema.json for run specs
 - [Python TypedDicts](python/src/ultrafast/types.py): generated from the schemas
 - [Changelog](CHANGELOG.md)
-- [Roadmap](ROADMAP.md)

@@ -1,0 +1,14 @@
+{
+  "title": "A Gires-Tournois mirror",
+  "summary": "A Gires-Tournois mirror with a 0.2 top reflector swings its group delay by 164.8 fs, equal to the Airy formula to 0.1 % once the round trip includes the penetration into the reflectors (73.66 fs against 68.71 fs for the spacer alone), and four bounces stretch a 200 fs pulse to 307 fs, as r(omega)^4 computed in numpy does.",
+  "group": "Coatings",
+  "script": "gires_tournois.py",
+  "plugins": [
+    "coatings"
+  ],
+  "figures": [
+    "hero.png"
+  ],
+  "wave": 2,
+  "python": true
+}

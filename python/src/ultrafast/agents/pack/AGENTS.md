@@ -10,8 +10,8 @@ beside it; load the one that fits.
 * A **system file** (`.ufs`, JSON with comments): the elements in beam order (`bulk`, `gap`, `plate`, `mirror`, `lens`, `gratingPair`,
   `crystal`, `gain`, ...). For beam splitters, interferometers and loops use `"topology": "branched"` and give each element `next`.
 * A **run spec** (`run.json`): the input pulse, physics switches, instruments, overrides, studies.
-* Units are SI and the unit is in the key name (`lengthM`, `energyJ`, `durationFwhmS`); the one exception is `gddFs2` (fs^2).
-  Wavelengths are in metres (`1.03e-6`, not `1030`).
+* Units are SI and the unit is in the key name (`lengthM`, `energyJ`, `durationFwhmS`); keys ending in `Fs2`, `Fs3` or `Fs4`
+  (such as `gddFs2`) are in fs units. Wavelengths are in metres (`1.03e-6`, not `1030`).
 
 ## Discover before you write
 
@@ -57,4 +57,4 @@ Read `warnings` first; do not report a number the engine warned about without sa
 
 Concepts and conventions: https://josephcodemard.github.io/UltrafastEngine/concepts/ ; capabilities and limits:
 https://josephcodemard.github.io/UltrafastEngine/capabilities/ ; the agent guide:
-https://josephcodemard.github.io/UltrafastEngine/agents/ ; tutorials and examples on the same site.
+https://josephcodemard.github.io/UltrafastEngine/contributing/agents/ ; tutorials and examples on the same site.

@@ -292,7 +292,7 @@ namespace UltrafastEngine.Tests
             for (int m = 0; m < M; m++) { Array.Copy(fx, 0, ex, m * n, n); Array.Copy(fy, 0, ey, m * n, n); }
             basis.ToK(ex, n); basis.ToK(ey, n);
             var prob = new SpatialEnvelopeProblem(grid, basis, Med(), L, ph, amp, _ => 1.45, true, 0, 0, "t", null, true);
-            Assert.True(prob.DeviceSpec() != null && prob.DeviceSpec().CubicAnisotropy == sigma && prob.DeviceUnsupportedReason == null, "a GPU back-end takes it (WP X3)");
+            Assert.True(prob.DeviceSpec() != null && prob.DeviceSpec().CubicAnisotropy == sigma && prob.DeviceUnsupportedReason == null, "a GPU back-end takes it");
             var os = Steppers.Propagate(prob, ex.Concat(ey).ToArray(), settings, new StepStatistics());
             var sx = os.Take(M * n).ToArray(); var sy = os.Skip(M * n).ToArray();
             basis.ToSpace(sx, n); basis.ToSpace(sy, n);

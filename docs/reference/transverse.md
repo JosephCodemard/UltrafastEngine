@@ -40,7 +40,8 @@ Options (all optional):
 | `paraxial` | use the paraxial diffraction operator −k⊥²/2k instead of the exact √(k² − k⊥²) − k | false |
 | `transport` | how a profile is brought in from before (below): `auto`, `exact`, `rescale`, `beam` | `auto` |
 | `polarization` | `auto` (vector when the beam carries a y component), `scalar`, `vector`: Jones fields on the grid ([below](#vector-fields-and-the-uppe-coupling)) | `auto` |
-| `equation` | nonlinear coupling: `envelope` (paraxial) or `uppe` (n ω / c k_z per plane wave) | `envelope` |
+| `equation` | nonlinear coupling: `envelope` (paraxial, the default; warns when the beam has energy beyond 0.3 rad) or `uppe` (the exact factor n ω / (c k_z) per plane wave, [below](#exact-non-paraxial-coupling-equation-uppe)) | `envelope` |
+| `longitudinal` | `true` adds the longitudinal field E_z to the Kerr term ([below](#longitudinal-field)); needs `equation: "uppe"` and `model: "cartesian"`; electronic Kerr only; CPU only | `false` |
 | `initialProfile` | the field at the first spatial element ([below](#initial-profile)) | from the element's `beam` |
 | `absorbingBoundary` | absorb the light that reaches the grid's edge, in linear and nonlinear elements: `true` (outer 15 %) or `{"widthFraction": f}` with 0 ≤ f < 0.5 (else an error) ([below](#diffraction-and-apertures)) | `false` |
 | `spectralSamples` | frequencies at which the carried profile is stored (and linear elements propagate it), at least 1; fewer is faster and smaller for narrowband pulses | 48 |
@@ -120,10 +121,63 @@ grows where the beam is intense: it comes out √3 narrower than the input and, 
 efficiency for a Gaussian beam. With `auto` the element is vector even for an x-polarised input (the record notes it);
 `"scalar"` is an error. The memory estimate counts both components for such an element.
 
-`"equation": "uppe"` replaces the paraxial drive of the nonlinear polarisation, i ω n₂ I A / c, by the
+`"equation": "uppe"` replaces the paraxial drive of the nonlinear polarisation, i ω n2 I A / c, by the
 unidirectional pulse propagation equation's i ω² P_NL / (2 ε₀ c² k_z(ω, k⊥)) for every plane-wave component. It
 matters when the beam is focused tightly or collapses (filaments, [Ionisation](ionization.md)); for paraxial beams
 both agree (test `Uppe_AgreesWithEnvelopeForParaxialBeams_AndPlasmaClampsTheFocus`).
+
+#### Exact non-paraxial coupling (`equation: "uppe"`)
+
+The linear operator of every spatial element is the exact one (k_z = √(n²ω²/c² − k⊥²) per plane-wave component) unless
+`paraxial` is set; it reproduces the angular-spectrum integral of a vacuum Gaussian beam to 1e-6 of the peak field (waist
+2 λ and 50 λ, z = 0.5, 1, 3 z_R; at a waist of 1 λ the finite grid needs a radius of about 150 λ for the same agreement,
+because 5e-5 of the amplitude then travels at up to 90 degrees). The paraxial operator drops the −k⊥⁴ z / (8 k³) phase: at a waist w0
+the on-axis field differs from the exact one by ζ / (2 (1 + ζ²)) (λ / π w0)² (ζ = z / z_R), 0.6 % at w0 = λ and ζ = 1.
+
+What `equation` changes is the nonlinear coupling of each plane-wave component. With `"uppe"` it is the exact factor
+n ω / (c k_z) = 1 / cos θ (θ the angle of the component to the axis): a plane wave at 30° gets a Kerr phase 1.155 times and
+one at 60° twice the paraxial value k₀ n2 I L, which is the same phase along the longer path of the tilted ray (tested to 1e-9).
+The factor is not clamped. Evanescent components (k⊥ above n ω / c) are not driven. The wave is forward only (no reflected or backward
+field) and, unless `longitudinal` is set, the nonlinear polarisation is that of the transverse field: the longitudinal field E_z of a
+tightly focused beam is then not in it, and the correction of order θ0² to the Kerr phase is missing (see [below](#longitudinal-field)).
+
+Checks against an independent first-order (Born) reference built from the exact angular spectrum: for a focused Gaussian beam in a
+Kerr slab, the on-axis nonlinear field of `uppe` agrees to 1e-3 (measured 1e-5 at beam half-angles θ0 = 2 / (k w0) of 0.2 and 0.3 rad,
+in vacuum and at n = 1.45), and the envelope equation differs from it by the expected factor. For a thin slab at the focus `uppe` exceeds
+the envelope phase by 1.5 θ0² (0.3758 % against 0.375 % at θ0 = 0.05). A beam with θ0 = 0.45 converges with the grid radius R about as R^(-1/2),
+because the field near grazing angles is sampled coarsely.
+
+#### Longitudinal field
+
+With `"longitudinal": true` the engine builds, for every plane-wave component of the transverse field, the longitudinal field
+E_z = −(k_x E_x + k_y E_y) / k_z and evaluates the full vector Kerr polarisation
+N_j = i k₀ n2 [ (2/3) (E · E*) E_j + (1/3) (E · E) E_j* ] with all three components. The result is projected on the plane perpendicular to
+each plane wave, so that only the transverse part drives the field, with the exact factor k / k_z. The projected term conserves the
+flux Σ k_z |E|² of a lossless Kerr medium (to 1e-13 in the test). For a thin slab at the focus, to leading order the on-axis Kerr
+phase changes by −(4/3) θ0² for linear polarisation along x and by −θ0² for circular polarisation. At θ0 = 0.1 the measured
+changes are −1.357 % and −1.029 % (against −1.333 % and −1.000 %); the difference is of order θ0⁴.
+
+Limits: forward wave in a homogeneous medium, electronic Kerr only (a Raman response, rotational response, cubic anisotropy, plasma or
+user response, index or absorption profile is refused with a message that names the option), the cartesian model only, and the CPU only
+(the GPU kernels do not have E_z; a device run falls back to the CPU and says so). The record `longitudinalEnergyFraction` is the share of
+|E|² carried by E_z at the end of the element. At high numerical aperture the quantity conserved by a lossless Kerr medium is the flux Σ k_z |E|², not Σ |E_perp|²:
+at θ0 = 0.4 and B = 0.1 the first changes by 4e-15 and Σ |E|² by −1.4e-3, so energy reports at high aperture depend on which is meant.
+
+On `equation: "uppe"` the engine's energy is the plain sum Σ |E_perp|² (the input energy is normalised on it), while the exact Kerr step conserves
+the flux Σ cos θ |E_perp|² (cos θ = k_z / k). The change of the plain sum that this causes is not a loss and not solver error: it is booked under its
+own mechanism, `uppe flux convention`, and recorded as `uppeFluxConventionFraction` (share of the input energy; it is of order θ0² B and its sign
+depends on the geometry). It is measured over the propagating modes; what the flux itself loses stays with the usual mechanism (`numerical`, a few
+1e-6 here), so the loss budget closes exactly. For a waist at the entrance of a plate of length z_R / 4 in silica at θ0 = 0.4 the booked share is
+3.4e-5 at B = 0.004 and 6.4e-5 at B = 0.009 (test `UppeFluxConvention_AtHighNa_IsBookedByName_AndTheBudgetCloses`). Plane waves normalised
+as Σ |a|² carry a flux that is cos θ times that, so the stated pulse energy at a large aperture means "energy of the transverse amplitudes", which is
+larger than the flux through the plane by a factor of order 1 + θ0² / 2.
+
+Every nonlinear spatial element records `evanescentEnergyFraction` (the share of its input energy at k⊥ above n ω / c) and
+`largeAngleEnergyFraction` (the share propagating more than 0.3 rad from the axis). It warns when the evanescent share is
+above 0.1 % (a waist of less than about one wavelength: use a larger waist) and, on the envelope equation, when the share beyond 0.3 rad
+is above 1 % (the paraxial coupling is then wrong by more than 4.7 % for those components): the warning names the fix, `"equation": "uppe"`.
+The engine never switches the equation by itself. Before this option was exact the factor was clamped at 10 (angles above
+84.3°); runs whose energy stays below that angle are unchanged.
 
 ### The profile travels with the beam
 
@@ -141,11 +195,14 @@ spectrum A(ω) is exactly the integrated spectrum. The next element decides what
   and starts from the next element's `beam`.
 
 **Apertures** act on a carried profile ([below](#diffraction-and-apertures)). Without a profile, the aperture clips the
-tracked beam model, as in 1-D.
+tracked beam model, as in 1-D. After a `kerrLens` element, a spatial element that starts its field from the tracked beam starts it
+from the Kerr-lensed beam instead ([Components](components.md#kerr-lensed-beam-after-a-kerrlens-element)).
 
 The per-element record then reports `beam.radiusXM`, `radiusYM` (second-moment, 1/e² equivalent) and `beam.m2`
 (M² from the second moments in space and spatial frequency, along x on a cartesian grid). Moments are central: a tilted or decentred
-beam keeps its size and M². The `beamProfile` instrument gives the fluence across the beam, `m2`, and on a 2-D grid `m2Y`.
+beam keeps its size and M². Both are weighted by the pulse's spectrum bin by bin: the radius from each stored frequency's moments, M² as the
+mean of each stored frequency's M², each interpolated linearly in frequency to every bin and summed with that bin's energy (a beam whose
+shape changes across the spectrum, HG₀ at one end and HG₁ at the other, reports the energy-weighted value, not that of one stored frequency). The `beamProfile` instrument gives the fluence across the beam, `m2`, and on a 2-D grid `m2Y`.
 
 ### Grid boundary check
 
@@ -197,12 +254,24 @@ An `aperture` on a carried profile cuts the field; the spatial elements after it
   that a wave at a third of the grid's steepest angle loses 10 nepers of power crossing the layer; it is stepped with the
   propagation and booked as `grid boundary` when nothing else absorbs in the element (with material absorption, a
   `timeResponse` or ionisation it is part of `absorption`); `absorbedAtBoundaryJ` is reported by linear elements only.
-  Such an element stays on the CPU (it is a position-dependent property).
+  Such an element stays on the CPU (it is a position-dependent absorption; the note says so).
 * **Narrowband pulses:** `spectralSamples` (default 48) sets how many frequencies the profile holds. A ps pulse needs a few;
   a 2-D grid's memory scales with them.
+* **Between the stored frequencies** the profile is interpolated point by point in magnitude and phase: |P| on a straight line, the
+  phase turned by the fraction of the wrapped step arg(P₂/P₁) (the straight line between two values, where one is below 1 % of the other
+  or zero). This is exact for a phase linear in frequency, such as the curvature phase k(ω) r²/2R of a converging or diverging beam or a
+  tilt. Before 2026-12, the profile was interpolated on the straight line between the complex values, which lost magnitude off the axis
+  where the phase turns by a large step between samples; the renormalisation then moved that energy onto the axis. A plano-convex Kerr plate
+  (R = 0.06 m, w = 5 mm, 0.5 mm, 100 fs) had an on-axis B 4.9 % too high with 48 samples and 18 % too high with 24; it now matches the
+  1-D B to 3e-6 at any count (`ProfileSpectralInterpolationTests`). Before a nonlinear spatial element runs, it reports
+  `spectralPhaseStepRad` (the energy-weighted rms phase step between neighbouring stored frequencies) and `spectralSamplingError` (the
+  error of this interpolation at the stored frequencies, 0 for a phase linear in frequency; the pointwise screen and the modulator report
+  the straight-line measure under the same key). It warns above 1 rad or 0.1: where the step at a point
+  passes π, the phase between the samples aliases there (about exp(−√2 π / step) of the energy of a curved Gaussian beam, 1.2 % at 1 rad).
+  Raise `spectralSamples` to lower the step.
 
 Worked example and checks: [Example 30](../examples/Diffraction/iris-diffraction/README.md) (Gaussian, round flat-top, uniform and square beams
-at N = 3, 2, 1 and in the far zone, against the Fresnel integral) and [Tutorial 6](../tutorials/06-diffraction.md).
+at N = 3, 2, 1 and in the far zone, against the Fresnel integral).
 
 #### Coherent tiles
 
@@ -247,8 +316,7 @@ Two settings keep long chains on large grids (a full 1920 × 1080 SLM panel, man
   prints these figures and asserts that `used` holds at least one profile less).
 
 Peak memory *during* a run is set by the .NET garbage collector, which returns large freed arrays late: on a 1920 × 1080
-grid with 16 stored frequencies the process peak stayed at 2.7-3.4 GB whatever the block size (measured once, recorded in
-the development history `docs/design/history.md`; no test repeats it), so `frequencyBlock` lowers the live set but not the
+grid with 16 stored frequencies the process peak stayed at 2.7-3.4 GB whatever the block size (measured once; no test repeats it), so `frequencyBlock` lowers the live set but not the
 reported peak.
 
 **One stored frequency** (`spectralSamples: 1`, the cw / narrow-band fast path) is the bin nearest the energy centroid of the spectrum, i.e.
@@ -256,7 +324,7 @@ the carrier (before 2026-11-10 it was the low edge of the band, 3e-6 off for a 1
 it is the nearest bin above 1e-3 of the peak. A cw source's single bin is snapped to its grid
 lattice: the run notes print its wavelength (1.2e-6 from the request at 1030 nm).
 
-**Cylindrical lens:** `lens` with `focalLengthXM` and `focalLengthYM`; give the axis without power a very long focal length (`1e30`). Tested:
+**Cylindrical lens:** `lens` with `focalLengthXM` and `focalLengthYM`; give the axis without power a focal length of `1e30` m. Tested:
 x focuses to λ f / (π w) while y diffracts freely, 2 % (`CylindricalLens_FocusesOneAxisOnly`).
 
 ### Masks
@@ -348,9 +416,54 @@ P_cr). A pulse obeys it slice by slice, so the energy-weighted radius uses sum(P
 For a thin plate the moment-based Kerr focal length is f = k0 w² / B_E = π w⁴ / (√2 n2 P0 L) (B_E = B/√2, the
 energy-weighted B); the on-axis (paraxial) curvature of the same phase B exp(−2r²/w²) is 4√2 times stronger, which is
 why a wavefront sensor fitted over the beam reports a shorter radius of curvature than the beam size implies. The
-per-element `beam.radiusXM` is computed from the profile stored at 48 sampled frequencies, whose shapes differ across an
-SPM-broadened spectrum: for the [spatial-kerr](../examples/Nonlinear/spatial-kerr/README.md) plate it puts the Kerr part of
-w² 1 % above the law (0.05 % of w), while the solver itself follows it to 1e-5.
+per-element `beam.radiusXM` and the `beamProfile` instrument's radius are computed from the profile stored at 48 sampled
+frequencies, whose shapes differ across an SPM-broadened spectrum: for the [spatial-kerr](../examples/Nonlinear/spatial-kerr/README.md)
+plate it puts the Kerr part of w² 1 % above the law (0.05 % of w), while the solver itself follows it to 1e-5. Each stored
+frequency's moments are interpolated in frequency and weighted by the pulse's spectrum bin by bin. (Taking each stored
+frequency for the energy of its whole band instead is off by about 1e-4 of w² behind a waist, where w² changes with frequency
+through k, and by a different amount on every grid: a difference of two runs on different grids then shows a spurious offset.)
+
+The same moment theorem gives the beam after a thin Kerr screen exactly. For a phase B0 p(t) exp(−2r²/w²) on a Gaussian beam
+at its waist (Gaussian pulse, power shape p), <r ∂φ/∂r> = −B0/(2√2) and <|∇φ|²> = 8 B0²/(9√3 w²), so one Rayleigh length behind
+it (w_free² − w²) is (1/√2 − 4 B0/(9√3)) / (1/√2 − B0/8) of that of a thin lens of focal length 4√2 f (f = k w²/(4 B0)): 0.9412 at
+B0 = 0.3 and 0.9944 at B0 = 0.03. The coating screen follows it to 6e-4 with 192 stored frequencies and to 2e-3 with 48 (the
+interpolation between them; `CoatingScreenTests`).
+
+### Nonlinear thin screens
+
+A nonlinear coating (`coating.nonlinear` on a mirror, interface or face; the fitting plugin's `coating` operator) and the plugin's `kerr` and
+`freeCarriers` operators are thin layers: a few µm against Rayleigh lengths of mm to m. On a pulse that carries an exact profile, with the area taken from
+that profile, they run as a **pointwise thin screen** (the Level 1 spatial screen): the field E_m(ω) = A(ω) P_m(ω) of every grid point, an intensity in
+W/m², goes through the unchanged 1-D thin segment with an area of 1 m² (Kerr with the coating's spectral weight, then the carriers), in parallel on the CPU (also in a GPU run: the element note says the screen ran on the CPU);
+the points are collapsed back to the 1-D envelope and a profile marked exact, with the layer's element as its origin. There is no diffraction inside the
+layer, so every point is exact for the layer's 1-D model; the point nearest the axis equals the 1-D run at its intensity to 1e-14. The collapsed profile is
+exact at its stored frequencies and interpolated between them. SPM gives every radius its own spectrum, so the profile after the layer changes with
+frequency even when the input's did not: it is stored at no fewer than 48 frequencies (the `transverse.spectralSamples` default), whatever the input
+had. At B0 = 1 the re-expanded fluence is then within 1.6e-3 of the peak fluence at every point and the second-moment radius within 2e-4 (with one
+stored frequency the fluence was 7.5 % off at B0 = 1 and 57 % at B0 = 3). The element reports `spectralSamplingError` (the interpolation error of
+the stored frequencies: 0.048 at B0 = 1, 0.13 at B0 = 3, where the fluence is 0.5 % off and the radius 0.3 %) and warns above 0.1: then raise
+`transverse.spectralSamples` of the source.
+
+The screen's phase at the pulse peak is B0 I(r)/I0. Near the axis it is a lens of focal length f = k w² / (4 B0) (`coatingKerrLensFocalLengthM`,
+k = n ω0 / c with n the index of the medium the beam goes on in: the incident medium after a reflection, the substrate after a coated face in
+transmission; the plugin's `kerr` and `freeCarriers` operators take n = 1); the second moment sees the moment-based focal length 4√2 f of [the Kerr lens in numbers](#the-kerr-lens-in-numbers), and the tests
+check both (`CoatingScreenTests`). Other keys: `kerrBRad` (on axis), `coatingBeamAveragedBRad` (fluence-weighted, B0/2 for a Gaussian beam),
+`peakCarrierDensityM3` (the largest over the points) and `carrierRadiusM`. With an explicit area (`areaM2`, `beamRadiusM`, an element `beam`) the layers keep
+the 1-D path. Details and cost: [the coating on a transverse profile](../plugins/coatings.md#the-coating-on-a-transverse-profile).
+
+### Curved faces as sag screens
+
+A curved face at normal incidence on a spatial `bulk` piece, a thick `lens` or a mirror with `conicConstant` is a thin phase screen on the
+carried profile: -(w/c)(n2 - n1) sag(x, y) in transmission and -2 (w/c) n sag(r) in reflection, with the (conic) sag of
+[curved faces](components.md#curved-faces). A lens diffracts through its glass between the front and back screens (angular spectrum), and
+a nonlinear piece takes the glass thickness t(x, y) as a point-wise `n2Scale`. Checks: the near-axis phase equals the thin-lens phase (1e-9),
+a mirror screen equals the paraxial lens phase (1e-12; the reflective screen is a projected sag, so a paraboloid keeps a small spherical
+aberration under the exact propagator: [curved faces](components.md#curved-faces)), the back focal length is within 7.8e-5, and the thickness-weighted B(r) agrees to
+1e-9 (`FaceScreenTests`). Only the third-order terms (Kerr, Raman, orientational and cubic) follow t(x, y) / d: plasma (photo-ionisation),
+user `timeResponse` / `responses` and the bulk absorption still act over the full length d at every point, so off the axis of a convex
+piece they are overstated (by d / t, where the glass is thinner). The thin-element screen gives the same spherical aberration for either bending of a lens. On a GPU the screens are
+applied on the host before and after the device propagation and the thickness scale runs in the device's Kerr kernel (equal to the CPU to
+1e-15: [GPU](../plugins/gpu.md#what-runs-on-the-device)).
 
 ## Validation
 
@@ -383,8 +496,9 @@ w² 1 % above the law (0.05 % of w), while the solver itself follows it to 1e-5.
 
 * In a scalar spatial element the `y` polarisation is propagated linearly only; use `polarization: "vector"` for coupled
   components.
-* The absorbing layer of a nonlinear element, position-dependent properties, ionisation in spatial elements
-  and spatial χ(2) crystals run on the CPU (the cubic Kerr anisotropy (XPW) runs on the device in double precision) ([GPU](../plugins/gpu.md#what-runs-on-the-device)).
+* The absorbing layer of a nonlinear element, a position-dependent index change or absorption and an `n2Scale` that varies along z run
+  on the CPU; a static `n2Scale` (also the glass thickness of a piece with curved faces) runs on a GPU too. Ionisation in spatial elements,
+  spatial χ(2) crystals and the cubic Kerr anisotropy (XPW) run on a GPU, some of them also in single precision ([GPU](../plugins/gpu.md#what-runs-on-the-device)).
 * Partial coherence propagates each mode alone: coupling between modes in a nonlinear element is missing (a warning says
   so), and outputs other than energies, beam radii and `beamProfile` belong to the lowest mode.
 * 1-D elements with a length do not propagate a carried profile; with `transport: "auto"` it is rescaled to the next

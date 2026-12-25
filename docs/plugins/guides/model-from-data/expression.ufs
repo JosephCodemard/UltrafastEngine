@@ -1,0 +1,7 @@
+{
+  "format": "ultrafast-system", "version": 2, "name": "glass-from-a-formula",
+  "materials": {
+    "myGlass": { "index": { "kind": "expression", "expr": "A + B/lambda_um^2", "params": { "A": 1.45, "B": 0.004 } } }
+  },
+  "elements": [ { "id": "slab", "type": "bulk", "material": "myGlass", "lengthM": 0.01 } ]
+}

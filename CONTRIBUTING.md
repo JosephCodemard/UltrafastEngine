@@ -3,7 +3,7 @@
 Thank you for helping! Contributions are accepted under the project's [Apache License 2.0](LICENSE) (Section 5 of the licence). A few rules keep the engine trustworthy:
 
 1. **Every physics change comes with a test** against an analytic result, a conservation law, or another code
-   (see docs/testing.md). Run `dotnet run --project tests/UltrafastEngine.Tests -f net10.0 -- --slow` and
+   (see docs/contributing/testing.md). Run `dotnet run --project tests/UltrafastEngine.Tests -f net10.0 -- --slow` and
    `python -m pytest python/tests` before submitting.
 2. **Conventions.** SI units, with the unit in the name (`lengthM`, `gddS2`); physics sign convention
    (E = Re{A e^{-i w0 t}}, positive dphi/dw delays); power-normalised amplitudes (sqrt(W)).
@@ -23,8 +23,8 @@ Thank you for helping! Contributions are accepted under the project's [Apache Li
 
 Code style: 4 spaces, braces on new lines for types/methods (see `.editorconfig`), `var` where the type is obvious.
 
-AI coding agents: see `AGENTS.md`; Claude Code reads `CLAUDE.md` and `.claude/` ([docs/claude-code.md](docs/claude-code.md)).
-Release packages: `./build.sh` / `build.bat` ([docs/releasing.md](docs/releasing.md)).
+AI coding agents: see `AGENTS.md`; Claude Code reads `CLAUDE.md` and `.claude/` ([docs/contributing/claude-code.md](docs/contributing/claude-code.md)).
+Release packages: `./build.sh` / `build.bat` ([docs/contributing/releasing.md](docs/contributing/releasing.md)).
 
 <p align="center">
 <picture>

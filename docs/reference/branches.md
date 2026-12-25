@@ -121,6 +121,46 @@ light (`grid.tail`) crosses the same glass. A `material` with no path length add
 [identical elements](system-file.md#identical-elements)), and `side: 2` reverses the sign of r, because the light meets the
 other face. With equal arms all the light then goes back towards the source.
 
+#### Splitters with a coating
+
+`beamSplitter`, `polarizingSplitter`, `dichroic` and `leakMirror` take a `coating` (a name from the file's `coatings`, or an
+inline coating of any kind; a `stack` or `quarterWave` is a physical multilayer). Its complex reflection and transmission
+replace the parametric splitting ratio, at every wavelength and for s and p:
+
+```jsonc
+"coatings": { "edge": { "kind": "quarterWave", "design": "(0.5H L 0.5H)^8", "designWavelengthM": 820e-9 } },
+"elements": [ { "id": "dc", "type": "dichroic", "coating": "edge", "substrate": "FusedSilica", "aoiDeg": 45, "output": "d" } ]
+```
+
+| key | meaning (default) |
+|---|---|
+| `coating` | the stack; with it the ratio keys (`reflectivity`, `transmissionP` / `reflectivityS`, `edgeWavelengthM` / `edgeWidthM` / `reflectLong`, `transmission` / `transmissionSpectrum` / `gddFs2` / `leakGddFs2`) are an error that names both keys |
+| `medium` | the medium in front of the coating, on port a's side (`Air`) |
+| `substrate` | the material behind it, on port b's side: a material, a name from `substrates` or the substrate catalogue, or `{"material": ...}` (the splitter's `material`, else `FusedSilica`) |
+| `aoiDeg` / `aoiRad` | angle of incidence on the coating (45 degrees) |
+| `planeOfIncidenceDeg` | 90: s along y, p along x (the default); 0: s along x. Other angles are an error (turn the polarisation with a `rotator` or a `waveplate` first) |
+
+**What the engine does.** Light on port a meets the stack from the medium: r to `d`, t to `c`, from the transfer matrix at
+`aoiDeg`. Light on port b meets it from the substrate: a `stack` or `quarterWave` is evaluated reversed at the refracted angle
+(r', t'), any other kind by the Stokes relations t' = t, r' = −r* t / t*. The Stokes relations hold for a lossless coating only: when
+light arrives from the substrate and such a coating has |r|² + |t|² different from 1 by more than 1e-9 at a lit frequency, a warning
+gives the size and says to give the coating as a stack. A stack lit from the substrate where n_medium sin(aoi) ≥ n_substrate (no
+propagating angle in the substrate: total internal reflection) is an error that names the medium, the substrate, `aoiDeg` and the
+largest angle that works; port a alone is fine there (it reflects totally, a note). So c = t a + r' b and d = r a + t' b, with the
+coefficients power-normalised (|r|² = R, |t|² = T). A lossless stack is unitary: |r|² + |t|² = 1 and the Stokes relations
+hold to 1e-12. An absorbing stack keeps 1 − R − T, booked as `coating`. The full complex coefficient acts on the field, its
+carrier phase and group delay included, so arms that meet again interfere with the coating's phases; the record reports the
+GDD of the continuing port (of the pulse's main polarisation) at the reported carrier, by a second difference of its phase with
+the step 1e-6 ω, which resolves stack features down to about 1e-4 of the carrier frequency (a thick layer's fringes). `side: 2` swaps the two faces (a Michelson return). Glass
+(`material` with `transmittedThicknessM` / `reflectedThicknessM`) is added after the split as without a coating.
+
+Limits: the substrate is semi-infinite (its back face is not modelled; give it its own element, a `plate` or `faces`, if it
+matters); an absorbing coating with coherent light on both inputs books the absorption of each input beam on its own, without
+the two beams' interference inside the coating (a note says so; the graph's energy closure shows the difference); a coating
+with `nonlinear` is an error on a splitter. A `chirpedMirror` takes a `coating` the same way (`substrate`, `aoiDeg` default 0,
+`planeOfIncidenceDeg`): r(ω) to the power `bounces` replaces `gddFs2` / `todFs3` / `fodFs4`, `reflectance` and the ripple
+([Chirped mirror with a coating stack](components.md#chirped-mirror-with-a-coating-stack)).
+
 ### Delays
 
 `delay` is a pure delay, with `delayS` or a vacuum `lengthM`: phase ω τ, no dispersion, no beam propagation. `tiltXRad`,
@@ -213,13 +253,19 @@ own carrier and enters along the lab axis, so the tilt of the other arm sets the
 With `grid.tail`, each path carries its own tail: splitters divide it like the main field, and tails add when packets
 merge.
 
+### Element faces and nonlinear coatings
+
+An element's [faces](components.md#faces), and a nonlinear coating on a face or a mirror ([Nonlinear faces](components.md#nonlinear-faces)), run in
+a branched system exactly as in a sequential one (the same element code): the same field and B-integral to 1e-12 (`CoatingFaceNonlinearTests`).
+
 ### Studies
 
 A study of a Branched system reuses elements upstream of what it changes: outputs of the nominal run are kept by a hash
 of everything that feeds them, so a delay scan runs an expensive amplifier once. Results are the same (`prefixCache:
 false` turns it off), and the note `node cache: N element runs reused from the nominal run` gives the count. Loops always
 rerun. `"arrayOutputs": ["spec/spectrum"]` keeps a whole instrument array per point, in `study.npz`, with one row per
-point. A FROG trace is a delay scan of a spectrometer.
+point. A FROG trace is a delay scan of a spectrometer. An element that uses a callback, and everything it feeds, is run at every
+point ([Callbacks and caches](models.md#callbacks-and-caches)).
 
 ### Checking a system
 

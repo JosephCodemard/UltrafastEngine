@@ -1,0 +1,9 @@
+{
+  "air": { "temperatureC": 22, "pressurePa": 101325, "humidity": 0.45, "co2ppm": 450,
+           "species": { "H2O": true, "CO2": true }, "cutoffCm1": 25 },
+  "lengthM": 10.0,
+  "pulse": { "shape": "sech2", "centerWavelengthM": 1.03e-6, "durationFwhmS": 220e-15, "energyJ": 200e-6 },
+  "windowS": 2e-9,
+  "windowsS": [[40e-12, 100e-12], [100e-12, 400e-12]],
+  "topLines": 3
+}

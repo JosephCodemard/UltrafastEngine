@@ -25,6 +25,8 @@ namespace UltrafastEngine.Instruments
         public RunResult Run { get; set; }
         public JsonObject Spec { get; set; }
         public ModelRegistry Registry { get; set; }
+        /// <summary>Folder of the run file: instrument data files are read relative to it (null: the working directory).</summary>
+        public string BaseDirectory { get; set; }
     }
 
     /// <summary>An instrument's readings: scalar values and arrays (exported to summary.json, result.npz and CSV).</summary>
@@ -124,6 +126,7 @@ namespace UltrafastEngine.Instruments
             { "fieldProbe", s => new FieldProbe() },
             { "spaceTime", s => new SpaceTime() },
             { "singleShotCorrelator", s => new SingleShotCorrelator() },
+            { "sfaSpectrum", s => new SfaInstrument() },
         };
 
         public static IEnumerable<string> Known => Kinds.Keys.OrderBy(k => k);
@@ -146,7 +149,9 @@ namespace UltrafastEngine.Instruments
         public static readonly double C = PhysicalConstants.SpeedOfLightMPerS;
 
         /// <summary>A smaller grid holding the pulse: cropped to its temporal support (with padding) and with a time
-        /// step resolving its spectral support. The field is interpolated (complex, linear) onto the new grid.</summary>
+        /// step resolving its spectral support. The field is interpolated (complex, linear) onto the new grid. The new grid is centred on the
+        /// carrier: on a grid whose centre was moved off it, the envelope is referred back to the carrier first (interpolating an envelope that
+        /// turns with the distance between the two loses amplitude).</summary>
         public static PulseField Compact(PulseField p, int maxN, out string note, double padFactor = 1.6)
         {
             note = null;
@@ -158,6 +163,9 @@ namespace UltrafastEngine.Instruments
             double t0 = 0.5 * (g.Time[tl] + g.Time[th]);
             double span = Math.Max((g.Time[th] - g.Time[tl]) * padFactor, 32 * g.DTime);
             double dwSpan = (sh - sl + 1) * g.DOmega;
+            double wc = g.CarrierOmega, shift = wc - g.OmegaCenter;
+            // a moved centre: the step must also hold the light furthest from the carrier (a second band)
+            if (g.CarrierShifted) dwSpan = Math.Max(dwSpan, Math.Max(Math.Abs(g.OmegaAbsolute[sl] - wc), Math.Abs(g.OmegaAbsolute[sh] - wc)) / 0.8);
             double dt = Math.Min(g.DTime * Math.Max(1, Math.Floor(2 * Math.PI / (1.6 * dwSpan) / g.DTime)), 2 * Math.PI / (1.6 * dwSpan));
             dt = Math.Max(dt, g.DTime);
             double fw = PulseMetrics.Fwhm(g.Time, pt);
@@ -165,8 +173,10 @@ namespace UltrafastEngine.Instruments
             else if (!double.IsNaN(fw)) dt = g.DTime;
             int n = GridPow2(span / dt);
             if (n > maxN) { n = maxN; dt = span / n; note = "trace grid limited to " + maxN + " points: pulse too long/broad to resolve fully"; }
-            var ng = FrequencyGrid.Create(n, dt, g.OmegaCenter);
+            var ng = FrequencyGrid.Create(n, dt, wc);
             var ax = p.TemporalAx(); var ay = p.TemporalAy();
+            if (shift != 0)
+                for (int i = 0; i < g.N; i++) { var turn = Complex.FromPolarCoordinates(1, shift * g.Time[i]); ax[i] *= turn; ay[i] *= turn; }
             // spectral centroid offset -> keep carrier
             var nx = new Complex[n]; var ny = new Complex[n];
             for (int i = 0; i < n; i++)
@@ -398,7 +408,7 @@ namespace UltrafastEngine.Instruments
                 int m = Math.Min(Tools.GridPow2(Math.Max(64, s.GetInt("acceptancePoints", 512))), 1024);
                 var ax = p.TemporalAx();
                 double win = g.N * g.DTime, dtm = win / m;
-                var gm = FrequencyGrid.Create(m, dtm, g.OmegaCenter);
+                var gm = FrequencyGrid.Create(m, dtm, g.OmegaCenter).WithShiftOf(g);
                 var e = new Complex[m];
                 for (int i = 0; i < m; i++) { double f = (gm.Time[i] - g.Time[0]) / g.DTime; int k = (int)Math.Floor(f); double u = f - k; if (k >= 0 && k < n - 1) e[i] = ax[k] * (1 - u) + ax[k + 1] * u; }
                 var tr = Frog.Trace(e, "shg", m);
@@ -505,7 +515,7 @@ namespace UltrafastEngine.Instruments
             var g0 = p.Grid; var a0 = p.TemporalAx(); var b0 = p.TemporalAy();
             double win = g0.N * g0.DTime;
             double dt = win / m;
-            var g = FrequencyGrid.Create(m, dt, g0.OmegaCenter);
+            var g = FrequencyGrid.Create(m, dt, g0.OmegaCenter).WithShiftOf(g0);
             var e = new Complex[m];
             for (int i = 0; i < m; i++)
             {
@@ -640,15 +650,15 @@ namespace UltrafastEngine.Instruments
             {
                 var nIdx = new double[n];
                 mat.Index.Evaluate(g.OmegaAbsolute, nIdx);
-                double ng0 = mat.GroupIndexAt(g.OmegaCenter), n0 = mat.IndexAt(g.OmegaCenter);
+                double ng0 = mat.GroupIndexAt(g.CarrierOmega), n0 = mat.IndexAt(g.CarrierOmega);
                 for (int i = 0; i < n; i++)
                 {
                     double w = g.OmegaAbsolute[i];
                     // phase per metre, carrier phase and group delay removed
-                    phiUnit[i] = double.IsNaN(nIdx[i]) ? 0 : (nIdx[i] * w - n0 * g.OmegaCenter - ng0 * (w - g.OmegaCenter)) / Tools.C;
+                    phiUnit[i] = double.IsNaN(nIdx[i]) ? 0 : (nIdx[i] * w - n0 * g.CarrierOmega - ng0 * (w - g.CarrierOmega)) / Tools.C;
                 }
             }
-            else for (int i = 0; i < n; i++) phiUnit[i] = 0.5 * g.OmegaOffset[i] * g.OmegaOffset[i];
+            else for (int i = 0; i < n; i++) phiUnit[i] = 0.5 * g.CarrierOffset[i] * g.CarrierOffset[i];
             var x = Tools.Linspace(range[0], range[1], steps);
             // SHG spectral window around 2 w0
             var (sl, sh) = PulseMetrics.SupportRange(p.SpectralIntensity(), 1e-6, 4);

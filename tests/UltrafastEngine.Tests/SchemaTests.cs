@@ -141,6 +141,20 @@ namespace UltrafastEngine.Tests
             JsonValue.Parse(s.ToJson(true)); JsonValue.Parse(r.ToJson(true));
         }
 
+        /// <summary>A sameAs copy has its own schema branch that allows exactly the instance keys of SameAsResolver.</summary>
+        [Test(Category = "schema")]
+        public void SameAsCopy_HasItsOwnClosedSchemaBranch()
+        {
+            var defs = SchemaGenerator.SystemSchema().GetObject("definitions");
+            var copy = defs.GetObject("elementCopy");
+            var props = copy.GetObject("properties");
+            foreach (var k in Systems.SameAsResolver.InstanceKeys.Concat(new[] { "sameAs", "type" }))
+                Assert.True(props.Has(k), "elementCopy allows " + k);
+            Assert.False(props.Has("lengthM"), "a copy cannot set the shared numbers");
+            Assert.False(copy.GetBool("additionalProperties", true), "unknown keys on a copy are rejected");
+            Assert.True(defs.GetObject("element").Has("if"), "element branches on sameAs");
+        }
+
         /// <summary>The committed schemas/ and docs/reference/options.md are what the engine generates
         /// (regenerate with ultrafast schema / ultrafast reference).</summary>
         private static readonly string[] Shipped = { "core", "fitting", "zemax", "ao" };

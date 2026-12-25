@@ -93,6 +93,31 @@
       ],
       "description": "Optimize mode: what to minimise, maximise or hit"
     },
+    "merit": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/obj.studyMeritTerm"
+      },
+      "description": "Optimize mode: the terms of the merit function, summed (instead of objective; docs/reference/optimisation.md#merit-functions)"
+    },
+    "constraints": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/obj.studyConstraint"
+      },
+      "description": "Optimize mode: bounds the optimum must keep (docs/reference/optimisation.md#constraints-in-a-study)"
+    },
+    "optimiser": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/obj.studyOptimiser"
+        },
+        {
+          "type": "string"
+        }
+      ],
+      "description": "Optimize mode: the solver, its budget and settings, checkpointing (docs/reference/studies.md#optimiser)"
+    },
     "sensitivity": {
       "anyOf": [
         {
@@ -159,8 +184,8 @@
         },
         "scale": {
           "type": "string",
-          "enum": ["linear", "log"],
-          "description": "Spacing between min and max Default: linear."
+          "enum": ["linear", "log", "logit"],
+          "description": "Spacing between min and max; logit is for fractions (0 < min < max < 1): uniform in ln(x / (1 - x)) Default: linear."
         },
         "points": {
           "type": "integer",
@@ -206,11 +231,11 @@
         },
         "maxEvaluations": {
           "type": "integer",
-          "description": "Largest number of runs Default: 200."
+          "description": "Largest number of runs (optimiser.maxEvaluations wins when both are given) Default: 200."
         },
         "tolerance": {
           "type": "number",
-          "description": "Convergence tolerance on the scaled box Default: 1e-4."
+          "description": "Convergence tolerance (optimiser.tolerance wins when both are given) Default: 1e-4."
         },
         "comment": {
           "description": "Free text."
@@ -223,6 +248,207 @@
         }
       },
       "required": ["output"],
+      "patternProperties": {
+        "^_": {}
+      },
+      "additionalProperties": false
+    },
+    "obj.studyMeritTerm": {
+      "type": "object",
+      "description": "One term of the merit function of an optimize study: exactly one of output, expr, callback or compare (docs/reference/optimisation.md#merit-functions).",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Name that later expressions and callbacks read the term's value by"
+        },
+        "output": {
+          "type": "string",
+          "description": "A study output: pulse:, record:, instrument:, energy:, comparison: or summary:"
+        },
+        "expr": {
+          "type": "string",
+          "description": "Expression over the names of vars and of earlier terms"
+        },
+        "callback": {
+          "type": "string",
+          "description": "Model function f(base, **context) registered with the engine's model registry (C#)"
+        },
+        "compare": {
+          "type": "string",
+          "description": "Distance to the measured data of an instrument, as instrument/chi2 or instrument/rms"
+        },
+        "vars": {
+          "description": "Names an expression or callback reads, each with the output it stands for"
+        },
+        "params": {
+          "description": "Constants of the expression or callback (name: number)"
+        },
+        "goal": {
+          "type": "string",
+          "enum": ["min", "max", "target"],
+          "description": "Minimise, maximise or reach target Default: min."
+        },
+        "target": {
+          "type": "number",
+          "description": "Value to reach (goal target)"
+        },
+        "weight": {
+          "type": "number",
+          "description": "Weight in the sum (0 = a named value only) Default: 1."
+        },
+        "scale": {
+          "type": "number",
+          "description": "The value is divided by this first (in the unit of the output) Default: 1."
+        },
+        "comment": {
+          "description": "Free text."
+        },
+        "description": {
+          "description": "Free text."
+        },
+        "notes": {
+          "description": "Free text."
+        }
+      },
+      "patternProperties": {
+        "^_": {}
+      },
+      "additionalProperties": false
+    },
+    "obj.studyConstraint": {
+      "type": "object",
+      "description": "A bound on a quantity of an optimize study: one of output, expr or callback, and one of max, min or equals (docs/reference/optimisation.md#constraints-in-a-study).",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Name in the report"
+        },
+        "output": {
+          "type": "string",
+          "description": "A study output: pulse:, record:, instrument:, energy:, comparison: or summary:"
+        },
+        "expr": {
+          "type": "string",
+          "description": "Expression over the names of vars and of the merit terms"
+        },
+        "callback": {
+          "type": "string",
+          "description": "Model function f(base, **context) registered with the engine's model registry (C#)"
+        },
+        "vars": {
+          "description": "Names an expression or callback reads, each with the output it stands for"
+        },
+        "params": {
+          "description": "Constants of the expression or callback (name: number)"
+        },
+        "max": {
+          "type": "number",
+          "description": "Largest allowed value"
+        },
+        "min": {
+          "type": "number",
+          "description": "Smallest allowed value"
+        },
+        "equals": {
+          "type": "number",
+          "description": "Required value, within tol"
+        },
+        "tol": {
+          "type": "number",
+          "description": "Allowed excess, in the unit of the quantity Default: 0 (equals: 1e-3 of the value)."
+        },
+        "scale": {
+          "type": "number",
+          "description": "The excess is divided by this before the solver sees it Default: the magnitude of the bound, 1 for a zero bound."
+        },
+        "comment": {
+          "description": "Free text."
+        },
+        "description": {
+          "description": "Free text."
+        },
+        "notes": {
+          "description": "Free text."
+        }
+      },
+      "patternProperties": {
+        "^_": {}
+      },
+      "additionalProperties": false
+    },
+    "obj.studyOptimiser": {
+      "type": "object",
+      "description": "Solver and budget of an optimize study (docs/reference/studies.md#optimiser, docs/reference/optimisation.md).",
+      "properties": {
+        "method": {
+          "type": "string",
+          "enum": ["nelderMead", "cmaes", "de", "lbfgsb", "multistart", "bayesian", "lm"],
+          "description": "Solver: Nelder-Mead simplex, CMA-ES, differential evolution (jDE), L-BFGS-B with central differences, multistart (Sobol starts, a local solver from each), Gaussian-process Bayesian optimisation, Levenberg-Marquardt (goal target only) Default: nelderMead."
+        },
+        "maxEvaluations": {
+          "type": "integer",
+          "description": "Largest number of runs (a solver finishes the iteration in progress) Default: 200."
+        },
+        "maxSeconds": {
+          "type": "number",
+          "description": "Wall-time limit, checked between batches [s] Default: none."
+        },
+        "tolerance": {
+          "type": "number",
+          "description": "Convergence tolerance (relative; its meaning per solver in docs/reference/optimisation.md) Default: 1e-4 for nelderMead, else the solver's own."
+        },
+        "stall": {
+          "type": "integer",
+          "description": "Stop after this many batches without a relative improvement of tolerance in the best value (0 = off) Default: 0."
+        },
+        "population": {
+          "type": "integer",
+          "description": "Population of cmaes (4 + 3 ln n) and de (10 n, between 20 and 200)"
+        },
+        "sigma0": {
+          "type": "number",
+          "description": "Initial step of cmaes, as a fraction of the parameter box Default: 0.3."
+        },
+        "starts": {
+          "type": "integer",
+          "description": "Starts of multistart (the nominal point and a Sobol sequence) Default: 8."
+        },
+        "local": {
+          "type": "string",
+          "enum": ["lbfgsb", "nelderMead"],
+          "description": "Local solver of multistart Default: lbfgsb."
+        },
+        "fdStep": {
+          "type": "number",
+          "description": "Finite-difference step of lbfgsb and lm, as a fraction of the parameter box Default: 1e-3."
+        },
+        "checkpoint": {
+          "type": "string",
+          "description": "File for the optimiser state (relative to the working directory); an existing checkpoint of the same study is resumed without re-running its points"
+        },
+        "checkpointEvery": {
+          "type": "integer",
+          "description": "Batches between checkpoint writes Default: 1."
+        },
+        "warmStart": {
+          "type": "string",
+          "description": "Start from an earlier search: a study result (study.json, its optimum) or an optimiser checkpoint of a study with the same parameters (its best point); relative to the working directory Default: the nominal values."
+        },
+        "constraintMode": {
+          "type": "string",
+          "enum": ["penalty", "augmentedLagrangian", "feasibility"],
+          "description": "How constraints are handled: a fixed quadratic penalty, rounds of an augmented Lagrangian, or feasibility first (de only) Default: feasibility for de, else augmentedLagrangian."
+        },
+        "comment": {
+          "description": "Free text."
+        },
+        "description": {
+          "description": "Free text."
+        },
+        "notes": {
+          "description": "Free text."
+        }
+      },
       "patternProperties": {
         "^_": {}
       },

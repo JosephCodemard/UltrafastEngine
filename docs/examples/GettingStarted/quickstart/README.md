@@ -2,7 +2,7 @@
 
 Build a system in Python, run it, read the results and scan a parameter: two 3 mm fused-silica plates take a 180 fs, 8 µJ pulse at 1030 nm to a B-integral of 1.14 rad, and its broadened spectrum compresses to 114 fs.
 
-**The story.** The first thing to do with the Python package: describe a small system in code with the builders of `ultrafast.build`
+The first thing to do with the Python package: describe a small system in code with the builders of `ultrafast.build`
 (each returns a typed dict, so the editor completes the arguments and the keys), run it with `ultrafast.run`, read the numbers from
 `Result.summary` and `Result.instrument`, and repeat the run in a loop to scan a parameter. Two plates of fused silica with a chirped
 mirror between them broaden the spectrum by self-phase modulation; the B-integral is the measure of how much, and the transform limit
@@ -11,12 +11,16 @@ of the broadened spectrum falls as the pulse energy rises. The same system is al
 
 ![Python quick start](hero.png)
 
-**Layout** (`quickstart.py`, `two-plates.ufs`, `run.json`): `bulk` FusedSilica with `lengthM` = 3e-3 and a Gaussian `beam`
+## What it models
+
+In `quickstart.py`, `two-plates.ufs`, `run.json`: `bulk` FusedSilica with `lengthM` = 3e-3 and a Gaussian `beam`
 (`w0M` = 150e-6 at `zWaistM` = 1.5e-3, the plate centre), `gap` of air with `lengthM` = 0.10, `chirpedMirror` with `gddS2` = -150e-30 and
 `bounces` = 2, and a second plate like the first. Pulse: Gaussian, `centerWavelengthM` = 1.03e-6, `durationFwhmS` = 180e-15,
 `energyJ` = 8e-6. Instrument: an ideal compressor. One run takes about 0.1 s; the script (four more runs and a figure) about 3 s.
 
-**Run it** in the example folder. The two tabs run the same simulation and print the same key numbers.
+## Run it
+
+Run it in the example folder. The two tabs run the same simulation and print the same key numbers.
 
 === "CLI"
 
@@ -72,7 +76,7 @@ output: 176.0 fs (TL 108.0 fs), B = 1.14 rad, compressible to 114.1 fs
   E =  16.0 uJ -> TL   75.6 fs
 ```
 
-**What it shows.**
+## What you get
 
 * **B-integral** 1.14 rad (`totals.bIntegralRad`), shared by the two plates; the chirped mirror between them adds -300 fs² and keeps the
   pulse short for the second plate.
@@ -83,7 +87,9 @@ output: 176.0 fs (TL 108.0 fs), B = 1.14 rad, compressible to 114.1 fs
   ([Python API](../../../reference/python.md)).
 * **Transmission** 99.79 %: the two chirped-mirror bounces (`reflectance` 0.999 each). The plates have no coatings or interfaces here.
 
-**Limits.** The beam is a fixed Gaussian in 1-D: the peak power is 9.9 times the critical power for self-focusing in silica and the
+## Limits
+
+The beam is a fixed Gaussian in 1-D: the peak power is 9.9 times the critical power for self-focusing in silica and the
 engine warns, as a real plate would focus the beam (Kerr lensing) and raise the B-integral; give the plates `"transverse": {"model":
 "radial"}` to resolve it ([transverse reference](../../../reference/transverse.md)). The plates have no Fresnel losses (no `interface`
 elements; see [SPM in a fused-silica plate](../spm-plate/README.md) for AR-coated faces). Next: [Python API](../../../reference/python.md).

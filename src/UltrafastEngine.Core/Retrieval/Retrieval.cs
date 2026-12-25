@@ -637,7 +637,7 @@ namespace UltrafastEngine.Retrieval
                 double ng0 = m.GroupIndexAt(w0), n0 = m.IndexAt(w0);
                 for (int i = 0; i < n; i++) { double w = g.OmegaAbsolute[i]; unit[i] = double.IsNaN(nIdx[i]) ? 0 : (nIdx[i] * w - n0 * w0 - ng0 * (w - w0)) / c; }
             }
-            else for (int i = 0; i < n; i++) unit[i] = 0.5 * g.OmegaOffset[i] * g.OmegaOffset[i];
+            else for (int i = 0; i < n; i++) unit[i] = 0.5 * g.CarrierOffset[i] * g.CarrierOffset[i];
             // node positions over the spectral support (relative omega, phase in rad)
             var nodeW = Enumerable.Range(0, nodes).Select(k => wlo + (whi - wlo) * k / (nodes - 1.0)).ToArray();
             double[] PhaseOf(double[] p)

@@ -30,6 +30,7 @@ namespace UltrafastEngine.Physics
         {
             const double H = 0.4, A1 = 2.0 / 3.0, A2 = 0.4, A3 = 2.0 / 7.0;
             const int NMAX = 6;
+            if (double.IsNaN(x)) return x;   // Math.Sign throws on NaN; the caller reports a rate that is not finite
             double xx = Math.Abs(x);
             if (xx < 0.2) { double x2 = x * x; return x * (1 - A1 * x2 * (1 - A2 * x2 * (1 - A3 * x2))); }
             var c = new double[NMAX];
@@ -108,11 +109,19 @@ namespace UltrafastEngine.Physics
         }
         public string Description => string.Format(CultureInfo.InvariantCulture, "PPT (Ip = {0:G4} eV, Z = {1:G3}, l = {2})", IpAu * Au.Energy / Au.Ev, Z, L);
 
+        /// <summary>The parameters of the closed form for a device kernel (slots of <see cref="PlasmaDeviceSpec.RateParameters"/>).</summary>
+        internal void DeviceParameters(double[] p, int o)
+        {
+            p[o] = PlasmaDeviceSpec.RateKindPpt; p[o + 1] = L; p[o + 2] = N0; p[o + 3] = OmegaAu; p[o + 4] = IpAu; p[o + 5] = _c2; p[o + 6] = _ns;
+            p[o + 7] = Au.Field; p[o + 20] = Au.Time;
+        }
+
         public double Rate(double intensity)
         {
             double F = Au.FieldFromIntensity(intensity, N0) / Au.Field;
             if (F <= 0) return 0;
             double k3 = _kappa * _kappa * _kappa, w = OmegaAu, g = w * _kappa / F;
+            if (g >= 1e100) return 0;   // a field this weak (I below about 1e-180 W/m^2) has no rate in double; g^2 would overflow to a NaN
             double asg = Math.Log(g + Math.Sqrt(1 + g * g)), sq = Math.Sqrt(1 + g * g);
             double gg = 3 / (2 * g) * ((1 + 1 / (2 * g * g)) * asg - sq / (2 * g));
             double alpha = 2 * (asg - g / sq), beta = 2 * g / sq, nu = IpAu / w * (1 + 1 / (2 * g * g));
@@ -148,6 +157,13 @@ namespace UltrafastEngine.Physics
             _c2 = Math.Exp(2 * _ns * Math.Log(2) - Math.Log(_ns) - IonizationMath.LogGamma(_ns + ls + 1) - IonizationMath.LogGamma(_ns - ls));
         }
         public string Description => string.Format(CultureInfo.InvariantCulture, "ADK (Ip = {0:G4} eV)", _ip * Au.Energy / Au.Ev);
+
+        /// <summary>The parameters of the closed form for a device kernel (slots of <see cref="PlasmaDeviceSpec.RateParameters"/>).</summary>
+        internal void DeviceParameters(double[] p, int o)
+        {
+            p[o] = PlasmaDeviceSpec.RateKindAdk; p[o + 1] = _l; p[o + 2] = _n0; p[o + 4] = _ip; p[o + 5] = _c2; p[o + 6] = _ns;
+            p[o + 7] = Au.Field; p[o + 20] = Au.Time;
+        }
 
         internal static double Static(double field, double ip, double ns, double c2, int l)
         {
@@ -232,6 +248,7 @@ namespace UltrafastEngine.Physics
         public static double DriftFraction(IIonizationRate rate, double fieldAmplitudeVPerM)
         {
             if (!Applies(rate)) return 1;
+            if (rate is YudinIvanovRate yi) return YudinIvanovRate.DriftFraction(yi.BFromField(fieldAmplitudeVPerM));
             double e0 = fieldAmplitudeVPerM, w0 = rate.StaticRate(e0);
             if (!(w0 > 0) || double.IsInfinity(w0)) return double.NaN;
             double LnW(double phi) { double w = rate.StaticRate(e0 * Math.Cos(phi)); return w > 0 ? Math.Log(w / w0) : double.NegativeInfinity; }
@@ -288,6 +305,39 @@ namespace UltrafastEngine.Physics
         void Report(IDictionary<string, double> values);
     }
 
+    /// <summary>A response that found something during the run the user should know (the executor adds each, prefixed with the element, to the
+    /// run's warnings once).</summary>
+    public interface IWarningResponse
+    {
+        IReadOnlyList<string> RunWarnings { get; }
+    }
+
+    /// <summary>The hot-electron temperature of a plasma (ionization.electronTemperature): electron-phonon energy relaxation time (s), lattice
+    /// temperature (K) and the temperature of photo-ionised electrons at birth (K).</summary>
+    public sealed class ElectronTemperatureModel
+    {
+        public double ElectronPhononTimeS { get; }
+        public double LatticeTemperatureK { get; }
+        public double BirthTemperatureK { get; }
+        /// <summary>The share eta of the built-in avalanche's inverse-bremsstrahlung power that heats the electrons; the rest ionises.</summary>
+        public double AvalancheHeatFraction { get; }
+        /// <summary>eta = 1 - ln 2: electrons that all gain energy at one rate and, on reaching U, give two at zero energy (the "ladder").</summary>
+        public static readonly double LadderHeatFraction = 1 - Math.Log(2);
+        public ElectronTemperatureModel(double electronPhononTimeS, double latticeTemperatureK = 293.15, double birthTemperatureK = double.NaN, double avalancheHeatFraction = 0)
+        {
+            AvalancheHeatFraction = avalancheHeatFraction;
+            ElectronPhononTimeS = electronPhononTimeS; LatticeTemperatureK = latticeTemperatureK;
+            BirthTemperatureK = double.IsNaN(birthTemperatureK) ? latticeTemperatureK : birthTemperatureK;
+        }
+    }
+
+    /// <summary>Optional per-sample outputs of the rate equations (arrays left null are not written), and the electron energy of the window.</summary>
+    internal sealed class PlasmaExtras
+    {
+        public double[] RhoHole, Te, Nu;
+        public double PeakTe, EnergyEndJPerM3, HeatJPerM3;
+    }
+
     /// <summary>
     /// Photo-ionisation and plasma (docs/reference/ionization.md), a time-domain response evaluated along the co-moving
     /// time at every point (1-D: the on-axis intensity; spatial grids: each point):
@@ -298,14 +348,116 @@ namespace UltrafastEngine.Physics
     /// cross section. Several species (air: N2 and O2) ionise independently. In carrier-resolved mode the quasi-static
     /// (ADK) rate at the instantaneous field is used where the model has one.
     /// </summary>
-    public sealed class PlasmaResponse : IDispersiveResponse, IReportingResponse
+    public sealed class PlasmaResponse : IMultiDispersiveResponse, IReportingResponse, ISignalReader, IWarningResponse
     {
-        public sealed class Channel { public string Name; public IIonizationRate Rate; public double DensityM3; internal double[] DriftLnF; }
+        public sealed class Channel
+        {
+            public string Name; public IIonizationRate Rate; public double DensityM3; internal double[] DriftLnF;
+            /// <summary>For charge stage q >= 2 of an atom (ionization.stages): the index of the channel of stage q - 1, whose ions are what this
+            /// channel ionises. -1: the neutral atom or molecule (DensityM3 of a stage channel is the species density, which bounds it).</summary>
+            public int Parent = -1;
+            /// <summary>Builds a built-in rate model of this channel by kind ("mpi", "ppt", ...) from the channel's data, keys of the given object
+            /// first (an ionizationRate rule with a built-in kind); null for a channel built by hand. An unknown kind is an error listing the kinds.</summary>
+            public Func<string, Serialization.JsonObject, IIonizationRate> BuiltIn;
+        }
+        /// <summary>The run's signals when a user ionisation rate reads them (null otherwise): the executor samples callback signals for the element.</summary>
+        public SignalSet Signals { get; set; }
+        /// <summary>True when a channel has a user ionisation rate (override property ionizationRate).</summary>
+        public bool HasUserRate => Channels.Any(ch => ch.Rate is ExpressionIonizationRate);
+        /// <summary>The user recombination (trapping) and avalanche rates (override properties recombination, trapping, avalanche; null: none).</summary>
+        public PlasmaRateHooks Hooks { get; set; }
+        /// <summary>The user plasma-index rules (override property plasmaIndex, Physics/UserPlasmaIndex.cs; null: none).</summary>
+        public PlasmaIndexHooks IndexHooks { get; set; }
+        internal bool HasIndexHooks => IndexHooks != null && !IndexHooks.IsEmpty;
+        /// <summary>Populations coupled to this plasma (override property population with "couplesTo": "plasma", Physics/UserPopulation.cs): their
+        /// states are integrated with the density (RK4) and their index acts at the carrier.</summary>
+        public List<PopulationResponse> Populations { get; } = new List<PopulationResponse>();
+        private double _avalancheExcess, _excessT, _excessRho, _excessI; private bool _excessAfterIndex;
+        /// <summary>Why the device plasma kernel cannot run this response (null when it can): the RK4 integrator, or a user ionisation rate that
+        /// depends on more than I. The exponential integrator runs on the device (its step is in the three plasma kernels).</summary>
+        public string DeviceReason
+        {
+            get
+            {
+                if (Persistence != null) return "a plasma that persists between passes (ionization.persist), which the device plasma kernel does not have; the CPU runs the element";
+                if (Holes) return "separate electron and hole densities (ionization.holes), which the device plasma kernel does not have; the CPU runs the element";
+                if (ElectronTemperature != null) return "a hot-electron temperature (ionization.electronTemperature), which the device plasma kernel does not have; the CPU runs the element";
+                if (HasIons) return "plasma attachment / ion-ion recombination, which the device plasma kernel does not have; the CPU runs the element";
+                if (HasStages) return "multi-stage ionisation (ionization.stages > 1), which the device plasma kernel does not have; the CPU runs the element";
+                if (Channels.Any(ch => ch.Rate is MoAdkRate)) return "the moadk rate, which the device plasma kernel does not tabulate yet; the CPU runs the element";
+                if (Channels.Any(ch => ch.Rate is YudinIvanovRate)) return "ionization.subCycle \"yudinIvanov\", which the device plasma kernel does not have; the CPU runs the element";
+                if (Populations.Count > 0) return Populations[0].DeviceReason;
+                if (Integrator == RateIntegrator.Rk4) return RateSystem.Rk4DeviceReason;
+                if (Hooks != null && !Hooks.IsEmpty) return Hooks.DeviceReason;
+                if (HasIndexHooks) return IndexHooks.DeviceReason;
+                foreach (var ch in Channels) if (ch.Rate is ExpressionIonizationRate u && u.DeviceReason != null) return u.DeviceReason;
+                return null;
+            }
+        }
+        /// <summary>Why a spatial (radial or cartesian) element's device plasma kernels cannot run this response (null when they can). Unlike
+        /// <see cref="DeviceReason"/> (1-D envelope elements and chi(2) crystals) they have persistence, holes, attachment, charge stages and MO-ADK.</summary>
+        public string SpatialDeviceReason
+        {
+            get
+            {
+                if (Channels.Any(ch => ch.Rate is YudinIvanovRate)) return "ionization.subCycle \"yudinIvanov\", which the device plasma kernel does not have; the CPU runs the element";
+                if (Populations.Count > 0)
+                {
+                    var why = Populations.Select(p => p.SpatialDeviceReason).FirstOrDefault(x => x != null);
+                    if (why != null) return why;
+                    if (Persistence != null) return "a plasma with coupled populations that persists between passes; the CPU runs the element";
+                    if (1 + Channels.Count + (HasIons || Holes ? 1 : 0) + (ElectronTemperature != null ? 2 : 0) + Populations.Sum(p => p.Model.StateNames.Length) > PopulationDeviceSpec.MaxCoupledStates)
+                        return "more than " + PopulationDeviceSpec.MaxCoupledStates + " rate states per point; the CPU runs the element";
+                }
+                if (Hooks != null && !Hooks.IsEmpty) return Hooks.DeviceReason;
+                if (HasIndexHooks) return IndexHooks.DeviceReason;
+                if (Integrator == RateIntegrator.Rk4 && 1 + Channels.Count + (HasIons || Holes ? 1 : 0) + (ElectronTemperature != null ? 2 : 0) > PlasmaDeviceSpec.MaxChannels)
+                    return "more than " + PlasmaDeviceSpec.MaxChannels + " rate states per point";
+                if (Channels.Count > PlasmaDeviceSpec.MaxChannels) return "more than " + PlasmaDeviceSpec.MaxChannels + " ionisation channels";
+                foreach (var ch in Channels) if (ch.Rate is ExpressionIonizationRate u && u.DeviceReason != null) return u.DeviceReason;
+                return null;
+            }
+        }
+
+        /// <summary>True when channel k books its ionisation power at the crests of the field in carrier-resolved mode: a built-in model with a
+        /// static limit, or a user rate that is quasi-static (<see cref="ExpressionIonizationRate.IsQuasiStatic"/>).</summary>
+        internal bool ChannelQuasiStatic(int k) => Channels[k].Rate is ExpressionIonizationRate u ? u.IsQuasiStatic : BirthPhase.Applies(Channels[k].Rate);
         public List<Channel> Channels { get; } = new List<Channel>();
+        /// <summary>True when a channel is a charge stage above the first (ionization.stages > 1).</summary>
+        public bool HasStages => Channels.Any(ch => ch.Parent >= 0);
+        private double[] _peakStage;
+        private double _moadkPeakI, _moadkOmega;
         public double CollisionTimeS { get; set; } = 350e-15;
         public double RecombinationTimeS { get; set; } = double.PositiveInfinity;
         public double RecombinationBetaM3PerS { get; set; }
         public bool Avalanche { get; set; } = true;
+        /// <summary>The density kept between passes (ionization.persist, Physics/PlasmaPersist.cs; null: every pass starts anew).</summary>
+        public PlasmaPersistence Persistence { get; set; }
+        /// <summary>Electron attachment rate eta (1/s, key ionization.attachmentRatePerS): d rho / dt -= eta rho, into negative ions.</summary>
+        public double AttachmentRatePerS { get; set; }
+        /// <summary>Ion-ion recombination coefficient beta_np (m^3/s, key ionization.ionIonRecombinationM3PerS).</summary>
+        public double IonIonRecombinationM3PerS { get; set; }
+        /// <summary>Negative ions present before the pulse (1/m^3, key ionization.negativeIonDensityM3).</summary>
+        public double InitialNegativeIonDensityM3 { get; set; }
+        /// <summary>True when the rate equations carry a negative-ion state (any of the three keys above).</summary>
+        public bool HasIons => AttachmentRatePerS > 0 || IonIonRecombinationM3PerS > 0 || InitialNegativeIonDensityM3 > 0;
+        private double _peakNegative;
+        /// <summary>Electrons and holes as separate densities (ionization.holes), each with its own Drude term.</summary>
+        public bool Holes { get; set; }
+        /// <summary>Hole mass over the free-electron mass (the electron mass ratio is <see cref="DrudeMassRatio"/>).</summary>
+        public double HoleMassRatio { get; set; } = 1;
+        public double HoleCollisionTimeS { get; set; } = double.NaN;   // NaN: the electrons'
+        public double ElectronTrappingTimeS { get; set; } = double.PositiveInfinity;
+        public double HoleTrappingTimeS { get; set; } = double.PositiveInfinity;
+        private double HoleTau => double.IsNaN(HoleCollisionTimeS) ? CollisionTimeS : HoleCollisionTimeS;
+        private double _peakHole, _peakTe;
+        /// <summary>Holes present before the pulse (1/m^3, key ionization.holeDensityM3; NaN: as many as the electrons).</summary>
+        public double InitialHoleDensityM3 { get; set; } = double.NaN;
+        /// <summary>The hot-electron temperature (ionization.electronTemperature; null: none).</summary>
+        public ElectronTemperatureModel ElectronTemperature { get; set; }
+        // per point (x, y): the lattice heat and end energy of each evaluation (J per metre of beam path) against z, for the integral over z
+        private readonly SortedDictionary<(double, double), (List<(double, double)> Heat, List<(double, double)> End, double Length)> _hot = new SortedDictionary<(double, double), (List<(double, double)>, List<(double, double)>, double)>();
+        public int TermCount => Holes ? 2 : 1;
         public bool Absorption { get; set; } = true;
         public double N0 { get; set; } = 1.0;
         /// <summary>Mass of the free carriers in the Drude term, relative to the electron mass m_e (default 1, the convention of Couairon &amp;
@@ -316,12 +468,15 @@ namespace UltrafastEngine.Physics
         public double CriticalDensityM3(double omega) => Au.Eps0 * Au.Me * DrudeMassRatio * omega * omega / (Au.E * Au.E);
         /// <summary>Free-electron density present before the pulse (a prepared plasma, a discharge), 1/m^3.</summary>
         public double InitialDensityM3 { get; set; }
-        /// <summary>True (default): the Drude index is applied at every frequency of the pulse, Δn(ω) ∝ 1/(ω (ω + iν)) (<see cref="Spectral"/>);
+        /// <summary>True (default): the Drude index is applied at every frequency of the pulse, Δn(ω) ∝ 1/(ω (ω + iν)) (<see cref="Spectral(double, double)"/>);
         /// false: at the carrier frequency only.</summary>
         public bool FrequencyResolved { get; set; } = true;
         /// <summary>True (default, key <c>ionization.skipNegligible</c>): the executor leaves the plasma term out of an element when
         /// <see cref="NegligibleAt"/> bounds its effect below 1e-6 rad of phase and 1e-9 of the energy.</summary>
         public bool SkipNegligible { get; set; } = true;
+        /// <summary>Integrator of the density history (key <c>ionization.integrator</c>): forward Euler on the time grid (default), classical RK4
+        /// with sub-steps (CPU only) or the exponential integrator (<see cref="RateSystem"/>; CPU and device).</summary>
+        public RateIntegrator Integrator { get; set; } = RateIntegrator.Euler;
         /// <summary>Intensity and duration margin of <see cref="NegligibleAt"/>: the bound is evaluated at this many times the entry peak
         /// intensity, over this many times the pulse's effective duration (the pulse may compress or focus inside the element).</summary>
         public const double NegligibleMargin = 4;
@@ -329,15 +484,99 @@ namespace UltrafastEngine.Physics
         private readonly object _lock = new object();
 
         public string Description => "plasma" + (FrequencyResolved ? " (Drude index at every frequency)" : " (Drude index at the carrier)") + (InitialDensityM3 > 0 ? string.Format(CultureInfo.InvariantCulture, ", prepared " + "{0:G3} /m^3", InitialDensityM3) : "") + ": " + string.Join(", ", Channels.Select(c => c.Name + " " + c.Rate.Description + string.Format(CultureInfo.InvariantCulture, " ({0:G3} /m^3)", c.DensityM3))) +
-            string.Format(CultureInfo.InvariantCulture, ", tau_c = {0:G3} fs{1}{2}", CollisionTimeS * 1e15, Avalanche ? ", avalanche" : "", double.IsInfinity(RecombinationTimeS) ? "" : ", tau_rec = " + (RecombinationTimeS * 1e15).ToString("G3", CultureInfo.InvariantCulture) + " fs");
+            string.Format(CultureInfo.InvariantCulture, ", tau_c = {0:G3} fs{1}{2}", CollisionTimeS * 1e15, Avalanche ? ", avalanche" : "", double.IsInfinity(RecombinationTimeS) ? "" : ", tau_rec = " + (RecombinationTimeS * 1e15).ToString("G3", CultureInfo.InvariantCulture) + " fs") + (Integrator == RateIntegrator.Rk4 ? ", rk4 integrator" : Integrator == RateIntegrator.Exponential ? ", exponential integrator" : "") + (Hooks != null && !Hooks.IsEmpty ? "; " + Hooks.Description : "") + (HasIndexHooks ? "; " + IndexHooks.Description : "") + string.Concat(Populations.Select(p => "; " + p.Description)) + (Persistence != null ? "; " + Persistence.Description : "");
         public bool NeedsCarrierResolution => false;
         public double PeakElectronDensityM3 { get { lock (_lock) return _peakRho; } }
+
+        /// <summary>The avalanche warning: a user avalanche rate whose energy comes from the Drude heating (energyFrom "drude") made electrons
+        /// faster than that heating pays for them, at the worst sample.</summary>
+        public IReadOnlyList<string> RunWarnings
+        {
+            get
+            {
+                var pw = Populations.SelectMany(p => p.RunWarnings).ToList();
+                if (Persistence?.Warning != null) pw.Add(Persistence.Warning);
+                lock (_lock)
+                {
+                    foreach (var mo in Channels.Select(c => c.Rate).OfType<MoAdkRate>().Take(1))
+                    {
+                        double f = Au.FieldFromIntensity(_moadkPeakI, N0) / Au.Field, g = _moadkOmega * Au.Time * mo.Kappa / f;
+                        if (f > 0 && g > 0.5)
+                            pw.Add(string.Format(CultureInfo.InvariantCulture, "MO-ADK is a tunnel rate; the Keldysh parameter is {0:G3} at the peak intensity: above 0.5 it is outside the tunnel regime and underestimates the rate (no multiphoton form of MO-ADK is built in)", g));
+                    }
+                    if (_unpaidShare > 0)
+                        pw.Add(string.Format(CultureInfo.InvariantCulture,
+                            "ionisation without light: up to {0:P2} of the ionisation energy was made where the intensity is below {1:G1} of the peak (first at t = {2:G4} fs, I = {3:G3} W/m^2), where the field cannot pay for it, so it is not booked as absorption. "
+                            + "A user ionisation rate with W(0) > 0 (a constant, a flat table, an expression with a constant term) makes electrons in the dark: multiply it by an intensity factor (for example w*I/(I + I0)) if they should come from the field",
+                            _unpaidShare, UnpaidFloor, _unpaidT * 1e15, _unpaidI));
+                    if (!(_avalancheExcess > 0)) return pw;
+                    if (_excessAfterIndex)
+                        return pw.Concat(new[] { string.Format(CultureInfo.InvariantCulture,
+                            "avalanche faster than the plasma absorption allows: the avalanche rate times the mean ionisation energy U {0} (worst at t = {1:G4} fs, electron density {2:G3} /m^3, intensity {3:G3} W/m^2), so those electrons take energy the field never gave. "
+                            + "The user plasma index (plasmaIndex) decides the absorption: give it an absorption (exprIm, dk) that pays for the avalanche (a replace rule removes the Drude inverse bremsstrahlung), set \"energyFrom\": \"field\" on an avalanche rule, or lower the avalanche rate (ionization.avalanche false for the built-in one)",
+                            double.IsInfinity(_avalancheExcess) ? "is positive where the absorbed power 2 k0 dk I of the plasma index is 0"
+                                : "is " + _avalancheExcess.ToString("G4", CultureInfo.InvariantCulture) + " times the absorbed power 2 k0 dk I of the plasma index (after the plasmaIndex rules)", _excessT * 1e15, _excessRho, _excessI) }).ToList();
+                    return pw.Concat(new[] { string.Format(CultureInfo.InvariantCulture,
+                        "avalanche faster than the Drude heating allows: the user avalanche rate times the mean ionisation energy U {0} (worst at t = {1:G4} fs, electron density {2:G3} /m^3, intensity {3:G3} W/m^2), so those electrons take energy the field never gave. "
+                        + "Set \"energyFrom\": \"field\" on the avalanche rule (the field then pays U per electron), or lower the rate",
+                        double.IsInfinity(_avalancheExcess) ? "is positive where the inverse-bremsstrahlung power 2 k0 Im(dn_Drude) I that pays for it is 0 (ionization.absorption off)"
+                            : "is " + _avalancheExcess.ToString("G4", CultureInfo.InvariantCulture) + " times the inverse-bremsstrahlung power 2 k0 Im(dn_Drude) I that pays for it", _excessT * 1e15, _excessRho, _excessI) }).ToList();
+                }
+            }
+        }
+
+        /// <summary>Records the largest avalanche excess of a History call (<see cref="RunWarnings"/>).</summary>
+        /// <summary>Intensity (relative to the peak of the pulse) below which the ionisation power is not booked as absorption: the field cannot pay for electrons born where there is no light.</summary>
+        internal const double UnpaidFloor = 1e-6;
+        /// <summary>The warning appears when more than this share of the ionisation energy was not booked.</summary>
+        internal const double UnpaidWarnFraction = 1e-6;
+        private double _unpaidShare, _unpaidT, _unpaidI;
+
+        /// <summary>Clears the warning tallies and the peak density before an execution of the element (a study or a fit executes the same compiled run again).</summary>
+        internal void ResetTally()
+        {
+            lock (_lock)
+            {
+                _unpaidShare = _unpaidT = _unpaidI = 0;
+                _avalancheExcess = _excessT = _excessRho = _excessI = 0; _excessAfterIndex = false;
+                _peakRho = 0; _peakStage = null; _moadkPeakI = 0; _peakNegative = 0; _peakHole = 0; _peakTe = 0; _hot.Clear();
+            }
+        }
+
+        internal void NoteUnpaid(double share, double t, double I)
+        {
+            lock (_lock) if (share > _unpaidShare) { _unpaidShare = share; _unpaidT = t; _unpaidI = I; }
+        }
+
+        internal void NoteAvalancheExcess(double ratio, double t, double rho, double I, bool afterIndex = false)
+        {
+            lock (_lock) if (ratio > _avalancheExcess) { _avalancheExcess = ratio; _excessT = t; _excessRho = rho; _excessI = I; _excessAfterIndex = afterIndex; }
+        }
 
         public void Report(IDictionary<string, double> values)
         {
             values["peakElectronDensityM3"] = PeakElectronDensityM3;
-            double nt = Channels.Sum(c => c.DensityM3);
+            if (Persistence != null) values["initialElectronDensityM3"] = Persistence.PeakInitialM3;
+            double nt = Channels.Where(c => c.Parent < 0).Sum(c => c.DensityM3);
             if (nt > 0) values["peakIonizationFraction"] = PeakElectronDensityM3 / nt;
+            if (HasStages)
+            {
+                if (nt > 0) values["peakMeanChargeState"] = PeakElectronDensityM3 / nt;
+                lock (_lock)
+                    for (int k = 0; k < Channels.Count; k++)
+                        if (_peakStage != null && Channels[k].DensityM3 > 0) values["peakStageFraction." + Channels[k].Name] = _peakStage[k] / Channels[k].DensityM3;
+            }
+            if (HasIons) lock (_lock) values["peakNegativeIonDensityM3"] = _peakNegative;
+            if (Holes) lock (_lock) values["peakHoleDensityM3"] = _peakHole;
+            if (ElectronTemperature != null)
+                lock (_lock)
+                {
+                    values["peakElectronTemperatureK"] = _peakTe;
+                    values["electronHeatJ"] = _hot.Values.Sum(p => PopulationResponse.IntegrateAlongZ(p.Heat, p.Length));
+                    values["electronEnergyEndJ"] = _hot.Values.Sum(p => PopulationResponse.IntegrateAlongZ(p.End, p.Length));
+                    if (ElectronTemperature.AvalancheHeatFraction > 0) values["avalancheHeatFraction"] = ElectronTemperature.AvalancheHeatFraction;
+                }
+            foreach (var p in Populations) p.Report(values);
         }
 
         /// <summary>Everything at the carrier frequency (the Drude term included).</summary>
@@ -355,6 +594,18 @@ namespace UltrafastEngine.Physics
             return omegaRef * new Complex(omegaRef, nu) / (omegaAbs * new Complex(omegaAbs, nu));
         }
 
+        /// <summary>Term 0: the electrons, term 1: the holes (their collision time).</summary>
+        public Complex Spectral(int term, double omegaAbs, double omegaRef)
+        {
+            if (term == 0) return Spectral(omegaAbs, omegaRef);
+            if (!(omegaAbs > 0)) return Complex.Zero;
+            double nu = 1 / HoleTau;
+            return omegaRef * new Complex(omegaRef, nu) / (omegaAbs * new Complex(omegaAbs, nu));
+        }
+
+        public void EvaluateSplitTerms(ResponseContext ctx, double[] dnRe, double[] dnIm, double[][] dispRe, double[][] dispIm) =>
+            Run(ctx, dnRe, dnIm, dispRe[0], dispIm[0], dispRe.Length > 1 ? dispRe[1] : null, dispIm.Length > 1 ? dispIm[1] : null);
+
         /// <summary>The electron density and the energy taken by ionisation along the time axis of <paramref name="ctx"/>: rho[i] is the density made before
         /// sample i (what acts on the field there), lossWPerM3[i] the ionisation power density sum_s W_s U_s (ρ_s - ρ_s,ionised) at sample i. The peak density
         /// is recorded for <see cref="Report"/>. Shared by <see cref="Run"/> and the chi(2) crystals. With <paramref name="driftDeficit"/>, its sample i gets
@@ -363,39 +614,67 @@ namespace UltrafastEngine.Physics
         /// With <paramref name="lossQuasiStaticWPerM3"/> (carrier-resolved mode), the ionisation power of the channels on their quasi-static rate goes there
         /// instead of to <paramref name="lossWPerM3"/>: it is made at the crests of the field and must be divided by the instantaneous intensity.</summary>
         public void History(ResponseContext ctx, double[] rho, double[] lossWPerM3, double[] driftDeficit = null, double[] lossQuasiStaticWPerM3 = null)
+            => HistoryWithPopulations(ctx, rho, lossWPerM3, driftDeficit, lossQuasiStaticWPerM3);
+
+        /// <summary><see cref="History"/>, returning the histories of the coupled populations (null when there are none).</summary>
+        public PopulationHistory[] HistoryWithPopulations(ResponseContext ctx, double[] rho, double[] lossWPerM3, double[] driftDeficit = null, double[] lossQuasiStaticWPerM3 = null)
+            => HistoryWithPopulations(ctx, rho, lossWPerM3, driftDeficit, lossQuasiStaticWPerM3, null);
+
+        /// <summary><see cref="HistoryWithPopulations(ResponseContext, double[], double[], double[], double[])"/>; <paramref name="avalancheDrudeWPerM3"/>
+        /// (optional) gets the avalanche power density whose energy comes from the Drude heating at every sample.</summary>
+        internal PopulationHistory[] HistoryWithPopulations(ResponseContext ctx, double[] rho, double[] lossWPerM3, double[] driftDeficit, double[] lossQuasiStaticWPerM3, double[] avalancheDrudeWPerM3, PlasmaExtras extras = null)
         {
-            int n = ctx.N; double w0 = ctx.Omega0, c = PhysicalConstants.SpeedOfLightMPerS;
-            double n0 = double.IsNaN(ctx.N0) ? N0 : ctx.N0;
-            double sigma = AvalancheCrossSection(w0, n0);
-            int K = Channels.Count;
-            var ionised = new double[K];
-            double r = InitialDensityM3, dt = n > 1 ? ctx.T[1] - ctx.T[0] : 0, peak = r;
-            double uMean = MeanEnergyJ;
-            for (int i = 0; i < n; i++)
+            if (ElectronTemperature != null && extras == null) extras = new PlasmaExtras();
+            var carried = Persistence?.Initial(ctx);
+            var rates = new PlasmaRates(this, ctx) { AvalancheDrudeWPerM3 = avalancheDrudeWPerM3, Extras = extras, Carried = carried };
+            double peak = Integrator == RateIntegrator.Rk4 ? rates.Rk4(rho, lossWPerM3, driftDeficit, lossQuasiStaticWPerM3)
+                : Integrator == RateIntegrator.Exponential ? rates.Exponential(rho, lossWPerM3, driftDeficit, lossQuasiStaticWPerM3)
+                : rates.Euler(rho, lossWPerM3, driftDeficit, lossQuasiStaticWPerM3);
+            rates.AddShapedPower(lossQuasiStaticWPerM3, lossWPerM3);
+            Persistence?.Record(ctx, carried, rates.EndState);
+            lock (_lock)
             {
-                double I = ctx.Intensity[i];
-                double gen = 0, loss = 0;
-                for (int k = 0; k < K; k++)
+                TallyPeaks(peak, rates.PeakNegativeIonM3, rates.PeakHoleM3);
+                if (ElectronTemperature != null)
                 {
-                    var ch = Channels[k];
-                    // carrier-resolved: quasi-static rate at the instantaneous field |E| = sqrt(I_inst / (n0 c eps0))
-                    bool quasiStatic = ctx.CarrierResolved && ctx.InstantIntensity != null && !double.IsNaN(ch.Rate.StaticRate(1));
-                    double W = quasiStatic ? ch.Rate.StaticRate(Math.Sqrt(Math.Max(0, ctx.InstantIntensity[i]) / (n0 * c * Au.Eps0))) : ch.Rate.Rate(I);
-                    double avail = Math.Max(0, ch.DensityM3 - ionised[k]);
-                    double g = W * avail;
-                    gen += g;
-                    if (quasiStatic && lossQuasiStaticWPerM3 != null) lossQuasiStaticWPerM3[i] += g * ch.Rate.EnergyJ; else loss += g * ch.Rate.EnergyJ;
-                    if (driftDeficit != null && !quasiStatic && g > 0 && DriftTable(k) is double[] tab) driftDeficit[i] += g * (1 - BirthPhase.FromTable(tab, I));
-                    ionised[k] = Math.Min(ch.DensityM3, ionised[k] + g * dt);
+                    _peakTe = Math.Max(_peakTe, extras.PeakTe);
+                    double area = ctx.EffectiveAreaM2 > 0 && !double.IsInfinity(ctx.EffectiveAreaM2) ? ctx.EffectiveAreaM2 : 1;
+                    if (!_hot.TryGetValue((ctx.X, ctx.Y), out var hot)) _hot[(ctx.X, ctx.Y)] = hot = (new List<(double, double)>(), new List<(double, double)>(), ctx.ElementLength);
+                    hot.Heat.Add((ctx.Z, area * extras.HeatJPerM3)); hot.End.Add((ctx.Z, area * extras.EnergyEndJPerM3));
                 }
-                double aval = Avalanche ? sigma * I / uMean * r : 0;
-                rho[i] = r; lossWPerM3[i] = loss;
-                double drho = gen + aval - (double.IsInfinity(RecombinationTimeS) ? 0 : r / RecombinationTimeS) - RecombinationBetaM3PerS * r * r;
-                r = Math.Max(0, r + drho * dt);
-                if (r > peak) peak = r;
+                if (HasStages) TallyStages(rates.FinalIonised, 0);
+                if (Channels.Any(c => c.Rate is MoAdkRate))
+                {
+                    double peakI = 0;
+                    for (int i = 0; i < ctx.N; i++) peakI = Math.Max(peakI, ctx.Intensity[i]);
+                    TallyMoAdk(peakI, ctx.Omega0);
+                }
             }
-            lock (_lock) if (peak > _peakRho) _peakRho = peak;
+            return rates.Populations;
         }
+
+        // the report values, fed by the CPU path and by a device (under _lock)
+        private void TallyPeaks(double rho, double negative, double hole)
+        {
+            if (rho > _peakRho) _peakRho = rho;
+            if (negative > _peakNegative) _peakNegative = negative;
+            if (hole > _peakHole) _peakHole = hole;
+        }
+        private void TallyStages(double[] ionised, int offset)
+        {
+            if (_peakStage == null) _peakStage = new double[Channels.Count];
+            for (int k = 0; k < Channels.Count; k++) _peakStage[k] = Math.Max(_peakStage[k], ionised[offset + k]);
+        }
+        /// <summary>The electron energy and lattice heat per volume at the window end of one evaluation at (x, y, z), weighted by the point's area.</summary>
+        internal void TallyHot(double x, double y, double z, double length, double area, double heatJPerM3, double endJPerM3)
+        {
+            lock (_lock)
+            {
+                if (!_hot.TryGetValue((x, y), out var hot)) _hot[(x, y)] = hot = (new List<(double, double)>(), new List<(double, double)>(), length);
+                hot.Heat.Add((z, area * heatJPerM3)); hot.End.Add((z, area * endJPerM3));
+            }
+        }
+        private void TallyMoAdk(double peakIntensity, double omega0) { _moadkOmega = omega0; _moadkPeakI = Math.Max(_moadkPeakI, peakIntensity); }
 
         /// <summary>The <see cref="BirthPhase"/> table (ln f against ln I) of channel k, null for a rate without a static limit (built once, at this
         /// response's index <see cref="N0"/>).</summary>
@@ -407,20 +686,22 @@ namespace UltrafastEngine.Physics
         }
 
         /// <summary>The avalanche cross section σ = k0 ω0 τ_c / (n0 ρ_c (1 + ω0²τ_c²)) (m^2) at carrier ω0 and background index n0, as <see cref="History"/> uses it.</summary>
-        public double AvalancheCrossSection(double w0, double n0)
+        public double AvalancheCrossSection(double w0, double n0) => AvalancheCrossSection(w0, n0, CollisionTimeS);
+
+        internal double AvalancheCrossSection(double w0, double n0, double tauC)
         {
             double c = PhysicalConstants.SpeedOfLightMPerS, rhoC = CriticalDensityM3(w0);
-            return (w0 / c) * w0 * CollisionTimeS / (n0 * rhoC * (1 + w0 * CollisionTimeS * w0 * CollisionTimeS));
+            return (w0 / c) * w0 * tauC / (n0 * rhoC * (1 + w0 * tauC * w0 * tauC));
         }
 
-        /// <summary>The mean ionisation energy of the channels (J; 1 with no channel), the energy an avalanche electron costs in <see cref="History"/>.</summary>
-        public double MeanEnergyJ => Channels.Count > 0 ? Channels.Average(ch => ch.Rate.EnergyJ) : 1;
+        /// <summary>The mean ionisation energy of the first-stage channels (J; 1 with no channel), the energy an avalanche electron costs in <see cref="History"/>.</summary>
+        public double MeanEnergyJ => Channels.Count > 0 ? Channels.Where(ch => ch.Parent < 0).Average(ch => ch.Rate.EnergyJ) : 1;
 
         /// <summary>The physical constants the rate models use (elementary charge C, reduced Planck constant J s, vacuum permittivity F/m),
         /// for a device kernel that evaluates them itself.</summary>
         public static (double ChargeC, double HbarJS, double Eps0FPerM) RateConstants => (Au.E, Au.Hbar, Au.Eps0);
 
-        private void Run(ResponseContext ctx, double[] dnRe, double[] dnIm, double[] dispRe, double[] dispIm)
+        private void Run(ResponseContext ctx, double[] dnRe, double[] dnIm, double[] dispRe, double[] dispIm, double[] holeDispRe = null, double[] holeDispIm = null)
         {
             int n = ctx.N; double w0 = ctx.Omega0, c = PhysicalConstants.SpeedOfLightMPerS;
             double n0 = double.IsNaN(ctx.N0) ? N0 : ctx.N0;
@@ -437,24 +718,92 @@ namespace UltrafastEngine.Physics
             // Carrier-resolved mode: the field loses k0 Im Δn E² per unit length, and E² / A_eff is the instantaneous intensity. The ionisation power of a
             // cycle-averaged rate is smooth and divided by the cycle-averaged intensity (the mean of E² / A_eff); that of a quasi-static rate is made at the
             // crests, where E² / A_eff is twice the mean, so it is divided by the instantaneous intensity (else each electron would cost 2 Ip).
-            var lossStatic = ctx.CarrierResolved && ctx.InstantIntensity != null && Channels.Any(ch => BirthPhase.Applies(ch.Rate)) ? new double[n] : null;
-            History(ctx, rho, loss, deficit, lossStatic);
+            var lossStatic = ctx.CarrierResolved && ctx.InstantIntensity != null && Enumerable.Range(0, Channels.Count).Any(ChannelQuasiStatic) ? new double[n] : null;
+            // with a user plasma index the Drude heating that pays for the avalanche is what the index absorbs: checked after it, below
+            var avalW = HasIndexHooks ? new double[n] : null;
+            bool nuVaries = Hooks != null && Hooks.CollisionRate.Count > 0;
+            var extras = Holes || ElectronTemperature != null ? new PlasmaExtras { RhoHole = Holes ? new double[n] : null, Te = ElectronTemperature != null ? new double[n] : null, Nu = nuVaries ? new double[n] : null } : null;
+            var pops = HistoryWithPopulations(ctx, rho, loss, deficit, lossStatic, avalW, extras);
+            // the holes' Drude term (their mass and collision time); the electrons' follows the collision rate at every sample when it varies
+            double wtH = w0 * HoleTau, drudeH = Holes ? 1 / (2 * n0 * rhoC * (HoleMassRatio / DrudeMassRatio)) / (1 + 1 / (wtH * wtH)) : 0;
+            double[] hRe = null, hIm = null;
+            if (Holes)
+            {
+                hRe = new double[n]; hIm = new double[n];
+                for (int i = 0; i < n; i++) { hRe[i] = -drudeH * extras.RhoHole[i]; hIm[i] = Absorption ? drudeH * extras.RhoHole[i] / wtH : 0; }
+            }
+            var drudeAt = new double[n]; var wtAt = new double[n];
+            for (int i = 0; i < n; i++)
+            {
+                wtAt[i] = nuVaries ? w0 / extras.Nu[i] : wt;
+                drudeAt[i] = nuVaries ? 1 / (2 * n0 * rhoC) / (1 + 1 / (wtAt[i] * wtAt[i])) : drude;
+            }
             var dRe = dispRe ?? dnRe; var dIm = dispIm ?? dnIm;
-            if (deficit != null) { double coef = drude / c / (2 * k0); for (int i = 0; i < n; i++) dnIm[i] -= deficit[i] * coef; }
+            // coupled populations (Physics/UserPopulation.cs): their index acts at the carrier
+            if (pops != null) foreach (var h in pops) for (int i = 0; i < n; i++) { dnRe[i] += h.Dn[i]; dnIm[i] += h.Dk[i]; }
+            if (deficit != null) { double coef = (drude + drudeH) / c / (2 * k0); for (int i = 0; i < n; i++) dnIm[i] -= deficit[i] * coef; }
+            // a user plasma index (Physics/UserPlasmaIndex.cs): the built-in Drude part keeps its place (and its spectral factor on the split
+            // path; 0 after a replace rule), the user part acts at the carrier (the instantaneous index in carrier-resolved mode)
+            double[] bRe = null, bIm = null;
+            if (HasIndexHooks)
+            {
+                bRe = new double[n]; bIm = new double[n]; var uRe = new double[n]; var uIm = new double[n];
+                IndexHooks.Apply(ctx, this, n0, drudeAt, wtAt, rho, bRe, bIm, uRe, uIm, pops, extras, hRe, hIm);
+                // split the built-in part back into its electron and hole terms (both gone after a replace rule)
+                if (Holes)
+                {
+                    if (IndexHooks.ReplacesBuiltIn) { Array.Clear(hRe, 0, n); Array.Clear(hIm, 0, n); }
+                    for (int i = 0; i < n; i++) { bRe[i] -= hRe[i]; bIm[i] -= hIm[i]; }
+                }
+                for (int i = 0; i < n; i++) { dnRe[i] += uRe[i]; dnIm[i] += uIm[i]; }
+                // the avalanche electrons whose energy comes from the Drude heating against the absorption 2 k0 dk I the index applies (a replace rule
+                // removes the Drude inverse bremsstrahlung; the user dk is what pays then)
+                double worst = 0; int at = -1;
+                for (int i = 0; i < n; i++)
+                {
+                    double need = avalW[i];
+                    if (!(need > 0)) continue;
+                    double heat = Math.Max(0, 2 * k0 * (bIm[i] + uIm[i]) * ctx.Intensity[i]);   // the electrons' term: the holes do not ionise
+                    if (need > heat * (1 + 1e-9)) { double ratio = heat > 0 ? need / heat : double.PositiveInfinity; if (ratio > worst) { worst = ratio; at = i; } }
+                }
+                if (at >= 0) NoteAvalancheExcess(worst, ctx.T != null && at < ctx.T.Length ? ctx.T[at] : 0, rho[at], ctx.Intensity[at], true);
+            }
+            // Where the field can pay: a user rate with W(0) > 0 makes electrons where there is no light, and loss / I grows without bound as I -> 0.
+            // The ionisation power is booked as absorption only where I >= UnpaidFloor x the peak intensity; below that the electrons are made but the
+            // field does not pay for them, and the energy that was not booked is reported (RunWarnings) so it is never silently lost.
+            double iPeak = 0, iInstPeak = 0;
+            for (int i = 0; i < n; i++) { iPeak = Math.Max(iPeak, ctx.Intensity[i]); if (ctx.InstantIntensity != null) iInstPeak = Math.Max(iInstPeak, ctx.InstantIntensity[i]); }
+            if (!double.IsNaN(ctx.ReferenceIntensityWPerM2) && ctx.ReferenceIntensityWPerM2 > 0) { iPeak = Math.Max(iPeak, ctx.ReferenceIntensityWPerM2); iInstPeak = Math.Max(iInstPeak, ctx.ReferenceIntensityWPerM2 * (ctx.CarrierResolved ? 2 : 1)); }
+            double floorI = UnpaidFloor * iPeak, floorInst = UnpaidFloor * iInstPeak, dtRun = n > 1 && ctx.T != null ? Math.Abs(ctx.T[1] - ctx.T[0]) : 0;
+            double paidJ = 0, unpaidJ = 0, unpaidT = 0, unpaidI = 0;
             for (int i = 0; i < n; i++)
             {
                 double I = ctx.Intensity[i];
                 // index change at this instant (the plasma made before)
-                dRe[i] += -drude * rho[i];
+                dRe[i] += bRe != null ? bRe[i] : -drudeAt[i] * rho[i];
+                if (bIm != null) dIm[i] += bIm[i];
+                if (Holes)
+                {
+                    (holeDispRe ?? dnRe)[i] += hRe[i];
+                    if (bIm != null || Absorption) (holeDispIm ?? dnIm)[i] += hIm[i];
+                }
                 if (Absorption)
                 {
-                    dIm[i] += drude * rho[i] / wt;
+                    if (bIm == null) dIm[i] += drudeAt[i] * rho[i] / wtAt[i];
                     // The avalanche takes its energy from the inverse-bremsstrahlung absorption already booked in the Drude
                     // imaginary part: aval * uMean / (I 2 k0) = sigma rho / (2 k0) = drude rho / wt. Adding it again would count it twice.
-                    if (I > 0) dnIm[i] += loss[i] / I / (2 * k0);
-                    if (lossStatic != null && lossStatic[i] > 0 && ctx.InstantIntensity[i] > 0) dnIm[i] += lossStatic[i] / ctx.InstantIntensity[i] / (2 * k0);
+                    if (I > 0 && I >= floorI) { dnIm[i] += loss[i] / I / (2 * k0); paidJ += loss[i] * dtRun; }
+                    else if (loss[i] > 0) { if (unpaidJ == 0) { unpaidT = ctx.T != null ? ctx.T[i] : 0; unpaidI = I; } unpaidJ += loss[i] * dtRun; }
+                    if (lossStatic != null && lossStatic[i] > 0)
+                    {
+                        double ii = ctx.InstantIntensity[i];
+                        if (ii > 0 && ii >= floorInst && I >= floorI) {   // the cycle-averaged I decides: I_inst passes through 0 at every zero crossing
+                            dnIm[i] += lossStatic[i] / ii / (2 * k0); paidJ += lossStatic[i] * dtRun; }
+                        else { unpaidJ += lossStatic[i] * dtRun; }
+                    }
                 }
             }
+            if (unpaidJ > UnpaidWarnFraction * (paidJ + unpaidJ)) NoteUnpaid(unpaidJ / (paidJ + unpaidJ), unpaidT, unpaidI);
         }
 
         /// <summary>The Drude index change Δn = dRe + i dIm of a density ρ at carrier ω and background index n: dRe = -ρ / (2 n ρ_c (1 + 1/(ωτ)²)), dIm = -dRe / (ωτ)
@@ -470,23 +819,15 @@ namespace UltrafastEngine.Physics
         /// frequencies (centred order). Envelope mode only (the cycle-averaged rate).</summary>
         private static readonly Dictionary<string, double[]> TableCache = new Dictionary<string, double[]>();
 
-        public PlasmaDeviceSpec DeviceForm(double omega0, double[] omegaAbsolute)
+        /// <summary>ln W of every rate on the <see cref="PlasmaDeviceSpec.TableN"/> nodes of ln I, rate k at k TableN (the device kernels' table form).</summary>
+        internal static double[] LnRateTables(IReadOnlyList<IIonizationRate> rates)
         {
-            double c = PhysicalConstants.SpeedOfLightMPerS, rhoC = CriticalDensityM3(omega0), wt = omega0 * CollisionTimeS, k0 = omega0 / c;
-            var s = new PlasmaDeviceSpec
-            {
-                Channels = Channels.Count, DensityM3 = Channels.Select(ch => ch.DensityM3).ToArray(), EnergyJ = Channels.Select(ch => ch.Rate.EnergyJ).ToArray(),
-                Drude = 1 / (2 * N0 * rhoC) / (1 + 1 / (wt * wt)), OmegaTauC = wt, K0 = k0, Sigma = k0 * omega0 * CollisionTimeS / (N0 * rhoC * (1 + wt * wt)),
-                UMean = Channels.Count > 0 ? Channels.Average(ch => ch.Rate.EnergyJ) : 1,
-                RecombinationRatePerS = double.IsInfinity(RecombinationTimeS) ? 0 : 1 / RecombinationTimeS, RecombinationBetaM3PerS = RecombinationBetaM3PerS,
-                InitialDensityM3 = InitialDensityM3, Avalanche = Avalanche, Absorption = Absorption, FrequencyResolved = FrequencyResolved,
-                ReportPeakDensity = rho => { lock (_lock) if (rho > _peakRho) _peakRho = rho; }
-            };
             int nt = PlasmaDeviceSpec.TableN;
-            s.LnRate = new double[nt * Channels.Count];
-            for (int k = 0; k < Channels.Count; k++)
+            double step = (PlasmaDeviceSpec.LnIMax - PlasmaDeviceSpec.LnIMin) / (nt - 1);
+            var all = new double[nt * rates.Count];
+            for (int k = 0; k < rates.Count; k++)
             {
-                var rate = Channels[k].Rate;
+                var rate = rates[k];
                 // one table per rate model (the passes of a cell share it): key = model, description and the exact rate at four intensities
                 // (a fingerprint of every parameter, carrier and index included)
                 string key = rate.GetType().FullName + "|" + rate.Description + "|" + string.Join("|", new[] { 1e15, 1e16, 1e17, 1e18 }.Select(x => rate.Rate(x).ToString("R", CultureInfo.InvariantCulture)));
@@ -497,14 +838,66 @@ namespace UltrafastEngine.Physics
                         tab = new double[nt];
                         for (int i = 0; i < nt; i++)
                         {
-                            double w = rate.Rate(Math.Exp(PlasmaDeviceSpec.LnIMin + i * s.DLnI));
+                            double w = rate.Rate(Math.Exp(PlasmaDeviceSpec.LnIMin + i * step));
                             tab[i] = w > 1e-300 && !double.IsNaN(w) ? Math.Log(w) : -690.8;   // ln 1e-300
                         }
                         if (TableCache.Count > 64) TableCache.Clear();
                         TableCache[key] = tab;
                     }
-                Array.Copy(tab, 0, s.LnRate, k * nt, nt);
+                Array.Copy(tab, 0, all, k * nt, nt);
             }
+            return all;
+        }
+
+        public PlasmaDeviceSpec DeviceForm(double omega0, double[] omegaAbsolute)
+        {
+            double c = PhysicalConstants.SpeedOfLightMPerS, rhoC = CriticalDensityM3(omega0), wt = omega0 * CollisionTimeS, k0 = omega0 / c;
+            var s = new PlasmaDeviceSpec
+            {
+                Channels = Channels.Count, DensityM3 = Channels.Select(ch => ch.DensityM3).ToArray(), EnergyJ = Channels.Select(ch => ch.Rate.EnergyJ).ToArray(),
+                Drude = 1 / (2 * N0 * rhoC) / (1 + 1 / (wt * wt)), OmegaTauC = wt, K0 = k0, Sigma = k0 * omega0 * CollisionTimeS / (N0 * rhoC * (1 + wt * wt)),
+                UMean = MeanEnergyJ,
+                RecombinationRatePerS = double.IsInfinity(RecombinationTimeS) ? 0 : 1 / RecombinationTimeS, RecombinationBetaM3PerS = RecombinationBetaM3PerS,
+                InitialDensityM3 = InitialDensityM3, Exponential = Integrator == RateIntegrator.Exponential, Avalanche = Avalanche, Absorption = Absorption, FrequencyResolved = FrequencyResolved,
+                ReportPeakDensity = rho => { lock (_lock) if (rho > _peakRho) _peakRho = rho; },
+                Parent = Channels.Select(ch => ch.Parent).ToArray(), HasStages = HasStages, Persist = Persistence != null,
+                TableRate = Channels.Any(ch => ch.Rate is MoAdkRate),
+                Ions = HasIons, AttachmentRatePerS = AttachmentRatePerS, IonIonRecombinationM3PerS = IonIonRecombinationM3PerS,
+                InitialNegativeIonDensityM3 = HasIons ? InitialNegativeIonDensityM3 : 0,
+                Holes = Holes, ElectronTrappingRatePerS = !Holes || double.IsInfinity(ElectronTrappingTimeS) ? 0 : 1 / ElectronTrappingTimeS,
+                HoleTrappingRatePerS = !Holes || double.IsInfinity(HoleTrappingTimeS) ? 0 : 1 / HoleTrappingTimeS,
+                InitialHoleDensityM3 = !Holes ? 0 : double.IsNaN(InitialHoleDensityM3) ? InitialDensityM3 : InitialHoleDensityM3,
+                Rk4 = Integrator == RateIntegrator.Rk4, HotElectrons = ElectronTemperature != null,
+                Populations = Populations.Count > 0 ? Populations.Select(p => p.DeviceForm(omega0)).ToArray() : null
+            };
+            if (ElectronTemperature != null)
+            {
+                s.LatticeK = ElectronTemperature.LatticeTemperatureK; s.BirthK = ElectronTemperature.BirthTemperatureK;
+                s.ElectronPhononTimeS = ElectronTemperature.ElectronPhononTimeS; s.AvalancheShare = 1 - ElectronTemperature.AvalancheHeatFraction;
+                if (Absorption)
+                {
+                    double x = 1 / CollisionTimeS / omega0;   // PlasmaRates.HeatingPerElectron at the constant collision rate
+                    s.HeatingPerElectron = 2 * (omega0 / c) * x / (2 * N0 * CriticalDensityM3(omega0) * (1 + x * x));
+                }
+            }
+            if (Holes)
+            {
+                double wtH = omega0 * HoleTau;
+                s.HoleDrude = 1 / (2 * N0 * rhoC * (HoleMassRatio / DrudeMassRatio)) / (1 + 1 / (wtH * wtH));
+                s.HoleOmegaTauC = wtH;
+            }
+            s.ReportTallies = t =>
+            {
+                lock (_lock)
+                    for (int m = 0; m < t.M; m++)
+                    {
+                        TallyPeaks(t.PeakRho[m], t.PeakNegative[m], t.PeakHole[m]);
+                        if (HasStages) TallyStages(t.Ionised, m * t.Channels);
+                        if (Channels.Any(c => c.Rate is MoAdkRate)) TallyMoAdk(t.PeakIntensity, omega0);
+                        if (ElectronTemperature != null) _peakTe = Math.Max(_peakTe, t.PeakTe[m]);
+                    }
+            };
+            s.LnRate = LnRateTables(Channels.Select(ch => ch.Rate).ToArray());
             // closed-form rate parameters (WP MB4): the spatial device path evaluates MPI and Keldysh exactly, other models from the table
             int S = PlasmaDeviceSpec.RateStride;
             s.RateParameters = new double[S * Math.Max(1, Channels.Count)];
@@ -519,12 +912,14 @@ namespace UltrafastEngine.Physics
                 }
                 else s.RateParameters[o] = PlasmaDeviceSpec.RateKindTable;
                 s.RateParameters[o + 20] = Au.E; s.RateParameters[o + 21] = Au.Hbar; s.RateParameters[o + 22] = Au.Eps0; s.RateParameters[o + 23] = PhysicalConstants.SpeedOfLightMPerS;
+                if (rate is PptRate ppt) ppt.DeviceParameters(s.RateParameters, o);
+                if (rate is AdkRate adk) adk.DeviceParameters(s.RateParameters, o);
             }
             if (FrequencyResolved && Channels.Any(ch => BirthPhase.Applies(ch.Rate)))
             {
                 s.DriftLnF = new double[BirthPhase.TableN * Channels.Count];
                 for (int k = 0; k < Channels.Count; k++) { var tab = DriftTable(k); if (tab != null) Array.Copy(tab, 0, s.DriftLnF, k * BirthPhase.TableN, BirthPhase.TableN); }
-                s.DriftCoefficient = s.Drude / c / (2 * k0);
+                s.DriftCoefficient = (s.Drude + s.HoleDrude) / c / (2 * k0);
             }
             if (FrequencyResolved)
             {
@@ -533,6 +928,12 @@ namespace UltrafastEngine.Physics
                 {
                     double w = omegaAbsolute[j];
                     if (w > 0) s.SpectralRate[j] = Complex.ImaginaryOne * (w / c) * Spectral(w, omega0);
+                }
+                if (Holes)
+                {
+                    s.HoleSpectralRate = new Complex[omegaAbsolute.Length];
+                    for (int j = 0; j < omegaAbsolute.Length; j++)
+                        if (omegaAbsolute[j] > 0) s.HoleSpectralRate[j] = Complex.ImaginaryOne * (omegaAbsolute[j] / c) * Spectral(1, omegaAbsolute[j], omega0);
                 }
             }
             return s;
@@ -552,7 +953,7 @@ namespace UltrafastEngine.Physics
             double rhoC = CriticalDensityM3(omega0), wt = omega0 * CollisionTimeS, k0 = omega0 / c;
             double drude = 1 / (2 * N0 * rhoC) / (1 + 1 / (wt * wt));
             double T = peakPowerW > 0 ? energyJ / peakPowerW : 0, I = M * peakIntensityWPerM2;
-            double rho = 0, uMean = Channels.Count > 0 ? Channels.Average(ch => ch.Rate.EnergyJ) : 1, absorbedPerVolume = 0;
+            double rho = 0, uMean = MeanEnergyJ, absorbedPerVolume = 0;
             foreach (var ch in Channels)
             {
                 double frac = Math.Min(1, Math.Max(0, ch.Rate.Rate(I)) * M * T);
@@ -567,11 +968,14 @@ namespace UltrafastEngine.Physics
                 rho *= g < 700 ? Math.Exp(g) : double.PositiveInfinity;
             }
             rhoBoundM3 = rho + InitialDensityM3;
+            // with holes their term adds at most |dn_h| = rho / (2 n0 rho_c,h)
+            if (Holes) drude += 1 / (2 * N0 * rhoC * (HoleMassRatio / DrudeMassRatio)) * Math.Max(1, wt / (omega0 * HoleTau));
             phaseRad = k0 * drude * rhoBoundM3 * Math.Max(1, 1 / wt) * lengthM;
             // inverse bremsstrahlung: absorbed power 2 k0 Im(dn) I per volume over the time M T
             double ib = Absorption ? 2 * k0 * drude * rhoBoundM3 / wt * I * M * T : 0;
             lossFraction = energyJ > 0 ? (absorbedPerVolume + ib) * lengthM * areaM2 / energyJ : double.PositiveInfinity;
-            return InitialDensityM3 <= 0 && phaseRad < 1e-6 && lossFraction < 1e-9;
+            // a user ionisation rate may depend on time, position or signals, and need not grow with I: the bound does not hold for it
+            return InitialDensityM3 <= 0 && Persistence == null && !HasUserRate && (Hooks == null || Hooks.IsEmpty) && !HasIndexHooks && Populations.Count == 0 && phaseRad < 1e-6 && lossFraction < 1e-9;
         }
 
         /// <summary>Plasma response for a material: gases from GasData (air = N2 + O2), dielectrics from their
@@ -582,30 +986,198 @@ namespace UltrafastEngine.Physics
             string model = spec.GetString("model", m.IsGas ? "ppt" : "keldysh").ToLowerInvariant();
             double n0 = m.IndexAt(omega0);
             var r = new PlasmaResponse { N0 = n0, Avalanche = spec.GetBool("avalanche", !m.IsGas || spec.Has("collisionTimeS")), Absorption = spec.GetBool("absorption", true),
-                InitialDensityM3 = spec.GetDouble("electronDensityM3", 0), FrequencyResolved = spec.GetBool("frequencyResolved", true), SkipNegligible = spec.GetBool("skipNegligible", true) };
+                InitialDensityM3 = spec.GetDouble("electronDensityM3", 0), FrequencyResolved = spec.GetBool("frequencyResolved", true), SkipNegligible = spec.GetBool("skipNegligible", true), Integrator = RateSystem.Parse(spec.GetString("integrator", null)) };
             note = null;
+            int stages = spec.GetInt("stages", 1);
+            if (stages < 1) throw new Serialization.JsonException("ionization.stages is the number of charge stages (1 or more)");
+            string subCycle = spec.GetString("subCycle", "quasiStatic");
+            bool yi = string.Equals(subCycle, "yudinIvanov", StringComparison.OrdinalIgnoreCase);
+            if (!yi && !string.Equals(subCycle, "quasiStatic", StringComparison.OrdinalIgnoreCase))
+                throw new Serialization.JsonException("ionization.subCycle: \"quasiStatic\" (default) or \"yudinIvanov\", not \"" + subCycle + "\"");
+            if (yi && model != "ppt") note = "ionization.subCycle \"yudinIvanov\" acts on the ppt rate only; the " + model + " rate keeps its own birth phase";
+            if (stages > 1 && r.Integrator == RateIntegrator.Exponential)
+                throw new Serialization.JsonException("ionization.stages > 1 integrates with \"euler\" or \"rk4\"; the exponential integrator relaxes each channel alone");
+            if (stages > 1 && !m.IsGas)
+                throw new Serialization.JsonException("multi-stage ionisation (ionization.stages > 1) is for atoms (He, Ne, Ar, Kr, Xe) in a gas, not for the solid " + m.Name);
             if (m.IsGas)
             {
                 double p = double.IsNaN(m.GasPressureBar) ? 1.0 : m.GasPressureBar, T = double.IsNaN(m.GasTemperatureK) ? 293.15 : m.GasTemperatureK;
-                double ntot = spec.GetDouble("neutralDensityM3", p * 1e5 / (1.380649e-23 * T));
+                double ntot = spec.GetDouble("neutralDensityM3", p * 1e5 / (1.380649e-23 * T) * m.GasDensityRatio);
                 var mix = m.GasMixture != null ? m.GasMixture : string.Equals(m.GasSpecies, "air", StringComparison.OrdinalIgnoreCase) || (m.GasSpecies == null && m.Name.StartsWith("Air", StringComparison.OrdinalIgnoreCase))
                     ? GasData.AirComposition.Where(x => x.Species != "Ar").ToArray() : new[] { (m.GasSpecies ?? spec.GetString("species", "Ar"), 1.0) };
                 foreach (var (sp, f) in mix)
                 {
                     var g = GasData.Get(sp) ?? throw new Serialization.JsonException("ionization: no data for gas '" + sp + "' (give ionizationEv)");
-                    double ip = spec.GetDouble("ionizationEv", g.IonizationEv);
-                    IIonizationRate rate = model == "adk" ? new AdkRate(ip, spec.GetDouble("zEff", g.ZEff), g.L, n0)
-                        : model == "mpi" ? (IIonizationRate)new MpiRate(spec.GetDouble("sigmaK", 0), spec.GetInt("photons", (int)Math.Ceiling(ip * Au.Ev / (Au.Hbar * omega0))), ip)
-                        : model == "ppt" ? new PptRate(ip, omega0, spec.GetDouble("zEff", g.ZEff), g.L, n0)
-                        : throw new Serialization.JsonException("ionization model for gases: ppt, adk or mpi");
-                    r.Channels.Add(new Channel { Name = sp, Rate = rate, DensityM3 = ntot * f });
+                    if (stages > 1 && g.StageIonizationEv.Length == 0)
+                        throw new Serialization.JsonException("multi-stage ionisation is for atoms (He, Ne, Ar, Kr, Xe): a molecular ion dissociates (" + sp + ")");
+                    if (stages > 1 + g.StageIonizationEv.Length)
+                        throw new Serialization.JsonException("ionization.stages: " + sp + " has at most " + (1 + g.StageIonizationEv.Length) + " stages in the catalogue");
+                    double[] sigma = model == "mpi" ? StageSigmaK(spec, stages) : null;
+                    int parent = -1;
+                    for (int q = 1; q <= stages; q++)
+                    {
+                        double ip = q == 1 ? spec.GetDouble("ionizationEv", g.IonizationEv) : g.StageIonizationEv[q - 2];
+                        double z = q == 1 ? spec.GetDouble("zEff", g.ZEff) : q;
+                        int l = q == 1 ? g.L : g.StageL[q - 2];
+                        IIonizationRate rate = model == "adk" ? new AdkRate(ip, z, l, n0)
+                            : model == "mpi" ? (IIonizationRate)new MpiRate(sigma[q - 1], q == 1 ? spec.GetInt("photons", Photons(ip, omega0)) : Photons(ip, omega0), ip)
+                            : model == "ppt" ? Ppt(ip, omega0, z, l, n0, yi)
+                            : model == "moadk" ? MoAdk(sp, g, spec, n0)
+                            : throw new Serialization.JsonException("ionization model for gases: ppt, adk, moadk or mpi");
+                        var gd = g; var spec0 = spec; int stage = q; double ipStage = ip, zStage = z; int lStage = l; double sigmaStage = sigma != null ? sigma[q - 1] : 0;
+                        r.Channels.Add(new Channel { Name = q == 1 ? sp : sp + (q == 2 ? "" : (q - 1).ToString(CultureInfo.InvariantCulture)) + "+", Rate = rate, DensityM3 = ntot * f, Parent = parent, BuiltIn = (kind, mj) =>
+                        {
+                            // stage 1 reads the keys of the ionization object after those of the rule; a higher stage has its own catalogue data
+                            double D(string key, double def) => mj != null && mj.Has(key) ? mj.GetDouble(key, def) : stage == 1 ? spec0.GetDouble(key, def) : def;
+                            double ipk = D("ionizationEv", stage == 1 ? gd.IonizationEv : ipStage);
+                            double zk = D("zEff", stage == 1 ? gd.ZEff : zStage);
+                            switch (kind)
+                            {
+                                case "ppt": return Ppt(ipk, omega0, zk, lStage, n0, yi);
+                                case "adk": return new AdkRate(ipk, zk, lStage, n0);
+                                case "mpi": return new MpiRate(mj != null && mj.Has("sigmaK") ? mj.GetDouble("sigmaK", 0) : stage == 1 && !(spec0.Has("sigmaK") && spec0["sigmaK"].Kind == Serialization.JsonKind.Array) ? spec0.GetDouble("sigmaK", 0) : sigmaStage, (int)D("photons", Photons(ipk, omega0)), ipk);
+                                default: throw new Models.ModelException("ionizationRate of gas channel " + sp + ": unknown kind \"" + kind + "\". Kinds: constant, table, expression, callback, ppt, adk, mpi.");
+                            }
+                        } });
+                        parent = r.Channels.Count - 1;
+                    }
                 }
                 r.CollisionTimeS = spec.GetDouble("collisionTimeS", 350e-15 / p);
                 r.RecombinationBetaM3PerS = spec.GetDouble("recombinationBetaM3PerS", 0);
                 r.RecombinationTimeS = spec.GetDouble("recombinationTimeS", double.PositiveInfinity);
             }
             else r.ConfigureSolid(m.Name, m.Ionization ?? SolidIonizationData.For(m.Name), omega0, n0, spec, model);
+            string holeNote = ConfigureCarriers(r, spec, model);
+            if (holeNote != null) note = note == null ? holeNote : note + "; " + holeNote;
+            r.AttachmentRatePerS = NonNegative(spec, "attachmentRatePerS");
+            r.IonIonRecombinationM3PerS = NonNegative(spec, "ionIonRecombinationM3PerS");
+            r.InitialNegativeIonDensityM3 = NonNegative(spec, "negativeIonDensityM3");
+            if (r.HasIons && r.Integrator == RateIntegrator.Exponential)
+                throw new Serialization.JsonException("ionization attachment and ion-ion recombination integrate with \"euler\" or \"rk4\"; the exponential integrator relaxes the electrons alone");
+            r.Persistence = PlasmaPersistence.Parse(spec);
             return r;
+        }
+
+        /// <summary>The keys of holes, the Drude mass and the hot-electron temperature; returns a note or null.</summary>
+        private static string ConfigureCarriers(PlasmaResponse r, Serialization.JsonObject spec, string model)
+        {
+            double Positive(Serialization.JsonObject o, string where, string key, double def)
+            {
+                if (!o.Has(key)) return def;
+                double v = o.GetDouble(key, def);
+                if (!(v > 0)) throw new Serialization.JsonException(where + "." + key + " must be positive; got " + v.ToString("R", CultureInfo.InvariantCulture));
+                return v;
+            }
+            double drudeMass = Positive(spec, "ionization", "drudeMassRatio", r.DrudeMassRatio);
+            r.DrudeMassRatio = drudeMass;
+            r.Holes = spec.GetBool("holes", false);
+            if (!r.Holes)
+            {
+                foreach (var key in new[] { "holeDensityM3", "electronMassRatio", "holeMassRatio", "holeCollisionTimeS", "electronTrappingTimeS", "holeTrappingTimeS" })
+                    if (spec.Has(key)) throw new Serialization.JsonException("ionization." + key + " needs ionization.holes true");
+            }
+            else
+            {
+                if (spec.Has("drudeMassRatio")) throw new Serialization.JsonException("ionization.drudeMassRatio is the single-carrier (reduced) Drude mass: with ionization.holes give electronMassRatio and holeMassRatio instead");
+                if (!spec.Has("holeMassRatio")) throw new Serialization.JsonException("holes needs holeMassRatio (m_h / m_e) from a source");
+                if (spec.GetDouble("attachmentRatePerS", 0) > 0 || spec.GetDouble("ionIonRecombinationM3PerS", 0) > 0 || spec.GetDouble("negativeIonDensityM3", 0) > 0)
+                    throw new Serialization.JsonException("ionization.holes (electrons and holes in a solid) cannot be combined with attachment or negative ions");
+                r.DrudeMassRatio = Positive(spec, "ionization", "electronMassRatio", 1);
+                r.HoleMassRatio = Positive(spec, "ionization", "holeMassRatio", 1);
+                r.HoleCollisionTimeS = Positive(spec, "ionization", "holeCollisionTimeS", double.NaN);
+                if (spec.Has("holeDensityM3")) r.InitialHoleDensityM3 = NonNegative(spec, "holeDensityM3");
+                r.ElectronTrappingTimeS = Positive(spec, "ionization", "electronTrappingTimeS", double.PositiveInfinity);
+                r.HoleTrappingTimeS = Positive(spec, "ionization", "holeTrappingTimeS", double.PositiveInfinity);
+                if (r.Integrator == RateIntegrator.Exponential) throw new Serialization.JsonException("ionization.holes integrates with \"euler\" or \"rk4\"");
+            }
+            var t = spec.Has("electronTemperature") ? spec["electronTemperature"] : null;
+            if (t == null || t.IsNull || (t.Kind == Serialization.JsonKind.Bool && !t.AsBool())) return null;
+            const string where = "ionization.electronTemperature";
+            if (t.Kind != Serialization.JsonKind.Object) throw new Serialization.JsonException(where + " is false or an object with electronPhononTimeS");
+            var o = t.AsObject();
+            foreach (var kv in o)
+                if (kv.Key != "electronPhononTimeS" && kv.Key != "latticeTemperatureK" && kv.Key != "birthTemperatureK" && kv.Key != "avalancheHeatFraction")
+                    throw new Serialization.JsonException(where + ": unknown key \"" + kv.Key + "\" (electronPhononTimeS, latticeTemperatureK, birthTemperatureK, avalancheHeatFraction)");
+            if (!o.Has("electronPhononTimeS")) throw new Serialization.JsonException(where + " needs electronPhononTimeS (the electron-phonon energy relaxation time) from a source");
+            double lattice = Positive(o, where, "latticeTemperatureK", 293.15);
+            double heat = 0;
+            if (o.Has("avalancheHeatFraction"))
+            {
+                var v = o["avalancheHeatFraction"];
+                if (v.Kind == Serialization.JsonKind.String && v.AsString() == "ladder") heat = ElectronTemperatureModel.LadderHeatFraction;
+                else if (v.Kind == Serialization.JsonKind.Number && v.AsDouble() >= 0 && v.AsDouble() < 1) heat = v.AsDouble();
+                else throw new Serialization.JsonException(where + ".avalancheHeatFraction is the share of the inverse-bremsstrahlung power that heats the electrons, in [0, 1), or \"ladder\" (1 - ln 2); got " + v.ToJson(false));
+            }
+            r.ElectronTemperature = new ElectronTemperatureModel(Positive(o, where, "electronPhononTimeS", 1), lattice, Positive(o, where, "birthTemperatureK", lattice), heat);
+            string integ = spec.GetString("integrator", null);
+            if (integ != null && RateSystem.Parse(integ) != RateIntegrator.Rk4) throw new Serialization.JsonException(where + " integrates with \"rk4\"");
+            if (integ != null) return null;
+            r.Integrator = RateIntegrator.Rk4;
+            return where + ": the plasma is integrated with rk4";
+        }
+
+        private static double NonNegative(Serialization.JsonObject spec, string key)
+        {
+            double v = spec.GetDouble(key, 0);
+            if (!(v >= 0) || double.IsInfinity(v)) throw new Serialization.JsonException("ionization." + key + " must be a finite number >= 0; got " + v.ToString("R", CultureInfo.InvariantCulture));
+            return v;
+        }
+
+        private static int Photons(double ionizationEv, double omega0) => (int)Math.Ceiling(ionizationEv * Au.Ev / (Au.Hbar * omega0));
+
+        private static IIonizationRate Ppt(double ionizationEv, double omega0, double z, int l, double n0, bool yudinIvanov)
+        {
+            var ppt = new PptRate(ionizationEv, omega0, z, l, n0);
+            return yudinIvanov ? (IIonizationRate)new YudinIvanovRate(ppt) : ppt;
+        }
+
+        /// <summary>sigmaK of each stage of an mpi model: a number (one stage) or an array of length stages.</summary>
+        private static double[] StageSigmaK(Serialization.JsonObject spec, int stages)
+        {
+            if (spec.Has("sigmaK") && spec["sigmaK"].Kind == Serialization.JsonKind.Array)
+            {
+                var a = spec.GetDoubleArray("sigmaK");
+                if (a.Length != stages) throw new Serialization.JsonException("ionization.sigmaK: an array of length stages (" + stages + "), one cross-section per charge stage");
+                return a;
+            }
+            if (stages > 1) throw new Serialization.JsonException("ionization.model \"mpi\" with stages > 1: give sigmaK as an array of length stages (" + stages + "), one cross-section per charge stage");
+            return new[] { spec.GetDouble("sigmaK", 0) };
+        }
+
+        /// <summary>The MO-ADK rate of a gas channel: coefficients "zhao2010" (default) or "tong2002" from the catalogue, or given as an array of
+        /// {"l", "m", "c"} objects (keys moadkCoefficients, alignment, occupancy, ionizationEv).</summary>
+        private static MoAdkRate MoAdk(string species, GasData g, Serialization.JsonObject spec, double n0)
+        {
+            var list = new List<MoAdkCoefficient>();
+            double ip = g.MoAdkIonizationEv > 0 ? g.MoAdkIonizationEv : g.IonizationEv;
+            if (spec.Has("moadkCoefficients") && spec["moadkCoefficients"].Kind == Serialization.JsonKind.Array)
+            {
+                foreach (var v in spec["moadkCoefficients"].AsArray())
+                {
+                    var o = v.AsObject();
+                    list.Add(new MoAdkCoefficient(o.GetInt("l", -1), o.GetInt("m", 0), o.GetDouble("c", double.NaN)));
+                    if (double.IsNaN(list[list.Count - 1].C) || list[list.Count - 1].L < 0) throw new Serialization.JsonException("ionization.moadkCoefficients: each term is {\"l\": ..., \"m\": ..., \"c\": ...}");
+                }
+            }
+            else
+            {
+                string set = spec.GetString("moadkCoefficients", "zhao2010");
+                if (set != "zhao2010" && set != "tong2002") throw new Serialization.JsonException("ionization.moadkCoefficients: \"zhao2010\", \"tong2002\" or an array of {l, m, c}");
+                var data = set == "zhao2010" ? g.MoAdkZhao2010 : g.MoAdkTong2002;
+                if (data == null)
+                    throw new Serialization.JsonException(g.Molecular ? "ionization.model moadk: the catalogue has no \"" + set + "\" coefficients for " + species + "; give moadkCoefficients" + (set == "tong2002" ? " or use \"zhao2010\"" : "")
+                        : "ionization.model moadk needs moadkCoefficients for an atom (" + species + "); use adk");
+                list.AddRange(data);
+            }
+            double theta = double.NaN;
+            if (spec.Has("alignment"))
+            {
+                var a = spec["alignment"];
+                if (a.Kind == Serialization.JsonKind.Number) theta = a.AsDouble();
+                else if (a.Kind != Serialization.JsonKind.String || a.AsString() != "random") throw new Serialization.JsonException("ionization.alignment: \"random\" (default) or the angle theta between the field and the molecular axis in degrees");
+            }
+            try { return new MoAdkRate(spec.GetDouble("ionizationEv", ip), list, theta, n0, spec.GetDouble("occupancy", 1)); }
+            catch (ArgumentException ex) { throw new Serialization.JsonException("ionization: " + ex.Message); }
         }
 
         /// <summary>The dielectric branch of <see cref="For"/> for a named solid (a glass or a χ(2) crystal) with its <see cref="SolidIonizationData"/>
@@ -614,11 +1186,18 @@ namespace UltrafastEngine.Physics
         {
             spec = spec ?? new Serialization.JsonObject();
             string model = spec.GetString("model", "keldysh").ToLowerInvariant();
+            foreach (var key in BulkOnlyKeys)
+                if (spec.Has(key)) throw new Serialization.JsonException("ionization." + key + " acts in bulk elements (bulk, gap, plate, window, hollow fibre) only; crystals and coating layers keep one carrier density");
             var r = new PlasmaResponse { N0 = n0, Avalanche = spec.GetBool("avalanche", true), Absorption = spec.GetBool("absorption", true),
-                InitialDensityM3 = spec.GetDouble("electronDensityM3", 0), FrequencyResolved = spec.GetBool("frequencyResolved", true), SkipNegligible = spec.GetBool("skipNegligible", true) };
+                InitialDensityM3 = spec.GetDouble("electronDensityM3", 0), FrequencyResolved = spec.GetBool("frequencyResolved", true), SkipNegligible = spec.GetBool("skipNegligible", true), Integrator = RateSystem.Parse(spec.GetString("integrator", null)) };
             r.ConfigureSolid(name, d, omega0, n0, spec, model);
             return r;
         }
+
+        /// <summary>Keys that the chi(2) crystals' own plasma does not integrate.</summary>
+        private static readonly string[] BulkOnlyKeys = { "stages", "subCycle", "attachmentRatePerS", "ionIonRecombinationM3PerS", "negativeIonDensityM3",
+            "drudeMassRatio", "holes", "holeDensityM3", "electronMassRatio", "holeMassRatio", "holeCollisionTimeS", "electronTrappingTimeS", "holeTrappingTimeS", "electronTemperature",
+            "persist", "diffusionM2PerS", "diffusionColumnRadiusM" };
 
         private void ConfigureSolid(string name, SolidIonizationData d, double omega0, double n0, Serialization.JsonObject spec, string model)
         {
@@ -628,7 +1207,17 @@ namespace UltrafastEngine.Physics
             IIonizationRate rate = model == "mpi" ? new MpiRate(spec.GetDouble("sigmaK", 0), spec.GetInt("photons", (int)Math.Ceiling(ug * Au.Ev / (Au.Hbar * omega0))), ug)
                 : model == "keldysh" ? (IIonizationRate)new KeldyshRate(ug, ms, omega0, rn, n0)
                 : throw new Serialization.JsonException("ionization model for solids: keldysh or mpi");
-            Channels.Add(new Channel { Name = name, Rate = rate, DensityM3 = rn });
+            Channels.Add(new Channel { Name = name, Rate = rate, DensityM3 = rn, BuiltIn = (kind, mj) =>
+            {
+                double D(string key, double def) => mj != null && mj.Has(key) ? mj.GetDouble(key, def) : spec.GetDouble(key, def);
+                double ugk = D("bandGapEv", ug);
+                switch (kind)
+                {
+                    case "keldysh": return new KeldyshRate(ugk, D("effectiveMass", ms), omega0, D("neutralDensityM3", rn), n0);
+                    case "mpi": return new MpiRate(D("sigmaK", 0), (int)D("photons", Math.Ceiling(ugk * Au.Ev / (Au.Hbar * omega0))), ugk);
+                    default: throw new Models.ModelException("ionizationRate of solid channel " + name + ": unknown kind \"" + kind + "\". Kinds: constant, table, expression, callback, keldysh, mpi.");
+                }
+            } });
             CollisionTimeS = spec.GetDouble("collisionTimeS", d.CollisionTimeS);
             RecombinationTimeS = spec.GetDouble("recombinationTimeS", d.RecombinationTimeS);
         }

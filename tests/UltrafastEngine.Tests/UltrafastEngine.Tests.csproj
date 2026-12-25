@@ -3,7 +3,7 @@
     Self-contained test runner (no xUnit/NUnit dependency, so it builds offline and on Mono).
     All tests:      dotnet run (project tests/UltrafastEngine.Tests, framework net10.0)
     Filtered:       pass a name fragment as argument, e.g. Fresnel; pass slow to include slow tests.
-    Visual Studio:  set as startup project and press Ctrl+F5. See docs/testing.md.
+    Visual Studio:  set as startup project and press Ctrl+F5. See docs/contributing/testing.md.
   -->
   <PropertyGroup>
     <TargetFrameworks>net10.0;net48</TargetFrameworks>

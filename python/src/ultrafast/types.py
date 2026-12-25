@@ -35,6 +35,10 @@ class AmplifierElement(TypedDict, total=False):
     """lossPerRoundTrip, gddFs2, todFs3, materials"""
     medium: Union[float, str, Dict[str, Any], List[Any]]
     """Yb:YAG, Ti:sapphire, Nd:YAG, a materials entry, or an object A model: a number, a name / "@callback" / expression string, or an object with "kind"."""
+    faces: Union["Faces", str]
+    """End faces (flat; normal incidence or tilted): "fresnel", a coating name, {front, back} or {coating, tiltDeg} for both; each face is "fresnel", a coating name or a face object (components.md#faces); index of the host; an amplifier crosses them on every pass"""
+    wedgeDeg: float
+    """Wedge between the end faces (back tilt - front tilt; needs faces): deviates the beam (components.md#tilted-faces-brewster-faces-and-wedges); gain only (an amplifier's faces are parallel) [deg] Default: 0."""
     lengthM: float
     """Crystal length [m]"""
     pump: Union["Pump", str]
@@ -42,7 +46,7 @@ class AmplifierElement(TypedDict, total=False):
     inversion: Union["Inversion", str]
     """fraction or smallSignalGain (instead of / before a pump)"""
     beam: Union[float, str, Dict[str, Any], List[Any]]
-    """Signal beam A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, sampled)."""
+    """Signal beam A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, cellMode, constant, expression, gaussian, sampled)."""
     modeRadiusM: float
     """Signal 1/e^2 radius (mode area pi w^2 / 2) [m]"""
     transverse: Union["Transverse", str]
@@ -98,9 +102,11 @@ class AmplifierElement(TypedDict, total=False):
     absorptionProfile: Union[float, str, Dict[str, Any], List[Any]]
     """Position-dependent absorption alpha(x, y, z) [1/m] A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     n2Scale: Union[float, str, Dict[str, Any], List[Any]]
-    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
+    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
+    thz: Any
+    """With physics.carryThz, how this element treats the carried THz: "block", "pass" (it travels with the pulse, e.g. a metal mirror), {"powerTransmission": T, "phaseRad": phi} or {"filter": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."""
     comment: Any
     """Free text."""
     description: Any
@@ -159,9 +165,11 @@ class AopdfElement(TypedDict, total=False):
     absorptionProfile: Union[float, str, Dict[str, Any], List[Any]]
     """Position-dependent absorption alpha(x, y, z) [1/m] A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     n2Scale: Union[float, str, Dict[str, Any], List[Any]]
-    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
+    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
+    thz: Any
+    """With physics.carryThz, how this element treats the carried THz: "block", "pass" (it travels with the pulse, e.g. a metal mirror), {"powerTransmission": T, "phaseRad": phi} or {"filter": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."""
     comment: Any
     """Free text."""
     description: Any
@@ -218,9 +226,11 @@ class ApertureElement(TypedDict, total=False):
     absorptionProfile: Union[float, str, Dict[str, Any], List[Any]]
     """Position-dependent absorption alpha(x, y, z) [1/m] A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     n2Scale: Union[float, str, Dict[str, Any], List[Any]]
-    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
+    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
+    thz: Any
+    """With physics.carryThz, how this element treats the carried THz: "block", "pass" (it travels with the pulse, e.g. a metal mirror), {"powerTransmission": T, "phaseRad": phi} or {"filter": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."""
     comment: Any
     """Free text."""
     description: Any
@@ -235,7 +245,21 @@ class BeamSplitterElement(TypedDict, total=False):
     """Unique id"""
     type: str
     reflectivity: float
-    """Power reflectivity R Default: 0.5."""
+    """Power reflectivity R (no coating) Default: 0.5."""
+    coating: Union[float, str, Dict[str, Any], List[Any]]
+    """Coating stack (name from coatings, or inline): its complex r and t at every wavelength replace the parametric splitting ratio; with it the ratio keys are an error (docs/reference/branches.md#splitters-with-a-coating) A model: a number, a name / "@callback" / expression string, or an object with "kind" (ar, efficiency, gdd, gddRipple, ideal, none, quarterWave, stack, table)."""
+    substrate: Any
+    """With coating: the material behind the stack (port b's side): a material, a substrate name or {material} Default: material, else FusedSilica."""
+    medium: str
+    """With coating: the medium in front of the stack (port a's side) Default: Air."""
+    aoiDeg: float
+    """With coating: angle of incidence on the stack [deg] Default: 45."""
+    aoiRad: float
+    """With coating: angle of incidence [rad]"""
+    planeOfIncidenceDeg: float
+    """With coating: s-direction angle from x, 90 (s along y, p along x) or 0 [deg] Default: 90."""
+    planeOfIncidence: Any
+    """Alias of planeOfIncidenceDeg."""
     output: str
     """Port that continues in a Sequential system (c, d; also transmitted, reflected) Default: c."""
     side: int
@@ -267,9 +291,78 @@ class BeamSplitterElement(TypedDict, total=False):
     absorptionProfile: Union[float, str, Dict[str, Any], List[Any]]
     """Position-dependent absorption alpha(x, y, z) [1/m] A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     n2Scale: Union[float, str, Dict[str, Any], List[Any]]
-    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
+    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
+    thz: Any
+    """With physics.carryThz, how this element treats the carried THz: "block", "pass" (it travels with the pulse, e.g. a metal mirror), {"powerTransmission": T, "phaseRad": phi} or {"filter": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."""
+    comment: Any
+    """Free text."""
+    description: Any
+    """Free text."""
+    notes: Any
+    """Free text."""
+
+
+class BidirectionalElement(TypedDict, total=False):
+    """Forward and backward waves inside a medium (1-D envelope, instantaneous Kerr): reflecting end faces, a Bragg grating, a counter-propagating pulse. (docs/reference/bidirectional.md)"""
+    id: str
+    """Unique id"""
+    type: str
+    material: str
+    """Material of the medium"""
+    lengthM: float
+    """Length [m]"""
+    beam: Dict[str, Any]
+    """Beam in the medium (its effective area at the entrance sets the Kerr coefficient)"""
+    nonlinear: bool
+    """Instantaneous Kerr effect (self- and cross-phase modulation) Default: true."""
+    n2: float
+    """Kerr index (else the material's) [m^2/W]"""
+    raman: bool
+    """Set false for a material with a Raman response: the element takes all of n2 as instantaneous Default: true."""
+    medium: str
+    """Material outside the two faces (their Fresnel reflectance) Default: Air."""
+    frontReflectance: float
+    """Power reflectance of the front face Default: Fresnel at the carrier."""
+    backReflectance: float
+    """Power reflectance of the back face Default: Fresnel at the carrier."""
+    grating: Union["BidirectionalGrating", str]
+    """Sinusoidal Bragg grating n(z) = n + dn(z) cos theta(z): uniform, chirped, apodised"""
+    counterPulse: Union["Pulse", str]
+    """A pulse entering the back face (run-spec pulse keys); delayS: its peak enters that long after the main pulse's peak enters the front face"""
+    output: Literal["transmitted", "reflected"]
+    """Port that continues Default: transmitted."""
+    dispersion: Literal["none", "full"]
+    """none: group velocity only (time-domain solver); full: the material index at every frequency (frequency-domain split-step solver) Default: none."""
+    zNodes: int
+    """Nodes of the dispersive solver, even (dispersion "full" only) Default: from the nonlinear, dispersion and coupling lengths."""
+    sameAs: str
+    """Id of an element this one is a copy of: the same type and physical numbers (e.g. a transform used on several passes); it may set only id, label, enabled, wiring (next, inputs, loop, output) and geometry (aoiDeg, aoiRad, tiltXRad, side). Its input pulse and beam are its own (docs/reference/system-file.md#identical-elements)"""
+    label: str
+    """Display name"""
+    enabled: bool
+    """false skips the element Default: true."""
+    next: Any
+    """Branched systems: where the light goes. A target ("bs:1", {"id": "bs", "port": 1}, "end", "virtual"), or an object of targets by output port (docs/reference/branches.md)"""
+    inputs: Any
+    """Virtual input beams by input port: the keys of an aux beam, with phaseRad and coherentWith, or {"virtual": true} for an input left empty on purpose (docs/reference/branches.md)"""
+    loop: Any
+    """Branched systems: on the element where light enters a loop: kind ("ringDown", "steadyState"), maxRoundTrips, tolerance (docs/reference/branches.md)"""
+    surfaces: Union[float, List[float]]
+    """[first, last] source surfaces (OpticStudio rows), informational"""
+    wavelengthsM: Union[float, List[float]]
+    """Wavelengths of this element's per-wavelength arrays (default: the file's sampling) [m]"""
+    indexProfile: Union[float, str, Dict[str, Any], List[Any]]
+    """Position-dependent index change dn(x, y, z) (docs/reference/spatial-properties.md) A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
+    absorptionProfile: Union[float, str, Dict[str, Any], List[Any]]
+    """Position-dependent absorption alpha(x, y, z) [1/m] A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
+    n2Scale: Union[float, str, Dict[str, Any], List[Any]]
+    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
+    params: Any
+    """Free parameters (expressions, user elements)"""
+    thz: Any
+    """With physics.carryThz, how this element treats the carried THz: "block", "pass" (it travels with the pulse, e.g. a metal mirror), {"powerTransmission": T, "phaseRad": phi} or {"filter": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."""
     comment: Any
     """Free text."""
     description: Any
@@ -287,6 +380,10 @@ class BulkElement(TypedDict, total=False):
     """Material name (the file's materials or a built-in)"""
     lengthM: float
     """Length [m]"""
+    thzSplitHz: float
+    """THz split frequency of this element's carrier-resolved propagation (docs/reference/thz.md); overrides physics.thzSplitHz [Hz] Default: physics.thzSplitHz."""
+    pulseFrontTiltDeg: float
+    """Tilted-pulse-front THz generation in the 1-D reduced model (docs/reference/thz.md#tilted-pulse-front): lengthM is along the THz direction; needs a chi2 timeResponse; the split defaults to half the carrier frequency [deg] Default: 0."""
     groupDelayS: Union[float, List[float]]
     """Traced group delay (used instead of the material index unless overridden) [s]"""
     groupDelayYS: Union[float, List[float]]
@@ -301,12 +398,24 @@ class BulkElement(TypedDict, total=False):
     """gap only: this gap's air (temperatureC, pressurePa, humidity, co2ppm, and the keys of environment.air), overriding the system's environment.air (docs/reference/gases.md#air-in-the-gaps)"""
     ghosts: Any
     """Ghost replicas of the end faces: true / false or a ghosts object (components.md#ghost-reflections) Default: false."""
+    faces: Union["Faces", str]
+    """End faces (flat; normal incidence or tilted): "fresnel", a coating name, {front, back} or {coating, tiltDeg} for both; each face is "fresnel", a coating name or a face object (components.md#faces)"""
+    wedgeDeg: float
+    """Wedge between the end faces (back tilt - front tilt; needs faces): deviates the beam (components.md#tilted-faces-brewster-faces-and-wedges) [deg] Default: 0."""
     beam: Union[float, str, Dict[str, Any], List[Any]]
-    """Beam model along the element (z from the element start); needed for nonlinear propagation A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, sampled)."""
+    """Beam model along the element (z from the element start); needed for nonlinear propagation A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, cellMode, constant, expression, gaussian, sampled)."""
     nonlinear: bool
     """false forces linear propagation Default: true (gap: false)."""
     n2: float
     """Nonlinear index (overrides the material's) [m^2/W]"""
+    n4M4PerW2: float
+    """Fifth-order index coefficient, index change n4 I^2 (overrides the material's; docs/reference/nonlinear.md#higher-order-and-saturating-kerr) [m^4/W^2] Default: the material's (0)."""
+    n6M6PerW3: float
+    """Seventh-order index coefficient, index change n6 I^3 (overrides the material's) [m^6/W^3] Default: the material's (0)."""
+    kerrSaturationIntensityWPerM2: float
+    """Saturation intensity of the instantaneous Kerr term, n2 I / (1 + I/Isat) (overrides the material's); not together with n4 or n6 [W/m^2] Default: the material's (none)."""
+    n2Spectrum: Union[float, str, Dict[str, Any], List[Any]]
+    """n2 across the spectrum, as a shape about the carrier (overrides the material's; docs/reference/nonlinear.md#n2-across-the-spectrum) A model: a number, a name / "@callback" / expression string, or an object with "kind" (expression, table, twoBand)."""
     kerrAnisotropy: float
     """Cubic anisotropy sigma = (chi1111 - 3 chi1122) / chi1111 of the electronic Kerr response (overrides the material's); n2 is then the value for light along [100] Default: the material's (BaF2 -1.2, others 0)."""
     kerrCutAxis: Union[float, List[float]]
@@ -322,7 +431,7 @@ class BulkElement(TypedDict, total=False):
     replaceKerr: bool
     """true switches off the built-in Kerr/Raman (use with your own timeResponse) Default: false."""
     raman: Any
-    """false, or a delayed-response model"""
+    """false (or "none"): no delayed response, rotational Raman included, so all of n2 is instantaneous; or a delayed-response model"""
     fR: float
     """Raman fraction"""
     selfSteepening: bool
@@ -352,9 +461,11 @@ class BulkElement(TypedDict, total=False):
     absorptionProfile: Union[float, str, Dict[str, Any], List[Any]]
     """Position-dependent absorption alpha(x, y, z) [1/m] A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     n2Scale: Union[float, str, Dict[str, Any], List[Any]]
-    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
+    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
+    thz: Any
+    """With physics.carryThz, how this element treats the carried THz: "block", "pass" (it travels with the pulse, e.g. a metal mirror), {"powerTransmission": T, "phaseRad": phi} or {"filter": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."""
     comment: Any
     """Free text."""
     description: Any
@@ -400,6 +511,18 @@ class ChirpedMirrorElement(TypedDict, total=False):
     """Bounces come in complementary pairs (ripples cancel per pair) Default: false."""
     referenceWavelengthM: float
     """Expansion wavelength [m] Default: the carrier."""
+    coating: Union[float, str, Dict[str, Any], List[Any]]
+    """Coating stack (name from coatings, or inline): r(omega)^bounces of the stack replaces gdd / tod / fod / reflectance / ripple (together they are an error) A model: a number, a name / "@callback" / expression string, or an object with "kind" (ar, efficiency, gdd, gddRipple, ideal, none, quarterWave, stack, table)."""
+    substrate: Any
+    """With coating: the material behind the stack: a material, a substrate name or {material} Default: FusedSilica."""
+    aoiDeg: float
+    """With coating: angle of incidence [deg] Default: 0."""
+    aoiRad: float
+    """With coating: angle of incidence [rad]"""
+    planeOfIncidenceDeg: float
+    """With coating: s-direction angle from x [deg] Default: 90."""
+    planeOfIncidence: Any
+    """Alias of planeOfIncidenceDeg."""
     sameAs: str
     """Id of an element this one is a copy of: the same type and physical numbers (e.g. a transform used on several passes); it may set only id, label, enabled, wiring (next, inputs, loop, output) and geometry (aoiDeg, aoiRad, tiltXRad, side). Its input pulse and beam are its own (docs/reference/system-file.md#identical-elements)"""
     label: str
@@ -421,9 +544,11 @@ class ChirpedMirrorElement(TypedDict, total=False):
     absorptionProfile: Union[float, str, Dict[str, Any], List[Any]]
     """Position-dependent absorption alpha(x, y, z) [1/m] A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     n2Scale: Union[float, str, Dict[str, Any], List[Any]]
-    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
+    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
+    thz: Any
+    """With physics.carryThz, how this element treats the carried THz: "block", "pass" (it travels with the pulse, e.g. a metal mirror), {"powerTransmission": T, "phaseRad": phi} or {"filter": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."""
     comment: Any
     """Free text."""
     description: Any
@@ -450,7 +575,7 @@ class CrystalElement(TypedDict, total=False):
     detuneDeg: float
     """Tilt from the phase-matching angle [deg]"""
     beam: Union[float, str, Dict[str, Any], List[Any]]
-    """Main beam model A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, sampled)."""
+    """Main beam model A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, cellMode, constant, expression, gaussian, sampled)."""
     aux: List["AuxBeam"]
     """Auxiliary beams (pump, signal, b)"""
     mainRole: str
@@ -468,7 +593,9 @@ class CrystalElement(TypedDict, total=False):
     ionization: Any
     """Photo-ionisation and plasma: each field ionises at its own carrier and intensity, the densities add (Keldysh or MPI; band gap from the catalogue): true or an ionization object (element-level only; off by default) Default: false."""
     chi3: bool
-    """Include the crystal's chi(3) (SPM/XPM) Default: true."""
+    """Include the crystal's chi(3) (self- and cross-phase modulation, four-wave mixing) Default: true."""
+    fourWaveMixing: bool
+    """Include chi(3) four-wave mixing between the crystal's fields (collinear beams only) Default: true."""
     n2: float
     """n2 of the crystal [m^2/W]"""
     seedNoise: bool
@@ -481,6 +608,10 @@ class CrystalElement(TypedDict, total=False):
     """Angle of the crystal's slow axis in the lab x-y plane [deg]"""
     transverse: Union["Transverse", str]
     """Spatial model"""
+    faces: Union["Faces", str]
+    """End faces (flat; normal incidence or tilted): "fresnel", a coating name, {front, back} or {coating, tiltDeg} for both; each face is "fresnel", a coating name or a face object (components.md#faces); one isotropic index (the crystal's x / ordinary index)"""
+    wedgeDeg: float
+    """Wedge between the end faces (back tilt - front tilt; needs faces): deviates the beam (components.md#tilted-faces-brewster-faces-and-wedges) [deg] Default: 0."""
     sameAs: str
     """Id of an element this one is a copy of: the same type and physical numbers (e.g. a transform used on several passes); it may set only id, label, enabled, wiring (next, inputs, loop, output) and geometry (aoiDeg, aoiRad, tiltXRad, side). Its input pulse and beam are its own (docs/reference/system-file.md#identical-elements)"""
     label: str
@@ -502,9 +633,11 @@ class CrystalElement(TypedDict, total=False):
     absorptionProfile: Union[float, str, Dict[str, Any], List[Any]]
     """Position-dependent absorption alpha(x, y, z) [1/m] A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     n2Scale: Union[float, str, Dict[str, Any], List[Any]]
-    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
+    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
+    thz: Any
+    """With physics.carryThz, how this element treats the carried THz: "block", "pass" (it travels with the pulse, e.g. a metal mirror), {"powerTransmission": T, "phaseRad": phi} or {"filter": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."""
     comment: Any
     """Free text."""
     description: Any
@@ -545,9 +678,11 @@ class CustomElement(TypedDict, total=False):
     absorptionProfile: Union[float, str, Dict[str, Any], List[Any]]
     """Position-dependent absorption alpha(x, y, z) [1/m] A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     n2Scale: Union[float, str, Dict[str, Any], List[Any]]
-    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
+    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
+    thz: Any
+    """With physics.carryThz, how this element treats the carried THz: "block", "pass" (it travels with the pulse, e.g. a metal mirror), {"powerTransmission": T, "phaseRad": phi} or {"filter": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."""
     comment: Any
     """Free text."""
     description: Any
@@ -616,9 +751,11 @@ class DeformableMirrorElement(TypedDict, total=False):
     absorptionProfile: Union[float, str, Dict[str, Any], List[Any]]
     """Position-dependent absorption alpha(x, y, z) [1/m] A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     n2Scale: Union[float, str, Dict[str, Any], List[Any]]
-    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
+    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
+    thz: Any
+    """With physics.carryThz, how this element treats the carried THz: "block", "pass" (it travels with the pulse, e.g. a metal mirror), {"powerTransmission": T, "phaseRad": phi} or {"filter": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."""
     comment: Any
     """Free text."""
     description: Any
@@ -665,9 +802,11 @@ class DelayElement(TypedDict, total=False):
     absorptionProfile: Union[float, str, Dict[str, Any], List[Any]]
     """Position-dependent absorption alpha(x, y, z) [1/m] A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     n2Scale: Union[float, str, Dict[str, Any], List[Any]]
-    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
+    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
+    thz: Any
+    """With physics.carryThz, how this element treats the carried THz: "block", "pass" (it travels with the pulse, e.g. a metal mirror), {"powerTransmission": T, "phaseRad": phi} or {"filter": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."""
     comment: Any
     """Free text."""
     description: Any
@@ -682,9 +821,23 @@ class DichroicElement(TypedDict, total=False):
     """Unique id"""
     type: str
     edgeWavelengthM: float
-    """Wavelength of R = 1/2 [m]"""
+    """Wavelength of R = 1/2 (needed without a coating) [m]"""
     edgeWidthM: float
-    """10-90 % width of the edge [m] Default: 10e-9."""
+    """10-90 % width of the edge (no coating) [m] Default: 10e-9."""
+    coating: Union[float, str, Dict[str, Any], List[Any]]
+    """Coating stack (name from coatings, or inline): its complex r and t at every wavelength replace the parametric splitting ratio (the edge); with it the ratio keys are an error (docs/reference/branches.md#splitters-with-a-coating) A model: a number, a name / "@callback" / expression string, or an object with "kind" (ar, efficiency, gdd, gddRipple, ideal, none, quarterWave, stack, table)."""
+    substrate: Any
+    """With coating: the material behind the stack (port b's side): a material, a substrate name or {material} Default: material, else FusedSilica."""
+    medium: str
+    """With coating: the medium in front of the stack (port a's side) Default: Air."""
+    aoiDeg: float
+    """With coating: angle of incidence on the stack [deg] Default: 45."""
+    aoiRad: float
+    """With coating: angle of incidence [rad]"""
+    planeOfIncidenceDeg: float
+    """With coating: s-direction angle from x, 90 (s along y, p along x) or 0 [deg] Default: 90."""
+    planeOfIncidence: Any
+    """Alias of planeOfIncidenceDeg."""
     reflectLong: bool
     """Reflect wavelengths above the edge (else below) Default: true."""
     output: str
@@ -710,9 +863,11 @@ class DichroicElement(TypedDict, total=False):
     absorptionProfile: Union[float, str, Dict[str, Any], List[Any]]
     """Position-dependent absorption alpha(x, y, z) [1/m] A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     n2Scale: Union[float, str, Dict[str, Any], List[Any]]
-    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
+    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
+    thz: Any
+    """With physics.carryThz, how this element treats the carried THz: "block", "pass" (it travels with the pulse, e.g. a metal mirror), {"powerTransmission": T, "phaseRad": phi} or {"filter": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."""
     comment: Any
     """Free text."""
     description: Any
@@ -777,9 +932,11 @@ class DispersionElement(TypedDict, total=False):
     absorptionProfile: Union[float, str, Dict[str, Any], List[Any]]
     """Position-dependent absorption alpha(x, y, z) [1/m] A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     n2Scale: Union[float, str, Dict[str, Any], List[Any]]
-    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
+    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
+    thz: Any
+    """With physics.carryThz, how this element treats the carried THz: "block", "pass" (it travels with the pulse, e.g. a metal mirror), {"powerTransmission": T, "phaseRad": phi} or {"filter": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."""
     comment: Any
     """Free text."""
     description: Any
@@ -815,12 +972,24 @@ class FaradayRotatorElement(TypedDict, total=False):
     """+1 forward, -1 backward (non-reciprocal) Default: 1."""
     transmission: float
     """Power transmission Default: 1."""
+    faces: Union["Faces", str]
+    """End faces (flat; normal incidence or tilted): "fresnel", a coating name, {front, back} or {coating, tiltDeg} for both; each face is "fresnel", a coating name or a face object (components.md#faces); needs material"""
+    wedgeDeg: float
+    """Wedge between the end faces (back tilt - front tilt; needs faces): deviates the beam (components.md#tilted-faces-brewster-faces-and-wedges) [deg] Default: 0."""
     beam: Union[float, str, Dict[str, Any], List[Any]]
-    """Beam model along the element (z from the element start); needed for nonlinear propagation A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, sampled)."""
+    """Beam model along the element (z from the element start); needed for nonlinear propagation A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, cellMode, constant, expression, gaussian, sampled)."""
     nonlinear: bool
     """false forces linear propagation Default: true (gap: false)."""
     n2: float
     """Nonlinear index (overrides the material's) [m^2/W]"""
+    n4M4PerW2: float
+    """Fifth-order index coefficient, index change n4 I^2 (overrides the material's; docs/reference/nonlinear.md#higher-order-and-saturating-kerr) [m^4/W^2] Default: the material's (0)."""
+    n6M6PerW3: float
+    """Seventh-order index coefficient, index change n6 I^3 (overrides the material's) [m^6/W^3] Default: the material's (0)."""
+    kerrSaturationIntensityWPerM2: float
+    """Saturation intensity of the instantaneous Kerr term, n2 I / (1 + I/Isat) (overrides the material's); not together with n4 or n6 [W/m^2] Default: the material's (none)."""
+    n2Spectrum: Union[float, str, Dict[str, Any], List[Any]]
+    """n2 across the spectrum, as a shape about the carrier (overrides the material's; docs/reference/nonlinear.md#n2-across-the-spectrum) A model: a number, a name / "@callback" / expression string, or an object with "kind" (expression, table, twoBand)."""
     kerrAnisotropy: float
     """Cubic anisotropy sigma = (chi1111 - 3 chi1122) / chi1111 of the electronic Kerr response (overrides the material's); n2 is then the value for light along [100] Default: the material's (BaF2 -1.2, others 0)."""
     kerrCutAxis: Union[float, List[float]]
@@ -836,7 +1005,7 @@ class FaradayRotatorElement(TypedDict, total=False):
     replaceKerr: bool
     """true switches off the built-in Kerr/Raman (use with your own timeResponse) Default: false."""
     raman: Any
-    """false, or a delayed-response model"""
+    """false (or "none"): no delayed response, rotational Raman included, so all of n2 is instantaneous; or a delayed-response model"""
     fR: float
     """Raman fraction"""
     selfSteepening: bool
@@ -866,9 +1035,11 @@ class FaradayRotatorElement(TypedDict, total=False):
     absorptionProfile: Union[float, str, Dict[str, Any], List[Any]]
     """Position-dependent absorption alpha(x, y, z) [1/m] A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     n2Scale: Union[float, str, Dict[str, Any], List[Any]]
-    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
+    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
+    thz: Any
+    """With physics.carryThz, how this element treats the carried THz: "block", "pass" (it travels with the pulse, e.g. a metal mirror), {"powerTransmission": T, "phaseRad": phi} or {"filter": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."""
     comment: Any
     """Free text."""
     description: Any
@@ -959,9 +1130,11 @@ class FiberElement(TypedDict, total=False):
     absorptionProfile: Union[float, str, Dict[str, Any], List[Any]]
     """Position-dependent absorption alpha(x, y, z) [1/m] A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     n2Scale: Union[float, str, Dict[str, Any], List[Any]]
-    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
+    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
+    thz: Any
+    """With physics.carryThz, how this element treats the carried THz: "block", "pass" (it travels with the pulse, e.g. a metal mirror), {"powerTransmission": T, "phaseRad": phi} or {"filter": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."""
     comment: Any
     """Free text."""
     description: Any
@@ -1002,9 +1175,11 @@ class FilterElement(TypedDict, total=False):
     absorptionProfile: Union[float, str, Dict[str, Any], List[Any]]
     """Position-dependent absorption alpha(x, y, z) [1/m] A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     n2Scale: Union[float, str, Dict[str, Any], List[Any]]
-    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
+    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
+    thz: Any
+    """With physics.carryThz, how this element treats the carried THz: "block", "pass" (it travels with the pulse, e.g. a metal mirror), {"powerTransmission": T, "phaseRad": phi} or {"filter": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."""
     comment: Any
     """Free text."""
     description: Any
@@ -1022,6 +1197,10 @@ class GainElement(TypedDict, total=False):
     """Ghost replicas of the end faces: true / false or a ghosts object (components.md#ghost-reflections) Default: false."""
     medium: Union[float, str, Dict[str, Any], List[Any]]
     """Yb:YAG, Ti:sapphire, Nd:YAG, a materials entry, or an object A model: a number, a name / "@callback" / expression string, or an object with "kind"."""
+    faces: Union["Faces", str]
+    """End faces (flat; normal incidence or tilted): "fresnel", a coating name, {front, back} or {coating, tiltDeg} for both; each face is "fresnel", a coating name or a face object (components.md#faces); index of the host; an amplifier crosses them on every pass"""
+    wedgeDeg: float
+    """Wedge between the end faces (back tilt - front tilt; needs faces): deviates the beam (components.md#tilted-faces-brewster-faces-and-wedges); gain only (an amplifier's faces are parallel) [deg] Default: 0."""
     lengthM: float
     """Crystal length [m]"""
     pump: Union["Pump", str]
@@ -1029,7 +1208,7 @@ class GainElement(TypedDict, total=False):
     inversion: Union["Inversion", str]
     """fraction or smallSignalGain (instead of / before a pump)"""
     beam: Union[float, str, Dict[str, Any], List[Any]]
-    """Signal beam A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, sampled)."""
+    """Signal beam A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, cellMode, constant, expression, gaussian, sampled)."""
     modeRadiusM: float
     """Signal 1/e^2 radius (mode area pi w^2 / 2) [m]"""
     transverse: Union["Transverse", str]
@@ -1085,9 +1264,11 @@ class GainElement(TypedDict, total=False):
     absorptionProfile: Union[float, str, Dict[str, Any], List[Any]]
     """Position-dependent absorption alpha(x, y, z) [1/m] A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     n2Scale: Union[float, str, Dict[str, Any], List[Any]]
-    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
+    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
+    thz: Any
+    """With physics.carryThz, how this element treats the carried THz: "block", "pass" (it travels with the pulse, e.g. a metal mirror), {"powerTransmission": T, "phaseRad": phi} or {"filter": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."""
     comment: Any
     """Free text."""
     description: Any
@@ -1105,6 +1286,10 @@ class GapElement(TypedDict, total=False):
     """Material name (the file's materials or a built-in) Default: Air."""
     lengthM: float
     """Length [m]"""
+    thzSplitHz: float
+    """THz split frequency of this element's carrier-resolved propagation (docs/reference/thz.md); overrides physics.thzSplitHz [Hz] Default: physics.thzSplitHz."""
+    pulseFrontTiltDeg: float
+    """Tilted-pulse-front THz generation in the 1-D reduced model (docs/reference/thz.md#tilted-pulse-front): lengthM is along the THz direction; needs a chi2 timeResponse; the split defaults to half the carrier frequency [deg] Default: 0."""
     groupDelayS: Union[float, List[float]]
     """Traced group delay (used instead of the material index unless overridden) [s]"""
     groupDelayYS: Union[float, List[float]]
@@ -1120,11 +1305,19 @@ class GapElement(TypedDict, total=False):
     ghosts: Any
     """Ghost replicas of the end faces: true / false or a ghosts object (components.md#ghost-reflections) Default: false."""
     beam: Union[float, str, Dict[str, Any], List[Any]]
-    """Beam model along the element (z from the element start); needed for nonlinear propagation A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, sampled)."""
+    """Beam model along the element (z from the element start); needed for nonlinear propagation A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, cellMode, constant, expression, gaussian, sampled)."""
     nonlinear: bool
     """false forces linear propagation Default: true (gap: false)."""
     n2: float
     """Nonlinear index (overrides the material's) [m^2/W]"""
+    n4M4PerW2: float
+    """Fifth-order index coefficient, index change n4 I^2 (overrides the material's; docs/reference/nonlinear.md#higher-order-and-saturating-kerr) [m^4/W^2] Default: the material's (0)."""
+    n6M6PerW3: float
+    """Seventh-order index coefficient, index change n6 I^3 (overrides the material's) [m^6/W^3] Default: the material's (0)."""
+    kerrSaturationIntensityWPerM2: float
+    """Saturation intensity of the instantaneous Kerr term, n2 I / (1 + I/Isat) (overrides the material's); not together with n4 or n6 [W/m^2] Default: the material's (none)."""
+    n2Spectrum: Union[float, str, Dict[str, Any], List[Any]]
+    """n2 across the spectrum, as a shape about the carrier (overrides the material's; docs/reference/nonlinear.md#n2-across-the-spectrum) A model: a number, a name / "@callback" / expression string, or an object with "kind" (expression, table, twoBand)."""
     kerrAnisotropy: float
     """Cubic anisotropy sigma = (chi1111 - 3 chi1122) / chi1111 of the electronic Kerr response (overrides the material's); n2 is then the value for light along [100] Default: the material's (BaF2 -1.2, others 0)."""
     kerrCutAxis: Union[float, List[float]]
@@ -1140,7 +1333,7 @@ class GapElement(TypedDict, total=False):
     replaceKerr: bool
     """true switches off the built-in Kerr/Raman (use with your own timeResponse) Default: false."""
     raman: Any
-    """false, or a delayed-response model"""
+    """false (or "none"): no delayed response, rotational Raman included, so all of n2 is instantaneous; or a delayed-response model"""
     fR: float
     """Raman fraction"""
     selfSteepening: bool
@@ -1170,9 +1363,11 @@ class GapElement(TypedDict, total=False):
     absorptionProfile: Union[float, str, Dict[str, Any], List[Any]]
     """Position-dependent absorption alpha(x, y, z) [1/m] A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     n2Scale: Union[float, str, Dict[str, Any], List[Any]]
-    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
+    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
+    thz: Any
+    """With physics.carryThz, how this element treats the carried THz: "block", "pass" (it travels with the pulse, e.g. a metal mirror), {"powerTransmission": T, "phaseRad": phi} or {"filter": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."""
     comment: Any
     """Free text."""
     description: Any
@@ -1233,7 +1428,7 @@ class GratingElement(TypedDict, total=False):
     aperture: Union[float, str, Dict[str, Any], List[Any]]
     """Aperture model A model: a number, a name / "@callback" / expression string, or an object with "kind" (circular, none, rectangular)."""
     beam: Union[float, str, Dict[str, Any], List[Any]]
-    """Beam at the surface (instead of beamRadiusM) A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, sampled)."""
+    """Beam at the surface (instead of beamRadiusM) A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, cellMode, constant, expression, gaussian, sampled)."""
     roughnessRmsM: float
     """Rms roughness -> total integrated scatter [m]"""
     lidt: Union["Lidt", str]
@@ -1242,6 +1437,8 @@ class GratingElement(TypedDict, total=False):
     """Curved mirror: f = R/2 (off-axis: f_t = R cos(aoi)/2, f_s = R/(2 cos(aoi))) on the tracked beam and a carried profile [m]"""
     focalLengthM: float
     """Focal length (mirror, alternative to the radius) [m]"""
+    conicConstant: float
+    """Conic constant kappa of a curved mirror at normal incidence (dimensionless; 0 = sphere, -1 = paraboloid, below -1 hyperboloid, between -1 and 0 prolate ellipsoid; sag z = c r^2 / (1 + sqrt(1 - (1 + kappa) c^2 r^2)), c = 1 / R). Needs radiusOfCurvatureM; an oblique mirror with a conic constant (off-axis parabola) comes in 1.1. The tracked beam uses the paraxial curvature Default: 0."""
     aberration: Union["Aberration", str]
     """Wavefront error / surface figure (Zernike, random figure)"""
     beamRadiusM: Union[float, List[float]]
@@ -1275,9 +1472,11 @@ class GratingElement(TypedDict, total=False):
     absorptionProfile: Union[float, str, Dict[str, Any], List[Any]]
     """Position-dependent absorption alpha(x, y, z) [1/m] A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     n2Scale: Union[float, str, Dict[str, Any], List[Any]]
-    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
+    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
+    thz: Any
+    """With physics.carryThz, how this element treats the carried THz: "block", "pass" (it travels with the pulse, e.g. a metal mirror), {"powerTransmission": T, "phaseRad": phi} or {"filter": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."""
     comment: Any
     """Free text."""
     description: Any
@@ -1328,9 +1527,11 @@ class GratingPairElement(TypedDict, total=False):
     absorptionProfile: Union[float, str, Dict[str, Any], List[Any]]
     """Position-dependent absorption alpha(x, y, z) [1/m] A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     n2Scale: Union[float, str, Dict[str, Any], List[Any]]
-    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
+    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
+    thz: Any
+    """With physics.carryThz, how this element treats the carried THz: "block", "pass" (it travels with the pulse, e.g. a metal mirror), {"powerTransmission": T, "phaseRad": phi} or {"filter": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."""
     comment: Any
     """Free text."""
     description: Any
@@ -1391,7 +1592,7 @@ class InterfaceElement(TypedDict, total=False):
     aperture: Union[float, str, Dict[str, Any], List[Any]]
     """Aperture model A model: a number, a name / "@callback" / expression string, or an object with "kind" (circular, none, rectangular)."""
     beam: Union[float, str, Dict[str, Any], List[Any]]
-    """Beam at the surface (instead of beamRadiusM) A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, sampled)."""
+    """Beam at the surface (instead of beamRadiusM) A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, cellMode, constant, expression, gaussian, sampled)."""
     roughnessRmsM: float
     """Rms roughness -> total integrated scatter [m]"""
     lidt: Union["Lidt", str]
@@ -1400,6 +1601,8 @@ class InterfaceElement(TypedDict, total=False):
     """Curved mirror: f = R/2 (off-axis: f_t = R cos(aoi)/2, f_s = R/(2 cos(aoi))) on the tracked beam and a carried profile [m]"""
     focalLengthM: float
     """Focal length (mirror, alternative to the radius) [m]"""
+    conicConstant: float
+    """Conic constant kappa of a curved mirror at normal incidence (dimensionless; 0 = sphere, -1 = paraboloid, below -1 hyperboloid, between -1 and 0 prolate ellipsoid; sag z = c r^2 / (1 + sqrt(1 - (1 + kappa) c^2 r^2)), c = 1 / R). Needs radiusOfCurvatureM; an oblique mirror with a conic constant (off-axis parabola) comes in 1.1. The tracked beam uses the paraxial curvature Default: 0."""
     aberration: Union["Aberration", str]
     """Wavefront error / surface figure (Zernike, random figure)"""
     beamRadiusM: Union[float, List[float]]
@@ -1433,9 +1636,11 @@ class InterfaceElement(TypedDict, total=False):
     absorptionProfile: Union[float, str, Dict[str, Any], List[Any]]
     """Position-dependent absorption alpha(x, y, z) [1/m] A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     n2Scale: Union[float, str, Dict[str, Any], List[Any]]
-    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
+    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
+    thz: Any
+    """With physics.carryThz, how this element treats the carried THz: "block", "pass" (it travels with the pulse, e.g. a metal mirror), {"powerTransmission": T, "phaseRad": phi} or {"filter": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."""
     comment: Any
     """Free text."""
     description: Any
@@ -1456,9 +1661,23 @@ class LeakMirrorElement(TypedDict, total=False):
     transmissionSpectrum: Union[float, List[float]]
     """Power transmission at each wavelength (instead of transmission)"""
     gddFs2: float
-    """GDD of the reflected beam [fs^2] Default: 0."""
+    """GDD of the reflected beam (no coating) [fs^2] Default: 0."""
     leakGddFs2: float
-    """GDD of the leak (substrate) [fs^2] Default: 0."""
+    """GDD of the leak (substrate; no coating) [fs^2] Default: 0."""
+    coating: Union[float, str, Dict[str, Any], List[Any]]
+    """Coating stack (name from coatings, or inline): its complex r and t at every wavelength replace the parametric splitting ratio (and gddFs2 / leakGddFs2); with it the ratio keys are an error (docs/reference/branches.md#splitters-with-a-coating) A model: a number, a name / "@callback" / expression string, or an object with "kind" (ar, efficiency, gdd, gddRipple, ideal, none, quarterWave, stack, table)."""
+    substrate: Any
+    """With coating: the material behind the stack (port b's side): a material, a substrate name or {material} Default: material, else FusedSilica."""
+    medium: str
+    """With coating: the medium in front of the stack (port a's side) Default: Air."""
+    aoiDeg: float
+    """With coating: angle of incidence on the stack [deg] Default: 45."""
+    aoiRad: float
+    """With coating: angle of incidence [rad]"""
+    planeOfIncidenceDeg: float
+    """With coating: s-direction angle from x, 90 (s along y, p along x) or 0 [deg] Default: 90."""
+    planeOfIncidence: Any
+    """Alias of planeOfIncidenceDeg."""
     output: str
     """Port that continues in a Sequential system (out, leak) Default: out."""
     sameAs: str
@@ -1480,9 +1699,11 @@ class LeakMirrorElement(TypedDict, total=False):
     absorptionProfile: Union[float, str, Dict[str, Any], List[Any]]
     """Position-dependent absorption alpha(x, y, z) [1/m] A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     n2Scale: Union[float, str, Dict[str, Any], List[Any]]
-    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
+    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
+    thz: Any
+    """With physics.carryThz, how this element treats the carried THz: "block", "pass" (it travels with the pulse, e.g. a metal mirror), {"powerTransmission": T, "phaseRad": phi} or {"filter": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."""
     comment: Any
     """Free text."""
     description: Any
@@ -1492,14 +1713,14 @@ class LeakMirrorElement(TypedDict, total=False):
 
 
 class LensElement(TypedDict, total=False):
-    """Thin lens on a carried transverse profile (chromatic with a material). (docs/reference/system-file.md)"""
+    """Thin lens on a carried transverse profile (chromatic with a material), or a thick lens from the radii of its faces (faces.front / faces.back radiusOfCurvatureM, material, thicknessM). (docs/reference/system-file.md)"""
     id: str
     """Unique id"""
     type: str
     ghosts: Any
     """Ghost replicas of the end faces: true / false or a ghosts object (components.md#ghost-reflections) Default: false."""
     focalLengthM: float
-    """Focal length at the carrier [m]"""
+    """Focal length at the carrier (required unless the faces have radii of curvature, which then give it; both given and different is an error) [m]"""
     material: str
     """Lens glass (chromatic focal length)"""
     medium: str
@@ -1512,6 +1733,8 @@ class LensElement(TypedDict, total=False):
     """Focal length in y [m]"""
     aberration: Union["Aberration", str]
     """Wavefront error"""
+    faces: Union["Faces", str]
+    """End faces (flat; normal incidence or tilted): "fresnel", a coating name, {front, back} or {coating, tiltDeg} for both; each face is "fresnel", a coating name or a face object (components.md#faces); needs material; outside medium: medium"""
     sameAs: str
     """Id of an element this one is a copy of: the same type and physical numbers (e.g. a transform used on several passes); it may set only id, label, enabled, wiring (next, inputs, loop, output) and geometry (aoiDeg, aoiRad, tiltXRad, side). Its input pulse and beam are its own (docs/reference/system-file.md#identical-elements)"""
     label: str
@@ -1533,9 +1756,11 @@ class LensElement(TypedDict, total=False):
     absorptionProfile: Union[float, str, Dict[str, Any], List[Any]]
     """Position-dependent absorption alpha(x, y, z) [1/m] A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     n2Scale: Union[float, str, Dict[str, Any], List[Any]]
-    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
+    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
+    thz: Any
+    """With physics.carryThz, how this element treats the carried THz: "block", "pass" (it travels with the pulse, e.g. a metal mirror), {"powerTransmission": T, "phaseRad": phi} or {"filter": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."""
     comment: Any
     """Free text."""
     description: Any
@@ -1596,9 +1821,11 @@ class MaskElement(TypedDict, total=False):
     absorptionProfile: Union[float, str, Dict[str, Any], List[Any]]
     """Position-dependent absorption alpha(x, y, z) [1/m] A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     n2Scale: Union[float, str, Dict[str, Any], List[Any]]
-    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
+    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
+    thz: Any
+    """With physics.carryThz, how this element treats the carried THz: "block", "pass" (it travels with the pulse, e.g. a metal mirror), {"powerTransmission": T, "phaseRad": phi} or {"filter": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."""
     comment: Any
     """Free text."""
     description: Any
@@ -1649,9 +1876,11 @@ class MeasuredFieldElement(TypedDict, total=False):
     absorptionProfile: Union[float, str, Dict[str, Any], List[Any]]
     """Position-dependent absorption alpha(x, y, z) [1/m] A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     n2Scale: Union[float, str, Dict[str, Any], List[Any]]
-    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
+    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
+    thz: Any
+    """With physics.carryThz, how this element treats the carried THz: "block", "pass" (it travels with the pulse, e.g. a metal mirror), {"powerTransmission": T, "phaseRad": phi} or {"filter": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."""
     comment: Any
     """Free text."""
     description: Any
@@ -1712,7 +1941,7 @@ class MirrorElement(TypedDict, total=False):
     aperture: Union[float, str, Dict[str, Any], List[Any]]
     """Aperture model A model: a number, a name / "@callback" / expression string, or an object with "kind" (circular, none, rectangular)."""
     beam: Union[float, str, Dict[str, Any], List[Any]]
-    """Beam at the surface (instead of beamRadiusM) A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, sampled)."""
+    """Beam at the surface (instead of beamRadiusM) A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, cellMode, constant, expression, gaussian, sampled)."""
     roughnessRmsM: float
     """Rms roughness -> total integrated scatter [m]"""
     lidt: Union["Lidt", str]
@@ -1721,6 +1950,8 @@ class MirrorElement(TypedDict, total=False):
     """Curved mirror: f = R/2 (off-axis: f_t = R cos(aoi)/2, f_s = R/(2 cos(aoi))) on the tracked beam and a carried profile [m]"""
     focalLengthM: float
     """Focal length (mirror, alternative to the radius) [m]"""
+    conicConstant: float
+    """Conic constant kappa of a curved mirror at normal incidence (dimensionless; 0 = sphere, -1 = paraboloid, below -1 hyperboloid, between -1 and 0 prolate ellipsoid; sag z = c r^2 / (1 + sqrt(1 - (1 + kappa) c^2 r^2)), c = 1 / R). Needs radiusOfCurvatureM; an oblique mirror with a conic constant (off-axis parabola) comes in 1.1. The tracked beam uses the paraxial curvature Default: 0."""
     aberration: Union["Aberration", str]
     """Wavefront error / surface figure (Zernike, random figure)"""
     beamRadiusM: Union[float, List[float]]
@@ -1754,9 +1985,11 @@ class MirrorElement(TypedDict, total=False):
     absorptionProfile: Union[float, str, Dict[str, Any], List[Any]]
     """Position-dependent absorption alpha(x, y, z) [1/m] A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     n2Scale: Union[float, str, Dict[str, Any], List[Any]]
-    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
+    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
+    thz: Any
+    """With physics.carryThz, how this element treats the carried THz: "block", "pass" (it travels with the pulse, e.g. a metal mirror), {"powerTransmission": T, "phaseRad": phi} or {"filter": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."""
     comment: Any
     """Free text."""
     description: Any
@@ -1839,9 +2072,11 @@ class ModulatorElement(TypedDict, total=False):
     absorptionProfile: Union[float, str, Dict[str, Any], List[Any]]
     """Position-dependent absorption alpha(x, y, z) [1/m] A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     n2Scale: Union[float, str, Dict[str, Any], List[Any]]
-    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
+    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
+    thz: Any
+    """With physics.carryThz, how this element treats the carried THz: "block", "pass" (it travels with the pulse, e.g. a metal mirror), {"powerTransmission": T, "phaseRad": phi} or {"filter": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."""
     comment: Any
     """Free text."""
     description: Any
@@ -1868,11 +2103,13 @@ class NdFilterElement(TypedDict, total=False):
     medium: str
     """Surrounding medium Default: Air."""
     coating: Union[float, str, Dict[str, Any], List[Any]]
-    """Coating of both surfaces A model: a number, a name / "@callback" / expression string, or an object with "kind" (ar, efficiency, gdd, gddRipple, ideal, none, quarterWave, stack, table)."""
+    """Coating of both surfaces (old key: the faces' layers are evaluated in the order given) A model: a number, a name / "@callback" / expression string, or an object with "kind" (ar, efficiency, gdd, gddRipple, ideal, none, quarterWave, stack, table)."""
     coatingFront: Union[float, str, Dict[str, Any], List[Any]]
-    """Front coating A model: a number, a name / "@callback" / expression string, or an object with "kind" (ar, efficiency, gdd, gddRipple, ideal, none, quarterWave, stack, table)."""
+    """Front coating (old key) A model: a number, a name / "@callback" / expression string, or an object with "kind" (ar, efficiency, gdd, gddRipple, ideal, none, quarterWave, stack, table)."""
     coatingBack: Union[float, str, Dict[str, Any], List[Any]]
-    """Back coating A model: a number, a name / "@callback" / expression string, or an object with "kind" (ar, efficiency, gdd, gddRipple, ideal, none, quarterWave, stack, table)."""
+    """Back coating (old key) A model: a number, a name / "@callback" / expression string, or an object with "kind" (ar, efficiency, gdd, gddRipple, ideal, none, quarterWave, stack, table)."""
+    faces: Union["Faces", str]
+    """End faces (flat; normal incidence or tilted): "fresnel", a coating name, {front, back} or {coating, tiltDeg} for both; each face is "fresnel", a coating name or a face object (components.md#faces)"""
     wedgeDeg: float
     """Wedge angle (tilts the ghosts) [deg] Default: 0."""
     ghosts: Any
@@ -1884,11 +2121,19 @@ class NdFilterElement(TypedDict, total=False):
     kind: Literal["absorptive", "reflective"]
     """ND type (ndFilter) Default: absorptive."""
     beam: Union[float, str, Dict[str, Any], List[Any]]
-    """Beam model along the element (z from the element start); needed for nonlinear propagation A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, sampled)."""
+    """Beam model along the element (z from the element start); needed for nonlinear propagation A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, cellMode, constant, expression, gaussian, sampled)."""
     nonlinear: bool
     """false forces linear propagation Default: true (gap: false)."""
     n2: float
     """Nonlinear index (overrides the material's) [m^2/W]"""
+    n4M4PerW2: float
+    """Fifth-order index coefficient, index change n4 I^2 (overrides the material's; docs/reference/nonlinear.md#higher-order-and-saturating-kerr) [m^4/W^2] Default: the material's (0)."""
+    n6M6PerW3: float
+    """Seventh-order index coefficient, index change n6 I^3 (overrides the material's) [m^6/W^3] Default: the material's (0)."""
+    kerrSaturationIntensityWPerM2: float
+    """Saturation intensity of the instantaneous Kerr term, n2 I / (1 + I/Isat) (overrides the material's); not together with n4 or n6 [W/m^2] Default: the material's (none)."""
+    n2Spectrum: Union[float, str, Dict[str, Any], List[Any]]
+    """n2 across the spectrum, as a shape about the carrier (overrides the material's; docs/reference/nonlinear.md#n2-across-the-spectrum) A model: a number, a name / "@callback" / expression string, or an object with "kind" (expression, table, twoBand)."""
     kerrAnisotropy: float
     """Cubic anisotropy sigma = (chi1111 - 3 chi1122) / chi1111 of the electronic Kerr response (overrides the material's); n2 is then the value for light along [100] Default: the material's (BaF2 -1.2, others 0)."""
     kerrCutAxis: Union[float, List[float]]
@@ -1904,7 +2149,7 @@ class NdFilterElement(TypedDict, total=False):
     replaceKerr: bool
     """true switches off the built-in Kerr/Raman (use with your own timeResponse) Default: false."""
     raman: Any
-    """false, or a delayed-response model"""
+    """false (or "none"): no delayed response, rotational Raman included, so all of n2 is instantaneous; or a delayed-response model"""
     fR: float
     """Raman fraction"""
     selfSteepening: bool
@@ -1944,9 +2189,11 @@ class NdFilterElement(TypedDict, total=False):
     absorptionProfile: Union[float, str, Dict[str, Any], List[Any]]
     """Position-dependent absorption alpha(x, y, z) [1/m] A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     n2Scale: Union[float, str, Dict[str, Any], List[Any]]
-    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
+    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
+    thz: Any
+    """With physics.carryThz, how this element treats the carried THz: "block", "pass" (it travels with the pulse, e.g. a metal mirror), {"powerTransmission": T, "phaseRad": phi} or {"filter": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."""
     comment: Any
     """Free text."""
     description: Any
@@ -2031,9 +2278,11 @@ class OscillatorElement(TypedDict, total=False):
     absorptionProfile: Union[float, str, Dict[str, Any], List[Any]]
     """Position-dependent absorption alpha(x, y, z) [1/m] A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     n2Scale: Union[float, str, Dict[str, Any], List[Any]]
-    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
+    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
+    thz: Any
+    """With physics.carryThz, how this element treats the carried THz: "block", "pass" (it travels with the pulse, e.g. a metal mirror), {"powerTransmission": T, "phaseRad": phi} or {"filter": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."""
     comment: Any
     """Free text."""
     description: Any
@@ -2060,11 +2309,13 @@ class PlateElement(TypedDict, total=False):
     medium: str
     """Surrounding medium Default: Air."""
     coating: Union[float, str, Dict[str, Any], List[Any]]
-    """Coating of both surfaces A model: a number, a name / "@callback" / expression string, or an object with "kind" (ar, efficiency, gdd, gddRipple, ideal, none, quarterWave, stack, table)."""
+    """Coating of both surfaces (old key: the faces' layers are evaluated in the order given) A model: a number, a name / "@callback" / expression string, or an object with "kind" (ar, efficiency, gdd, gddRipple, ideal, none, quarterWave, stack, table)."""
     coatingFront: Union[float, str, Dict[str, Any], List[Any]]
-    """Front coating A model: a number, a name / "@callback" / expression string, or an object with "kind" (ar, efficiency, gdd, gddRipple, ideal, none, quarterWave, stack, table)."""
+    """Front coating (old key) A model: a number, a name / "@callback" / expression string, or an object with "kind" (ar, efficiency, gdd, gddRipple, ideal, none, quarterWave, stack, table)."""
     coatingBack: Union[float, str, Dict[str, Any], List[Any]]
-    """Back coating A model: a number, a name / "@callback" / expression string, or an object with "kind" (ar, efficiency, gdd, gddRipple, ideal, none, quarterWave, stack, table)."""
+    """Back coating (old key) A model: a number, a name / "@callback" / expression string, or an object with "kind" (ar, efficiency, gdd, gddRipple, ideal, none, quarterWave, stack, table)."""
+    faces: Union["Faces", str]
+    """End faces (flat; normal incidence or tilted): "fresnel", a coating name, {front, back} or {coating, tiltDeg} for both; each face is "fresnel", a coating name or a face object (components.md#faces)"""
     wedgeDeg: float
     """Wedge angle (tilts the ghosts) [deg] Default: 0."""
     ghosts: Any
@@ -2076,11 +2327,19 @@ class PlateElement(TypedDict, total=False):
     kind: Literal["absorptive", "reflective"]
     """ND type (ndFilter) Default: absorptive."""
     beam: Union[float, str, Dict[str, Any], List[Any]]
-    """Beam model along the element (z from the element start); needed for nonlinear propagation A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, sampled)."""
+    """Beam model along the element (z from the element start); needed for nonlinear propagation A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, cellMode, constant, expression, gaussian, sampled)."""
     nonlinear: bool
     """false forces linear propagation Default: true (gap: false)."""
     n2: float
     """Nonlinear index (overrides the material's) [m^2/W]"""
+    n4M4PerW2: float
+    """Fifth-order index coefficient, index change n4 I^2 (overrides the material's; docs/reference/nonlinear.md#higher-order-and-saturating-kerr) [m^4/W^2] Default: the material's (0)."""
+    n6M6PerW3: float
+    """Seventh-order index coefficient, index change n6 I^3 (overrides the material's) [m^6/W^3] Default: the material's (0)."""
+    kerrSaturationIntensityWPerM2: float
+    """Saturation intensity of the instantaneous Kerr term, n2 I / (1 + I/Isat) (overrides the material's); not together with n4 or n6 [W/m^2] Default: the material's (none)."""
+    n2Spectrum: Union[float, str, Dict[str, Any], List[Any]]
+    """n2 across the spectrum, as a shape about the carrier (overrides the material's; docs/reference/nonlinear.md#n2-across-the-spectrum) A model: a number, a name / "@callback" / expression string, or an object with "kind" (expression, table, twoBand)."""
     kerrAnisotropy: float
     """Cubic anisotropy sigma = (chi1111 - 3 chi1122) / chi1111 of the electronic Kerr response (overrides the material's); n2 is then the value for light along [100] Default: the material's (BaF2 -1.2, others 0)."""
     kerrCutAxis: Union[float, List[float]]
@@ -2096,7 +2355,7 @@ class PlateElement(TypedDict, total=False):
     replaceKerr: bool
     """true switches off the built-in Kerr/Raman (use with your own timeResponse) Default: false."""
     raman: Any
-    """false, or a delayed-response model"""
+    """false (or "none"): no delayed response, rotational Raman included, so all of n2 is instantaneous; or a delayed-response model"""
     fR: float
     """Raman fraction"""
     selfSteepening: bool
@@ -2136,9 +2395,11 @@ class PlateElement(TypedDict, total=False):
     absorptionProfile: Union[float, str, Dict[str, Any], List[Any]]
     """Position-dependent absorption alpha(x, y, z) [1/m] A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     n2Scale: Union[float, str, Dict[str, Any], List[Any]]
-    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
+    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
+    thz: Any
+    """With physics.carryThz, how this element treats the carried THz: "block", "pass" (it travels with the pulse, e.g. a metal mirror), {"powerTransmission": T, "phaseRad": phi} or {"filter": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."""
     comment: Any
     """Free text."""
     description: Any
@@ -2164,6 +2425,10 @@ class PolarizerElement(TypedDict, total=False):
     """Glass or crystal of the polariser (a Glan prism: e.g. calcite or a-BBO; a film polariser's substrate); with thicknessM its dispersion is applied"""
     thicknessM: float
     """Glass path length through the polariser (adds the material's dispersion) [m] Default: 0."""
+    faces: Union["Faces", str]
+    """End faces (flat; normal incidence or tilted): "fresnel", a coating name, {front, back} or {coating, tiltDeg} for both; each face is "fresnel", a coating name or a face object (components.md#faces); needs material"""
+    wedgeDeg: float
+    """Wedge between the end faces (back tilt - front tilt; needs faces): deviates the beam (components.md#tilted-faces-brewster-faces-and-wedges) [deg] Default: 0."""
     sameAs: str
     """Id of an element this one is a copy of: the same type and physical numbers (e.g. a transform used on several passes); it may set only id, label, enabled, wiring (next, inputs, loop, output) and geometry (aoiDeg, aoiRad, tiltXRad, side). Its input pulse and beam are its own (docs/reference/system-file.md#identical-elements)"""
     label: str
@@ -2185,9 +2450,11 @@ class PolarizerElement(TypedDict, total=False):
     absorptionProfile: Union[float, str, Dict[str, Any], List[Any]]
     """Position-dependent absorption alpha(x, y, z) [1/m] A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     n2Scale: Union[float, str, Dict[str, Any], List[Any]]
-    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
+    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
+    thz: Any
+    """With physics.carryThz, how this element treats the carried THz: "block", "pass" (it travels with the pulse, e.g. a metal mirror), {"powerTransmission": T, "phaseRad": phi} or {"filter": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."""
     comment: Any
     """Free text."""
     description: Any
@@ -2202,9 +2469,23 @@ class PolarizingSplitterElement(TypedDict, total=False):
     """Unique id"""
     type: str
     transmissionP: float
-    """Power transmission of x Default: 1."""
+    """Power transmission of x (no coating) Default: 1."""
     reflectivityS: float
-    """Power reflectivity of y Default: 1."""
+    """Power reflectivity of y (no coating) Default: 1."""
+    coating: Union[float, str, Dict[str, Any], List[Any]]
+    """Coating stack (name from coatings, or inline): its complex r and t at every wavelength replace the parametric splitting ratio; with it the ratio keys are an error (docs/reference/branches.md#splitters-with-a-coating) A model: a number, a name / "@callback" / expression string, or an object with "kind" (ar, efficiency, gdd, gddRipple, ideal, none, quarterWave, stack, table)."""
+    substrate: Any
+    """With coating: the material behind the stack (port b's side): a material, a substrate name or {material} Default: material, else FusedSilica."""
+    medium: str
+    """With coating: the medium in front of the stack (port a's side) Default: Air."""
+    aoiDeg: float
+    """With coating: angle of incidence on the stack [deg] Default: 45."""
+    aoiRad: float
+    """With coating: angle of incidence [rad]"""
+    planeOfIncidenceDeg: float
+    """With coating: s-direction angle from x, 90 (s along y, p along x) or 0 [deg] Default: 90."""
+    planeOfIncidence: Any
+    """Alias of planeOfIncidenceDeg."""
     output: str
     """Port that continues in a Sequential system (c, d) Default: c."""
     side: int
@@ -2236,9 +2517,11 @@ class PolarizingSplitterElement(TypedDict, total=False):
     absorptionProfile: Union[float, str, Dict[str, Any], List[Any]]
     """Position-dependent absorption alpha(x, y, z) [1/m] A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     n2Scale: Union[float, str, Dict[str, Any], List[Any]]
-    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
+    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
+    thz: Any
+    """With physics.carryThz, how this element treats the carried THz: "block", "pass" (it travels with the pulse, e.g. a metal mirror), {"powerTransmission": T, "phaseRad": phi} or {"filter": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."""
     comment: Any
     """Free text."""
     description: Any
@@ -2267,7 +2550,9 @@ class PrismElement(TypedDict, total=False):
     planeOfIncidence: Any
     """Alias of planeOfIncidenceDeg."""
     fresnel: bool
-    """Fresnel losses of the two faces Default: true."""
+    """Fresnel losses of the two faces (old key; or faces) Default: true."""
+    faces: Union["Faces", str]
+    """Coatings of the two faces (layers from the outside medium inward); their tilts come from aoiDeg and apexDeg (components.md#faces)"""
     sameAs: str
     """Id of an element this one is a copy of: the same type and physical numbers (e.g. a transform used on several passes); it may set only id, label, enabled, wiring (next, inputs, loop, output) and geometry (aoiDeg, aoiRad, tiltXRad, side). Its input pulse and beam are its own (docs/reference/system-file.md#identical-elements)"""
     label: str
@@ -2289,9 +2574,11 @@ class PrismElement(TypedDict, total=False):
     absorptionProfile: Union[float, str, Dict[str, Any], List[Any]]
     """Position-dependent absorption alpha(x, y, z) [1/m] A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     n2Scale: Union[float, str, Dict[str, Any], List[Any]]
-    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
+    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
+    thz: Any
+    """With physics.carryThz, how this element treats the carried THz: "block", "pass" (it travels with the pulse, e.g. a metal mirror), {"powerTransmission": T, "phaseRad": phi} or {"filter": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."""
     comment: Any
     """Free text."""
     description: Any
@@ -2326,9 +2613,11 @@ class ProbeElement(TypedDict, total=False):
     absorptionProfile: Union[float, str, Dict[str, Any], List[Any]]
     """Position-dependent absorption alpha(x, y, z) [1/m] A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     n2Scale: Union[float, str, Dict[str, Any], List[Any]]
-    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
+    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
+    thz: Any
+    """With physics.carryThz, how this element treats the carried THz: "block", "pass" (it travels with the pulse, e.g. a metal mirror), {"powerTransmission": T, "phaseRad": phi} or {"filter": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."""
     comment: Any
     """Free text."""
     description: Any
@@ -2371,9 +2660,11 @@ class ResonatorElement(TypedDict, total=False):
     absorptionProfile: Union[float, str, Dict[str, Any], List[Any]]
     """Position-dependent absorption alpha(x, y, z) [1/m] A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     n2Scale: Union[float, str, Dict[str, Any], List[Any]]
-    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
+    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
+    thz: Any
+    """With physics.carryThz, how this element treats the carried THz: "block", "pass" (it travels with the pulse, e.g. a metal mirror), {"powerTransmission": T, "phaseRad": phi} or {"filter": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."""
     comment: Any
     """Free text."""
     description: Any
@@ -2412,9 +2703,11 @@ class RotatorElement(TypedDict, total=False):
     absorptionProfile: Union[float, str, Dict[str, Any], List[Any]]
     """Position-dependent absorption alpha(x, y, z) [1/m] A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     n2Scale: Union[float, str, Dict[str, Any], List[Any]]
-    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
+    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
+    thz: Any
+    """With physics.carryThz, how this element treats the carried THz: "block", "pass" (it travels with the pulse, e.g. a metal mirror), {"powerTransmission": T, "phaseRad": phi} or {"filter": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."""
     comment: Any
     """Free text."""
     description: Any
@@ -2453,7 +2746,7 @@ class SaturableAbsorberElement(TypedDict, total=False):
     areaM2: float
     """Spot area [m^2]"""
     beam: Union[float, str, Dict[str, Any], List[Any]]
-    """Beam on the absorber A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, sampled)."""
+    """Beam on the absorber A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, cellMode, constant, expression, gaussian, sampled)."""
     sameAs: str
     """Id of an element this one is a copy of: the same type and physical numbers (e.g. a transform used on several passes); it may set only id, label, enabled, wiring (next, inputs, loop, output) and geometry (aoiDeg, aoiRad, tiltXRad, side). Its input pulse and beam are its own (docs/reference/system-file.md#identical-elements)"""
     label: str
@@ -2475,9 +2768,11 @@ class SaturableAbsorberElement(TypedDict, total=False):
     absorptionProfile: Union[float, str, Dict[str, Any], List[Any]]
     """Position-dependent absorption alpha(x, y, z) [1/m] A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     n2Scale: Union[float, str, Dict[str, Any], List[Any]]
-    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
+    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
+    thz: Any
+    """With physics.carryThz, how this element treats the carried THz: "block", "pass" (it travels with the pulse, e.g. a metal mirror), {"powerTransmission": T, "phaseRad": phi} or {"filter": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."""
     comment: Any
     """Free text."""
     description: Any
@@ -2560,9 +2855,11 @@ class SlmElement(TypedDict, total=False):
     absorptionProfile: Union[float, str, Dict[str, Any], List[Any]]
     """Position-dependent absorption alpha(x, y, z) [1/m] A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     n2Scale: Union[float, str, Dict[str, Any], List[Any]]
-    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
+    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
+    thz: Any
+    """With physics.carryThz, how this element treats the carried THz: "block", "pass" (it travels with the pulse, e.g. a metal mirror), {"powerTransmission": T, "phaseRad": phi} or {"filter": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."""
     comment: Any
     """Free text."""
     description: Any
@@ -2633,9 +2930,11 @@ class SpectralShaperElement(TypedDict, total=False):
     absorptionProfile: Union[float, str, Dict[str, Any], List[Any]]
     """Position-dependent absorption alpha(x, y, z) [1/m] A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     n2Scale: Union[float, str, Dict[str, Any], List[Any]]
-    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
+    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
+    thz: Any
+    """With physics.carryThz, how this element treats the carried THz: "block", "pass" (it travels with the pulse, e.g. a metal mirror), {"powerTransmission": T, "phaseRad": phi} or {"filter": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."""
     comment: Any
     """Free text."""
     description: Any
@@ -2688,11 +2987,19 @@ class ThinFilmPolarizerElement(TypedDict, total=False):
     reflectanceP: float
     """ideal: Rp Default: 1 - Tp."""
     beam: Union[float, str, Dict[str, Any], List[Any]]
-    """Beam model along the element (z from the element start); needed for nonlinear propagation A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, sampled)."""
+    """Beam model along the element (z from the element start); needed for nonlinear propagation A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, cellMode, constant, expression, gaussian, sampled)."""
     nonlinear: bool
     """false forces linear propagation Default: true (gap: false)."""
     n2: float
     """Nonlinear index (overrides the material's) [m^2/W]"""
+    n4M4PerW2: float
+    """Fifth-order index coefficient, index change n4 I^2 (overrides the material's; docs/reference/nonlinear.md#higher-order-and-saturating-kerr) [m^4/W^2] Default: the material's (0)."""
+    n6M6PerW3: float
+    """Seventh-order index coefficient, index change n6 I^3 (overrides the material's) [m^6/W^3] Default: the material's (0)."""
+    kerrSaturationIntensityWPerM2: float
+    """Saturation intensity of the instantaneous Kerr term, n2 I / (1 + I/Isat) (overrides the material's); not together with n4 or n6 [W/m^2] Default: the material's (none)."""
+    n2Spectrum: Union[float, str, Dict[str, Any], List[Any]]
+    """n2 across the spectrum, as a shape about the carrier (overrides the material's; docs/reference/nonlinear.md#n2-across-the-spectrum) A model: a number, a name / "@callback" / expression string, or an object with "kind" (expression, table, twoBand)."""
     kerrAnisotropy: float
     """Cubic anisotropy sigma = (chi1111 - 3 chi1122) / chi1111 of the electronic Kerr response (overrides the material's); n2 is then the value for light along [100] Default: the material's (BaF2 -1.2, others 0)."""
     kerrCutAxis: Union[float, List[float]]
@@ -2708,7 +3015,7 @@ class ThinFilmPolarizerElement(TypedDict, total=False):
     replaceKerr: bool
     """true switches off the built-in Kerr/Raman (use with your own timeResponse) Default: false."""
     raman: Any
-    """false, or a delayed-response model"""
+    """false (or "none"): no delayed response, rotational Raman included, so all of n2 is instantaneous; or a delayed-response model"""
     fR: float
     """Raman fraction"""
     selfSteepening: bool
@@ -2748,9 +3055,11 @@ class ThinFilmPolarizerElement(TypedDict, total=False):
     absorptionProfile: Union[float, str, Dict[str, Any], List[Any]]
     """Position-dependent absorption alpha(x, y, z) [1/m] A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     n2Scale: Union[float, str, Dict[str, Any], List[Any]]
-    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
+    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
+    thz: Any
+    """With physics.carryThz, how this element treats the carried THz: "block", "pass" (it travels with the pulse, e.g. a metal mirror), {"powerTransmission": T, "phaseRad": phi} or {"filter": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."""
     comment: Any
     """Free text."""
     description: Any
@@ -2769,7 +3078,7 @@ class TransformElement(TypedDict, total=False):
     regularization: float
     """Backward propagation: relative Tikhonov level for inverting this element Default: the run's backward.regularization."""
     beam: Union[float, str, Dict[str, Any], List[Any]]
-    """Beam at the element for the kerr, freeCarriers and coating operators (intensity = power / effective area) Default: a carried transverse profile, else the tracked beam, else inputBeam. A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, sampled)."""
+    """Beam at the element for the kerr, freeCarriers and coating operators (intensity = power / effective area) Default: a carried transverse profile, else the tracked beam, else inputBeam. A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, cellMode, constant, expression, gaussian, sampled)."""
     hold: Dict[str, Any]
     """Hold the GDD of all the element's linear operators with a compensating GDD + TOD phase, solved exactly: {gddAtNm, gddFs2 (target, 0)} and / or {meanGddBandNm: [from, to], meanGddFs2 (0)}"""
     sameAs: str
@@ -2793,9 +3102,11 @@ class TransformElement(TypedDict, total=False):
     absorptionProfile: Union[float, str, Dict[str, Any], List[Any]]
     """Position-dependent absorption alpha(x, y, z) [1/m] A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     n2Scale: Union[float, str, Dict[str, Any], List[Any]]
-    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
+    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
+    thz: Any
+    """With physics.carryThz, how this element treats the carried THz: "block", "pass" (it travels with the pulse, e.g. a metal mirror), {"powerTransmission": T, "phaseRad": phi} or {"filter": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."""
     comment: Any
     """Free text."""
     description: Any
@@ -2836,7 +3147,9 @@ class UserElement(TypedDict, total=False):
     absorptionProfile: Union[float, str, Dict[str, Any], List[Any]]
     """Position-dependent absorption alpha(x, y, z) [1/m] A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     n2Scale: Union[float, str, Dict[str, Any], List[Any]]
-    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
+    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
+    thz: Any
+    """With physics.carryThz, how this element treats the carried THz: "block", "pass" (it travels with the pulse, e.g. a metal mirror), {"powerTransmission": T, "phaseRad": phi} or {"filter": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."""
     comment: Any
     """Free text."""
     description: Any
@@ -2895,9 +3208,11 @@ class WavefrontElement(TypedDict, total=False):
     absorptionProfile: Union[float, str, Dict[str, Any], List[Any]]
     """Position-dependent absorption alpha(x, y, z) [1/m] A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     n2Scale: Union[float, str, Dict[str, Any], List[Any]]
-    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
+    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
+    thz: Any
+    """With physics.carryThz, how this element treats the carried THz: "block", "pass" (it travels with the pulse, e.g. a metal mirror), {"powerTransmission": T, "phaseRad": phi} or {"filter": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."""
     comment: Any
     """Free text."""
     description: Any
@@ -2924,9 +3239,9 @@ class WaveplateElement(TypedDict, total=False):
     material: str
     """Birefringent crystal: Quartz, MgF2, Sapphire, Calcite, YVO4, aBBO (enables the thick-plate model)"""
     indexOrdinary: Union[float, str, Dict[str, Any], List[Any]]
-    """Ordinary index (user crystal) A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, cauchy, ciddor, constant, expression, gas, hitran, library, refractiveindex, sellmeier, table)."""
+    """Ordinary index (user crystal) A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, cauchy, ciddor, constant, expression, gas, hitran, library, lorentzOscillators, refractiveindex, sellmeier, split, table, thzCatalogue)."""
     indexExtraordinary: Union[float, str, Dict[str, Any], List[Any]]
-    """Extraordinary index (user crystal) A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, cauchy, ciddor, constant, expression, gas, hitran, library, refractiveindex, sellmeier, table)."""
+    """Extraordinary index (user crystal) A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, cauchy, ciddor, constant, expression, gas, hitran, library, lorentzOscillators, refractiveindex, sellmeier, split, table, thzCatalogue)."""
     construction: Literal["single", "compound"]
     """One plate, or a compound zero-order pair with crossed axes Default: single."""
     thicknessM: float
@@ -2935,6 +3250,10 @@ class WaveplateElement(TypedDict, total=False):
     """Order m: retardance = m + retardanceWaves (single, when no thickness) Default: 0."""
     plateThicknessM: float
     """Thickness of the thicker plate (compound) [m] Default: 1e-3."""
+    faces: Union["Faces", str]
+    """End faces (flat; normal incidence or tilted): "fresnel", a coating name, {front, back} or {coating, tiltDeg} for both; each face is "fresnel", a coating name or a face object (components.md#faces); needs the thick-plate model (material)"""
+    wedgeDeg: float
+    """Wedge between the end faces (back tilt - front tilt; needs faces): deviates the beam (components.md#tilted-faces-brewster-faces-and-wedges) [deg] Default: 0."""
     sameAs: str
     """Id of an element this one is a copy of: the same type and physical numbers (e.g. a transform used on several passes); it may set only id, label, enabled, wiring (next, inputs, loop, output) and geometry (aoiDeg, aoiRad, tiltXRad, side). Its input pulse and beam are its own (docs/reference/system-file.md#identical-elements)"""
     label: str
@@ -2956,9 +3275,11 @@ class WaveplateElement(TypedDict, total=False):
     absorptionProfile: Union[float, str, Dict[str, Any], List[Any]]
     """Position-dependent absorption alpha(x, y, z) [1/m] A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     n2Scale: Union[float, str, Dict[str, Any], List[Any]]
-    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
+    """Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     params: Any
     """Free parameters (expressions, user elements)"""
+    thz: Any
+    """With physics.carryThz, how this element treats the carried THz: "block", "pass" (it travels with the pulse, e.g. a metal mirror), {"powerTransmission": T, "phaseRad": phi} or {"filter": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: by element type."""
     comment: Any
     """Free text."""
     description: Any
@@ -2968,7 +3289,7 @@ class WaveplateElement(TypedDict, total=False):
 
 
 class Instrument(TypedDict, total=False):
-    kind: Literal["autocorrelator", "beamProfile", "camera", "compressor", "contrast", "conversion", "crossCorrelator", "delayScan", "dscan", "energyMeter", "farFieldCamera", "fieldProbe", "frog", "nearFieldCamera", "phaseMatchingCurve", "photodiode", "polarimeter", "powerMeter", "pulseSummary", "scope", "sfgFrog", "singleShotCorrelator", "spaceTime", "spectrometer", "thirdOrderCorrelator", "wavefrontSensor", "wigner", "xfrog"]
+    kind: Literal["autocorrelator", "beamProfile", "camera", "compressor", "contrast", "conversion", "crossCorrelator", "delayScan", "dscan", "energyMeter", "farFieldCamera", "fieldProbe", "frog", "nearFieldCamera", "phaseMatchingCurve", "photodiode", "polarimeter", "powerMeter", "pulseSummary", "scope", "sfaSpectrum", "sfgFrog", "singleShotCorrelator", "spaceTime", "spectrometer", "thirdOrderCorrelator", "wavefrontSensor", "wigner", "xfrog"]
     """Instrument kind."""
 
 
@@ -2996,7 +3317,7 @@ class AutocorrelatorInstrument(TypedDict, total=False):
     sampling: Union["Sampling", str]
     """What part of the beam the instrument sees: near / far field, pinhole, fibre, slit (non-imaging instruments)"""
     beam: Union[float, str, Dict[str, Any], List[Any]]
-    """Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, sampled)."""
+    """Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, cellMode, constant, expression, gaussian, sampled)."""
     filter: Union[float, str, Dict[str, Any], List[Any]]
     """Spectral transmission in front of the instrument (optics, detector spectral response): applied to the field before it is measured A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     detector: Any
@@ -3023,7 +3344,7 @@ class BeamProfileInstrument(TypedDict, total=False):
     sampling: Union["Sampling", str]
     """What part of the beam the instrument sees: near / far field, pinhole, fibre, slit (non-imaging instruments)"""
     beam: Union[float, str, Dict[str, Any], List[Any]]
-    """Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, sampled)."""
+    """Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, cellMode, constant, expression, gaussian, sampled)."""
     filter: Union[float, str, Dict[str, Any], List[Any]]
     """Spectral transmission in front of the instrument (optics, detector spectral response): applied to the field before it is measured A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     detector: Any
@@ -3086,7 +3407,7 @@ class CameraInstrument(TypedDict, total=False):
     sampling: Union["Sampling", str]
     """What part of the beam the instrument sees: near / far field, pinhole, fibre, slit (non-imaging instruments)"""
     beam: Union[float, str, Dict[str, Any], List[Any]]
-    """Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, sampled)."""
+    """Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, cellMode, constant, expression, gaussian, sampled)."""
     filter: Union[float, str, Dict[str, Any], List[Any]]
     """Spectral transmission in front of the instrument (optics, detector spectral response): applied to the field before it is measured A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     detector: Any
@@ -3119,7 +3440,7 @@ class CompressorInstrument(TypedDict, total=False):
     sampling: Union["Sampling", str]
     """What part of the beam the instrument sees: near / far field, pinhole, fibre, slit (non-imaging instruments)"""
     beam: Union[float, str, Dict[str, Any], List[Any]]
-    """Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, sampled)."""
+    """Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, cellMode, constant, expression, gaussian, sampled)."""
     filter: Union[float, str, Dict[str, Any], List[Any]]
     """Spectral transmission in front of the instrument (optics, detector spectral response): applied to the field before it is measured A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     detector: Any
@@ -3154,7 +3475,7 @@ class ContrastInstrument(TypedDict, total=False):
     sampling: Union["Sampling", str]
     """What part of the beam the instrument sees: near / far field, pinhole, fibre, slit (non-imaging instruments)"""
     beam: Union[float, str, Dict[str, Any], List[Any]]
-    """Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, sampled)."""
+    """Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, cellMode, constant, expression, gaussian, sampled)."""
     filter: Union[float, str, Dict[str, Any], List[Any]]
     """Spectral transmission in front of the instrument (optics, detector spectral response): applied to the field before it is measured A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     detector: Any
@@ -3181,7 +3502,7 @@ class ConversionInstrument(TypedDict, total=False):
     sampling: Union["Sampling", str]
     """What part of the beam the instrument sees: near / far field, pinhole, fibre, slit (non-imaging instruments)"""
     beam: Union[float, str, Dict[str, Any], List[Any]]
-    """Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, sampled)."""
+    """Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, cellMode, constant, expression, gaussian, sampled)."""
     filter: Union[float, str, Dict[str, Any], List[Any]]
     """Spectral transmission in front of the instrument (optics, detector spectral response): applied to the field before it is measured A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     detector: Any
@@ -3248,7 +3569,7 @@ class CrossCorrelatorInstrument(TypedDict, total=False):
     sampling: Union["Sampling", str]
     """What part of the beam the instrument sees: near / far field, pinhole, fibre, slit (non-imaging instruments)"""
     beam: Union[float, str, Dict[str, Any], List[Any]]
-    """Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, sampled)."""
+    """Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, cellMode, constant, expression, gaussian, sampled)."""
     filter: Union[float, str, Dict[str, Any], List[Any]]
     """Spectral transmission in front of the instrument (optics, detector spectral response): applied to the field before it is measured A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     detector: Any
@@ -3281,7 +3602,7 @@ class DelayScanInstrument(TypedDict, total=False):
     sampling: Union["Sampling", str]
     """What part of the beam the instrument sees: near / far field, pinhole, fibre, slit (non-imaging instruments)"""
     beam: Union[float, str, Dict[str, Any], List[Any]]
-    """Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, sampled)."""
+    """Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, cellMode, constant, expression, gaussian, sampled)."""
     filter: Union[float, str, Dict[str, Any], List[Any]]
     """Spectral transmission in front of the instrument (optics, detector spectral response): applied to the field before it is measured A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     detector: Any
@@ -3320,7 +3641,7 @@ class DscanInstrument(TypedDict, total=False):
     sampling: Union["Sampling", str]
     """What part of the beam the instrument sees: near / far field, pinhole, fibre, slit (non-imaging instruments)"""
     beam: Union[float, str, Dict[str, Any], List[Any]]
-    """Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, sampled)."""
+    """Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, cellMode, constant, expression, gaussian, sampled)."""
     filter: Union[float, str, Dict[str, Any], List[Any]]
     """Spectral transmission in front of the instrument (optics, detector spectral response): applied to the field before it is measured A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     detector: Any
@@ -3353,7 +3674,7 @@ class EnergyMeterInstrument(TypedDict, total=False):
     sampling: Union["Sampling", str]
     """What part of the beam the instrument sees: near / far field, pinhole, fibre, slit (non-imaging instruments)"""
     beam: Union[float, str, Dict[str, Any], List[Any]]
-    """Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, sampled)."""
+    """Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, cellMode, constant, expression, gaussian, sampled)."""
     filter: Union[float, str, Dict[str, Any], List[Any]]
     """Spectral transmission in front of the instrument (optics, detector spectral response): applied to the field before it is measured A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     detector: Any
@@ -3386,7 +3707,7 @@ class FieldProbeInstrument(TypedDict, total=False):
     sampling: Union["Sampling", str]
     """What part of the beam the instrument sees: near / far field, pinhole, fibre, slit (non-imaging instruments)"""
     beam: Union[float, str, Dict[str, Any], List[Any]]
-    """Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, sampled)."""
+    """Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, cellMode, constant, expression, gaussian, sampled)."""
     filter: Union[float, str, Dict[str, Any], List[Any]]
     """Spectral transmission in front of the instrument (optics, detector spectral response): applied to the field before it is measured A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     detector: Any
@@ -3421,7 +3742,7 @@ class FrogInstrument(TypedDict, total=False):
     sampling: Union["Sampling", str]
     """What part of the beam the instrument sees: near / far field, pinhole, fibre, slit (non-imaging instruments)"""
     beam: Union[float, str, Dict[str, Any], List[Any]]
-    """Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, sampled)."""
+    """Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, cellMode, constant, expression, gaussian, sampled)."""
     filter: Union[float, str, Dict[str, Any], List[Any]]
     """Spectral transmission in front of the instrument (optics, detector spectral response): applied to the field before it is measured A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     detector: Any
@@ -3458,7 +3779,7 @@ class PhaseMatchingCurveInstrument(TypedDict, total=False):
     sampling: Union["Sampling", str]
     """What part of the beam the instrument sees: near / far field, pinhole, fibre, slit (non-imaging instruments)"""
     beam: Union[float, str, Dict[str, Any], List[Any]]
-    """Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, sampled)."""
+    """Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, cellMode, constant, expression, gaussian, sampled)."""
     filter: Union[float, str, Dict[str, Any], List[Any]]
     """Spectral transmission in front of the instrument (optics, detector spectral response): applied to the field before it is measured A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     detector: Any
@@ -3489,7 +3810,7 @@ class PolarimeterInstrument(TypedDict, total=False):
     sampling: Union["Sampling", str]
     """What part of the beam the instrument sees: near / far field, pinhole, fibre, slit (non-imaging instruments)"""
     beam: Union[float, str, Dict[str, Any], List[Any]]
-    """Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, sampled)."""
+    """Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, cellMode, constant, expression, gaussian, sampled)."""
     filter: Union[float, str, Dict[str, Any], List[Any]]
     """Spectral transmission in front of the instrument (optics, detector spectral response): applied to the field before it is measured A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     detector: Any
@@ -3516,7 +3837,7 @@ class PulseSummaryInstrument(TypedDict, total=False):
     sampling: Union["Sampling", str]
     """What part of the beam the instrument sees: near / far field, pinhole, fibre, slit (non-imaging instruments)"""
     beam: Union[float, str, Dict[str, Any], List[Any]]
-    """Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, sampled)."""
+    """Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, cellMode, constant, expression, gaussian, sampled)."""
     filter: Union[float, str, Dict[str, Any], List[Any]]
     """Spectral transmission in front of the instrument (optics, detector spectral response): applied to the field before it is measured A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     detector: Any
@@ -3549,7 +3870,52 @@ class ScopeInstrument(TypedDict, total=False):
     sampling: Union["Sampling", str]
     """What part of the beam the instrument sees: near / far field, pinhole, fibre, slit (non-imaging instruments)"""
     beam: Union[float, str, Dict[str, Any], List[Any]]
-    """Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, sampled)."""
+    """Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, cellMode, constant, expression, gaussian, sampled)."""
+    filter: Union[float, str, Dict[str, Any], List[Any]]
+    """Spectral transmission in front of the instrument (optics, detector spectral response): applied to the field before it is measured A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
+    detector: Any
+    """Read-out of the recorded trace / readings: an object (calibration, noise, noise floor, bit depth, saturation, spectral response) or the name of a preset from the run spec's detectors, or {preset: name | file, ...overrides}"""
+    axis: Union["InstrumentAxis", str]
+    """Where a curve instrument takes its readings: explicit points or from / to / step, bin (pixel) width, Gaussian resolution"""
+    measured: Union["Measured", str]
+    """Recorded data to compare this instrument with: a file name (CSV, NPZ, JSON), or an object (file, columns, normalize, sigma, background, rangeX, units, values, weight, resolutionM / resolutionS). docs/reference/measured-data.md"""
+    comment: Any
+    """Free text."""
+    description: Any
+    """Free text."""
+    notes: Any
+    """Free text."""
+
+
+class SfaSpectrumInstrument(TypedDict, total=False):
+    """Single-atom high-harmonic spectrum of the pulse in the strong-field approximation (virtual; no phase matching, no back-action). (docs/reference/instruments.md#virtual-instruments)"""
+    gas: str
+    """Gas of the catalogue: its ionisation potential (and ADK rate for depletion)"""
+    ionisationPotentialEv: float
+    """Ionisation potential (overrides the gas) [eV]"""
+    intensityScaleWPerM2: float
+    """Peak intensity of the pulse at this location, in vacuum (a 1-D run has no beam area) [W/m^2]"""
+    gate: bool
+    """sin^2 gate on the excursion time (short trajectories only) Default: true."""
+    maxDelayCycles: float
+    """Longest excursion time in driver cycles when the gate is off Default: 3."""
+    depletion: bool
+    """Ground-state depletion from the ADK rate of the gas Default: false."""
+    harmonicsMax: float
+    """Highest harmonic order written to the arrays Default: 50."""
+    samplesPerCycle: float
+    """Time samples per optical cycle of the real field Default: 1024."""
+    maxSamples: int
+    """Largest number of real-field samples Default: 2097152."""
+    kind: str
+    name: str
+    """Name in the results (unique; repeated names get _2, _3) Default: kind_at."""
+    at: str
+    """"input", an element id (after that element) or "end" Default: "end"."""
+    sampling: Union["Sampling", str]
+    """What part of the beam the instrument sees: near / far field, pinhole, fibre, slit (non-imaging instruments)"""
+    beam: Union[float, str, Dict[str, Any], List[Any]]
+    """Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, cellMode, constant, expression, gaussian, sampled)."""
     filter: Union[float, str, Dict[str, Any], List[Any]]
     """Spectral transmission in front of the instrument (optics, detector spectral response): applied to the field before it is measured A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     detector: Any
@@ -3607,9 +3973,23 @@ class SingleShotCorrelatorInstrument(TypedDict, total=False):
     model: Literal["analytic", "propagated"]
     """analytic: the correlation of the intensities with the depth rectangle; propagated: the crossed beams through the crystal with the chi(2) stepper, one 1-D sum-frequency run per column Default: analytic."""
     beamHeightM: float
-    """propagated: height H of the flat-top overlap (the area W x H sets the intensities) [m] Default: beamWidthM."""
+    """Height H of the flat-top overlap (propagated: the area W x H sets the intensities; also the reference of the beam profiles) [m] Default: beamWidthM."""
     deffPmPerV: float
-    """propagated: effective nonlinear coefficient of the sum-frequency process [pm/V] Default: 2."""
+    """propagated: effective nonlinear coefficient of the sum-frequency process [pm/V] Default: 2 (phaseMatchingType none), else from the crystal's d tensor."""
+    frequencyFactor: bool
+    """propagated: the (1 + Omega / w) factor of the coupling of every wave Default: true."""
+    phaseMatchingType: Literal["none", "I", "II", "IIb"]
+    """none: ordinary index for all three waves, phase matched at the carriers; a type: the crystal's mode indices, with the signal's extraordinary index where the type gives it Default: none."""
+    thetaDeg: float
+    """Crystal cut, polar angle (with phaseMatchingType) [deg] Default: the phase-matching angle at the carriers."""
+    phiDeg: float
+    """Crystal cut, azimuth (with phaseMatchingType) [deg] Default: the azimuth with the largest d_eff."""
+    beamProfile: Union["SingleShotProfile", str]
+    """Transverse profile of the pulse under test Default: flat top over W x H."""
+    samplingBeamProfile: Union["SingleShotProfile", str]
+    """Transverse profile of the sampling pulse Default: flat top over W x H."""
+    profileRowsY: int
+    """propagated: rows in y per column when a beam profile is given Default: 8."""
     samplingEnergyJ: float
     """propagated: energy of the sampling pulse over the overlap [J] Default: the pulse energy."""
     steps: int
@@ -3626,6 +4006,16 @@ class SingleShotCorrelatorInstrument(TypedDict, total=False):
     """Ghost delay of the pulse under test (e.g. a window in the beam), instead of 2 n_g L / (c cos a) [s]"""
     ghostDelaySamplingS: float
     """Ghost delay of the sampling pulse, instead of 2 n_g L / (c cos a) [s]"""
+    ghostOrders: int
+    """Ghost orders k = 1..K of faceReflections: delay k Td, intensity R^(2k) Default: 1."""
+    extraGhosts: List["ExtraGhost"]
+    """Ghosts of other surfaces (for example a window in one beam)"""
+    scatterKernel: Union["ScatterKernel", str]
+    """Scattered light that follows the signal: a fraction of it, spread over the detector by a kernel of unit area"""
+    scatterTable: Union["ScatterTable", str]
+    """Measured scatter shape (in place of scatterKernel): inline offsets and levels, or a data file"""
+    ghostTable: Union["GhostTable", List["ExtraGhost"]]
+    """Measured ghosts (in place of the face reflections and extraGhosts): a list of rows, or {pt, sampling} with arrays or data files"""
     airScatterFraction: float
     """Fraction of the signal energy scattered in the air before the detector: an even floor over all pixels of that fraction of the mean signal Default: 0."""
     stripeWidthM: float
@@ -3644,6 +4034,10 @@ class SingleShotCorrelatorInstrument(TypedDict, total=False):
     """Fibre core diameter: each fibre integrates the signal over it (with fibreCount) [m]"""
     fibreCentreM: float
     """Centre of the array from the middle of the overlap [m] Default: 0."""
+    fibreCouplingEfficiency: Union[float, List[float]]
+    """Coupling efficiency of each fibre: a number, or one value per fibre, each in [0, 1] (no default for a device: give the value of yours) Default: 1."""
+    fibreCrossTalk: float
+    """Share of the light a fibre passes to each neighbour, below 0.5 (no default for a device: give the value of yours) Default: 0."""
     kind: str
     name: str
     """Name in the results (unique; repeated names get _2, _3) Default: kind_at."""
@@ -3652,7 +4046,7 @@ class SingleShotCorrelatorInstrument(TypedDict, total=False):
     sampling: Union["Sampling", str]
     """What part of the beam the instrument sees: near / far field, pinhole, fibre, slit (non-imaging instruments)"""
     beam: Union[float, str, Dict[str, Any], List[Any]]
-    """Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, sampled)."""
+    """Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, cellMode, constant, expression, gaussian, sampled)."""
     filter: Union[float, str, Dict[str, Any], List[Any]]
     """Spectral transmission in front of the instrument (optics, detector spectral response): applied to the field before it is measured A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     detector: Any
@@ -3685,7 +4079,7 @@ class SpaceTimeInstrument(TypedDict, total=False):
     sampling: Union["Sampling", str]
     """What part of the beam the instrument sees: near / far field, pinhole, fibre, slit (non-imaging instruments)"""
     beam: Union[float, str, Dict[str, Any], List[Any]]
-    """Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, sampled)."""
+    """Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, cellMode, constant, expression, gaussian, sampled)."""
     filter: Union[float, str, Dict[str, Any], List[Any]]
     """Spectral transmission in front of the instrument (optics, detector spectral response): applied to the field before it is measured A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     detector: Any
@@ -3724,7 +4118,7 @@ class SpectrometerInstrument(TypedDict, total=False):
     sampling: Union["Sampling", str]
     """What part of the beam the instrument sees: near / far field, pinhole, fibre, slit (non-imaging instruments)"""
     beam: Union[float, str, Dict[str, Any], List[Any]]
-    """Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, sampled)."""
+    """Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, cellMode, constant, expression, gaussian, sampled)."""
     filter: Union[float, str, Dict[str, Any], List[Any]]
     """Spectral transmission in front of the instrument (optics, detector spectral response): applied to the field before it is measured A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     detector: Any
@@ -3767,7 +4161,7 @@ class WavefrontSensorInstrument(TypedDict, total=False):
     sampling: Union["Sampling", str]
     """What part of the beam the instrument sees: near / far field, pinhole, fibre, slit (non-imaging instruments)"""
     beam: Union[float, str, Dict[str, Any], List[Any]]
-    """Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, sampled)."""
+    """Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, cellMode, constant, expression, gaussian, sampled)."""
     filter: Union[float, str, Dict[str, Any], List[Any]]
     """Spectral transmission in front of the instrument (optics, detector spectral response): applied to the field before it is measured A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     detector: Any
@@ -3800,7 +4194,7 @@ class WignerInstrument(TypedDict, total=False):
     sampling: Union["Sampling", str]
     """What part of the beam the instrument sees: near / far field, pinhole, fibre, slit (non-imaging instruments)"""
     beam: Union[float, str, Dict[str, Any], List[Any]]
-    """Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, sampled)."""
+    """Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, cellMode, constant, expression, gaussian, sampled)."""
     filter: Union[float, str, Dict[str, Any], List[Any]]
     """Spectral transmission in front of the instrument (optics, detector spectral response): applied to the field before it is measured A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     detector: Any
@@ -3833,7 +4227,7 @@ class XfrogInstrument(TypedDict, total=False):
     sampling: Union["Sampling", str]
     """What part of the beam the instrument sees: near / far field, pinhole, fibre, slit (non-imaging instruments)"""
     beam: Union[float, str, Dict[str, Any], List[Any]]
-    """Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, sampled)."""
+    """Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, cellMode, constant, expression, gaussian, sampled)."""
     filter: Union[float, str, Dict[str, Any], List[Any]]
     """Spectral transmission in front of the instrument (optics, detector spectral response): applied to the field before it is measured A model: a number, a name / "@callback" / expression string, or an object with "kind" (callback, constant, expression, gaussian, superGaussian, table)."""
     detector: Any
@@ -3842,6 +4236,277 @@ class XfrogInstrument(TypedDict, total=False):
     """Where a curve instrument takes its readings: explicit points or from / to / step, bin (pixel) width, Gaussian resolution"""
     measured: Union["Measured", str]
     """Recorded data to compare this instrument with: a file name (CSV, NPZ, JSON), or an object (file, columns, normalize, sigma, background, rangeX, units, values, weight, resolutionM / resolutionS). docs/reference/measured-data.md"""
+    comment: Any
+    """Free text."""
+    description: Any
+    """Free text."""
+    notes: Any
+    """Free text."""
+
+
+class CoatingArModel(TypedDict, total=False):
+    """An anti-reflection coating: a residual reflectance R (default 0.0025), or with layers = 1 a single quarter-wave layer designed for a wavelength and angle. (docs/reference/coatings.md#coating-kinds)"""
+    R: float
+    """Residual reflectance (layers = 0) Default: 0.0025."""
+    Rs: float
+    """s reflectance"""
+    Rp: float
+    """p reflectance"""
+    T: float
+    """Transmittance (default 1 - R)"""
+    layers: int
+    """0 = residual reflectance R, 1 = one quarter-wave layer Default: 0."""
+    designWavelengthM: float
+    """Design wavelength of the layer (default: the carrier) [m]"""
+    designAngleRad: float
+    """Design angle of incidence in the incident medium [rad] Default: 0."""
+    incident: str
+    """Incident medium used to design the layer Default: Air."""
+    substrate: str
+    """Substrate used to design the layer Default: FusedSilica."""
+    layerIndex: float
+    """Index of the layer (default: sqrt(n0 ns) at normal incidence; the exact s-matching value at the design angle)"""
+    name: str
+    """Label"""
+    lidt: Any
+    """Damage threshold"""
+    kind: Literal["ar"]
+    comment: Any
+    """Free text."""
+    description: Any
+    """Free text."""
+    notes: Any
+    """Free text."""
+
+
+class CoatingEfficiencyModel(TypedDict, total=False):
+    """A power efficiency for s and p (gratings, special surfaces), used in reflect and diffract modes. (docs/reference/coatings.md#coating-kinds)"""
+    efficiency: float
+    """Efficiency of both polarisations Default: 1."""
+    s: float
+    """s efficiency"""
+    p: float
+    """p efficiency"""
+    lidt: Any
+    """Damage threshold"""
+    kind: Literal["efficiency"]
+    comment: Any
+    """Free text."""
+    description: Any
+    """Free text."""
+    notes: Any
+    """Free text."""
+
+
+class CoatingGddModel(TypedDict, total=False):
+    """A dispersive mirror: reflectance and a polynomial phase about a reference wavelength. (docs/reference/coatings.md#coating-kinds)"""
+    R: float
+    """Reflectance Default: 0.999."""
+    gddS2: float
+    """GDD [s^2] Default: 0."""
+    todS3: float
+    """TOD [s^3] Default: 0."""
+    fodS4: float
+    """FOD [s^4] Default: 0."""
+    referenceWavelengthM: float
+    """Wavelength of the expansion (default: the carrier) [m]"""
+    lidt: Any
+    """Damage threshold"""
+    kind: Literal["gdd"]
+    comment: Any
+    """Free text."""
+    description: Any
+    """Free text."""
+    notes: Any
+    """Free text."""
+
+
+class CoatingGddRippleModel(TypedDict, total=False):
+    """A dispersive mirror with a sinusoidal GDD (and reflectance) ripple; also "chirped". (docs/reference/coatings.md#coating-kinds)"""
+    R: float
+    """Reflectance Default: 0.998."""
+    gddS2: float
+    """GDD [s^2]"""
+    gddFs2: float
+    """GDD (alternative) [fs^2]"""
+    todS3: float
+    """TOD [s^3]"""
+    todFs3: float
+    """TOD (alternative) [fs^3]"""
+    rippleGddS2: float
+    """GDD ripple amplitude [s^2]"""
+    rippleGddFs2: float
+    """GDD ripple amplitude (alternative) [fs^2]"""
+    reflectanceRipple: float
+    """Reflectance ripple amplitude"""
+    ripplePeriodNm: float
+    """Ripple period in wavelength [nm]"""
+    ripplePeriodThz: float
+    """Ripple period in frequency [THz]"""
+    ripplePeriodRadPerS: float
+    """Ripple period in angular frequency [rad/s]"""
+    ripplePhaseRad: float
+    """Ripple phase [rad]"""
+    referenceWavelengthM: float
+    """Reference wavelength (default: the carrier) [m]"""
+    lidt: Any
+    """Damage threshold"""
+    kind: Literal["gddRipple"]
+    comment: Any
+    """Free text."""
+    description: Any
+    """Free text."""
+    notes: Any
+    """Free text."""
+
+
+class CoatingIdealModel(TypedDict, total=False):
+    """A specified coating: reflectance R (default 1), equal for s and p unless Rs / Rp are given; optionally a reflectance band with a causal (minimum) phase. (docs/reference/coatings.md#coating-kinds)"""
+    R: float
+    """Reflectance (the peak of the band when bandwidthThz is given) Default: 1."""
+    Rs: float
+    """s reflectance"""
+    Rp: float
+    """p reflectance"""
+    T: float
+    """Transmittance (default 1 - R)"""
+    Ts: float
+    """s transmittance"""
+    Tp: float
+    """p transmittance"""
+    phaseRad: float
+    """Reflection phase (added to the minimum phase) [rad] Default: 0."""
+    bandwidthThz: float
+    """Full width at half maximum of a reflectance band in frequency; the reflectance then follows the band and T = 1 - R [THz]"""
+    bandShape: Literal["gaussian", "lorentzian"]
+    """Shape of the reflectance band Default: gaussian."""
+    centreWavelengthM: float
+    """Centre of the band (default: the carrier) [m]"""
+    RoutOfBand: float
+    """Reflectance far from the band (must be above 0 for minimumPhase) Default: 0."""
+    minimumPhase: bool
+    """Reflection phase from the Kramers-Kronig integral of ln|r| (needs bandwidthThz and RoutOfBand > 0) Default: false."""
+    lidt: Any
+    """Damage threshold"""
+    kind: Literal["ideal"]
+    comment: Any
+    """Free text."""
+    description: Any
+    """Free text."""
+    notes: Any
+    """Free text."""
+
+
+class CoatingNoneModel(TypedDict, total=False):
+    """Bare surface (Fresnel only); also "bare". (docs/reference/coatings.md#coating-kinds)"""
+    kind: Literal["none"]
+    comment: Any
+    """Free text."""
+    description: Any
+    """Free text."""
+    notes: Any
+    """Free text."""
+
+
+class CoatingQuarterWaveModel(TypedDict, total=False):
+    """A stack from a design string such as "(HL)^14 H". (docs/reference/coatings.md#coating-kinds)"""
+    design: str
+    """Design string: H, L, M layers, groups and powers"""
+    designWavelengthM: float
+    """Design wavelength (default: the carrier) [m]"""
+    H: str
+    """High-index material Default: Ta2O5."""
+    L: str
+    """Low-index material Default: SiO2_film."""
+    M: str
+    """Medium-index material"""
+    name: str
+    """Label"""
+    lidt: Any
+    """Damage threshold"""
+    nonlinear: Union["CoatingNonlinear", str]
+    """Nonlinear coating on a mirror, an interface in reflection or an element's face (faces.front / faces.back, in transmission): the Kerr effect of the layers (Level 1) and free carriers, run before the reflection r(omega) or the transmission t(omega); an error on other elements, modes and the old plate keys"""
+    kind: Literal["quarterWave"]
+    comment: Any
+    """Free text."""
+    description: Any
+    """Free text."""
+    notes: Any
+    """Free text."""
+
+
+class CoatingStackModel(TypedDict, total=False):
+    """A thin-film stack from explicit layers (transfer matrix). (docs/reference/coatings.md#coating-kinds)"""
+    layers: List["CoatingLayer"]
+    """List of {material | n (and k), thicknessM | qwot}; qwot = optical thickness in quarter waves at the design wavelength; n and k give a constant-index layer"""
+    designWavelengthM: float
+    """Design wavelength for qwot (default: the carrier) [m]"""
+    name: str
+    """Label"""
+    lidt: Any
+    """Damage threshold {fluenceJPerCm2, pulseDurationS}"""
+    nonlinear: Union["CoatingNonlinear", str]
+    """Nonlinear coating on a mirror, an interface in reflection or an element's face (faces.front / faces.back, in transmission): the Kerr effect of the layers (Level 1) and free carriers, run before the reflection r(omega) or the transmission t(omega); an error on other elements, modes and the old plate keys"""
+    kind: Literal["stack"]
+    comment: Any
+    """Free text."""
+    description: Any
+    """Free text."""
+    notes: Any
+    """Free text."""
+
+
+class CoatingTableModel(TypedDict, total=False):
+    """Tabulated reflectance / transmittance / phase against wavelength (keys as in docs/reference/coatings.md). (docs/reference/coatings.md#coating-kinds)"""
+    R: Union[float, List[float]]
+    """Reflectance (both polarisations)"""
+    Rs: Union[float, List[float]]
+    """s reflectance"""
+    Rp: Union[float, List[float]]
+    """p reflectance"""
+    T: Union[float, List[float]]
+    """Transmittance (default 1 - R)"""
+    Ts: Union[float, List[float]]
+    """s transmittance"""
+    Tp: Union[float, List[float]]
+    """p transmittance"""
+    phaseR: Union[float, List[float]]
+    """Reflection phase [rad]"""
+    phaseRs: Union[float, List[float]]
+    """s reflection phase [rad]"""
+    phaseRp: Union[float, List[float]]
+    """p reflection phase [rad]"""
+    phaseT: Union[float, List[float]]
+    """Transmission phase [rad]"""
+    phaseTs: Union[float, List[float]]
+    """s transmission phase [rad]"""
+    phaseTp: Union[float, List[float]]
+    """p transmission phase [rad]"""
+    groupDelayRS: Union[float, List[float]]
+    """Reflection group delay, integrated to a phase (alternative to phaseR) [s]"""
+    groupDelayRsS: Union[float, List[float]]
+    """s reflection group delay [s]"""
+    groupDelayRpS: Union[float, List[float]]
+    """p reflection group delay [s]"""
+    groupDelayTS: Union[float, List[float]]
+    """Transmission group delay [s]"""
+    groupDelayTsS: Union[float, List[float]]
+    """s transmission group delay [s]"""
+    groupDelayTpS: Union[float, List[float]]
+    """p transmission group delay [s]"""
+    wavelengthsM: Union[float, List[float]]
+    """Wavelengths [m]"""
+    wavelengthsNm: Union[float, List[float]]
+    """Wavelengths (alternative) [nm]"""
+    wavelengthsUm: Union[float, List[float]]
+    """Wavelengths (alternative) [um]"""
+    minimumPhase: bool
+    """Reflection phases from the Kramers-Kronig integral of the tabulated reflectance (at least 8 points; |r| = 1 outside the table) Default: false."""
+    name: str
+    """Label"""
+    lidt: Any
+    """Damage threshold"""
+    kind: Literal["table"]
     comment: Any
     """Free text."""
     description: Any
@@ -3977,6 +4642,62 @@ class BetweenPasses(TypedDict, total=False):
     """Free text."""
 
 
+class BidirectionalApodization(TypedDict, total=False):
+    """Envelope a(z) of the index modulation of a grating: dn(z) = indexModulation a(z)."""
+    kind: Literal["uniform", "gaussian", "raisedCosine", "table"]
+    """Shape Default: uniform."""
+    fwhmM: float
+    """gaussian: full width at half maximum of a(z), centred in the medium [m]"""
+    flatFraction: float
+    """raisedCosine: central fraction with a = 1; the rest falls as cos^2 to zero at the faces Default: 0."""
+    zM: Union[float, List[float]]
+    """table: positions, increasing, covering 0 to lengthM [m]"""
+    values: Union[float, List[float]]
+    """table: a(z) at each position, linear between"""
+    comment: Any
+    """Free text."""
+    description: Any
+    """Free text."""
+    notes: Any
+    """Free text."""
+
+
+class BidirectionalBraggProfile(TypedDict, total=False):
+    """Bragg wavelength along a grating, linear between the points."""
+    zM: Union[float, List[float]]
+    """Positions from the front face, increasing, covering 0 to lengthM [m]"""
+    braggWavelengthM: Union[float, List[float]]
+    """Vacuum Bragg wavelength at each position [m]"""
+    comment: Any
+    """Free text."""
+    description: Any
+    """Free text."""
+    notes: Any
+    """Free text."""
+
+
+class BidirectionalGrating(TypedDict, total=False):
+    """A Bragg grating of the bidirectional element."""
+    periodM: float
+    """Grating period (or braggWavelengthM) [m]"""
+    braggWavelengthM: float
+    """Vacuum Bragg wavelength: period = wavelength / (2 n) [m]"""
+    indexModulation: float
+    """Amplitude dn of the index modulation"""
+    chirpMPerM: float
+    """Linear chirp: d(Bragg wavelength)/dz; positive puts longer wavelengths deeper. The period or Bragg wavelength is then that of the centre [m/m] Default: 0."""
+    braggWavelengthProfile: Union["BidirectionalBraggProfile", str]
+    """Tabulated Bragg wavelength along the medium (instead of periodM, braggWavelengthM and chirpMPerM)"""
+    apodization: Union["BidirectionalApodization", str]
+    """Envelope a(z) of the index modulation: a kind name or an object Default: "uniform"."""
+    comment: Any
+    """Free text."""
+    description: Any
+    """Free text."""
+    notes: Any
+    """Free text."""
+
+
 class Chirp(TypedDict, total=False):
     """Spectral phase coefficients about the carrier."""
     gddS2: float
@@ -3991,6 +4712,158 @@ class Chirp(TypedDict, total=False):
     """TOD in fs^3 [fs^3]"""
     fodFs4: float
     """FOD in fs^4 [fs^4]"""
+    comment: Any
+    """Free text."""
+    description: Any
+    """Free text."""
+    notes: Any
+    """Free text."""
+
+
+class CoatingChi2(TypedDict, total=False):
+    """Second-order susceptibility of a coating: the second harmonic of the reflection, undepleted first order; the reflected harmonic propagates in the main beam (or is the by-product sh), the one into the substrate is the by-product shBack. No catalogue values. (docs/plugins/coatings.md#second-harmonic-of-films-and-interfaces)"""
+    layers: Any
+    """By layer or material name: {symmetry: "cinfv", zzzMPerV, zxxMPerV, xzxMPerV} (m/V); an amorphous film has no bulk chi2, so the symmetry must be stated Default: none."""
+    interfaces: Any
+    """List of {index (between layer index - 1 and index; 0 is the top surface), zzzM2PerV, zxxM2PerV, xzxM2PerV (m^2/V), side: incident | substrate (where E_z is taken)} Default: none."""
+    secondHarmonic: Literal["mainField", "byproduct"]
+    """mainField: the reflected second harmonic joins the main beam at 2 omega0 (the grid is widened to hold it) and later elements act on it; byproduct: it is recorded on its own grid as the by-product sh Default: mainField."""
+    comment: Any
+    """Free text."""
+    description: Any
+    """Free text."""
+    notes: Any
+    """Free text."""
+
+
+class CoatingLayer(TypedDict, total=False):
+    """One layer of a stack coating: a catalogue material or a constant index, with a physical or an optical thickness. (docs/reference/coatings.md#coating-kinds)"""
+    material: str
+    """Catalogue material name (alternative to n)"""
+    n: float
+    """Constant refractive index (alternative to material)"""
+    k: float
+    """Constant extinction coefficient (with n) Default: 0."""
+    thicknessM: float
+    """Physical thickness [m]"""
+    qwot: float
+    """Optical thickness in quarter waves at designWavelengthM (alternative to thicknessM) Default: 1."""
+    name: str
+    """Layer name: nonlinear.n2M2PerW and nonlinear.carriers.material can address the layer by it Default: the material name."""
+    comment: Any
+    """Free text."""
+    description: Any
+    """Free text."""
+    notes: Any
+    """Free text."""
+
+
+class CoatingMultiphotonAbsorption(TypedDict, total=False):
+    """Standalone K-photon absorption of coating layers: the absorbed power per volume is betaK I^K at the local intensity, without carriers. (docs/plugins/coatings.md#film-laws)"""
+    material: Any
+    """The absorbing layers: a layer name, a material name or alias, a layer index, or a list of them"""
+    order: int
+    """Photons K (whole number >= 2)"""
+    betaK: float
+    """K-photon absorption coefficient (two-photon: m/W) [m^(2K-3)/W^(K-1)]"""
+    model: Literal["level1.5", "level1"]
+    """As carriers.model; level1 is the carrier standing wave (the only model on a face) Default: level1.5 (a face: level1)."""
+    comment: Any
+    """Free text."""
+    description: Any
+    """Free text."""
+    notes: Any
+    """Free text."""
+
+
+class CoatingNonlinear(TypedDict, total=False):
+    """The nonlinear part of a stack or quarterWave coating on a mirror or an interface in reflection (Level 1 Kerr, free carriers Level 1.5 or Level 1), applied before the reflection r(omega), or on an element's face in transmission (Level 1 Kerr, Level 1 carriers), applied before t(omega). (docs/plugins/coatings.md#level-1-nonlinear-coating)"""
+    n2M2PerW: Any
+    """Kerr index n2: a number for every layer, or an object by layer name, material name or layer index [m^2/W] Default: the catalogue n2 of each layer's material."""
+    carriers: Union["CoatingNonlinearCarriers", str]
+    """Free carriers made by K-photon absorption in the layers of one material"""
+    n4M4PerW2: Any
+    """Kerr saturation, dn = n2 I + n4 I^2: a number for every layer, or an object by layer name, material name or layer index [m^4/W^2] Default: 0."""
+    raman: Any
+    """Delayed Raman of the films: an object by layer or material name, each a delayed-response model {kind, fraction, ...} (fraction: the delayed share of n2; default the model kind's own) Default: none."""
+    multiphotonAbsorption: Union["CoatingMultiphotonAbsorption", str]
+    """Standalone K-photon absorption beta I^K of some layers"""
+    chi2: Union["CoatingChi2", str]
+    """Second harmonic of films and interfaces (C-infinity-v, axis along the surface normal), mirrors and interfaces in reflection only"""
+    thermal: Union["CoatingThermal", str]
+    """Static heating of the mirror at the average power (needs repRateHz): dn/dT of the layers and the thermoelastic bulge of the substrate"""
+    selfSteepening: bool
+    """Self-steepening of the Kerr term Default: true."""
+    areaM2: float
+    """Effective beam area at the mirror (intensity = power / area) [m^2] Default: the element's beam, the carried profile, the tracked beam or inputBeam."""
+    beamRadiusM: float
+    """1/e^2 beam radius at the mirror (area pi w^2 / 2) [m]"""
+    comment: Any
+    """Free text."""
+    description: Any
+    """Free text."""
+    notes: Any
+    """Free text."""
+
+
+class CoatingNonlinearCarriers(TypedDict, total=False):
+    """Free carriers of a nonlinear coating: K-photon generation at the local intensity, the Drude index and absorption. (docs/plugins/coatings.md#level-1-nonlinear-coating)"""
+    material: Any
+    """The layers that make carriers: a layer name, a material name or alias, a layer index, or a list of them"""
+    order: int
+    """Photons per carrier K (whole number >= 1)"""
+    sigmaK: float
+    """K-photon cross-section per neutral (required with rate "mpi") [(m^2/W)^K/s]"""
+    rate: Literal["mpi", "keldysh"]
+    """Photo-ionisation rate: mpi (sigmaK I^K) or keldysh (the band gap; Level 1.5 only; order then sets only the reported Q) Default: mpi."""
+    bandGapEv: float
+    """keldysh: band gap [eV] Default: the layer material's catalogue value."""
+    reducedMass: float
+    """keldysh: reduced electron-hole mass / electron mass Default: effectiveMass."""
+    neutralDensityM3: float
+    """Density of electrons that can be excited [1/m^3] Default: 2.1e28."""
+    effectiveMass: float
+    """Carrier mass / electron mass in the Drude term Default: 1."""
+    recombinationS: float
+    """Recombination (trapping) time [s] Default: none."""
+    collisionTimeS: Any
+    """Electron collision time: a number, or (level1.5) an object by layer or material name [s] Default: none (no collisions)."""
+    avalanche: bool
+    """Impact ionisation (needs collisionTimeS) Default: false."""
+    absorption: bool
+    """K-photon and inverse-bremsstrahlung absorption Default: true."""
+    frequencyResolved: bool
+    """Drude index at every frequency (else at the carrier) Default: true."""
+    model: Literal["level1.5", "level1"]
+    """level1.5: carriers from the time-resolved internal field of every depth; level1: the carrier standing wave (the only model on a face) Default: level1.5 (a face: level1)."""
+    comment: Any
+    """Free text."""
+    description: Any
+    """Free text."""
+    notes: Any
+    """Free text."""
+
+
+class CoatingThermal(TypedDict, total=False):
+    """Steady heating of a mirror at high average power: absorbed power from the layers' extinction and the pulse's repRateHz, temperature on a half-space substrate, index change of the layers and thermoelastic bulge of the substrate. Values not given here come from the material catalogue (unverified). (docs/plugins/coatings.md#thermal-effect-of-a-mirror)"""
+    substrateConductivityWPerMK: float
+    """Thermal conductivity of the substrate [W/(m K)] Default: catalogue; required if it has none."""
+    substrateThermalExpansionPerK: float
+    """Linear expansion of the substrate (bulge) [1/K] Default: catalogue."""
+    substratePoissonRatio: float
+    """Poisson ratio of the substrate (bulge) Default: catalogue."""
+    substrateThicknessM: float
+    """Substrate thickness, only to warn where the half-space bulge is approximate [m]"""
+    substrateRadiusM: float
+    """Substrate radius, only to warn where the half-space bulge is approximate [m]"""
+    dnDTPerK: Any
+    """dn/dT of the layers: a number, or by layer or material name [1/K] Default: catalogue, else 0."""
+    filmConductivityWPerMK: Any
+    """Thermal conductivity of the layers (series temperature rise): a number, or by layer or material name [W/(m K)] Default: catalogue, else no series rise."""
+    extraAbsorbedPowerW: float
+    """Absorbed power added to the linear absorption (for example a measured or nonlinear one) [W] Default: 0."""
+    bulge: bool
+    """Thermoelastic bulge of the substrate Default: true when its expansion and Poisson ratio are known."""
     comment: Any
     """Free text."""
     description: Any
@@ -4027,6 +4900,8 @@ class Compute(TypedDict, total=False):
     """Worker threads (0 = all cores); also the most points a study runs at once Default: 0."""
     fft: Literal["auto", "managed", "fftw", "accelerate"]
     """CPU FFT provider (process-wide): auto = Accelerate on macOS, FFTW when installed, else managed Default: ULTRAFAST_FFT or auto."""
+    cpuMath: Literal["auto", "managed", "accelerate"]
+    """CPU maths library for the FFT, the radial transform and vector exp (process-wide): auto = Apple's Accelerate on macOS, else the built-in code; fft overrides its FFT Default: ULTRAFAST_CPU_MATH or auto."""
     device: int
     """GPU device index (ultrafast devices lists them) Default: -1 (first suitable)."""
     devices: List[float]
@@ -4069,6 +4944,8 @@ class Environment(TypedDict, total=False):
     """Dew point of air (instead of relativeHumidity): RH = Svp(Td) / Svp(T) [K]"""
     co2Ppm: float
     """CO2 of air [ppm] Default: 450."""
+    densityModel: Literal["ideal", "virial"]
+    """How the gas density follows from pressure and temperature: the ideal gas, or the second virial coefficient (single gases He, Ne, Ar, N2, O2; docs/reference/gases.md#real-gas-density) Default: ideal."""
     regions: List["EnvironmentRegion"]
     """Places where the gas differs (a sealed or gas-filled cell): each names elements or a z range and gives the keys to change"""
     comment: Any
@@ -4099,6 +4976,68 @@ class EnvironmentRegion(TypedDict, total=False):
     """Dew point of air [K]"""
     co2Ppm: float
     """CO2 of air [ppm]"""
+    densityModel: Literal["ideal", "virial"]
+    """Density model in the region (see environment.densityModel)"""
+    comment: Any
+    """Free text."""
+    description: Any
+    """Free text."""
+    notes: Any
+    """Free text."""
+
+
+class ExtraGhost(TypedDict, total=False):
+    """A ghost of one of the two beams from a surface other than the crystal faces. (docs/reference/instruments.md#single-shot-detection)"""
+    beam: Literal["pt", "sampling"]
+    """The beam that has the ghost: pt (pulse under test) or sampling"""
+    delayS: float
+    """Delay of the ghost behind its main pulse [s]"""
+    intensity: float
+    """Intensity of the ghost relative to its main pulse, in [0, 1)"""
+    comment: Any
+    """Free text."""
+    description: Any
+    """Free text."""
+    notes: Any
+    """Free text."""
+
+
+class Face(TypedDict, total=False):
+    """One end face of an element, flat, at normal incidence or tilted (docs/reference/components.md#faces)."""
+    coating: Union[float, str, Dict[str, Any], List[Any]]
+    """Coating name (from coatings) or inline coating; layers listed from the outside medium inward; none = bare Fresnel A model: a number, a name / "@callback" / expression string, or an object with "kind" (ar, efficiency, gdd, gddRipple, ideal, none, quarterWave, stack, table)."""
+    fresnel: bool
+    """false: an ideal face that does not reflect (index-matched or perfectly anti-reflecting); not with a coating Default: true."""
+    tiltDeg: Any
+    """Tilt of the face normal from the element axis (the incoming beam), in the x-z plane: a number or "brewster" (front: atan(n_in / n_out), back: Brewster's angle from inside, at the carrier); not on plates or prisms [deg] Default: 0."""
+    radiusOfCurvatureM: float
+    """Radius of curvature in both planes (Smith / Zemax sign: positive = centre of curvature downstream; a convex front face has R > 0); not given = flat. The tracked beam is focused by the Coddington power of the face; not on plates, prisms or amplifier crystals [m]"""
+    radiusOfCurvatureXM: float
+    """Radius in the tangential (x-z) plane, for a cylindrical face (overrides radiusOfCurvatureM) [m]"""
+    radiusOfCurvatureYM: float
+    """Radius in the sagittal (y-z) plane, for a cylindrical face (overrides radiusOfCurvatureM) [m]"""
+    conicConstant: float
+    """Conic constant kappa of a curved face (dimensionless; 0 = sphere, -1 = paraboloid, below -1 hyperboloid, between -1 and 0 prolate ellipsoid; sag z = c r^2 / (1 + sqrt(1 - (1 + kappa) c^2 r^2)), c = 1 / R). Needs a radius, the same in both planes; the tracked beam uses the paraxial curvature Default: 0."""
+    comment: Any
+    """Free text."""
+    description: Any
+    """Free text."""
+    notes: Any
+    """Free text."""
+
+
+class Faces(TypedDict, total=False):
+    """The two end faces of an element, flat, at normal incidence or tilted (docs/reference/components.md#faces). front / back: one face each; coating / fresnel / tiltDeg at this level: the same face on both sides (front / back override it). A face not given is bare Fresnel."""
+    front: Union["Face", str]
+    """Entrance face: "fresnel", a coating name, or a face object"""
+    back: Union["Face", str]
+    """Exit face: "fresnel", a coating name, or a face object"""
+    coating: Union[float, str, Dict[str, Any], List[Any]]
+    """Coating of both faces (name from coatings, or inline); layers listed from the outside medium inward A model: a number, a name / "@callback" / expression string, or an object with "kind" (ar, efficiency, gdd, gddRipple, ideal, none, quarterWave, stack, table)."""
+    fresnel: bool
+    """Both faces: false = ideal faces that do not reflect (no coating) Default: true."""
+    tiltDeg: Any
+    """Both faces: tilt of the face normal from the element axis, a number or "brewster" (Brewster's angle at the carrier; front / back override it) [deg] Default: 0."""
     comment: Any
     """Free text."""
     description: Any
@@ -4595,11 +5534,17 @@ class Fitting_operator(TypedDict, total=False):
     absorption: bool
     """freeCarriers: K-photon and inverse-bremsstrahlung absorption Default: true."""
     frequencyResolved: bool
-    """freeCarriers: Drude index at every frequency (else at the carrier) Default: true."""
+    """freeCarriers, and the Level 1 carriers of a coating: Drude index at every frequency (else at the carrier). With no collisionTimeS and a time window above 10 ps the explicit stepper needs steps in proportion to the window (4 times the time at 6 ps, 8.5 at 12 ps, 17 at 24 ps, 38 at 48 ps) and can end with a NaN density at 96 ps or more; the run warns. Set collisionTimeS (for example 1e-15 s), shorten the window, or set this to false Default: true."""
     stack: Dict[str, Any]
     """coating: the multilayer, as the coatings plugin reads it: {incident, substrate, layers: [{material | n, k; thicknessM | qwot}], designWavelengthM} or {kind: quarterWave, design, H, L}"""
     n2M2PerW: Dict[str, Any]
     """coating: n2 (m^2/W) by material or layer name, overriding the catalogue n2 (values may be fit objects)"""
+    n4M4PerW2: Dict[str, Any]
+    """coating: n4 (m^4/W^2) by material or layer name"""
+    raman: Dict[str, Any]
+    """coating: delayed Raman by layer or material name, {kind, fraction, ...}"""
+    multiphotonAbsorption: Dict[str, Any]
+    """coating: standalone K-photon absorption {material, order, betaK, model}"""
     aoiDeg: Union[float, "Fitting_value"]
     """coating: angle of incidence on the stack [deg] Default: 0. May be a fit object {value, fit, min, max, prior}."""
     polarization: Literal["s", "p"]
@@ -4607,7 +5552,7 @@ class Fitting_operator(TypedDict, total=False):
     linear: bool
     """coating: apply the stack's linear reflection r(omega) after the nonlinear part Default: true (with a stack)."""
     carriers: Dict[str, Any]
-    """coating: free carriers {material (with a stack), order, sigmaK, neutralDensityM3, effectiveMass, recombinationS, collisionTimeS, avalanche, absorption, frequencyResolved; with a gammaTable also leffM, layerIndex, enhancement}"""
+    """coating: free carriers {material (with a stack), order, sigmaK, neutralDensityM3, effectiveMass, recombinationS, collisionTimeS (a number, or with "level1.5" an object by layer or material name), avalanche, absorption, frequencyResolved, model ("level1.5": the time-resolved internal field, the default with a stack; "level1": the carrier standing wave); with a gammaTable (Level 1 only) also leffM, layerIndex, enhancement}"""
     enhancementTable: Union["Fitting_enhancementTable", str]
     """coating (with a gammaTable): layer intensity / incident intensity of the carrier layers against wavelength, {wavelengthsNm, enhancement}; read at the carrier"""
     transmission: Union[float, "Fitting_value"]
@@ -4842,6 +5787,38 @@ class Fitting_value(TypedDict, total=False):
     """Label in reports Default: element.operator.key."""
     unit: str
     """Unit label Default: from the key."""
+    comment: Any
+    """Free text."""
+    description: Any
+    """Free text."""
+    notes: Any
+    """Free text."""
+
+
+class GhostTable(TypedDict, total=False):
+    """A measured ghost table by beam. (docs/reference/instruments.md#single-shot-detection)"""
+    pt: Union["GhostTableBeam", str]
+    """Ghosts of the pulse under test (post-pulses)"""
+    sampling: Union["GhostTableBeam", str]
+    """Ghosts of the sampling pulse (pre-pulses in the trace)"""
+    comment: Any
+    """Free text."""
+    description: Any
+    """Free text."""
+    notes: Any
+    """Free text."""
+
+
+class GhostTableBeam(TypedDict, total=False):
+    """The ghosts of one beam: two arrays, or two columns of a data file. (docs/reference/instruments.md#single-shot-detection)"""
+    delayS: Union[float, List[float]]
+    """Delay of each ghost behind its main pulse [s]"""
+    intensity: Union[float, List[float]]
+    """Intensity of each ghost relative to its main pulse, in [0, 1)"""
+    file: str
+    """CSV or NPZ file in place of the arrays, relative to the run file"""
+    columns: Dict[str, Any]
+    """Column names in the file: {delay, intensity}"""
     comment: Any
     """Free text."""
     description: Any
@@ -5184,15 +6161,29 @@ class Outputs(TypedDict, total=False):
 class Override(TypedDict, total=False):
     """One override (docs/reference/models.md#overrides)."""
     target: str
-    """material:NAME, element:ID (trailing * wildcard), element:*, type:TYPE or global"""
+    """material:NAME, element:ID (trailing * wildcard), element:*, type:TYPE or global; a layer rule: element:ID, type:TYPE or coating:NAME"""
     property: str
-    """Property to change (lengthM, n2, index, beam, coating, timeResponse, filter, enabled, ...)"""
+    """Property to change (lengthM, n2, index, beam, coating, timeResponse, filter, ionizationRate, recombination, avalanche, plasmaIndex, population, enabled, ...); a layer rule: index, extinction (k) or n2"""
     value: Any
     """New value (numbers may carry a unit string: "2.2E-20 m^2/W")"""
     model: Any
     """New model (an object with kind, an expression, or "@callback")"""
-    mode: Literal["replace", "add"]
-    """replace, or add (time responses and filters) Default: replace."""
+    mode: Literal["replace", "add", "transform"]
+    """replace (the model is the value); add (the model is added: an extra time response, filter or Raman response, or base + model for an index, attenuation, any number of an element, a nested key such as ionization.sigmaK, or a field profile; a population is always added); transform (an expression of base, the engine's own value: index, attenuation, every overridable number (docs/reference/models.md#overridable-properties), indexProfile, absorptionProfile, n2Scale, dopingProfile, ionizationRate, recombination (alias trapping), avalanche, plasmaIndex). Another mode on a property is an error that lists its modes Default: replace."""
+    layer: Any
+    """Makes the rule a layer rule on a stack or quarterWave coating (docs/reference/coatings.md#overriding-layers): the layer(s) to change, by layer name (or H / L / M of a quarterWave design), material name, catalogue alias or index from 0 at the incident side, or an array of them. A key that names no layer is an error listing the valid names (for an element or coating target)"""
+    face: Literal["front", "back"]
+    """Layer rule: only the coating of this face of the element (faces.front / faces.back, coatingFront / coatingBack) Default: every coating of the element."""
+    slices: int
+    """Layer rule with a depth profile (an expression of z_layer): sublayers per layer, each with the profile at its centre; 0 = automatic (64 per quarter-wave of optical thickness at the carrier, 16 to 4096) Default: 0."""
+    channel: str
+    """property ionizationRate: the plasma channel whose rate the rule changes (a gas: its species, such as N2; a solid: the material name); without it every channel. A name that is not a channel is an error listing the channels"""
+    quasiStatic: bool
+    """property ionizationRate, mode replace or add: the rate (in add mode the added part) is a function of the instantaneous field (it reads E or I_inst); in carrier-resolved mode its ionisation power is booked at the field crests (divided by the instantaneous intensity) Default: false."""
+    energyFrom: Literal["drude", "field"]
+    """property avalanche: where the energy of the avalanche electrons comes from: drude (the inverse-bremsstrahlung absorption the Drude index already books; a warning when the rate times U exceeds it) or field (U per electron the rule adds, taken from the field as an extra absorption at the carrier) Default: drude."""
+    weight: float
+    """mode add on raman: the share of the added kernel in the sum (positive; each part, the material's own kernel included, enters with its own integral when no weight is given; the sum keeps unit integral)"""
     source: str
     """Provenance label"""
     origin: str
@@ -5243,6 +6234,10 @@ class Physics(TypedDict, total=False):
     """Highest harmonic the carrier-resolved grid holds Default: 3."""
     absoluteIndex: bool
     """Add air dispersion to air paths quoted relative to air Default: true."""
+    thzSplitHz: float
+    """THz split frequency of carrier-resolved propagation: light below it is recorded as the THz output and removed from the pulse, and the nonlinear drive there uses the index at that frequency (docs/reference/thz.md). 0: off. A split index sets it from its crossover [Hz] Default: 0."""
+    carryThz: bool
+    """Carry the THz field made by a carrier-resolved element with a THz split to the later elements (1-D only; docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: false."""
     strictMaterialsAllow: List[Any]
     """Catalogue quantities that strictMaterials accepts although they are not verified, by catalogue path (e.g. "CS2.n2") as listed in the error and in summary.json unverifiedInputs; matching is case-insensitive and an entry name such as "CS2" accepts all its quantities"""
     strictValidity: bool
@@ -5253,6 +6248,8 @@ class Physics(TypedDict, total=False):
     """Jones (two polarisations) or scalar Default: jones."""
     losses: bool
     """false removes flat loss terms Default: true."""
+    angleResolvedCoatings: bool
+    """Apply the angle dependence of mirror, interface and face coatings to a carried transverse profile, r(omega, k): lateral shift, spatial chirp and filtering at oblique incidence (cartesian grid). false: the coefficient at the central angle everywhere Default: true."""
     beamTracking: Any
     """Gaussian beam (q) tracking: "auto" (on with a Gaussian inputBeam), "on", "off" Default: "auto"."""
     spatioTemporal: Any
@@ -5299,6 +6296,8 @@ class Pulse(TypedDict, total=False):
     """Repetition rate [Hz]"""
     chirp: Union["Chirp", str]
     """Spectral phase about the carrier: gddS2/todS3/fodS4 or gddFs2/todFs3/fodFs4"""
+    secondColour: Union["PulseSecondColour", str]
+    """A second pulse at a harmonic of the carrier (two-colour input, docs/reference/thz.md#two-colour-input)"""
     cepRad: float
     """Carrier-envelope phase [rad] Default: 0."""
     polarization: Any
@@ -5327,6 +6326,26 @@ class PulseNoise(TypedDict, total=False):
     """Random seed (a coherence study varies it) Default: 1."""
     polarization: Literal["same", "both"]
     """Noise in the pulse's polarisation only, or one photon in each of x and y Default: same."""
+    comment: Any
+    """Free text."""
+    description: Any
+    """Free text."""
+    notes: Any
+    """Free text."""
+
+
+class PulseSecondColour(TypedDict, total=False):
+    """A second colour added to the input pulse: E2 cos(harmonic w0 t + relativePhaseRad) beside E1 cos(w0 t)."""
+    harmonic: int
+    """Harmonic of the carrier Default: 2."""
+    energyFraction: float
+    """Share of the total energy in the second colour (between 0 and 1)"""
+    relativePhaseRad: float
+    """Phase of the second colour against twice the fundamental [rad] Default: 0."""
+    durationFwhmS: float
+    """Intensity FWHM of the second colour [s] Default: the main duration / sqrt(2)."""
+    delayS: float
+    """Time offset of the second colour against the pulse [s] Default: 0."""
     comment: Any
     """Free text."""
     description: Any
@@ -5469,6 +6488,42 @@ class SamplingWavelengths(TypedDict, total=False):
     """Free text."""
 
 
+class ScatterKernel(TypedDict, total=False):
+    """Scattered light that follows the signal. (docs/reference/instruments.md#single-shot-detection)"""
+    fraction: float
+    """Share of the signal energy scattered, in [0, 1)"""
+    kind: Literal["gaussian", "lorentzian", "exponential"]
+    """Shape of the kernel"""
+    widthM: float
+    """gaussian: 1/e^2 half-width; lorentzian: half width at half maximum; exponential: 1/e length [m]"""
+    comment: Any
+    """Free text."""
+    description: Any
+    """Free text."""
+    notes: Any
+    """Free text."""
+
+
+class ScatterTable(TypedDict, total=False):
+    """A measured scatter shape: the kernel is linearly interpolated, zero outside its range and scaled to unit area. (docs/reference/instruments.md#single-shot-detection)"""
+    fraction: float
+    """Share of the signal energy scattered, in [0, 1)"""
+    offsetM: Union[float, List[float]]
+    """Position on the camera relative to the signal point that scatters, strictly increasing [m]"""
+    level: Union[float, List[float]]
+    """Shape of the kernel at each offset (not negative)"""
+    file: str
+    """CSV or NPZ file in place of the arrays, relative to the run file"""
+    columns: Dict[str, Any]
+    """Column names in the file: {x, y}"""
+    comment: Any
+    """Free text."""
+    description: Any
+    """Free text."""
+    notes: Any
+    """Free text."""
+
+
 class Sensor(TypedDict, total=False):
     """A camera sensor."""
     pixels: Any
@@ -5499,6 +6554,58 @@ class Sensor(TypedDict, total=False):
     """Magnification (v1 key)"""
     focalLengthM: float
     """Far-field focal length (v1 key) [m]"""
+    comment: Any
+    """Free text."""
+    description: Any
+    """Free text."""
+    notes: Any
+    """Free text."""
+
+
+class Signal(TypedDict, total=False):
+    """One named signal of time (docs/reference/models.md#signals)."""
+    kind: Literal["constant", "table", "expression", "callback", "perPass", "byElement"]
+    """What gives the value; without it: expression with expr, table with timesS, callback with name, constant with value, byElement with elements. perPass and byElement are read in index and attenuation overrides only"""
+    time: Literal["lab", "comoving"]
+    """The clock of a bare name in an expression: lab time t_lab, or the co-moving time t of the pulse frame Default: lab."""
+    value: float
+    """Constant: the value"""
+    timesS: Union[float, List[float]]
+    """Table: the times, strictly increasing [s]"""
+    values: Union[float, List[float]]
+    """Table: one value per time (linear interpolation); perPass: one value per pass, the first for pass 0"""
+    outside: Literal["hold", "zero", "periodic"]
+    """Table: outside the times, the end values, zero, or the table repeated with periodS; perPass: after the last pass, the last value, zero, or the values repeated Default: hold."""
+    periodS: float
+    """Table with outside periodic: the period [s] Default: the span of timesS."""
+    expr: str
+    """Expression: the value as an expression of t (s) and params"""
+    params: Dict[str, Any]
+    """Expression or callback: named numbers"""
+    name: str
+    """Callback: the registered model function (C# ModelRegistry.RegisterFunction or ArrayCallback, C uf_register_model_callback, Python Run.function)"""
+    elements: Dict[str, Any]
+    """byElement: the value per element id, {"id": number} (ids match regardless of case)"""
+    default: float
+    """byElement: the value of an element that elements does not name Default: 0."""
+    comment: Any
+    """Free text."""
+    description: Any
+    """Free text."""
+    notes: Any
+    """Free text."""
+
+
+class SingleShotProfile(TypedDict, total=False):
+    """Transverse profile of one beam of the single-shot correlator, centred on the middle of the overlap. (docs/reference/instruments.md#singleshotcorrelator)"""
+    kind: Literal["flatTop", "gaussian", "superGaussian"]
+    """flatTop: uniform inside the half-widths; gaussian: exp(-2 (x^2/rx^2 + y^2/ry^2)); superGaussian: exp(-2 (x^2/rx^2 + y^2/ry^2)^order)"""
+    radiusXM: float
+    """Radius across the overlap (flatTop: half-width, default W/2; gaussian, superGaussian: 1/e^2 radius, required) [m]"""
+    radiusYM: float
+    """Radius in the height (flatTop: half-height, default H/2; gaussian, superGaussian: 1/e^2 radius, required) [m]"""
+    order: int
+    """superGaussian order Default: 4."""
     comment: Any
     """Free text."""
     description: Any
@@ -5547,6 +6654,70 @@ class StudyCoherence(TypedDict, total=False):
     """Free text."""
 
 
+class StudyConstraint(TypedDict, total=False):
+    """A bound on a quantity of an optimize study: one of output, expr or callback, and one of max, min or equals (docs/reference/optimisation.md#constraints-in-a-study)."""
+    name: str
+    """Name in the report"""
+    output: str
+    """A study output: pulse:, record:, instrument:, energy:, comparison: or summary:"""
+    expr: str
+    """Expression over the names of vars and of the merit terms"""
+    callback: str
+    """Model function f(base, **context) registered with the engine's model registry (C#)"""
+    vars: Any
+    """Names an expression or callback reads, each with the output it stands for"""
+    params: Any
+    """Constants of the expression or callback (name: number)"""
+    max: float
+    """Largest allowed value"""
+    min: float
+    """Smallest allowed value"""
+    equals: float
+    """Required value, within tol"""
+    tol: float
+    """Allowed excess, in the unit of the quantity Default: 0 (equals: 1e-3 of the value)."""
+    scale: float
+    """The excess is divided by this before the solver sees it Default: the magnitude of the bound, 1 for a zero bound."""
+    comment: Any
+    """Free text."""
+    description: Any
+    """Free text."""
+    notes: Any
+    """Free text."""
+
+
+class StudyMeritTerm(TypedDict, total=False):
+    """One term of the merit function of an optimize study: exactly one of output, expr, callback or compare (docs/reference/optimisation.md#merit-functions)."""
+    name: str
+    """Name that later expressions and callbacks read the term's value by"""
+    output: str
+    """A study output: pulse:, record:, instrument:, energy:, comparison: or summary:"""
+    expr: str
+    """Expression over the names of vars and of earlier terms"""
+    callback: str
+    """Model function f(base, **context) registered with the engine's model registry (C#)"""
+    compare: str
+    """Distance to the measured data of an instrument, as instrument/chi2 or instrument/rms"""
+    vars: Any
+    """Names an expression or callback reads, each with the output it stands for"""
+    params: Any
+    """Constants of the expression or callback (name: number)"""
+    goal: Literal["min", "max", "target"]
+    """Minimise, maximise or reach target Default: min."""
+    target: float
+    """Value to reach (goal target)"""
+    weight: float
+    """Weight in the sum (0 = a named value only) Default: 1."""
+    scale: float
+    """The value is divided by this first (in the unit of the output) Default: 1."""
+    comment: Any
+    """Free text."""
+    description: Any
+    """Free text."""
+    notes: Any
+    """Free text."""
+
+
 class StudyObjective(TypedDict, total=False):
     """Objective of an optimize study (docs/reference/studies.md#modes)."""
     output: str
@@ -5556,9 +6727,47 @@ class StudyObjective(TypedDict, total=False):
     target: float
     """Value to reach (goal target)"""
     maxEvaluations: int
-    """Largest number of runs Default: 200."""
+    """Largest number of runs (optimiser.maxEvaluations wins when both are given) Default: 200."""
     tolerance: float
-    """Convergence tolerance on the scaled box Default: 1e-4."""
+    """Convergence tolerance (optimiser.tolerance wins when both are given) Default: 1e-4."""
+    comment: Any
+    """Free text."""
+    description: Any
+    """Free text."""
+    notes: Any
+    """Free text."""
+
+
+class StudyOptimiser(TypedDict, total=False):
+    """Solver and budget of an optimize study (docs/reference/studies.md#optimiser, docs/reference/optimisation.md)."""
+    method: Literal["nelderMead", "cmaes", "de", "lbfgsb", "multistart", "bayesian", "lm"]
+    """Solver: Nelder-Mead simplex, CMA-ES, differential evolution (jDE), L-BFGS-B with central differences, multistart (Sobol starts, a local solver from each), Gaussian-process Bayesian optimisation, Levenberg-Marquardt (goal target only) Default: nelderMead."""
+    maxEvaluations: int
+    """Largest number of runs (a solver finishes the iteration in progress) Default: 200."""
+    maxSeconds: float
+    """Wall-time limit, checked between batches [s] Default: none."""
+    tolerance: float
+    """Convergence tolerance (relative; its meaning per solver in docs/reference/optimisation.md) Default: 1e-4 for nelderMead, else the solver's own."""
+    stall: int
+    """Stop after this many batches without a relative improvement of tolerance in the best value (0 = off) Default: 0."""
+    population: int
+    """Population of cmaes (4 + 3 ln n) and de (10 n, between 20 and 200)"""
+    sigma0: float
+    """Initial step of cmaes, as a fraction of the parameter box Default: 0.3."""
+    starts: int
+    """Starts of multistart (the nominal point and a Sobol sequence) Default: 8."""
+    local: Literal["lbfgsb", "nelderMead"]
+    """Local solver of multistart Default: lbfgsb."""
+    fdStep: float
+    """Finite-difference step of lbfgsb and lm, as a fraction of the parameter box Default: 1e-3."""
+    checkpoint: str
+    """File for the optimiser state (relative to the working directory); an existing checkpoint of the same study is resumed without re-running its points"""
+    checkpointEvery: int
+    """Batches between checkpoint writes Default: 1."""
+    warmStart: str
+    """Start from an earlier search: a study result (study.json, its optimum) or an optimiser checkpoint of a study with the same parameters (its best point); relative to the working directory Default: the nominal values."""
+    constraintMode: Literal["penalty", "augmentedLagrangian", "feasibility"]
+    """How constraints are handled: a fixed quadratic penalty, rounds of an augmented Lagrangian, or feasibility first (de only) Default: feasibility for de, else augmentedLagrangian."""
     comment: Any
     """Free text."""
     description: Any
@@ -5577,8 +6786,8 @@ class StudyParameter(TypedDict, total=False):
     """Upper bound"""
     values: List[float]
     """Explicit values (instead of min and max)"""
-    scale: Literal["linear", "log"]
-    """Spacing between min and max Default: linear."""
+    scale: Literal["linear", "log", "logit"]
+    """Spacing between min and max; logit is for fractions (0 < min < max < 1): uniform in ln(x / (1 - x)) Default: linear."""
     points: int
     """Points per parameter on a grid Default: 5."""
     nominal: float
@@ -5636,7 +6845,9 @@ class Transverse(TypedDict, total=False):
     polarization: Literal["auto", "scalar", "vector"]
     """Jones (vector) fields on the grid: auto = when the beam carries a y component Default: auto."""
     equation: Literal["envelope", "uppe"]
-    """Nonlinear coupling: paraxial envelope, or UPPE (n omega / c k_z per plane wave) Default: envelope."""
+    """Nonlinear coupling: paraxial envelope (default; warns when the beam holds energy beyond 0.3 rad), or UPPE (the exact factor n omega / (c k_z) = 1 / cos(angle) on every plane-wave component, forward wave, no clamp, evanescent components not driven) Default: envelope."""
+    longitudinal: bool
+    """Include the longitudinal field E_z = -(k_perp . E_perp) / k_z in the Kerr term and project the nonlinear polarisation on the transverse plane of each plane wave (needs equation 'uppe' and model 'cartesian'; electronic Kerr only, no Raman or plasma; CPU only) Default: false."""
     spectralSamples: int
     """Frequencies at which the transverse profile is stored and (linear elements) propagated; fewer is faster for narrowband pulses Default: 48."""
     frequencyBlock: int
@@ -5655,7 +6866,7 @@ class Transverse(TypedDict, total=False):
     """Free text."""
 
 
-Element = Union["AmplifierElement", "AopdfElement", "ApertureElement", "BeamSplitterElement", "BulkElement", "ChirpedMirrorElement", "CrystalElement", "CustomElement", "DeformableMirrorElement", "DelayElement", "DichroicElement", "DispersionElement", "FaradayRotatorElement", "FiberElement", "FilterElement", "GainElement", "GapElement", "GratingElement", "GratingPairElement", "InterfaceElement", "LeakMirrorElement", "LensElement", "MaskElement", "MeasuredFieldElement", "MirrorElement", "ModulatorElement", "NdFilterElement", "OscillatorElement", "PlateElement", "PolarizerElement", "PolarizingSplitterElement", "PrismElement", "ProbeElement", "ResonatorElement", "RotatorElement", "SaturableAbsorberElement", "SlmElement", "SpectralShaperElement", "ThinFilmPolarizerElement", "TransformElement", "UserElement", "WavefrontElement", "WaveplateElement", Dict[str, Any]]
+Element = Union["AmplifierElement", "AopdfElement", "ApertureElement", "BeamSplitterElement", "BidirectionalElement", "BulkElement", "ChirpedMirrorElement", "CrystalElement", "CustomElement", "DeformableMirrorElement", "DelayElement", "DichroicElement", "DispersionElement", "FaradayRotatorElement", "FiberElement", "FilterElement", "GainElement", "GapElement", "GratingElement", "GratingPairElement", "InterfaceElement", "LeakMirrorElement", "LensElement", "MaskElement", "MeasuredFieldElement", "MirrorElement", "ModulatorElement", "NdFilterElement", "OscillatorElement", "PlateElement", "PolarizerElement", "PolarizingSplitterElement", "PrismElement", "ProbeElement", "ResonatorElement", "RotatorElement", "SaturableAbsorberElement", "SlmElement", "SpectralShaperElement", "ThinFilmPolarizerElement", "TransformElement", "UserElement", "WavefrontElement", "WaveplateElement", Dict[str, Any]]
 """Any element dictionary (the typed forms first; a plain dict for plugin elements)."""
 
 
@@ -5674,6 +6885,7 @@ System = TypedDict('System', {
     'inputBeam': Union[float, str, Dict[str, Any], List[Any]],  # Default beam for nonlinear elements without one A model: a number, a name / "@callback" / expression
     'elements': List["Element"],  # The beam path, in order.
     'overrides': List["Override"],  # Changes to models or values (docs/reference/models.md#overrides)
+    'signals': Dict[str, Union[float, str, "Signal"]],  # Named signals of time readable in expressions and model functions, by name: a number, "@function", a
     '$schema': str,  # Path or URL of this schema (editor support).
 }, total=False)
 """An optical system as a chain of elements (docs/reference/system-file.md). SI units: the key suffix names the unit (lengthM: metres)."""
@@ -5692,6 +6904,7 @@ RunSpec = TypedDict('RunSpec', {
     'instruments': List["Instrument"],  # Instruments: what you measure, and where (docs/reference/instruments.md).
     'detectors': Dict[str, Any],  # Detector presets by name: {instrument: {keys for an instrument that does not set them}, detector: {r
     'overrides': List["Override"],  # Overrides (highest priority)
+    'signals': Dict[str, Union[float, str, "Signal"]],  # Named signals of time readable in expressions and model functions, by name: a number, "@function", a
     'inputBeam': Union[float, str, Dict[str, Any], List[Any]],  # Default beam for nonlinear elements without one A model: a number, a name / "@callback" / expression
     'outputs': Union["Outputs", str],  # Which files to write
     'compute': Union["Compute", str],  # Compute back-end and threads
@@ -5723,6 +6936,9 @@ Study = TypedDict('Study', {
     'outputs': List[str],  # Outputs to record, e.g. "pulse:end/fwhmS" (not needed for mode coherence)
     'arrayOutputs': List[str],  # Whole arrays to keep per point, as "instrument/array" (written to study.npz)
     'objective': Union["StudyObjective", str],  # Optimize mode: what to minimise, maximise or hit
+    'merit': List["StudyMeritTerm"],  # Optimize mode: the terms of the merit function, summed (instead of objective; docs/reference/optimis
+    'constraints': List["StudyConstraint"],  # Optimize mode: bounds the optimum must keep (docs/reference/optimisation.md#constraints-in-a-study)
+    'optimiser': Union["StudyOptimiser", str],  # Optimize mode: the solver, its budget and settings, checkpointing (docs/reference/studies.md#optimis
     'sensitivity': Union["StudySensitivity", str],  # Sensitivity mode settings
     'coherence': Union["StudyCoherence", str],  # Coherence mode settings
     '$schema': str,  # Path or URL of this schema (editor support).
@@ -5757,6 +6973,12 @@ class StudyOptions(TypedDict, total=False):
     """Whole arrays to keep per point, as "instrument/array" (written to study.npz)"""
     objective: Union["StudyObjective", str]
     """Optimize mode: what to minimise, maximise or hit"""
+    merit: List["StudyMeritTerm"]
+    """Optimize mode: the terms of the merit function, summed (instead of objective; docs/reference/optimisation.md#merit-functions)"""
+    constraints: List["StudyConstraint"]
+    """Optimize mode: bounds the optimum must keep (docs/reference/optimisation.md#constraints-in-a-study)"""
+    optimiser: Union["StudyOptimiser", str]
+    """Optimize mode: the solver, its budget and settings, checkpointing (docs/reference/studies.md#optimiser)"""
     sensitivity: Union["StudySensitivity", str]
     """Sensitivity mode settings"""
     coherence: Union["StudyCoherence", str]
@@ -5787,6 +7009,12 @@ class ScanOptions(TypedDict, total=False):
     """Whole arrays to keep per point, as "instrument/array" (written to study.npz)"""
     objective: Union["StudyObjective", str]
     """Optimize mode: what to minimise, maximise or hit"""
+    merit: List["StudyMeritTerm"]
+    """Optimize mode: the terms of the merit function, summed (instead of objective; docs/reference/optimisation.md#merit-functions)"""
+    constraints: List["StudyConstraint"]
+    """Optimize mode: bounds the optimum must keep (docs/reference/optimisation.md#constraints-in-a-study)"""
+    optimiser: Union["StudyOptimiser", str]
+    """Optimize mode: the solver, its budget and settings, checkpointing (docs/reference/studies.md#optimiser)"""
     sensitivity: Union["StudySensitivity", str]
     """Sensitivity mode settings"""
     coherence: Union["StudyCoherence", str]
@@ -5799,4 +7027,4 @@ class ScanOptions(TypedDict, total=False):
     """Free text."""
 
 
-__all__ = ['Aberration', 'Air', 'AmplifierElement', 'Analysis', 'AopdfElement', 'ApertureElement', 'AutocorrelatorInstrument', 'AuxBeam', 'AuxBeamShape', 'BeamProfileInstrument', 'BeamSplitterElement', 'BetweenPasses', 'BulkElement', 'CameraInstrument', 'Chirp', 'ChirpedMirrorElement', 'Coherence', 'CompressorInstrument', 'Compute', 'ContrastInstrument', 'ConversionInstrument', 'CrossCorrelatorInstrument', 'CrystalElement', 'CustomElement', 'DeformableMirrorElement', 'DelayElement', 'DelayScanInstrument', 'DichroicElement', 'DispersionElement', 'DscanInstrument', 'Element', 'EnergyMeterInstrument', 'Environment', 'EnvironmentRegion', 'FaradayRotatorElement', 'FiberCapillary', 'FiberDispersion', 'FiberEffectiveArea', 'FiberElement', 'FiberGain', 'FiberLossTable', 'FiberPump', 'FiberRateEquations', 'FiberTaper', 'FieldProbeInstrument', 'FilterElement', 'Fitting_backward', 'Fitting_band', 'Fitting_condition', 'Fitting_dependence', 'Fitting_enhancementTable', 'Fitting_fit', 'Fitting_gammaTable', 'Fitting_knots', 'Fitting_operator', 'Fitting_parameter', 'Fitting_shapeConstraint', 'Fitting_shapeTerm', 'Fitting_surface', 'Fitting_value', 'FrogInstrument', 'GainElement', 'GapElement', 'GratingElement', 'GratingPairElement', 'Grid', 'Imaging', 'InitialProfile', 'Instrument', 'InstrumentAxis', 'Interaction', 'InterfaceElement', 'Inversion', 'LeakMirrorElement', 'LensElement', 'Lidt', 'MaskElement', 'MaterialPath', 'Measured', 'MeasuredFieldElement', 'MeasuredPhase', 'MirrorElement', 'ModulatorElement', 'NdFilterElement', 'OscillatorElement', 'Outputs', 'Override', 'PedestalDecomposition', 'PhaseMatchingCurveInstrument', 'Physics', 'PlateElement', 'PolarimeterInstrument', 'PolarizerElement', 'PolarizingSplitterElement', 'PrismElement', 'ProbeElement', 'Pulse', 'PulseNoise', 'PulseSpectrum', 'PulseSummaryInstrument', 'Pump', 'RelayStep', 'ResonatorElement', 'RotatorElement', 'RunSpec', 'Sampling', 'SamplingAperture', 'SamplingWavelengths', 'SaturableAbsorberElement', 'ScanOptions', 'ScopeInstrument', 'Sensor', 'SingleShotCorrelatorInstrument', 'SlmElement', 'SpaceTimeInstrument', 'SpectralShaperElement', 'SpectrometerInstrument', 'Stepper', 'Study', 'StudyCoherence', 'StudyObjective', 'StudyOptions', 'StudyParameter', 'StudySensitivity', 'System', 'ThinFilmPolarizerElement', 'TransformElement', 'Transverse', 'UserElement', 'WavefrontElement', 'WavefrontSensorInstrument', 'WaveplateElement', 'WignerInstrument', 'XfrogInstrument']
+__all__ = ['Aberration', 'Air', 'AmplifierElement', 'Analysis', 'AopdfElement', 'ApertureElement', 'AutocorrelatorInstrument', 'AuxBeam', 'AuxBeamShape', 'BeamProfileInstrument', 'BeamSplitterElement', 'BetweenPasses', 'BidirectionalApodization', 'BidirectionalBraggProfile', 'BidirectionalElement', 'BidirectionalGrating', 'BulkElement', 'CameraInstrument', 'Chirp', 'ChirpedMirrorElement', 'CoatingArModel', 'CoatingChi2', 'CoatingEfficiencyModel', 'CoatingGddModel', 'CoatingGddRippleModel', 'CoatingIdealModel', 'CoatingLayer', 'CoatingMultiphotonAbsorption', 'CoatingNoneModel', 'CoatingNonlinear', 'CoatingNonlinearCarriers', 'CoatingQuarterWaveModel', 'CoatingStackModel', 'CoatingTableModel', 'CoatingThermal', 'Coherence', 'CompressorInstrument', 'Compute', 'ContrastInstrument', 'ConversionInstrument', 'CrossCorrelatorInstrument', 'CrystalElement', 'CustomElement', 'DeformableMirrorElement', 'DelayElement', 'DelayScanInstrument', 'DichroicElement', 'DispersionElement', 'DscanInstrument', 'Element', 'EnergyMeterInstrument', 'Environment', 'EnvironmentRegion', 'ExtraGhost', 'Face', 'Faces', 'FaradayRotatorElement', 'FiberCapillary', 'FiberDispersion', 'FiberEffectiveArea', 'FiberElement', 'FiberGain', 'FiberLossTable', 'FiberPump', 'FiberRateEquations', 'FiberTaper', 'FieldProbeInstrument', 'FilterElement', 'Fitting_backward', 'Fitting_band', 'Fitting_condition', 'Fitting_dependence', 'Fitting_enhancementTable', 'Fitting_fit', 'Fitting_gammaTable', 'Fitting_knots', 'Fitting_operator', 'Fitting_parameter', 'Fitting_shapeConstraint', 'Fitting_shapeTerm', 'Fitting_surface', 'Fitting_value', 'FrogInstrument', 'GainElement', 'GapElement', 'GhostTable', 'GhostTableBeam', 'GratingElement', 'GratingPairElement', 'Grid', 'Imaging', 'InitialProfile', 'Instrument', 'InstrumentAxis', 'Interaction', 'InterfaceElement', 'Inversion', 'LeakMirrorElement', 'LensElement', 'Lidt', 'MaskElement', 'MaterialPath', 'Measured', 'MeasuredFieldElement', 'MeasuredPhase', 'MirrorElement', 'ModulatorElement', 'NdFilterElement', 'OscillatorElement', 'Outputs', 'Override', 'PedestalDecomposition', 'PhaseMatchingCurveInstrument', 'Physics', 'PlateElement', 'PolarimeterInstrument', 'PolarizerElement', 'PolarizingSplitterElement', 'PrismElement', 'ProbeElement', 'Pulse', 'PulseNoise', 'PulseSecondColour', 'PulseSpectrum', 'PulseSummaryInstrument', 'Pump', 'RelayStep', 'ResonatorElement', 'RotatorElement', 'RunSpec', 'Sampling', 'SamplingAperture', 'SamplingWavelengths', 'SaturableAbsorberElement', 'ScanOptions', 'ScatterKernel', 'ScatterTable', 'ScopeInstrument', 'Sensor', 'SfaSpectrumInstrument', 'Signal', 'SingleShotCorrelatorInstrument', 'SingleShotProfile', 'SlmElement', 'SpaceTimeInstrument', 'SpectralShaperElement', 'SpectrometerInstrument', 'Stepper', 'Study', 'StudyCoherence', 'StudyConstraint', 'StudyMeritTerm', 'StudyObjective', 'StudyOptimiser', 'StudyOptions', 'StudyParameter', 'StudySensitivity', 'System', 'ThinFilmPolarizerElement', 'TransformElement', 'Transverse', 'UserElement', 'WavefrontElement', 'WavefrontSensorInstrument', 'WaveplateElement', 'WignerInstrument', 'XfrogInstrument']

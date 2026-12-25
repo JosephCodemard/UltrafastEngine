@@ -7,7 +7,7 @@
 // Where it runs: the run's compute back-end (ComputeBackends.Current, or each device back-end of "auto") may implement
 // IBatchTransformBackend. It returns null when it did the transform, or the reason why not (no device, small problem,
 // all device slots busy, not enough free memory, length not supported, device error). Any reason sends the call to the CPU
-// (the managed or native FFT provider, row by row, exactly as SpectralTransform), so the output does not depend on the device;
+// (the managed or native FFT provider, row by row, rows in parallel, CpuMath.FftRows), so the output does not depend on the device;
 // the device result equals it to rounding (~1e-12). Nothing is written to the instrument's output: counters and LastReason
 // tell tests and tools where a call ran.
 //
@@ -54,9 +54,9 @@ namespace UltrafastEngine.Numerics
         {
             if (data.Length < (long)rows * n) throw new ArgumentException("batched transform: the array holds fewer than rows x n samples");
             var row = new Complex[n];
-            for (int r = 0; r < rows; r++) { Array.Copy(data, (long)r * n, row, 0, n); ArrayShift.SwapHalvesInPlace(row); Array.Copy(row, 0, data, (long)r * n, n); }
+            for (int r = 0; r < rows; r++) { Array.Copy(data, (long)r * n, row, 0, n); ArrayShift.IfftShiftInPlace(row); Array.Copy(row, 0, data, (long)r * n, n); }
             RowFft(data, rows, n, sign, normalize);
-            for (int r = 0; r < rows; r++) { Array.Copy(data, (long)r * n, row, 0, n); ArrayShift.SwapHalvesInPlace(row); Array.Copy(row, 0, data, (long)r * n, n); }
+            for (int r = 0; r < rows; r++) { Array.Copy(data, (long)r * n, row, 0, n); ArrayShift.FftShiftInPlace(row); Array.Copy(row, 0, data, (long)r * n, n); }
         }
 
         /// <summary>Raw DFT (no shifts) of every row, in place: on the device when the run's back-end offers one and takes the job, else on the CPU.</summary>
@@ -67,14 +67,7 @@ namespace UltrafastEngine.Numerics
             if (why == null) { Interlocked.Increment(ref _device); return; }
             _lastReason = why;
             Interlocked.Increment(ref _cpu);
-            if (rows == 1 && data.Length == n) { Fft.Provider.TransformInPlace(data, exponentSign, normalize); return; }
-            var row = new Complex[n];
-            for (int r = 0; r < rows; r++)
-            {
-                Array.Copy(data, (long)r * n, row, 0, n);
-                Fft.Provider.TransformInPlace(row, exponentSign, normalize);
-                Array.Copy(row, 0, data, (long)r * n, n);
-            }
+            CpuMath.Current.FftRows(data, rows, n, exponentSign, normalize);
         }
 
         /// <summary>Null when a device did it; else the reason (the CPU back-end gives "the cpu back-end is in use").</summary>

@@ -38,6 +38,18 @@ def _validator(fmt):
     return jsonschema.Draft7Validator(json.loads(SCHEMAS[fmt].read_text()))
 
 
+# Plugin guides whose element type exists only once the guide's plugin is installed, so the committed schema cannot list it.
+# Only that type name, in that file, is accepted; every other error in these files still fails.
+PLUGIN_GUIDE_ELEMENTS = {"docs/plugins/guides/csharp-element/system.ufs": "myAttenuator",
+                         "docs/plugins/guides/sharing/system.ufs": "sharedAttenuator"}
+
+
+def _is_plugin_type_error(error, document, plugin_type):
+    path = list(error.absolute_path)
+    return (len(path) == 3 and path[0] == "elements" and path[2] == "type" and error.validator == "enum"
+            and document["elements"][path[1]]["type"] == plugin_type)
+
+
 def test_every_example_file_is_valid():
     n = 0
     for f in list((REPO / "docs").rglob("*.ufs")) + list((REPO / "docs").rglob("*.json")):
@@ -49,7 +61,9 @@ def test_every_example_file_is_valid():
         if fmt not in SCHEMAS:
             continue
         n += 1
-        errors = [f"{list(e.absolute_path)}: {e.message[:120]}" for e in _validator(fmt).iter_errors(d)]
+        plugin_type = PLUGIN_GUIDE_ELEMENTS.get(f.relative_to(REPO).as_posix())
+        errors = [f"{list(e.absolute_path)}: {e.message[:120]}" for e in _validator(fmt).iter_errors(d)
+                  if not (plugin_type and _is_plugin_type_error(e, d, plugin_type))]
         assert not errors, f"{f}: {errors[:3]}"
     assert n > 30
 
@@ -63,6 +77,16 @@ def test_schema_catches_typos_and_wrong_types():
     assert list(r.iter_errors(bad_run))
     good_run = {"format": "ultrafast-run", "pulse": {"centerWavelengthM": 8e-7}, "instruments": [{"kind": "camera", "imaging": {"plane": "far", "focalLengthM": 0.5}, "sensor": {"bitDepth": 12}}]}
     assert not list(r.iter_errors(good_run))
+
+
+def test_same_as_copy_is_valid_and_typos_on_a_copy_are_rejected():
+    v = _validator("ultrafast-system")
+    full = {"id": "p1", "type": "bulk", "material": "FusedSilica", "lengthM": 1e-3}
+    ok = {"format": "ultrafast-system", "elements": [full, {"id": "p2", "sameAs": "p1", "label": "pass 2", "aoiDeg": 5}, {"id": "p3", "type": "bulk", "sameAs": "p1"}]}
+    assert not list(v.iter_errors(ok))
+    for bad_copy in ({"id": "p2", "sameAs": "p1", "lenghtM": 1}, {"id": "p2", "sameAs": "p1", "lengthM": 2e-3}, {"id": "p2", "sameAs": "p1", "enabled": "yes"}):
+        assert list(v.iter_errors({"format": "ultrafast-system", "elements": [full, bad_copy]})), bad_copy
+    assert list(v.iter_errors({"format": "ultrafast-system", "elements": [{"id": "x", "material": "FusedSilica"}]}))  # no type, no sameAs
 
 
 def test_generated_types_and_api_docs_are_current():

@@ -371,6 +371,20 @@ namespace UltrafastEngine.Tests
             Assert.True(plus / main > 0.05, "the +T side pulse is in the window (ratio " + plus / main + ")");
         }
 
+        [Test(Reference = "fixed window between the bare spread of the pulse and the spread plus the planner's 25 % margin: the planner says the window is below the recommendation (not that the grid is too small) and names the edge-energy check; below the bare spread it still says the grid looks too small", Tolerance = "message text; the bare-spread case keeps 'Grid looks too small'")]
+        public void Planner_FixedWindow_BetweenTheSpreadAndTheMargin_IsARecommendationNotAWrapWarning()
+        {
+            double tau = 30e-15, gddFs2 = 1e-10 / (2 * Math.PI * 0.441 / tau) * 1e30;
+            var probe = AutoGrid(O("id", "d", "type", "aopdf", "gddFs2", gddFs2), tau, O("auto", false, "windowS", 10e-12));
+            var note = probe.Notes.First(x => x.StartsWith("Required window"));
+            double requiredS = double.Parse(System.Text.RegularExpressions.Regex.Match(note, @"~([0-9.eE+-]+) ps").Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture) * 1e-12;
+            var between = AutoGrid(O("id", "d", "type", "aopdf", "gddFs2", gddFs2), tau, O("auto", false, "windowS", 0.9 * requiredS, "n", 1 << 18));
+            Assert.True(between.Warnings.Any(w => w.Contains("below the recommended") && w.Contains("edge_energy_fraction")), "recommendation: " + string.Join(" | ", between.Warnings));
+            Assert.False(between.Warnings.Any(w => w.Contains("Grid looks too small")), "not the wrap warning: " + string.Join(" | ", between.Warnings));
+            var below = AutoGrid(O("id", "d", "type", "aopdf", "gddFs2", gddFs2), tau, O("auto", false, "windowS", 0.5 * requiredS, "n", 1 << 18));
+            Assert.True(below.Warnings.Any(w => w.Contains("Grid looks too small")), "below the bare spread: " + string.Join(" | ", below.Warnings));
+        }
+
         [Test(Reference = "a flat mask makes no side pulses: the planner adds no room (same grid as an aopdf without programmed phase)", Tolerance = "identical grid")]
         public void Planner_SpectralShaper_FlatMask_AddsNoRoom()
         {

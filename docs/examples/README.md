@@ -2,6 +2,8 @@
 
 Each example is a folder with a README, its commands and its expected output, grouped by topic. **Interface** says how it drives the engine: the `ultrafast` command line with `.ufs` and `run.json` files, the Python package, or the C API from C++. Run `python docs/examples/make_all.py` to rebuild the figures (see below), or install the examples with `ultrafast-examples` (`ultrafast-examples list`, `copy <group|name> <folder>`, `run <name>`).
 
+The groups go from the simplest to the most advanced.
+
 ## GettingStarted
 
 First runs: build a system, run it, read the results, bring your own index, element or medium.
@@ -14,6 +16,59 @@ First runs: build a system, run it, read the results, bring your own index, elem
 | [custom-index-python](GettingStarted/custom-index-python/README.md) | 04 | Python | your own n(t, I) as a NumPy callback (plasma + MPA) | `python custom_response.py` |
 | [user-element](GettingStarted/user-element/README.md) | 12 | Python | a pulse shaper written in Python as a user element | `python dazzler.py` |
 | [custom-nonlinear-medium](GettingStarted/custom-nonlinear-medium/README.md) | 18 | CLI + Python | your own n(x, y, z, t, I, F): expression and Python function | `ultrafast run medium.ufs run.json`, `python custom_medium.py` |
+| [overriding](GettingStarted/overriding/README.md) | new | Python | three overrides: an index expression (group delay against the group-index change), a user ionisation rate of argon in `replace` and `add` mode, and a signal written in Python (red shift against -omega0 L dn/dt / c) | `python overriding.py` |
+
+## Components
+
+Coatings, polarisation, waveplates, beam tracking through curved optics.
+
+| example | old no. | interface | what it shows | run |
+|---|---|---|---|---|
+| [polarization-coatings](Components/polarization-coatings/README.md) | 05 | CLI + Python | quarter-wave mirror at 45 deg, Brewster window, waveplate, polariser, polarimeters | `ultrafast run beamline.ufs run.json` |
+| [components](Components/components/README.md) | 23 | CLI + Python | Gaussian beam tracking through curved mirrors and a lens; thick waveplate, TFP, Faraday rotator, ND filter, wavefront error, GDD ripple | `ultrafast run components.ufs run.json` |
+| [thick-lens](Components/thick-lens/README.md) | new | CLI + Python | a thick biconvex lens from its radii: focal length, back focal length and principal plane against the lensmaker's equation, and the waist behind it | `ultrafast run thick-lens.ufs run.json` |
+| [brewster-polariser](Components/brewster-polariser/README.md) | new | CLI + Python | a Brewster plate: p passes, s loses to Fresnel, the beam is magnified by cos(theta2) / cos(theta1) and B follows the beam inside | `ultrafast run brewster.ufs run.json` |
+| [lens-radial-b](Components/lens-radial-b/README.md) | new | CLI + Python | B(r) across a plano-convex plate in the spatial model: the thickness profile t(r) scales n2, read from pinhole spectra | `ultrafast run lens-radial-b.ufs run.json` |
+
+## Diagnostics
+
+Every instrument, modelled instruments, delayed light and measured data compared with simulation.
+
+| example | old no. | interface | what it shows | run |
+|---|---|---|---|---|
+| [instrument-tour](Diagnostics/instrument-tour/README.md) | 17 | CLI + Python | every instrument kind once along one beam line, plus spectrometers and an autocorrelator looking through a pinhole, a fibre (far field) and a slit | `ultrafast run tour.ufs run.json` |
+| [modelled-autocorrelator](Diagnostics/modelled-autocorrelator/README.md) | 33 | CLI + Python | a splitter, a delay stage and a crystal against the `autocorrelator` instrument | `python autocorrelator.py` |
+| [modelled-instruments](Diagnostics/modelled-instruments/README.md) | 34 | CLI + Python | an interferometric autocorrelator, a Fourier-transform spectrometer and a FROG built from elements | `python instruments.py` |
+| [third-order-cross-correlator](Diagnostics/third-order-cross-correlator/README.md) | 39 | CLI + Python | SHG, a delay and THG in a Branched system: the layout of a SEQUOIA or TOCC | `python tocc.py` |
+| [noncollinear-correlators](Diagnostics/noncollinear-correlators/README.md) | 40 | CLI + Python | beams crossing in a crystal: a background-free autocorrelator with its geometric smearing, and crossed THG with the output angles | `python correlators.py` |
+| [measured-data](Diagnostics/measured-data/README.md) | 21 | CLI + Python | recorded spectrum (CSV), autocorrelation, d-scan (NPZ) and power reading: compare, calibrate 3 unknowns with error bars, predict unmeasured instruments | `ultrafast run line.ufs run-compare.json`, `ultrafast run line.ufs run-fit.json` |
+| [delayed-light](Diagnostics/delayed-light/README.md) | 28 | CLI + Python | a plate ghost with a wavelength-dependent AR table, a mirror-substrate echo and a coating-ripple pedestal on the delayed-light tail grid (`grid.tail`), read by a cross-correlator; window warnings for the same system on a manual grid | `ultrafast run cell.ufs run.json` |
+
+## Fibres
+
+Single-mode fibres: solitons, Raman, self-phase modulation. See [Fibres](Fibres/README.md).
+
+| example | old no. | interface | what it shows | run |
+|---|---|---|---|---|
+| [soliton-breathing](Fibres/soliton-breathing/README.md) | - | Python | N = 1 and N = 3 solitons; the soliton period | `python solitons.py` |
+| [raman-soliton-shift](Fibres/raman-soliton-shift/README.md) | - | Python | self-frequency shift against pulse width (Gordon) | `python raman_shift.py` |
+| [spm-compression](Fibres/spm-compression/README.md) | - | Python | SPM broadening and compression in a fibre | `python spm_compression.py` |
+
+## Nonlinear
+
+Kerr, plasma, Raman, supercontinuum, chi(2) conversion in gases, fibres and crystals; spatial nonlinear effects.
+
+| example | old no. | interface | what it shows | run |
+|---|---|---|---|---|
+| [mpc-argon](Nonlinear/mpc-argon/README.md) | 03 | CLI + Python | 20-pass argon Herriott cell generated from Python; per-pass B, LIDT, compression | `python make_mpc.py; ultrafast run mpc.ufs run.json` |
+| [hybrid-air-glass-mpc](Nonlinear/hybrid-air-glass-mpc/README.md) | new | CLI + Python | a 12-pass air cell with a 1 mm fused-silica plate: mode matching, spectra with and without the plate, energy calibration, TOCC contrast and the sources of the pedestal | `python make_mpc.py; ultrafast run cell.ufs run.json` |
+| [carrier-resolved](Nonlinear/carrier-resolved/README.md) | 06 | CLI + Python | index modulated on the fs scale in lab time -> real-field propagation | `ultrafast run fast-index.ufs run.json` |
+| [spatial-kerr](Nonlinear/spatial-kerr/README.md) | 11 | CLI + Python | self-focusing with diffraction resolved (radial model), profile carried through free space; on-axis vs whole-beam spectra and autocorrelations (pinhole, slit, fibre in the far field) | `ultrafast run kerr.ufs run.json` |
+| [filament](Nonlinear/filament/README.md) | 24 | CLI + Python | a gas cell with rotational Raman and ionisation: blue shift, plasma density, retrieval of the output pulse from a simulated FROG | `ultrafast run cell.ufs run.json`, `ultrafast retrieve pcgpa results/result.npz` |
+| [supercontinuum](Nonlinear/supercontinuum/README.md) | 25 | CLI + Python | the PCF supercontinuum benchmark (Dudley 2006): `fiber` element with beta2..beta10, soliton fission, dispersive waves, coherence over quantum-noise realisations | `ultrafast run pcf.ufs run.json`, `ultrafast study coherence.json` |
+| [ner-measured-input](Nonlinear/ner-measured-input/README.md) | 27 | CLI + Python | nonlinear ellipse rotation in 10 fused-silica plates driven by a digitised spectrum (floor, rows out of order, a repeated wavelength): cleaning and background, the satellite window, rotation vs analytic with the anisotropic Raman response, an OSA recording compared at its resolution and range | `python ner.py` |
+| [small-scale-self-focusing](Nonlinear/small-scale-self-focusing/README.md) | 29 | CLI + Python | a 10 mm fused-silica plate at P / P_cr ≈ 100 in a flat-top beam on a 128 x 128 cartesian grid, seeded noise, small-scale gain and the Bespalov-Talanov reference | `ultrafast run plate.ufs run.json` |
+| [ppln-dfg](Nonlinear/ppln-dfg/README.md) | 10 | CLI + Python | mid-IR DFG in MgO:PPLN (QPM), idler as main beam, spectral margin; pyNLO comparison | `ultrafast run dfg.ufs run.json` |
 
 ## LaserSystems
 
@@ -31,22 +86,6 @@ Stretcher, amplifier, compressor and parametric chains, oscillators, and the con
 | [nopcpa-bbo](LaserSystems/nopcpa-bbo/README.md) | 09 | CLI + Python | non-collinear OPCPA (magic angle), pump from example 08's results, delay scan, compressor | `ultrafast run nopcpa.ufs run.json` |
 | [noncollinear-opa](LaserSystems/noncollinear-opa/README.md) | 42 | CLI + Python | a NOPA in a Branched `.ufs`: the pump arm's tilt sets the angle, a virtual seed, the idler's direction from transverse momentum | `ultrafast run nopa.ufs run.json -o results`, `python report.py` |
 | [contrast-chain](LaserSystems/contrast-chain/README.md) | 22 | CLI + Python | a window's ghost becomes a pre-pulse through the Kerr effect; pedestal, third-order cross-correlator, energy scan with a parameter study | `ultrafast run chain.ufs run.json`, `ultrafast study study.json` |
-
-## Nonlinear
-
-Kerr, plasma, Raman, supercontinuum, chi(2) conversion in gases, fibres and crystals; spatial nonlinear effects.
-
-| example | old no. | interface | what it shows | run |
-|---|---|---|---|---|
-| [mpc-argon](Nonlinear/mpc-argon/README.md) | 03 | CLI + Python | 20-pass argon Herriott cell generated from Python; per-pass B, LIDT, compression | `python make_mpc.py; ultrafast run mpc.ufs run.json` |
-| [hybrid-air-glass-mpc](Nonlinear/hybrid-air-glass-mpc/README.md) | new | CLI + Python | a 12-pass air cell with a 1 mm fused-silica plate: mode matching, spectra with and without the plate, energy calibration, TOCC contrast and the sources of the pedestal | `python make_mpc.py; ultrafast run cell.ufs run.json` |
-| [carrier-resolved](Nonlinear/carrier-resolved/README.md) | 06 | CLI + Python | index modulated on the fs scale in lab time -> real-field propagation | `ultrafast run fast-index.ufs run.json` |
-| [spatial-kerr](Nonlinear/spatial-kerr/README.md) | 11 | CLI + Python | self-focusing with diffraction resolved (radial model), profile carried through free space; on-axis vs whole-beam spectra and autocorrelations (pinhole, slit, fibre in the far field) | `ultrafast run kerr.ufs run.json` |
-| [filament](Nonlinear/filament/README.md) | 24 | CLI + Python | a gas cell with rotational Raman and ionisation: blue shift, plasma density, retrieval of the output pulse from a simulated FROG | `ultrafast run cell.ufs run.json`, `ultrafast retrieve pcgpa results/result.npz` |
-| [supercontinuum](Nonlinear/supercontinuum/README.md) | 25 | CLI + Python | the PCF supercontinuum benchmark (Dudley 2006): `fiber` element with beta2..beta10, soliton fission, dispersive waves, coherence over quantum-noise realisations | `ultrafast run pcf.ufs run.json`, `ultrafast study coherence.json` |
-| [ner-measured-input](Nonlinear/ner-measured-input/README.md) | 27 | CLI + Python | nonlinear ellipse rotation in 10 fused-silica plates driven by a digitised spectrum (floor, rows out of order, a repeated wavelength): cleaning and background, the satellite window, rotation vs analytic with the anisotropic Raman response, an OSA recording compared at its resolution and range | `python ner.py` |
-| [small-scale-self-focusing](Nonlinear/small-scale-self-focusing/README.md) | 29 | CLI + Python | a 10 mm fused-silica plate at P / P_cr ≈ 100 in a flat-top beam on a 128 x 128 cartesian grid, seeded noise, small-scale gain and the Bespalov-Talanov reference | `ultrafast run plate.ufs run.json` |
-| [ppln-dfg](Nonlinear/ppln-dfg/README.md) | 10 | CLI + Python | mid-IR DFG in MgO:PPLN (QPM), idler as main beam, spectral margin; pyNLO comparison | `ultrafast run dfg.ufs run.json` |
 
 ## Diffraction
 
@@ -79,30 +118,23 @@ Interferometers, cavities, f-2f and pump-probe built as systems with ports, link
 | [system-schematics](Branched/system-schematics/README.md) | new | CLI + Python | `ultrafast.plotting` schematics of a Mach-Zehnder and a loop in every plot style (default, dark, paper, science) | `python schematics.py` |
 | [pump-probe](Branched/pump-probe/README.md) | 41 | CLI + Python | a pump and a probe of opposite circular polarisation in a Branched system: the probe's spectral shift from cross-phase against the delay, exact reference | `python pump_probe.py` |
 
-## Diagnostics
+## Coatings
 
-Every instrument, modelled instruments, delayed light and measured data compared with simulation.
-
-| example | old no. | interface | what it shows | run |
-|---|---|---|---|---|
-| [instrument-tour](Diagnostics/instrument-tour/README.md) | 17 | CLI + Python | every instrument kind once along one beam line, plus spectrometers and an autocorrelator looking through a pinhole, a fibre (far field) and a slit | `ultrafast run tour.ufs run.json` |
-| [modelled-autocorrelator](Diagnostics/modelled-autocorrelator/README.md) | 33 | CLI + Python | a splitter, a delay stage and a crystal against the `autocorrelator` instrument | `python autocorrelator.py` |
-| [modelled-instruments](Diagnostics/modelled-instruments/README.md) | 34 | CLI + Python | an interferometric autocorrelator, a Fourier-transform spectrometer and a FROG built from elements | `python instruments.py` |
-| [third-order-cross-correlator](Diagnostics/third-order-cross-correlator/README.md) | 39 | CLI + Python | SHG, a delay and THG in a Branched system: the layout of a SEQUOIA or TOCC | `python tocc.py` |
-| [noncollinear-correlators](Diagnostics/noncollinear-correlators/README.md) | 40 | CLI + Python | beams crossing in a crystal: a background-free autocorrelator with its geometric smearing, and crossed THG with the output angles | `python correlators.py` |
-| [measured-data](Diagnostics/measured-data/README.md) | 21 | CLI + Python | recorded spectrum (CSV), autocorrelation, d-scan (NPZ) and power reading: compare, calibrate 3 unknowns with error bars, predict unmeasured instruments | `ultrafast run line.ufs run-compare.json`, `ultrafast run line.ufs run-fit.json` |
-| [delayed-light](Diagnostics/delayed-light/README.md) | 28 | CLI + Python | a plate ghost with a wavelength-dependent AR table, a mirror-substrate echo and a coating-ripple pedestal on the delayed-light tail grid (`grid.tail`), read by a cross-correlator; window warnings for the same system on a manual grid | `ultrafast run cell.ufs run.json` |
-
-## Components
-
-Coatings, polarisation, waveplates, beam tracking through curved optics.
+Multilayer coatings with the `coatings` plugin and on the engine's surfaces. See [Coatings](Coatings/README.md); related: [polarisation and coatings](Components/polarization-coatings/README.md), [Brewster polariser](Components/brewster-polariser/README.md).
 
 | example | old no. | interface | what it shows | run |
 |---|---|---|---|---|
-| [polarization-coatings](Components/polarization-coatings/README.md) | 05 | CLI + Python | quarter-wave mirror at 45 deg, Brewster window, waveplate, polariser, polarimeters | `ultrafast run beamline.ufs run.json` |
-| [components](Components/components/README.md) | 23 | CLI + Python | Gaussian beam tracking through curved mirrors and a lens; thick waveplate, TFP, Faraday rotator, ND filter, wavefront error, GDD ripple | `ultrafast run components.ufs run.json` |
-| [chirped-mirror-nonlinear](Components/chirped-mirror-nonlinear/README.md) | new | Python | coatings plugin: a chirped mirror's response, field map, gamma_c(lambda), per-mirror report and the three validation levels | `python chirped_mirror.py` |
-| [coatings-reverse-engineering](Components/coatings-reverse-engineering/README.md) | new | Python | coatings plugin: an ensemble of stacks fitted to R and GDD, the spread of gamma_c, on synthetic data with a known answer | `python reverse_engineer.py` |
+| [bragg-ar](Coatings/bragg-ar/README.md) | new | CLI + Python | quarter-wave Bragg mirror and a single-layer AR coat against Macleod and the single-layer formula | `ultrafast run bragg-ar.ufs run.json` |
+| [gires-tournois](Coatings/gires-tournois/README.md) | new | CLI + Python | the group delay of a Gires-Tournois mirror against the Airy formula, and a pulse bounced four times off it | `ultrafast run gires-tournois.ufs run.json` |
+| [monte-carlo-tolerance](Coatings/monte-carlo-tolerance/README.md) | new | CLI + Python | thickness errors by Monte Carlo and the delta method, against a quadrature of the Airy formula | `ultrafast command coatings.monte_carlo request.json` |
+| [chirped-mirror-nonlinear](Coatings/chirped-mirror-nonlinear/README.md) | new | Python | coatings plugin: a chirped mirror's response, field map, gamma_c(lambda), per-mirror report and the three validation levels | `python chirped_mirror.py` |
+| [coatings-reverse-engineering](Coatings/coatings-reverse-engineering/README.md) | new | Python | coatings plugin: an ensemble of stacks fitted to R and GDD, the spread of gamma_c, on synthetic data with a known answer | `python reverse_engineer.py` |
+| [nonlinear-mirror-mpc](Coatings/nonlinear-mirror-mpc/README.md) | new | CLI + Python | ten bounces on nonlinear cavity mirrors: B against n2 Leff, Levels 1, 2 and 3 | `ultrafast run cell.ufs run.json` |
+| [coating-in-ner](Coatings/coating-in-ner/README.md) | new | CLI + Python | ellipse rotation from a plate and nonlinear mirrors, against B sin(2 chi) / 3 | `ultrafast run ner.ufs run.json` |
+| [coating-kerr-lens](Coatings/coating-kerr-lens/README.md) | new | CLI + Python | the Kerr lens of a nonlinear coating on a carried profile: focal length k w^2 / (4 B0), and the beam after a gap against the thin lens of 4 sqrt(2) f | `ultrafast run coating-kerr-lens.ufs run.json` |
+| [ar-coated-crystal](Coatings/ar-coated-crystal/README.md) | new | CLI + Python | B of an AR-coated crystal from the beam inside its front face, for flat and curved faces, against the closed form | `ultrafast run ar-crystal.ufs run.json` |
+| [capacitor-stack-voltage](Coatings/capacitor-stack-voltage/README.md) | new | CLI + Python | a voltage pulse over three electro-optic layers of a mirror coating: dn = (1/2) n^3 r E_j(t), reflected phase and frequency shift at Level 1.5 against the coatings plugin's Levels 2 and 3 | `ultrafast run capacitor-stack.ufs run.json -o results` |
+| [thermal-mirror](Coatings/thermal-mirror/README.md) | new | CLI + Python | 500 W on an absorbing mirror: temperature, bulge and the beam behind it, against the half-space formulas | `ultrafast run thermal.ufs run.json` |
 
 ## DigitalTwin
 
@@ -131,25 +163,6 @@ Deformable mirror, SLM, tiled apertures, temporal shaping (the `ao` plugin). See
 | [temporal-shaping](AdaptiveOptics/temporal-shaping/README.md) | - | Python | spectral shaper and AOPDF: pulses on demand, side pulses, closed-loop chirp search | `python temporal_shaping.py` |
 | [scatterer-focusing](AdaptiveOptics/scatterer-focusing/README.md) | - | Python | transmission matrix from intensities, focusing through a diffuser | `python scatterer.py` |
 
-## Fibres
-
-Single-mode fibres: solitons, Raman, self-phase modulation. See [Fibres](Fibres/README.md).
-
-| example | old no. | interface | what it shows | run |
-|---|---|---|---|---|
-| [soliton-breathing](Fibres/soliton-breathing/README.md) | - | Python | N = 1 and N = 3 solitons; the soliton period | `python solitons.py` |
-| [raman-soliton-shift](Fibres/raman-soliton-shift/README.md) | - | Python | self-frequency shift against pulse width (Gordon) | `python raman_shift.py` |
-| [spm-compression](Fibres/spm-compression/README.md) | - | Python | SPM broadening and compression in a fibre | `python spm_compression.py` |
-
-## Interop
-
-The C API from C++, and the experimental OpticStudio (Zemax) export.
-
-| example | old no. | interface | what it shows | run |
-|---|---|---|---|---|
-| [zemax-workflow](Interop/zemax-workflow/README.md) | 07 | CLI | experimental: OpticStudio export -> system file -> run; try it with the fake MPC (no OpticStudio) | `ultrafast zemax-demo mpc export.json` |
-| [cpp](Interop/cpp/README.md) | - | C++ | the C API from C++: run a system with callbacks, list compute devices (CMake / Visual Studio) | see README |
-
 ## Computing
 
 Optical computing on a digital machine: what light does in parallel, checked against numpy. See [Computing](Computing/README.md).
@@ -160,6 +173,15 @@ Optical computing on a digital machine: what light does in parallel, checked aga
 | [optical-convolution](Computing/optical-convolution/README.md) | - | Python | the same layout as a convolution engine: blur, edge detection, motion blur | `python convolution.py` |
 | [matrix-vector](Computing/matrix-vector/README.md) | - | Python | y = A x by light: a lens is the DFT matrix, a 4f system a circulant matrix | `python matrix_vector.py` |
 | [parallelism-and-time](Computing/parallelism-and-time/README.md) | - | Python | engine wall time, digital FFT time and the time light needs, N from 64 to 1024 | `python scaling.py` |
+
+## Interop
+
+The C API from C++, and the experimental OpticStudio (Zemax) export.
+
+| example | old no. | interface | what it shows | run |
+|---|---|---|---|---|
+| [zemax-workflow](Interop/zemax-workflow/README.md) | 07 | CLI | experimental: OpticStudio export -> system file -> run; try it with the fake MPC (no OpticStudio) | `ultrafast zemax-demo mpc export.json` |
+| [cpp](Interop/cpp/README.md) | - | C++ | the C API from C++: run a system with callbacks, list compute devices (CMake / Visual Studio) | see README |
 
 ## Figures
 

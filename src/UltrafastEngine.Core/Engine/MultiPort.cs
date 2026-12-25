@@ -9,8 +9,13 @@
 //     List<BeamPacket> Merge(IEnumerable<BeamPacket> packets, MergeContext ctx)
 //     BeamPacket Strongest(IEnumerable<BeamPacket> packets)
 //     Complex Overlap(PathLedger a, PathLedger b)                  mode overlap of two tracked Gaussian beams
-//   class BeamSplitterElement : IMultiPortElement                  the splitter family: c = t a - r b, d = r a + t b
+//   class BeamSplitterElement : IMultiPortElement                  the splitter family: c = t a - r b, d = r a + t b (parametric, real r and t),
+//                                                                  or c = t a + r' b, d = r a + t' b with complex coefficients by frequency
+//                                                                  (a coating stack: SplitterCoefficients; absorption booked as "coating")
 //     (Complex X, Complex Y) Coefficient(inPort, outPort, omega, omegaRef)
+//     DispersionPoint PortDispersion(inPort, outPort, omega)        GDD of a path (a pure quadratic phase, or the stack's arg r / arg t, step
+//                                                                  CoatingGddStep = 1e-6 omega); Execute checks light from the substrate side
+//                                                                  (CheckSubstrateSide: beyond the critical angle an error, a lossy Stokes coating a warning)
 //     List<LinearTerm> TransmittedGlass, ReflectedGlass            glass on each path (beamSplitter / polarizingSplitter material)
 //     DispersionPoint GlassDispersion(inPort, outPort, grid)        the frame and dispersion that glass takes out, for the path ledger
 //   class BeamTiltElement : IActiveElement                         misalignment of an arm
@@ -111,8 +116,8 @@ namespace UltrafastEngine.Engine
             var target = a.Pulse.Grid.N * a.Pulse.Grid.DOmega >= b.Pulse.Grid.N * b.Pulse.Grid.DOmega ? a.Pulse.Grid : b.Pulse.Grid;
             target = Spanning(target, a.Pulse, b.Pulse);
             double tauRef = 0.5 * (a.Path.FrameDelayS + b.Path.FrameDelayS), phiRef = a.Path.PhaseRad;
-            var pa = Rebased(a, target, tauRef, phiRef, target.OmegaCenter, ctx);
-            var pb = Rebased(b, target, tauRef, phiRef, target.OmegaCenter, ctx);
+            var pa = Rebased(a, target, tauRef, phiRef, target.CarrierOmega, ctx);
+            var pb = Rebased(b, target, tauRef, phiRef, target.CarrierOmega, ctx);
             var path = a.Path.Clone();
             path.ArrivalS += tauRef - a.Path.FrameDelayS;
             path.FrameDelayS = tauRef; path.PhaseRad = phiRef;
@@ -151,7 +156,7 @@ namespace UltrafastEngine.Engine
             return tot > 0 ? outside / tot : 0;
         }
 
-        /// <summary>Energy fraction (of one beam) outside <paramref name="target"/>'s band that still counts as inside it: below any
+        /// <summary>Energy fraction (of one beam) outside <c>target</c>'s band that still counts as inside it: below any
         /// precision the engine reports (the energy ledger closes to 1e-12).</summary>
         internal const double SpanningLightTolerance = 1e-12;
 
@@ -186,9 +191,9 @@ namespace UltrafastEngine.Engine
             if (a.Path.Tail == null || b.Path.Tail == null) return a.Path.Tail ?? b.Path.Tail;
             double dA = a.Path.FrameDelayS - tauRef, pA = a.Path.PhaseRad - phiRef, dB = b.Path.FrameDelayS - tauRef, pB = b.Path.PhaseRad - phiRef;
             var t = a.Path.Tail.Clone();
-            t.Multiply(w => Complex.FromPolarCoordinates(1, pA + (w - a.Pulse.Grid.OmegaCenter) * dA));
+            t.Multiply(w => Complex.FromPolarCoordinates(1, pA + (w - a.Pulse.Grid.CarrierOmega) * dA));
             var u = b.Path.Tail.Clone();
-            u.Multiply(w => Complex.FromPolarCoordinates(1, pB + (w - b.Pulse.Grid.OmegaCenter) * dB));
+            u.Multiply(w => Complex.FromPolarCoordinates(1, pB + (w - b.Pulse.Grid.CarrierOmega) * dB));
             t.Add(u);
             return t;
         }
@@ -201,7 +206,7 @@ namespace UltrafastEngine.Engine
             for (int i = 0; i < n; i++)
             {
                 double w = g.OmegaAbsolute[i];
-                var f = Complex.FromPolarCoordinates(1, p.Path.PhaseRad + (w - g.OmegaCenter) * p.Path.FrameDelayS - phiRef - (w - omegaRef) * tauRef);
+                var f = Complex.FromPolarCoordinates(1, p.Path.PhaseRad + (w - g.CarrierOmega) * p.Path.FrameDelayS - phiRef - (w - omegaRef) * tauRef);
                 ax[i] = p.Pulse.Ax[i] * f; ay[i] = p.Pulse.Ay[i] * f;
             }
             var q = p.Pulse.WithSpectrum(ax, ay);
@@ -242,13 +247,31 @@ namespace UltrafastEngine.Engine
         }
     }
 
-    /// <summary>The splitter family: a lossless 2x2 element, c = t a - r b, d = r a + t b (Stokes relations, r' = -r), with
-    /// r and t by frequency and polarisation. Types differ only in their coefficients and port names (Compiler.CompileSplitter).
-    /// <c>side</c> = -1 reverses the sign of r: the same plate met from its other face.</summary>
+    /// <summary>The complex amplitude coefficients of a splitter at one frequency, power-normalised (|r|^2 = R, |t|^2 = T) and already in the lab
+    /// x / y frame: r and t for light arriving on port a (the incident medium's side), r' (<c>R2</c>) and t' (<c>T2</c>) for light arriving on port b
+    /// (the substrate's side). A lossless stack has |r|^2 + |t|^2 = 1, t' = t and r' = -r* t / t* (Stokes relations).</summary>
+    public struct SplitterCoefficients
+    {
+        public Complex Rx, Ry, Tx, Ty, R2x, R2y, T2x, T2y;
+        /// <summary>Not null when light from the substrate side cannot be described at this frequency (a stack with n_medium sin(aoi) &gt;= n_substrate: no
+        /// propagating angle in the substrate): the error raised when that side is lit (<see cref="BeamSplitterElement.Coefficient"/>).</summary>
+        public string FromSubstrateError;
+        /// <summary>max over s and p of |1 - |r|^2 - |t|^2| of a coating that is not a stack (its r', t' come from the Stokes relations, exact only when this
+        /// is 0); NaN for a stack (r', t' from the reversed stack, exact).</summary>
+        public double StokesDefect;
+    }
+
+    /// <summary>The splitter family: a 2x2 element with r and t by frequency and polarisation. Parametric (the first constructor): lossless,
+    /// c = t a - r b, d = r a + t b (Stokes relations, r' = -r) with real r and t (and an optional pure phase). Complex (the second, a coating
+    /// stack): c = t a + r' b, d = r a + t' b with the coefficients of <see cref="SplitterCoefficients"/>; what a lossy stack absorbs is booked as
+    /// "coating". Types differ only in their coefficients and port names (Compiler.CompileSplitter). <c>side</c> = -1 reverses the sign of r
+    /// (parametric) or swaps the two faces (complex): the same plate met from its other face.</summary>
     public sealed class BeamSplitterElement : IMultiPortElement, IReportsCarrierPhase
     {
         private readonly Func<double, (double Rx, double Ry)> _reflect;
         private readonly Func<double, double, double> _phaseR, _phaseT;
+        private readonly Func<double, SplitterCoefficients> _complex;
+        private readonly System.Collections.Concurrent.ConcurrentDictionary<double, SplitterCoefficients> _memo = new System.Collections.Concurrent.ConcurrentDictionary<double, SplitterCoefficients>();
         private readonly double _side;
         private readonly string _a, _b, _c, _d;
         private readonly VirtualInput _virtual;
@@ -259,6 +282,22 @@ namespace UltrafastEngine.Engine
             Kind = kind; _reflect = reflect; _phaseR = phaseR; _phaseT = phaseT; _side = side;
             _a = a; _b = b; _c = c; _d = d; ContinuingPort = continuingPort; _virtual = virtualOnB;
         }
+
+        /// <summary>A splitter with complex, frequency-dependent coefficients (a coating stack): <paramref name="coefficients"/> gives r, t, r', t' in the
+        /// x / y frame at an absolute frequency (rad/s). The full complex coefficient acts on the field (its carrier phase and delay included, so two
+        /// beams that meet later interfere with the coating's phases); <see cref="PortDispersion"/> reports its GDD.</summary>
+        public BeamSplitterElement(string kind, Func<double, SplitterCoefficients> coefficients, double side, string a, string b, string c, string d, string continuingPort, VirtualInput virtualOnB)
+        {
+            Kind = kind; _complex = coefficients ?? throw new ArgumentNullException(nameof(coefficients)); _side = side;
+            _a = a; _b = b; _c = c; _d = d; ContinuingPort = continuingPort; _virtual = virtualOnB;
+        }
+
+        /// <summary>True: complex coefficients (a coating stack); false: the parametric splitter.</summary>
+        public bool IsComplex => _complex != null;
+
+        /// <summary>The complex coefficients at <paramref name="omega"/> (memoised per frequency; a run evaluates the same grid on every packet).
+        /// There is no light at omega &lt;= 0 (the envelope's grid can reach it), and a material has no index there: all coefficients are zero.</summary>
+        public SplitterCoefficients Coefficients(double omega) => omega > 0 ? _memo.GetOrAdd(omega, _complex) : new SplitterCoefficients { StokesDefect = double.NaN };
 
         /// <summary>Glass on the transmitted (a -> c, b -> d) and reflected (a -> d, b -> c) paths, applied after the 2x2 split as the
         /// terms of a plate would be (co-moving frame). Empty: no glass, and the element runs exactly as without it.</summary>
@@ -298,8 +337,8 @@ namespace UltrafastEngine.Engine
         /// about <paramref name="omega0"/>) so the two add coherently: times exp(i (phi_v + tau_v (w - w_v)) - i (phi_m + tau_m (w - w0))).</summary>
         private static PulseField Reframe(PulseField v, DispersionPoint own, DispersionPoint main, double omega0)
         {
-            if (own.FramePhaseRad == main.FramePhaseRad && own.FrameDelayS == main.FrameDelayS && v.Grid.OmegaCenter == omega0) return v;
-            int n = v.Grid.N; double wv = v.Grid.OmegaCenter;
+            if (own.FramePhaseRad == main.FramePhaseRad && own.FrameDelayS == main.FrameDelayS && v.Grid.CarrierOmega == omega0) return v;
+            int n = v.Grid.N; double wv = v.Grid.CarrierOmega;
             var ax = new Complex[n]; var ay = new Complex[n];
             for (int i = 0; i < n; i++)
             {
@@ -320,6 +359,16 @@ namespace UltrafastEngine.Engine
         public (Complex X, Complex Y) Coefficient(string inPort, string outPort, double omega, double omegaRef)
         {
             bool onB = string.Equals(inPort, _b, StringComparison.OrdinalIgnoreCase), toC = string.Equals(outPort, _c, StringComparison.OrdinalIgnoreCase);
+            if (_complex != null)
+            {
+                if (!(omega > 0)) return (Complex.Zero, Complex.Zero);
+                var k = Coefficients(omega);
+                bool refl = onB == toC;                 // a -> d and b -> c are the reflections
+                bool fromSubstrate = onB != (_side < 0); // side 2: the plate met from its other face
+                if (fromSubstrate && k.FromSubstrateError != null) return (Complex.Zero, Complex.Zero);   // no propagating angle: Execute raises the error where light is
+                if (refl) return fromSubstrate ? (k.R2x, k.R2y) : (k.Rx, k.Ry);
+                return fromSubstrate ? (k.T2x, k.T2y) : (k.Tx, k.Ty);
+            }
             var (rx, ry) = _reflect(omega);
             bool reflected = onB == toC;   // a -> d and b -> c are the reflections
             double sign = !reflected ? 1 : (onB ? -_side : _side);
@@ -330,10 +379,29 @@ namespace UltrafastEngine.Engine
             return (X * f, Y * f);
         }
 
+        /// <summary>Relative frequency step of the second difference that gives a coating's GDD (<see cref="PortDispersion"/>, a chirped mirror's
+        /// BounceCoating): 1e-6, so a feature 1e-3 of the carrier frequency wide is resolved to about 1e-5 (round-off: about 1e-4 fs^2 at 1 um).</summary>
+        public const double CoatingGddStep = 1e-6;
+
         /// <summary>GDD a path from <paramref name="inPort"/> to <paramref name="outPort"/> picks up (the leakMirror's gddFs2 /
-        /// leakGddFs2: a pure quadratic phase, so GDD only), for the reported own / system dispersion.</summary>
-        public Physics.DispersionPoint PortDispersion(string inPort, string outPort, double omega)
+        /// leakGddFs2: a pure quadratic phase, so GDD only; a coating stack: the GDD of its complex coefficient, x or y as
+        /// <paramref name="xComponent"/> says, else the stronger), for the reported own / system dispersion.</summary>
+        public Physics.DispersionPoint PortDispersion(string inPort, string outPort, double omega, bool? xComponent = null)
         {
+            if (_complex != null)
+            {
+                // the stack's GDD on this path at omega: second difference of the phase of the pulse's main component (xComponent), else of the stronger
+                // coefficient (x or y). Step CoatingGddStep omega: a stack can have features (a thick layer's fringes, a chirped mirror's ripple) far
+                // narrower than 1e-3 omega, which a coarser step would average away; the phase is exact to round-off, so the error is ~1e-4 fs^2
+                double hw = CoatingGddStep * omega;
+                var (x0, y0) = Coefficient(inPort, outPort, omega, omega);
+                bool useX = xComponent ?? x0.Magnitude >= y0.Magnitude;
+                if (useX && x0 == Complex.Zero) useX = false; else if (!useX && y0 == Complex.Zero) useX = true;
+                Complex At(double w) { var (x, y) = Coefficient(inPort, outPort, w, omega); return useX ? x : y; }
+                var lo = At(omega - hw); var mid = At(omega); var hi = At(omega + hw);
+                if (lo == Complex.Zero || mid == Complex.Zero || hi == Complex.Zero) return new Physics.DispersionPoint();
+                return new Physics.DispersionPoint { GddS2 = ((hi / mid).Phase - (mid / lo).Phase) / (hw * hw) };
+            }
             bool onB = string.Equals(inPort, _b, StringComparison.OrdinalIgnoreCase), toC = string.Equals(outPort, _c, StringComparison.OrdinalIgnoreCase);
             var f = onB == toC ? _phaseR : _phaseT;
             if (f == null) return new Physics.DispersionPoint();
@@ -348,7 +416,7 @@ namespace UltrafastEngine.Engine
             for (int i = 0; i < n; i++)
             {
                 if (p.Ax[i] == Complex.Zero && p.Ay[i] == Complex.Zero) continue;
-                var (x, y) = Coefficient(inPort, outPort, p.Grid.OmegaAbsolute[i], p.Grid.OmegaCenter);
+                var (x, y) = Coefficient(inPort, outPort, p.Grid.OmegaAbsolute[i], p.Grid.CarrierOmega);
                 ax[i] = p.Ax[i] * x; ay[i] = p.Ay[i] * y;
             }
             var q = p.WithSpectrum(ax, ay);
@@ -359,7 +427,16 @@ namespace UltrafastEngine.Engine
         public PulseField Execute(ActiveContext ctx, PulseField p)
         {
             string port = ctx.InputPort ?? _a;
+            if (_complex != null) CheckSubstrateSide(ctx, p, string.Equals(port, _b, StringComparison.OrdinalIgnoreCase) != (_side < 0), port);
             var c = Through(p, port, _c); var d = Through(p, port, _d);
+            // a lossy stack: what does not leave through c or d is absorbed in the coating
+            if (_complex != null)
+            {
+                double ein = p.TotalEnergyJ(), absorbed = ein - c.TotalEnergyJ() - d.TotalEnergyJ();
+                Executor.AddLoss(ctx.Record, "coating", absorbed);
+                const string note = "coating: the absorption is booked for each input beam on its own; two coherent beams on both inputs also interfere inside an absorbing coating, and that part is not booked (the energy closure shows it)";
+                if ((ctx.InGraph || _virtual != null) && absorbed > 1e-9 * ein && !ctx.Record.Notes.Contains(note)) ctx.Record.Notes.Add(note);
+            }
             DispersionPoint glassC = new DispersionPoint(), glassD = new DispersionPoint();
             if (HasGlass) { c = ThroughGlass(c, port, _c, ctx.Record, ref glassC); d = ThroughGlass(d, port, _d, ctx.Record, ref glassD); }
             if (_virtual != null && !ctx.InGraph)
@@ -371,12 +448,14 @@ namespace UltrafastEngine.Engine
                 var f = Complex.FromPolarCoordinates(1, _virtual.PhaseRad);
                 v = v.WithSpectrum(v.Ax.Select(z => z * f).ToArray(), v.Ay.Select(z => z * f).ToArray());
                 ctx.Record.EnergyInJ += v.TotalEnergyJ();
+                if (_complex != null) CheckSubstrateSide(ctx, v, !(_side < 0), _b);
                 var vc = Through(v, _b, _c); var vd = Through(v, _b, _d);
+                if (_complex != null) Executor.AddLoss(ctx.Record, "coating", v.TotalEnergyJ() - vc.TotalEnergyJ() - vd.TotalEnergyJ());
                 if (HasGlass)
                 {
                     DispersionPoint vgc = new DispersionPoint(), vgd = new DispersionPoint();
-                    vc = Reframe(ThroughGlass(vc, _b, _c, ctx.Record, ref vgc), vgc, glassC, p.Grid.OmegaCenter);
-                    vd = Reframe(ThroughGlass(vd, _b, _d, ctx.Record, ref vgd), vgd, glassD, p.Grid.OmegaCenter);
+                    vc = Reframe(ThroughGlass(vc, _b, _c, ctx.Record, ref vgc), vgc, glassC, p.Grid.CarrierOmega);
+                    vd = Reframe(ThroughGlass(vd, _b, _d, ctx.Record, ref vgd), vgd, glassD, p.Grid.CarrierOmega);
                 }
                 if (!ReferenceEquals(vg, p.Grid))
                 {
@@ -395,11 +474,46 @@ namespace UltrafastEngine.Engine
             var other = keepC ? d : c;
             string otherPort = keepC ? _d : _c;
             ctx.Byproduct(otherPort, other);
-            ctx.Own += PortDispersion(port, ContinuingPort, p.Grid.OmegaCenter);
+            bool? mainX = null;
+            if (_complex != null) { double ex = 0, ey = 0; for (int i = 0; i < p.Grid.N; i++) { ex += p.Ax[i].Magnitude * p.Ax[i].Magnitude; ey += p.Ay[i].Magnitude * p.Ay[i].Magnitude; } mainX = ex >= ey; }
+            // at the reported carrier (FrameOmega), as Executor.Reported gives a linear term's GDD
+            ctx.Own += PortDispersion(port, ContinuingPort, p.Grid.FrameOmega, mainX);
             // the glass frame of the continuing port; a Branched system adds each output's own to its path ledger (GraphExecutor)
             if (HasGlass && !ctx.InGraph) ctx.Own += keepC ? glassC : glassD;
             if (!ctx.InGraph) Executor.AddLoss(ctx.Record, "port " + otherPort + " (not tracked)", other.TotalEnergyJ());
             return keepC ? c : d;
+        }
+
+        /// <summary>Largest |1 - |r|^2 - |t|^2| above which the Stokes relations (r' = -r* t / t*, t' = t) of a coating that is not a stack are reported as approximate.</summary>
+        public const double StokesTolerance = 1e-9;
+        /// <summary>Spectral power share of the peak below which a bin counts as dark for the substrate-side checks.</summary>
+        public const double LitShare = 1e-6;
+
+        /// <summary>Light on the substrate side (bins above <see cref="LitShare"/> of the peak): a stack beyond the critical angle there is an error (the
+        /// message of <see cref="SplitterCoefficients.FromSubstrateError"/> at the strongest such bin); a coating that is not a stack has r', t' from the
+        /// Stokes relations, exact for a lossless coating only: a warning (once per element) when |1 - |r|^2 - |t|^2| exceeds <see cref="StokesTolerance"/>.</summary>
+        private void CheckSubstrateSide(ActiveContext ctx, PulseField p, bool fromSubstrate, string port)
+        {
+            if (!fromSubstrate) return;
+            double worst = 0, atW = double.NaN, pk = 0, tirPw = 0; string tir = null;
+            for (int i = 0; i < p.Grid.N; i++) pk = Math.Max(pk, p.Ax[i].Magnitude * p.Ax[i].Magnitude + p.Ay[i].Magnitude * p.Ay[i].Magnitude);
+            for (int i = 0; i < p.Grid.N; i++)
+            {
+                double w = p.Grid.OmegaAbsolute[i], pw = p.Ax[i].Magnitude * p.Ax[i].Magnitude + p.Ay[i].Magnitude * p.Ay[i].Magnitude;
+                if (!(w > 0) || pw <= LitShare * pk) continue;
+                var k = Coefficients(w);
+                if (k.FromSubstrateError != null && pw > tirPw) { tirPw = pw; tir = k.FromSubstrateError; }
+                if (k.StokesDefect > worst) { worst = k.StokesDefect; atW = w; }
+            }
+            // light from the substrate where it has no propagating angle (a stack, n_medium sin(aoi) >= n_substrate): an error at the strongest such bin;
+            // bins with less than LitShare of the peak pass as zero
+            if (tir != null) throw new Models.ModelException(tir);
+            if (!(worst > StokesTolerance) || ctx?.Result == null) return;
+            string msg = string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                "Element '{0}': light arrives on port {1} (the substrate side), and the coating is not a stack, so its r' and t' come from the Stokes relations (r' = -r* t / t*, t' = t), which hold for a lossless coating only; "
+                + "this coating has |r|^2 + |t|^2 = 1 - {2:G3} at {3:G5} nm (the worst lit frequency), so the substrate-side outputs are approximate. Give the coating as a stack (layers with n and k: the substrate side is then the reversed stack, exact) or make R + T = 1.",
+                ctx.Element?.Id, port, worst, 2e9 * Math.PI * Numerics.PhysicalConstants.SpeedOfLightMPerS / atW);
+            if (!ctx.Result.Warnings.Contains(msg)) ctx.Result.Warnings.Add(msg);
         }
 
         private static PulseField Added(PulseField p, PulseField v)

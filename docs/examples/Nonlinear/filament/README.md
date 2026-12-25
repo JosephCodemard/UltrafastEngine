@@ -2,7 +2,7 @@
 
 A 0.4 mJ, 40 fs pulse at 800 nm focused (w0 = 100 µm) in the middle of 1 m of air gains B = 6.65 rad, loses 8.1 % of its energy to photo-ionisation and shifts its spectral centroid from 800 nm to 815 nm; a simulated SHG-FROG of the output retrieves a 50.0 fs pulse (50.9 fs simulated).
 
-**The story.** At a focus in air the Kerr response has two parts: the instantaneous electronic one and the delayed rotational Raman
+At a focus in air the Kerr response has two parts: the instantaneous electronic one and the delayed rotational Raman
 response of N2 and O2 ([Gases](../../../reference/gases.md)). At the same time photo-ionisation (PPT rates, Drude plasma) makes free
 electrons that lower the index and blue-shift the leading part of the pulse ([Ionisation](../../../reference/ionization.md)). The
 two shift the spectrum in opposite directions: the delayed rotational response red-shifts the trailing part of the pulse more than the
@@ -13,11 +13,15 @@ from the simulated trace with PCGPA, which is the check of the whole chain: the 
 
 *The overview figure of this example's run (`python make_figures.py` redraws it; the file is `hero.png`).*
 
-**Layout** (`cell.ufs`, `run.json`): one `bulk` element of `Air`, `lengthM` = 1.0, `nonlinear` and `ionization` on, a Gaussian `beam`
+## What it models
+
+In `cell.ufs`, `run.json`: one `bulk` element of `Air`, `lengthM` = 1.0, `nonlinear` and `ionization` on, a Gaussian `beam`
 (`w0M` = 100e-6, `zWaistM` = 0.5, the middle of the cell). Pulse: Gaussian, `centerWavelengthM` = 800e-9, `durationFwhmS` = 40e-15,
 `energyJ` = 0.4e-3. Instruments: spectrometer, SHG-FROG (`points` = 128) and pulse summary, all at the end. About 1 s.
 
-**Run it** in the example folder. The two tabs run the same simulation, the pulse retrieval and the variant with the plasma index at the
+## Run it
+
+Run it in the example folder. The two tabs run the same simulation, the pulse retrieval and the variant with the plasma index at the
 carrier only, and print the same key numbers.
 
 === "CLI"
@@ -28,7 +32,7 @@ carrier only, and print the same key numbers.
     ```
 
     ```
-    energy 0.0003676 J (T = 91.90 %), FWHM 50.93 fs (TL 15.3 fs), peak 7.121E+09 W, B = 6.65 rad
+    energy 0.0003676 J (T = 91.89 %), FWHM 50.93 fs (TL 15.3 fs), peak 7.121E+09 W, B = 6.65 rad
     pcgpa: error 9.5E-06 after 47 iterations, FWHM 49.96 fs
     ```
 
@@ -72,13 +76,13 @@ carrier only, and print the same key numbers.
     ```
 
     ```
-    energy 0.0003676 J (T = 91.90 %), FWHM 50.93 fs (TL 15.3 fs), peak 7.121E+09 W, B = 6.65 rad
+    energy 0.0003676 J (T = 91.89 %), FWHM 50.93 fs (TL 15.3 fs), peak 7.121E+09 W, B = 6.65 rad
       electrons: 1.95E+22 /m^3, ionisation fraction 0.00079, centroid 815 nm
     pcgpa: error 9.5E-06 after 47 iterations, FWHM 49.96 fs
-    carrier-only plasma: centroid 813 nm, energy loss 7.5 % (frequency-resolved: 8.1 %)
+    carrier-only plasma: centroid 813 nm, energy loss 7.6 % (frequency-resolved: 8.1 %)
     ```
 
-**What it shows.**
+## What you get
 
 * `summary.json` → `elements[0].values`: `peakElectronDensityM3` (2.0e22 m⁻³) and `peakIonizationFraction` (7.9e-4).
 * The spectrum broadens (B = 6.65 rad) and its centroid moves to the red (815 nm). The simulated FWHM is 50.93 fs, longer than the
@@ -88,12 +92,14 @@ carrier only, and print the same key numbers.
   (`"pulse": {"shape": "spectrum", "spectrum": {"csv": "retrieved/retrieved_spectrum.csv"}, "energyJ": 3.7e-4}`). The SHG-FROG cannot
   tell E(t) from E*(-t), so the sign of the chirp of the retrieved pulse is ambiguous (the retrieval notes say so).
 * **Frequency-resolved plasma.** With `"ionization": {"frequencyResolved": false}` the Drude index is applied at the carrier only, as
-  versions before this one did: the centroid moves to 813 nm and the energy loss drops from 8.1 % to 7.5 %, because the electrons
+  versions before this one did: the centroid moves to 813 nm and the energy loss drops from 8.1 % to 7.6 %, because the electrons
   born in the field also take their drift energy in the frequency-resolved model: f U_p, with f the share that tunnelling near
   the crests of the field leaves them (birth phase)
   ([Ionisation](../../../reference/ionization.md#plasma)).
 
-**Limits.** The peak power is 0.8 of the critical power of air, and the engine warns that self-focusing is not modelled in 1-D. For a
+## Limits
+
+The peak power is 0.8 of the critical power of air, and the engine warns that self-focusing is not modelled in 1-D. For a
 real filament give the element `"transverse": {"model": "radial", "points": 128, "radiusM": 1e-3, "equation": "uppe"}` (much slower:
 minutes). Try `"rotationalRaman": false` on a custom air material, or `"ionization": false`, and compare the spectra. Related:
 [spatial Kerr](../spatial-kerr/README.md), [Gases](../../../reference/gases.md).

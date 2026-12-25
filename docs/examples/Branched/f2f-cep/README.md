@@ -2,13 +2,17 @@
 
 A 3 fs pulse is broad enough for its blue wing to meet the red wing of its second harmonic; the fringes at 470 nm follow the carrier-envelope phase with a one-cycle modulation of 0.637 of the mean and no second harmonic of the CEP.
 
-**The story.** A 3 fs pulse is broad enough for its blue wing to meet the red wing of its own second harmonic. A branched system splits the pulse, doubles one copy in a BBO crystal, delays the other by 40 fs and merges them again. The spectral fringes where the two overlap follow the carrier-envelope phase (`cepRad`), which is how f-2f interferometers measure it. Beams with different carriers merge on the wider grid ([Interference](../../../reference/branches.md#interference)). The check is a symmetry: the signal at 470 nm must repeat once per 2π of CEP and have no part at twice that rate.
+A 3 fs pulse is broad enough for its blue wing to meet the red wing of its own second harmonic. A branched system splits the pulse, doubles one copy in a BBO crystal, delays the other by 40 fs and merges them again. The spectral fringes where the two overlap follow the carrier-envelope phase (`cepRad`), which is how f-2f interferometers measure it. Beams with different carriers merge on the wider grid ([Interference](../../../reference/branches.md#interference)). The check is a symmetry: the signal at 470 nm must repeat once per 2π of CEP and have no part at twice that rate.
 
 ![Spectral fringes at two CEP values, and the signal at 470 nm against the CEP](f2f.png)
 
-**Layout** (`f2f.py`): a 3 fs, 1 nJ pulse at 800 nm, polarised at 45°, on a 50:50 splitter. Arm `x`: 5 µm of type I BBO (second harmonic, beam radius 20 µm). Arm `ref`: a delay of 40 fs. A second 50:50 splitter merges them; one port is a virtual output. Grid: 2^15 points over 2 ps. Eight CEP values from 0 to 7π/4. About 3 s.
+## What it models
 
-**Run it** in the example folder. The CLI tab runs the example's script, which also draws `f2f.png`; the Python tab is its builder core (no plotting), with the same output.
+In `f2f.py`: a 3 fs, 1 nJ pulse at 800 nm, polarised at 45°, on a 50:50 splitter. Arm `x`: 5 µm of type I BBO (second harmonic, beam radius 20 µm). Arm `ref`: a delay of 40 fs. A second 50:50 splitter merges them; one port is a virtual output. Grid: 2^15 points over 2 ps. Eight CEP values from 0 to 7π/4. About 3 s.
+
+## Run it
+
+Run it in the example folder. The CLI tab runs the example's script, which also draws `f2f.png`; the Python tab is its builder core (no plotting), with the same output.
 
 === "CLI"
 
@@ -64,6 +68,10 @@ A 3 fs pulse is broad enough for its blue wing to meet the red wing of its secon
     at two cycles                             0.0000 of the one-cycle part
     ```
 
-**What it shows.** The signal at 470 nm is a mean plus a term that repeats once per 2π of CEP: the fringes are 0.637 of the mean deep, and the part at two cycles is zero to four digits. The CEP of the fundamental enters the second harmonic twice and the beat with the fundamental once, so a single cycle is what the physics gives.
+## What you get
 
-**Limits.** The crystal is thin and the harmonic is generated in a plane-wave-like model with a fixed beam radius; no CEP noise or detector response is included. Related: [Two interferometers](../interferometers/README.md), [Branched systems](../../../reference/branches.md).
+The signal at 470 nm is a mean plus a term that repeats once per 2π of CEP: the fringes are 0.637 of the mean deep, and the part at two cycles is zero to four digits. The CEP of the fundamental enters the second harmonic twice and the beat with the fundamental once, so a single cycle is what the physics gives.
+
+## Limits
+
+The crystal is thin and the harmonic is generated in a plane-wave-like model with a fixed beam radius; no CEP noise or detector response is included. Related: [Two interferometers](../interferometers/README.md), [Branched systems](../../../reference/branches.md).

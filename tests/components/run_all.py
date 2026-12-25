@@ -49,7 +49,7 @@ def page(records, wall_s: float) -> str:
            "<h1>UltrafastEngine: every component checked alone</h1>",
            f"<p>{total} checks, <b>{total - failed - known} passed</b>, <b class='KNOWN'>{known} known bugs</b>, "
            f"<b class='FAIL'>{failed} failed</b>; {wall_s:.0f} s. Each figure overlays the engine (solid) on the analytic answer "
-           "(dashed black); the lower panel is the residual. How to read it: <code>docs/component-tests.md</code>.</p><nav>"]
+           "(dashed black); the lower panel is the residual. How to read it: <code>docs/contributing/component-tests.md</code>.</p><nav>"]
     out += [f"<a href='#{r['family']}'>{html.escape(r['family'])}</a>" for r in records]
     out.append("</nav>")
     for r in records:

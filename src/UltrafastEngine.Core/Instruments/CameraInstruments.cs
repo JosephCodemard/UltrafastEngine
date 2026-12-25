@@ -103,9 +103,7 @@ namespace UltrafastEngine.Instruments
             var reg = ctx.Registry ?? ctx.Run.Compiled.Registry;
             if (ctx.Spec.Has("beam"))
             {
-                var bj = (JsonObject)JsonValue.Parse(ctx.Spec["beam"].ToJson(false));
-                if (bj.GetString("kind", "") == "gaussian" && !bj.Has("wavelengthM") && !bj.Has("zRayleighM")) bj.Set("wavelengthM", 2 * Math.PI * Tools.C / ctx.Pulse.Grid.OmegaCenter);
-                beam = reg.Create<IBeamModel>("beam", ModelSpec.FromJson(bj, ModelSource.RunOverride, "instrument beam"));
+                beam = reg.Create<IBeamModel>("beam", ModelSpec.WithGaussianBeamDefaults(ModelSpec.FromJson(ctx.Spec["beam"], ModelSource.RunOverride, "instrument beam"), ctx.Pulse.Grid.CarrierOmega, null, () => ctx.Run.Compiled.InputPeakPowerW));
                 source = "the instrument's \"beam\"";
             }
             else
@@ -123,16 +121,15 @@ namespace UltrafastEngine.Instruments
                     else if (e.Active is Crystals.CrystalElement ce && ce.Beam != null) { beam = ce.Beam; z = ce.LengthM; source = "the beam model of '" + e.Id + "' at its end"; }
                     else if (e.Source?.Json != null && e.Source.Json.Has("beam") && e.Source.Json["beam"].Kind == JsonKind.Object)
                     {
-                        var bj = (JsonObject)JsonValue.Parse(e.Source.Json["beam"].ToJson(false));
-                        if (bj.GetString("kind", "") == "gaussian" && !bj.Has("wavelengthM") && !bj.Has("zRayleighM")) bj.Set("wavelengthM", 2 * Math.PI * Tools.C / ctx.Pulse.Grid.OmegaCenter);
-                        beam = reg.Create<IBeamModel>("beam", ModelSpec.FromJson(bj, ModelSource.SystemData, "element " + e.Id + ".beam"));
+                        beam = reg.Create<IBeamModel>("beam", ModelSpec.WithGaussianBeamDefaults(ModelSpec.FromJson(e.Source.Json["beam"], ModelSource.SystemData, "element " + e.Id + ".beam"), ctx.Pulse.Grid.CarrierOmega, null, () => ctx.Run.Compiled.InputPeakPowerW));
                         z = e.LengthM; source = "the beam model of '" + e.Id + "' at its end";
                     }
                 }
                 if (beam == null)
                 {
-                    var ib = ctx.Run.Compiled.Run.InputBeam ?? ctx.Run.Compiled.System.InputBeam;
-                    if (ib != null) { beam = reg.Create<IBeamModel>("beam", ModelSpec.FromJson(ib, ModelSource.RunOverride, "inputBeam")); source = "the input beam"; }
+                    var ib = ctx.Run.Compiled.InputBeam;
+                    // the carrier wavelength is filled on a copy (ModelSpec.WithGaussianBeamDefaults): the compiler no longer writes it into the system's JSON
+                    if (ib != null) { beam = reg.Create<IBeamModel>("beam", ModelSpec.WithGaussianBeamDefaults(ModelSpec.FromJson(ib, ModelSource.RunOverride, "inputBeam"), ctx.Pulse.Grid.CarrierOmega)); source = "the input beam"; }
                 }
             }
             if (beam == null) throw new InvalidOperationException("camera at \"" + ctx.Location + "\": no transverse profile and no beam model -- give the instrument a \"beam\" (e.g. {\"kind\": \"gaussian\", \"w0M\": 1e-3}) or use a transverse model upstream");
@@ -335,7 +332,7 @@ namespace UltrafastEngine.Instruments
             o.Values.Set("source", cf.Source);
         }
 
-        private static double SafeM2(InstrumentContext ctx) { try { return TransverseOps.BeamQuality(ctx.Pulse.Profile); } catch { return double.NaN; } }
+        private static double SafeM2(InstrumentContext ctx) { try { return TransverseOps.BeamQuality(ctx.Pulse.Profile, ctx.Pulse); } catch { return double.NaN; } }
 
         internal static double Edge(double[] img, int nx, int ny)
         {

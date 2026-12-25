@@ -11,13 +11,14 @@ A plugin is a folder with a `plugin.json` ([below](#plugin-folder-layout)); the 
 
 ## Using plugins
 
-Installing, checking and troubleshooting plugins is described step by step in [Installing plugins](../plugins/installing.md).
+Installing, checking and troubleshooting plugins is described step by step in [Installing plugins](../install.md#plugin-folders-check-install-find).
 
 ```bash
 ultrafast plugins list              # installed plugins, versions, where they were found, load errors
 ultrafast plugins paths             # the folders searched
 ultrafast plugins install my-plugin/        # or my-plugin.zip: copies it into the user plugin folder
 ultrafast plugins remove my-plugin
+ultrafast plugins new my-plugin     # the starting folder of your own C# plugin
 ```
 
 ```python

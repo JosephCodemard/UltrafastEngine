@@ -76,7 +76,7 @@ namespace UltrafastEngine.Tests
             return s;
         }
 
-        [Test(Category = "coatings", Reference = "brute force: the change of arg r of a sliced transfer matrix (400 sublayers per layer, dn = n2 I eta(z) per sublayer) equals (omega / c) I n2Leff(omega) of the first-order Level 1 weight, at the carrier and 3 % off it, for a quarter-wave stack, a chirped stack and a layer on a near-perfect conductor; s at 0 and 30 degrees, p at 30 degrees", Tolerance = "2e-4 relative (measured 5e-5 for the 1.2 um layer, below 1e-6 for the stacks: midpoint slicing)")]
+        [Test(Category = "coatings", Reference = "brute force: the change of arg r of a sliced transfer matrix (400 sublayers per layer, dn = n2 I eta(z) per sublayer) equals (omega / c) I n2Leff(omega) of the first-order Level 1 weight, at the carrier and 3 % off it, for a quarter-wave stack, a chirped stack and a layer on a near-perfect conductor; s at 0 and 30 degrees (p light is a permittivity tensor: CoatingJonesTests.FirstOrder_EqualsTheBerremanTransferMatrix)", Tolerance = "2e-4 relative (measured 5e-5 for the 1.2 um layer, below 1e-6 for the stacks: midpoint slicing)")]
         public void LevelOneWeight_EqualsTheSlicedTransferMatrix()
         {
             var H = M(2.1, 0, "H"); var Lo = M(1.45, 0, "L"); var air = M(1.0, 0, "air"); var sub = M(1.45, 0, "sub");
@@ -91,7 +91,7 @@ namespace UltrafastEngine.Tests
             foreach (var (name, inc, s, layers) in cases)
             {
                 var n2 = layers.Select(x => ReferenceEquals(x.Material, H) ? 7e-19 : 2.5e-20).ToArray();
-                foreach (var (theta, p) in new[] { (0.0, false), (30.0, false), (30.0, true) })
+                foreach (var (theta, p) in new[] { (0.0, false), (30.0, false) })
                 {
                     double th = theta * Math.PI / 180;
                     foreach (double w in new[] { wc, wc * 1.03 })
@@ -132,7 +132,7 @@ namespace UltrafastEngine.Tests
         }
         private static JsonObject Conductor() => O("n", 1e-3, "k", 1e7);
 
-        [Test(Category = "transform", Reference = "WP K8a acceptance: one thick layer matched to the incident medium in front of a perfect conductor is bulk SPM: B = 6 k0 n2 I L (two passes of SPM, each with twice the cross-phase of the counter-propagating wave of the standing wave; Agrawal, Nonlinear Fiber Optics, XPM factor 2), and the output field equals a core bulk element of length L with n2 x 6, with and without self-steepening", Tolerance = "1e-6 (n2 Leff, B); 2e-4 of the peak field (the standing-wave overlap of omega and omega_c changes by 1e-4 over the 1 ps pulse's band)")]
+        [Test(Category = "transform", Reference = "acceptance: one thick layer matched to the incident medium in front of a perfect conductor is bulk SPM: B = 6 k0 n2 I L (two passes of SPM, each with twice the cross-phase of the counter-propagating wave of the standing wave; Agrawal, Nonlinear Fiber Optics, XPM factor 2), and the output field equals a core bulk element of length L with n2 x 6, with and without self-steepening", Tolerance = "1e-6 (n2 Leff, B); 2e-4 of the peak field (the standing-wave overlap of omega and omega_c changes by 1e-4 over the 1 ps pulse's band)")]
         public void ThickLayerOnAConductor_IsBulkSpm()
         {
             // L = 14 half-waves in the layer: the standing wave fills whole periods, so int |E|^4 dz = 6 L exactly
@@ -183,6 +183,27 @@ namespace UltrafastEngine.Tests
             "layers", new JsonArray(Enumerable.Range(0, 25).Select(i => (JsonValue)(i % 2 == 0 ? O("n", 2.1, "name", "H", "qwot", 1.0) : O("n", 1.45, "name", "L", "qwot", 1.0))).ToArray()));
         private static JsonObject QwN2() => O("H", 7e-19, "L", 2.5e-20);
 
+        [Test(Category = "transform", Reference = "consistency: the coating operator's carriers.material and n2M2PerW accept the layer name, the material name, a list of layer indices (FilmLayerSelector); an unknown name is an error that lists the valid names", Tolerance = "identical (0)")]
+        public void CoatingOperator_AddressesLayersByNameMaterialAndIndex()
+        {
+            var flat = O("shape", "superGaussian", "order", 10, "centerWavelengthM", Lam, "durationFwhmS", 300e-15, "peakPowerW", 2e6);
+            var fs = FilmStack.FromJson(QwStack(), n => throw new Exception(n));
+            var hIdx = new JsonArray(fs.LayerNames.Select((n, i) => (n, i)).Where(x => x.n == "H").Select(x => (JsonValue)x.i));
+            string hMat = fs.Layers[fs.LayerNames.IndexOf("H")].Material.Name;
+            double Peak(JsonValue material, JsonObject n2)
+            {
+                var op = O("kind", "coating", "stack", QwStack(), "n2M2PerW", n2, "linear", false, "areaM2", Area,
+                    "carriers", O("material", material, "order", 3, "sigmaK", 1e-37, "neutralDensityM3", 2e28, "effectiveMass", 0.5, "frequencyResolved", false));
+                return Go(Sys(Tr("m", op)), Run(flat, false, 2048, 5e-12)).Records[0].Values["peakCarrierDensityM3"];
+            }
+            double byName = Peak("H", O("H", 1e-19, "L", 0.0));
+            Assert.True(byName > 1e20, "carriers were made");
+            Assert.Close(byName, Peak(hMat, O(hMat, 1e-19, "L", 0.0)), 0, 0, "by material name");
+            Assert.Close(byName, Peak(hIdx, O("H", 1e-19, "L", 0.0)), 0, 0, "by layer indices");
+            try { Peak("Nb2O5", O("H", 1e-19)); Assert.True(false, "an unknown carriers.material must be an error"); }
+            catch (Exception ex) when (!(ex is AssertionException)) { Assert.True(ex.Message.Contains("no layer matches \"Nb2O5\"") && ex.Message.Contains("layer names: H, L"), "error text: " + ex.Message); }
+        }
+
         [Test(Category = "transform", Reference = "K-photon generation (Couairon & Mysyrowicz, Phys. Rep. 441, 47 (2007), eq. 6, no depletion): rho = sigma_K rho_n int (eta I)^K dt for a flat-top (super-Gaussian, order 10) pulse; the stack route counts the carriers with int eta^K dz over the H layers (direct quadrature of the field here), so the mean density over the H layers and the absorbed energy K hbar omega0 A sigma_K rho_n int int (eta I)^K dz dt are exact", Tolerance = "3e-3 (the density is sampled before each time step; depletion about 1e-3)")]
         public void Carriers_FromAStack_FollowTheKPhotonRate()
         {
@@ -215,9 +236,14 @@ namespace UltrafastEngine.Tests
             Assert.Greater(r.Records[0].Values["peakLayerCarrierDensityM3"], r.Records[0].Values["peakCarrierDensityM3"], "the most loaded layer has more carriers than the mean");
             // oblique incidence (s, 40 degrees): the footprint A / cos theta0 holds the carriers, so the absorbed energy is int int (eta I)^K dz dt A / cos theta0
             double th = 40 * Math.PI / 180;
+            // (Level 1: its K-photon loss is the exact count by construction; Level 1.5 reads the loss out of the reflection at first order, which at 40 degrees
+            // also moves the transmitted energy by 0.5 % of the loss; its density is checked below)
             var opO = O("kind", "coating", "stack", QwStack(), "n2M2PerW", O("H", 0.0, "L", 0.0), "linear", false, "areaM2", Area, "aoiDeg", 40.0,
-                "carriers", O("material", "H", "order", K, "sigmaK", sigma, "neutralDensityM3", rhoN, "effectiveMass", 0.5, "frequencyResolved", false));
+                "carriers", O("material", "H", "order", K, "sigmaK", sigma, "neutralDensityM3", rhoN, "effectiveMass", 0.5, "frequencyResolved", false, "model", "level1"));
             var ro = Go(Sys(Tr("m", opO)), Run(flat, false, 4096, 10e-12));
+            var opO15 = O("kind", "coating", "stack", QwStack(), "n2M2PerW", O("H", 0.0, "L", 0.0), "linear", false, "areaM2", Area, "aoiDeg", 40.0,
+                "carriers", O("material", "H", "order", K, "sigmaK", sigma, "neutralDensityM3", rhoN, "effectiveMass", 0.5, "frequencyResolved", false));
+            var ro15 = Go(Sys(Tr("m", opO15)), Run(flat, false, 4096, 10e-12));
             var so = ThinFilmFields.Solve(fs.Incident, fs.Substrate, fs.Layers, wc, Math.Sin(th), false);
             double etaKo = 0;
             for (int l = 0; l < fs.Layers.Count; l++)
@@ -228,13 +254,19 @@ namespace UltrafastEngine.Tests
                 etaKo += sum * h;
             }
             Assert.Close(K * hbar * wc * Area * sigma * rhoN * intIK * etaKo / Math.Cos(th), ro.Input.TotalEnergyJ() - ro.Output.TotalEnergyJ(), 3e-3, 0, "40 degrees: absorbed = K hbar omega0 (A / cos theta0) sigma_K rho_n int I^K dt int eta^K dz");
+            // Level 1.5 counts the carriers with the time-resolved field: its mean density is the carrier-pattern count times Q (no depletion), and the
+            // flat top's wide spectral wings make Q differ from 1 at 40 degrees
+            double q40 = ro15.Records[0].Values["coatingQ"];
+            Console.WriteLine($"    40 degrees, Level 1.5: density / carrier-pattern count {ro15.Records[0].Values["peakCarrierDensityM3"] / (sigma * rhoN * intIK * etaKo / thick):F5}, Q {q40:F5}");
+            Assert.Close(sigma * rhoN * intIK * etaKo / thick * q40, ro15.Records[0].Values["peakCarrierDensityM3"], 3e-3, 0, "40 degrees, Level 1.5: mean density over the H layers = Q x the count");
         }
 
         [Test(Category = "transform", Reference = "the stack route and the table route are the same operator: n2 Leff(lambda) of the stack as a gammaTable on the grid frequencies with the carrier numbers as table inputs gives the same field; and the spectral-weight segment equals the independent CPU RK4 stepper of the K3 kerr with the same gammaTable", Tolerance = "1e-6 (table spline against the exact weights); 2e-5 (kerr table stepper, as K3)")]
         public void StackRoute_EqualsTheTableRoute_AndTheKerrTableStepper()
         {
             double p0 = 3e9;
-            var carriers = O("material", "H", "order", 4, "sigmaK", 1e-62, "neutralDensityM3", 2e28, "effectiveMass", 0.5, "collisionTimeS", 1e-15);
+            // Level 1 on both routes (a table has no internal field for Level 1.5)
+            var carriers = O("material", "H", "order", 4, "sigmaK", 1e-62, "neutralDensityM3", 2e28, "effectiveMass", 0.5, "collisionTimeS", 1e-15, "model", "level1");
             var stackOp = O("kind", "coating", "stack", QwStack(), "n2M2PerW", QwN2(), "linear", false, "areaM2", Area, "carriers", carriers);
             var rs = Go(Sys(Tr("m", stackOp)), Run(Pulse(60e-15, p0), true, 4096, 4e-12));
             Assert.Greater(rs.Records[0].BIntegralRad, 0.2, "a real Kerr phase");

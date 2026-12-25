@@ -42,7 +42,7 @@ namespace UltrafastEngine.Tests
             return SystemDescription.FromJson(s);
         }
 
-        [Test(Category = "transform", Reference = "WP K3 acceptance: kerr with a flat n2 Leff table (CPU stepper) and with a number (core segment) equals the core SPM of a thin plate of the same n2 L (envelope NLSE without dispersion, Agrawal), with and without self-steepening", Tolerance = "1e-8 (core segment; measured 1e-10), 2e-5 (CPU table stepper against the adaptive plate, tolerance 1e-6; measured 2e-6) of the peak field")]
+        [Test(Category = "transform", Reference = "acceptance: kerr with a flat n2 Leff table (CPU stepper) and with a number (core segment) equals the core SPM of a thin plate of the same n2 L (envelope NLSE without dispersion, Agrawal), with and without self-steepening", Tolerance = "1e-8 (core segment; measured 1e-10), 2e-5 (CPU table stepper against the adaptive plate, tolerance 1e-6; measured 2e-6) of the peak field")]
         public void Kerr_FlatTableAndNumber_EqualTheCoreThinPlate()
         {
             double L = 1e-3, n2L = N2 * L, b = 2.0, p0 = b * Area / (W(Lam) / C * n2L);

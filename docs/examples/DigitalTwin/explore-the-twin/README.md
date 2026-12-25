@@ -2,7 +2,7 @@
 
 A fitted twin answers what-if questions with credible bands, ranks the next measurement by information gain and follows a drifting filter with an ensemble Kalman filter.
 
-**The story.** Once a twin is fitted it is a cheap, honest stand-in for the lab. Three things you can do without touching the lab:
+Once a twin is fitted it is a cheap, honest stand-in for the lab. Three things you can do without touching the lab:
 
 * **What-if**: compare settings (here three pulse energies) with credible bands. The same parameter draws are used for every
   variant, so the difference between two variants has a proper (paired) uncertainty.
@@ -15,10 +15,14 @@ A fitted twin answers what-if questions with credible bands, ranks the next meas
 
 ![following a drifting filter](animation.gif)
 
-**Layout** (`explore.py`): the synthetic lab of [build-the-twin](../build-the-twin/README.md). The hidden filter centre shifts by
+## What it models
+
+In `explore.py`: the synthetic lab of [build-the-twin](../build-the-twin/README.md). The hidden filter centre shifts by
 0, 0, 0.25, 0.5, 0.5, 0.5 nm over six "days" and the tracker (16 members) assimilates one spectrum per day.
 
-**Run it** in the example folder. The CLI tab runs the example's script (which also checks its results); the Python tab is its core with the
+## Run it
+
+Run it in the example folder. The CLI tab runs the example's script (which also checks its results); the Python tab is its core with the
 same numbers (it prints the best next energy and the placement ranking, not the whole energy table).
 
 === "CLI"
@@ -118,10 +122,14 @@ same numbers (it prints the best next energy and the placement ranking, not the 
       day 5: 1033.485 +- 0.012 nm   DRIFT FLAGGED
     ```
 
-**What it shows.** The planner ranks the candidate energies by information gain and the best one is the highest (4 µJ): this is the
+## What you get
+
+The planner ranks the candidate energies by information gain and the best one is the highest (4 µJ): this is the
 planner's output for these six candidates; S4 found that in general the information about the slope is not monotonic in energy (fringes finer than the resolution lose it). Placement: a spectrometer at the input sees nothing
 of the filter or the Kerr element (gain 0), at the Kerr element or the end it sees all of it. The tracker follows the centre to
 within 0.02 nm and flags the drift on the day it reaches 0.25 nm.
 
-**Limits.** The tracker needs the expected drift in physical units (`process_sigma`, 0.3 nm here): with the process noise at the
+## Limits
+
+The tracker needs the expected drift in physical units (`process_sigma`, 0.3 nm here): with the process noise at the
 fitted sigma (0.006 nm) it followed a 0.5 nm shift only 17 % in three steps. The information gain is linearised around the fit.

@@ -20,12 +20,14 @@ namespace UltrafastEngine.Plugins.Gpu
         public string TryRateJob(RateJob job)
         {
             if (Unavailable != null) return Unavailable;
+            string fp32 = job is CrystalFullPassJob ? " (the Frantz-Nodvik scale needs double precision: log1p / expm1 below FP32 rounding)" : "";
             int dev = SelectDevice(IsAuto);
+            if (dev < 0 && fp32 != "" && _devices.Any(d => SingleOnly(d.Index)) && !_devices.Any(d => d.Usable)) return "no device with double precision" + fp32;
             if (dev < 0)
                 return _devices.Any(d => SingleOnly(d.Index)) && !_devices.Any(d => d.Usable)
                     ? "no device with double precision (the rate-equation kernels exist in double only)" : "no usable device selected";
             var info = _devices[dev];
-            if (!info.DoublePrecision) return "device #" + dev + " " + info.Name + " has no double precision (the rate-equation kernels exist in double only)";
+            if (!info.DoublePrecision) return "device #" + dev + " " + info.Name + " has no double precision" + (fp32 != "" ? fp32 : " (the rate-equation kernels exist in double only)");
             long work = job.Work;
             if (work < MinPoints(false)) return "small problem (" + work + " channel-slice steps < gpuMinPoints " + MinPoints(false) + ")";
             long needed = job.DeviceBytes;

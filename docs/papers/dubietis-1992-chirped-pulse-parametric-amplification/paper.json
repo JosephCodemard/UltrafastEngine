@@ -4,7 +4,7 @@
   "doi": "10.1016/0030-4018(92)90070-8",
   "openAccess": false,
   "fullTextRead": true,
-  "readMethod": "macOS PDFKit text layer (4 pages) plus page images at 1.8x; figures 2 and 3 were read off the images (shapes only). The PDF and figures are not in the repository.",
+  "scope": "The paper is used in full; figures 2 and 3 are used for shape only. The PDF and figures are not in the repository.",
   "topic": "OPCPA: fibre-chirped 1.055 um pulses amplified by 2e4 in BBO, compressed to 70 fs",
   "referenceNumbers": [
     {"key": "seed", "value": "Nd:glass oscillator, 1.7 ps (Gaussian assumed), 27 cm^-1 wide, 1.055 um", "where": "p. 437", "status": "read"},

@@ -23,6 +23,11 @@ namespace UltrafastEngine.Engine
         public Material Material { get; set; }
         public List<LinearTerm> Background { get; } = new List<LinearTerm>();
         public bool CarrierResolved { get; set; }
+        /// <summary>THz split (rad/s) of carrier-resolved propagation: the low-frequency record lies below it and the nonlinear drive there uses
+        /// the index at that frequency (docs/reference/thz.md); 0: off.</summary>
+        public double ThzSplitRad { get; set; }
+        /// <summary>The element has a tilted pulse front (pulseFrontTiltDeg &gt; 0): carrier-resolved propagation only.</summary>
+        public bool TiltedPulseFront { get; set; }
         /// <summary>Kerr lens of the 1-D beam: null (off), "peak" or "pulseWeighted" (<see cref="KerrLens"/>); <see cref="KerrLensModel"/> is "secondMoment" or "paraxial".</summary>
         public string KerrLens { get; set; }
         public string KerrLensModel { get; set; } = "secondMoment";
@@ -32,7 +37,7 @@ namespace UltrafastEngine.Engine
         public double TrackedIndex { get; set; } = 1.0;
         private NonlinearSegment Copy(NonlinearMedium medium, IBeamModel beam, IEnumerable<LinearTerm> background)
         {
-            var s = new NonlinearSegment { Medium = medium, Beam = beam, LengthM = LengthM, Material = Material, CarrierResolved = CarrierResolved, KerrLens = KerrLens, KerrLensModel = KerrLensModel, BeamFromTracking = BeamFromTracking, TrackedIndex = TrackedIndex };
+            var s = new NonlinearSegment { Medium = medium, Beam = beam, LengthM = LengthM, Material = Material, CarrierResolved = CarrierResolved, KerrLens = KerrLens, KerrLensModel = KerrLensModel, BeamFromTracking = BeamFromTracking, TrackedIndex = TrackedIndex, ThzSplitRad = ThzSplitRad, TiltedPulseFront = TiltedPulseFront };
             s.Background.AddRange(background);
             return s;
         }
@@ -67,10 +72,17 @@ namespace UltrafastEngine.Engine
         public List<LinearTerm> Pre { get; } = new List<LinearTerm>();
         public NonlinearSegment Nonlinear { get; set; }
         public List<LinearTerm> Post { get; } = new List<LinearTerm>();
+        /// <summary>The element an index or attenuation override is evaluated for (time, pass, element; docs/reference/models.md#time-in-the-index),
+        /// or null. The executor sets its pass and reference lab time before each run of the element.</summary>
+        public Models.ModifierContext IndexContext { get; set; }
         /// <summary>Optional: called with the pulse entering the element just before it is executed (run-time
         /// adjustments such as a gain scaled to a target output, and reports that need the actual pulse).</summary>
         public Action<Pulses.PulseField, ElementRecord> Prepare { get; set; }
         public SurfaceInfo Surface { get; set; }
+        /// <summary>The material of a bulk-kind element, after overrides and the environment (null for other elements).</summary>
+        public Material ThzMaterial { get; set; }
+        /// <summary>What the element does to a carried THz field (physics.carryThz; Engine/ThzLedger.cs), or null.</summary>
+        public ThzAction Thz { get; set; }
         /// <summary>Elements that are more than linear terms + a nonlinear segment (spatial, crystal, user, lens...).</summary>
         public IActiveElement Active { get; set; }
         public bool Probe { get; set; }
@@ -80,6 +92,15 @@ namespace UltrafastEngine.Engine
         public Dictionary<string, VirtualInput> VirtualInputs { get; } = new Dictionary<string, VirtualInput>(StringComparer.OrdinalIgnoreCase);
         public Optics.BeamState BeamIn { get; set; }
         public Optics.BeamState BeamOut { get; set; }
+        /// <summary>The tracked beam just behind the front face (inside the element), set for an element whose front face is tilted or curved;
+        /// null otherwise (the beam inside is then the entrance beam). The element's own beam models (bulk, spatial bulk) start from it.</summary>
+        public Optics.BeamState BeamInside { get; set; }
+        /// <summary>The tracked beam at the back vertex, inside the element just before its back face, set (with <see cref="BeamInside"/>) for an
+        /// element whose faces are tilted or curved; null otherwise. The back face's nonlinear coating and the ghost overlap of curved faces use it.</summary>
+        public Optics.BeamState BeamAtBackVertex { get; set; }
+        /// <summary>Compile steps that need the tracked beam inside the element (they run after beam tracking, also when tracking is off): the
+        /// back face's coating area, the ghost overlap of curved faces.</summary>
+        internal List<Action> AfterTracking { get; } = new List<Action>();
         /// <summary>Largest delay (s, either sign) of satellite pulses the element creates (ghost replicas): the grid
         /// planner makes room for them.</summary>
         public double SatelliteDelayS { get; set; }
@@ -105,6 +126,24 @@ namespace UltrafastEngine.Engine
         /// <summary>Passes through <see cref="TrackLenses"/> (a multipass amplifier) and the free path between them.</summary>
         public int TrackPasses { get; set; } = 1;
         public double TrackPassGapM { get; set; }
+        /// <summary>The material inside the element (the index its end faces see from inside), set by the element's compiler; null
+        /// when the element has no material of its own (Engine/CompilerCoatedFace.cs).</summary>
+        public Material InsideMaterial { get; set; }
+        /// <summary>The element's end faces ("faces", or a plate's coatings); null when it has none (Engine/CompilerCoatedFace.cs).</summary>
+        public Optics.FaceSet Faces { get; set; }
+        /// <summary>The faces read early by an element that needs the radii before AddFaceTerms (a thick lens); AddFaceTerms uses it instead of reading again.</summary>
+        public Optics.FaceSet FacesRead { get; set; }
+        /// <summary>Values the element reports in its record (summary.json), for example a thick lens's cardinal points.</summary>
+        public Dictionary<string, double> ReportedValues { get; } = new Dictionary<string, double>();
+        /// <summary>Nonlinear coating segments of the element's surfaces (a mirror's or an interface's <c>coating.nonlinear</c>): each runs before
+        /// its anchor term in Pre (CoatingFaceSegment.cs); empty for every other element.</summary>
+        public List<FaceSegmentSlot> FaceSegments { get; } = new List<FaceSegmentSlot>();
+        /// <summary>Nonlinear face coatings an active element runs itself (an amplifier's faces, crossed on every pass), with the number of crossings of
+        /// each (0 when it is found at run time); the grid planner's B estimate only.</summary>
+        public List<(CoatingFaceSegment Segment, int Crossings)> PassSegments { get; } = new List<(CoatingFaceSegment, int)>();
+        /// <summary>Group delay (s, of omega) of parts of an active element the linear terms do not show, for the grid planner (an
+        /// amplifier's faces, crossed on every pass); null when none.</summary>
+        public Func<double, double> ActiveGroupDelay { get; set; }
 
         public IEnumerable<LinearTerm> AllLinear => Pre.Concat(Nonlinear?.Background ?? Enumerable.Empty<LinearTerm>()).Concat(Post);
 
@@ -116,6 +155,11 @@ namespace UltrafastEngine.Engine
     {
         public SystemDescription System { get; set; }
         public RunSpec Run { get; set; }
+        /// <summary>The input beam of the run (its override, else the system's), a "cellMode" one solved into its Gaussian; null without one.</summary>
+        public JsonObject InputBeam { get; internal set; }
+        internal Lazy<double> InputPeakPower;
+        /// <summary>Peak power of the input pulse (W), the default power of a "cellMode" beam.</summary>
+        public double InputPeakPowerW => InputPeakPower.Value;
         public ModelRegistry Registry { get; set; }
         public FrequencyGrid Grid { get; set; }
         public PulseField Input { get; set; }
@@ -125,6 +169,8 @@ namespace UltrafastEngine.Engine
         public List<string> Warnings { get; } = new List<string>();
         public Dictionary<string, Material> Materials { get; } = new Dictionary<string, Material>(StringComparer.OrdinalIgnoreCase);
         public GridPlanner.GridPlan GridPlan { get; set; }
+        /// <summary>The planner's estimate of the total B-integral (rad), NaN if the system has no nonlinear element planned for.</summary>
+        internal double BIntegralEstimateRad { get; set; } = double.NaN;
         public double RequestedOmega0 { get; set; }
         /// <summary>Tracked Gaussian beam at the system input (null when beam tracking is off).</summary>
         public Optics.BeamState BeamAtInput { get; set; }
@@ -145,12 +191,16 @@ namespace UltrafastEngine.Engine
     {
         public static readonly string[] ElementTypes =
             { "beamSplitter", "polarizingSplitter", "leakMirror", "dichroic", "delay", "dispersion", "bulk", "gap", "fiber", "interface", "mirror", "grating", "gratingPair", "chirpedMirror", "aperture", "filter", "waveplate", "polarizer", "rotator", "probe", "custom", "lens", "user", "crystal", "gain", "amplifier", "saturableAbsorber", "sesam", "oscillator",
-              "plate", "ndFilter", "thinFilmPolarizer", "faradayRotator", "wavefront", "mask", "modulator", "prism", "resonator" };
+              "plate", "ndFilter", "thinFilmPolarizer", "faradayRotator", "wavefront", "mask", "modulator", "prism", "resonator", "bidirectional" };
 
         private sealed class Ctx
         {
             public SystemDescription Sys; public RunSpec Run; public ModelRegistry Reg; public OverrideSet Ov; public CompiledRun Out;
             public HashSet<OverrideRule> Used = new HashSet<OverrideRule>();
+            /// <summary>Modifier rules (add / transform) already reported with "User override active" (one warning per rule).</summary>
+            public HashSet<OverrideRule> ModifierWarned = new HashSet<OverrideRule>();
+            /// <summary>Elements compiled so far per pass key (material name): the pass of a Sequential element at compile time.</summary>
+            public Dictionary<string, int> PassCount = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
             public BasisTracker Basis = new BasisTracker();
             public Material EnvAir;
             public bool AirReferenced;
@@ -176,7 +226,10 @@ namespace UltrafastEngine.Engine
             Func<double, (double Rx, double Ry)> reflect;
             Func<double, double, double> phaseR = null, phaseT = null;   // (omega, reference omega): GDD about the beam's own carrier
             string a = "a", b = "b", cPort = "c", dPort = "d", keep = "c";
-            switch (type)
+            // a coating stack (Engine/CompilerSplitterCoating.cs) replaces the parametric splitting ratio; without one the splitter is as before
+            var stackCoefficients = ReadSplitterCoating(c, e, ce, type);
+            if (stackCoefficients != null) { reflect = null; if (type == "leakmirror") { a = "in"; b = "back"; cPort = "leak"; dPort = "out"; keep = "out"; } }
+            else switch (type)
             {
                 case "beamsplitter":
                 {
@@ -236,7 +289,10 @@ namespace UltrafastEngine.Engine
             VirtualInput onB = null;
             if (!c.Out.Graph.IsBranched && ce.VirtualInputs.TryGetValue(b, out onB) && onB.CoherentWith == null)
                 throw new JsonException("in a Sequential system the virtual beam on port " + b + " must give coherentWith: \"input\" (only one pulse continues, so an incoherent sum cannot be held)");
-            var bs = new BeamSplitterElement(e.Type, reflect, phaseR, phaseT, e.Json.GetInt("side", 1) == 2 ? -1 : 1, a, b, cPort, dPort, port, c.Out.Graph.IsBranched ? null : onB);
+            double side = e.Json.GetInt("side", 1) == 2 ? -1 : 1;
+            var bs = stackCoefficients != null
+                ? new BeamSplitterElement(e.Type, stackCoefficients, side, a, b, cPort, dPort, port, c.Out.Graph.IsBranched ? null : onB)
+                : new BeamSplitterElement(e.Type, reflect, phaseR, phaseT, side, a, b, cPort, dPort, port, c.Out.Graph.IsBranched ? null : onB);
             if (type == "beamsplitter" || type == "polarizingsplitter") AddSplitterGlass(c, src, ce, bs);
             ce.Active = bs;
         }
@@ -290,9 +346,16 @@ namespace UltrafastEngine.Engine
         {
             Plugins.PluginManager.EnsureLoaded();
             registry = registry ?? ModelRegistry.CreateDefault();
+            // signals (docs/reference/models.md#signals): the run spec's replace the system file's by name; a registry fork resolves them
+            var signalNotes = new List<string>();
+            var signals = SignalSet.Build(sys.Signals, run.Signals, registry, signalNotes);
+            if (signals.Count > 0) registry = registry.WithSignals(signals);
             var c = new Ctx { Sys = sys, Run = run, Reg = registry, Ov = new OverrideSet(), Out = new CompiledRun { System = sys, Run = run, Registry = registry } };
+            c.Out.Notes.AddRange(signalNotes);
             c.Ov.AddRange(sys.Overrides);
             c.Ov.AddRange(run.Overrides);
+            foreach (var r in c.Ov.Rules) r.CheckMode();   // a mode the property does not take (transform on timeResponse, add on n2) is an error
+            foreach (var r in c.Ov.Rules) LayerPerturbation.CheckRule(r);   // layer rules: target, property, no time (Physics/LayerOverrides.cs)
             c.Out.Notes.AddRange(sys.MigrationNotes);
             c.Out.Notes.AddRange(run.MigrationNotes);
             // unknown keys (typos, options of another element type) against the option registry
@@ -334,6 +397,17 @@ namespace UltrafastEngine.Engine
             // ---- Gaussian beam tracking (q parameters through the system)
             string btMode = (run.Physics.BeamTracking ?? "auto").ToLowerInvariant();
             var ibj = run.InputBeam ?? sys.InputBeam;
+            double omegaRun = c.Omega0;
+            var compiled = c.Out;
+            c.Out.InputPeakPower = new Lazy<double>(() =>
+            {
+                // asked for only by a "cellMode" beam without "peakPowerW"
+                compiled.Notes.Add("cellMode beam: peak power of the input pulse; give peakPowerW for the power in the cell.");
+                return PeakOfInput(run.Pulse, run.Grid, omegaRun);
+            });
+            if (Lasers.CellModeBeam.Is(ibj))
+                ibj = BeamSpec(c, ModelSpec.FromJson(ibj, ModelSource.SystemData, "inputBeam")).Json;
+            c.Out.InputBeam = ibj;
             if (btMode != "off" && btMode != "false" && ibj != null)
             {
                 c.Track = Optics.BeamState.FromGaussianSpec(ibj, lambda0);
@@ -401,6 +475,8 @@ namespace UltrafastEngine.Engine
                 var crystal = ce.Active as Crystals.CrystalElement;
                 if (crystal != null && crystal.PortTiltXRad.TryGetValue("out", out double crystalTilt)) c.TiltX = crystalTilt;
                 c.TiltX += e.Json.GetDouble("tiltXRad", 0);
+                // a wedge between an element's faces deviates the beam (a prism's deviation belongs to the unfolded beam path and is only reported)
+                if (ce.Faces != null && ce.Faces.Tilted && !string.Equals(e.Type, "prism", StringComparison.OrdinalIgnoreCase)) c.TiltX += ce.Faces.DeviationRad;
                 foreach (var port in Ports.Outputs(e)) { c.PortOmega[e.Id + ":" + port] = c.Omega0; c.PortTiltX[e.Id + ":" + port] = c.TiltX; }
                 // a crystal's ports differ in colour and, for crossing beams, in direction
                 if (crystal != null)
@@ -412,6 +488,7 @@ namespace UltrafastEngine.Engine
             foreach (var loop in c.Out.Graph.Stages.Where(s => s.Loop != null).Select(s => s.Loop))
                 if (loop.Members.All(id => c.Out.Elements.First(x => string.Equals(x.Id, id, StringComparison.OrdinalIgnoreCase)).GroupDelayAt(c.Out.RequestedOmega0) == 0))
                     throw new JsonException("The loop entered at '" + loop.Entry + "' has no delay around it: give it a path.");
+            WarnContextualMaterialsOutsideBulk(c);
             var ids = c.Out.Elements.GroupBy(x => x.Id, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1).Select(g => g.Key).ToList();
             if (ids.Count > 0) c.Out.Warnings.Add("Duplicate element ids: " + string.Join(", ", ids) + " (overrides and probes address the first match).");
 
@@ -438,14 +515,34 @@ namespace UltrafastEngine.Engine
             {
                 ce.Nonlinear.CarrierResolved = fm == "carrier" || (fm == "auto" && ce.Nonlinear.Medium.NeedsCarrierResolution);
                 // WP X2: a cubic-anisotropic Kerr medium runs the vector (x, y) carrier-resolved form, which takes Kerr and Raman only
-                if (ce.Nonlinear.CarrierResolved && ce.Nonlinear.Medium.HasCubicAnisotropy && (ce.Nonlinear.Medium.ExtraResponses.Count > 0 || ce.Nonlinear.Medium.Rotational != null))
-                    throw new ModelException("element '" + ce.Id + "': carrier-resolved propagation in a cubic-anisotropic Kerr medium (XPW) is vector and takes the Kerr and Raman responses only; "
-                        + "this element also has " + string.Join(", ", ce.Nonlinear.Medium.ExtraResponses.Select(r => r.Description).Concat(ce.Nonlinear.Medium.Rotational != null ? new[] { "rotational Raman" } : new string[0]))
-                        + ". Use physics.fieldMode \"envelope\" or remove kerrAnisotropy.");
-                if (ce.Nonlinear.CarrierResolved && !ce.Nonlinear.Medium.HasCubicAnisotropy && Math.Abs(c.Out.Input.Ay.Sum(z => z.Magnitude)) > 0)
-                    c.Out.Warnings.Add("Element '" + ce.Id + "': carrier-resolved propagation is scalar (x); the y component is propagated linearly only.");
+                var vwhy = ce.Nonlinear.CarrierResolved && ce.Nonlinear.Medium.HasCubicAnisotropy ? FieldProblem.VectorResponseReason(ce.Nonlinear.Medium) : null;
+                if (vwhy != null)
+                    throw new ModelException("element '" + ce.Id + "': carrier-resolved propagation in a cubic-anisotropic Kerr medium (XPW) is vector and takes the Kerr and Raman responses only, plus the built-in plasma; "
+                        + "this element has " + vwhy + " (" + string.Join(", ", ce.Nonlinear.Medium.ExtraResponses.Select(r => r.Description).Concat(ce.Nonlinear.Medium.Rotational != null ? new[] { "rotational Raman" } : new string[0]))
+                        + "). Use physics.fieldMode \"envelope\", remove that response, or remove kerrAnisotropy.");
+                if (ce.Nonlinear.Medium.HasKerrSpectrum) ReportKerrSpectrumRange(c, ce, ce.Nonlinear.Medium);
+                if (!ce.Nonlinear.CarrierResolved && ce.Nonlinear.TiltedPulseFront)
+                    throw new ModelException("element '" + ce.Id + "': pulseFrontTiltDeg needs carrier-resolved propagation (physics.fieldMode \"carrier\" or \"auto\"); the envelope model has no THz.");
+                if (!ce.Nonlinear.CarrierResolved && ce.Nonlinear.ThzSplitRad > 0)
+                    c.Out.Notes.Add("element " + ce.Id + ": the THz split acts in carrier-resolved propagation only (physics.fieldMode \"carrier\"); the envelope model has no THz output");
+                if (ce.Nonlinear.CarrierResolved && !ce.Nonlinear.Medium.ReplaceKerr && (ce.Nonlinear.Medium.N4 != 0 || ce.Nonlinear.Medium.N6 != 0))
+                {
+                    int need = ce.Nonlinear.Medium.N6 != 0 ? 7 : 5;
+                    if (run.Physics.FieldHarmonic < need)
+                        c.Out.Notes.Add("element " + ce.Id + ": carrier-resolved higher-order Kerr makes harmonic " + need.ToString(CultureInfo.InvariantCulture) + "; physics.fieldHarmonic " + run.Physics.FieldHarmonic.ToString("G4", CultureInfo.InvariantCulture)
+                            + " may fold it back onto the pulse (raise it to " + need.ToString(CultureInfo.InvariantCulture) + " where the harmonics matter)");
+                }
+                if (ce.Nonlinear.CarrierResolved && !ce.Nonlinear.Medium.HasCubicAnisotropy && Math.Abs(c.Out.Input.Ay.Sum(z => z.Magnitude)) > 0 && !FieldProblem.UsesVectorForPlasma(ce.Nonlinear.Medium))
+                {
+                    var why2 = ce.Nonlinear.Medium.ExtraResponses.Any(r => r is PlasmaResponse) ? FieldProblem.VectorResponseReason(ce.Nonlinear.Medium) : null;
+                    c.Out.Warnings.Add("Element '" + ce.Id + "': carrier-resolved propagation is scalar (x); the y component is propagated linearly only" + (why2 != null ? " (the plasma could use both components, but " + why2 + "; use linear polarisation along x, physics.fieldMode \"envelope\", or remove that term)" : "") + ".");
+                }
             }
 
+            CompileThz(c);
+
+            foreach (var r in c.Ov.Rules.Where(r => !c.Used.Contains(r) && string.Equals(r.Property, "population", StringComparison.OrdinalIgnoreCase)))
+                throw new ModelException("Override " + r.Target + " / population (" + r.Origin + ") matched no element that takes a population: a population acts in bulk elements (plates, windows, rods, gaps; the 1-D and spatial models) and, with \"layer\", in the layers of a mirror or an interface in reflection (carriers.model \"level1.5\"); crystals, fibres, gain media and coatings in transmission do not take populations in this version. Check the target and, for a layer, the element and \"face\".");
             foreach (var r in c.Ov.Rules)
                 if (!c.Used.Contains(r) && !r.Target.StartsWith("material:", StringComparison.OrdinalIgnoreCase))
                     c.Out.Warnings.Add("Override " + r.Target + " / " + r.Property + " (" + r.Origin + ") matched nothing.");
@@ -480,7 +577,7 @@ namespace UltrafastEngine.Engine
 
         private static CompilerServices Services(Ctx c) => new CompilerServices
         {
-            System = c.Sys, Run = c.Run, Registry = c.Reg, Provenance = c.Out.Provenance, Omega0 = c.Omega0, Warnings = c.Out.Warnings, Notes = c.Out.Notes,
+            System = c.Sys, Run = c.Run, CompiledFn = () => c.Out, Registry = c.Reg, Provenance = c.Out.Provenance, Omega0 = c.Omega0, Warnings = c.Out.Warnings, Notes = c.Out.Notes,
             TiltXRad = c.TiltX,
             FedTiltX = (id, port) =>
             {
@@ -495,6 +592,7 @@ namespace UltrafastEngine.Engine
             MaterialLookup = n => GetMaterial(c, n),
             NumFn = (e, k, f) => Num(c, e, k, f), StrFn = (e, k, f) => Str(c, e, k, f), FindFn = (e, k) => Find(c, e, k),
             PropertiesFn = e => ReadSpatialProperties(c, e),
+            FieldFn = (e, k, neutral) => ResolveField(c, e, k, neutral, out _, out _),
             TrackedFn = n => TrackedBeam(c, n),
             TrackFn = () => c.Track,
             SetTrackFn = t => c.Track = t,
@@ -547,6 +645,7 @@ namespace UltrafastEngine.Engine
             state = c.EnvSet.StateFor(e.Id, z.Item1, z.Item2, envAir, gapAir, c.Out.Warnings, out var regions);
             if (state == null) return null;
             var m = EnvironmentSetting.Build(state, st => AirIndexFor(c, st));
+            foreach (var w in m.Warnings) { string ww = "environment of " + e.Id + ": " + w; if (!c.Out.Warnings.Contains(ww)) c.Out.Warnings.Add(ww); }
             if (state.IsAir) { m.Name = "Air"; UseEnvironmentAir(m, m.Index); }
             else m.Provenance["index"] = (m.Index.Description, ModelSource.SystemData, "system environment");
             double L = e.Json.GetDouble("lengthM", 0);
@@ -591,15 +690,17 @@ namespace UltrafastEngine.Engine
                 if (c.EnvAirInGaps && string.Equals(MaterialLibrary.Canonical(name), "Air", StringComparison.OrdinalIgnoreCase)) UseEnvironmentAir(m, c.EnvAir.Index);
             }
             ApplyMaterialOverrides(c, m, name);
+            foreach (var w in m.Warnings) if (!c.Out.Warnings.Contains(w)) c.Out.Warnings.Add("material '" + name + "': " + w);
             c.Out.Materials[name] = m;
             return m;
         }
 
-        /// <summary>Material-targeted overrides (rules that name <paramref name="ruleName"/>), lowest source first so higher sources win.</summary>
+        /// <summary>Material-targeted overrides (rules that name <paramref name="ruleName"/>): the replace rules lowest source first so higher
+        /// sources win, then the add / transform rules of index and attenuation on top of the result (docs/reference/models.md#modes).</summary>
         private static void ApplyMaterialOverrides(Ctx c, Material m, string ruleName)
         {
             string name = ruleName;
-            foreach (var r in c.Ov.Rules.Where(r => r.Matches("material", name, null)).OrderBy(r => r.Source))
+            foreach (var r in c.Ov.Rules.Where(r => r.Mode == OverrideMode.Replace && !r.IsLayerRule && r.Matches("material", name, null)).OrderBy(r => r.Source).ThenBy(r => r.Order))
             {
                 var o = new JsonObject();
                 string key = r.Property;
@@ -608,6 +709,393 @@ namespace UltrafastEngine.Engine
                 MaterialLibrary.Apply(m, o, c.Reg, r.Source, r.Origin);
                 c.Used.Add(r);
             }
+            foreach (var prop in new[] { "index", "attenuation" })
+            {
+                var rules = c.Ov.FindModifiers("material", name, null, prop);
+                if (rules.Count == 0) continue;
+                var mods = rules.Select(r => ValueModifier.Create(r, prop, c.Reg)).ToList();
+                var top = rules.OrderBy(r => r.Source).ThenBy(r => r.Order).Last();
+                (string Value, ModelSource Source, string Origin) had = m.Provenance.TryGetValue(prop, out var p0) ? p0 : (prop == "index" ? m.Index.Description : m.Attenuation?.Description ?? "none", ModelSource.MaterialDefault, "built-in library");
+                string desc;
+                if (prop == "index")
+                {
+                    // k_engine comes from the material's attenuation; an "exprIm" makes the modified index the material's absorption
+                    // (alpha = 2 omega k / c), as a replace-mode index that gives both n and alpha does (MaterialLibrary.Apply)
+                    m.Index = ModifiedIndex.Wrap(m.Index, mods, m.Attenuation);
+                    desc = m.Index.Description;
+                    if (m.Index is ModifiedIndex mi && mi.ChangesAttenuation)
+                    {
+                        m.Attenuation = (IAttenuation)m.Index;
+                        var srcA = had.Source > top.Source ? had.Source : top.Source;
+                        m.Provenance["attenuation"] = (m.Attenuation.Description, srcA, string.Join("; ", rules.Where(r => mods[rules.IndexOf(r)].HasImaginary).Select(r => r.Origin)));
+                    }
+                }
+                else { m.Attenuation = ModifiedAttenuation.Wrap(m.Attenuation, mods); desc = m.Attenuation.Description; }
+                // the modified value takes the highest source of its parts: a modified index from an override beats traced group-delay data
+                var src = had.Source > top.Source ? had.Source : top.Source;
+                m.Provenance[prop] = (desc, src, string.Join("; ", new[] { had.Origin }.Concat(rules.Select(r => r.Origin))));
+                foreach (var r in rules) WarnModifier(c, r, "material " + (m.Name ?? name), desc);
+            }
+            // n2: one number at the run's carrier (lambda0 / omega0 of the input pulse; an element rule sees the element's carrier)
+            {
+                var rules = c.Ov.FindModifiers("material", name, null, "n2");
+                if (rules.Count > 0)
+                {
+                    double w0 = c.Out.RequestedOmega0 > 0 ? c.Out.RequestedOmega0 : c.Omega0;
+                    (string Value, ModelSource Source, string Origin) had = m.Provenance.TryGetValue("n2", out var p0) ? p0 : (m.N2.ToString("G4", CultureInfo.InvariantCulture) + " m^2/W", ModelSource.MaterialDefault, "built-in library");
+                    m.N2 = ScalarModifiers.Resolve(m.N2, rules, w0, c.Reg, null, out string how);
+                    var top = rules.Last();
+                    string desc = m.N2.ToString("G6", CultureInfo.InvariantCulture) + " m^2/W (" + had.Value + " + " + how + ")";
+                    m.Provenance["n2"] = (desc, had.Source > top.Source ? had.Source : top.Source, string.Join("; ", new[] { had.Origin }.Concat(rules.Select(r => r.Origin))));
+                    foreach (var r in rules) WarnModifier(c, r, "material " + (m.Name ?? name), desc);
+                }
+            }
+            // plasma inputs of a solid (bandGapEv, effectiveMass, neutralDensityM3, collisionTimeS, recombinationTimeS): add / transform on the
+            // catalogue value (the replace rules were applied above); a material without band-gap data has no base for them
+            foreach (var key in MaterialLibrary.IonizationKeys)
+            {
+                var rules = c.Ov.FindModifiers("material", name, null, key);
+                if (rules.Count == 0) continue;
+                var d = MaterialLibrary.IonizationCopy(m, key);
+                if ((m.Ionization ?? SolidIonizationData.For(m.Name)) == null && !m.Provenance.ContainsKey(key))
+                    throw new ModelException(rules[0].Origin + ": mode " + OverrideRule.ModeName(rules[0].Mode) + " on " + key + " of material " + (m.Name ?? name) + " needs a base value, and the material has no ionization data in the catalogue. Use mode replace with the number (plus bandGapEv, effectiveMass and neutralDensityM3).");
+                double w0 = c.Out.RequestedOmega0 > 0 ? c.Out.RequestedOmega0 : c.Omega0;
+                double v = ScalarModifiers.Resolve(MaterialLibrary.GetIonization(d, key), rules, w0, c.Reg, null, out string how);
+                CheckWhole(key, v, rules.Last(), "material " + name);
+                MaterialLibrary.SetIonization(d, key, v);
+                m.Ionization = d;
+                var top = rules.Last();
+                m.Provenance[key] = (v.ToString("G6", CultureInfo.InvariantCulture) + " (" + how + ")", top.Source, string.Join("; ", rules.Select(r => r.Origin)));
+                foreach (var r in rules) WarnModifier(c, r, "material " + (m.Name ?? name), key + " = " + v.ToString("G6", CultureInfo.InvariantCulture) + " (" + how + ")");
+            }
+            // raman in add mode: the added kernels and the material's own, each at unit integral, averaged (fR stays the material's)
+            {
+                var rules = c.Ov.FindModifiers("material", name, null, "raman");
+                if (rules.Count > 0)
+                {
+                    m.Raman = AddDelayedResponses(c, m.Raman, rules);
+                    var top = rules.Last();
+                    (string Value, ModelSource Source, string Origin) had = m.Provenance.TryGetValue("raman", out var p0) ? p0 : ("", ModelSource.MaterialDefault, "built-in library");
+                    string desc = m.Raman.Description + ", fR = " + m.RamanFraction.ToString("G3", CultureInfo.InvariantCulture);
+                    m.Provenance["raman"] = (desc, had.Source > top.Source ? had.Source : top.Source, string.Join("; ", new[] { had.Origin }.Concat(rules.Select(r => r.Origin))));
+                    foreach (var r in rules) WarnModifier(c, r, "material " + (m.Name ?? name), desc);
+                }
+            }
+        }
+
+        /// <summary>Mark an add / transform rule used and give its one "User override active" warning.</summary>
+        private static void WarnModifier(Ctx c, OverrideRule r, string where, string desc)
+        {
+            c.Used.Add(r);
+            if (c.ModifierWarned.Add(r))
+                c.Out.Warnings.Add("User override active: " + r.Target + " / " + r.Property + " (" + OverrideRule.ModeName(r.Mode) + ", " + r.Origin + ") on " + where + ": " + desc + ".");
+        }
+
+        /// <summary>A Raman response with add-mode responses (<see cref="ModifiedDelayedResponse"/>).</summary>
+        private static IDelayedResponse AddDelayedResponses(Ctx c, IDelayedResponse b, IReadOnlyList<OverrideRule> rules)
+        {
+            var added = new List<IDelayedResponse>(); var weights = new List<double>();
+            foreach (var r in rules)
+            {
+                if (r.Model == null || r.RawValue.Kind == JsonKind.Bool) throw new ModelException(r.Origin + ": mode add on raman needs a delayed-response model (for example {\"kind\": \"dampedOscillator\", ...}).");
+                var h = c.Reg.Create<IDelayedResponse>("delayedResponse", r.Model) ?? throw new ModelException(r.Origin + ": mode add on raman needs a delayed-response model with a kernel; kind " + r.Model.Kind + " has none.");
+                added.Add(h); weights.Add(r.Weight);
+            }
+            return added.Count == 0 ? b : new ModifiedDelayedResponse(b, added, weights);
+        }
+
+        /// <summary>A scalar element property with the add / transform rules of that element applied (n2; the carrier of the element).</summary>
+        private static double ResolveScalar(Ctx c, SystemElement e, string property, double value, ref ModelSource src, out string how)
+        {
+            how = null;
+            var rules = c.Ov.FindModifiers("element", e.Id, e.Type, property);
+            if (rules.Count == 0) return value;
+            value = ScalarModifiers.Resolve(value, rules, c.Omega0, c.Reg, e.Id, out how);
+            CheckWhole(property, value, rules.Last(), e.Id);
+            var top = rules.Last();
+            if (top.Source > src) src = top.Source;
+            foreach (var r in rules) WarnModifier(c, r, "element " + e.Id, value.ToString("G6", CultureInfo.InvariantCulture) + " (" + how + ")");
+            return value;
+        }
+
+        /// <summary>The rules on property "ionizationRate" that address element <paramref name="e"/> (by id or type), its material or global,
+        /// applied to the channels of <paramref name="pr"/>: per channel the winning replace rule (highest source, the later one on a tie), then the add
+        /// and transform rules in order. A rule without "channel" acts on every channel; a channel the plasma does not have is an error listing the
+        /// channels. Each rule warns once ("User override active") and is recorded in the provenance; a rate that keeps the element off the device
+        /// (a model function, a rate of time or position) gives a note naming it.</summary>
+        private static void ApplyIonizationRateRules(Ctx c, SystemElement e, Material m, PlasmaResponse pr, CompiledElement ce)
+        {
+            const string prop = "ionizationRate";
+            var rules = c.Ov.Rules.Where(r => !r.IsLayerRule && string.Equals(r.Property, prop, StringComparison.OrdinalIgnoreCase)
+                && (r.Matches("element", e.Id, e.Type) || r.Matches("material", m.Name, null) || r.Matches("global", null, null))).ToList();
+            if (rules.Count == 0) return;
+            foreach (var r in rules)
+            {
+                c.Used.Add(r);
+                if (r.Channel != null && !pr.Channels.Any(ch => string.Equals(ch.Name, r.Channel, StringComparison.OrdinalIgnoreCase)))
+                    throw new ModelException(r.Origin + ": ionizationRate channel \"" + r.Channel + "\" is not a channel of the plasma in element " + e.Id + " (material " + m.Name + "). Channels: "
+                        + string.Join(", ", pr.Channels.Select(ch => ch.Name)) + " (a gas: its species; a solid: the material name).");
+            }
+            string Fingerprint(string name)
+            {
+                var spec = (c.Run.Signals ?? new List<SignalSpec>()).LastOrDefault(x => x.Name == name) ?? c.Sys.Signals.LastOrDefault(x => x.Name == name);
+                return spec != null ? spec.Fingerprint() : name;
+            }
+            double n0 = pr.N0;
+            foreach (var ch in pr.Channels)
+            {
+                var mine = rules.Where(r => r.Channel == null || string.Equals(r.Channel, ch.Name, StringComparison.OrdinalIgnoreCase)).ToList();
+                if (mine.Count == 0) continue;
+                OverrideRule rep = null;
+                foreach (var r in mine) if (r.Mode == OverrideMode.Replace && (rep == null || r.Source >= rep.Source)) rep = r;
+                var ordered = mine.Where(r => r.Mode != OverrideMode.Replace).OrderBy(r => r.Source).ThenBy(r => r.Order).ToList();
+                if (rep != null) ordered.Insert(0, rep);
+                foreach (var r in mine.Where(r => r.Mode == OverrideMode.Replace && r != rep))
+                    c.Out.Warnings.Add("ionizationRate rule " + r.Target + " (" + r.Origin + ") on channel " + ch.Name + " of element " + e.Id + " is shadowed by the replace rule of " + rep.Origin + ".");
+                string builtIn = ch.Rate.Description;
+                foreach (var r in ordered)
+                {
+                    ch.Rate = ExpressionIonizationRate.Create(r, ch, ch.Rate, c.Omega0, n0, c.Reg, Fingerprint);
+                    WarnModifier(c, r, "element " + e.Id + " channel " + ch.Name, ch.Rate.Description);
+                }
+                var top = ordered.Last();
+                var pe = c.Out.Provenance.Record("element:" + e.Id, prop + " " + ch.Name, ch.Rate.Description, ordered.Max(r => r.Source), string.Join("; ", ordered.Select(r => r.Origin)));
+                pe.Shadowed.Add("built-in: " + builtIn);
+                if (ch.Rate is ExpressionIonizationRate u)
+                {
+                    if (u.ReadsSignals != null) pr.Signals = u.ReadsSignals;
+                    if (u.DeviceReason != null) ce.Notes.Add("ionizationRate: " + u.DeviceReason);
+                }
+            }
+        }
+
+        /// <summary>A plasma and the populations coupled to it persist together or not at all: one without the other would break the count of
+        /// electrons between the gas and the states. Their scope and dark time are the plasma's.</summary>
+        private static void CheckCoupledPersist(SystemElement e, PlasmaPersistence plasma, List<PopulationResponse> coupled)
+        {
+            foreach (var p in coupled)
+            {
+                var m = p.Model;
+                string who = "element " + e.Id + ": population " + m.Label + " (couplesTo plasma)";
+                if (plasma == null)
+                {
+                    if (m.Persist) throw new ModelException(who + " has \"persist\" but the plasma does not: the electron density would reset while the states persist. Add ionization.persist with the same scope, or remove persist.");
+                    continue;
+                }
+                if (!m.Persist) throw new ModelException(who + " does not persist but ionization.persist keeps the plasma: the density would persist while the states reset. Give the population \"persist\" with the same scope, or remove ionization.persist.");
+                if (m.PersistByLabel != plasma.ByLabel) throw new ModelException(who + ": persist.scope must be the scope of ionization.persist (\"" + (plasma.ByLabel ? "label" : "element") + "\"): the states are kept with the plasma.");
+                if (!double.IsNaN(m.DarkTimeS) && m.DarkTimeS != plasma.DarkTimeS) throw new ModelException(who + ": persist.darkTimeS differs from ionization.persist.darkTimeS; the states and the plasma cross one dark gap. Give the same value, or leave the population's out.");
+                if (plasma.DiffusionM2PerS > 0) throw new ModelException(who + ": ionization.diffusionM2PerS cannot be used with it (the states do not move, so diffusing electrons and ions would separate from the electrons the states hold). Remove diffusionM2PerS or couplesTo.");
+                if (m.ReadsSignals) throw new ModelException(who + " reads signals: ionization.persist cannot evaluate it over the dark gap (a signal is known in the time window only). Remove persist, or write the rates without signals.");
+            }
+        }
+
+        /// <summary>The rules on properties "recombination" (alias "trapping") and "avalanche" that address element <paramref name="e"/> (by id or
+        /// type), its material or global, as state-dependent rates of the plasma <paramref name="pr"/> (Physics/UserPlasmaRates.cs): per property the
+        /// winning replace rule (highest source, the later one on a tie), then the add and transform rules in order. Each rule warns once ("User
+        /// override active") and is recorded in the provenance; the element runs on the CPU (a note names the hook).</summary>
+        private static void ApplyStateRateRules(Ctx c, SystemElement e, Material m, PlasmaResponse pr, CompiledElement ce)
+        {
+            string Fingerprint(string name)
+            {
+                var spec = (c.Run.Signals ?? new List<SignalSpec>()).LastOrDefault(x => x.Name == name) ?? c.Sys.Signals.LastOrDefault(x => x.Name == name);
+                return spec != null ? spec.Fingerprint() : name;
+            }
+            foreach (var kind in new[] { StateRateKind.Recombination, StateRateKind.Avalanche, StateRateKind.CollisionRate })
+            {
+                string[] props = kind == StateRateKind.Recombination ? new[] { "recombination", "trapping" } : kind == StateRateKind.CollisionRate ? new[] { "collisionRate" } : new[] { "avalanche" };
+                var mine = c.Ov.Rules.Where(r => !r.IsLayerRule && props.Any(p => string.Equals(r.Property, p, StringComparison.OrdinalIgnoreCase))
+                    && (r.Matches("element", e.Id, e.Type) || r.Matches("material", m.Name, null) || r.Matches("global", null, null))).ToList();
+                if (mine.Count == 0) continue;
+                OverrideRule rep = null;
+                foreach (var r in mine) if (r.Mode == OverrideMode.Replace && (rep == null || r.Source >= rep.Source)) rep = r;
+                var ordered = mine.Where(r => r.Mode != OverrideMode.Replace).OrderBy(r => r.Source).ThenBy(r => r.Order).ToList();
+                if (rep != null) ordered.Insert(0, rep);
+                foreach (var r in mine.Where(r => r.Mode == OverrideMode.Replace && r != rep))
+                {
+                    c.Used.Add(r);
+                    c.Out.Warnings.Add(props[0] + " rule " + r.Target + " (" + r.Origin + ") on element " + e.Id + " is shadowed by the replace rule of " + rep.Origin + ".");
+                }
+                var hooks = pr.Hooks ?? (pr.Hooks = new PlasmaRateHooks());
+                var list = kind == StateRateKind.Recombination ? hooks.Recombination : kind == StateRateKind.CollisionRate ? hooks.CollisionRate : hooks.Avalanche;
+                if (kind == StateRateKind.CollisionRate && pr.ElectronTemperature == null)
+                    throw new ModelException("element " + e.Id + ": a collisionRate rule needs ionization.electronTemperature on the element");
+                if (kind == StateRateKind.Avalanche && pr.ElectronTemperature?.AvalancheHeatFraction > 0)
+                    throw new ModelException("element " + e.Id + ": avalancheHeatFraction acts on the built-in avalanche; user avalanche rules choose their energy with energyFrom. Remove avalancheHeatFraction or the avalanche rule.");
+                if (kind == StateRateKind.CollisionRate && pr.FrequencyResolved)
+                    throw new ModelException("element " + e.Id + ": a collision rate that changes in time acts at the carrier: set ionization.frequencyResolved false");
+                string builtIn = kind == StateRateKind.Recombination
+                    ? "rho/tau_rec + beta rho^2 (tau_rec = " + pr.RecombinationTimeS.ToString("R", CultureInfo.InvariantCulture) + " s, beta = " + pr.RecombinationBetaM3PerS.ToString("R", CultureInfo.InvariantCulture) + " m^3/s)"
+                    : kind == StateRateKind.CollisionRate ? "1 / tau_c (tau_c = " + pr.CollisionTimeS.ToString("R", CultureInfo.InvariantCulture) + " s)"
+                    : pr.Avalanche ? "sigma I / U rho (Drude)" : "none (ionization.avalanche false)";
+                foreach (var r in ordered)
+                {
+                    var rule = StateRateRule.Create(r, kind, pr, c.Reg, Fingerprint);
+                    list.Add(rule);
+                    WarnModifier(c, r, "element " + e.Id, rule.Description);
+                }
+                var pe = c.Out.Provenance.Record("element:" + e.Id, props[0], string.Join("; ", list.Select(x => x.Description)), ordered.Max(r => r.Source), string.Join("; ", ordered.Select(r => r.Origin)));
+                pe.Shadowed.Add("built-in: " + builtIn);
+                ce.Notes.Add(props[0] + ": " + hooks.DeviceReason);
+                if (hooks.ReadsSignals != null && pr.Signals == null) pr.Signals = hooks.ReadsSignals;
+            }
+        }
+
+        /// <summary>The rules on property "plasmaIndex" that address element <paramref name="e"/> (by id or type), its material or global, as the
+        /// density-to-index map of the plasma <paramref name="pr"/> (Physics/UserPlasmaIndex.cs): the winning replace rule (highest source, the later
+        /// one on a tie), then the add and transform rules in order. Each rule warns once ("User override active") and is recorded in the
+        /// provenance; notes say that the user map acts at the carrier only and that the CPU runs the element.</summary>
+        private static void ApplyPlasmaIndexRules(Ctx c, SystemElement e, Material m, PlasmaResponse pr, CompiledElement ce)
+        {
+            var states = pr.Populations.SelectMany(p => p.Model.StateNames).ToList();
+            const string prop = "plasmaIndex";
+            var mine = c.Ov.Rules.Where(r => !r.IsLayerRule && string.Equals(r.Property, prop, StringComparison.OrdinalIgnoreCase)
+                && (r.Matches("element", e.Id, e.Type) || r.Matches("material", m.Name, null) || r.Matches("global", null, null))).ToList();
+            if (mine.Count == 0) return;
+            string Fingerprint(string name)
+            {
+                var spec = (c.Run.Signals ?? new List<SignalSpec>()).LastOrDefault(x => x.Name == name) ?? c.Sys.Signals.LastOrDefault(x => x.Name == name);
+                return spec != null ? spec.Fingerprint() : name;
+            }
+            OverrideRule rep = null;
+            foreach (var r in mine) if (r.Mode == OverrideMode.Replace && (rep == null || r.Source >= rep.Source)) rep = r;
+            var ordered = mine.Where(r => r.Mode != OverrideMode.Replace).OrderBy(r => r.Source).ThenBy(r => r.Order).ToList();
+            if (rep != null) ordered.Insert(0, rep);
+            foreach (var r in mine.Where(r => r.Mode == OverrideMode.Replace && r != rep))
+            {
+                c.Used.Add(r);
+                c.Out.Warnings.Add(prop + " rule " + r.Target + " (" + r.Origin + ") on element " + e.Id + " is shadowed by the replace rule of " + rep.Origin + ".");
+            }
+            var hooks = pr.IndexHooks ?? (pr.IndexHooks = new PlasmaIndexHooks());
+            foreach (var r in ordered)
+            {
+                var rule = PlasmaIndexRule.Create(r, c.Reg, Fingerprint, states, pr.ElectronTemperature != null);
+                hooks.Rules.Add(rule);
+                WarnModifier(c, r, "element " + e.Id, rule.Description);
+            }
+            var pe = c.Out.Provenance.Record("element:" + e.Id, prop, hooks.Description, ordered.Max(r => r.Source), string.Join("; ", ordered.Select(r => r.Origin)));
+            pe.Shadowed.Add("built-in: Drude " + (pr.FrequencyResolved ? "at every frequency" : "at the carrier") + (pr.Absorption ? " with inverse bremsstrahlung" : " (absorption off)"));
+            ce.Notes.Add(prop + ": the user index map acts at the carrier only (an instantaneous index in carrier-resolved mode); ionization.frequencyResolved applies to the built-in Drude part only"
+                + (hooks.ReplacesBuiltIn ? ", which the replace rule removes" : ""));
+            if (hooks.ReplacesBuiltIn && pr.Avalanche)
+                ce.Notes.Add(prop + ": the replace rule removes the inverse-bremsstrahlung absorption that pays for the avalanche electrons; the absorption (dk) of the user map books the field's loss, and the run warns when the avalanche takes more energy than that dk absorbs");
+            ce.Notes.Add(prop + ": " + hooks.DeviceReason);
+            if (hooks.ReadsSignals != null && pr.Signals == null) pr.Signals = hooks.ReadsSignals;
+        }
+
+        /// <summary>The rules on property "population" that address element <paramref name="e"/> (by id or type), its material or global, as user
+        /// populations (Physics/UserPopulation.cs) in the order of their source and position. Each rule warns once ("User override active") and is
+        /// recorded in the provenance; notes say that the states run with RK4 on the CPU and reset at every pass. State names and labels must be
+        /// unique within the element.</summary>
+        private static List<PopulationResponse> CollectPopulations(Ctx c, SystemElement e, Material m, CompiledElement ce)
+        {
+            const string prop = "population";
+            var mine = c.Ov.Rules.Where(r => !r.IsLayerRule && string.Equals(r.Property, prop, StringComparison.OrdinalIgnoreCase)
+                && (r.Matches("element", e.Id, e.Type) || r.Matches("material", m.Name, null) || r.Matches("global", null, null))).OrderBy(r => r.Source).ThenBy(r => r.Order).ToList();
+            var list = new List<PopulationResponse>();
+            if (mine.Count == 0) return list;
+            string Fingerprint(string name)
+            {
+                var spec = (c.Run.Signals ?? new List<SignalSpec>()).LastOrDefault(x => x.Name == name) ?? c.Sys.Signals.LastOrDefault(x => x.Name == name);
+                return spec != null ? spec.Fingerprint() : name;
+            }
+            var stateNames = new HashSet<string>(StringComparer.Ordinal); var labels = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var r in mine)
+            {
+                var model = PopulationModel.Create(r, c.Reg, Fingerprint);
+                if (!labels.Add(model.Label)) throw new ModelException(model.Origin + ": element " + e.Id + " already has a population labelled \"" + model.Label + "\"; give each population its own \"label\".");
+                foreach (var sn in model.StateNames)
+                    if (!stateNames.Add(sn)) throw new ModelException(model.Origin + ": state \"" + sn + "\" is already a state of another population of element " + e.Id + "; state names must be unique within an element.");
+                var resp = new PopulationResponse(model, m.IndexAt(c.Omega0));
+                list.Add(resp);
+                WarnModifier(c, r, "element " + e.Id, model.Description);
+                c.Out.Provenance.Record("element:" + e.Id, prop, model.Description, r.Source, r.Origin);
+                ce.Notes.Add(prop + " " + model.Label + ": " + (model.IsCallback ? "the history callback computes the states (one call per evaluation; the element is not cached)" : "the states are integrated with classical RK4 (sub-steps with rate x step <= "
+                    + RateSystem.MaxRateStep.ToString(CultureInfo.InvariantCulture) + ", the intensity interpolated linearly between samples)") + (model.Persist
+                    ? " from initialM3 on the first pass and from the states the previous pass left, relaxed with the light off, on later passes; "
+                    : " from initialM3 at the start of the time window at every pass; ") + resp.DeviceReason);
+            }
+            return list;
+        }
+
+        /// <summary>The engine's own value of a plasma input of a material (for add / transform on "ionization.KEY"): the material's data
+        /// (catalogue) for a solid, NaN where there is none.</summary>
+        private static double IonizationBase(Material m, string key)
+        {
+            if (m.IsGas) return double.NaN;
+            var d = m.Ionization ?? SolidIonizationData.For(m.Name);
+            if (d == null) return double.NaN;
+            switch (key)
+            {
+                case "bandGapEv": return d.BandGapEv;
+                case "effectiveMass": return d.EffectiveMass;
+                case "neutralDensityM3": return d.NeutralDensityM3;
+                case "collisionTimeS": return d.CollisionTimeS;
+                case "recombinationTimeS": return d.RecombinationTimeS;
+                default: return double.NaN;
+            }
+        }
+
+        /// <summary>An integer property (a count, a photon number) must stay a whole number after add / transform rules.</summary>
+        private static void CheckWhole(string property, double value, OverrideRule rule, string where)
+        {
+            if (!OverridableProperties.IsInteger(property)) return;
+            if (double.IsNaN(value) || double.IsInfinity(value) || value != Math.Floor(value))
+                throw new ModelException(rule.Origin + ": " + property + " of " + where + " is a whole number, but the " + OverrideRule.ModeName(rule.Mode) + " rule gives "
+                    + value.ToString("R", CultureInfo.InvariantCulture) + ". Change the expression so that the result is an integer (round(...)).");
+        }
+
+        /// <summary>Overridable numbers of a nested object of an element ("ionization", "lidt"): the replace rules and the add / transform rules on
+        /// the dotted names ("ionization.sigmaK") applied to a copy of <paramref name="obj"/>. A key the object does not hold takes
+        /// <paramref name="baseOf"/> (the engine's own value, or NaN when it has none: add / transform then ask for the key to be written).</summary>
+        private static JsonObject OverlayNested(Ctx c, SystemElement e, JsonObject obj, string prefix, Func<string, double> baseOf)
+        {
+            JsonObject copy = null;
+            foreach (var key in OverridableProperties.KeysOf(prefix))
+            {
+                string prop = prefix + "." + key;
+                var rep = Find(c, e, prop);
+                var mods = c.Ov.FindModifiers("element", e.Id, e.Type, prop);
+                if (rep == null && mods.Count == 0) continue;
+                if (copy == null) { copy = new JsonObject(); if (obj != null) foreach (var kv in obj) copy.Set(kv.Key, kv.Value); }
+                double v;
+                if (rep != null) v = rep.RawValue.AsDouble();
+                else if (copy.Has(key)) v = copy.GetDouble(key, double.NaN);
+                else
+                {
+                    v = baseOf != null ? baseOf(key) : double.NaN;
+                    if (double.IsNaN(v)) throw new ModelException(mods[0].Origin + ": mode " + OverrideRule.ModeName(mods[0].Mode) + " on " + prop + " of element " + e.Id + " needs a base value: the engine has none for it. Write \"" + key + "\" in the " + prefix + " object, or use mode replace.");
+                }
+                var src = rep?.Source ?? ModelSource.SystemData;
+                if (mods.Count > 0)
+                {
+                    v = ScalarModifiers.Resolve(v, mods, c.Omega0, c.Reg, e.Id, out var how);
+                    CheckWhole(prop, v, mods.Last(), "element " + e.Id);
+                    foreach (var r in mods) WarnModifier(c, r, "element " + e.Id, prop + " = " + v.ToString("G6", CultureInfo.InvariantCulture) + " (" + how + ")");
+                }
+                else CheckWhole(prop, v, rep, "element " + e.Id);
+                copy.Set(key, v);
+            }
+            return copy ?? obj;
+        }
+
+        /// <summary>A position-dependent field of an element (indexProfile, absorptionProfile, n2Scale, dopingProfile): the winning replace
+        /// rule or the element's own key, then the add / transform rules on top; base <paramref name="neutral"/> when neither gives one.
+        /// Null when there is nothing at all.</summary>
+        private static ISpatialField ResolveField(Ctx c, SystemElement e, string key, double neutral, out ModelSource src, out string origin)
+        {
+            var spec = Model(c, e, key, out src);
+            origin = spec?.Origin;
+            var f = spec != null ? c.Reg.Create<ISpatialField>("field", spec) : null;
+            if (f is FunctionField ff) ff.ElementId = e.Id;
+            var rules = c.Ov.FindModifiers("element", e.Id, e.Type, key);
+            if (rules.Count == 0) return f;
+            f = ModifiedField.Create(f ?? new ConstantField(neutral), rules, c.Reg, e.Id);
+            var top = rules.Last();
+            if (spec == null || top.Source > src) src = top.Source;
+            origin = string.Join("; ", new[] { origin }.Where(x => x != null).Concat(rules.Select(r => r.Origin)));
+            foreach (var r in rules) WarnModifier(c, r, "element " + e.Id, f.Description);
+            return f;
         }
 
         // ================================================================================== overrides helpers
@@ -622,9 +1110,10 @@ namespace UltrafastEngine.Engine
         private static double Num(Ctx c, SystemElement e, string property, double fallback, out ModelSource src)
         {
             var r = Find(c, e, property);
-            if (r != null) { src = r.Source; return r.RawValue.AsDouble(); }
-            src = e.Json.Has(property) ? ModelSource.SystemData : ModelSource.EngineDefault;
-            return e.Json.GetDouble(property, fallback);
+            double v;
+            if (r != null) { src = r.Source; v = r.RawValue.AsDouble(); }
+            else { src = e.Json.Has(property) ? ModelSource.SystemData : ModelSource.EngineDefault; v = e.Json.GetDouble(property, fallback); }
+            return ResolveScalar(c, e, property, v, ref src, out _);   // add / transform rules (n2 only: OverrideRule.SupportedModes)
         }
 
         private static double Num(Ctx c, SystemElement e, string property, double fallback) => Num(c, e, property, fallback, out _);
@@ -685,6 +1174,7 @@ namespace UltrafastEngine.Engine
                 case "aperture": CompileAperture(c, e, ce); break;
                 case "mask": CompileMask(c, e, ce); break;
                 case "modulator": CompileModulator(c, e, ce); break;
+                case "bidirectional": CompileBidirectional(c, e, ce); break;
                 case "prism": CompilePrism(c, e, ce); break;
                 case "filter": case "custom":
                 {
@@ -709,6 +1199,7 @@ namespace UltrafastEngine.Engine
                 {
                     // the glass of a real polariser (a Glan prism, a crystal or film polariser) adds its dispersion before the polarising action
                     double pth = Num(c, e, "thicknessM", 0);
+                    if (e.Json.Has("material")) ce.InsideMaterial = GetMaterial(c, Str(c, e, "material", null));
                     if (e.Json.Has("material") && pth > 0)
                     {
                         var pm = GetMaterial(c, Str(c, e, "material", null));
@@ -745,13 +1236,54 @@ namespace UltrafastEngine.Engine
                 case "lens":
                 {
                     double f = Num(c, e, "focalLengthM", double.NaN);
-                    if (double.IsNaN(f) || f == 0) throw new JsonException("lens needs a non-zero focalLengthM.");
                     var medium = GetMaterial(c, Str(c, e, "medium", "Air"));
                     Material lm = e.Json.Has("material") ? GetMaterial(c, Str(c, e, "material", null)) : null;
-                    double fxl = Num(c, e, "focalLengthXM", f), fyl = Num(c, e, "focalLengthYM", f);
-                    var lensAb = AberrationFrom(c, e, lm != null ? lm.IndexAt(c.Omega0) - medium.IndexAt(c.Omega0) : 0.5);
-                    ce.Active = new Optics.SurfaceOpticsElement("thin lens", fxl, fyl, lm, medium, c.Omega0, lensAb);
+                    ce.InsideMaterial = lm;
                     double th = Num(c, e, "thicknessM", 0);
+                    double fxl = Num(c, e, "focalLengthXM", f), fyl = Num(c, e, "focalLengthYM", f);
+                    // a thick lens: the radii of its faces give the focal lengths (lensmaker equation with the thickness term)
+                    var lensFaces = ReadFaces(c, e, false);
+                    ce.FacesRead = lensFaces;
+                    bool thick = lensFaces != null && lensFaces.Curved;
+                    if (thick)
+                    {
+                        if (lm == null) throw new JsonException("element '" + e.Id + "': a lens with radii of curvature needs \"material\" (the glass the radii refer to) and \"thicknessM\".");
+                        double n0 = lm.IndexAt(c.Omega0), nm0 = medium.IndexAt(c.Omega0);
+                        var tx = Optics.FaceCurvature.ThickLens(n0, nm0, lensFaces.Front.RadiusXM, lensFaces.Back.RadiusXM, th);
+                        var ty = Optics.FaceCurvature.ThickLens(n0, nm0, lensFaces.Front.RadiusYM, lensFaces.Back.RadiusYM, th);
+                        void Check(double given, double got, string key)
+                        {
+                            if (!double.IsNaN(given) && Math.Abs(given - got) > 1e-6 * Math.Abs(got))
+                                throw new JsonException(string.Format(CultureInfo.InvariantCulture,
+                                    "element '{0}': \"{1}\" = {2:G8} m but the radii and thickness give an effective focal length of {3:G8} m at the carrier -- give the radii alone (\"{1}\" is then optional) or make them agree.", e.Id, key, given, got));
+                        }
+                        Check(Num(c, e, "focalLengthXM", f), tx.EffectiveFocalLengthM, e.Json.Has("focalLengthXM") ? "focalLengthXM" : "focalLengthM");
+                        Check(Num(c, e, "focalLengthYM", f), ty.EffectiveFocalLengthM, e.Json.Has("focalLengthYM") ? "focalLengthYM" : "focalLengthM");
+                        fxl = tx.EffectiveFocalLengthM; fyl = ty.EffectiveFocalLengthM;
+                        ce.ReportedValues["lensEffectiveFocalLengthM"] = tx.EffectiveFocalLengthM;
+                        ce.ReportedValues["lensBackFocalLengthM"] = tx.BackFocalLengthM;
+                        ce.ReportedValues["lensFrontFocalLengthM"] = tx.FrontFocalLengthM;
+                        ce.ReportedValues["lensPrincipalPlaneBackM"] = tx.BackPrincipalPlaneM;
+                        ce.ReportedValues["lensPrincipalPlaneFrontM"] = tx.FrontPrincipalPlaneM;
+                        if (!double.IsInfinity(fxl) && Math.Abs(fxl - fyl) > 1e-9 * Math.Abs(fxl)) ce.ReportedValues["lensEffectiveFocalLengthYM"] = ty.EffectiveFocalLengthM;
+                        ce.Notes.Add(string.Format(CultureInfo.InvariantCulture, "thick lens: effective focal length {0:G8} m, back focal length {1:G8} m (principal planes {2:G5} / {3:G5} m inside the back / front vertex); a carried transverse profile gets the sag phase screens of the two faces with diffraction through the glass between them (the lens focuses the profile)", tx.EffectiveFocalLengthM, tx.BackFocalLengthM, tx.BackPrincipalPlaneM, tx.FrontPrincipalPlaneM));
+                        // pulse-front delay at the tracked beam radius (Bor, Opt. Lett. 14, 119 (1989)): r^2 lambda (-dn/dlambda) / (2 c f (n - 1)), f (n - 1) from the radii;
+                        // positive: the pulse front at r is ahead of the axis's (relative to the phase front). It uses the x radii of the faces (RadiusXM) and
+                        // the geometric mean of the tracked beam's x and y radii, and the glass's own dispersion (a lens in vacuum or air)
+                        double geom = 1 / ((double.IsInfinity(lensFaces.Front.RadiusXM) ? 0 : 1 / lensFaces.Front.RadiusXM) - (double.IsInfinity(lensFaces.Back.RadiusXM) ? 0 : 1 / lensFaces.Back.RadiusXM));
+                        if (c.Track != null && !double.IsInfinity(geom))
+                        {
+                            double lam0 = 2 * Math.PI * PhysicalConstants.SpeedOfLightMPerS / c.Omega0, dl = 1e-3 * lam0;
+                            double nA = lm.IndexAt(2 * Math.PI * PhysicalConstants.SpeedOfLightMPerS / (lam0 - dl)), nB = lm.IndexAt(2 * Math.PI * PhysicalConstants.SpeedOfLightMPerS / (lam0 + dl));
+                            double dndl = (nB - nA) / (2 * dl), rB = Math.Sqrt(c.Track.RadiusX * c.Track.RadiusY);
+                            ce.ReportedValues["lensPulseFrontDelayAtBeamRadiusS"] = Transverse.FaceScreen.BorPulseFrontDelayS(rB, lam0, 2, dndl, geom);   // n - 1 = 1: f (n - 1) = geom
+                        }
+                    }
+                    else if (double.IsNaN(f) || f == 0) throw new JsonException("lens needs a non-zero focalLengthM (or, with \"material\" and \"thicknessM\", the radiusOfCurvatureM of its faces).");
+                    var lensAb = AberrationFrom(c, e, lm != null ? lm.IndexAt(c.Omega0) - medium.IndexAt(c.Omega0) : 0.5);
+                    var lensEl = new Optics.SurfaceOpticsElement(thick ? "thick lens (sag screens of its faces)" : "thin lens", fxl, fyl, lm, medium, c.Omega0, lensAb);
+                    if (thick) { lensEl.ThickFaces = lensFaces; lensEl.ThicknessM = th; }
+                    ce.Active = lensEl;
                     if (lm != null && th > 0) ce.Pre.Add(new BulkTerm(lm, th));
                     else if (lm != null) ce.Notes.Add("lens: the material sets the chromatic focal length only; give thicknessM (the glass on axis) for its dispersion (GDD, TOD)");
                     c.Out.Provenance.Record("element:" + e.Id, "lens", ce.Active.Description, ModelSource.SystemData, "system file");
@@ -798,13 +1330,19 @@ namespace UltrafastEngine.Engine
                     Lasers.ResonatorCompiler.Compile(Services(c), e, ce);
                     break;
                 default:
-                    if (Plugins.PluginManager.TryGetElementCompiler(e.Type, out var pc)) { pc(Services(c), e, ce); break; }
+                    if (Plugins.PluginManager.TryGetElementCompiler(e.Type, out var pc))
+                    {
+                        if (Plugins.PluginManager.ElementConflicts.TryGetValue(e.Type, out var clash) && !c.Out.Warnings.Contains(clash)) c.Out.Warnings.Add(clash);
+                        pc(Services(c), e, ce); break;
+                    }
                     if (string.Equals(e.Type, "transform", StringComparison.OrdinalIgnoreCase))
-                        throw new JsonException("element '" + e.Id + "' is a \"transform\", which needs the fitting plugin (not installed: see `ultrafast plugins list` and docs/plugins/installing.md).");
+                        throw new JsonException("element '" + e.Id + "' is a \"transform\", which needs the fitting plugin; " + Plugins.PluginManager.MissingPluginHint("fitting") + ".");
                     throw new JsonException(UnknownElementMessage(e.Type, e.Id));
             }
-            if ((type == "bulk" || type == "crystal" || type == "gain" || type == "amplifier" || type == "lens") && e.Json.Has("ghosts"))
-                AddElementGhosts(c, e, ce, type);
+            // end faces (flat, normal incidence): before the ghosts, which reflect from them
+            if (FaceElementTypes.Contains(type)) AddFaceTerms(c, e, ce, type);
+            if ((type == "bulk" || type == "medium" || type == "crystal" || type == "gain" || type == "amplifier" || type == "lens") && e.Json.Has("ghosts"))
+                AddElementGhosts(c, e, ce, type == "medium" ? "bulk" : type);
             // additive filters on any element ("property": "filter", "mode": "add")
             foreach (var r in c.Ov.FindAdditive("element", e.Id, e.Type, "filter"))
             {
@@ -813,6 +1351,15 @@ namespace UltrafastEngine.Engine
                 if (f is ExpressionFilter ef) ef.Omega0 = c.Omega0;
                 ce.Post.Add(new FilterTerm(f, "filter"));
                 c.Out.Provenance.Record("element:" + e.Id, "filter (added)", f.Description, r.Source, r.Origin);
+            }
+            // nonlinear coating segments: the index in Pre of the term each runs before, counted over the terms that stay (losses off drops flat ones)
+            foreach (var slot in ce.FaceSegments)
+            {
+                var terms = slot.InPost ? ce.Post : ce.Pre;
+                int at = terms.IndexOf(slot.Anchor);
+                if (at < 0) throw new InvalidOperationException("element '" + e.Id + "': the nonlinear coating's surface term is missing from the element's linear terms");
+                at = c.Run.Physics.Losses ? at : terms.Take(at).Count(t => !(t.IsFlat && t.Mechanism != "dispersion"));
+                if (slot.InPost) slot.AtPost = at; else slot.AtPre = at;
             }
             // scalar polarisation option collapses Jones terms
             if (string.Equals(c.Run.Physics.Polarization, "scalar", StringComparison.OrdinalIgnoreCase))
@@ -827,6 +1374,7 @@ namespace UltrafastEngine.Engine
             }
             if (c.Track != null) TrackBeam(c, e, ce, type);
             ce.BeamOut = c.Track?.Clone();
+            foreach (var a in ce.AfterTracking) a();
             return ce;
         }
 
@@ -875,9 +1423,67 @@ namespace UltrafastEngine.Engine
         /// <summary>Advance the tracked Gaussian beam through one element (docs/reference/beam-tracking.md).</summary>
         private static void TrackBeam(Ctx c, SystemElement e, CompiledElement ce, string type)
         {
+            // tilted faces (not a plate or prism, which track their own faces): refraction at the front face, the element, refraction at the back face
+            bool faces = ce.Faces != null && (ce.Faces.Tilted || ce.Faces.Curved) && FaceElementTypes.Contains(type);
+            if (faces)
+            {
+                TrackFace(c, ce, true);
+                ce.BeamInside = c.Track.Clone();
+                PatchBeamInside(ce);
+            }
             TrackBeamCore(c, e, ce, type);
+            if (faces)
+            {
+                ce.BeamAtBackVertex = c.Track.Clone();
+                TrackFace(c, ce, false);
+            }
             if (!c.StcTrack) c.Track.ClearCouplings();
             else AddCouplingDispersion(c, ce, c.Track.TakePendingDispersion());
+        }
+
+        /// <summary>The element's beam models were built from the tracked beam at the entrance (before the front face); with a tilted or curved
+        /// front face they start from the beam behind it (Optics/FaceCurvature.cs; docs/reference/components.md#curved-faces).</summary>
+        private static void PatchBeamInside(CompiledElement ce)
+        {
+            if (ce.Nonlinear != null && ce.Nonlinear.BeamFromTracking)
+                ce.Nonlinear = ce.Nonlinear.WithBeam(ce.BeamInside.ToModel(ce.Nonlinear.TrackedIndex));
+            else if (ce.Active is Transverse.SpatialBulkElement sb && sb.BeamFromTracking)
+                sb.Beam = ce.BeamInside.ToModel(sb.TrackedIndex);
+            else if (ce.Active is Crystals.CrystalElement xe && xe.BeamFromTracking)
+            {
+                xe.Beam = ce.BeamInside.ToModel(xe.TrackedIndex);
+                ce.Notes.Add("beam: the tracked Gaussian beam behind the tilted or curved front face (" + xe.Beam.Description + ")");
+            }
+        }
+
+        /// <summary>
+        /// Curved faces and the transverse field (docs/reference/components.md#curved-faces): a spatial bulk element with faces at normal
+        /// incidence takes them as sag phase screens (Transverse/FaceScreen.cs); a 1-D element leaves a carried profile to be rescaled at the
+        /// next spatial element from the tracked beam, which includes the faces (a note says so); the spatial grid of a crystal or gain
+        /// element, and tilted curved faces on a spatial bulk element, do not apply the sag (a warning says so).
+        /// </summary>
+        private static void AttachCurvedFaces(Ctx c, SystemElement e, CompiledElement ce, Optics.FaceSet fs)
+        {
+            if (!fs.Curved || ce.Active is Optics.SurfaceOpticsElement) return;
+            if (ce.Active is Transverse.SpatialBulkElement sb && !fs.Tilted)
+            {
+                sb.Faces = fs;
+                ce.Notes.Add("faces: the curved faces act on the spatial grid as sag phase screens (front face on a carried profile, back face on the field leaving)");
+                return;
+            }
+            bool spatialHere = ce.Active is Transverse.SpatialBulkElement || (ce.Active is IActiveElement ae && ae.TransverseAware);
+            bool spatialAnywhere = spatialHere || (c.Run.Physics.Transverse != null && Transverse.TransverseSpec.FromJson(c.Run.Physics.Transverse).IsSpatial)
+                || c.Sys.Elements.Any(x => x.Json.Has("transverse") && Transverse.TransverseSpec.FromJson(x.Json["transverse"]).IsSpatial);
+            if (!spatialAnywhere) return;
+            if (spatialHere)
+            {
+                string msg = "Element '" + e.Id + "': its curved faces focus the tracked Gaussian beam only; the element's spatial grid does not apply their sag ("
+                    + (fs.Tilted ? "tilted curved faces are not taken as phase screens" : "only bulk elements, lenses and mirrors take the faces' sag on a spatial grid")
+                    + ") -- where the field must be focused on the grid, use a lens or curved mirror element, or untilted faces on a bulk element.";
+                if (!c.Out.Warnings.Contains(msg)) c.Out.Warnings.Add(msg);
+                ce.Notes.Add("faces: curved faces act on the tracked beam only; the spatial grid is not focused by them");
+            }
+            else ce.Notes.Add("faces: a carried transverse profile is rescaled at the next spatial element from the tracked beam, which includes the curved faces");
         }
 
         private static void TrackBeamCore(Ctx c, SystemElement e, CompiledElement ce, string type)
@@ -895,7 +1501,13 @@ namespace UltrafastEngine.Engine
                 {
                     double f = Num(c, e, "focalLengthM", double.NaN);
                     double fx = Num(c, e, "focalLengthXM", f), fy = Num(c, e, "focalLengthYM", f);
-                    t.LensInMedium(fx, fy, IndexOrOne(c, Str(c, e, "medium", "Air")));
+                    if (ce.Faces != null && ce.Faces.Curved)
+                    {
+                        // thick lens: the curved faces act in TrackFace; between them the beam crosses the glass
+                        string glass = Str(c, e, "material", null);
+                        t.Propagate(Num(c, e, "thicknessM", 0), IndexOrOne(c, glass), IndexOf(c, glass));
+                    }
+                    else t.LensInMedium(fx, fy, IndexOrOne(c, Str(c, e, "medium", "Air")));
                     break;
                 }
                 case "interface": case "surface": case "mirror": case "grating":
@@ -1087,6 +1699,67 @@ namespace UltrafastEngine.Engine
             }
         }
 
+        /// <summary>n4, n6 and the saturation intensity of the built-in Kerr term: element &gt; override &gt; material, with the add / transform rules.
+        /// The polynomial and the saturating law exclude each other; "replaceKerr": true switches both off with n2.</summary>
+        private static void ApplyHigherOrderKerr(Ctx c, SystemElement e, Material m, NonlinearMedium med)
+        {
+            double Record(string key, double v, ModelSource src, double fromMaterial, string unit)
+            {
+                if (!double.IsNaN(v) && (v != 0 || fromMaterial != 0))
+                    c.Out.Provenance.Record("element:" + e.Id, key, v.ToString("G4", CultureInfo.InvariantCulture) + " " + unit,
+                        src == ModelSource.EngineDefault ? ModelSource.MaterialDefault : src, Find(c, e, key)?.Origin ?? (e.Json.Has(key) ? "element " + e.Id : "material " + m.Name));
+                return v;
+            }
+            double n4 = Num(c, e, "n4M4PerW2", m.N4, out var n4Src), n6 = Num(c, e, "n6M6PerW3", m.N6, out var n6Src);
+            double isat = Num(c, e, "kerrSaturationIntensityWPerM2", m.KerrSaturationIntensityWPerM2, out var satSrc);
+            med.N4 = Record("n4M4PerW2", n4, n4Src, m.N4, "m^4/W^2");
+            med.N6 = Record("n6M6PerW3", n6, n6Src, m.N6, "m^6/W^3");
+            med.KerrSaturationIntensityWPerM2 = Record("kerrSaturationIntensityWPerM2", isat, satSrc, m.KerrSaturationIntensityWPerM2, "W/m^2");
+            if (double.IsNaN(med.N4) || double.IsInfinity(med.N4) || double.IsNaN(med.N6) || double.IsInfinity(med.N6))
+                throw new ModelException("element '" + e.Id + "': n4M4PerW2 and n6M6PerW3 must be finite numbers");
+            bool given = e.Json.Has("kerrSaturationIntensityWPerM2") || Find(c, e, "kerrSaturationIntensityWPerM2") != null
+                || c.Ov.FindModifiers("element", e.Id, e.Type, "kerrSaturationIntensityWPerM2").Count > 0;
+            double sat = med.KerrSaturationIntensityWPerM2;
+            if ((given && double.IsNaN(sat)) || (!double.IsNaN(sat) && !(sat > 0) ) || double.IsInfinity(sat))
+                throw new ModelException("element '" + e.Id + "': kerrSaturationIntensityWPerM2 must be a positive number of W/m^2 (got " + sat.ToString("G4", CultureInfo.InvariantCulture) + "); leave the key out for no saturation");
+            if (med.HasKerrSaturation && (med.N4 != 0 || med.N6 != 0))
+                throw new ModelException("element '" + e.Id + "': both a polynomial Kerr law (n4M4PerW2 " + med.N4.ToString("G4", CultureInfo.InvariantCulture) + ", n6M6PerW3 " + med.N6.ToString("G4", CultureInfo.InvariantCulture)
+                    + ") and a saturating one (kerrSaturationIntensityWPerM2 " + sat.ToString("G4", CultureInfo.InvariantCulture) + "); choose one law (set the other's keys to 0 or leave them out)");
+        }
+
+        /// <summary>The n2 spectrum (element &gt; override &gt; material): only its shape is used, as the ratio to the value at the element's carrier,
+        /// where n2 is the element's resolved value. A table in m^2/W that differs from it there by more than 1e-3 gives a warning.</summary>
+        private static void ApplyKerrSpectrum(Ctx c, SystemElement e, Material m, NonlinearMedium med)
+        {
+            var spec = Model(c, e, "n2Spectrum", out var src);
+            IKerrSpectrum s = spec != null ? c.Reg.Create<IKerrSpectrum>("n2Spectrum", spec) : m.N2Spectrum;
+            if (s == null) return;
+            double w0 = c.Omega0, v0 = s.Value(w0);
+            if (!(v0 > 0 || v0 < 0) || double.IsInfinity(v0))
+                throw new ModelException("element '" + e.Id + "': n2Spectrum (" + s.Description + ") gives " + v0.ToString("G4", CultureInfo.InvariantCulture) + " at the carrier; it must be a finite non-zero number there, as the spectrum is used relative to it");
+            if (med.HasKerrSaturation)
+                throw new ModelException("element '" + e.Id + "': n2Spectrum does not combine with kerrSaturationIntensityWPerM2; remove one of them");
+            med.KerrSpectrum = w => s.Value(w) / v0;
+            if (s is TableKerrSpectrum table) { med.KerrSpectrumTableMin = table.OmegaMin; med.KerrSpectrumTableMax = table.OmegaMax; }
+            c.Out.Provenance.Record("element:" + e.Id, "n2Spectrum", s.Description, spec != null ? src : ModelSource.MaterialDefault, spec != null ? spec.Origin : "material " + m.Name);
+            if (s.IsAbsolute && Math.Abs(v0 - med.N2) > 1e-3 * Math.Abs(med.N2))
+                c.Out.Warnings.Add(string.Format(CultureInfo.InvariantCulture, "Element '{0}': the n2Spectrum table gives {1:G4} m^2/W at the carrier but the element's n2 is {2:G4} m^2/W; the run uses n2 at the carrier and the table's shape. Set n2 to the table value to use the table's magnitude.", e.Id, v0, med.N2));
+        }
+
+        /// <summary>Notes on an n2 spectrum that the grid shows: frequencies where n2 changes sign (no chi(3) drive there) and a table that ends
+        /// inside the input spectrum (down to 1e-4 of its peak).</summary>
+        private static void ReportKerrSpectrumRange(Ctx c, CompiledElement ce, NonlinearMedium med)
+        {
+            var input = c.Out.Input; var w = input.Grid.OmegaAbsolute;
+            if (w.Any(x => x > 0 && !(med.KerrSpectrum(x) > 0)))
+                ce.Notes.Add("n2Spectrum: n2 changes sign inside the frequency grid; the chi(3) terms do not drive those frequencies");
+            if (double.IsNaN(med.KerrSpectrumTableMin)) return;
+            var p = input.SpectralIntensity();
+            double peak = p.Max();
+            if (Enumerable.Range(0, w.Length).Any(i => p[i] > 1e-4 * peak && (w[i] < med.KerrSpectrumTableMin || w[i] > med.KerrSpectrumTableMax)))
+                ce.Notes.Add("n2Spectrum: the input spectrum reaches past the ends of the table; n2 is held constant there");
+        }
+
         /// <summary>Lists, in the provenance and the run notes, the catalogue values of the material that a nonlinear element really used
         /// (a value the run spec or the system file overrides is not listed).</summary>
         private static void ReportNonlinearCatalogue(Ctx c, SystemElement e, Material m, NonlinearMedium med, bool n2Overridden, bool kerrOverridden, bool ramanOverridden)
@@ -1097,7 +1770,7 @@ namespace UltrafastEngine.Engine
             if (!kerrOverridden && med.KerrAnisotropy != 0) U("kerrAnisotropy", "kerrAnisotropy");
             if (!ramanOverridden && med.EffectiveRamanFraction > 0) { U("raman", "raman"); U("ramanFraction", "ramanFraction"); }
             if (med.Rotational != null && c.Run.Physics.Raman)
-                foreach (var key in m.Used.Keys.Where(k => k.StartsWith("rotation:", StringComparison.Ordinal) || k.StartsWith("dephasing:", StringComparison.Ordinal)).ToList()) U(key.Replace(':', '.'), key);
+                foreach (var key in m.Used.Keys.Where(k => k.StartsWith("rotation:", StringComparison.Ordinal) || k.StartsWith("dephasing:", StringComparison.Ordinal) || k.StartsWith("vibration:", StringComparison.Ordinal)).ToList()) U(key.Replace(':', '.'), key);
         }
 
         /// <summary>The ionisation data (band gap or ionisation potential, ...) come from the catalogue unless the ionization block gives them itself.</summary>
@@ -1119,6 +1792,14 @@ namespace UltrafastEngine.Engine
             var prov = c.Out.Provenance; string target = "element:" + e.Id;
             if (m.IsGas)
             {
+                var used = m.GasMixture != null ? m.GasMixture.Select(x => x.Species) : string.Equals(m.GasSpecies, "Air", StringComparison.OrdinalIgnoreCase) ? GasData.AirComposition.Where(x => x.Species != "Ar").Select(x => x.Species) : new[] { m.GasSpecies };
+                string model = spec?.GetString("model", "ppt") ?? "ppt", set = spec != null && spec.Has("moadkCoefficients") && spec["moadkCoefficients"].Kind == JsonKind.Array ? null : "moadk";
+                foreach (var sp in used)
+                {
+                    var entry = GasData.Get(sp)?.Entry;
+                    if (spec != null && spec.GetInt("stages", 1) > 1 && entry?.TryQ("ionizationStages") is CatalogueQuantity sq) prov.UseCatalogue(target, "ionizationStages", sq, sp, c.Out.Notes);
+                    if (string.Equals(model, "moadk", StringComparison.OrdinalIgnoreCase) && set != null && entry?.TryQ("moadk") is CatalogueQuantity mq) prov.UseCatalogue(target, "moadk", mq, sp, c.Out.Notes);
+                }
                 if (spec != null && spec.Has("ionizationEv")) return;
                 var species = m.GasMixture != null ? m.GasMixture.Select(x => x.Species) : string.Equals(m.GasSpecies, "Air", StringComparison.OrdinalIgnoreCase) ? GasData.AirComposition.Select(x => x.Species) : new[] { m.GasSpecies };
                 foreach (var sp in species) { var q = GasData.Get(sp)?.Entry?.TryQ("ionization"); if (q != null) prov.UseCatalogue(target, "ionization", q, sp, c.Out.Notes); }
@@ -1144,6 +1825,15 @@ namespace UltrafastEngine.Engine
             return new SampledLossTerm(omega, powerT, mechanism, description);
         }
 
+        /// <summary>The THz split (rad/s) of a bulk element: a split index's crossover, else the element's thzSplitHz, else physics.thzSplitHz.</summary>
+        private static double ThzSplitRad(Ctx c, SystemElement e, Material m)
+        {
+            if (m.Index is SplitIndex s) return s.CrossoverRad;
+            double hz = Num(c, e, "thzSplitHz", c.Run.Physics.ThzSplitHz);
+            if (!(hz >= 0)) throw new ModelException("element '" + e.Id + "': thzSplitHz must be >= 0 (Hz).");
+            return 2 * Math.PI * hz;
+        }
+
         private static void CompileBulk(Ctx c, SystemElement e, CompiledElement ce, bool isGap)
         {
             var matOv = Find(c, e, "material");
@@ -1163,6 +1853,9 @@ namespace UltrafastEngine.Engine
             }
             ce.LengthM = Num(c, e, "lengthM", double.NaN, out var lenSrc);
             if (double.IsNaN(ce.LengthM) || ce.LengthM < 0) throw new JsonException("needs a non-negative \"lengthM\".");
+            var tvi = BindElementMaterial(c, e, ce, ref m);
+            ce.ThzMaterial = m;
+            ce.InsideMaterial = m;
 
             var background = new List<LinearTerm>();
             var gd = c.Sys.PerWavelength(e, "groupDelayS");
@@ -1186,6 +1879,16 @@ namespace UltrafastEngine.Engine
                     gd != null ? idxSrc : ModelSource.MaterialDefault, gd != null ? "material index overridden -> traced data ignored" : "material");
                 if (m.Used.TryGetValue("index", out var indexQ)) c.Out.Provenance.UseCatalogue("element:" + e.Id, "index", indexQ, m.Name, c.Out.Notes);
             }
+            double tiltDeg = Num(c, e, "pulseFrontTiltDeg", 0);
+            if (!(tiltDeg >= 0 && tiltDeg < 89)) throw new ModelException("element '" + e.Id + "': pulseFrontTiltDeg must lie between 0 and 89 degrees.");
+            double tiltSplit = ThzSplitRad(c, e, m);
+            if (tiltDeg > 0)
+            {
+                if (tiltSplit <= 0) tiltSplit = 0.5 * c.Omega0;
+                var tilt = new TiltedPulseFrontTerm(m, ce.LengthM, tiltDeg * Math.PI / 180, c.Omega0, tiltSplit);
+                background.Add(tilt);
+                c.Out.Provenance.Record("element:" + e.Id, "pulseFrontTiltDeg", tilt.Description + "; lengthM is along the THz direction", ModelSource.SystemData, "system file");
+            }
             var tr = c.Sys.PerWavelength(e, "transmission");
             if (tr != null) background.Add(MakeLoss(tr.Value.Omega, tr.Value.Values, "absorption", ce.Label + " internal transmission"));
             else if (m.Attenuation != null) background.Add(new AttenuationTerm(m.Attenuation, ce.LengthM, m.Name));
@@ -1205,15 +1908,23 @@ namespace UltrafastEngine.Engine
             bool n2InElement = n2r == null && e.Json.Has("n2");   // the element's own n2 (documented: overrides the material's)
             if (n2r != null) med.N2 = n2r.RawValue.AsDouble();
             else if (n2InElement) med.N2 = e.Json.GetDouble("n2", med.N2);
-            c.Out.Provenance.Record("element:" + e.Id, "n2", med.N2.ToString("G4", CultureInfo.InvariantCulture) + " m^2/W", n2r?.Source ?? (n2InElement ? ModelSource.SystemData : (m.Provenance.TryGetValue("n2", out var np) ? np.Source : ModelSource.MaterialDefault)), n2r?.Origin ?? (n2InElement ? "element " + e.Id : "material " + m.Name));
+            var n2Src = n2r?.Source ?? (n2InElement ? ModelSource.SystemData : (m.Provenance.TryGetValue("n2", out var np) ? np.Source : ModelSource.MaterialDefault));
+            // element add / transform rules, at this element's carrier; a fibre's own material already has them (CompilerFiber reads n2 with Num)
+            string n2How = null;
+            bool fibreN2 = n2r == null && m.Name != null && m.Name.StartsWith("fiber:", StringComparison.Ordinal);
+            if (!fibreN2) med.N2 = ResolveScalar(c, e, "n2", med.N2, ref n2Src, out n2How);
+            c.Out.Provenance.Record("element:" + e.Id, "n2", med.N2.ToString("G4", CultureInfo.InvariantCulture) + " m^2/W" + (n2How != null ? " (" + n2How + ")" : ""), n2Src, n2r?.Origin ?? (n2InElement ? "element " + e.Id : "material " + m.Name));
+            ApplyHigherOrderKerr(c, e, m, med);
+            ApplyKerrSpectrum(c, e, m, med);
             // cubic anisotropy of the electronic Kerr response: element > override > material; orientation from the element
             var kar = Find(c, e, "kerrAnisotropy");
             med.KerrAnisotropy = kar != null ? kar.RawValue.AsDouble() : e.Json.Has("kerrAnisotropy") ? e.Json.GetDouble("kerrAnisotropy", 0) : m.KerrAnisotropy;
+            { var karSrc = ModelSource.SystemData; med.KerrAnisotropy = ResolveScalar(c, e, "kerrAnisotropy", med.KerrAnisotropy, ref karSrc, out _); }   // add / transform rules
             if (med.KerrAnisotropy != 0)
             {
-                med.CubicAxes = CubicAxesInLab(e.Json.GetDoubleArray("kerrCutAxis"), e.Json.GetDouble("kerrAzimuthDeg", 0), e.Id);
+                med.CubicAxes = CubicAxesInLab(e.Json.GetDoubleArray("kerrCutAxis"), Num(c, e, "kerrAzimuthDeg", 0), e.Id);
                 c.Out.Provenance.Record("element:" + e.Id, "kerrAnisotropy", string.Format(CultureInfo.InvariantCulture, "sigma = {0:G4}, cut {1}, azimuth {2:G4} deg", med.KerrAnisotropy,
-                    e.Json.Has("kerrCutAxis") ? "[" + string.Join(" ", e.Json.GetDoubleArray("kerrCutAxis").Select(x => x.ToString("G4", CultureInfo.InvariantCulture))) + "]" : "[0 0 1]", e.Json.GetDouble("kerrAzimuthDeg", 0)),
+                    e.Json.Has("kerrCutAxis") ? "[" + string.Join(" ", e.Json.GetDoubleArray("kerrCutAxis").Select(x => x.ToString("G4", CultureInfo.InvariantCulture))) + "]" : "[0 0 1]", Num(c, e, "kerrAzimuthDeg", 0)),
                     kar?.Source ?? (e.Json.Has("kerrAnisotropy") ? ModelSource.SystemData : ModelSource.MaterialDefault), kar?.Origin ?? (e.Json.Has("kerrAnisotropy") ? "element " + e.Id : "material " + m.Name));
             }
             var rr = Find(c, e, "raman");
@@ -1226,14 +1937,29 @@ namespace UltrafastEngine.Engine
                 rr = new OverrideRule { Target = "element:" + e.Id, Property = "raman", Model = ownSpec, RawValue = ownRaman, Source = ModelSource.SystemData, Origin = "element " + e.Id };
             }
             if (rr != null && rr.RawValue.Kind == JsonKind.Bool && !rr.RawValue.AsBool()) med.Rotational = null;
-            if (e.Json.TryGet("raman", out var rawRaman) && rawRaman.Kind == JsonKind.Bool && !rawRaman.AsBool()) med.Rotational = null;
-            if (rr != null)
+            // the element's "raman": false (or "none") takes all of n2 as instantaneous: no delayed response, the rotational one included
+            // (a run override of the element's raman wins)
+            if (rr == null && e.Json.TryGet("raman", out var rawRaman) && ((rawRaman.Kind == JsonKind.Bool && !rawRaman.AsBool())
+                || (rawRaman.Kind == JsonKind.String && string.Equals(rawRaman.AsString(), "none", StringComparison.OrdinalIgnoreCase))))
+            { med.Rotational = null; med.Raman = null; med.RamanFraction = 0; }
+            if (rr != null && rr.RawValue.Kind == JsonKind.Bool && rr.RawValue.AsBool()) rr = null;   // "value": true keeps the material's Raman response
+            if (rr != null && rr.Model == null) { med.Raman = null; med.RamanFraction = 0; }   // "value": false
+            else if (rr != null)
             {
                 med.Raman = c.Reg.Create<IDelayedResponse>("delayedResponse", rr.Model);
                 med.RamanFraction = rr.Model.Json.GetDouble("fR", !double.IsNaN(MaterialLibrary.DefaultRamanFraction(rr.Model.Kind)) ? MaterialLibrary.DefaultRamanFraction(rr.Model.Kind) : med.RamanFraction);
                 if (med.Raman == null) med.RamanFraction = 0;
             }
-            if (e.Json.Has("fR") && med.Raman != null) med.RamanFraction = e.Json.GetDouble("fR", med.RamanFraction);   // the element's own Raman fraction
+            if ((e.Json.Has("fR") || Find(c, e, "fR") != null || c.Ov.FindModifiers("element", e.Id, e.Type, "fR").Count > 0) && med.Raman != null)
+                med.RamanFraction = Num(c, e, "fR", med.RamanFraction);   // the element's own Raman fraction
+            {
+                var ramanAdds = c.Ov.FindModifiers("element", e.Id, e.Type, "raman");   // add-mode Raman responses of this element (fR unchanged)
+                if (ramanAdds.Count > 0)
+                {
+                    med.Raman = AddDelayedResponses(c, med.Raman, ramanAdds);
+                    foreach (var r in ramanAdds) WarnModifier(c, r, "element " + e.Id, med.Raman.Description + ", fR = " + med.RamanFraction.ToString("G3", CultureInfo.InvariantCulture));
+                }
+            }
             var ssr = Find(c, e, "selfSteepening");
             if (ssr != null) med.EnableSelfSteepening = ssr.RawValue.AsBool();
             else if (e.Json.Has("selfSteepening")) med.EnableSelfSteepening = e.Json.GetBool("selfSteepening", med.EnableSelfSteepening);   // the element's own switch (fibres pass theirs on)
@@ -1265,15 +1991,67 @@ namespace UltrafastEngine.Engine
             var ionOv = Find(c, e, "ionization");
             JsonValue ionV = ionOv != null ? ionOv.RawValue : e.Json.Has("ionization") ? e.Json["ionization"] : c.Run.Physics.Ionization;
             bool ionOn = ionV != null && !ionV.IsNull && (ionV.Kind == JsonKind.Object || (ionV.Kind == JsonKind.Bool && ionV.AsBool()));
+            // user populations (override property population): coupled ones run with the plasma, the others as responses of their own
+            var populations = c.Run.Physics.Nonlinear ? CollectPopulations(c, e, m, ce) : new List<PopulationResponse>();
+            if (!c.Run.Physics.Nonlinear)
+                foreach (var r in c.Ov.Rules.Where(r => !r.IsLayerRule && string.Equals(r.Property, "population", StringComparison.OrdinalIgnoreCase) && (r.Matches("element", e.Id, e.Type) || r.Matches("material", m.Name, null) || r.Matches("global", null, null))))
+                {
+                    c.Used.Add(r);
+                    c.Out.Warnings.Add("Override " + r.Target + " / population (" + r.Origin + ") on element " + e.Id + ": physics.nonlinear is false, so the population is not applied (it acts in the nonlinear segment).");
+                }
+            var coupledPops = populations.Where(p => p.Model.CouplesToPlasma).ToList();
+            if (coupledPops.Count > 0 && !(ionOn && c.Run.Physics.Nonlinear))
+                throw new ModelException(coupledPops[0].Model.Origin + ": \"couplesTo\": \"plasma\" needs photo-ionisation on element " + e.Id + " (\"ionization\" on the element, an override, or physics.ionization); it has none. Switch it on, or remove couplesTo.");
             if (ionOn && c.Run.Physics.Nonlinear)
             {
-                var pr = PlasmaResponse.For(m, c.Omega0, ionV.Kind == JsonKind.Object ? ionV.AsObject() : null, out _);
+                // the numbers of the object can be overridden one by one (rules on "ionization.sigmaK", "ionization.bandGapEv", ...)
+                var ionObj = OverlayNested(c, e, ionV.Kind == JsonKind.Object ? ionV.AsObject() : null, "ionization", key => IonizationBase(m, key));
+                var pr = PlasmaResponse.For(m, c.Omega0, ionObj, out var ionNote);
+                if (ionNote != null) ce.Notes.Add(ionNote);
+                ApplyIonizationRateRules(c, e, m, pr, ce);
+                ApplyStateRateRules(c, e, m, pr, ce);
+                if (coupledPops.Count > 0)
+                {
+                    if (pr.Integrator == RateIntegrator.Exponential)
+                        throw new ModelException("element " + e.Id + ": ionization.integrator \"exponential\" cannot integrate the population " + string.Join(", ", coupledPops.Select(p => p.Model.Label)) + " coupled to the plasma; use \"rk4\" (or leave the integrator unset, the compiler then uses rk4)");
+                    pr.Populations.AddRange(coupledPops);
+                    if (pr.Integrator != RateIntegrator.Rk4)
+                    {
+                        pr.Integrator = RateIntegrator.Rk4;
+                        ce.Notes.Add("population " + string.Join(", ", coupledPops.Select(p => p.Model.Label)) + " is coupled to the plasma: the plasma is integrated with rk4 together with the states (ionization.integrator was euler)");
+                    }
+                }
+                if (pr.Integrator == RateIntegrator.Exponential && pr.Hooks != null && !pr.Hooks.IsEmpty)
+                    throw new ModelException("element " + e.Id + ": ionization.integrator \"exponential\" takes the built-in avalanche and recombination only, but user recombination / avalanche rules apply (" + pr.Hooks.Description + "); use \"rk4\"");
+                ApplyPlasmaIndexRules(c, e, m, pr, ce);
+                CheckCoupledPersist(e, pr.Persistence, coupledPops);
+                if (pr.Persistence != null)
+                {
+                    if (pr.Hooks?.ReadsSignals != null)
+                        throw new ModelException("element " + e.Id + ": ionization.persist cannot evaluate a user rate that reads signals over the dark gap (a signal is known in the time window only). Remove persist, or write the rate without signals.");
+                }
                 med.ExtraResponses.Add(pr);
+                if (pr.Integrator == RateIntegrator.Exponential)
+                    ce.Notes.Add("ionization.integrator exponential: avalanche and recombination are integrated exactly over each step and the density is taken at the sample time (forward Euler lags half a step); the CPU and the device plasma kernels both take this step");
+                if (pr.Integrator == RateIntegrator.Rk4)
+                    ce.Notes.Add("ionization.integrator rk4: the electron density is integrated with classical Runge-Kutta, sub-steps so that rate x step <= " + RateSystem.MaxRateStep.ToString(CultureInfo.InvariantCulture) + ", the intensity interpolated linearly between samples (forward Euler on the time grid is the default); the element runs on the CPU");
                 c.Out.Provenance.Record("element:" + e.Id, "ionization", pr.Description, ionOv?.Source ?? ModelSource.SystemData, ionOv?.Origin ?? (e.Json.Has("ionization") ? "system file" : "run spec physics.ionization"));
-                ReportIonizationCatalogue(c, e, m, ionV.Kind == JsonKind.Object ? ionV.AsObject() : null);
+                ReportIonizationCatalogue(c, e, m, ionObj);
             }
+            foreach (var p in populations.Where(p => !p.Model.CouplesToPlasma)) med.ExtraResponses.Add(p);
 
             bool wantNl = c.Run.Physics.Nonlinear && Bool(c, e, "nonlinear", !isGap) && med.IsActive && ce.LengthM > 0; // gaps are linear unless asked
+            if (tiltDeg > 0 && !(wantNl && med.ExtraResponses.Any(r => r is Chi2Response)))
+                throw new ModelException("element '" + e.Id + "': pulseFrontTiltDeg models THz generation by optical rectification and needs a chi2 time response (\"timeResponse\": {\"kind\": \"chi2\", \"deffPmPerV\": ...}) on a nonlinear bulk element.");
+            // a time-varying index needs a segment: added to the element's responses (after a replace-mode timeResponse rule, which it
+            // survives), or, where the element is linear (physics.nonlinear false, nonlinear false, nothing nonlinear), alone with Kerr off
+            bool tviOnly = false;
+            if (tvi != null && ce.LengthM > 0)
+            {
+                if (wantNl) med.ExtraResponses.Add(tvi);
+                else { med = TimeVaryingIndexMedium(tvi); wantNl = true; tviOnly = true; ce.Notes.Add("time-varying index: the element is propagated in a segment that holds only the time-varying part (Kerr, Raman and other responses off), as it is linear otherwise"); }
+                c.Out.Provenance.Record("element:" + e.Id, "index (time-varying part)", tvi.Description, m.Provenance.TryGetValue("index", out var tvp) ? tvp.Source : ModelSource.SystemOverride, "material " + m.Name);
+            }
             var props = ReadSpatialProperties(c, e);
             // transverse (spatial) model: element > override > run default (physics.transverse)
             var tvOv = Find(c, e, "transverse");
@@ -1289,23 +2067,24 @@ namespace UltrafastEngine.Engine
                 throw new ModelException("element '" + e.Id + "': the cubic Kerr anisotropy (kerrAnisotropy " + med.KerrAnisotropy.ToString("G4", CultureInfo.InvariantCulture) + ") generates the orthogonal polarisation (XPW), which transverse.polarization \"scalar\" would drop; use \"auto\" or \"vector\", or set kerrAnisotropy 0");
             if (tv.IsSpatial && wantNl && med.HasCubicAnisotropy && tv.Polarization == "auto")
                 ce.Notes.Add("cubic Kerr anisotropy: the transverse grid holds both polarisations (vector), as the cross-polarised wave needs them");
+            if (tiltDeg > 0 && tv.IsSpatial)
+                throw new ModelException("element '" + e.Id + "': pulseFrontTiltDeg is a 1-D model; remove \"transverse\" (the walk-off of the THz across the beam is not modelled).");
             if (tv.IsSpatial)
             {
                 var sb = new Transverse.SpatialBulkElement { Spec = tv, Medium = wantNl ? med : null, Material = m, LengthM = ce.LengthM, Properties = props };
                 sb.Background.AddRange(background);
                 var bs = Model(c, e, "beam", out var bsrc2);
-                if (bs == null && c.Track != null) { sb.Beam = TrackedBeam(c, m.IndexAt(c.Omega0)); ce.Notes.Add("beam: the tracked Gaussian beam (" + sb.Beam.Description + ")"); }
-                else if (bs == null) { var ib = c.Run.InputBeam ?? c.Sys.InputBeam; if (ib != null) bs = ModelSpec.FromJson(ib, ModelSource.SystemData, "inputBeam"); }
+                if (bs == null && c.Track != null) { sb.Beam = TrackedBeam(c, m.IndexAt(c.Omega0)); sb.BeamFromTracking = true; sb.TrackedIndex = m.IndexAt(c.Omega0); ce.Notes.Add("beam: the tracked Gaussian beam (" + sb.Beam.Description + ")"); }
+                else if (bs == null) { var ib = c.Out.InputBeam; if (ib != null) bs = ModelSpec.FromJson(ib, ModelSource.SystemData, "inputBeam"); }
                 if (bs != null)
                 {
-                    if (bs.Kind == "gaussian" && !bs.Json.Has("wavelengthM") && !bs.Json.Has("zRayleighM")) bs.Json.Set("wavelengthM", 2 * Math.PI * PhysicalConstants.SpeedOfLightMPerS / c.Omega0);
-                    if (bs.Kind == "gaussian" && !bs.Json.Has("n")) bs.Json.Set("n", m.IndexAt(c.Omega0));
+                    bs = BeamSpec(c, bs, () => m.IndexAt(c.Omega0));
                     sb.Beam = c.Reg.Create<IBeamModel>("beam", bs);
                 }
                 ce.Active = sb;
                 c.Out.Provenance.Record("element:" + e.Id, "transverse", tv.Model + (tv.Model == "radial" ? " (" + tv.Points + " points)" : " (" + tv.Nx + " x " + tv.Ny + ")") + ", transport " + tv.Transport, tvOv?.Source ?? ModelSource.SystemData, tvOv?.Origin ?? "system file");
                 if (wantNl && med.EffectiveRamanFraction > 0) c.Out.Provenance.Record("element:" + e.Id, "raman", med.Raman.Description + ", fR = " + med.RamanFraction.ToString("G3", CultureInfo.InvariantCulture), rr?.Source ?? ModelSource.MaterialDefault, rr?.Origin ?? "material " + m.Name);
-                if (wantNl) ReportNonlinearCatalogue(c, e, m, med, n2r != null || n2InElement, kar != null || e.Json.Has("kerrAnisotropy"), rr != null);
+                if (wantNl && !tviOnly) ReportNonlinearCatalogue(c, e, m, med, n2r != null || n2InElement, kar != null || e.Json.Has("kerrAnisotropy"), rr != null);
                 return;
             }
             IBeamModel beam = null; bool beamTracked = false;
@@ -1320,15 +2099,25 @@ namespace UltrafastEngine.Engine
                 }
                 else if (bspec == null)
                 {
-                    var ib = c.Run.InputBeam ?? c.Sys.InputBeam;
+                    var ib = c.Out.InputBeam;
                     if (ib != null) { bspec = ModelSpec.FromJson(ib, c.Run.InputBeam != null ? ModelSource.RunOverride : ModelSource.SystemData, "inputBeam"); bsrc = bspec.Source; ce.Notes.Add("no beam on this element: using inputBeam (z measured from the element start)"); }
                 }
                 if (bspec != null)
                 {
-                    if (bspec.Kind == "gaussian" && !bspec.Json.Has("wavelengthM") && !bspec.Json.Has("zRayleighM")) bspec.Json.Set("wavelengthM", 2 * Math.PI * PhysicalConstants.SpeedOfLightMPerS / c.Omega0);
-                    if (bspec.Kind == "gaussian" && !bspec.Json.Has("n")) bspec.Json.Set("n", m.IndexAt(c.Omega0));
+                    bspec = BeamSpec(c, bspec, () => m.IndexAt(c.Omega0));
                     beam = c.Reg.Create<IBeamModel>("beam", bspec);
                     c.Out.Provenance.Record("element:" + e.Id, "beam", beam.Description, bsrc, bspec.Origin);
+                }
+                else if (beam == null && tvi != null)
+                {
+                    // the time-varying index needs no intensity: a nominal beam (1 m^2) carries the segment
+                    if (!tviOnly)
+                    {
+                        c.Out.Warnings.Add("Element '" + e.Id + "' is nonlinear (n2 = " + med.N2.ToString("G3", CultureInfo.InvariantCulture) + ") but has no beam; its Kerr and other intensity-driven responses are left out (the time-varying index is kept). Add \"beam\" (or inputBeam).");
+                        med = TimeVaryingIndexMedium(tvi); tviOnly = true;
+                    }
+                    beam = new ConstantBeam { Wx = Math.Sqrt(2 / Math.PI), Wy = Math.Sqrt(2 / Math.PI), Area = 1.0 };
+                    ce.Notes.Add("time-varying index without a beam: a nominal beam of 1 m^2 carries the segment (the reported peak intensity is not meaningful)");
                 }
                 else if (beam == null)
                 {
@@ -1340,6 +2129,8 @@ namespace UltrafastEngine.Engine
             if (wantNl)
             {
                 var seg = new NonlinearSegment { Medium = med, Beam = beam, LengthM = ce.LengthM, Material = m, BeamFromTracking = beamTracked, TrackedIndex = m.IndexAt(c.Omega0) };
+                seg.ThzSplitRad = tiltDeg > 0 ? tiltSplit : ThzSplitRad(c, e, m);
+                seg.TiltedPulseFront = tiltDeg > 0;
                 string lensMode = Str(c, e, "kerrLens", "off");
                 if (lensMode != "off")
                 {
@@ -1353,9 +2144,62 @@ namespace UltrafastEngine.Engine
                 seg.Background.AddRange(background);
                 ce.Nonlinear = seg;
                 if (med.EffectiveRamanFraction > 0) c.Out.Provenance.Record("element:" + e.Id, "raman", med.Raman.Description + ", fR = " + med.RamanFraction.ToString("G3", CultureInfo.InvariantCulture), rr?.Source ?? ModelSource.MaterialDefault, rr?.Origin ?? "material " + m.Name);
-                ReportNonlinearCatalogue(c, e, m, med, n2r != null || n2InElement, kar != null || e.Json.Has("kerrAnisotropy"), rr != null);
+                if (!tviOnly) ReportNonlinearCatalogue(c, e, m, med, n2r != null || n2InElement, kar != null || e.Json.Has("kerrAnisotropy"), rr != null);
             }
             else ce.Pre.AddRange(background);
+        }
+
+        /// <summary>The medium of an element that is linear apart from its time-varying index: Kerr, Raman and self-steepening off.</summary>
+        private static NonlinearMedium TimeVaryingIndexMedium(TimeVaryingIndexResponse tvi)
+        {
+            var m = new NonlinearMedium { N2 = 0, ReplaceKerr = true, EnableRaman = false, EnableSelfSteepening = false };
+            m.ExtraResponses.Add(tvi);
+            return m;
+        }
+
+        /// <summary>When an index or attenuation rule of the element's material reads the element, the pass or time, bind a copy of the
+        /// material to a <see cref="ModifierContext"/> of this element (<paramref name="m"/> becomes the copy) and return the time-varying
+        /// part as a response (null when no rule reads time). docs/reference/models.md#time-in-the-index.</summary>
+        private static TimeVaryingIndexResponse BindElementMaterial(Ctx c, SystemElement e, CompiledElement ce, ref Material m)
+        {
+            if (!ElementMaterial.IsContextual(m)) return null;
+            string key = m.Name ?? "";
+            c.PassCount.TryGetValue(key, out int pass);
+            c.PassCount[key] = pass + 1;
+            var ctx = new ModifierContext(e.Id, key, c.Reg.Signals) { Pass = pass };
+            m = ElementMaterial.Bind(m, ctx);
+            ce.IndexContext = ctx;
+            if (!ElementMaterial.UsesTime(m))
+            {
+                ce.Notes.Add("index / attenuation of material " + key + ": evaluated for this element (pass counted over the elements of " + key + ", loop round trips included)");
+                return null;
+            }
+            var mods = new List<ValueModifier>();
+            if (m.Index is ModifiedIndex mi) mods.AddRange(mi.Modifiers);
+            for (var a = m.Attenuation; a != null;)
+            {
+                if (a is ModifiedAttenuation ma) { mods.AddRange(ma.Modifiers); a = ma.Base; }
+                else if (a is ModifiedIndex ai && !ReferenceEquals(a, m.Index)) { mods.AddRange(ai.Modifiers); a = null; }
+                else a = null;
+            }
+            bool carrier = mods.Any(x => x.UsesTime && x.Rule?.Model != null && x.Rule.Model.Json.GetBool("carrierResolved", false));
+            var tvi = new TimeVaryingIndexResponse(ctx, m.Index, m.Attenuation, carrier);
+            ce.Notes.Add("index / attenuation of material " + key + " depends on time: the static part is taken at t = 0, t_lab = the entry time of the pulse frame; the change from it, at the carrier, is a time-domain response of the element");
+            return tvi.Any ? tvi : null;
+        }
+
+        /// <summary>A material whose index or attenuation rules read the element, the pass or time is evaluated per element in the elements that
+        /// propagate through it (bulk, gap, medium, plates, fibres). Other elements of that material use the value at t = 0, pass 0: say so.</summary>
+        private static void WarnContextualMaterialsOutsideBulk(Ctx c)
+        {
+            foreach (var kv in c.Out.Materials)
+            {
+                if (!ElementMaterial.IsContextual(kv.Value)) continue;
+                var others = c.Out.Elements.Where(x => x.IndexContext == null && x.Source != null && string.Equals(x.Source.Json.GetString("material", null), kv.Key, StringComparison.OrdinalIgnoreCase)).Select(x => x.Id + " (" + x.Type + ")").Distinct().ToList();
+                if (others.Count > 0)
+                    c.Out.Warnings.Add("Material " + kv.Key + " has an index or attenuation override that reads the element, the pass or time; element(s) " + string.Join(", ", others)
+                        + " use the material outside a bulk propagation and take the value at t = 0, t_lab = 0, pass 0. Only bulk, gap, medium, plate and fibre elements evaluate it per element and pass.");
+            }
         }
 
         /// <summary>Transverse (lab x, y) components of the cubic axes [100], [010], [001] for a crystal cut with the propagation direction
@@ -1399,10 +2243,9 @@ namespace UltrafastEngine.Engine
         {
             ISpatialField F(string key)
             {
-                var spec = Model(c, e, key, out var src);
-                if (spec == null) return null;
-                var f = c.Reg.Create<ISpatialField>("field", spec);
-                c.Out.Provenance.Record("element:" + e.Id, key, f.Description, src, spec.Origin);
+                var f = ResolveField(c, e, key, key == "n2Scale" ? 1.0 : 0.0, out var src, out var origin);
+                if (f == null) return null;
+                c.Out.Provenance.Record("element:" + e.Id, key, f.Description, src, origin);
                 return f;
             }
             var p = new SpatialProperties { IndexChange = F("indexProfile"), Absorption = F("absorptionProfile"), N2Scale = F("n2Scale") };
@@ -1422,7 +2265,7 @@ namespace UltrafastEngine.Engine
                 var bs = Model(c, e, "beam", out _);
                 if (bs != null)
                 {
-                    if (bs.Kind == "gaussian" && !bs.Json.Has("wavelengthM") && !bs.Json.Has("zRayleighM")) bs.Json.Set("wavelengthM", 2 * Math.PI * PhysicalConstants.SpeedOfLightMPerS / c.Omega0);
+                    bs = BeamSpec(c, bs);
                     try { beam = c.Reg.Create<IBeamModel>("beam", bs); } catch { beam = null; }
                 }
             }
@@ -1452,9 +2295,10 @@ namespace UltrafastEngine.Engine
             {
                 double sc = 0; for (int k = 0; k < nz; k++) sc += Avg(props.N2Scale, L * (k + 0.5) / nz, 2) / nz;
                 med.N2 *= sc;   // Kerr, the delayed (Raman) fraction of n2 and the cubic anisotropy are all fractions of n2
+                med.N4 *= sc; med.N6 *= sc;   // the higher-order Kerr follows the same factor
                 bool scalesRot = med.Rotational != null;
                 if (scalesRot) med.Rotational = new ScaledAnisotropicResponse(med.Rotational, sc);
-                ce.Notes.Add(string.Format(CultureInfo.InvariantCulture, "n2Scale {0} (intensity^2-weighted): every third-order response x {1:G5} (Kerr, Raman{2}{3})", how, sc,
+                ce.Notes.Add(string.Format(CultureInfo.InvariantCulture, "n2Scale {0} (intensity^2-weighted): every third-order response x {1:G5} (Kerr with n4 and n6, Raman{2}{3})", how, sc,
                     scalesRot ? ", rotational Raman" : "", med.ExtraResponses.Count > 0 ? "; user-defined responses are not scaled" : ""));
             }
             if (props.IndexChange != null)
@@ -1468,7 +2312,7 @@ namespace UltrafastEngine.Engine
             var after = GetMaterial(c, Str(c, e, "after", mode == "refract" ? "Air" : Str(c, e, "before", "Air")));
 
             // coating: override (object or name) > element (object or name) > none
-            ICoating coating = null; string coatingDesc = null;
+            ICoating coating = null; string coatingDesc = null; JsonObject coatingJson = null;
             var cr = Find(c, e, "coating");
             JsonValue cv = cr != null ? cr.RawValue : e.Json["coating"];
             if (cv != null && !cv.IsNull)
@@ -1481,10 +2325,13 @@ namespace UltrafastEngine.Engine
                     foreach (var kv in c.Sys.Coatings) if (string.Equals(kv.Key, name, StringComparison.OrdinalIgnoreCase)) co = kv.Value.AsObject();
                     if (co == null && (name.Equals("none", StringComparison.OrdinalIgnoreCase) || name.Length == 0)) co = new JsonObject().Set("kind", "none");
                     if (co == null) throw new JsonException("coating \"" + name + "\" is not defined in the system's \"coatings\" section.");
-                    if (!co.Has("name")) co.Set("name", name);
+                    if (!co.Has("name")) { var named = new JsonObject(); foreach (var kn in co) named.Set(kn.Key, kn.Value); co = named.Set("name", name); }   // a copy: the system's "coatings" stay as written
                 }
                 else co = cv.AsObject();
-                coating = CoatingFactory.Create(co, n => GetMaterial(c, n), c.Omega0, "element " + e.Id + ".coating");
+                if (co.Has("nonlinear") && mode != "reflect")
+                    throw new JsonException("coating.nonlinear acts in reflection only (a mirror, or an interface with mode \"reflect\"); this " + type + " has mode \"" + mode + "\" -- remove \"nonlinear\" or use mode \"reflect\".");
+                coating = CoatingFactory.Create(co, n => GetMaterial(c, n), c.Omega0, "element " + e.Id + ".coating", allowNonlinear: mode == "reflect", perturb: LayerRules(c, e, co, "coating", allowTime: mode == "reflect"));
+                coatingJson = co;
                 coatingDesc = coating.Description;
                 c.Out.Provenance.Record("element:" + e.Id, "coating", coating.Description, cr?.Source ?? ModelSource.SystemData, cr?.Origin ?? "system file");
             }
@@ -1524,17 +2371,39 @@ namespace UltrafastEngine.Engine
             else
             {
                 if (ResolveSubstrate(c, e) != null) ce.Notes.Add("substrate: only a reflecting mirror has substrate echoes; ignored");
-                ce.Pre.Add(new InterfaceTerm(ce.Label, before, after, coating, mode, aoi, basis));
+                ce.Pre.Add(new InterfaceTerm(ce.Label, before, after, coating, mode, aoi, basis) { AngleResolved = c.Run.Physics.AngleResolvedCoatings });
             }
+            // a nonlinear coating (coating.nonlinear): its segment runs on the field before the surface's reflection r(omega)
+            // a time-varying layer index (layer rules that read time) runs in the same segment; without "nonlinear" the segment holds only that part
+            bool tvLayers = coating is StackCoating tvs && CoatingLayerModulation.TimeVaryingLayers(tvs.Layers) != null;
+            if (coatingJson != null && (coatingJson.Has("nonlinear") || tvLayers || LayerPopulationRules(c, e, coatingJson, "coating").Count > 0))
+                AddCoatingNonlinear(c, e, ce, coatingJson, coating as StackCoating, before, after, aoi0, basis, ce.Pre[ce.Pre.Count - 1]);
             double sigma = Num(c, e, "roughnessRmsM", 0);
             if (sigma > 0) ce.Pre.Add(new ScatterTerm(sigma, before, after, mode, aoi));
             AddCoatingRipple(c, e, ce);
             double scatterDelay = substrateSpec != null && ce.Satellites.Count > 0 ? ce.Satellites[0].DelayS : 0.0;
             AddDelayedScatter(c, e, ce, scatterDelay, ce.Post, new SurfaceGeometry { Before = before, After = after, Aoi = aoi, Mode = mode });
-            ce.Surface.Lidt = e.Json.Has("lidt") ? LidtSpec.FromJson(e.Json.GetObject("lidt")) : coating?.Lidt ?? (mode == "refract" ? after.Lidt : null) ?? before.Lidt;
+            {
+                var lidt = e.Json.Has("lidt") ? LidtSpec.FromJson(e.Json.GetObject("lidt")) : coating?.Lidt ?? (mode == "refract" ? after.Lidt : null) ?? before.Lidt;
+                // rules on "lidt.fluenceJPerCm2" / "lidt.pulseDurationS" change the threshold one number at a time (the inherited one is the base)
+                var lidtBase = e.Json.Has("lidt") ? e.Json.GetObject("lidt") : lidt?.ToJson();
+                var lidtOver = OverlayNested(c, e, lidtBase, "lidt",
+                    key => lidt == null ? double.NaN : key == "fluenceJPerCm2" ? lidt.FluenceJPerM2 / 1e4 : key == "pulseDurationS" ? lidt.ReferencePulseDurationS : double.NaN);
+                ce.Surface.Lidt = ReferenceEquals(lidtOver, lidtBase) ? lidt : LidtSpec.FromJson(lidtOver);
+            }
             // curved mirror / focal length: acts on a carried transverse profile (spatial elements downstream)
             double roc = Num(c, e, "radiusOfCurvatureM", double.NaN);
+            bool conicGiven = ReadMirrorConic(c, e, mode, roc, aoi0, out double mirrorKappa);
             double fl = Num(c, e, "focalLengthM", double.IsNaN(roc) ? double.NaN : (mode == "reflect" ? roc / 2 : double.NaN));
+            // a curved refracting surface: phase -(n_after - n_before) k0 r^2 / (2 R) on the profile, i.e. a lens of focal length n_before R / (n_after - n_before)
+            // in the medium before (SurfaceOpticsElement's phase is k_medium r^2 / 2f), chromatic through n_after(omega) - n_before(omega); the tracker applies
+            // the same power (n_after - n_before) / R at the carrier
+            Material lensMat = null;
+            if (mode == "refract" && double.IsNaN(fl) && !double.IsNaN(roc) && roc != 0)
+            {
+                double dn = after.IndexAt(c.Omega0) - before.IndexAt(c.Omega0);
+                if (Math.Abs(dn) > 1e-12) { fl = before.IndexAt(c.Omega0) * roc / dn; lensMat = after; }
+            }
             bool tx = Optics.BeamState.TangentialIsX(Angle(c, e, "planeOfIncidence", Math.PI / 2), out _);
             double fx = double.PositiveInfinity, fy = double.PositiveInfinity;
             if (!double.IsNaN(fl) && fl != 0)
@@ -1550,7 +2419,33 @@ namespace UltrafastEngine.Engine
             double sf = mode == "reflect" ? 2 * Math.Cos(aoi0) : Math.Abs(after.IndexAt(c.Omega0) - before.IndexAt(c.Omega0));
             var surfAb = AberrationFrom(c, e, sf);
             if (!double.IsInfinity(fx) || !double.IsInfinity(fy) || surfAb != null)
-                ce.Active = new Optics.SurfaceOpticsElement(mode == "reflect" ? "curved mirror" : "surface", fx, fy, null, before, c.Omega0, surfAb);
+            {
+                var so = new Optics.SurfaceOpticsElement(mode == "reflect" ? (conicGiven ? "conic mirror" : "curved mirror") : "surface", fx, fy, lensMat, before, c.Omega0, surfAb);
+                // a conic constant (normal incidence only): the profile gets the mirror's exact sag; without one the paraxial quadratic phase
+                if (conicGiven) { so.MirrorRadiusM = roc; so.MirrorConic = mirrorKappa; ce.Notes.Add("conic mirror: a carried transverse profile gets the reflective sag screen of the conic surface (the tracked beam uses the paraxial f = R / 2)"); }
+                ce.Active = so;
+            }
+        }
+
+        /// <summary>
+        /// The mirror's conic constant (dimensionless; 0 sphere, -1 paraboloid), parsed and validated: only a curved reflecting surface at
+        /// normal incidence has one (an oblique conic mirror, the off-axis parabola, comes in 1.1). The tracker keeps the paraxial curvature.
+        /// </summary>
+        private static bool ReadMirrorConic(Ctx c, SystemElement e, string mode, double roc, double aoi0, out double kappa)
+        {
+            kappa = 0;
+            RejectAsphere(e.Json, "element '" + e.Id + "'");
+            if (!e.Json.Has("conicConstant") || e.Json["conicConstant"].IsNull) return false;
+            string where = "element '" + e.Id + "'.conicConstant";
+            if (e.Json["conicConstant"].Kind != JsonKind.Number || double.IsNaN(e.Json.GetDouble("conicConstant", double.NaN)) || double.IsInfinity(e.Json.GetDouble("conicConstant", double.NaN)))
+                throw new JsonException(where + " must be a number (dimensionless; 0 = sphere, -1 = paraboloid).");
+            kappa = Num(c, e, "conicConstant", 0);
+            // 0 (a sphere) is accepted wherever a mirror is (as before); on a curved mirror at normal incidence it asks for the sphere's exact sag
+            if (kappa == 0 && (mode != "reflect" || double.IsNaN(roc) || roc == 0 || Math.Abs(aoi0) > 1e-9)) return false;
+            if (mode != "reflect") throw new JsonException(where + " is for a mirror; a refracting face takes conicConstant inside faces.front / faces.back.");
+            if (double.IsNaN(roc) || roc == 0) throw new JsonException(where + " is given on a flat mirror: a conic constant changes a curved surface, so give radiusOfCurvatureM too.");
+            if (Math.Abs(aoi0) > 1e-9) throw new JsonException(where + " is for a mirror at normal incidence; an oblique mirror with a conic constant (the off-axis parabola) comes in 1.1.");
+            return true;
         }
 
         private static void AddClip(Ctx c, SystemElement e, CompiledElement ce)
@@ -1560,7 +2455,7 @@ namespace UltrafastEngine.Engine
             var bspec = Model(c, e, "beam", out _);
             if (double.IsNaN(wx) && bspec != null)
             {
-                if (bspec.Kind == "gaussian" && !bspec.Json.Has("wavelengthM") && !bspec.Json.Has("zRayleighM")) bspec.Json.Set("wavelengthM", 2 * Math.PI * PhysicalConstants.SpeedOfLightMPerS / c.Omega0);
+                bspec = BeamSpec(c, bspec);
                 var b = c.Reg.Create<IBeamModel>("beam", bspec); wx = b.RadiusX(0); wy = b.RadiusY(0);
             }
             if (double.IsNaN(wx) && c.Track != null) { wx = c.Track.RadiusX; wy = c.Track.RadiusY; }
@@ -1579,7 +2474,8 @@ namespace UltrafastEngine.Engine
             var bxs = c.Sys.PerWavelength(e, "beamRadiusM");
             if (bxs != null && bxs.Value.Values.Length > 1)
             {
-                var t = bxs.Value.Values.Select(w => ap.PowerTransmission(w, w, 0, 0)).ToArray();
+                double dxM = Num(c, e, "decenterXM", 0), dyM = Num(c, e, "decenterYM", 0);
+                var t = bxs.Value.Values.Select(w => ap.PowerTransmission(w, w, dxM, dyM)).ToArray();
                 ce.Pre.Add(MakeLoss(bxs.Value.Omega, t, "clip", ap.Description + " (lambda-dependent beam size)"));
             }
             else
@@ -1613,6 +2509,7 @@ namespace UltrafastEngine.Engine
 
         private static void CompileChirpedMirror(Ctx c, SystemElement e, CompiledElement ce)
         {
+            if (CompileChirpedMirrorCoating(c, e, ce)) return;   // a coating stack instead of the polynomial phase (Engine/CompilerSplitterCoating.cs)
             int bounces = (int)Num(c, e, "bounces", 1);
             double wr = e.Json.Has("referenceWavelengthM") ? 2 * Math.PI * PhysicalConstants.SpeedOfLightMPerS / Num(c, e, "referenceWavelengthM", 0) : c.Omega0;
             var t = new PolynomialPhaseTerm(ce.Label + " (" + bounces + " bounces)", wr, 0, bounces * (Num(c, e, "gddS2", 0) + Num(c, e, "gddFs2", 0) * 1e-30),
@@ -1648,9 +2545,19 @@ namespace UltrafastEngine.Engine
             if (Math.Abs(n2 * Math.Sin(inner) / n1) >= 1) throw new JsonException("prism '" + e.Id + "': total internal reflection at the exit face.");
             ce.LengthM = path; ce.TrackingIndex = n2;
             var basis = BasisTracker.FromPsi(Angle(c, e, "planeOfIncidence", Math.PI / 2));
-            if (Bool(c, e, "fresnel", true)) ce.Pre.Add(new InterfaceTerm(ce.Label + " entrance", med, glass, null, "refract", _ => aoi, basis));
+            // the two faces (Engine/CompilerCoatedFace.cs): front tilted by aoiDeg, back by aoiDeg -/+ apexDeg (the wedge); "fresnel": false =
+            // ideal faces; "faces" gives them coatings. Snell's law at the entrance uses the medium's index at the carrier, as before faces existed.
+            var fs = ReadPrismFaces(c, e);
+            double sg = Math.Sign(aoi == 0 ? 1 : aoi);
+            fs.Inside = glass; fs.Outside = med; fs.OutsideIndex = _ => n1; fs.InsideIndex = glass.IndexAt; fs.Omega0 = c.Omega0;
+            fs.FrontTiltRad = aoi; fs.BackTiltRad = aoi - sg * apex;
+            ce.Faces = fs; ce.InsideMaterial = glass;
+            if (fs.Front.Acts) ce.Pre.Add(new InterfaceTerm(ce.Label + " entrance", med, glass, fs.Front.Coating, "refract", _ => aoi, basis) { AngleResolved = c.Run.Physics.AngleResolvedCoatings } );
+            if (fs.Front.Nonlinear) FaceNonlinear(c, e, ce, fs.Front, false, false, med, glass, aoi, basis, ce.Pre[ce.Pre.Count - 1], false);
             if (path > 0) ce.Pre.Add(new BulkTerm(glass, path));
-            if (Bool(c, e, "fresnel", true)) ce.Pre.Add(new InterfaceTerm(ce.Label + " exit", glass, med, null, "refract", w => Math.Asin(n1 * Math.Sin(aoi) / glass.IndexAt(w)) - Math.Sign(aoi == 0 ? 1 : aoi) * apex, basis));
+            if (fs.Back.Acts) ce.Pre.Add(new InterfaceTerm(ce.Label + " exit", glass, med, fs.Back.Coating == null ? null : fs.Back.FromInside, "refract", w => Math.Asin(n1 * Math.Sin(aoi) / glass.IndexAt(w)) - sg * apex, basis) { AngleResolved = c.Run.Physics.AngleResolvedCoatings });
+            if (fs.Back.Nonlinear) FaceNonlinear(c, e, ce, fs.Back, true, true, glass, med, inner, basis, ce.Pre[ce.Pre.Count - 1], false);
+            if (fs.Front.Coating != null || fs.Back.Coating != null) ce.Notes.Add("prism faces: " + fs.Describe());
             ce.Notes.Add(string.Format(CultureInfo.InvariantCulture, "prism: internal angle {0:F3} deg, exit-face incidence {1:F3} deg, leaves at {2:F3} deg (signed)", t2 * 180 / Math.PI, inner * 180 / Math.PI, Math.Asin(n2 * Math.Sin(inner) / n1) * 180 / Math.PI));
         }
 
@@ -1726,6 +2633,76 @@ namespace UltrafastEngine.Engine
             return false;
         }
 
+        /// <summary>Test switch (this thread): evaluate the group delays of all earlier elements again for every nonlinear element (the original
+        /// quadratic loop) instead of once per element and frequency. The results are identical; the tests compare the two.</summary>
+        [ThreadStatic] internal static bool LegacyGroupDelayLoop;
+        /// <summary>Number of element group-delay evaluations made by the B-integral estimate on this thread (a test counter).</summary>
+        [ThreadStatic] internal static long GroupDelayEvaluations;
+
+        /// <summary>One element's group delay (s) at the frequencies of the provisional grid, evaluated once per frequency. A frequency at
+        /// which the element threw is remembered as such and throws again, so the caller's NaN handling is unchanged.</summary>
+        internal sealed class GroupDelayMemo
+        {
+            private readonly Func<double, double> _e;
+            private readonly Dictionary<double, (double Value, bool Threw)> _cache = new Dictionary<double, (double, bool)>();
+            internal GroupDelayMemo(Func<double, double> groupDelay) { _e = groupDelay; }
+            internal double At(double omega)
+            {
+                if (!_cache.TryGetValue(omega, out var r))
+                {
+                    GroupDelayEvaluations++;
+                    try { r = (_e(omega), false); } catch { r = (double.NaN, true); }
+                    _cache[omega] = r;
+                }
+                if (r.Threw) throw new InvalidOperationException("group delay failed at this frequency");
+                return r.Value;
+            }
+        }
+
+        /// <summary>Estimated total B-integral (rad) of the enabled elements: at each nonlinear element the peak power of the provisional
+        /// pulse after the group delays of the elements before it, times k0 n2 and the integral of 1/area over its length. Each element's
+        /// group delay is evaluated once per frequency and reused by every later nonlinear element (the work grows with the number of
+        /// elements, not with its square); <see cref="LegacyGroupDelayLoop"/> restores the original loop for comparison.</summary>
+        internal static double EstimateBIntegral(PulseField p0, IList<CompiledElement> enabled, double k0)
+        {
+            double bEst = 0;
+            var memos = LegacyGroupDelayLoop ? null : enabled.Select(e => new GroupDelayMemo(e.GroupDelayAt)).ToList();
+            for (int ei = 0; ei < enabled.Count; ei++)
+            {
+                var x = enabled[ei];
+                bool faceNl = x.FaceSegments.Any(f => f.Segment.BPerW(p0) > 0) || x.PassSegments.Any(f => f.Segment.BPerW(p0) > 0);
+                var both = x.Active as BidirectionalElement;
+                if (both != null && !both.IsNonlinear) both = null;
+                if (!faceNl && both == null && (x.Nonlinear == null || x.Nonlinear.Medium.ReplaceKerr)) continue;
+                IList<Func<double, double>> taus = memos != null
+                    ? memos.Take(ei).Select(m => (Func<double, double>)m.At).ToList()
+                    : enabled.Take(ei).Select(e => (Func<double, double>)(w => { GroupDelayEvaluations++; return e.GroupDelayAt(w); })).ToList();
+                double pw = PeakPowerAfter(p0, taus);
+                // a nonlinear coating (before its surface's reflection): k0 n2 Leff P / A at the carrier
+                foreach (var f in x.FaceSegments) { double b = f.Segment.BPerW(p0); if (b > 0) bEst += b * pw; }
+                foreach (var f in x.PassSegments) { double b = f.Segment.BPerW(p0); if (b > 0) bEst += b * Math.Max(1, f.Crossings) * pw; }
+                if (both != null) bEst += k0 * both.N2 * pw * both.LengthM / both.EffectiveAreaM2;
+                if (x.Nonlinear == null || x.Nonlinear.Medium.ReplaceKerr) continue;
+                bEst += k0 * KerrPathEstimate(x.Nonlinear, pw, 200);
+            }
+            return bEst;
+        }
+
+        /// <summary>Integral of the built-in Kerr index change along a segment at peak power <paramref name="powerW"/> (m), for the grid planner:
+        /// n2 I, or |n2 I + n4 I^2 + n6 I^3| (saturated: n2 I / (1 + I / I_sat)) with a higher-order law.</summary>
+        internal static double KerrPathEstimate(NonlinearSegment s, double powerW, int slices)
+        {
+            var med = s.Medium;
+            double inv = 0, sum = 0;
+            for (int k = 0; k < slices; k++)
+            {
+                double dz = s.LengthM / slices, area = s.Beam.EffectiveArea(s.LengthM * (k + 0.5) / slices);
+                inv += dz / area;
+                if (med.HasHigherOrderKerr) sum += dz * Math.Abs(med.KerrIndexChange(powerW / area));
+            }
+            return med.HasHigherOrderKerr ? sum : med.N2 * powerW * inv;
+        }
+
         /// <summary>Peak power of the provisional pulse after the group delays of the given elements (their spectral
         /// phase integrated from the carrier). Used only for the B-integral estimate of the grid planner.</summary>
         internal static double PeakPowerAfter(PulseField p0, IList<Func<double, double>> taus)
@@ -1768,8 +2745,16 @@ namespace UltrafastEngine.Engine
         public static string UnknownElementMessage(string type, string id)
         {
             if (type != null && AoElementTypes.Contains(type, StringComparer.OrdinalIgnoreCase))
-                return "element '" + id + "' is a \"" + type + "\", which needs the ao plugin (not installed or not compiled into this library: see `ultrafast plugins list` and docs/plugins/installing.md).";
+                return "element '" + id + "' is a \"" + type + "\", which needs the ao plugin; " + Plugins.PluginManager.MissingPluginHint("ao") + " (the NativeAOT library has it only when compiled in).";
             return "unknown element type \"" + type + "\". Known types: " + string.Join(", ", ElementTypes.Concat(Plugins.PluginManager.ElementTypes)) + ".";
+        }
+
+        /// <summary>The largest vibrational Raman shift (rad/s) of a gas in the element (0 without one): the grid must span it around the carrier.</summary>
+        internal static double VibrationalShiftRadPerS(CompiledElement x)
+        {
+            var med = x.Nonlinear?.Medium ?? (x.Active as Transverse.SpatialBulkElement)?.Medium;
+            var r = RotationalRamanResponse.Unwrap(med?.Rotational);
+            return r == null || !x.Enabled ? 0.0 : r.VibrationalOmegaRadPerS;
         }
 
         /// <summary>Delay room (s) the window needs for the satellites of <paramref name="elements"/>: the largest delay at
@@ -1857,6 +2842,63 @@ namespace UltrafastEngine.Engine
             return res;
         }
 
+        /// <summary>A beam spec with the compiler's defaults (a copy; the system's JSON stays as written); a "cellMode" beam takes the
+        /// input pulse's peak power when it gives none, with a note.</summary>
+        private static ModelSpec BeamSpec(Ctx c, ModelSpec s, Func<double> index = null)
+        {
+            return ModelSpec.WithGaussianBeamDefaults(s, c.Omega0, index, () => c.Out.InputPeakPowerW);
+        }
+
+        /// <summary>Peak power of the input pulse on a provisional grid (before the run's grid is planned).</summary>
+        private static double PeakOfInput(Pulses.PulseSpec ps, GridSpec grid, double omega0)
+        {
+            if (ps.IsCw)
+            {
+                double win = double.IsNaN(grid.WindowS) ? Pulses.PulseSpec.CwWindowS : grid.WindowS;
+                return Results.PulseMetrics.TemporalPower(ps.Build(GridPlanner.Create(64, win, omega0, false, out _), false)).Max();
+            }
+            return Results.PulseMetrics.TemporalPower(ProvisionalPulse(ps, grid, omega0, out _, out _, out _)).Max();
+        }
+
+        /// <summary>The input pulse on a grid that resolves its transform limit and holds its whole extent.</summary>
+        private static PulseField ProvisionalPulse(Pulses.PulseSpec ps, GridSpec grid, double omega0, out double tl, out double window0, out int n0)
+        {
+            var prep = ps.Shape.Equals("spectrum", StringComparison.OrdinalIgnoreCase) ? ps.Prepared() : null;
+            tl = ps.ResolveDurationS();
+            if (double.IsNaN(tl))
+            {
+                // measured spectrum: transform-limit estimate from its width
+                if (prep == null) throw new ModelException("pulse: shape \"spectrum\" needs a measured spectrum (pulse.spectrum).");
+                var wl = prep.WavelengthsM; var I = prep.Intensity;
+                double cc = PhysicalConstants.SpeedOfLightMPerS;
+                var w = wl.Select(l => 2 * Math.PI * cc / l).ToArray();
+                var ord = Enumerable.Range(0, w.Length).OrderBy(i => w[i]).ToArray();
+                double fw = Results.PulseMetrics.Fwhm(ord.Select(i => w[i]).ToArray(), ord.Select(i => I[i] * wl[i] * wl[i]).ToArray());
+                if (double.IsNaN(fw) || fw <= 0) fw = (w.Max() - w.Min()) / 3;
+                tl = 0.441 * 2 * Math.PI / fw;
+            }
+            window0 = double.IsNaN(grid.WindowS) ? 30 * tl : grid.WindowS;
+            // provisional grid: resolve the transform limit well
+            double dt0 = Math.Min(window0 / grid.N, tl / 10);
+            if (ps.SecondColour != null) dt0 = Math.Min(dt0, Math.PI / (1.5 * ps.SecondColourHalfBandRad(omega0, tl)));
+            n0 = GridPlanner.NextPow2((long)Math.Ceiling(window0 / dt0));
+            n0 = Math.Max(64, Math.Min(n0, grid.MaxN));
+            var g0 = GridPlanner.Create(n0, window0, omega0, false, out _);
+            var p0 = ps.Build(g0, false);
+            // a chirped (or long, structured) input may not fit 30 transform limits: widen the provisional window
+            // (same dt) until the pulse no longer reaches its edges, so the planner measures its true extent
+            if (double.IsNaN(grid.WindowS))
+            {
+                for (int it = 0; it < 16 && TouchesEdges(p0) && n0 * 2 <= grid.MaxN; it++)
+                {
+                    window0 *= 2; n0 *= 2;
+                    g0 = GridPlanner.Create(n0, window0, omega0, false, out _);
+                    p0 = ps.Build(g0, false);
+                }
+            }
+            return p0;
+        }
+
         private static void BuildGridAndPulse(Ctx c)
         {
             var run = c.Run;
@@ -1875,54 +2917,18 @@ namespace UltrafastEngine.Engine
             }
             var prep = ps.Shape.Equals("spectrum", StringComparison.OrdinalIgnoreCase) ? ps.Prepared() : null;
             if (prep != null) { c.Out.Notes.AddRange(prep.Notes); c.Out.Warnings.AddRange(prep.Warnings); }
-            double tl = ps.ResolveDurationS();
-            if (double.IsNaN(tl))
-            {
-                // measured spectrum: transform-limit estimate from its width
-                if (prep == null) throw new ModelException("pulse: shape \"spectrum\" needs a measured spectrum (pulse.spectrum).");
-                var wl = prep.WavelengthsM; var I = prep.Intensity;
-                double cc = PhysicalConstants.SpeedOfLightMPerS;
-                var w = wl.Select(l => 2 * Math.PI * cc / l).ToArray();
-                var ord = Enumerable.Range(0, w.Length).OrderBy(i => w[i]).ToArray();
-                double fw = Results.PulseMetrics.Fwhm(ord.Select(i => w[i]).ToArray(), ord.Select(i => I[i] * wl[i] * wl[i]).ToArray());
-                if (double.IsNaN(fw) || fw <= 0) fw = (w.Max() - w.Min()) / 3;
-                tl = 0.441 * 2 * Math.PI / fw;
-            }
-            double window0 = double.IsNaN(run.Grid.WindowS) ? 30 * tl : run.Grid.WindowS;
-            // provisional grid: resolve the transform limit well
-            double dt0 = Math.Min(window0 / run.Grid.N, tl / 10);
-            int n0 = GridPlanner.NextPow2((long)Math.Ceiling(window0 / dt0));
-            n0 = Math.Max(64, Math.Min(n0, run.Grid.MaxN));
-            var g0 = GridPlanner.Create(n0, window0, c.Omega0, false, out _);
-            var p0 = ps.Build(g0, false);
-            // a chirped (or long, structured) input may not fit 30 transform limits: widen the provisional window
-            // (same dt) until the pulse no longer reaches its edges, so the planner measures its true extent
-            if (double.IsNaN(run.Grid.WindowS))
-            {
-                for (int it = 0; it < 16 && TouchesEdges(p0) && n0 * 2 <= run.Grid.MaxN; it++)
-                {
-                    window0 *= 2; n0 *= 2;
-                    g0 = GridPlanner.Create(n0, window0, c.Omega0, false, out _);
-                    p0 = ps.Build(g0, false);
-                }
-            }
+            var p0 = ProvisionalPulse(ps, run.Grid, c.Omega0, out double tl, out double window0, out int n0);
 
-            var tau = c.Out.Elements.Where(x => x.Enabled).Select(x => (Func<double, double>)x.GroupDelayAt).ToList();
-            bool anyNl = c.Out.Elements.Any(x => x.Nonlinear != null);
+            var tau = c.Out.Elements.Where(x => x.Enabled).Select(x => x.ActiveGroupDelay == null ? (Func<double, double>)x.GroupDelayAt : w => x.GroupDelayAt(w) + x.ActiveGroupDelay(w)).ToList();
+            // a segment that holds only a time-varying layer index (no Kerr, no carriers) is linear in the field: it does not make the run nonlinear
+            bool anyNl = c.Out.Elements.Any(x => x.Nonlinear != null || x.Active is BidirectionalElement { IsNonlinear: true } || x.FaceSegments.Any(f => !f.Segment.TimeOnly && !f.Segment.ThermalOnly) || x.PassSegments.Count > 0);
             // spectral margin: nonlinear broadening scales with the B-integral (estimated from the input peak power)
             // the peak power at each nonlinear element follows the dispersion of the elements before it (a stretched pulse
             // in an amplifier has a much lower peak power than the input), so the B estimate applies their group delays
-            double bEst = 0, k0 = c.Omega0 / PhysicalConstants.SpeedOfLightMPerS;
+            double k0 = c.Omega0 / PhysicalConstants.SpeedOfLightMPerS;
             var enabled = c.Out.Elements.Where(x => x.Enabled).ToList();
-            for (int ei = 0; ei < enabled.Count; ei++)
-            {
-                var x = enabled[ei];
-                if (x.Nonlinear == null || x.Nonlinear.Medium.ReplaceKerr) continue;
-                double pw = PeakPowerAfter(p0, enabled.Take(ei).Select(e => (Func<double, double>)e.GroupDelayAt).ToList());
-                double inv = 0; int ns = 200;
-                for (int k = 0; k < ns; k++) inv += x.Nonlinear.LengthM / ns / x.Nonlinear.Beam.EffectiveArea(x.Nonlinear.LengthM * (k + 0.5) / ns);
-                bEst += k0 * x.Nonlinear.Medium.N2 * pw * inv;
-            }
+            double bEst = EstimateBIntegral(p0, enabled, k0);
+            c.Out.BIntegralEstimateRad = bEst;
             double margin = double.IsNaN(run.Grid.SpectralMargin) ? (anyNl ? Math.Max(3.0, 1.0 + bEst) : 1.3) : run.Grid.SpectralMargin;
             if (anyNl) c.Out.Notes.Add(string.Format(CultureInfo.InvariantCulture, "Estimated total B-integral (peak power after the dispersion before each element, no losses): {0:G3} rad; spectral margin {1:G3}.", bEst, margin));
             // a delayed response (Raman, orientational) keeps the index changed for its memory after the pulse; the window must hold it or it wraps around
@@ -1934,9 +2940,33 @@ namespace UltrafastEngine.Engine
                 if (m > memoryS) { memoryS = m; memoryOwner = x.Id; }
             }
             if (memoryS > 5 * tl) c.Out.Notes.Add(string.Format(CultureInfo.InvariantCulture, "A delayed response in the system keeps the index changed for {0:G3} s after the pulse: the window is sized to hold it.", memoryS));
-            var plan = GridPlanner.Plan(p0, tau, margin, anyNl ? run.Grid.MinSpanFraction : 0.0, window0, run.Grid.ExplicitResolution ? run.Grid.N : n0, run.Grid.MaxN, run.Grid.Auto || run.Grid.ExtendForSatellites, run.Grid.ExplicitResolution, Results.PulseMetrics.Fwhm(g0.Time, Results.PulseMetrics.TransformLimitedPower(p0)) / run.Grid.MinPointsPerFwhm,
+            // the vibrational Raman line of a gas sits far from the pump (H2: 125 THz): the grid must span the Stokes (and anti-Stokes) shift
+            double vibShift = enabled.Select(x => VibrationalShiftRadPerS(x)).DefaultIfEmpty(0.0).Max();
+            double minSpan = anyNl ? run.Grid.MinSpanFraction : 0.0;
+            if (vibShift > 0) minSpan = Math.Max(minSpan, 1.25 * vibShift / c.Omega0);
+            // a coating's second harmonic that propagates in the main field (chi2.secondHarmonic "mainField"): the grid must hold it at 2 omega0,
+            // +- margin x its width (sqrt(2) x the fundamental's rms width)
+            var mainChi2 = enabled.SelectMany(x => x.FaceSegments.Where(f => f.Segment.Chi2 != null && !f.Segment.Chi2.ByProduct).Select(f => (x.Id, f.Segment))).ToList();
+            List<(double, double)> bands = null;
+            if (mainChi2.Count > 0)
+            {
+                var sp = p0.SpectralIntensity(); var om = p0.Grid.OmegaAbsolute;
+                double s0 = 0, s1 = 0, s2 = 0;
+                for (int i = 0; i < sp.Length; i++) { double d = om[i] - c.Omega0; s0 += sp[i]; s1 += sp[i] * d; s2 += sp[i] * d * d; }
+                double half = margin * Math.Sqrt(2) * Math.Sqrt(Math.Max(0, s2 / s0 - (s1 / s0) * (s1 / s0)));
+                bands = new List<(double, double)> { (2 * c.Omega0 - half, 2 * c.Omega0 + half) };
+            }
+            double maxDt = Results.PulseMetrics.Fwhm(p0.Grid.Time, Results.PulseMetrics.TransformLimitedPower(p0)) / run.Grid.MinPointsPerFwhm;
+            foreach (var b in c.Out.Elements.Where(x => x.Enabled).Select(x => x.Active).OfType<BidirectionalElement>())
+                if (b.Counter != null) maxDt = Math.Min(maxDt, b.Counter.ResolveDurationS() / run.Grid.MinPointsPerFwhm);
+            double secondHalfBand = ps.SecondColourHalfBandRad(c.Omega0, tl);
+            if (secondHalfBand > 0) maxDt = Math.Min(maxDt, Math.PI / secondHalfBand);
+            var plan = GridPlanner.Plan(p0, tau, margin, minSpan, window0, run.Grid.ExplicitResolution ? run.Grid.N : n0, run.Grid.MaxN, run.Grid.Auto || run.Grid.ExtendForSatellites, run.Grid.ExplicitResolution, maxDt,
                 (run.Grid.TailEnabled ? 0.0 : SatelliteRoom(c.Out.Elements.Where(x => x.Enabled), run.Grid.SatelliteLevel, c.Out.Notes)) + run.Pulse.SatelliteHalfWindowS() + memoryS,
-                c.Out.Elements.Where(x => x.Enabled).Sum(x => Math.Abs(x.ProgrammedGddS2)));
+                c.Out.Elements.Where(x => x.Enabled).Sum(x => Math.Abs(x.ProgrammedGddS2)), bands);
+            if (plan.BandRefusedN > 0)
+                throw new ModelException(string.Format(CultureInfo.InvariantCulture, "Element '{0}' {1}.chi2: the second harmonic needs the grid to reach {2:G4} rad/s (N = {3}, above grid.maxN = {4}{5}); raise grid.maxN, or set chi2.secondHarmonic \"byproduct\"",
+                    mainChi2[0].Id, mainChi2[0].Segment.KeyPath, plan.BandTopRad, plan.BandRefusedN, run.Grid.MaxN, run.Grid.Auto ? "" : "; grid.auto is false, so the given grid is kept"));
             if (run.Grid.TailEnabled) c.Out.Notes.Add("grid.tail: ghosts, echoes and other satellites are carried on the long tail grid; the main window is sized for the pulse only.");
             c.Out.GridPlan = plan;
             c.Out.Notes.AddRange(plan.Notes);
@@ -1952,11 +2982,37 @@ namespace UltrafastEngine.Engine
                     c.Out.Warnings.AddRange(wraps);
                 }
             }
-            var grid = GridPlanner.Create(plan.N, plan.WindowS, c.Omega0, run.Grid.SnapCarrier, out double w0s);
+            if (vibShift > 0)
+            {
+                double dtP = plan.N > 0 ? plan.WindowS / plan.N : window0 / (run.Grid.ExplicitResolution ? run.Grid.N : n0);
+                double halfSpan = Math.PI / dtP;   // rad/s: the grid holds omega_0 +- halfSpan
+                if (halfSpan < 1.05 * vibShift)
+                {
+                    string msg = string.Format(CultureInfo.InvariantCulture, "A gas vibrational Raman line in the system shifts the Stokes wave by {0:G4} THz, but the grid holds only +-{1:G4} THz around the carrier (dt = {2:G4} fs). The Stokes wave would alias. Use a time step below {3:G4} fs (grid.n larger or grid.windowS smaller, or raise grid.maxN) or switch the line off (vibrationalRaman: false).",
+                        vibShift / (2 * Math.PI) * 1e-12, halfSpan / (2 * Math.PI) * 1e-12, dtP * 1e15, Math.PI / (1.05 * vibShift) * 1e15);
+                    if (run.Grid.Strict) throw new JsonException("grid.strict: " + msg);
+                    c.Out.Warnings.Add(msg);
+                }
+                else c.Out.Notes.Add(string.Format(CultureInfo.InvariantCulture, "Gas vibrational Raman line at {0:G4} THz: the grid spans +-{1:G4} THz around the carrier.", vibShift / (2 * Math.PI) * 1e-12, halfSpan / (2 * Math.PI) * 1e-12));
+            }
+            // with a second harmonic in the main field the carrier and the centre sit on the frequency lattice (the harmonic is then a whole-bin shift)
+            var grid = GridPlanner.Create(plan.N, plan.WindowS, c.Omega0, run.Grid.SnapCarrier || mainChi2.Count > 0, out double w0s);
+            if (mainChi2.Count > 0)
+            {
+                if (!double.IsNaN(plan.CenterRadPerS))
+                {
+                    grid = GridPlanner.Create(plan.N, plan.WindowS, plan.CenterRadPerS, true, out _).WithSecondBand(1.5 * c.Omega0, c.Omega0);
+                    w0s = grid.CarrierOmega;
+                }
+                else grid.WithSecondBand(1.5 * c.Omega0);
+            }
             if (w0s != c.Omega0)
                 c.Out.Notes.Add(string.Format(CultureInfo.InvariantCulture, "Carrier snapped to the frequency grid: {0:F4} -> {1:F4} nm.",
                     2 * Math.PI * PhysicalConstants.SpeedOfLightMPerS / c.Omega0 * 1e9, 2 * Math.PI * PhysicalConstants.SpeedOfLightMPerS / w0s * 1e9));
             grid.RequestedOmega = c.Omega0;
+            if (secondHalfBand > 0 && Math.PI / grid.DTime < secondHalfBand * (1 - 1e-9))
+                throw new ModelException(string.Format(CultureInfo.InvariantCulture, "pulse.secondColour: the grid holds +-{0:G4} THz around the carrier, but the second colour needs +-{1:G4} THz. Give a time step of at most {2:G4} fs (grid.n larger or grid.windowS smaller), or use grid.auto.",
+                    Math.PI / grid.DTime / (2 * Math.PI) * 1e-12, secondHalfBand / (2 * Math.PI) * 1e-12, Math.PI / secondHalfBand * 1e15));
             c.Out.Grid = grid;
             c.Out.Input = ps.Build(grid, c.Out.Warnings);
             c.Out.Notes.Add("Input pulse: " + ps.Describe() + string.Format(CultureInfo.InvariantCulture, ", {0:G4} J", c.Out.Input.TotalEnergyJ()));
@@ -1973,6 +3029,11 @@ namespace UltrafastEngine.Engine
         public ModelRegistry Registry { get; internal set; }
         public ProvenanceLog Provenance { get; internal set; }
         public double Omega0 { get; internal set; }
+        internal Func<CompiledRun> CompiledFn;
+        /// <summary>The input beam (see <see cref="CompiledRun.InputBeam"/>).</summary>
+        public JsonObject InputBeam => CompiledFn().InputBeam;
+        /// <summary>Peak power of the input pulse (W).</summary>
+        public double InputPeakPowerW => CompiledFn().InputPeakPowerW;
         public List<string> Warnings { get; internal set; }
         public List<string> Notes { get; internal set; }
         /// <summary>Carrier arriving on an element's input port, from what feeds it (rad/s); NaN if that is not compiled yet.</summary>
@@ -1987,6 +3048,10 @@ namespace UltrafastEngine.Engine
         internal Func<SystemElement, SpatialProperties> PropertiesFn;
         /// <summary>The element's position-dependent properties (indexProfile, absorptionProfile, n2Scale), or null.</summary>
         public SpatialProperties SpatialProperties(SystemElement e) => PropertiesFn(e);
+        internal Func<SystemElement, string, double, ISpatialField> FieldFn;
+        /// <summary>A position-dependent field key of the element (e.g. dopingProfile) with its replace, add and transform overrides; base
+        /// <paramref name="neutral"/> when only add / transform rules give one; null when there is none.</summary>
+        public ISpatialField Field(SystemElement e, string key, double neutral) => FieldFn(e, key, neutral);
         public double Num(SystemElement e, string key, double fallback) => NumFn(e, key, fallback);
         internal Func<JsonObject, string, bool, CompiledElement> CompileFn;
         /// <summary>Compile a nested element (e.g. inside an oscillator cavity); its id becomes "prefix.id".</summary>
@@ -2068,6 +3133,7 @@ namespace UltrafastEngine.Engine
     {
         private readonly LinearTerm _t;
         public ScalarizedTerm(LinearTerm t) { _t = t; Mechanism = t.Mechanism; }
+        public LinearTerm Inner => _t;
         public override string Description => _t.Description + " [s/p averaged]";
         public override double GroupDelayAt(double omega) => _t.GroupDelayAt(omega);
         public override JonesSpectrum Evaluate(OmegaAxis axis)

@@ -210,6 +210,15 @@ namespace UltrafastEngine.Plugins.Gpu
         {
             string msl = MetalSource.Generate();
             MslSource = msl;
+            _library = Compile(msl, out int maxThreads, text => MslSource = text);
+            PipelineMaxThreads = maxThreads;
+            int gs = 256; while (gs > 1 && gs > maxThreads) gs >>= 1;   // the reductions use LOC arrays of 256 and need a power of two
+            GroupSize = gs;
+        }
+
+        /// <summary>Compile an MSL program and add one pipeline per kernel; returns its library (released with the context).</summary>
+        private IntPtr Compile(string msl, out int maxThreads, Action<string> changed)
+        {
             var pool = Api.PoolPush();
             try
             {
@@ -225,17 +234,16 @@ namespace UltrafastEngine.Plugins.Gpu
                 if (lib == IntPtr.Zero && msl.Contains(MetalSource.ContractOff) && Api.ErrorText(err).IndexOf("pragma", StringComparison.OrdinalIgnoreCase) >= 0)
                 {   // an older Metal compiler without the fp contract pragma: compile without it and say so in MathOptions
                     var first = Api.ErrorText(err);
-                    msl = msl.Replace(MetalSource.ContractOff, ""); MslSource = msl;
+                    msl = msl.Replace(MetalSource.ContractOff, ""); changed?.Invoke(msl);
                     lib = Api.NewLibrary(Device, Api.NsString(msl), opts, out err);
                     if (lib != IntPtr.Zero) MathOptions += "; fp contract pragma refused (" + first.Split('\n')[0] + ")";
                 }
                 else if (lib != IntPtr.Zero) MathOptions += ", fp contract off";
                 Api.Release(opts);
                 if (lib == IntPtr.Zero) throw new GpuException("Metal kernel build failed on " + Info.Name + ":\n" + Api.ErrorText(err));
-                _library = lib;
                 var names = Api.Send(lib, "functionNames");
                 long count = (long)Api.SendU64(names, "count");
-                int maxThreads = int.MaxValue;
+                maxThreads = int.MaxValue;
                 for (long i = 0; i < count; i++)
                 {
                     var ns = Api.SendIndex(names, "objectAtIndex:", (nuint)i);
@@ -248,11 +256,22 @@ namespace UltrafastEngine.Plugins.Gpu
                     maxThreads = (int)Math.Min(maxThreads, (long)Api.SendU64(pso, "maxTotalThreadsPerThreadgroup"));
                     lock (_pipelines) _pipelines[name] = pso;
                 }
-                PipelineMaxThreads = maxThreads;
-                int gs = 256; while (gs > 1 && gs > maxThreads) gs >>= 1;   // the reductions use LOC arrays of 256 and need a power of two
-                GroupSize = gs;
+                return lib;
             }
             finally { Api.PoolPop(pool); }
+        }
+
+        private readonly Dictionary<string, IntPtr> _extraLibraries = new Dictionary<string, IntPtr>(StringComparer.Ordinal);
+
+        /// <summary>A generated kernel (a user-response kernel in its single-precision form): the OpenCL-style <paramref name="source"/>
+        /// (<see cref="Kernels.Header"/> + body) translated to MSL like the built-in program.</summary>
+        protected override void BuildProgram(string kernelName, string source, bool single)
+        {
+            if (!single) throw new GpuException("Metal runs single precision only; the generated kernel " + kernelName + " is double precision");
+            if (!source.StartsWith(Kernels.Header, StringComparison.Ordinal)) throw new GpuException("Metal: the generated kernel " + kernelName + " does not start with the kernel header");
+            var lib = Compile(MetalSource.Generate(Kernels.Header, source.Substring(Kernels.Header.Length)), out int maxThreads, null);
+            lock (_extraLibraries) _extraLibraries[kernelName] = lib;
+            if (maxThreads < GroupSize) throw new GpuException("Metal: the generated kernel " + kernelName + " allows only " + maxThreads + " threads per group");
         }
 
         internal IntPtr Pipeline(string name)
@@ -262,10 +281,11 @@ namespace UltrafastEngine.Plugins.Gpu
             throw new GpuException("Metal: kernel " + name + " is not in the Metal program (the Metal back-end runs the single-precision kernels only)");
         }
 
-        protected override void BuildProgram(string kernelName, string source) =>
-            throw new GpuException("Metal runs the single-precision program only; generated kernels (" + kernelName + ") are double precision");
-
-        protected override void DropProgram(string kernelName) { }
+        protected override void DropProgram(string kernelName)
+        {
+            lock (_pipelines) { if (_pipelines.TryGetValue(kernelName, out var p)) { _pipelines.Remove(kernelName); Api.Release(p); } }
+            lock (_extraLibraries) { if (_extraLibraries.TryGetValue(kernelName, out var l)) { _extraLibraries.Remove(kernelName); Api.Release(l); } }
+        }
 
         public override GpuBuffer Alloc(long bytes)
         {
@@ -282,6 +302,7 @@ namespace UltrafastEngine.Plugins.Gpu
         {
             if (System.Threading.Interlocked.Exchange(ref _disposed, 1) != 0) return;
             lock (_pipelines) { foreach (var p in _pipelines.Values) Api.Release(p); _pipelines.Clear(); }
+            lock (_extraLibraries) { foreach (var l in _extraLibraries.Values) Api.Release(l); _extraLibraries.Clear(); }
             Api.Release(_library); _library = IntPtr.Zero;
             Api.Release(Queue);
         }

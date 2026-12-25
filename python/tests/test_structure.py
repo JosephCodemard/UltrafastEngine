@@ -40,9 +40,9 @@ def test_old_diagram_path_warns_and_is_the_new_module():
 
 def test_new_packages_import_without_warnings_and_without_matplotlib():
     code = ("import sys, ultrafast, ultrafast.plotting, ultrafast.system, ultrafast.components, ultrafast.instruments, ultrafast.sources,"
-            " ultrafast.algorithms, ultrafast.results\n"
+            " ultrafast.algorithms, ultrafast.results, ultrafast.optim, ultrafast.optim.adapters\n"
             "from ultrafast.system import Sequential, Branched\nfrom ultrafast.components import BeamSplitter\n"
-            "assert 'matplotlib' not in sys.modules and 'PIL' not in sys.modules, 'matplotlib / Pillow must stay lazy'\nprint('ok')")
+            "assert 'scipy' not in sys.modules and 'nevergrad' not in sys.modules\nassert 'matplotlib' not in sys.modules and 'PIL' not in sys.modules, 'matplotlib / Pillow must stay lazy'\nprint('ok')")
     r = subprocess.run([sys.executable, "-W", "error::DeprecationWarning", "-c", code], capture_output=True, text=True,
                        env={**__import__("os").environ, "PYTHONPATH": str(SRC)})
     assert r.returncode == 0 and "ok" in r.stdout, r.stderr[-800:]
@@ -56,6 +56,14 @@ def test_aliases_are_the_builders_so_typed_returns_are_kept():
     assert sy.Sequential is b.Sequential and sy.Branched is b.Branched and sy.link is b.link
     assert ins.Spectrometer(name="o") == b.instrument("spectrometer", "end", "o")
     assert ins.Frog("end", "f", type="pg") == b.instrument("frog", "end", "f", type="pg")
+    assert ins.SfaSpectrum(name="h", gas="Ar", intensityScaleWPerM2=1e18) == b.instrument("sfaSpectrum", "end", "h", gas="Ar", intensityScaleWPerM2=1e18)
+
+
+def test_optimisation_names_are_the_same_functions():
+    import ultrafast as uf
+    from ultrafast.algorithms import optimisation
+    assert uf.optimize is uf.optim.optimize is optimisation.optimize and uf.study is optimisation.study
+    assert uf.Optimiser is uf.optim.Optimiser and uf.OptimiseResult is optimisation.OptimiseResult
 
 
 def test_every_builder_is_grouped_or_listed_as_build_only():
@@ -63,9 +71,10 @@ def test_every_builder_is_grouped_or_listed_as_build_only():
     from ultrafast import build as b
     import ultrafast.components as c, ultrafast.instruments as ins, ultrafast.sources as s, ultrafast.system as sy
     grouped = set(c.__all__) | set(ins.__all__) | set(s.__all__) | set(sy.__all__)
-    build_only = {"run_spec", "physics", "grid", "tail_grid", "compute", "sampling", "save", "override", "environment", "air", "transverse",
-                  "environment_region", "material", "sellmeier", "gas", "coating_gdd", "coating_quarter_wave", "coherence", "pedestal_decomposition", "delay_uniform", "delay_exponential",
-                  "delay_table", "delayed_scatter"}
+    build_only = {"run_spec", "physics", "grid", "tail_grid", "compute", "sampling", "save", "override", "population_preset", "signal", "environment", "air", "transverse",
+                  "environment_region", "bidirectional_grating", "grating_apodization", "material", "sellmeier", "lorentz_oscillators", "thz_index", "split_index", "gas", "n2_spectrum_table", "n2_spectrum_two_band", "n2_spectrum_expression", "coating_gdd", "coating_quarter_wave", "coating_layer", "coating_stack", "coating_ar", "coating_ideal", "coating_gdd_ripple", "coating_nonlinear", "coating_carriers",
+                  "coating_efficiency", "coating_table", "face", "faces", "coherence", "pedestal_decomposition", "delay_uniform", "delay_exponential",
+                  "delay_table", "delayed_scatter", "variable", "merit_term", "constraint"}
     public = [n for n in dir(b) if not n.startswith("_") and callable(getattr(b, n)) and getattr(getattr(b, n), "__module__", "") == b.__name__]
     ungrouped = sorted(n for n in public if n not in grouped and n not in build_only)
     assert not ungrouped, f"decide where these go (topic package or build_only): {ungrouped}"

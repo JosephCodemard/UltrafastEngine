@@ -11,6 +11,7 @@ ensembles gain over a loop. Every timing on this page names the machine, the dat
   "backend": "auto",      // cpu (default) | auto | cuda | opencl | cpu-fp32
   "threads": 8,           // CPU worker threads, 0 = all cores
   "fft": "auto",          // CPU FFT provider: auto | accelerate | fftw | managed (process-wide)
+  "cpuMath": "auto",      // CPU maths library: auto | managed | accelerate (process-wide)
   "device": -1,           // GPU index from `ultrafast devices` (-1: first suitable)
   "devices": [0, 1],      // GPU: split a study's ensemble points over these devices (optional; replaces "device")
   "gpuMinPoints": 0,      // smallest problem (complex samples per state) sent to a GPU; 0 = the back-end's default
@@ -27,14 +28,15 @@ ensembles gain over a loop. Every timing on this page names the machine, the dat
 * The process default of `backend` (for run specs without it) is `cpu`; change it with the `ULTRAFAST_BACKEND`
   environment variable, `ultrafast run --backend auto`, `uf.set_default_backend("auto")` or `uf_set_default_backend("auto")`.
 * The FFT provider is chosen once per process: `compute.fft`, the `ULTRAFAST_FFT` environment variable or
-  `uf.set_default_backend(fft=...)`.
+  `uf.set_default_backend(fft=...)`; the CPU maths library by `compute.cpuMath`, `ULTRAFAST_CPU_MATH` or
+  `uf.set_default_backend(cpu_math=...)`.
 * Study key `ensemble` (default on with a GPU back-end): the points of a batch run as one device ensemble
   ([Parameter studies](studies.md)).
 
 Defaults and types: [options](options.md#compute).
 
 ```bash
-ultrafast devices                  # back-ends, devices, CPU FFT in use
+ultrafast devices                  # back-ends, devices, CPU FFT and CPU maths library in use
 ultrafast devices --selftest       # every usable device against the CPU on standard problems
 ultrafast devices --benchmark      # ... and timings: seconds per run, speed-up
 ultrafast run system.ufs run.json --backend auto --device 0
@@ -71,14 +73,39 @@ Python: `uf.compute("auto", threads=4, memory_limit_bytes=8e9, gpu_memory_limit_
 ### What runs where
 <span id="compute-back-ends"></span>
 
+**CPU maths library.** `compute.cpuMath` chooses where the CPU takes its heavier maths from:
+
+| `cpuMath` | FFT | radial (Hankel) transform | cartesian 2-D transform | vector exp |
+|---|---|---|---|---|
+| `accelerate` (macOS, .NET 10) | vDSP (below) | BLAS `dgemm` on the real view of the field | vDSP 2-D FFT for power-of-two sizes | vForce |
+| `managed` (everywhere) | radix-4 Stockham | a parallel loop | rows then columns | `Math.Exp` |
+| `auto` (default) | Accelerate on macOS, else `managed` for the maths; the FFT follows `fft` | | | |
+
+Accelerate is used by default on macOS, in double precision, after it reproduced the built-in results (FFT, matrix product and
+exp, relative error at most 1e-12). `ultrafast devices` prints `CPU maths: accelerate (vDSP FFT, BLAS dgemm, vForce exp)`, and
+`summary.json` records it (`engine.cpuMath`). `compute.fft` overrides the FFT only. `compute.threads: 1` makes the matrix
+product single-threaded (macOS 15 and later; before that Accelerate decides). The exp is not used by the propagation or the gain
+yet: it made the Ti:sapphire regenerative example slower (6.1 to 6.5 s against 5.5 to 5.7 s).
+
+Measured on an Apple M3 (8 cores), 2026-12-23, double precision, with other work on the machine (single runs vary by up to 20 %):
+
+| problem | before | now |
+|---|---|---|
+| radial, 160 points x 2048, Kerr + Raman, 12 steps | 2.3 to 3.1 s | 0.5 to 0.8 s |
+| cartesian 64 x 64 x 1024, vector, 12 steps | 29 to 43 s | 17 to 18 s |
+| cartesian 128 x 128 x 128, vector, 12 steps | 12 to 14 s | 11 to 12 s |
+| supercontinuum example, N = 16384 | 6.1 to 6.9 s | 5.2 to 5.7 s |
+| the same at N = 65536 | 28 to 30 s | 21 to 23 s (`cpuMath: managed` 23 to 26 s) |
+| Ti:sapphire regenerative amplifier example | 6.3 to 6.4 s | 5.5 to 5.7 s |
+
 **FFT (CPU).** One process-wide provider:
 
 | provider | where | notes |
 |---|---|---|
-| `accelerate` | macOS (Intel and Apple silicon), .NET 10 build | Apple's vDSP, part of the OS; lengths f·2^k (f = 1, 3, 5, 15), other lengths go to the managed FFT |
+| `accelerate` | macOS (Intel and Apple silicon), .NET 10 build | Apple's vDSP, part of the OS; lengths f·2^k (f = 1, 3, 5, 15), other lengths go to the managed FFT. vDSP is single-threaded: a power-of-two transform of 65536 points or more goes to the multi-threaded managed FFT when `compute.threads` allows more than one thread (batches of rows always use vDSP, one row per thread) |
 | `fftw` | Windows, Linux, macOS when installed, .NET 10 build | FFTW 3 (`apt install libfftw3-3`, `brew install fftw`, `libfftw3-3.dll` on the PATH); any length. Intel MKL works through its FFTW interface: `ULTRAFAST_FFTW_LIBRARY=mkl_rt` |
 | `managed` | everywhere; the only provider of the .NET Framework 4.8 build | radix-4 Stockham for powers of two from 256 (no bit reversal, exact twiddle table), mixed radix (factors up to 13) and Bluestein for other lengths |
-| `auto` (default) | | Accelerate on macOS, else FFTW when found, else managed |
+| `auto` (default) | | Accelerate on macOS (unless `cpuMath` is `managed`), else FFTW when found, else managed |
 
 A native provider is used only after it reproduced the managed FFT on test vectors (relative error below 1e-12);
 otherwise the run falls back to `managed` and says why (on .NET Framework 4.8: "native FFT providers need .NET 10").
@@ -94,7 +121,7 @@ Results do not depend on the provider beyond rounding (1e-12 relative). `ultrafa
 | back-end | what it does |
 |---|---|
 | `cpu` | the interaction-picture Runge-Kutta steppers on the CPU ([Steppers](nonlinear.md#steppers)) |
-| `auto` | each nonlinear element goes to the highest-priority device back-end that supports it and finds it large enough (CUDA before OpenCL), else to the CPU; the element's notes say which, and why not. `auto` never picks an OpenCL device that is a CPU (PoCL, Intel's CPU runtime) unless `ULTRAFAST_OPENCL_ALLOW_CPU=1` |
+| `auto` | each nonlinear element goes to the highest-priority device back-end that supports it and finds it large enough (CUDA before OpenCL), else to the CPU; the element's notes say which, and why not. `auto` never picks an OpenCL device that is a CPU (PoCL, Intel's CPU runtime) unless `ULTRAFAST_OPENCL_ALLOW_CPU=1`. `auto` keeps a 1-D element with a plasma on the CPU (one sequential density scan, 22 times slower on a GPU work item than on a CPU core; measured on an Apple M3) and a carrier-resolved element with a plasma; a spatial element with a plasma extension or a population uses a device from 256 transverse points |
 | `cuda`, `opencl`, `metal` | the [gpu plugin](../plugins/gpu.md): NVIDIA GPUs (CUDA), any OpenCL device with double precision, and with `precision: "single"` OpenCL devices without it and Apple GPUs through Metal. Elements the device cannot run stay on the CPU with a note |
 | `cpu-fp32` | a research back-end: the CPU steppers with the nonlinear operator's input and result, and the linear rate, rounded to single precision ([below](#fp32-study-mixed-precision)) |
 
@@ -119,14 +146,21 @@ public sealed class MyBackend : IComputeBackend
 // in the plugin: ctx.RegisterBackend(new MyBackend());   IDeviceBackend adds devices, priority and a self-test
 ```
 
-`EnvelopeProblem.DeviceSpec()` and `SpatialEnvelopeProblem.DeviceSpec()` export everything a device needs (linear
+`EnvelopeProblem.DeviceSpec()`, `SpatialEnvelopeProblem.DeviceSpec()`, `Chi2Problem.DeviceSpec()` and `FieldProblem.DeviceSpec()` export everything a device needs (linear
 operator, Raman kernels, coefficients, transverse transform); they return null when the element uses a response only the
-CPU implements.
+CPU implements, and `DeviceUnsupportedReason` says which. A spatial element carries a static n2 scale per transverse point
+(`SpatialDeviceSpec.PointN2Scale`: an `n2Scale` that does not vary along z, the glass thickness t(x, y) / d of a nonlinear piece
+with curved faces) to the device; an index change or an absorption across the beam (including the absorbing layer of
+`transverse.absorbingBoundary`) or an `n2Scale` that varies along z keeps it on the CPU, with that reason in the note. The
+pointwise thin screen of a nonlinear coating, `kerr` or `freeCarriers` on a carried profile always runs on the CPU (a note says so
+in a GPU run). The full list: [GPU](../plugins/gpu.md#what-runs-on-the-device).
 
 ### What gains from a GPU
 
 The device runs the whole adaptive integration: every stage, FFT and the step control stay on the GPU, and the host reads
-back a few hundred numbers per step. The adaptive stepper (embedded ERK4(3)-IP with first-same-as-last) evaluates the
+back a few hundred numbers per step, in one transfer (the step error and the peaks of stages 2, 3 and 5 that the Simpson
+B-integral needs). Each blocking read drains the device queue: reading each peak as it was computed made the Metal run of
+tutorial 8 1.6 times slower (8.5 s against 5.4 s); the single read-back takes 4.4 s. The adaptive stepper (embedded ERK4(3)-IP with first-same-as-last) evaluates the
 nonlinear operator four times per accepted step (five stages, the last reused as the next step's first); each evaluation
 is 2 to 4 batched FFTs plus 3 to 5 element-wise kernels, so a step costs about 50 to 150 kernel launches.
 
@@ -137,7 +171,43 @@ is 2 to 4 batched FFTs plus 3 to 5 element-wise kernels, so a step costs about 5
 | spatial radial (64-160 points × 1024-8192 samples) | 10^5-10^6 | GPU: the Hankel transform is one dense matrix product over all frequencies (cuBLAS DGEMM on CUDA) and the per-point FFTs are one batched transform |
 | spatial cartesian (64² ... 256² × 512-4096) | 10^6-10^8 | GPU: the largest gains, every transform is a batched FFT; device memory sets the limit (`ultrafast devices` shows it) |
 | parameter studies, fits, coherence trials | | each parallel run gets its own CUDA stream / OpenCL queue, so `"parallel": n` runs overlap on one device (`deviceSlots`) |
-| rate-equation gain (WP G5): fibre `rateEquations`, the pumping / ASE / pass updates of `gain` and `amplifier` elements | channels x slices | a 1-D amplifier (one cell, a few dozen ASE frequencies) is faster on the CPU, and `auto` keeps it there (below 8192 channel-slice steps). A gain is expected only with many parallel columns (Newton's Jacobian of a fibre: S marches of every channel in one launch; the ASE columns of spatial gain elements), because the sweep, the pumping interval and the pass run in one work group; not yet shown. Measured on PoCL (a CPU OpenCL device, so no speed-up is possible; macOS arm64, 2026-11-30, `GpuRateEquationTests`): a fibre with 80 ASE bins, 120 slices, 0.66 s CPU and 0.64 s PoCL; a counter-pumped fibre with 2 channels (99 Newton steps), 1.0 s CPU and 5.5 s PoCL (launch-bound). Not yet timed on a GPU |
+| rate-equation gain: fibre `rateEquations`, the pumping / ASE / pass updates of `gain` and `amplifier` elements | channels x slices | a 1-D amplifier (one cell, a few dozen ASE frequencies) is faster on the CPU, and `auto` keeps it there (below 8192 channel-slice steps). A gain is expected only with many parallel columns (Newton's Jacobian of a fibre: S marches of every channel in one launch; the ASE columns of spatial gain elements), because the sweep, the pumping interval and the pass run in one work group; not yet shown. Measured on PoCL (a CPU OpenCL device, so no speed-up is possible; macOS arm64, 2026-11-30, `GpuRateEquationTests`): a fibre with 80 ASE bins, 120 slices, 0.66 s CPU and 0.64 s PoCL; a counter-pumped fibre with 2 channels (99 Newton steps), 1.0 s CPU and 5.5 s PoCL (launch-bound). Not yet timed on a GPU |
+
+Carrier-resolved propagation on an Apple M3 with `precision: "single"` against the CPU in double (a 1 mm fused silica plate, 800 nm, 20 fs, 3 uJ, 32768 field points,
+471 accepted steps, whole run): 5.6 s on the CPU, 1.3 s with OpenCL, 1.06 s with Metal (4.2 and 5.3 times). With `ionization` (Keldysh) on the same plate only the fields run on the device and the plasma on the host:
+9.3 s on the CPU, 8.0 s with OpenCL, 7.0 s with Metal (1.15 and 1.3 times), so `"auto"` keeps it on the CPU. Not measured on CUDA hardware.
+
+Single-precision plasma, user and cubic terms on the same M3 (OpenCL, against the CPU in double): a radial plasma plate
+(64 points, 1024 samples) 2.7 s against 23 s, a cartesian one (32 × 32) 10 s against 205 s, a user expression (32 × 32,
+vector) 2.8 s against 64 s, the cubic Kerr term (16 × 16) 1.3 s against 12 s.
+
+Higher-order Kerr, `n2Spectrum` and `effectiveArea` cost the device about what the plain Kerr term does. Measured on an Apple M3 with
+`precision: "single"` against the CPU in double (whole run): a fibre with an `effectiveArea` table at N = 65536, 2.23 s on the CPU,
+0.73 s with OpenCL, 0.56 s with Metal; a plate with n4 at N = 65536, 5.4 s, 1.7 s and 1.3 s; a radial plate with n4 (160 points x 2048),
+10.7 s, 5.6 s and 5.6 s. A BBO type-II SHG crystal with its four-wave-mixing terms (3 fields x 8192, 2 mm): 10.5 s on the CPU, 3.0 s with OpenCL, 5.4 s with
+Metal. Not measured on CUDA hardware.
+
+#### What stays on the CPU, and the measurements behind it
+
+Measured on an Apple M3 (8 cores), 2026-12-23; the Apple GPU runs single precision only, and no double-precision GPU was
+available.
+
+* **One density history is one sequential scan.** The same recurrence in one GPU work item against one CPU core: 2.8 ms
+  against 0.66 ms at 8192 samples, 9.1 against 0.41 ms at 32768, 37 against 1.6 ms at 131072 (22 to 24 times slower from 32768).
+  So `auto` keeps a 1-D plasma on the CPU. A device pays when many histories run at once, one per transverse point: by the
+  same figures about 180 points break even on this machine for the extended plasma and population kernels, which is why
+  `auto` takes them from 256 (a model, not measured on a double-precision GPU). The plain spatial plasma kernel is faster
+  than that suggests: in single precision, 64 radial points took 0.32 s against 1.99 s on the CPU.
+* **Small four-wave-mixing crystals** stay on the CPU under `auto` (three fields of 512 samples are 1536, below 8192);
+  run by name on a device they were slower than the CPU.
+* **Bidirectional element:** each time step would be one kernel launch (10 to 25 µs) for 1000 to 10000 cells of about
+  10 ns each, so a device gains nothing over the CPU.
+* **Pointwise thin screens:** a whole coating-Kerr-lens run takes 0.54 s (384 points × 4096 samples), and the field would
+  cross to the device and back for one screen.
+* **Instrument read-outs** cost about 0.03 s (1024-delay FROG and d-scan), so they have no single-precision device path.
+* **Rate equations** stay in double precision: their root-finding tolerances are below single-precision rounding.
+* **Study ensembles in single precision** were built and removed: 32 points of 16384 samples took 3.5 s against 0.86 s one by one.
+* **Element-wise kernels on Apple's vDSP** are 2 to 5 times faster each but make up 2 % or less of a profiled run.
 
 The speed-up depends on the GPU's double-precision throughput: data-centre GPUs (A100, H100, ...) run double precision at
 1/2 of single precision, consumer GPUs (GeForce) at 1/32 to 1/64. The engine computes in double precision unless
@@ -150,6 +220,8 @@ reports the speed-up; it times only devices that pass the self-test (on a Mac: n
 Parameter studies freeze the grid, cache the unchanged prefix of the system, skip instruments no output reads and run
 points in parallel batches ([Parameter studies](studies.md)). With a GPU back-end the points of a batch run as one device
 ensemble ([below](#device-ensembles-for-studies)); `"parallel"` then only matters for elements that cannot join it.
+Studies in `optimize` mode hand each batch of solver points to the same runner; what that gains per solver, the prefix and point caches and
+the repeated-point reuse are measured in [Optimisation](optimisation.md#speed).
 Fits batch the same way: the conditions of one evaluation and the points of a Jacobian or population share device launches (`fit.batch`), and a content-keyed cache answers repeated evaluations (`fit.warmStart`); see [Faster fits](../plugins/fitting.md#faster-fits-batching-and-the-warm-start-cache).
 
 `tools/bench` (`dotnet run -c Release --project tools/bench -- scan-mpc loop-mpc scan-length loop-length scan-gdd loop-gdd`),
@@ -212,7 +284,7 @@ device). Devices that are unusable (no double precision) are skipped.
   the first usable device of the list.
 * Speed: the points of one device's part are fewer, so a device that already holds the whole ensemble in one launch gains nothing
   from a second one when launch latency is the limit; it helps with large grids and with devices of similar speed (the parts are
-  equal, so a slow device sets the pace). No timing is claimed here; the owner's CUDA run (WP G10) will add one.
+  equal, so a slow device sets the pace). No timing is claimed here.
 
 ### FP32 study (mixed precision)
 
@@ -238,8 +310,9 @@ contrast or pedestal instrument asks for more than about 70 dB of dynamic range*
 `"compute": {"precision": "mixed"}` on a GPU back-end runs the nonlinear operator of envelope and χ(2) elements (1-D and spatial),
 **including its FFTs**, in single precision; the state, the linear step and the Runge-Kutta combinations stay double.
 It is off by default. A run whose instruments ask for more than 70 dB of dynamic range (`contrast` and `crossCorrelator`
-at their defaults, any `dynamicRangeDb` or detector above 70 dB) is refused with an error; elements with orientational (gas),
-user-response or plasma kernels or a cubic Kerr anisotropy run in double with a note; the CPU back-end ignores the key with a
+at their defaults, any `dynamicRangeDb` or detector above 70 dB) is refused with an error; 1-D elements with a plasma, PPT
+ionisation and coefficients outside the single-precision range run in double with a note
+([single-precision terms](../plugins/gpu.md#single-precision-terms)); the CPU back-end ignores the key with a
 warning; studies do not form device ensembles in mixed precision.
 
 Against the double-precision CPU run, on the RTX 3060 Ti above (CUDA and OpenCL agree;
@@ -255,13 +328,13 @@ device):
 
 Single-precision FFTs make the error grow with the number of steps: the 20-pass cell reaches 7e-5 of the peak intensity,
 three orders above the operator-only emulation. The double-precision path uses cuFFT, the mixed path the built-in
-single-precision FFT. **cuFFT's single-precision plan (WP G3)** exists and is switched on with `ULTRAFAST_CUFFT_SINGLE=1`; it stays off by default.
+single-precision FFT. **cuFFT's single-precision plan** exists and is switched on with `ULTRAFAST_CUFFT_SINGLE=1`; it stays off by default.
 Measured on the RTX 3060 Ti (2026-12-01, `dotnet run -c Release --project tools/bench -- mixed`, alternating both variants twice, shared desktop): `mpc-argon` energy
 1.2e-7 and spectrum L1 9.6e-6 with the plan, 7e-9 and 9.4e-7 with the built-in kernels (both inside the criteria of 1e-6 and 1e-4); the strongly
 driven radial SHG of `SpatialReducedPrecision` (single) rises from 9e-7 to 2.9e-6 of energy (its guard is 3e-6); the scalar N = 4096 plate runs in 0.042 s against
 0.074 s, vector N = 4096 and N = 16384 are also faster in most repeats, the timings of both variants varied by a factor of 2 to 3 between repeats.
-The built-in kernels round their twiddles once from double, which is why they are the default. Since WP G1 (2026-11-28) the mixed path uses the kernels of the single-precision program (the intensity and index
-change of the B-integral are float as well). Measured again on 2026-12-01 (Machine: see "Device ensembles for studies"; accuracy
+The built-in kernels round their twiddles once from double, which is why they are the default. The mixed path uses the kernels of the single-precision program (the intensity and index
+change of the B-integral are float as well). Measured on 2026-12-01 (Machine: see "Device ensembles for studies"; accuracy
 `dotnet run -c Release --project tools/bench -- mixed`, rows `spm-plate` and `mpc-argon`: energy 2e-9 / 7e-9 to 9e-9, spectrum L1 1.4e-8 /
 1e-6, the same on CUDA and OpenCL).
 
@@ -295,8 +368,9 @@ FP32 study's criteria:
   1e-7 rounding of the state can still be met; the reductions use Kahan sums.
 
 As for `mixed`: a run whose instruments ask for more than 70 dB of dynamic range is refused; every run warns with the expected error;
-studies do not form device ensembles; elements with gas, user-defined or plasma responses or a cubic Kerr anisotropy run in double on a
-device with double precision and on the CPU on an FP32-only device (the notes say so); the CPU back-end ignores the key with a warning.
+studies do not form device ensembles (measured slower in single precision, [GPU](../plugins/gpu.md)); 1-D elements with a plasma, PPT ionisation and coefficients outside the
+single-precision range run in double on a device with double precision and on the CPU on an FP32-only device (the notes say so,
+[single-precision terms](../plugins/gpu.md#single-precision-terms)); the CPU back-end ignores the key with a warning.
 Runs in double precision never use an FP32-only device.
 
 Against the double-precision CPU run, measured 2026-11-29 on an Apple M3 (8-core CPU, 16 GB), macOS 27.2.1, .NET 10.0.402,
@@ -312,7 +386,7 @@ which asserts energy 1e-6, spectrum L1 1e-4 and the B-integral to 1e-3 on every 
 
 The errors are those of `mixed` on the same cases: what is left comes from the operator and its FFTs in FP32, not from the state.
 
-**Spatial elements** (WP G7, 2026-11-30, same machine; test `GpuTests.SpatialReducedPrecision_EnvelopeAndChi2_MeetTheFp32Criteria`,
+**Spatial elements** (2026-11-30, same machine; test `GpuTests.SpatialReducedPrecision_EnvelopeAndChi2_MeetTheFp32Criteria`,
 `dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll SpatialReducedPrecision`): energy and spectrum L1
 against the double-precision CPU run, range over the Apple GPU (single), PoCL (single) and PoCL (mixed); the B-integral agrees to 1e-4
 in every case:
@@ -350,7 +424,7 @@ These timings varied by up to a factor of 2 between two runs of the bench on the
 orders of magnitude: the Apple GPU gains from N = 16384 upwards and gains most for vector fields, and it does not gain at N = 4096.
 PoCL runs on the same CPU cores and is not a speed-up.
 
-**CUDA and OpenCL on the RTX 3060 Ti** (WP G10, 2026-12-01; Machine: see "Device ensembles for studies"), the same command, run on
+**CUDA and OpenCL on the RTX 3060 Ti** (2026-12-01; Machine: see "Device ensembles for studies"), the same command, run on
 the Windows machine: accuracy of `spm-plate` (energy 3e-11 CUDA, 2e-9 OpenCL; spectrum L1 1.6e-8) and `mpc-argon` (energy 1.3e-9 / 2.2e-9;
 spectrum L1 9e-7) agrees with the Apple and PoCL rows above. Wall time (median of 3 after a warm-up; speed-up over the CPU in double in brackets):
 
@@ -368,7 +442,7 @@ card's FP64 rate is 1/64 of its FP32 rate, yet the double-precision runs are at 
 by memory traffic and launches rather than by arithmetic (not profiled), so the gain from single precision on a consumer card is much smaller than the
 FP64 ratio.
 
-**Metal** (WP G9) on the same Apple GPU, the same bench on 2026-11-30 (macOS 27.2.1, .NET 10.0.402), with OpenCL on the same GPU in the same
+**Metal** on the same Apple GPU, the same bench on 2026-11-30 (macOS 27.2.1, .NET 10.0.402), with OpenCL on the same GPU in the same
 run. The accuracy rows equal OpenCL's to the last digit (`spm-plate` energy 1.7e-11, `mpc-argon` 4.6e-9):
 
 | problem | CPU, double | Apple GPU, OpenCL, single | Apple GPU, Metal, single |
@@ -425,9 +499,9 @@ the slow test `SpatialStreamingTests.FullPanel_1920x1080_SingleFrequency_RunsWit
 figures). The same test on 2026-12-01 on the Windows machine (Machine: see "Device ensembles for studies"): 3.75 s, 260 MB
 and 490 MB held; the 1920 × 1080 8-bit `slm` panel test `AoDeviceTests.Slm_FullPanel_1920x1080_8Bit_RunsWithinTheScaleBudget` took 5.2 s.
 
-**Gas lines (hitran plugin).** Real H2O and CO2 lines (202 412) on a 2 ns delayed-light grid: one line sum 3.2 s before, 0.66 s on
+**Gas lines (hitran plugin).** Real H2O and CO2 lines (202 412) on a 2 ns delayed-light grid: one line sum 3.2 s in the baseline, 0.66 s on
 8 threads, 0.002 s when the same air meets the same grid again (a process-wide cache). A cell of 20 gaps, each with its own air: 74-81 s
-before, 1.5 s after (Apple M3, 2026-11-30 / 2026-12-01). Table, command and what the cache keys on:
+in the baseline, 1.5 s now (Apple M3, 2026-11-30 / 2026-12-01). Table, command and what the cache keys on:
 [HITRAN plugin, Speed](../plugins/hitran.md#speed).
 
 **GPU** (RTX 3060 Ti): [Device ensembles for studies](#device-ensembles-for-studies) and
@@ -437,15 +511,15 @@ before, 1.5 s after (Apple M3, 2026-11-30 / 2026-12-01). Table, command and what
 ## Limits
 
 * Apple GPUs have no double precision: on a Mac the GPU runs only `precision: "single"` (`opencl`: envelope and χ(2) elements, 1-D and
-  spatial, without gas, user-defined or plasma responses or a cubic Kerr anisotropy; `metal`: the same elements); in double
+  spatial, and carrier-resolved; except a 1-D plasma, PPT ionisation, plasma extensions and populations; `metal`: the same elements); in double
   precision the CPU with Accelerate is the fast path.
 * The .NET Framework 4.8 build has only the managed FFT and no SIMD kernels.
 * Two speed-ups were measured and not built. **A cache for the compiled system:** a trial on a 128 × 128 grid costs
   10 ms including the compile; revisit if a loop over a much larger system shows the compile taking more than 30 % of a
   trial. **A fully streaming executor** (never holding all transverse frequency slices): the peak memory of a large pulse
   run is set by the .NET garbage collector, not the propagator (2.7 to 3.4 GB at 1920 × 1080 with 16 stored
-  frequencies, whatever the block size); revisit if a 4096 × 4096 pulse run is needed, and measure it first. Both
-  measurements are recorded in the development history (`docs/design/history.md`, internal); no test repeats them.
+  frequencies, whatever the block size); revisit if a 4096 × 4096 pulse run is needed, and measure it first. Neither
+  measurement is repeated by a test.
 * There is no linear fast path (one transfer function, no integration) and no CPU ensemble dimension: a linear element
   already costs one FFT pair, and the CPU has no launch latency to hide.
 * Practical advice: let the grid planner size the grid; `"stepper": {"tolerance": 1e-5}` is usually enough (that is what

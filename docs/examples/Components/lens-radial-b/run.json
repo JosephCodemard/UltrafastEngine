@@ -1,0 +1,9 @@
+{
+  "$schema": "../../../../schemas/run.schema.json",
+  "format": "ultrafast-run", "version": 2,
+  "name": "plano-convex-plate",
+  "pulse": { "shape": "gaussian", "centerWavelengthM": 1.03e-6, "durationFwhmS": 100e-15, "energyJ": 10e-3, "polarization": "x" },
+  "inputBeam": { "kind": "gaussian", "w0M": 3e-3 },
+  "physics": { "selfSteepening": false, "raman": false },
+  "instruments": [ { "kind": "pulseSummary", "at": "end" } ]
+}

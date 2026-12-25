@@ -4,7 +4,7 @@
   "doi": "10.1103/PhysRevLett.8.21",
   "openAccess": false,
   "fullTextRead": true,
-  "readMethod": "The request called this a 'Bjorkholm-type' paper; the PDF in docs/papers/ is the Maker et al. letter of 1962 (the Maker fringes), which is what was replicated. Read through macOS PDFKit: the 2 text pages (3-page PDF, third page blank) have a usable text layer except the equation and figure labels, so every number below was checked on a page image at 1.8x. The PDF and its figures are not in the repository.",
+  "scope": "The two text pages are used in full; every number was checked against the printed figure. The PDF and its figures are not in the repository.",
   "topic": "chi(2): dispersion-limited SHG in quartz (Maker fringes), phase matching in KDP, focused beams",
   "referenceNumbers": [
     {"key": "quartzFringeSpacingTheory_um", "value": 13.9, "where": "p. 21, Fig. 1 (label 'dt theory = 13.9 um') and text", "status": "read"},

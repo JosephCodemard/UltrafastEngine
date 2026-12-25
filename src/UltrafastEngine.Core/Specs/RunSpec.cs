@@ -104,6 +104,10 @@ namespace UltrafastEngine.Specs
         public double FieldHarmonic { get; set; } = 3.0;
         /// <summary>Add the dispersion of air for air paths quoted relative to air (Zemax convention).</summary>
         public bool AbsoluteIndex { get; set; } = true;
+        /// <summary>THz split frequency (Hz) of carrier-resolved propagation (physics.thzSplitHz); 0: off.</summary>
+        public double ThzSplitHz { get; set; }
+        /// <summary>Carry the THz field to later elements (physics.carryThz).</summary>
+        public bool CarryThz { get; set; }
         /// <summary>Refuse a run that uses approximate or unverified material-catalogue values (also: ULTRAFAST_STRICT_MATERIALS=1).</summary>
         public bool StrictMaterials { get; set; }
         /// <summary>Raise <see cref="Results.ValidityException"/> after a run with validity findings (also: ULTRAFAST_STRICT_VALIDITY=1).</summary>
@@ -113,6 +117,9 @@ namespace UltrafastEngine.Specs
         /// <summary>"jones" (full 2x2 polarisation) or "scalar" (s/p averaged).</summary>
         public string Polarization { get; set; } = "jones";
         public bool Losses { get; set; } = true;
+        /// <summary>Coating and interface coefficients resolved over the angles of a carried transverse profile, r(omega, k); false: the value at the
+        /// central angle at every point of the beam.</summary>
+        public bool AngleResolvedCoatings { get; set; } = true;
         /// <summary>Default transverse model for bulk elements and gaps without their own "transverse" (null = 1-D).</summary>
         public JsonValue Transverse { get; set; }
         /// <summary>Gaussian-beam (q-parameter) tracking through the system: "auto" (on when inputBeam is a Gaussian
@@ -135,11 +142,15 @@ namespace UltrafastEngine.Specs
             p.FieldMode = o.GetString("fieldMode", "auto");
             p.FieldHarmonic = o.GetDouble("fieldHarmonic", 3.0);
             p.AbsoluteIndex = o.GetBool("absoluteIndex", true);
+            p.ThzSplitHz = o.GetDouble("thzSplitHz", 0);
+            if (!(p.ThzSplitHz >= 0)) throw new JsonException("physics.thzSplitHz must be >= 0 (Hz).");
+            p.CarryThz = o.GetBool("carryThz", false);
             p.StrictMaterials = o.GetBool("strictMaterials", false);
             p.StrictValidity = o.GetBool("strictValidity", false);
             var allow = o.GetArray("strictMaterialsAllow"); if (allow != null) foreach (var a in allow) p.StrictMaterialsAllow.Add(a.AsString());
             p.Polarization = o.GetString("polarization", "jones");
             p.Losses = o.GetBool("losses", true);
+            p.AngleResolvedCoatings = o.GetBool("angleResolvedCoatings", true);
             p.Transverse = o.Has("transverse") ? o["transverse"] : null;
             p.Ionization = o.Has("ionization") ? o["ionization"] : null;
             if (o.TryGet("beamTracking", out var bt)) p.BeamTracking = bt.Kind == JsonKind.Bool ? (bt.AsBool() ? "on" : "off") : bt.AsString();
@@ -203,12 +214,16 @@ namespace UltrafastEngine.Specs
         /// An instrument uses one with <c>"detector": "name"</c> (docs/reference/instruments.md#detector-presets).</summary>
         public JsonObject Detectors { get; set; } = new JsonObject();
         public List<OverrideRule> Overrides { get; } = new List<OverrideRule>();
+        /// <summary>Named signals of the run ("signals", docs/reference/models.md#signals); they replace system-file signals of the same name.</summary>
+        public List<SignalSpec> Signals { get; } = new List<SignalSpec>();
         public OutputOptions Outputs { get; set; } = new OutputOptions();
         /// <summary>Compute back-end ("cpu", "auto" or a plugin's: "cuda", "opencl", "metal"); null = the process default
         /// (<see cref="Numerics.ComputeBackends.DefaultName"/>: ULTRAFAST_BACKEND or "cpu").</summary>
         public string ComputeBackend { get; set; }
         /// <summary>FFT provider for the run ("auto", "managed", "fftw", "accelerate"); null keeps the process default.</summary>
         public string ComputeFft { get; set; }
+        /// <summary>CPU maths library for the run ("auto", "managed", "accelerate"); null keeps the process default.</summary>
+        public string ComputeCpuMath { get; set; }
         /// <summary>Device index for GPU back-ends (-1: the back-end's choice).</summary>
         public int ComputeDevice { get; set; } = -1;
         /// <summary>compute.devices: device indices over which a study's ensemble points are split; null when not given.</summary>
@@ -313,7 +328,7 @@ namespace UltrafastEngine.Specs
             if (co != null)
             {
                 r.ComputeBackend = co.GetString("backend", null); r.Threads = co.GetInt("threads", 0);
-                r.ComputeFft = co.GetString("fft"); r.ComputeDevice = co.GetInt("device", -1);
+                r.ComputeFft = co.GetString("fft"); r.ComputeCpuMath = co.GetString("cpuMath"); r.ComputeDevice = co.GetInt("device", -1);
                 r.GpuMinPoints = co.GetInt("gpuMinPoints", 0); r.DeviceSlots = co.GetInt("deviceSlots", 0); r.ComputeOptions = co;
                 r.ComputePrecision = co.GetString("precision", "double");
                 if (co.Has("devices"))
@@ -363,6 +378,7 @@ namespace UltrafastEngine.Specs
             if (ins != null) foreach (var i in ins) r.Instruments.Add(i.AsObject());
             r.Detectors = o.GetObject("detectors") ?? new JsonObject();
             r.Overrides.AddRange(OverrideSet.Parse(o.GetArray("overrides"), ModelSource.RunOverride, "run spec"));
+            r.Signals.AddRange(SignalSpec.ParseAll(o.GetObject("signals"), ModelSource.RunOverride, "run spec"));
             r.MigrationNotes.AddRange(migrationNotes);
             Specs.Fidelity.Apply(r, o);
             return r;

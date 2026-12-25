@@ -176,6 +176,56 @@ namespace UltrafastEngine.Tests
 
         private static RunResult Free(JsonObject pulse) => Go(Sys(O("id", "p", "type", "probe")), Spec(pulse));
 
+        private static InstrumentOutput MeasurePulse(string kind, RunResult r, System.Numerics.Complex[] ax, JsonObject spec)
+        {
+            spec.Set("kind", kind);
+            var o = new InstrumentOutput { Name = kind, Kind = kind, Location = "end" };
+            InstrumentFactory.Create(spec).Measure(new InstrumentContext { Pulse = r.Output.WithSpectrum(ax, r.Output.Ay), Location = "end", Run = r, Spec = spec }, o);
+            return o;
+        }
+
+        private static double[] Arr(InstrumentOutput o, string name) => o.Arrays.First(a => a.Name == name || a.Name.EndsWith("_" + name)).Data;
+
+        [Test(Reference = "the automatic spectrometer range ends where the tails beyond hold 5e-7 of the energy each (plus 8 bins and 10 %): a whole-bin quantity", Tolerance = "axis: one grid bin; readings on a common axis 1e-4")]
+        public void Spectrometer_AutoRange_MovesByOneBinWhenTheWingCrossesTheThreshold_TheReadingDoesNot()
+        {
+            // Tutorial 8: a Metal single-precision run changed the -60 dB wing of the spectrum by about 1.6 %; the cumulative wing energy then
+            // crossed the range threshold one grid bin earlier, the automatic axis moved by one bin (0.26 nm) and a point-by-point comparison of
+            // the two readings differed by 1.5 % (L1), while on a common wavelength axis they agree to 3e-5. Here the low-frequency wing is
+            // raised just enough to move the threshold by one bin.
+            var r = Free(O("shape", "sech2", "centerWavelengthM", 1030e-9, "durationFwhmS", 220e-15, "energyJ", 1e-6));
+            var a0 = r.Output.Ax; var sp = a0.Select(z => z.Real * z.Real + z.Imaginary * z.Imaginary).ToArray();
+            int lo0 = PulseMetrics.SupportRange(sp, 1e-6, 8).Lo, cross = lo0 + 8;
+            System.Numerics.Complex[] a1 = null; double raise = 1.0;
+            for (int k = 0; k < 400 && a1 == null; k++)
+            {
+                raise *= 1.002;
+                var trial = (System.Numerics.Complex[])a0.Clone(); var spT = (double[])sp.Clone();
+                for (int i = 0; i <= cross; i++) { trial[i] *= Math.Sqrt(raise); spT[i] *= raise; }
+                if (PulseMetrics.SupportRange(spT, 1e-6, 8).Lo != lo0) a1 = trial;
+            }
+            Assert.True(a1 != null && raise < 2.5, "a wing change below a factor 2.5 at -60 dB moves the range by a bin (raise " + raise.ToString("G4") + ")");
+            var spec = O("resolutionM", 0.2e-9);
+            var m0 = MeasurePulse("spectrometer", r, a0, Clone(spec)); var m1 = MeasurePulse("spectrometer", r, a1, Clone(spec));
+            double[] l0 = Arr(m0, "wavelength_m"), y0 = Arr(m0, "spectrum"), l1 = Arr(m1, "wavelength_m"), y1 = Arr(m1, "spectrum");
+            double binNm = 1030e-9 * 1030e-9 * r.Output.Grid.DOmega / (2 * Math.PI * C), shift = Math.Max(Math.Abs(l1[0] - l0[0]), Math.Abs(l1[l1.Length - 1] - l0[l0.Length - 1]));
+            Assert.Greater(shift, 0.5 * binNm, "the automatic axis moves");
+            Assert.Less(shift, 2.0 * binNm, "by about one grid bin");
+            double pointwise = 0, common = 0, norm = 0;
+            for (int i = 0; i < y0.Length; i++)
+            {
+                pointwise += Math.Abs(y1[i] - y0[i]); norm += Math.Abs(y0[i]);
+                if (l0[i] >= l1[0] && l0[i] <= l1[l1.Length - 1]) common += Math.Abs(Tools.Interp(l1, y1, l0[i]) - y0[i]);
+            }
+            Assert.Greater(pointwise / norm, 1e-3, "point by point the two readings differ (different axes)");
+            Assert.Less(common / norm, 1e-4, "on a common axis they agree (the floor, 4e-5, is the linear re-interpolation of one 2048-point reading onto the other axis)");
+            var fixedRange = O("resolutionM", 0.2e-9, "rangeM", new[] { 1000e-9, 1060e-9 });
+            var f0 = MeasurePulse("spectrometer", r, a0, Clone(fixedRange)); var f1 = MeasurePulse("spectrometer", r, a1, Clone(fixedRange));
+            Assert.True(Arr(f0, "wavelength_m").SequenceEqual(Arr(f1, "wavelength_m")), "with rangeM the axis is fixed");
+        }
+
+        private static JsonObject Clone(JsonObject o) => JsonValue.Parse(o.ToJson(false)).AsObject();
+
         [Test(Reference = "autocorrelation widths: √2 x FWHM (Gaussian), sech² deconvolution; interferometric AC peak-to-background 8:1", Tolerance = "1 %, 2 %")]
         public void Autocorrelator_DeconvolutionFactors()
         {

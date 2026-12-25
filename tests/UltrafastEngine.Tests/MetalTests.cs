@@ -43,10 +43,18 @@ namespace UltrafastEngine.Tests
         {
             string msl = MetalSource.Generate();
             var kernels = MetalSource.KernelList(Kernels.Header, Kernels.Body);
-            // the kernels of the single program: UF(x) anywhere outside the double-only block, and the explicit *_f32 kernels
-            string body = Kernels.Body;
-            int dblOnly = body.IndexOf("#ifndef UF_SINGLE", StringComparison.Ordinal);
-            string singlePart = dblOnly > 0 ? body.Substring(0, dblOnly) : body;
+            // the kernels of the single program: UF(x) anywhere outside the double-only blocks, and the explicit *_f32 kernels
+            var single = new System.Text.StringBuilder();
+            var open = new System.Collections.Generic.Stack<(bool OnSingle, bool Active)>();
+            foreach (var line in Kernels.Body.Split('\n'))
+            {
+                string t = line.Trim();
+                if (t.StartsWith("#if", StringComparison.Ordinal)) open.Push((t.Contains("UF_SINGLE"), !t.StartsWith("#ifndef UF_SINGLE", StringComparison.Ordinal)));
+                else if (t.StartsWith("#else", StringComparison.Ordinal)) { var top = open.Pop(); open.Push((top.OnSingle, top.OnSingle ? !top.Active : top.Active)); }
+                else if (t.StartsWith("#endif", StringComparison.Ordinal)) open.Pop();
+                else if (open.All(x => x.Active)) single.Append(line).Append('\n');
+            }
+            string singlePart = single.ToString();
             int expected = Regex.Matches(singlePart, @"KERNEL void (UF\(\w+\)|\w+_f32)\s*\(").Count;
             Assert.True(expected >= 20, "the single program has its kernels (" + expected + ")");
             Assert.Equal(expected, kernels.Count, "every single-precision kernel is translated: " + string.Join(", ", kernels.Select(k => k.Name)));
@@ -311,6 +319,33 @@ namespace UltrafastEngine.Tests
                 ("BBO SHG 20 uJ, cartesian 16 x 16", c => GpuTests.SpatialCrystal("shg", GpuTests.Cartesian(16, 300e-6), c)),
                 ("BBO OPA, radial 16 points", c => GpuTests.SpatialCrystal("opa", GpuTests.Radial(16, 500e-6), c)),
             };
+            SameAsOpenClSingle(cases, mdev, odev);
+        }
+
+        [Test(Category = "gpu", Reference = "the gas, user-response, cubic-Kerr and plasma terms in single precision on Metal: against the double-precision CPU run (energy 1e-6, spectrum L1 1e-4) and OpenCL single precision on the same Apple GPU (at most 10 x its own error, equal accepted steps)", Tolerance = "energy 1e-6; Metal - OpenCL <= 10 x max(OpenCL - double, 1e-10); equal steps")]
+        public void Metal_GasUserCubicPlasma_EqualOpenClSingle()
+        {
+            var cases = new System.Collections.Generic.List<(string name, Func<JsonObject, RunResult> run)>
+            {
+                ("N2 cell, rotational Raman, radial", c => GpuTests.SpatialGas(c)),
+                ("cubic Kerr XPW, 1-D", c => GpuTests.XpwRun("1d", c)),
+                ("cubic Kerr XPW, radial", c => GpuTests.XpwRun("radial", c)),
+                ("user expression with fluence, 1-D vector", c => GpuTests.Responses(c, O("angleDeg", 25.0, "ellipticity", 0.3), null)),
+                ("user expression, radial", c => GpuTests.Responses(c, "x", O("model", "radial", "points", 24, "radiusM", 0.3e-3))),
+            };
+            foreach (var x in GpuTests.SpatialPlasmaCases()) if (!x.Name.Contains("PPT")) cases.Add((x.Name, x.Run));
+            foreach (var (name, sys, spec) in Chi2IonizationTests.SpatialCases()) cases.Add((name, c => Simulation.Run(sys, spec(c))));
+            SameAsOpenClSingle(cases, MetalDevice(), OpenClAppleGpu());
+        }
+
+        [Test(Category = "gpu", Reference = "the H2 vibrational Q branch (eight Q(J) lines with the rotational kernel) in single precision on Metal: against the double-precision CPU run (energy 1e-6, spectrum L1 1e-4) and OpenCL single precision on the same Apple GPU (at most 10 x its own error, equal accepted steps)", Tolerance = "energy 1e-6; Metal - OpenCL <= 10 x max(OpenCL - double, 1e-10); equal steps")]
+        public void Metal_GasVibrationalRaman_EqualsOpenClSingle()
+        {
+            SameAsOpenClSingle(new[] { ("H2 cell, vibrational and rotational Raman, 1-D", (Func<JsonObject, RunResult>)(c => GpuTests.H2VibrationalCell(c))) }, MetalDevice(), OpenClAppleGpu());
+        }
+
+        private static void SameAsOpenClSingle(System.Collections.Generic.IEnumerable<(string name, Func<JsonObject, RunResult> run)> cases, int mdev, int odev)
+        {
             var failures = new System.Collections.Generic.List<string>();
             foreach (var (name, run) in cases)
             {

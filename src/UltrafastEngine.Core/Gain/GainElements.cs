@@ -110,7 +110,7 @@ namespace UltrafastEngine.Gain
                     double W = off[i];
                     _h[i] = Complex.FromPolarCoordinates(a, ph[i] + 0.5 * GddS2 * W * W + TodS3 * W * W * W / 6);
                 }
-                _kerr = Materials.Sum(t => t.M.N2 * t.L) * g.OmegaCenter / PhysicalConstants.SpeedOfLightMPerS;
+                _kerr = Materials.Sum(t => t.M.N2 * t.L) * g.ReportOmega / PhysicalConstants.SpeedOfLightMPerS;   // k0 at the requested carrier (as Nonlinear.cs)
             }
             for (int i = 0; i < ax.Length; i++) { ax[i] *= _h[i]; if (ay != null) ay[i] *= _h[i]; }
             if (_kerr == 0) return 0;
@@ -133,12 +133,22 @@ namespace UltrafastEngine.Gain
     /// <summary>Shared run-time machinery of the gain and amplifier elements.</summary>
     internal static class GainRun
     {
+        /// <summary>The beam where the medium starts (behind any tilted or curved front face): the Kerr-lensed beam carried from an earlier
+        /// kerrLens element (Engine/CarriedBeam.cs) when there is one, else the compile-time tracked beam. <see cref="ModeRadius"/> uses it
+        /// only when the element has no beam (or modeRadiusM) of its own.</summary>
+        public static Optics.BeamState TrackedOrCarried(ActiveContext ctx)
+        {
+            var el = ctx.Element; var carried = ctx.Path?.CarriedBeam;
+            if (carried != null && el.BeamIn != null) return Engine.CarriedBeam.Inside(el, carried);
+            return el.BeamInside ?? el.BeamIn;
+        }
+
         public static double ModeRadius(GainSetup s, PulseField p, List<string> notes, Optics.BeamState tracked = null)
         {
             if (s.ModeRadiusM > 0) return s.ModeRadiusM;
             if (s.Beam != null) return 0.5 * (s.Beam.RadiusX(s.LengthM / 2) + s.Beam.RadiusY(s.LengthM / 2));
             if (p.Profile != null) { var (a, b) = p.Profile.SecondMomentRadius(); return Math.Sqrt(a * b); }
-            if (tracked != null && tracked.RadiusX > 0) { notes.Add("signal mode: the tracked Gaussian beam at the entrance (" + tracked.Describe() + ")"); return Math.Sqrt(tracked.RadiusX * tracked.RadiusY); }
+            if (tracked != null && tracked.RadiusX > 0) { notes.Add("signal mode: the tracked Gaussian beam where the medium starts, behind any tilted front face (" + tracked.Describe() + ")"); return Math.Sqrt(tracked.RadiusX * tracked.RadiusY); }
             if (s.Pump.RadiusM > 0) { notes.Add("no beam given: the signal mode radius is taken equal to the pump radius"); return s.Pump.RadiusM; }
             throw new InvalidOperationException("element '" + s.Id + "' needs a \"beam\" (or \"modeRadiusM\") to know the signal mode area");
         }
@@ -405,7 +415,7 @@ namespace UltrafastEngine.Gain
             RateEquationDevices.Begin();
             var g = p.Grid; int n = g.N; var notes = ctx.Record.Notes; var r = ctx.Record;
             bool spatial = TransverseAware;
-            double w0 = g.OmegaCenter, wmode = GainRun.ModeRadius(S, p, notes, ctx.Element.BeamIn);
+            double w0 = g.CarrierOmega, wmode = GainRun.ModeRadius(S, p, notes, GainRun.TrackedOrCarried(ctx));
             double e0 = p.TotalEnergyJ();
             // host dispersion (frame-referenced, as for a bulk element)
             var axis = OmegaAxis.FromGrid(g);
@@ -591,6 +601,8 @@ namespace UltrafastEngine.Gain
         public int RoundTrips;              // 0 = auto
         public int PassesPerRoundTrip = 2, MaxRoundTrips = 300;
         public PassOperation Between = new PassOperation();
+        /// <summary>The crystal's end faces, crossed on every pass (null: no faces; Engine/CompilerCoatedFace.cs).</summary>
+        public Optics.FacePasses Faces;
         /// <summary>Thin-lens-equivalent and effective focal length (m) of the thermal lens put on the tracked beam, NaN if none.</summary>
         public (double ThinM, double EffectiveM) TrackedLens = (double.NaN, double.NaN);
         public string Kind => "amplifier";
@@ -602,11 +614,31 @@ namespace UltrafastEngine.Gain
         {
             RateEquationDevices.Begin();
             var g = p.Grid; int n = g.N; var notes = ctx.Record.Notes; var r = ctx.Record;
-            double w0 = g.OmegaCenter, wmode = GainRun.ModeRadius(S, p, notes, ctx.Element.BeamIn), e0 = p.TotalEnergyJ();
+            double w0 = g.CarrierOmega, wmode = GainRun.ModeRadius(S, p, notes, GainRun.TrackedOrCarried(ctx)), e0 = p.TotalEnergyJ();
             var axis = OmegaAxis.FromGrid(g);
+            Faces?.Prepare(axis);
+            if (Faces != null)
+            {
+                // tilted faces treat s and p differently: the energy model weights them by the input's share in x (p) and y (s)
+                double ex = p.Ax.Sum(z => z.Real * z.Real + z.Imaginary * z.Imaginary), ey = p.Ay.Sum(z => z.Real * z.Real + z.Imaginary * z.Imaginary);
+                double pf = ex + ey > 0 ? ex / (ex + ey) : 0.5;
+                _faceT = new double[4]; for (int k = 0; k < 4; k++) _faceT[k] = Faces.PowerTransmission(w0, k / 2 == 1, k % 2 == 0, pf);
+            }
             var bulk = new BulkTerm(S.Host, S.LengthM);
-            // the host's carrier phase and delay, per pass; a regenerative amplifier's count is not known yet, so its phase is not stated
-            { var host = Executor.Reported(bulk, p.Grid); ctx.Own = new DispersionPoint { FramePhaseRad = host.FramePhaseRad * Passes, FrameDelayS = host.FrameDelayS * Passes }; ctx.PhaseLost = Geometry == "regenerative"; }
+            // the host's carrier phase and delay, per pass, and those of the faces crossed on each pass (forward: front in, back out;
+            // reverse: back in, front out); a regenerative amplifier's count is not known yet, so its phase is not stated
+            {
+                var host = Executor.Reported(bulk, p.Grid);
+                var own = new DispersionPoint { FramePhaseRad = host.FramePhaseRad * Passes, FrameDelayS = host.FrameDelayS * Passes };
+                if (Faces != null && Geometry != "regenerative")
+                {
+                    int fwd = (Passes + 1) / 2, rev = Passes / 2;
+                    var f = Faces.Reported(p.Grid, false); var b = Faces.Reported(p.Grid, true);
+                    own.FramePhaseRad += fwd * f.FramePhaseRad + rev * b.FramePhaseRad;
+                    own.FrameDelayS += fwd * f.FrameDelayS + rev * b.FrameDelayS;
+                }
+                ctx.Own = own; ctx.PhaseLost = Geometry == "regenerative";
+            }
             Executor.Combine(new LinearTerm[] { bulk }, axis, out var phHost, out _, out _, out _);
             var gc = new GainCrystal(S.Medium, S.LengthM, S.Slices, S.Pump, wmode, null, S.Doping);
             if (S.Ase) gc.Ase = new Random(S.AseSeed);
@@ -634,6 +666,7 @@ namespace UltrafastEngine.Gain
                 if (pd) { r.Values["periodDoubling"] = 1; ctx.Result.Warnings.Add("Element '" + S.Id + "': the pulse train does not settle -- the output alternates between two energies (period doubling, typical of regenerative amplifiers at repetition rates near 1/tau); the last pulse is shown."); }
                 else if (!conv) ctx.Result.Warnings.Add("Element '" + S.Id + "': the pulse train did not reach a steady state within maxPulses = " + S.MaxPulses + ".");
                 notes.Add(string.Format(CultureInfo.InvariantCulture, "steady state at {0:G4} Hz: {1} pulses iterated with the energy model{2}", rep, E.Count, conv ? "" : " (not converged)"));
+                if (Faces != null && Faces.HasSegments) notes.Add("faces: the energy model crosses the faces with their linear transmission at the carrier; their nonlinear coatings act in the full model of the last pulse only");
                 powerScale = rep;
             }
             else if (pumped) powerScale = GainRun.SingleShot(gc, S);
@@ -662,7 +695,23 @@ namespace UltrafastEngine.Gain
             var history = new List<double> { e0 };
             double En() => EnergyNormalization.ComputeEnergyJFromFreqDomain(ax, ay, g);
             double aseJ = 0;
-            void CrystalPass(bool rev) { var stp = gc.Pass1D(ax, ay, gd, S.Spm ? S.N2 : 0, K, rev); B += stp.BIntegralRad; gained += stp.EnergyGainedJ; aseJ += stp.AseSeedJ; }
+            // the faces of the crystal on every pass: entry face, crystal, exit face (losses by mechanism)
+            var faceLoss = new Dictionary<string, double>();
+            double repOut = rep > 0 ? rep : p.RepRateHz;
+            void Face(bool rev, bool entry)
+            {
+                if (Faces == null) return;
+                // a nonlinear face coating (Kerr, Level 1 carriers) acts on the field arriving at the face, before its transfer
+                double segLost = Faces.RunSegment(ctx, ax, ay, g, repOut, rev, entry, ref B);
+                // the carriers absorb; a Kerr-only coating conserves the photon number with self-steepening (booked as such), the energy without (numerical)
+                var fseg = Faces.Segment(rev, entry);
+                string segMech = fseg?.HasCarriers == true ? "absorption" : fseg?.SelfSteepening == true ? "self-steepening" : "numerical";
+                if (segLost != 0) faceLoss[segMech] = (faceLoss.TryGetValue(segMech, out var a) ? a : 0) + segLost;
+                // a nonlinear coating changes the carrier phase by an amount the path ledger does not hold (as on a mirror or a face of a passive element)
+                if (Faces.Segment(rev, entry) != null) ctx.PhaseLost = true;
+                foreach (var kv in Faces.Apply(ax, ay, g, rev, entry)) faceLoss[kv.Key] = (faceLoss.TryGetValue(kv.Key, out var v) ? v : 0) + kv.Value;
+            }
+            void CrystalPass(bool rev) { Face(rev, true); var stp = gc.Pass1D(ax, ay, gd, S.Spm ? S.N2 : 0, K, rev); B += stp.BIntegralRad; gained += stp.EnergyGainedJ; aseJ += stp.AseSeedJ; Face(rev, false); }
             void Op() { double a = En(); B += Between.Apply(ax, hasY ? ay : null, g, area); betweenLoss += a - En(); }
             if (!regen)
             {
@@ -679,6 +728,7 @@ namespace UltrafastEngine.Gain
             {
                 int maxRt = RoundTrips > 0 ? RoundTrips : MaxRoundTrips;
                 Complex[] bx = null, by = null; double best = -1; int bestRt = 0; double[] bestN2 = null; double bestB = 0, bestGain = 0, bestLoss = 0;
+                Dictionary<string, double> bestFace = null;
                 for (int rt = 1; rt <= maxRt; rt++)
                 {
                     for (int k = 0; k < PassesPerRoundTrip; k++) CrystalPass(k % 2 == 1);
@@ -686,13 +736,13 @@ namespace UltrafastEngine.Gain
                     double e = En(); history.Add(e);
                     if (RoundTrips == 0)
                     {
-                        if (e > best) { best = e; bestRt = rt; bx = (Complex[])ax.Clone(); by = (Complex[])ay.Clone(); bestN2 = gc.SaveN2(); bestB = B; bestGain = gained; bestLoss = betweenLoss; }
+                        if (e > best) { best = e; bestRt = rt; bx = (Complex[])ax.Clone(); by = (Complex[])ay.Clone(); bestN2 = gc.SaveN2(); bestB = B; bestGain = gained; bestLoss = betweenLoss; bestFace = new Dictionary<string, double>(faceLoss); }
                         else if (e < 0.97 * best) break;
                     }
                 }
                 if (RoundTrips == 0 && bx != null)
                 {
-                    ax = bx; ay = by; gc.RestoreN2(bestN2); B = bestB; gained = bestGain; betweenLoss = bestLoss; roundTripsUsed = bestRt;
+                    ax = bx; ay = by; gc.RestoreN2(bestN2); B = bestB; gained = bestGain; betweenLoss = bestLoss; roundTripsUsed = bestRt; faceLoss = bestFace;
                     notes.Add("auto round trips: ejected at the energy maximum after " + bestRt + " round trips");
                 }
                 else roundTripsUsed = RoundTrips;
@@ -710,9 +760,21 @@ namespace UltrafastEngine.Gain
             ctx.Energy("gain (from inversion)", -gained);
             if (aseJ != 0) { ctx.Energy("ASE (spontaneous emission)", -aseJ); r.Values["aseSeedEnergyJ"] = aseJ; }
             ctx.Energy(regen ? "cavity loss" : "between-pass loss", betweenLoss);
-            ctx.Energy("numerical", e0 - e1 + gained + aseJ - betweenLoss);
+            foreach (var kv in faceLoss) ctx.Energy(kv.Key, kv.Value);
+            ctx.Energy("numerical", e0 - e1 + gained + aseJ - betweenLoss - faceLoss.Values.Sum());
             { var dn = RateEquationDevices.Note(); if (dn != null) notes.Add(dn); }   // where the rate equations ran (WP G5)
             return q;
+        }
+
+        /// <summary>Power transmission of the faces at the carrier for the energy model: [forward entry, forward exit, reverse entry, reverse exit].</summary>
+        private double[] _faceT;
+
+        /// <summary>The energy model crosses a face: every bin is scaled by the face's power transmission at the carrier.</summary>
+        private void FaceEnergy(double[] e, bool reverse, bool entry)
+        {
+            if (_faceT == null) return;
+            double t = _faceT[(reverse ? 2 : 0) + (entry ? 0 : 1)];
+            for (int i = 0; i < e.Length; i++) e[i] *= t;
         }
 
         /// <summary>The energy model of the whole amplifier for one pulse; returns the output energy (in the bins' units).</summary>
@@ -721,14 +783,14 @@ namespace UltrafastEngine.Gain
             rtUsed = 0;
             if (Geometry != "regenerative")
             {
-                for (int k = 0; k < Passes; k++) { c.FastPass(e, b, 0, area, k % 2 == 1); if (k < Passes - 1) Between.ApplyEnergy(e); }
+                for (int k = 0; k < Passes; k++) { FaceEnergy(e, k % 2 == 1, true); c.FastPass(e, b, 0, area, k % 2 == 1); FaceEnergy(e, k % 2 == 1, false); if (k < Passes - 1) Between.ApplyEnergy(e); }
                 return e.Sum();
             }
             int maxRt = RoundTrips > 0 ? RoundTrips : MaxRoundTrips;
             double best = -1; double[] bestE = null, bestN2 = null;
             for (int rt = 1; rt <= maxRt; rt++)
             {
-                for (int k = 0; k < PassesPerRoundTrip; k++) c.FastPass(e, b, 0, area, k % 2 == 1);
+                for (int k = 0; k < PassesPerRoundTrip; k++) { FaceEnergy(e, k % 2 == 1, true); c.FastPass(e, b, 0, area, k % 2 == 1); FaceEnergy(e, k % 2 == 1, false); }
                 Between.ApplyEnergy(e);
                 if (RoundTrips == 0)
                 {
@@ -773,14 +835,14 @@ namespace UltrafastEngine.Gain
             if (s.Pump.Kind != "none" && inv != null) c.Warnings.Add(origin + ": both pump and inversion given -- the inversion is the starting state, the pump acts on top");
             s.Host = c.GetMaterial(j.GetString("host", s.Medium.Host));
             s.N2 = j.Has("n2") ? c.Num(e, "n2", s.Host.N2) : s.Host.N2;
+            ce.InsideMaterial = s.Host;   // the index the end faces see from inside
             s.Spm = j.GetBool("spm", true) && c.Run.Physics.Nonlinear;
             s.Segments = j.Has("segments") && j["segments"].Kind == JsonKind.Number ? Math.Max(1, j.GetInt("segments", 0)) : 0;
             s.ModeRadiusM = c.Num(e, "modeRadiusM", double.NaN);
             var bspec = j.Has("beam") ? ModelSpec.FromJson(j["beam"], ModelSource.SystemData, origin + ".beam") : null;
             if (bspec != null)
             {
-                if (bspec.Kind == "gaussian" && !bspec.Json.Has("wavelengthM") && !bspec.Json.Has("zRayleighM")) bspec.Json.Set("wavelengthM", 2 * Math.PI * PhysicalConstants.SpeedOfLightMPerS / c.Omega0);
-                if (bspec.Kind == "gaussian" && !bspec.Json.Has("n")) bspec.Json.Set("n", s.Host.IndexAt(c.Omega0));
+                bspec = ModelSpec.WithGaussianBeamDefaults(bspec, c.Omega0, () => s.Host.IndexAt(c.Omega0), () => c.InputPeakPowerW);   // on a copy: the system's JSON stays as written
                 s.Beam = c.Registry.Create<IBeamModel>("beam", bspec);
             }
             var tlv = j["thermalLens"];
@@ -806,7 +868,7 @@ namespace UltrafastEngine.Gain
             s.SingleShotPumpS = c.Num(e, "pumpDurationS", j.GetObject("pump")?.GetDouble("pumpDurationS", double.NaN) ?? double.NaN);   // element key, or inside "pump"
             s.Ase = j.GetBool("ase", false); s.AseSeed = j.GetInt("aseSeed", 7);
             s.AseModel = AseSpec.FromJson(j["aseModel"]);
-            if (j.Has("dopingProfile")) s.Doping = c.Registry.Create<ISpatialField>("field", ModelSpec.FromJson(j["dopingProfile"], ModelSource.SystemData, origin + ".dopingProfile"));
+            s.Doping = c.Field(e, "dopingProfile", 1.0);   // the element's own profile or a replace rule, then add / transform rules (base 1)
             s.Properties = c.SpatialProperties(e);
             if (!amplifier)
             {

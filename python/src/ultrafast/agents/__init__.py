@@ -124,7 +124,7 @@ def mcp_config(workspace: str = ".", client: str = "claude") -> str:
 
 
 def main(argv: Optional[List[str]] = None) -> int:
-    ap = argparse.ArgumentParser(prog="ultrafast-agent", description="Install the UltrafastEngine skills for a coding agent (docs/agents.md).")
+    ap = argparse.ArgumentParser(prog="ultrafast-agent", description="Install the UltrafastEngine skills for a coding agent (docs/contributing/agents.md).")
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("list", help="list the skills of the pack")
     ins = sub.add_parser("install", help="write the skills where the agent looks for them")

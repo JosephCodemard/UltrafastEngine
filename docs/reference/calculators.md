@@ -19,7 +19,7 @@ typed dicts (`TypedDict`), so an editor completes the keys. The older keywords w
 `fundamental=`, `pump=`, `length=`, `wavelength=`, `mirror_radius=`, ...) are accepted with a `DeprecationWarning`. The old module
 paths `ultrafast.calc.tbp / limit / analyze / measure`, `ultrafast.crystal` and `ultrafast.cells` keep working.
 
-There is no separate "lite" package (decision E7): `beam`, `nonlinear` and `pulse.tbp` work in a plain `pip install ultrafast-engine`
+There is no separate "lite" package: `beam`, `nonlinear` and `pulse.tbp` work in a plain `pip install ultrafast-engine`
 without the engine library.
 
 | module | what | needs the engine |
@@ -71,7 +71,7 @@ film catalogue has a verified Kerr index only for `Ta2O5` and marks band gaps, d
 number raises `ValueError` that names it, never a default ([Thin-film materials](materials.md#thin-film-materials)). Per-layer inputs
 come from `ultrafast_coatings.field_map` through `layers_from_field_map(fm, n2_m2_per_w={material: n2})`, or as one number n2 Leff from
 `ultrafast_coatings.n2_leff` (the `coatings.n2leff` command). The Kerr weight is the Level 1 weight of the engine's `coating` operator
-(local intensity times the weight of the reflected wave); since WP K8b it is no longer the single factor `∫|E|² dz`, which is about 3 times too low for a mirror.
+(local intensity times the weight of the reflected wave); not the single factor `∫|E|² dz`, which is about 3 times too low for a mirror.
 
 | function | answers | formula |
 |---|---|---|
@@ -114,8 +114,9 @@ standing-wave period, so η and |E|² are low by at most 0.3 %.
 the crystal for `sfg` (0 is the collinear result), and the pump-signal angle or `"magic"` for `opa` / `dfg`, as
 `interaction.noncollinearDeg` of the element. `calc.crystal.crystals()` lists the built-in crystals.
 
-`calc.cell.cell_mode(wavelength_m, *, mirror_radius_m, separation_m, peak_power_w=0, gas=None, passes=2, reentrant=None, plates=None, lens_model="secondMoment", slices=12)`
-is the Kerr-matched cell mode. `mirror_radius_m` may be one number or a sequence (one per mirror).
+`calc.cell.cell_mode(wavelength_m, *, mirror_radius_m, separation_m, peak_power_w=0, gas=None, passes=2, reentrant=None, plates=None, lens_model="secondMoment", slices=12, aoi_deg=None, aoi_deg_per_mirror=None, plane_of_incidence_deg=None)`
+is the Kerr-matched cell mode. `mirror_radius_m` may be one number or a sequence (one per mirror). With an angle of incidence the two axes
+differ (`mode["x"]`, `mode["y"]`).
 
 #### Multipass cell toolkit (`calc.cell`, pure Python)
 
@@ -207,4 +208,4 @@ All in `python/tests/test_calc.py`.
   double root between two samples, is not returned: widen `max_distance_m` or raise `samples`.
 * `collapse_distance_m` is a fit of unstated accuracy near `P_cr` and is valid for `P > P_cr`.
 * `b_integral_estimate` and `peak_power_w` know two shapes, `gaussian` and `sech2`.
-* `cell_mode` handles round beams and peak power; it is a command and a function, not an element option.
+* `cell_mode` handles the peak power only. The matched mode is also a beam model (kind `cellMode`, [Components](components.md#the-matched-mode-as-a-beam)).

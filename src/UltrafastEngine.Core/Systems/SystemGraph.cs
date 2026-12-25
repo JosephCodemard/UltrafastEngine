@@ -64,7 +64,14 @@ namespace UltrafastEngine.Systems
 
         public static string[] Outputs(SystemElement e)
         {
-            if (!string.Equals(e.Type, "crystal", StringComparison.OrdinalIgnoreCase)) return OptionRegistry.Get("element", e.Type)?.OutputPorts ?? Out;
+            if (!string.Equals(e.Type, "crystal", StringComparison.OrdinalIgnoreCase))
+            {
+                var ports = OptionRegistry.Get("element", e.Type)?.OutputPorts ?? Out;
+                // a mirror's or interface's coating with chi2: the ports "sh" and "shBack" exist when "next" names them
+                if ((Same2(e.Type, "mirror") || Same2(e.Type, "interface")) && e.Json.TryGet("next", out var next) && next.Kind == JsonKind.Object && !next.AsObject().Has("id"))
+                    ports = ports.Concat(next.AsObject().Keys.Where(k => Same2(k, "sh") || Same2(k, "shBack")).Select(k => Same2(k, "sh") ? "sh" : "shBack")).ToArray();
+                return ports;
+            }
             // the wave named by "output" is `out`; the other waves are ports of their own
             string process = e.Json.GetObject("interaction")?.GetString("process", "opa")?.ToLowerInvariant();
             var waves = process == "shg" ? new[] { "fundamental", "sh" } : process == "sfg" ? new[] { "a", "b", "sum" } : new[] { "signal", "idler", "pump" };

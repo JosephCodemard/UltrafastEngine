@@ -99,10 +99,11 @@ namespace UltrafastEngine.Schema
         {
             var specs = In("element").ToList();
             var types = specs.SelectMany(s => new[] { s.Name }.Concat(s.Aliases)).Distinct().OrderBy(x => x, StringComparer.OrdinalIgnoreCase).ToList();
-            var el = new JsonObject().Set("type", "object").Set("required", JsonValue.FromArray(new[] { "id", "type" }))
+            var el = new JsonObject().Set("type", "object").Set("required", JsonValue.FromArray(new[] { "id" }))
                 .Set("properties", new JsonObject()
                     .Set("id", new JsonObject().Set("type", "string").Set("description", "Unique id (instruments, overrides and probes refer to it)."))
                     .Set("type", new JsonObject().Set("type", "string").Set("enum", JsonValue.FromArray(types)).Set("description", "Element type.")));
+            defs.Set("elementCopy", CopyDefinition(defs));
             var all = new JsonArray();
             foreach (var s in specs)
             {
@@ -113,8 +114,32 @@ namespace UltrafastEngine.Schema
                     .Set("if", new JsonObject().Set("properties", new JsonObject().Set("type", new JsonObject().Set("enum", JsonValue.FromArray(names)))).Set("required", JsonValue.FromArray(new[] { "type" })))
                     .Set("then", new JsonObject().Set("$ref", "#/definitions/" + defName)));
             }
-            el.Set("allOf", all);
+            // An element with "sameAs" is a copy (Systems/SameAsResolver.cs): only the per-instance keys are valid. Any other element
+            // is written in full and needs its type.
+            el.Set("if", new JsonObject().Set("required", JsonValue.FromArray(new[] { "sameAs" })))
+              .Set("then", new JsonObject().Set("$ref", "#/definitions/elementCopy"))
+              .Set("else", new JsonObject().Set("required", JsonValue.FromArray(new[] { "type" })).Set("allOf", all));
             return el;
+        }
+
+        /// <summary>The schema of a copy ({ "id", "sameAs", ... }): the id, the source, an optional repeated type and the keys of
+        /// <see cref="UltrafastEngine.Systems.SameAsResolver.InstanceKeys"/>; anything else is rejected.</summary>
+        private static JsonObject CopyDefinition(JsonObject defs)
+        {
+            var props = new JsonObject();
+            foreach (var c in CommonOf("elementCommon"))
+                foreach (var p in c.AllParams())
+                    if (UltrafastEngine.Systems.SameAsResolver.InstanceKeys.Contains(p.Name)) props.Set(p.Name, Param(p, defs));
+            foreach (var k in UltrafastEngine.Systems.SameAsResolver.InstanceKeys)
+                if (!props.Has(k)) props.Set(k, new JsonObject().Set("$ref", "#/definitions/_any"));
+            if (!defs.Has("_any")) defs.Set("_any", new JsonObject());
+            props.Set("id", new JsonObject().Set("type", "string").Set("description", "Unique id of this copy."));
+            props.Set("sameAs", new JsonObject().Set("type", "string").Set("description", "Id of the element this one is a copy of: same type and same physical numbers (docs/reference/system-file.md, Identical elements)."));
+            props.Set("type", new JsonObject().Set("type", "string").Set("description", "Optional; if given it must be the source's type."));
+            foreach (var u in new[] { "comment", "description", "notes" }) props.Set(u, new JsonObject().Set("description", "Free text."));
+            return new JsonObject().Set("type", "object").Set("description", "A copy of another element (sameAs): sets only what belongs to one instance.")
+                .Set("required", JsonValue.FromArray(new[] { "id", "sameAs" })).Set("properties", props)
+                .Set("patternProperties", new JsonObject().Set("^_", new JsonObject())).Set("additionalProperties", false);
         }
 
         private static JsonObject InstrumentDefinition(JsonObject defs)
@@ -207,6 +232,18 @@ namespace UltrafastEngine.Schema
                     o.Set("anyOf", new JsonArray(new JsonValue[] { new JsonObject().Set("type", "number"), new JsonObject().Set("type", "array").Set("items", new JsonObject().Set("type", "number")) }));
                     break;
                 case ParamType.Object:
+                    if (p.IsMap && p.ObjectRef != null)
+                    {
+                        var sub = Validator.Resolve(p.ObjectRef);
+                        o.Set("type", "object");
+                        if (sub != null)
+                        {
+                            string dn = "obj." + p.ObjectRef;
+                            if (!defs.Has(dn)) { defs.Set(dn, new JsonObject()); defs.Set(dn, Component(sub, defs, new string[0], "_", "")); ((JsonObject)defs[dn]).AsObject().GetObject("properties")?.Remove("_"); }
+                            o.Set("additionalProperties", new JsonObject().Set("anyOf", new JsonArray(new JsonValue[] { new JsonObject().Set("type", "number"), new JsonObject().Set("type", "string"), new JsonObject().Set("$ref", "#/definitions/" + dn) })));
+                        }
+                        break;
+                    }
                     if (p.ObjectRef != null && !p.FreeForm)
                     {
                         var sub = Validator.Resolve(p.ObjectRef);
@@ -214,7 +251,15 @@ namespace UltrafastEngine.Schema
                         {
                             string dn = "obj." + p.ObjectRef;
                             if (!defs.Has(dn)) { defs.Set(dn, new JsonObject()); defs.Set(dn, Component(sub, defs, new string[0], "_", "")); ((JsonObject)defs[dn]).AsObject().GetObject("properties")?.Remove("_"); }
-                            o.Set("anyOf", new JsonArray(new JsonValue[] { new JsonObject().Set("$ref", "#/definitions/" + dn), new JsonObject().Set("type", "string") }));
+                            var alts = new List<JsonValue> { new JsonObject().Set("$ref", "#/definitions/" + dn), new JsonObject().Set("type", "string") };
+                            var row = p.ListRef != null ? Validator.Resolve(p.ListRef) : null;
+                            if (row != null)
+                            {
+                                string rn = "obj." + p.ListRef;
+                                if (!defs.Has(rn)) { defs.Set(rn, new JsonObject()); defs.Set(rn, Component(row, defs, new string[0], "_", "")); ((JsonObject)defs[rn]).AsObject().GetObject("properties")?.Remove("_"); }
+                                alts[1] = new JsonObject().Set("type", "array").Set("items", new JsonObject().Set("$ref", "#/definitions/" + rn));
+                            }
+                            o.Set("anyOf", new JsonArray(alts));
                             break;
                         }
                     }
@@ -238,6 +283,7 @@ namespace UltrafastEngine.Schema
                     var kinds = p.ModelCategory != null ? ModelKinds(p.ModelCategory) : new List<string>();
                     var mobj = new JsonObject().Set("type", "object").Set("properties", new JsonObject().Set("kind", kinds.Count > 0 ? new JsonObject().Set("type", "string").Set("enum", JsonValue.FromArray(kinds)) : new JsonObject().Set("type", "string")));
                     o.Set("anyOf", new JsonArray(new JsonValue[] { new JsonObject().Set("type", "number"), new JsonObject().Set("type", "string"), mobj, new JsonObject().Set("type", "array") }));
+                    if (p.ModelCategory != null && TypedModelCategories.Contains(p.ModelCategory)) AddKindDefinitions(p.ModelCategory, defs);
                     desc += " A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\"" + (kinds.Count > 0 ? " (" + string.Join(", ", kinds) + ")" : "") + ".";
                     break;
             }
@@ -246,10 +292,40 @@ namespace UltrafastEngine.Schema
             return o;
         }
 
+        /// <summary>Model categories whose kinds also get an object definition each ("model.coatingAr", ...), so the Python types
+        /// have a TypedDict per kind. The definitions are not referenced by the schema (any kind object is still accepted).</summary>
+        private static readonly HashSet<string> TypedModelCategories = new HashSet<string>(StringComparer.Ordinal) { "coating" };
+
+        private static void AddKindDefinitions(string category, JsonObject defs)
+        {
+            foreach (var spec in OptionRegistry.InCategory("model:" + category))
+            {
+                if (spec.Name == "") continue;
+                string dn = "model." + category + char.ToUpperInvariant(spec.Name[0]) + spec.Name.Substring(1);
+                if (defs.Has(dn)) continue;
+                defs.Set(dn, new JsonObject());
+                var o = Component(spec, defs, new string[0], "kind", spec.Name);
+                o.GetObject("properties").Set("kind", new JsonObject().Set("const", spec.Name));
+                defs.Set(dn, o);
+            }
+        }
+
         private static List<string> ModelKinds(string category)
         {
             var fromSpecs = OptionRegistry.InCategory("model:" + category).Select(s => s.Name).ToList();
-            try { fromSpecs.AddRange(ModelRegistry.CreateDefault().KindsFor(category)); } catch { }
+            // kinds registered at run time: the core's and those of the first-party plugins always; another plugin's (a user's, or a test's
+            // sample plugin) only when the generator was asked for that plugin's origin, so a plugin loaded in the process does not leak into
+            // the shipped schemas
+            try
+            {
+                var reg = ModelRegistry.CreateDefault();
+                foreach (var k in reg.KindsFor(category))
+                {
+                    string origin = reg.KindOrigin(category, k);
+                    if (_origins == null || origin == null || _origins.Contains(origin) || Plugins.PluginManager.FirstPartyIds.Contains(origin, StringComparer.OrdinalIgnoreCase)) fromSpecs.Add(k);
+                }
+            }
+            catch { }
             return fromSpecs.Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(x => x, StringComparer.OrdinalIgnoreCase).ToList();
         }
     }

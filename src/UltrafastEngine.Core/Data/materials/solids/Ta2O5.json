@@ -67,7 +67,7 @@
     },
     "bandgapEv": {
       "valueEv": 3.9,
-      "source": "indicative range 3.8-4.0 eV, indicative order from the 1.0.0 work-package plan, 'to be checked against the literature'; no source was fetched. Mero et al., Phys. Rev. B 71, 115109 (2005) and Opt. Eng. 44(5) (2005) find the damage threshold of such films scales with the band gap (abstract level, via a search summary; the papers were not read)",
+      "source": "indicative range 3.8-4.0 eV, to be checked against the literature; no source was fetched. Mero et al., Phys. Rev. B 71, 115109 (2005) and Opt. Eng. 44(5) (2005) find the damage threshold of such films scales with the band gap (abstract level, via a search summary; the papers were not read)",
       "status": "unverified",
       "uncertainty": "about 0.2 eV; depends on the film's structure (amorphous or crystalline) and on how the gap is defined (Tauc, absorption edge)"
     },
@@ -89,6 +89,31 @@
       "source": "M. Mero, J. Liu, W. Rudolph, D. Ristau, K. Starke, Opt. Eng. 44(5) (2005) and Phys. Rev. B 71, 115109 (2005): single-pulse damage threshold of a sputtered Ta2O5 film at 800 nm rises from 0.60 J/cm^2 (30 fs) to 1.8 J/cm^2 (1.3 ps); read in a search summary of the paper, the paper itself was not read",
       "status": "unverified",
       "uncertainty": "two points of one film; thresholds depend on the film process, the test (1-on-1, S-on-1) and the spot size; duration scaling is roughly tau^0.3 below about 20 ps (Optics Express 2022 abstract via a search summary)"
+    },
+    "thermalExpansionPerK": {
+      "valuePerK": 4.8e-06,
+      "source": "Farsi et al., J. Appl. Phys. 111, 043101 (2012), doi 10.1063/1.3684626, arXiv:1109.4491: fit of photothermal data on an ion-beam-sputtered mirror, room temperature",
+      "status": "unverified",
+      "uncertainty": "+- 0.7e-6 in the fit; one measurement, the literature spread quoted there is -44e-6 to 5e-6"
+    },
+    "dnDTPerK": {
+      "valuePerK": 1.7e-05,
+      "source": "Farsi et al., J. Appl. Phys. 111, 043101 (2012), doi 10.1063/1.3684626, arXiv:1109.4491: derived from their fit and expansion coefficient",
+      "status": "unverified",
+      "uncertainty": "+- 7e-6; the literature spread quoted there is 2.3e-6 to 14e-6",
+      "conditions": {"wavelengthM": 1.064e-06}
+    },
+    "thermalConductivityWPerMK": {
+      "valueWPerMK": 0.4,
+      "source": "Farsi et al., J. Appl. Phys. 111, 043101 (2012), doi 10.1063/1.3684626, arXiv:1109.4491",
+      "status": "unverified",
+      "uncertainty": "given there 'cum grano salis'; the literature quoted there spans 0.026 to 15 W/(m K)"
+    },
+    "heatCapacityJPerM3K": {
+      "valueJPerM3K": 1400000.0,
+      "source": "Farsi et al., J. Appl. Phys. 111, 043101 (2012), doi 10.1063/1.3684626, arXiv:1109.4491: fit of photothermal data",
+      "status": "unverified",
+      "uncertainty": "+- 0.3e6"
     }
   }
 }

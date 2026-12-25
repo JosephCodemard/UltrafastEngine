@@ -40,6 +40,8 @@ namespace UltrafastEngine.Transverse
         /// <summary>"envelope" (paraxial nonlinear coupling) or "uppe" (unidirectional pulse propagation equation: the
         /// nonlinear drive of each plane-wave component scales with n omega / (c k_z)).</summary>
         public string Equation { get; set; } = "envelope";
+        /// <summary>Longitudinal field E_z in the Kerr term and projection of the polarisation on the transverse plane of each plane wave (needs equation "uppe", model "cartesian").</summary>
+        public bool Longitudinal { get; set; }
         /// <summary>Frequencies at which the carried profile is stored (and linear elements propagate it).</summary>
         public int SpectralSamples { get; set; } = 48;
         /// <summary>Linear spatial elements propagate the stored frequencies in blocks of this many (streaming; 0 = all at once). The result does not depend on it.</summary>
@@ -89,6 +91,7 @@ namespace UltrafastEngine.Transverse
             if (s.Polarization != "auto" && s.Polarization != "scalar" && s.Polarization != "vector") throw new JsonException("transverse.polarization must be \"auto\", \"scalar\" or \"vector\".");
             s.Equation = o.GetString("equation", "envelope").ToLowerInvariant();
             if (s.Equation != "envelope" && s.Equation != "uppe") throw new JsonException("transverse.equation must be \"envelope\" or \"uppe\".");
+            s.Longitudinal = o.GetBool("longitudinal", false);
             s.SpectralSamples = o.GetInt("spectralSamples", 48);
             if (s.SpectralSamples < 1) throw new JsonException("transverse.spectralSamples must be at least 1.");
             s.FrequencyBlock = o.GetInt("frequencyBlock", 0);
@@ -153,8 +156,37 @@ namespace UltrafastEngine.Transverse
 
         public TransverseProfile Clone() => new TransverseProfile(Basis, (double[])Omega.Clone(), (Complex[])Data.Clone(), Origin) { Exact = Exact, SampleWeights = (double[])SampleWeights?.Clone(), DataY = (Complex[])DataY?.Clone() };
 
-        /// <summary>Profile at each absolute frequency (linear interpolation; held constant outside), layout [m * n + i].</summary>
+        /// <summary>Profile at each absolute frequency (interpolated between the stored frequencies by magnitude and phase, <see cref="Interpolate"/>;
+        /// held constant outside), layout [m * n + i].</summary>
         public Complex[] At(double[] omegaAbs) => At(omegaAbs, false);
+
+        /// <summary>Ratio of the smaller to the larger magnitude of two neighbouring stored values below which <see cref="Interpolate"/> takes the
+        /// straight line between them: the phase of a value near zero (a node, the edge of the light) is not defined well enough to follow.</summary>
+        public const double RotationMagnitudeRatio = 1e-2;
+
+        /// <summary>
+        /// The value at fraction <paramref name="t"/> (0..1) between stored values <paramref name="a"/> and <paramref name="b"/> of one grid point:
+        /// magnitude (1 - t)|a| + t|b| and phase arg a + t wrap(arg b - arg a), wrap into (-pi, pi]. This is exact for a phase linear in omega
+        /// (a wavefront curvature k(omega) r^2 / 2R, a tilt, a pulse-front delay) while its step between the samples is below pi; a larger step
+        /// (the edge of a strongly curved beam with few samples) keeps the magnitude and takes the shorter rotation. The straight line
+        /// (1 - t) a + t b, used before, loses magnitude where the step is large (by about step^2 t (1 - t) / 2), which the renormalisation of
+        /// <see cref="At(double[], bool)"/> then moved onto the axis. Falls back to the straight line when either magnitude is below
+        /// <see cref="RotationMagnitudeRatio"/> of the other (or zero). t = 0 returns <paramref name="a"/>, t = 1 <paramref name="b"/> (to round-off).
+        /// </summary>
+        public static Complex Interpolate(Complex a, Complex b, double t)
+        {
+            if (t == 0) return a;
+            double ma = a.Magnitude, mb = b.Magnitude;
+            if (ma > 0 && mb > 0 && Math.Min(ma, mb) >= RotationMagnitudeRatio * Math.Max(ma, mb))
+            {
+                // relative phase of b against a: arg(b conj(a)), in (-pi, pi]
+                double d = Math.Atan2(b.Imaginary * a.Real - b.Real * a.Imaginary, b.Real * a.Real + b.Imaginary * a.Imaginary);
+                double ph = t * d, c = Math.Cos(ph), s = Math.Sin(ph), u = ((1 - t) * ma + t * mb) / ma;
+                // a / |a| rotated by t d, scaled to the interpolated magnitude
+                return new Complex(u * (a.Real * c - a.Imaginary * s), u * (a.Real * s + a.Imaginary * c));
+            }
+            return a * (1 - t) + b * t;
+        }
 
         /// <summary>Profile of the x (or, with y = true, the y) polarisation at each absolute frequency.</summary>
         public Complex[] At(double[] omegaAbs, bool y)
@@ -162,7 +194,9 @@ namespace UltrafastEngine.Transverse
             var Data = y && DataY != null ? DataY : this.Data;
             int n = omegaAbs.Length, M = Basis.M, nf = Omega.Length;
             var r = new Complex[M * n];
-            for (int i = 0; i < n; i++)
+            // each frequency is independent (deterministic in parallel); small jobs stay on one thread
+            var po = new System.Threading.Tasks.ParallelOptions { MaxDegreeOfParallelism = (long)M * n < 1 << 16 ? 1 : ParallelismSettings.MaxDegreeOfParallelism };
+            System.Threading.Tasks.Parallel.For(0, n, po, i =>
             {
                 double w = omegaAbs[i];
                 int f0; double t;
@@ -178,13 +212,14 @@ namespace UltrafastEngine.Transverse
                 for (int m = 0; m < M; m++)
                 {
                     var a = Data[m * nf + f0];
-                    var v = t == 0 ? a : a * (1 - t) + Data[m * nf + f0 + 1] * t;
+                    var v = t == 0 ? a : Interpolate(a, Data[m * nf + f0 + 1], t);
                     r[m * n + i] = v;
                     norm += Basis.Weights[m] * (v.Real * v.Real + v.Imaginary * v.Imaginary);
                 }
-                // the samples have unit norm (sum w |P|^2 = 1); keep it between samples so E = A P carries |A|^2 exactly
+                // the samples have unit norm (sum w |P|^2 = 1); keep it between samples so E = A P carries |A|^2 exactly (a small correction:
+                // the magnitude interpolation keeps the norm to second order in the change of |P| between the samples)
                 if (t != 0 && norm > 0) { double sc = 1 / Math.Sqrt(norm); for (int m = 0; m < M; m++) r[m * n + i] *= sc; }
-            }
+            });
             return r;
         }
 
@@ -206,6 +241,29 @@ namespace UltrafastEngine.Transverse
             // about the centroid: a decentred or tilted beam keeps its size
             cx /= s0; cy /= s0;
             return (2 * Math.Sqrt(Math.Max(0, sx / s0 - cx * cx)), 2 * Math.Sqrt(Math.Max(0, sy / s0 - cy * cy)));
+        }
+
+        /// <summary>
+        /// Effective area (m^2) of the profile at stored frequency <paramref name="sample"/> (default: the main sample) in the engine's
+        /// convention, the same as every beam model (<see cref="Models.IBeamModel.EffectiveArea"/>): peak intensity = power / area, i.e.
+        /// A = sum_m Weights[m] |u_m|^2 / max |u|^2, pi w^2 / 2 for a Gaussian of 1/e^2 radius w. The peak of a radial profile includes
+        /// its value on the axis (r = 0 is not a grid point), evaluated exactly from the Hankel coefficients. 0 when empty.
+        /// </summary>
+        public double PeakIntensityAreaM2(int sample = -1)
+        {
+            int nf = Omega.Length, f = sample < 0 ? MainSample : sample, M = Basis.M;
+            double s2 = 0, peak = 0;
+            for (int m = 0; m < M; m++)
+            {
+                var v = Data[m * nf + f]; double i2 = v.Real * v.Real + v.Imaginary * v.Imaginary;
+                s2 += Basis.Weights[m] * i2; peak = Math.Max(peak, i2);
+            }
+            if (Basis is RadialBasis rb)
+            {
+                var u0 = rb.OnAxis(Data, nf, f);
+                peak = Math.Max(peak, u0.Real * u0.Real + u0.Imaginary * u0.Imaginary);
+            }
+            return peak > 0 ? s2 / peak : 0;
         }
 
         public string Describe()
@@ -362,6 +420,36 @@ namespace UltrafastEngine.Transverse
         /// spectral support of <paramref name="spectrum"/> (relative level 1e-6).</summary>
         public static int[] SampleBins(double[] spectrum, int count = 48)
         {
+            return SampleBins(spectrum, count, -1);
+        }
+
+        // grids that hold a second harmonic band (FrequencyGrid.WithSecondBand), keyed by their frequency array
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<double[], object> SecondBands = new System.Runtime.CompilerServices.ConditionalWeakTable<double[], object>();
+        internal static void MarkSecondBand(double[] omegaAbs, double fromRad) { SecondBands.Remove(omegaAbs); SecondBands.Add(omegaAbs, fromRad); }
+
+        /// <summary>The first bin of the second band of <paramref name="omegaAbs"/>, or -1.</summary>
+        private static int SplitBin(double[] omegaAbs)
+        {
+            if (!SecondBands.TryGetValue(omegaAbs, out var o)) return -1;
+            double from = (double)o; int i = 0;
+            while (i < omegaAbs.Length && omegaAbs[i] < from) i++;
+            return i;
+        }
+
+        /// <summary>As <see cref="SampleBins(double[], int)"/> with two separated bands, below and from <paramref name="split"/>: each band that
+        /// carries any light gets its own samples over its own support (at least 8 in the upper one, whatever its share of the power).</summary>
+        public static int[] SampleBins(double[] spectrum, int count, int split)
+        {
+            if (split > 0 && split < spectrum.Length && count > 1)
+            {
+                var low = new double[spectrum.Length]; var high = new double[spectrum.Length];
+                Array.Copy(spectrum, low, split); Array.Copy(spectrum, split, high, split, spectrum.Length - split);
+                if (low.Max() > 0 && high.Max() > 0)
+                {
+                    int upper = Math.Max(8, count / 4);
+                    return SampleBins(low, Math.Max(8, count - upper), -1).Concat(SampleBins(high, upper, -1)).ToArray();
+                }
+            }
             int n = spectrum.Length; double mx = spectrum.Max();
             int lo = 0, hi = n - 1;
             while (lo < n - 1 && spectrum[lo] < 1e-6 * mx) lo++;
@@ -491,6 +579,68 @@ namespace UltrafastEngine.Transverse
             return F;
         }
 
+        /// <summary>
+        /// Second-moment (1/e^2-equivalent) radius (m) of the beam a pulse carries, weighted by the pulse's own spectrum bin by bin: each stored
+        /// frequency's moments (r^2, or x^2, y^2 and the centroid, of the unit-norm sample) are interpolated linearly in frequency to every bin of
+        /// the grid (held constant outside the stored range, as <see cref="TransverseProfile.At(double[])"/> does) and summed with that bin's
+        /// energy |A_x|^2 (+ |A_y|^2 with the y shape). <see cref="TransverseProfile.SecondMomentRadius"/> instead takes each sample's value for the
+        /// energy of its whole band (nearest sample); where the moments change with frequency (diffraction with k(omega): w^2 at a Rayleigh length
+        /// changes by about 1 / omega0 per unit of omega) that rule is off by the band's centroid offset from its sample, about 1e-4 of w^2 for a
+        /// 100 fs pulse with 48 stored frequencies, and the offset depends on the grid and on which frequencies are stored. The interpolated sum
+        /// leaves an error of second order in the sample spacing. Falls back to <see cref="TransverseProfile.SecondMomentRadius"/> when the pulse
+        /// has no energy.
+        /// </summary>
+        public static (double Wx, double Wy) SecondMomentRadius(TransverseProfile prof, PulseField p)
+        {
+            if (prof == null) return (double.NaN, double.NaN);
+            if (p == null) return prof.SecondMomentRadius();
+            int nf = prof.Omega.Length, M = prof.Basis.M; var B = prof.Basis; bool radial = B.Kind == "radial";
+            // per stored frequency: unit-norm moments of the x shape and of the y shape (the x shape when there is none)
+            double[,] mx = Moments(prof.Data), my = prof.DataY != null ? Moments(prof.DataY) : mx;
+            double[,] Moments(Complex[] data)
+            {
+                var r = new double[nf, 5];
+                for (int f = 0; f < nf; f++)
+                {
+                    double s0 = 0, sx = 0, sy = 0, cx = 0, cy = 0;
+                    for (int m = 0; m < M; m++)
+                    {
+                        var v = data[m * nf + f]; double q = B.Weights[m] * (v.Real * v.Real + v.Imaginary * v.Imaginary);
+                        s0 += q;
+                        if (radial) sx += q * B.Radius[m] * B.Radius[m];
+                        else { sx += q * B.X[m] * B.X[m]; sy += q * B.Y[m] * B.Y[m]; cx += q * B.X[m]; cy += q * B.Y[m]; }
+                    }
+                    if (s0 > 0) { r[f, 0] = 1; r[f, 1] = sx / s0; r[f, 2] = sy / s0; r[f, 3] = cx / s0; r[f, 4] = cy / s0; }
+                }
+                return r;
+            }
+            var om = p.Grid.OmegaAbsolute; var acc = new double[5];
+            for (int i = 0; i < om.Length; i++)
+            {
+                double ex = p.Ax[i].Real * p.Ax[i].Real + p.Ax[i].Imaginary * p.Ax[i].Imaginary, ey = p.Ay[i].Real * p.Ay[i].Real + p.Ay[i].Imaginary * p.Ay[i].Imaginary;
+                if (ex == 0 && ey == 0) continue;
+                double w = om[i]; int f0; double t;
+                if (nf == 1 || w <= prof.Omega[0]) { f0 = 0; t = 0; }
+                else if (w >= prof.Omega[nf - 1]) { f0 = nf - 1; t = 0; }
+                else
+                {
+                    int lo = 0, hi = nf - 1;
+                    while (hi - lo > 1) { int mid = (lo + hi) / 2; if (prof.Omega[mid] <= w) lo = mid; else hi = mid; }
+                    f0 = lo; t = (w - prof.Omega[lo]) / (prof.Omega[hi] - prof.Omega[lo]);
+                }
+                for (int k = 0; k < 5; k++)
+                {
+                    double vx = t == 0 ? mx[f0, k] : (1 - t) * mx[f0, k] + t * mx[f0 + 1, k];
+                    double vy = t == 0 ? my[f0, k] : (1 - t) * my[f0, k] + t * my[f0 + 1, k];
+                    acc[k] += ex * vx + ey * vy;
+                }
+            }
+            if (!(acc[0] > 0)) return prof.SecondMomentRadius();
+            if (radial) { double wr = Math.Sqrt(2 * acc[1] / acc[0]); return (wr, wr); }
+            double ccx = acc[3] / acc[0], ccy = acc[4] / acc[0];
+            return (2 * Math.Sqrt(Math.Max(0, acc[1] / acc[0] - ccx * ccx)), 2 * Math.Sqrt(Math.Max(0, acc[2] / acc[0] - ccy * ccy)));
+        }
+
         /// <summary>Full field E (layout [m * n + i], sqrt(W/m^2)) from a 1-D spectrum and a profile.</summary>
         public static Complex[] Expand(Complex[] a, double[] omegaAbs, TransverseProfile p)
         {
@@ -517,13 +667,15 @@ namespace UltrafastEngine.Transverse
             var ay = new Complex[n]; var pwT = new double[n];
             for (int i = 0; i < n; i++)
             {
-                double s = 0; Complex c = Complex.Zero;
-                for (int m = 0; m < M; m++) { var v = ey[m * n + i]; double w = basis.Weights[m]; s += w * (v.Real * v.Real + v.Imaginary * v.Imaginary); c += w * v; }
-                ay[i] = Complex.FromPolarCoordinates(Math.Sqrt(s), c.Magnitude > 0 ? c.Phase : 0);
+                double s = 0, l1 = 0; Complex c = Complex.Zero;
+                for (int m = 0; m < M; m++) { var v = ey[m * n + i]; double w = basis.Weights[m]; s += w * (v.Real * v.Real + v.Imaginary * v.Imaginary); c += w * v; l1 += w * v.Magnitude; }
+                // a shape that is odd across the beam (a cross-polarised component) has no mean: the phase of its rounding residue would differ from bin to
+                // bin and spoil the interpolation between stored frequencies, so it takes the phase of the x component
+                ay[i] = Complex.FromPolarCoordinates(Math.Sqrt(s), c.Magnitude > 1e-9 * l1 ? c.Phase : ax[i].Phase);
                 pwT[i] = s + ax[i].Real * ax[i].Real + ax[i].Imaginary * ax[i].Imaginary;
             }
             // re-sample both shapes at bins chosen from the total spectrum
-            var bins = SampleBins(pwT, samples);
+            var bins = SampleBins(pwT, samples, SplitBin(omegaAbs));
             var om = bins.Select(b => omegaAbs[b]).ToArray(); int nf = bins.Length;
             var dx = new Complex[M * nf]; var dy = new Complex[M * nf];
             for (int f = 0; f < nf; f++)
@@ -576,7 +728,7 @@ namespace UltrafastEngine.Transverse
                 double ph = c.Magnitude > 0 ? c.Phase : 0;
                 a[i] = Complex.FromPolarCoordinates(Math.Sqrt(s), ph);
             }
-            var bins = SampleBins(pw, samples);
+            var bins = SampleBins(pw, samples, SplitBin(omegaAbs));
             var om = bins.Select(b => omegaAbs[b]).ToArray();
             int nf = bins.Length;
             var data = new Complex[M * nf];
@@ -599,15 +751,18 @@ namespace UltrafastEngine.Transverse
             return a;
         }
 
-        /// <summary>Weighted quadratic-phase coefficient a (phase ~ a r^2) of each stored frequency of a profile.</summary>
         /// <summary>
-        /// Interpolation error of the stored frequency samples: how far each interior sample is from the straight line between its
-        /// neighbours (the profile between samples is interpolated linearly, <see cref="TransverseProfile.At(double[])"/>), as
-        /// sqrt(sum w |P_f - P_interp|^2) with unit-norm samples. 0 for a profile that does not change with frequency; compare it for K and 2K
-        /// stored frequencies (it falls roughly as 1/K^2 while the sampling resolves the phase). Returns the largest over the interior samples,
-        /// weighted samples (SampleWeights below 1e-3 of the largest are ignored); 0 with fewer than 3 samples.
+        /// Interpolation error of the stored frequency samples: how far each interior sample is from the straight line between its two neighbours,
+        /// as sqrt(sum w |P_f - P_interp|^2) with unit-norm samples: a measure of how much the profile changes between stored frequencies (and so of
+        /// how well a sum over the samples, such as a fluence, resolves it). 0 for a profile that does not change with frequency; compare it for K and
+        /// 2K stored frequencies (it falls roughly as 1/K^2 while the sampling resolves the profile). With <paramref name="alongPhase"/> the reference
+        /// is the interpolation in magnitude and phase that <see cref="TransverseProfile.At(double[])"/> uses, the phase carried across the two steps
+        /// f-1 to f and f to f+1, each wrapped on its own: 0 also for a phase linear in frequency (a wavefront curvature, a tilt), so it measures the
+        /// error of <see cref="TransverseProfile.At(double[])"/> itself; it cannot see a step beyond pi (<see cref="SpectralPhaseStep"/> does).
+        /// Returns the largest over the interior samples, weighted samples (SampleWeights below 1e-3 of the largest are ignored); 0 with fewer than
+        /// 3 samples.
         /// </summary>
-        public static double InterpolationError(TransverseProfile p)
+        public static double InterpolationError(TransverseProfile p, bool alongPhase = false)
         {
             int nf = p.Omega.Length, M = p.Basis.M; double worst = 0;
             if (nf < 3) return 0;
@@ -618,7 +773,8 @@ namespace UltrafastEngine.Transverse
                 double t = (p.Omega[f] - p.Omega[f - 1]) / (p.Omega[f + 1] - p.Omega[f - 1]), e2 = 0;
                 for (int m = 0; m < M; m++)
                 {
-                    var d = p.Data[m * nf + f] - (p.Data[m * nf + f - 1] * (1 - t) + p.Data[m * nf + f + 1] * t);
+                    Complex a = p.Data[m * nf + f - 1], mid = p.Data[m * nf + f], b = p.Data[m * nf + f + 1];
+                    var d = mid - (alongPhase ? Across(a, mid, b, t) : a * (1 - t) + b * t);
                     e2 += p.Basis.Weights[m] * (d.Real * d.Real + d.Imaginary * d.Imaginary);
                 }
                 worst = Math.Max(worst, Math.Sqrt(e2));
@@ -626,6 +782,50 @@ namespace UltrafastEngine.Transverse
             return worst;
         }
 
+        /// <summary>The interpolation of <see cref="TransverseProfile.Interpolate"/> from <paramref name="a"/> to <paramref name="b"/> at fraction t, with the
+        /// phase turned by t (d1 + d2), d1 and d2 the wrapped steps a to <paramref name="mid"/> and <paramref name="mid"/> to b.</summary>
+        private static Complex Across(Complex a, Complex mid, Complex b, double t)
+        {
+            double ma = a.Magnitude, mm = mid.Magnitude, mb = b.Magnitude, lo = Math.Min(ma, Math.Min(mm, mb)), hi = Math.Max(ma, Math.Max(mm, mb));
+            if (!(lo > 0) || lo < TransverseProfile.RotationMagnitudeRatio * hi) return TransverseProfile.Interpolate(a, b, t);
+            double d = Step(a, mid) + Step(mid, b), ph = t * d, c = Math.Cos(ph), s = Math.Sin(ph), u = ((1 - t) * ma + t * mb) / ma;
+            return new Complex(u * (a.Real * c - a.Imaginary * s), u * (a.Real * s + a.Imaginary * c));
+        }
+
+        /// <summary>wrap(arg b - arg a) in (-pi, pi].</summary>
+        private static double Step(Complex a, Complex b) => Math.Atan2(b.Imaginary * a.Real - b.Real * a.Imaginary, b.Real * a.Real + b.Imaginary * a.Imaginary);
+
+        /// <summary>
+        /// Phase step of the profile between neighbouring stored frequencies (rad): for each pair, the energy-weighted rms over the grid points of
+        /// wrap(arg P_f+1 - arg P_f) (weights w_m |P_f| |P_f+1|); returns the largest over the pairs (pairs whose SampleWeights are both below 1e-3 of
+        /// the largest are ignored); 0 with one sample. A wavefront curvature k(omega) r^2 / 2R or a tilt gives a step proportional to the spacing of
+        /// the stored frequencies times the pulse-front delay across the beam. <see cref="TransverseProfile.Interpolate"/> follows a step up to pi exactly when the phase is linear in frequency; where the step at a point exceeds pi (the beam's edge, for an rms step near
+        /// half of it) the phase between the samples there is aliased (the magnitude is kept).
+        /// </summary>
+        public static double SpectralPhaseStep(TransverseProfile p, bool y = false)
+        {
+            var data = y && p.DataY != null ? p.DataY : p.Data;
+            int nf = p.Omega.Length, M = p.Basis.M; double worst = 0;
+            if (nf < 2) return 0;
+            double wmax = p.SampleWeights == null ? 1 : p.SampleWeights.Max();
+            for (int f = 0; f + 1 < nf; f++)
+            {
+                if (p.SampleWeights != null && p.SampleWeights[f] < 1e-3 * wmax && p.SampleWeights[f + 1] < 1e-3 * wmax) continue;
+                double s = 0, sw = 0;
+                for (int m = 0; m < M; m++)
+                {
+                    Complex a = data[m * nf + f], b = data[m * nf + f + 1];
+                    double wt = p.Basis.Weights[m] * a.Magnitude * b.Magnitude;
+                    if (!(wt > 0)) continue;
+                    double d = Step(a, b);
+                    s += wt * d * d; sw += wt;
+                }
+                if (sw > 0) worst = Math.Max(worst, Math.Sqrt(s / sw));
+            }
+            return worst;
+        }
+
+        /// <summary>Weighted quadratic-phase coefficient a (phase ~ a r^2) of each stored frequency of a profile.</summary>
         public static double[] Curvature(TransverseProfile p)
         {
             int nf = p.Omega.Length;
@@ -803,11 +1003,57 @@ namespace UltrafastEngine.Transverse
         /// (exact) and the residual position-momentum cross moment by finite differences:
         /// radial M^2 = sqrt(&lt;r^2&gt;&lt;k^2&gt; - &lt;r k_r&gt;^2); cartesian (x) M^2 = 2 sqrt(&lt;x^2&gt;&lt;kx^2&gt; - &lt;x kx&gt;^2).
         /// </summary>
-        public static double BeamQuality(TransverseProfile p, int f = -1, bool yAxis = false)
+        public static double BeamQuality(TransverseProfile p, int f = -1, bool yAxis = false) => BeamQuality(p, f, yAxis, null);
+
+        /// <summary>
+        /// Beam quality factor of the beam a pulse carries, weighted by the pulse's spectrum bin by bin, as <see cref="SecondMomentRadius(TransverseProfile, PulseField)"/>:
+        /// the M^2 of each stored frequency (<see cref="BeamQuality(TransverseProfile, int, bool)"/>) is interpolated linearly in frequency to every
+        /// bin of the grid (held constant outside the stored range) and averaged with that bin's energy |A_x|^2 (+ |A_y|^2 when the profile has
+        /// no y shape). The single-sample value took the stored frequency with the largest band, whose band and choice depend on the grid.
+        /// Falls back to the main sample when the pulse has no energy.
+        /// </summary>
+        public static double BeamQuality(TransverseProfile prof, PulseField p, bool yAxis = false)
+        {
+            if (prof == null) return double.NaN;
+            int nf = prof.Omega.Length;
+            if (p == null || nf == 1) return BeamQuality(prof, -1, yAxis);
+            var w = new double[nf]; double total = 0;
+            var om = p.Grid.OmegaAbsolute;
+            for (int i = 0; i < om.Length; i++)
+            {
+                double e = p.Ax[i].Real * p.Ax[i].Real + p.Ax[i].Imaginary * p.Ax[i].Imaginary;
+                if (prof.DataY == null) e += p.Ay[i].Real * p.Ay[i].Real + p.Ay[i].Imaginary * p.Ay[i].Imaginary;
+                if (!(e > 0)) continue;
+                double x = om[i];
+                if (x <= prof.Omega[0]) w[0] += e;
+                else if (x >= prof.Omega[nf - 1]) w[nf - 1] += e;
+                else
+                {
+                    int lo = 0, hi = nf - 1;
+                    while (hi - lo > 1) { int mid = (lo + hi) / 2; if (prof.Omega[mid] <= x) lo = mid; else hi = mid; }
+                    double t = (x - prof.Omega[lo]) / (prof.Omega[hi] - prof.Omega[lo]);
+                    w[lo] += (1 - t) * e; w[hi] += t * e;
+                }
+                total += e;
+            }
+            if (!(total > 0)) return BeamQuality(prof, -1, yAxis);
+            var curv = Curvature(prof);
+            double sum = 0, wsum = 0;
+            for (int f = 0; f < nf; f++)
+            {
+                if (!(w[f] > 0)) continue;
+                double m2 = BeamQuality(prof, f, yAxis, curv);
+                if (double.IsNaN(m2)) continue;   // a stored frequency with no field
+                sum += w[f] * m2; wsum += w[f];
+            }
+            return wsum > 0 ? sum / wsum : double.NaN;
+        }
+
+        private static double BeamQuality(TransverseProfile p, int f, bool yAxis, double[] curvature)
         {
             int nf = p.Omega.Length; var B = p.Basis; int M = B.M;
             if (f < 0) f = p.MainSample;
-            double a = Curvature(p)[f];
+            double a = (curvature ?? Curvature(p))[f];
             var v = new Complex[M];
             for (int m = 0; m < M; m++) v[m] = p.Data[m * nf + f] * Complex.FromPolarCoordinates(1, -a * B.Radius[m] * B.Radius[m]);
             var g = (Complex[])v.Clone();

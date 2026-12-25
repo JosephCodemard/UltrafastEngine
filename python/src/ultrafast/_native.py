@@ -4,10 +4,11 @@ Two back-ends expose the same C API (see ``include/ultrafast.h``):
 
 * **native** -- the NativeAOT library ``ultrafast.dll`` / ``libultrafast.so`` / ``libultrafast.dylib``
   (``dotnet publish src/UltrafastEngine.Native -c Release -r <rid>``), loaded with :mod:`ctypes`.
-  No .NET runtime is needed. This is what wheels ship.
+  No .NET runtime is needed. Plugins only when compiled in (the ``python-native`` release asset; not on PyPI).
 * **hosted** -- the managed ``UltrafastEngine.Native.dll`` (plain ``dotnet build``), loaded through the
   .NET host with ``clr_loader``; the ``[UnmanagedCallersOnly]`` exports are fetched as function pointers.
-  Needs the .NET 10 runtime. Convenient during development (no AOT toolchain required).
+  Needs the .NET 10 runtime. This is what the PyPI wheel ships (no plugin compiled in: plugins come from plugin
+  wheels and folders; :func:`hand_over_plugin_path` passes the wheel plugin folders to the engine).
 
 Search order: ``$ULTRAFAST_LIBRARY`` (a native library or a ``UltrafastEngine.Native.dll``), then
 ``ultrafast/bin/native``, then ``ultrafast/bin/hosted``, then a repository build
@@ -35,7 +36,8 @@ EXPORTS: Dict[str, str] = {
     "uf_run_set_filter_callback": "SetFilter", "uf_run_set_beam_callback": "SetBeam",
     "uf_run_set_array_callback": "SetArray", "uf_run_set_progress_callback": "SetProgress",
     "uf_run_set_element_callback": "SetElement", "uf_run_set_field_callback": "SetField",
-    "uf_run_execute": "RunExecute",
+    "uf_register_model_callback": "RegisterModelCallback", "uf_register_population_callback": "RegisterPopulationCallback",
+    "uf_run_execute": "RunExecute", "uf_run_command": "RunCommand",
     "uf_result_summary_json": "ResultSummary", "uf_result_provenance_json": "ResultProvenance",
     "uf_result_array_names": "ResultArrayNames", "uf_result_array_info": "ResultArrayInfo",
     "uf_result_array_copy": "ResultArrayCopy", "uf_result_write": "ResultWrite",
@@ -72,8 +74,50 @@ class ElementCtx(ctypes.Structure):
         ("ax_re", c_double_p), ("ax_im", c_double_p), ("ay_re", c_double_p), ("ay_im", c_double_p),
         ("arrival", ctypes.c_double),
         ("element_id", ctypes.c_char_p), ("params_json", ctypes.c_char_p),
+        ("is_probe", ctypes.c_int32),
     ]
 
+
+class ModelCtx(ctypes.Structure):
+    """Mirror of ``uf_model_ctx`` (``pass`` is ``pass_`` here: a Python keyword)."""
+    _fields_ = [
+        ("n", ctypes.c_int32),
+        ("base_re", c_double_p), ("base_im", c_double_p),
+        ("n_vars", ctypes.c_int32),
+        ("names", ctypes.POINTER(ctypes.c_char_p)),
+        ("values", ctypes.POINTER(c_double_p)),
+        ("lengths", ctypes.POINTER(ctypes.c_int32)),
+        ("category", ctypes.c_int32),
+        ("element_id", ctypes.c_char_p),
+        ("layer", ctypes.c_int32), ("pass_", ctypes.c_int32),
+        ("params_json", ctypes.c_char_p),
+        ("mode", ctypes.c_int32), ("flags", ctypes.c_int32),
+    ]
+
+
+class PopulationCtx(ctypes.Structure):
+    """Mirror of ``uf_population_ctx`` (``pass`` is ``pass_`` here: a Python keyword)."""
+    _fields_ = [
+        ("n", ctypes.c_int32),
+        ("n_vars", ctypes.c_int32),
+        ("names", ctypes.POINTER(ctypes.c_char_p)),
+        ("values", ctypes.POINTER(c_double_p)),
+        ("lengths", ctypes.POINTER(ctypes.c_int32)),
+        ("n_states", ctypes.c_int32),
+        ("state_names", ctypes.POINTER(ctypes.c_char_p)),
+        ("initial_m3", c_double_p),
+        ("states", ctypes.POINTER(c_double_p)),
+        ("dn", c_double_p), ("dk", c_double_p), ("absorbed", c_double_p), ("emitted", c_double_p),
+        ("element_id", ctypes.c_char_p),
+        ("params_json", ctypes.c_char_p),
+        ("pass_", ctypes.c_int32),
+    ]
+
+
+# UF_MODEL_* in ultrafast.h
+MODEL_CARRIER_RESOLVED, MODEL_COMPLEX, MODEL_SP_PAIR = 1, 2, 4
+MODEL_CATEGORIES = {1: "index", 2: "attenuation", 3: "n2", 4: "field", 5: "delayedResponse", 6: "signal", 7: "ionizationRate", 8: "recombination", 9: "avalanche", 10: "plasmaIndex", 12: "population", 13: "merit"}
+MODEL_MODES = {0: "replace", 1: "add", 2: "transform"}
 
 ELEMENT_FN = ctypes.CFUNCTYPE(ctypes.c_int, vp, ctypes.POINTER(ElementCtx))
 TIME_RESPONSE_FN = ctypes.CFUNCTYPE(ctypes.c_int, vp, ctypes.POINTER(ResponseCtx), c_double_p, c_double_p)
@@ -82,6 +126,8 @@ FILTER_FN = ctypes.CFUNCTYPE(ctypes.c_int, vp, ctypes.c_int32, c_double_p, c_dou
 BEAM_FN = ctypes.CFUNCTYPE(ctypes.c_int, vp, ctypes.c_int32, c_double_p, c_double_p, c_double_p)
 ARRAY_FN = ctypes.CFUNCTYPE(ctypes.c_int, vp, ctypes.c_int32, c_double_p, c_double_p)
 FIELD_FN = ctypes.CFUNCTYPE(ctypes.c_int, vp, ctypes.c_int32, c_double_p, c_double_p, c_double_p, c_double_p)
+MODEL_FN = ctypes.CFUNCTYPE(ctypes.c_int, vp, ctypes.POINTER(ModelCtx), c_double_p, c_double_p)
+POPULATION_FN = ctypes.CFUNCTYPE(ctypes.c_int, vp, ctypes.POINTER(PopulationCtx))
 PROGRESS_FN = ctypes.CFUNCTYPE(ctypes.c_int, vp, ctypes.c_char_p, ctypes.c_int32, ctypes.c_int32, ctypes.c_double)
 
 # restype, argtypes for each entry point
@@ -110,7 +156,10 @@ SIGNATURES = {
     "uf_run_set_progress_callback": (ctypes.c_int, [vp, PROGRESS_FN, vp]),
     "uf_run_set_element_callback": (ctypes.c_int, [vp, ctypes.c_char_p, ELEMENT_FN, vp]),
     "uf_run_set_field_callback": (ctypes.c_int, [vp, ctypes.c_char_p, FIELD_FN, vp]),
+    "uf_register_model_callback": (ctypes.c_int, [vp, ctypes.c_char_p, MODEL_FN, vp, ctypes.c_int32]),
+    "uf_register_population_callback": (ctypes.c_int, [vp, ctypes.c_char_p, POPULATION_FN, vp]),
     "uf_run_execute": (ctypes.c_int, [vp, vpp]),
+    "uf_run_command": (ctypes.c_int, [vp, ctypes.c_char_p, vpp]),
     "uf_result_summary_json": (ctypes.c_int, [vp, vpp]),
     "uf_result_provenance_json": (ctypes.c_int, [vp, vpp]),
     "uf_result_array_names": (ctypes.c_int, [vp, vpp]),
@@ -122,7 +171,7 @@ SIGNATURES = {
 
 # Functions added after the first release. An older engine library may lack them: the library still loads, and calling one
 # raises an error that says how to update (Library.fn). Every other function is required.
-OPTIONAL = {"uf_pulse_calc"}
+OPTIONAL = {"uf_pulse_calc", "uf_register_model_callback", "uf_register_population_callback", "uf_run_command"}
 
 
 def _native_name() -> str:
@@ -175,6 +224,7 @@ class Library:
         except ImportError as e:  # pragma: no cover
             raise ImportError("The hosted engine needs clr_loader (pip install clr_loader) and the .NET 10 runtime; "
                               "or build the NativeAOT library with tools/build_engine.py --aot.") from e
+        hand_over_plugin_path()
         cfg = path.with_name("UltrafastEngine.Native.runtimeconfig.json")
         self._runtime = clr_loader.get_coreclr(runtime_config=str(cfg))
         load = self._runtime._get_load_func()
@@ -201,6 +251,21 @@ class Library:
             raise RuntimeError("%s is not in the engine library %s, which is older than this Python package. Rebuild it "
                                "(python build/setup.py --python --clean-native) or delete python/src/ultrafast/bin/native "
                                "if a hosted build is newer; ULTRAFAST_LIBRARY selects a library." % (name, self.path)) from None
+
+
+def hand_over_plugin_path() -> None:
+    """Put the plugin folders of the installed wheel (``pip install ultrafast-engine``) on ``ULTRAFAST_PLUGIN_PATH`` before the
+    managed engine starts, so its plugin search (C# ``PluginManager.SearchPaths``) sees the same plugins.
+    Subprocesses (the ``ultrafast`` command, the MCP server) inherit it. ``ULTRAFAST_NO_PLUGINS=1`` leaves it unchanged."""
+    if os.environ.get("ULTRAFAST_NO_PLUGINS") == "1":
+        return
+    try:
+        from .plugins import engine_plugin_path
+        value = engine_plugin_path()
+    except Exception:  # noqa: BLE001 -- discovery problems must not stop the engine from loading
+        return
+    if value:
+        os.environ["ULTRAFAST_PLUGIN_PATH"] = value
 
 
 _lib: Optional[Library] = None

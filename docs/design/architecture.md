@@ -46,4 +46,6 @@ states only the shape of the system and the invariants a change must keep, so th
   depth) is kept, so existing runs and the `ma-2018` checks are unchanged. The propagated model solves each camera column as a three-wave
   sum-frequency problem with fixed-step RK4IP. Two choices are deliberate: fixed steps, because an adaptive error relative to the whole state
   would not control the small signal; and the obliquity factor 1 / sqrt(cos a cos b) on the coupling, because the fields carry the flux
-  through the z plane (without it the absolute signal was 8 to 14 % low at 30 to 40 degrees).
+  through the z plane (without it the absolute signal was 8 to 14 % low at 30 to 40 degrees). Beam profiles (`SingleShotProfile.cs`) are
+  amplitude factors on each column and y row, held fixed along the depth; an extraordinary wave takes the mode index of `ThreeWave` with the
+  directions fixed at the carriers.

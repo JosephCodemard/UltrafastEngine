@@ -1,12 +1,37 @@
 import os
+import subprocess
 import sys
 from pathlib import Path
 
 import pytest
 
 SRC = Path(__file__).resolve().parents[1] / "src"
-if str(SRC) not in sys.path:
+# ULTRAFAST_TEST_INSTALLED=1: test the packages installed in this environment (pip, install.py), not the repository folders
+INSTALLED = os.environ.get("ULTRAFAST_TEST_INSTALLED") == "1"
+if not INSTALLED and str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
+
+
+# read before the engine starts: .NET takes a copy of the environment at start-up and does not see later changes
+STRICT_AT_START = os.environ.get("ULTRAFAST_STRICT_OPTIONS") == "1"
+
+
+def in_strict_process(test):
+    """Run a test (one without fixtures) with the engine in strict-options mode, where an unknown key is an error.
+
+    ``monkeypatch.setenv("ULTRAFAST_STRICT_OPTIONS", ...)`` has no effect on an engine that is already running, so unless this
+    process was started strict the test is run again in a child pytest that is."""
+    def wrapper(request):
+        if STRICT_AT_START:
+            test()
+            return
+        child = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", request.node.nodeid],
+                               cwd=request.config.rootpath, env=dict(os.environ, ULTRAFAST_STRICT_OPTIONS="1"),
+                               capture_output=True, text=True)
+        assert child.returncode == 0, child.stdout + child.stderr
+    wrapper.__name__, wrapper.__doc__, wrapper.__module__ = test.__name__, test.__doc__, test.__module__
+    wrapper.__dict__.update(test.__dict__)          # keeps the marks
+    return wrapper
 
 
 def _engine_available():

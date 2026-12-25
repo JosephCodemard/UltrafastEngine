@@ -1,0 +1,18 @@
+{
+  // A nonlinear coating on a beam that carries its transverse profile (radial grid, 384 points).
+  // The source is a zero-length gap that declares the profile; the coating then acts as a thin Kerr screen at every grid point; the gap lets the beam show the lens.
+  // The coating is a table of n2 * Leff (the nonlinear index times the effective length of the stack): 2.5e-23 m^3/W at 1030 nm, like a few micrometres of a high-index layer pair.
+  "$schema": "../../../../schemas/ufs.schema.json",
+  "format": "ultrafast-system",
+  "version": 2,
+  "name": "coating-kerr-lens",
+  "elements": [
+    { "id": "source", "type": "gap", "lengthM": 0.0, "material": "Vacuum",
+      "transverse": { "model": "radial", "points": 384, "radiusM": 2e-3, "spectralSamples": 48,
+                      "initialProfile": { "kind": "gaussian", "radiusM": 0.5e-3 } } },
+    { "id": "coating", "type": "transform",
+      "operators": [ { "kind": "coating", "gammaTable": { "wavelengthsNm": [1030.0], "n2LeffM3PerW": [2.5e-23] }, "selfSteepening": false } ] },
+    { "id": "gap", "type": "gap", "lengthM": 0.76, "material": "Vacuum",
+      "transverse": { "model": "radial", "points": 384, "radiusM": 2e-3, "spectralSamples": 48 } }
+  ]
+}

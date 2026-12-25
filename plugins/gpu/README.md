@@ -1,5 +1,7 @@
 # gpu plugin
 
+Install: `pip install ultrafast-engine` (every plugin is in the wheel), or from a release `sh install.sh --plugins gpu` (Windows: `install.bat --plugins gpu`) or `python install.py --include python --plugins gpu`. Details: [docs/install.md](../../docs/install.md).
+
 Runs nonlinear propagation on graphics cards. Back-ends:
 
 * **`cuda`**: NVIDIA GPUs through the driver API; kernels compiled at run time by NVRTC; cuFFT and cuBLAS when found.

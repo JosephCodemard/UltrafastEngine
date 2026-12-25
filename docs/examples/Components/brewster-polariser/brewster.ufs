@@ -1,0 +1,14 @@
+{
+  // A 20 mm plate of glass (n = 1.5, n2 = 5e-20 m^2/W) with both faces bare and cut at Brewster's angle.
+  // p light (polarised along x, in the plane of incidence) passes; s light (along y) loses 14.8 % at each face.
+  "$schema": "../../../../schemas/ufs.schema.json",
+  "format": "ultrafast-system",
+  "version": 2,
+  "name": "brewster-plate",
+  "materials": {
+    "glass15": { "index": { "kind": "constant", "value": 1.5 }, "n2": 5e-20 }
+  },
+  "elements": [
+    { "id": "plate", "type": "bulk", "material": "glass15", "lengthM": 0.02, "faces": { "tiltDeg": "brewster" } }
+  ]
+}

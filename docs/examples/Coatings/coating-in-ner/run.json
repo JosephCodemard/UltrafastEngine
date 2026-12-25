@@ -1,0 +1,9 @@
+{
+  "$schema": "../../../../schemas/run.schema.json",
+  "format": "ultrafast-run", "version": 2,
+  "name": "coating-in-ner",
+  "pulse": { "shape": "gaussian", "centerWavelengthM": 1.03e-6, "durationFwhmS": 1e-12, "peakPowerW": 1.4137e9,
+             "polarization": { "angleDeg": 45, "ellipticity": 0.25534 } },
+  "physics": { "selfSteepening": false, "raman": false },
+  "instruments": [ { "kind": "polarimeter", "name": "pol", "at": "end" }, { "kind": "pulseSummary", "at": "end" } ]
+}

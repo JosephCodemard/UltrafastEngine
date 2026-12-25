@@ -22,7 +22,7 @@ schemas/                             JSON Schemas of system files and run specs 
 build/                               shared MSBuild logic (plugin layout, Mono reference assemblies)
 artifacts/plugins                    installable plugin folders, laid out by every build
 tests/UltrafastEngine.Tests          test runner (console app, no NuGet packages)
-tests/components/                    component checks against analytic answers, with plots (docs/component-tests.md)
+tests/components/                    component checks against analytic answers, with plots (docs/contributing/component-tests.md)
 python/                              the `ultrafast-engine` Python package (+ tests incl. pyNLO cross-check)
 docs/                                this documentation (MkDocs: `mkdocs serve`)
 docs/examples/                       runnable examples (system files, run specs, Python, C++)
@@ -94,7 +94,7 @@ ultrafast run docs/examples/GettingStarted/spm-plate/plate.ufs docs/examples/Get
 instrument. `ultrafast validate <system.ufs>` checks a system without running it, `ultrafast describe` lists
 what the engine will do with each element, and `ultrafast template run.json` writes a commented run spec.
 
-Next: the [tutorials](tutorials/index.md) walk you from this first run to diagnostics, larger systems and
-comparing with your own measured data. Then the examples in `docs/examples/` (README there), e.g. `docs/examples/LaserSystems/shg-lbo` → `docs/examples/LaserSystems/nopcpa-bbo` for frequency
+Next: the [tutorials](tutorials/index.md) walk you from a first run to a multipass cell, your own measured data, designed mirrors and
+the contrast of the pulse. Then the examples in `docs/examples/` (README there), e.g. `docs/examples/LaserSystems/shg-lbo` → `docs/examples/LaserSystems/nopcpa-bbo` for frequency
 conversion and OPCPA, and `ultrafast crystal BBO --process shg --fundamental 1030e-9` for the phase-matching
 calculator. Plot any results folder with `ultrafast-plot results`.

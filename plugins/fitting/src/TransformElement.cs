@@ -149,7 +149,7 @@ namespace UltrafastEngine.Plugins.Fitting
             {
                 double e0 = p.TotalEnergyJ();
                 p = o.Apply(p, ctx);
-                ctx.Energy(o.LossMechanism, e0 - p.TotalEnergyJ());
+                o.BookEnergy(ctx, e0 - p.TotalEnergyJ());
             }
             foreach (var n in _ctx.Notes) ctx.Note(n);
             foreach (var kv in _ctx.Values) ctx.Record.Values[kv.Key] = kv.Value;
@@ -220,11 +220,9 @@ namespace UltrafastEngine.Plugins.Fitting
         private static BeamArea ResolveBeam(CompilerServices s, SystemElement e)
         {
             var b = new BeamArea();
-            double lam = 2 * Math.PI * Numerics.PhysicalConstants.SpeedOfLightMPerS / s.Omega0;
             Models.IBeamModel Make(JsonValue v, Models.ModelSource src, string origin)
             {
-                var spec = Models.ModelSpec.FromJson(v, src, origin);
-                if (spec.Kind == "gaussian" && !spec.Json.Has("wavelengthM") && !spec.Json.Has("zRayleighM")) spec.Json.Set("wavelengthM", lam);
+                var spec = Models.ModelSpec.WithGaussianBeamDefaults(Models.ModelSpec.FromJson(v, src, origin), s.Omega0, null, () => s.InputPeakPowerW);   // on a copy: the system's JSON stays as written
                 return s.Registry.Create<Models.IBeamModel>("beam", spec);
             }
             if (e.Json.Has("beam")) b.ElementAreaM2 = Make(e.Json["beam"], Models.ModelSource.SystemData, "element " + e.Id + " beam").EffectiveArea(0);
@@ -232,7 +230,7 @@ namespace UltrafastEngine.Plugins.Fitting
             if (tracked != null) { b.FallbackAreaM2 = tracked.EffectiveArea(0); b.FallbackSource = "the tracked Gaussian beam"; }
             else
             {
-                var ib = s.Run?.InputBeam ?? s.System?.InputBeam;
+                var ib = s.InputBeam;
                 if (ib != null) { b.FallbackAreaM2 = Make(ib, Models.ModelSource.SystemData, "inputBeam").EffectiveArea(0); b.FallbackSource = "inputBeam"; }
             }
             return b;
@@ -292,14 +290,17 @@ namespace UltrafastEngine.Plugins.Fitting
                 .Num("layerIndex", "", "freeCarriers: linear index n0 of the layer in the Drude term", "1").Fittable()
                 .Bool("avalanche", "freeCarriers: impact ionisation (needs collisionTimeS)", "false")
                 .Bool("absorption", "freeCarriers: K-photon and inverse-bremsstrahlung absorption", "true")
-                .Bool("frequencyResolved", "freeCarriers: Drude index at every frequency (else at the carrier)", "true")
+                .Bool("frequencyResolved", "freeCarriers, and the Level 1 carriers of a coating: Drude index at every frequency (else at the carrier). With no collisionTimeS and a time window above 10 ps the explicit stepper needs steps in proportion to the window (4 times the time at 6 ps, 8.5 at 12 ps, 17 at 24 ps, 38 at 48 ps) and can end with a NaN density at 96 ps or more; the run warns. Set collisionTimeS (for example 1e-15 s), shorten the window, or set this to false", "true")
                 // coating (Level 1 nonlinear coating)
                 .Free("stack", ParamType.Object, "coating: the multilayer, as the coatings plugin reads it: {incident, substrate, layers: [{material | n, k; thicknessM | qwot}], designWavelengthM} or {kind: quarterWave, design, H, L}")
                 .Free("n2M2PerW", ParamType.Object, "coating: n2 (m^2/W) by material or layer name, overriding the catalogue n2 (values may be fit objects)")
+                .Free("n4M4PerW2", ParamType.Object, "coating: n4 (m^4/W^2) by material or layer name")
+                .Free("raman", ParamType.Object, "coating: delayed Raman by layer or material name, {kind, fraction, ...}")
+                .Free("multiphotonAbsorption", ParamType.Object, "coating: standalone K-photon absorption {material, order, betaK, model}")
                 .Num("aoiDeg", "deg", "coating: angle of incidence on the stack", "0").Fittable()
                 .Enum("polarization", new[] { "s", "p" }, "coating: polarisation of the light on the stack", "s")
                 .Bool("linear", "coating: apply the stack's linear reflection r(omega) after the nonlinear part", "true (with a stack)")
-                .Free("carriers", ParamType.Object, "coating: free carriers {material (with a stack), order, sigmaK, neutralDensityM3, effectiveMass, recombinationS, collisionTimeS, avalanche, absorption, frequencyResolved; with a gammaTable also leffM, layerIndex, enhancement}")
+                .Free("carriers", ParamType.Object, "coating: free carriers {material (with a stack), order, sigmaK, neutralDensityM3, effectiveMass, recombinationS, collisionTimeS (a number, or with \"level1.5\" an object by layer or material name), avalanche, absorption, frequencyResolved, model (\"level1.5\": the time-resolved internal field, the default with a stack; \"level1\": the carrier standing wave); with a gammaTable (Level 1 only) also leffM, layerIndex, enhancement}")
                 .Obj("enhancementTable", "coating (with a gammaTable): layer intensity / incident intensity of the carrier layers against wavelength, {wavelengthsNm, enhancement}; read at the carrier", "fitting:enhancementTable")
                 // energy, delay
                 .Num("transmission", "", "energy: power transmission", "1").Fittable().Num("gainDb", "dB", "energy: gain (alternative)").Fittable()

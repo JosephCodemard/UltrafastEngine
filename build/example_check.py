@@ -6,15 +6,17 @@
     python3 build/example_check.py --against HEAD~1      # also run the engine of a git ref and diff every number of every summary.json
     python3 build/example_check.py --against path/to/ultrafast.dll --report report.json
 
-For every docs/examples/<Group>/<name>/README.md and docs/tutorials/NN-*.md:
+For every docs/examples/<Group>/<name>/README.md, docs/tutorials/NN-*.md, docs/guides/<name>/README.md and docs/plugins/guides/<name>/README.md:
 
 1. **Commands.** Every line of the README's ```bash blocks is run as written, in the example's folder (or at the repository root
    when the line names a path under docs/examples/ or python/), with ULTRAFAST_STRICT_OPTIONS=1. ``ultrafast`` is the CLI built in
    src/UltrafastEngine.Cli/bin/Release/net10.0 (build it first), ``python`` is this interpreter. ``ultrafast-plot`` lines, lines
-   marked "optional" or "once", and ``cd docs/examples/...`` lines are skipped, as are PYNLO_SRC lines until
+   marked "optional", "once" or "manual" (needs a person: a licence, a GUI, hardware), and ``cd docs/examples/...`` lines are skipped, as are PYNLO_SRC lines until
    python/tools/get_pynlo.py has fetched pyNLO; the examples listed in MANUAL are not run. The README's snippets (```python blocks
    after a line ``<!-- snippet -->``, the Python tab; build/readme_snippets.py) run after them, as programs in the example's folder
-   at the page's own fidelity, so the output quoted in the Python tab is checked too.
+   at the page's own fidelity, so the output quoted in the Python tab is checked too. A page with a ``<!-- snippet hitran -->`` block
+   is skipped, with the reason, when the HITRAN line files are not found (they are not in the repository: tutorial 10, step 0);
+   docs/assets/hitran is used as ULTRAFAST_HITRAN_DIR when it holds them and the variable is not set, as tutorial 10 does.
 2. **Quoted output.** Every line with numbers in the README's plain ``` blocks (the "expected output"; use ```text for
    other plain text) must reappear in the commands' output: the same text with each number equal to the quoted one within
    the precision it is quoted to (half a unit in the last digit, at least --rtol relative; a value quoted as "x +- s" may
@@ -52,7 +54,7 @@ def num(tok):
     """The value of a quoted number; thousands separators (as C# "N" / "P" formats print them) are dropped."""
     return float(tok.replace(",", ""))
 TIMING = re.compile(r"done in|elapsed|took |\bms\b|seconds|laptop|minutes?\b|~\d", re.I)
-SKIP_LINE = re.compile(r"^\s*(ultrafast-plot\b|cd\s+docs/examples)|#.*\b(optional|once)\b", re.I)
+SKIP_LINE = re.compile(r"^\s*(ultrafast-plot\b|cd\s+docs/examples)|#.*\b(optional|once|manual)\b", re.I)
 
 
 def snippet_commands(readme, name, scratch):
@@ -296,6 +298,11 @@ def main():
     os.makedirs(scratch, exist_ok=True)
     other = baseline_cli(args.against, scratch) if args.against else None
     env = dict(os.environ, ULTRAFAST_STRICT_OPTIONS="1")
+    # tutorial 10 points ULTRAFAST_HITRAN_DIR at the subset it fetches into docs/assets/hitran (its own export line runs in a shell of its own)
+    assets_hitran = os.path.join(ROOT, "docs", "assets", "hitran")
+    if not env.get("ULTRAFAST_HITRAN_DIR") and any(os.path.isfile(os.path.join(assets_hitran, "H2O" + e)) for e in (".par", ".csv")):
+        env["ULTRAFAST_HITRAN_DIR"] = assets_hitran
+        os.environ["ULTRAFAST_HITRAN_DIR"] = assets_hitran
     # (name, folder the commands run in, the Markdown page): the examples, then the tutorials (in the folder their "Files:"
     # line names, else docs/tutorials/files)
     # examples live in docs/examples/<Group>/<name>/README.md; a group's own README (docs/examples/<Group>/README.md) is not an example
@@ -313,6 +320,12 @@ def main():
             continue
         m = re.search(r"Files: `docs/examples/([\w.-]+/[\w.-]+)/", open(os.path.join(tut, f), encoding="utf-8").read())
         pages.append(("tutorials/" + f[:-3], os.path.join(EXAMPLES, m.group(1)) if m else os.path.join(tut, "files"), os.path.join(tut, f)))
+    # the guides and plugin guides (selector "guides" or a folder name); their output goes to results-plugin/ next to the page
+    for guides in (os.path.join(ROOT, "docs", "guides"), os.path.join(ROOT, "docs", "plugins", "guides")):
+        for n in sorted(os.listdir(guides)):
+            d = os.path.join(guides, n)
+            if os.path.isfile(os.path.join(d, "README.md")):
+                pages.append(("guides/" + n, d, os.path.join(d, "README.md")))
     if args.only:
         # a selector is a group ("Nonlinear"), a name ("shg-lbo"), "Group/name", a tutorial, or an old number ("08", "26")
         old_numbers = old_number_table()
@@ -327,6 +340,13 @@ def main():
             report.append({"example": name, "skipped": MANUAL[name]})
             continue
         readme = open(page, encoding="utf-8").read()
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import readme_snippets
+        if any(sn.hitran for sn in readme_snippets.find_snippets(readme)) and readme_snippets.hitran_data_dir(d) is None:
+            why = "needs the HITRAN line files (H2O, CO2), which are not in the repository: tutorial 10, step 0"
+            print("-- %-30s skipped (%s)" % (name, why))
+            report.append({"example": name, "skipped": why})
+            continue
         cmds = commands(readme)
         snips = snippet_commands(readme, name, scratch)
         entry = {"example": name, "commands": [], "quoted": [], "diffs": []}

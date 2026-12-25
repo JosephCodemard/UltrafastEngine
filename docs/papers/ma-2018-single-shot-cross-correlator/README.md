@@ -1,8 +1,7 @@
 # Ma et al. (2018): a single-shot cross-correlator for pulse contrast
 
-**Reading status.** Open access (CC BY 4.0). The Read tool's PDF mode failed (poppler missing); the 11-page text was read through the
-macOS PDFKit text layer, which is clean. Equations (1) and (2) and Fig. 4c were checked on page images (Fig. 4c at 7x). The PDF and
-its figures are not in the repository. Anything not in the text is marked UNVERIFIED.
+**Scope.** Open access (CC BY 4.0). The 11-page paper is used: its text, equations (1) and (2) and Fig. 4c. The PDF and its figures
+are not in the repository. Values that the paper gives only in a figure are marked as read off the figure, with a tolerance.
 
 ## What the paper is
 
@@ -28,7 +27,7 @@ crystal, the sum-frequency signal at position x measures the PT at delay tau(x):
 | plate replicas in the sampling arm (Fig. 4c) | yes: `crossCorrelator` with `gateArm` (plate with `ghosts`, compiled at the second-harmonic wavelength) |
 | dynamic-range floor, `resolutionS` | yes: `crossCorrelator` (`dynamicRangeDb`, `resolutionS`) |
 | PPLN windows (QPM, 800 nm + 3.3 um assumed) | only through eq. (1) with the phase-matching calculator: the instrument's sampling pulse is the second harmonic or the pulse itself, so a 3.3 um sampling pulse cannot be set |
-| **not simulated by `singleShotCorrelator`** | the envelope of the signal across the overlap (beam propagation in the crystal, with efficiency, depletion and walk-off along the depth, is `model: "propagated"` since WP S1, not run here); air scattering of the bright signal (1e-8 to 1e-6, paper p. 6); the stripe filter; reflections between the crystal faces (spikes at +-2 n L / c); the fibre array, delay-staggered fibres and the PMT. The engine's spatial `sfg` crystal on a Cartesian grid does reproduce the mapping at 20 degrees (slow test `SpatialSfgOfTwoCrossedBeams_PutsAReplicaAtTheInstrumentsPosition`), but a 40 degree, centimetre-wide, 50 ps case was not attempted |
+| **not simulated by `singleShotCorrelator`** | the envelope of the signal across the overlap (beam propagation in the crystal, with efficiency, depletion and walk-off along the depth, is `model: "propagated"`, not run here); air scattering of the bright signal (1e-8 to 1e-6, paper p. 6); the stripe filter; reflections between the crystal faces (spikes at +-2 n L / c); the fibre array, delay-staggered fibres and the PMT. The engine's spatial `sfg` crystal on a Cartesian grid does reproduce the mapping at 20 degrees (slow test `SpatialSfgOfTwoCrossedBeams_PutsAReplicaAtTheInstrumentsPosition`), but a 40 degree, centimetre-wide, 50 ps case was not attempted |
 
 Eqs. (1) and (2) are therefore tested with the instrument, not only analytically; the physics of the instrument's artefacts (the paper's second
 half) is not.
@@ -36,11 +35,11 @@ half) is not.
 ## Setup (`run.py`)
 
 1. **Geometry, analytic.** `phase_match("BBO", "sfg", "I", a=lambda, b=lambda/2, noncollinear=...)` for 800 + 400 nm and 1053 + 526.5 nm, L = 1.5 mm;
-   alpha, beta, n_T, n_S from its output, then eqs. (1) and (2). PPLN (LiNbO3, first-order QPM, 6 um, 800 nm + 3.3 um; the PT wavelength is UNVERIFIED:
-   it is in the paper's ref. [26]): the angle where the engine's phase mismatch changes sign is found by bisection. m = 3 is a first-order grating of 2 um.
+   alpha, beta, n_T, n_S from its output, then eqs. (1) and (2). PPLN (LiNbO3, first-order QPM, 6 um, 800 nm + 3.3 um; the PT wavelength is not stated in the paper,
+   it is in its ref. [26]): the angle where the engine's phase mismatch changes sign is found by bisection. m = 3 is a first-order grating of 2 um.
 2. **Fig. 4c.** One `crossCorrelator` on a probe system (800 nm, 1 uJ) with `gateArm`: a 1.1 mm N-BK7 plate with three ghost orders acts on the
    second-harmonic gate only. 200 fs (quantitative check, dispersion negligible) and 50 fs (assumed, as Fig. 3); 200 dB range so nothing is
-   hidden. This replaces the earlier Branched system (beam splitter, SHG, plate, SFG, delay `study`), which took two minutes; now 0.5 s.
+   hidden.
 3. **Instrument dynamic range.** `crossCorrelator` on a 50 fs pulse with pre-pulses 1e-6, 1e-9, 1e-11 at -10, -23, -34 ps and a 105 dB floor (the
    3e10 range), without and with `resolutionS = 1 ps`.
 4. **`singleShotCorrelator`.** BBO, `delayIndex: "phase"` (that choice makes the resolution exactly eq. (2)). (a) window and resolution at the largest
@@ -78,17 +77,17 @@ instrument with group indices (orange), which is 18 % larger.
 |---|---|---|---|
 | resolution, about 40 deg, 1-2 mm BBO | about 1 ps (p. 2) | instrument: 0.53 / 0.79 / 1.05 ps at L = 1 / 1.5 / 2 mm (1053 nm, 40 deg, phase indices = eq. 2; equal to the analytic value to 1e-6); with group indices 0.62 / 0.93 / 1.24 ps | agrees (brackets 1 ps) |
 | largest crossing angle in BBO | about 40 deg (p. 2) | 34 deg (800 nm), 40 deg (1053 nm) inside the crystal | agrees for 1053 nm |
-| window per cm, BBO | not given; windows 50 / 70 ps (p. 9) | instrument = eq. (1): 32.4 (800) / 37.6 (1053) ps/cm (ratio 1.00000), implying W = 1.5 / 1.9 cm (W not given) | consistent, W UNVERIFIED |
-| PPLN 6 um, m = 1, window | about 45 ps/cm (p. 4) | 44.2 ps/cm at 37.4 deg (alpha 6.8, beta 30.5 deg) | agrees (PT wavelength assumed 800 nm, UNVERIFIED) |
+| window per cm, BBO | not given; windows 50 / 70 ps (p. 9) | instrument = eq. (1): 32.4 (800) / 37.6 (1053) ps/cm (ratio 1.00000), implying W = 1.5 / 1.9 cm (W not given) | consistent, W not given |
+| PPLN 6 um, m = 1, window | about 45 ps/cm (p. 4) | 44.2 ps/cm at 37.4 deg (alpha 6.8, beta 30.5 deg) | agrees (PT wavelength assumed 800 nm) |
 | PPLN m = 3 (5) | about 70 ps/cm (p. 4) | 81 ps/cm (period of that case not given) | larger as stated; value differs 16 % |
-| crystal-face spike at 15 ps | 2 n_S L / c (p. 7, Fig. 6a) | implies L = 1.33 mm in BBO (within the 1-2 mm of p. 2) | consistent; L of that figure UNVERIFIED |
+| crystal-face spike at 15 ps | 2 n_S L / c (p. 7, Fig. 6a) | implies L = 1.33 mm in BBO (within the 1-2 mm of p. 2) | consistent; L of that figure not given |
 | BK7 1.1 mm replica spacing | equal, about 11.3-11.8 ps read off Fig. 4c | 11.628 ps = 2 n_g d / c | agrees |
 | replica I | about 6e-4 (read off) | 1.93e-3 (R^2 = 1.94e-3; `gateArm`, 200 fs); 1.74e-3 at 50 fs | **0.5 decade above the paper** |
 | replica II | about 2.7e-6 | 3.73e-6 (R^4 = 3.77e-6); 2.9e-6 at 50 fs | agrees (0.14 decade) |
 | replica III | about 8e-10 read off; "about 1e-9" (p. 6) | 7.2e-9 (R^6 = 7.3e-9); 4.7e-9 at 50 fs | **about 0.9 decade above the paper** |
 | pre-pulse at -20 ps (1e-3), -35 ps (1e-4) | time-to-space mapping, x = T / slope (Fig. 1) | instrument: position error 3e-5 pixel, level / injected 1.0000 | engine self-consistency (analytic by construction) |
 | dynamic range | 1e10, 3e10 (pp. 1, 6) | detector specification; engine floor set to 105 dB and read back (-60.0, -89.9, -103.8 dB for 1e-6, 1e-9, 1e-11: the last is floor plus 1e-11, not resolved) | not a test of the paper (circular) |
-| channels, fibre delay 1-1.5 m, 1 ns PMT | p. 5 | not modelled; dt = dl n / c is 4.8-7.3 ns for n = 1.45 (UNVERIFIED core index) | arithmetic only |
+| channels, fibre delay 1-1.5 m, 1 ns PMT | p. 5 | not modelled; dt = dl n / c is 4.8-7.3 ns for n = 1.45 (core index assumed) | arithmetic only |
 
 ## What agrees
 
@@ -103,9 +102,8 @@ at 400 nm is 122 fs^2/mm): a real effect of a plate in the sampling arm, not an 
   attenuator calibration; an uncoated plate at normal incidence has R^2 = 1.9e-3 per order by Fresnel, which the engine reproduces to 1 %, so
   this is a setup difference (a tilted or coated plate, a sampling wavelength of 800 nm, a calibration of the fibre attenuators), not
   evidence against the engine. Not tuned. Replica III in the paper also sits among background fluctuations of 1e-9, so the read-off is uncertain.
-* **Resolved engine finding: `crossCorrelator` with `resolutionS`.** An earlier version of this folder reported (minimal case `repro_1.py`,
-  now deleted) that with `resolutionS = 1 ps` the floor rose to -92.9 dB and `contrastAt_m10ps_db` read -72.1 dB while the trace read -60 dB. The
-  engine now normalises all three to the resolution-limited peak: trace -60.0 dB, floor -105.0 dB, report -60.0 dB. The two checks are hard.
+* **`crossCorrelator` with `resolutionS`.** The engine normalises the trace, the floor and the reported contrast to the
+  resolution-limited peak: trace -60.0 dB, floor -105.0 dB, report -60.0 dB. The two checks are hard.
 * **The dynamic range itself is a detector specification** (fibre array and PMT), not simulated: the 105 dB floor is an input, so reading it back is circular.
 
 ## What is left
@@ -113,16 +111,16 @@ at 400 nm is 122 fs^2/mm): a real effect of a plate in the sampling arm, not an 
 * Not simulated by `singleShotCorrelator`: the envelope across the overlap (crystal propagation exists as `model: "propagated"`, not run here), air scatter
   of the signal, the stripe filter, crystal-face reflections of the signal (the 15 ps spikes), the fibre array and PMT. These are the paper's artefact
   discussion (Sec. 5) and its dynamic-range claims; none is compared here.
-* The PT wavelength of the PPLN case, the beam width W, the crystal length of Fig. 6a and the plate geometry of Fig. 4c (UNVERIFIED / not stated).
+* The PT wavelength of the PPLN case, the beam width W, the crystal length of Fig. 6a and the plate geometry of Fig. 4c (not stated in the paper).
 * Fig. 6b angle pairs (20, 44) and (4, 78) deg: wavelengths not stated, so not evaluated.
 * A sampling pulse of a different wavelength than the second harmonic (the PPLN case) in `singleShotCorrelator`.
 
-Run: `python3 build/paper_check.py ma-2018` (fast, about 7 s now); `python3 run.py --tier full --figures` for the committed figures.
+Run: `python3 build/paper_check.py ma-2018` (fast, about 7 s); `python3 run.py --tier full --figures` for the committed figures.
 
 ## How well the science matched
 
 Reasons: A = the paper does not specify inputs (assumption); E = erratum or internal inconsistency; L = engine limitation (named); B = engine bug
-(named); U = UNVERIFIED reading.
+(named); U = value read off a figure.
 
 | quantity | paper | ours | verdict | most likely reason |
 |---|---|---|---|---|

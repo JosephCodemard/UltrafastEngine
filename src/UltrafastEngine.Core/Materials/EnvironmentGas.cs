@@ -28,6 +28,8 @@ namespace UltrafastEngine.Materials
         /// <summary>Mole fractions of a mixture (normalised to 1); null for air and single species.</summary>
         public (string Species, double Fraction)[] Mixture;
         public double PressurePa = 101325.0, TemperatureK = 293.15, RelativeHumidity = 0.0, Co2Ppm = 450.0;
+        /// <summary>"ideal" (default) or "virial": how the density follows from pressure and temperature (single species only; <see cref="GasVirial"/>).</summary>
+        public string DensityModel = "ideal";
         /// <summary>Dew point (K); when set (not NaN) it replaces <see cref="RelativeHumidity"/> by Svp(Td) / Svp(T).</summary>
         public double DewPointK = double.NaN;
 
@@ -47,6 +49,7 @@ namespace UltrafastEngine.Materials
             var ic = CultureInfo.InvariantCulture;
             string g = Mixture != null ? string.Join("+", Mixture.Select(m => m.Fraction.ToString("G4", ic) + " " + m.Species)) : Gas;
             string s = g + ", " + PressurePa.ToString("G6", ic) + " Pa, " + TemperatureK.ToString("G5", ic) + " K";
+            if (DensityModel != "ideal") s += ", density model " + DensityModel;
             if (IsAir) s += ", RH " + ResolvedHumidity.ToString("G3", ic) + " (water mole fraction " + WaterMoleFraction.ToString("G3", ic) + "), CO2 " + Co2Ppm.ToString("G4", ic) + " ppm";
             return s;
         }
@@ -57,7 +60,7 @@ namespace UltrafastEngine.Materials
     /// <summary>The parsed <c>environment</c> block: the state keys, and the regions that change them for some elements.</summary>
     public sealed class EnvironmentSetting
     {
-        private static readonly string[] StateKeys = { "gas", "pressurePa", "temperatureK", "relativeHumidity", "dewPointK", "co2Ppm" };
+        private static readonly string[] StateKeys = { "gas", "pressurePa", "temperatureK", "relativeHumidity", "dewPointK", "co2Ppm", "densityModel" };
 
         private sealed class Region { public string Name; public string[] Elements; public double[] ZRange; public JsonObject Json; }
 
@@ -122,6 +125,7 @@ namespace UltrafastEngine.Materials
             if (o.Has("humidity")) { st.RelativeHumidity = o.GetDouble("humidity", 0); st.DewPointK = double.NaN; }
             if (o.Has("co2ppm")) st.Co2Ppm = o.GetDouble("co2ppm", 450);
             if (o.Has("pressurePa")) st.PressurePa = o.GetDouble("pressurePa", 101325);
+            if (o.Has("densityModel")) { GasVirial.ParseModel(o.GetString("densityModel", "ideal"), origin + ".densityModel"); st.DensityModel = o.GetString("densityModel", "ideal").ToLowerInvariant(); }
             if (o.Has("temperatureK")) st.TemperatureK = o.GetDouble("temperatureK", 293.15);
             if (o.Has("relativeHumidity")) { st.RelativeHumidity = o.GetDouble("relativeHumidity", 0); st.DewPointK = double.NaN; }
             if (o.Has("dewPointK")) st.DewPointK = o.GetDouble("dewPointK", double.NaN);
@@ -181,13 +185,15 @@ namespace UltrafastEngine.Materials
         {
             double pBar = st.PressurePa / 1e5, T = st.TemperatureK;
             Material m;
+            if (st.DensityModel == "virial" && (st.IsAir || st.Mixture != null))
+                throw new JsonException("environment: densityModel \"virial\" needs one pure gas (" + string.Join(", ", GasVirial.Species) + "), not " + (st.IsAir ? "air" : "a mixture") + "; the cross virial coefficients are not tabulated. Use \"densityModel\": \"ideal\" here, or give the gas alone.");
             if (st.IsAir)
             {
                 m = MaterialLibrary.Gas("air", pBar, T);
                 var idx = airIndex(st);
                 m.Index = idx; m.Attenuation = idx as IAttenuation;
             }
-            else if (st.Mixture == null) m = MaterialLibrary.Gas(st.Gas, pBar, T);
+            else if (st.Mixture == null) m = MaterialLibrary.Gas(st.Gas, pBar, T, st.DensityModel);
             else m = BuildMixture(st);
             m.IsGas = true;
             m.Notes = "environment gas: " + st.Describe();

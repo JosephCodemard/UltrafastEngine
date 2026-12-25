@@ -11,7 +11,7 @@ namespace UltrafastEngine.Pulses
     /// <list type="bullet">
     /// <item><see cref="Condition"/>: handles points that are zero, negative, NaN or below the detector noise floor. The floor option
     /// <c>floor: {mode, value, noiseFloor}</c>: mode <c>drop</c> (default) removes them and the trace is interpolated across the gap;
-    /// <c>clip</c> raises every point below <c>value</c> to <c>value</c>; <c>value</c> replaces only points <= 0 by <c>value</c>.
+    /// <c>clip</c> raises every point below <c>value</c> to <c>value</c>; <c>value</c> replaces only points &lt;= 0 by <c>value</c>.
     /// Points under <c>noiseFloor</c> are upper limits: flagged in <see cref="Result.UpperLimit"/> (so fits and plots can treat them
     /// as limits) and handled by the mode like the zeros. The result says how many points were changed and the largest gap bridged.</item>
     /// <item><see cref="ToccKappa"/> / <see cref="ToccToContrast"/>: third-order cross-correlator signal S(tau) to intensity contrast

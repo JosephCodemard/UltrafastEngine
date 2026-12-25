@@ -79,7 +79,7 @@
     },
     "bandgapEv": {
       "valueEv": 5.65,
-      "source": "indicative range 5.5-5.8 eV, indicative order from the 1.0.0 work-package plan, 'to be checked against the literature'; no source was fetched. Mero et al., Phys. Rev. B 71, 115109 (2005) and Opt. Eng. 44(5) (2005) find the damage threshold of such films scales with the band gap (abstract level, via a search summary; the papers were not read)",
+      "source": "indicative range 5.5-5.8 eV, to be checked against the literature; no source was fetched. Mero et al., Phys. Rev. B 71, 115109 (2005) and Opt. Eng. 44(5) (2005) find the damage threshold of such films scales with the band gap (abstract level, via a search summary; the papers were not read)",
       "status": "unverified",
       "uncertainty": "about 0.15 eV; depends on the film's structure (amorphous or crystalline) and on how the gap is defined (Tauc, absorption edge)"
     },
@@ -94,7 +94,7 @@
     },
     "n2Indicative": {
       "valueM2PerW": 1e-19,
-      "source": "indicative order from the 1.0.0 work-package plan, 'to be checked against the literature'; no source was fetched ('about 1e-19 or below'); Tognazzi et al., Opt. Mater. X 19, 100242 (2023) measured a HfO2 film at 1035 nm by Z-scan, the value was not read",
+      "source": "indicative order, to be checked against the literature; no source was fetched ('about 1e-19 or below'); Tognazzi et al., Opt. Mater. X 19, 100242 (2023) measured a HfO2 film at 1035 nm by Z-scan, the value was not read",
       "status": "unverified",
       "uncertainty": "upper estimate, order of magnitude; not used by the engine (`n2` stays 0, not set)"
     }

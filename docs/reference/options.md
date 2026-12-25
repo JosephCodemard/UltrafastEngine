@@ -28,6 +28,7 @@ An optical system: a chain of elements. More: [system-file.md](system-file.md)
 | `inputBeam` | model (beam) |  |  | Default beam for nonlinear elements without one |
 | `elements` | array of `element` |  |  | The beam path, in order **Required.** |
 | `overrides` | array of `override` |  |  | Changes to models or values (docs/reference/models.md#overrides) |
+| `signals` | object (`signal`) |  |  | Named signals of time readable in expressions and model functions, by name: a number, "@function", an expression in t, or a signal object (docs/reference/models.md#signals); a run-spec signal of the same name replaces it |
 
 ## Run spec
 
@@ -49,6 +50,7 @@ A run: the pulse, the instruments and numerical settings. More: [run-spec.md](ru
 | `instruments` | array of `instrument` |  |  | Instruments |
 | `detectors` | object |  |  | Detector presets by name: {instrument: {keys for an instrument that does not set them}, detector: {read-out}}; an instrument says "detector": "name" (docs/reference/instruments.md#detector-presets) |
 | `overrides` | array of `override` |  |  | Overrides (highest priority) |
+| `signals` | object (`signal`) |  |  | Named signals of time readable in expressions and model functions, by name: a number, "@function", an expression in t, or a signal object (docs/reference/models.md#signals); they replace system-file signals of the same name |
 | `inputBeam` | model (beam) |  |  | Default beam for nonlinear elements without one |
 | `outputs` | object (`outputs`) |  |  | Which files to write |
 | `compute` | object (`compute`) |  |  | Compute back-end and threads |
@@ -81,6 +83,9 @@ A parameter study: what to vary, what to record and how (docs/reference/studies.
 | `outputs` | array |  |  | Outputs to record, e.g. "pulse:end/fwhmS" (not needed for mode coherence) |
 | `arrayOutputs` | array |  |  | Whole arrays to keep per point, as "instrument/array" (written to study.npz) |
 | `objective` | object (`studyObjective`) |  |  | Optimize mode: what to minimise, maximise or hit |
+| `merit` | array of `studyMeritTerm` |  |  | Optimize mode: the terms of the merit function, summed (instead of objective; docs/reference/optimisation.md#merit-functions) |
+| `constraints` | array of `studyConstraint` |  |  | Optimize mode: bounds the optimum must keep (docs/reference/optimisation.md#constraints-in-a-study) |
+| `optimiser` | object (`studyOptimiser`) |  |  | Optimize mode: the solver, its budget and settings, checkpointing (docs/reference/studies.md#optimiser) |
 | `sensitivity` | object (`studySensitivity`) |  |  | Sensitivity mode settings |
 | `coherence` | object (`studyCoherence`) |  |  | Coherence mode settings |
 
@@ -106,6 +111,7 @@ The input pulse (docs/reference/run-spec.md#pulse).
 | `powerW` | number | W |  | Power of a cw source (shape cw) |
 | `repRateHz` | number | Hz |  | Repetition rate |
 | `chirp` | object (`chirp`) |  |  | Spectral phase about the carrier: gddS2/todS3/fodS4 or gddFs2/todFs3/fodFs4 |
+| `secondColour` | object (`pulseSecondColour`) |  |  | A second pulse at a harmonic of the carrier (two-colour input, docs/reference/thz.md#two-colour-input) |
 | `cepRad` | number | rad | 0 | Carrier-envelope phase |
 | `polarization` | any |  | "x" | "x", "y", "45", "-45", "rcp", "lcp", {angleDeg, ellipticity} or [exRe, exIm, eyRe, eyIm] |
 | `spectrum` | object (`pulseSpectrum`) |  |  | Measured spectrum (shape: spectrum): wavelengthsM + intensity (+ phaseRad), or csv |
@@ -149,11 +155,14 @@ Physics switches (docs/reference/run-spec.md#physics).
 | `fieldMode` | `"auto"` \| `"envelope"` \| `"carrier"` |  | auto | Envelope or carrier-resolved (real field) propagation |
 | `fieldHarmonic` | number |  | 3 | Highest harmonic the carrier-resolved grid holds |
 | `absoluteIndex` | boolean |  | true | Add air dispersion to air paths quoted relative to air |
+| `thzSplitHz` | number | Hz | 0 | THz split frequency of carrier-resolved propagation: light below it is recorded as the THz output and removed from the pulse, and the nonlinear drive there uses the index at that frequency (docs/reference/thz.md). 0: off. A split index sets it from its crossover |
+| `carryThz` | boolean |  | false | Carry the THz field made by a carrier-resolved element with a THz split to the later elements (1-D only; docs/reference/thz.md#carrying-the-thz-to-later-elements) |
 | `strictMaterialsAllow` | array |  |  | Catalogue quantities that strictMaterials accepts although they are not verified, by catalogue path (e.g. "CS2.n2") as listed in the error and in summary.json unverifiedInputs; matching is case-insensitive and an entry name such as "CS2" accepts all its quantities |
 | `strictValidity` | boolean |  | false | Turn the run's validity findings (summary.json "validity": energy reaching zero frequency, peak power above the critical power in 1-D, Kerr-lens collapse, LIDT exceeded, energy at the time-window edge) into an error after the run, instead of warnings. The environment variable ULTRAFAST_STRICT_VALIDITY=1 does the same |
 | `strictMaterials` | boolean |  | false | Refuse a run that uses approximate or unverified material-catalogue values (the compile error lists them; override each, or give a verified value in your own catalogue file). The environment variable ULTRAFAST_STRICT_MATERIALS=1 does the same |
 | `polarization` | `"jones"` \| `"scalar"` |  | jones | Jones (two polarisations) or scalar |
 | `losses` | boolean |  | true | false removes flat loss terms |
+| `angleResolvedCoatings` | boolean |  | true | Apply the angle dependence of mirror, interface and face coatings to a carried transverse profile, r(omega, k): lateral shift, spatial chirp and filtering at oblique incidence (cartesian grid). false: the coefficient at the central angle everywhere |
 | `beamTracking` | any |  | "auto" | Gaussian beam (q) tracking: "auto" (on with a Gaussian inputBeam), "on", "off" |
 | `spatioTemporal` | any |  | "auto" | Spatio-temporal couplings (angular / spatial dispersion, pulse-front tilt) with the tracked beam: "auto" (tracked, and their group-delay dispersion applied unless an element has traced groupDelayS), "on", "track" (reported only), "profile" (gratings and tilted surfaces tilt each frequency of a carried cartesian profile; the field holds the coupling), "off" (docs/reference/components.md#spatio-temporal-couplings) |
 | `transverse` | object (`transverse`) |  |  | Default spatial model for every bulk/gap/crystal without one |
@@ -255,12 +264,39 @@ Also accepts: `elementCommon` (see *Common key groups*).
 
 | key | type | unit | default | meaning |
 |---|---|---|---|---|
-| `reflectivity` | number |  | 0.5 | Power reflectivity R |
+| `reflectivity` | number |  | 0.5 | Power reflectivity R (no coating) |
+| `coating` | model (coating) |  |  | Coating stack (name from coatings, or inline): its complex r and t at every wavelength replace the parametric splitting ratio; with it the ratio keys are an error (docs/reference/branches.md#splitters-with-a-coating) |
+| `substrate` | any |  | material, else FusedSilica | With coating: the material behind the stack (port b's side): a material, a substrate name or {material} |
+| `medium` | string |  | Air | With coating: the medium in front of the stack (port a's side) |
+| `aoiDeg` | number | deg | 45 | With coating: angle of incidence on the stack |
+| `aoiRad` | number | rad |  | With coating: angle of incidence |
+| `planeOfIncidenceDeg` | number | deg | 90 | With coating: s-direction angle from x, 90 (s along y, p along x) or 0 Also: `planeOfIncidence`. |
 | `output` | string |  | c | Port that continues in a Sequential system (c, d; also transmitted, reflected) |
 | `side` | integer |  | 1 | Side the light meets: 2 reverses the sign of r (Michelson return) |
 | `material` | string |  |  | Glass of the splitter (plate substrate or cube); with transmittedThicknessM / reflectedThicknessM its dispersion is applied on each path |
 | `transmittedThicknessM` | number | m | 0 | Glass path length of the transmitted beam (a -> c, b -> d) |
 | `reflectedThicknessM` | number | m | 0 | Glass path length of the reflected beam (a -> d, b -> c) |
+
+### `bidirectional`
+
+Forward and backward waves inside a medium (1-D envelope, instantaneous Kerr): reflecting end faces, a Bragg grating, a counter-propagating pulse. More: [bidirectional.md](bidirectional.md)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `material` | string |  |  | Material of the medium **Required.** |
+| `lengthM` | number | m |  | Length **Required.** |
+| `beam` | object (`beam`) |  |  | Beam in the medium (its effective area at the entrance sets the Kerr coefficient) |
+| `nonlinear` | boolean |  | true | Instantaneous Kerr effect (self- and cross-phase modulation) |
+| `n2` | number | m^2/W |  | Kerr index (else the material's) |
+| `raman` | boolean |  | true | Set false for a material with a Raman response: the element takes all of n2 as instantaneous |
+| `medium` | string |  | Air | Material outside the two faces (their Fresnel reflectance) |
+| `frontReflectance` | number |  | Fresnel at the carrier | Power reflectance of the front face |
+| `backReflectance` | number |  | Fresnel at the carrier | Power reflectance of the back face |
+| `grating` | object (`bidirectionalGrating`) |  |  | Sinusoidal Bragg grating n(z) = n + dn(z) cos theta(z): uniform, chirped, apodised |
+| `counterPulse` | object (`pulse`) |  |  | A pulse entering the back face (run-spec pulse keys); delayS: its peak enters that long after the main pulse's peak enters the front face |
+| `output` | `"transmitted"` \| `"reflected"` |  | transmitted | Port that continues |
+| `dispersion` | `"none"` \| `"full"` |  | none | none: group velocity only (time-domain solver); full: the material index at every frequency (frequency-domain split-step solver) |
+| `zNodes` | integer |  | from the nonlinear, dispersion and coupling lengths | Nodes of the dispersive solver, even (dispersion "full" only) |
 
 ### `bulk` (also `medium`)
 
@@ -272,6 +308,8 @@ Also accepts: `nonlinearMedium` (see *Common key groups*).
 |---|---|---|---|---|
 | `material` | string |  |  | Material name (the file's materials or a built-in) **Required.** |
 | `lengthM` | number | m |  | Length **Required.** |
+| `thzSplitHz` | number | Hz | physics.thzSplitHz | THz split frequency of this element's carrier-resolved propagation (docs/reference/thz.md); overrides physics.thzSplitHz |
+| `pulseFrontTiltDeg` | number | deg | 0 | Tilted-pulse-front THz generation in the 1-D reduced model (docs/reference/thz.md#tilted-pulse-front): lengthM is along the THz direction; needs a chi2 timeResponse; the split defaults to half the carrier frequency |
 | `groupDelayS` | number or array | s |  | Traced group delay (used instead of the material index unless overridden) |
 | `groupDelayYS` | number or array | s |  | Traced group delay of y |
 | `transmission` | number or array |  |  | Per-wavelength internal transmission (else the material's attenuation) |
@@ -279,6 +317,8 @@ Also accepts: `nonlinearMedium` (see *Common key groups*).
 | `airPathM` | number | m |  | Air path whose data are relative to air |
 | `air` | any |  |  | gap only: this gap's air (temperatureC, pressurePa, humidity, co2ppm, and the keys of environment.air), overriding the system's environment.air (docs/reference/gases.md#air-in-the-gaps) |
 | `ghosts` | any |  | false | Ghost replicas of the end faces: true / false or a ghosts object (components.md#ghost-reflections) |
+| `faces` | object (`faces`) |  |  | End faces (flat; normal incidence or tilted): "fresnel", a coating name, {front, back} or {coating, tiltDeg} for both; each face is "fresnel", a coating name or a face object (components.md#faces) |
+| `wedgeDeg` | number | deg | 0 | Wedge between the end faces (back tilt - front tilt; needs faces): deviates the beam (components.md#tilted-faces-brewster-faces-and-wedges) |
 
 ### `chirpedMirror`
 
@@ -302,6 +342,11 @@ Chirped (dispersive) mirror: GDD/TOD/FOD per bounce. More: [system-file.md](syst
 | `ripplePhaseRad` | number | rad | 0 | Ripple phase at the carrier |
 | `complementaryPairs` | boolean |  | false | Bounces come in complementary pairs (ripples cancel per pair) |
 | `referenceWavelengthM` | number | m | the carrier | Expansion wavelength |
+| `coating` | model (coating) |  |  | Coating stack (name from coatings, or inline): r(omega)^bounces of the stack replaces gdd / tod / fod / reflectance / ripple (together they are an error) |
+| `substrate` | any |  | FusedSilica | With coating: the material behind the stack: a material, a substrate name or {material} |
+| `aoiDeg` | number | deg | 0 | With coating: angle of incidence |
+| `aoiRad` | number | rad |  | With coating: angle of incidence |
+| `planeOfIncidenceDeg` | number | deg | 90 | With coating: s-direction angle from x Also: `planeOfIncidence`. |
 
 ### `crystal`
 
@@ -324,13 +369,16 @@ Chi(2) frequency conversion and parametric amplification (SHG, SFG, OPA, DFG). M
 | `deffPmPerV` | number | pm/V |  | Effective nonlinearity (overrides the tensor) |
 | `temperatureC` | number | degC |  | Crystal temperature |
 | `ionization` | any |  | false | Photo-ionisation and plasma: each field ionises at its own carrier and intensity, the densities add (Keldysh or MPI; band gap from the catalogue): true or an ionization object (element-level only; off by default) |
-| `chi3` | boolean |  | true | Include the crystal's chi(3) (SPM/XPM) |
+| `chi3` | boolean |  | true | Include the crystal's chi(3) (self- and cross-phase modulation, four-wave mixing) |
+| `fourWaveMixing` | boolean |  | true | Include chi(3) four-wave mixing between the crystal's fields (collinear beams only) |
 | `n2` | number | m^2/W |  | n2 of the crystal |
 | `seedNoise` | boolean |  | false | Seed generated fields with vacuum noise (opt-in: runs are deterministic by default) |
 | `noiseSeed` | integer |  |  | Noise random seed |
 | `spectralMargin` | number |  |  | Spectral span factor |
 | `polarizationAxisDeg` | number | deg |  | Angle of the crystal's slow axis in the lab x-y plane |
 | `transverse` | object (`transverse`) |  |  | Spatial model |
+| `faces` | object (`faces`) |  |  | End faces (flat; normal incidence or tilted): "fresnel", a coating name, {front, back} or {coating, tiltDeg} for both; each face is "fresnel", a coating name or a face object (components.md#faces); one isotropic index (the crystal's x / ordinary index) |
+| `wedgeDeg` | number | deg | 0 | Wedge between the end faces (back tilt - front tilt; needs faces): deviates the beam (components.md#tilted-faces-brewster-faces-and-wedges) |
 
 ### `custom`
 
@@ -389,8 +437,14 @@ Also accepts: `elementCommon` (see *Common key groups*).
 
 | key | type | unit | default | meaning |
 |---|---|---|---|---|
-| `edgeWavelengthM` | number | m |  | Wavelength of R = 1/2 **Required.** |
-| `edgeWidthM` | number | m | 10e-9 | 10-90 % width of the edge |
+| `edgeWavelengthM` | number | m |  | Wavelength of R = 1/2 (needed without a coating) |
+| `edgeWidthM` | number | m | 10e-9 | 10-90 % width of the edge (no coating) |
+| `coating` | model (coating) |  |  | Coating stack (name from coatings, or inline): its complex r and t at every wavelength replace the parametric splitting ratio (the edge); with it the ratio keys are an error (docs/reference/branches.md#splitters-with-a-coating) |
+| `substrate` | any |  | material, else FusedSilica | With coating: the material behind the stack (port b's side): a material, a substrate name or {material} |
+| `medium` | string |  | Air | With coating: the medium in front of the stack (port a's side) |
+| `aoiDeg` | number | deg | 45 | With coating: angle of incidence on the stack |
+| `aoiRad` | number | rad |  | With coating: angle of incidence |
+| `planeOfIncidenceDeg` | number | deg | 90 | With coating: s-direction angle from x, 90 (s along y, p along x) or 0 Also: `planeOfIncidence`. |
 | `reflectLong` | boolean |  | true | Reflect wavelengths above the edge (else below) |
 | `output` | string |  | c | Port that continues in a Sequential system (c, d) |
 
@@ -435,6 +489,8 @@ Also accepts: `nonlinearMedium` (see *Common key groups*).
 | `verdetPoleWavelengthM` | number | m | 258e-9 | lambda0 |
 | `direction` | number |  | 1 | +1 forward, -1 backward (non-reciprocal) |
 | `transmission` | number |  | 1 | Power transmission |
+| `faces` | object (`faces`) |  |  | End faces (flat; normal incidence or tilted): "fresnel", a coating name, {front, back} or {coating, tiltDeg} for both; each face is "fresnel", a coating name or a face object (components.md#faces); needs material |
+| `wedgeDeg` | number | deg | 0 | Wedge between the end faces (back tilt - front tilt; needs faces): deviates the beam (components.md#tilted-faces-brewster-faces-and-wedges) |
 
 ### `fiber` (also `fibre`, `waveguide`)
 
@@ -501,6 +557,8 @@ Also accepts: `nonlinearMedium` (see *Common key groups*).
 |---|---|---|---|---|
 | `material` | string |  | Air | Material name (the file's materials or a built-in) |
 | `lengthM` | number | m |  | Length **Required.** |
+| `thzSplitHz` | number | Hz | physics.thzSplitHz | THz split frequency of this element's carrier-resolved propagation (docs/reference/thz.md); overrides physics.thzSplitHz |
+| `pulseFrontTiltDeg` | number | deg | 0 | Tilted-pulse-front THz generation in the 1-D reduced model (docs/reference/thz.md#tilted-pulse-front): lengthM is along the THz direction; needs a chi2 timeResponse; the split defaults to half the carrier frequency |
 | `groupDelayS` | number or array | s |  | Traced group delay (used instead of the material index unless overridden) |
 | `groupDelayYS` | number or array | s |  | Traced group delay of y |
 | `transmission` | number or array |  |  | Per-wavelength internal transmission (else the material's attenuation) |
@@ -544,6 +602,7 @@ Also accepts: `beamSize` (see *Common key groups*).
 | `lidt` | object (`lidt`) |  |  | Damage threshold (else the coating's, else the material's) |
 | `radiusOfCurvatureM` | number | m |  | Curved mirror: f = R/2 (off-axis: f_t = R cos(aoi)/2, f_s = R/(2 cos(aoi))) on the tracked beam and a carried profile |
 | `focalLengthM` | number | m |  | Focal length (mirror, alternative to the radius) |
+| `conicConstant` | number |  | 0 | Conic constant kappa of a curved mirror at normal incidence (dimensionless; 0 = sphere, -1 = paraboloid, below -1 hyperboloid, between -1 and 0 prolate ellipsoid; sag z = c r^2 / (1 + sqrt(1 - (1 + kappa) c^2 r^2)), c = 1 / R). Needs radiusOfCurvatureM; an oblique mirror with a conic constant (off-axis parabola) comes in 1.1. The tracked beam uses the paraxial curvature |
 | `aberration` | object (`aberration`) |  |  | Wavefront error / surface figure (Zernike, random figure) |
 
 ### `gratingPair`
@@ -596,6 +655,7 @@ Also accepts: `beamSize` (see *Common key groups*).
 | `lidt` | object (`lidt`) |  |  | Damage threshold (else the coating's, else the material's) |
 | `radiusOfCurvatureM` | number | m |  | Curved mirror: f = R/2 (off-axis: f_t = R cos(aoi)/2, f_s = R/(2 cos(aoi))) on the tracked beam and a carried profile |
 | `focalLengthM` | number | m |  | Focal length (mirror, alternative to the radius) |
+| `conicConstant` | number |  | 0 | Conic constant kappa of a curved mirror at normal incidence (dimensionless; 0 = sphere, -1 = paraboloid, below -1 hyperboloid, between -1 and 0 prolate ellipsoid; sag z = c r^2 / (1 + sqrt(1 - (1 + kappa) c^2 r^2)), c = 1 / R). Needs radiusOfCurvatureM; an oblique mirror with a conic constant (off-axis parabola) comes in 1.1. The tracked beam uses the paraxial curvature |
 | `aberration` | object (`aberration`) |  |  | Wavefront error / surface figure (Zernike, random figure) |
 
 ### `leakMirror`
@@ -609,24 +669,31 @@ Also accepts: `elementCommon` (see *Common key groups*).
 | `transmission` | number |  | 0.01 | Power transmission |
 | `wavelengthsM` | number or array | m |  | Wavelengths of transmissionSpectrum |
 | `transmissionSpectrum` | number or array |  |  | Power transmission at each wavelength (instead of transmission) |
-| `gddFs2` | number | fs^2 | 0 | GDD of the reflected beam |
-| `leakGddFs2` | number | fs^2 | 0 | GDD of the leak (substrate) |
+| `gddFs2` | number | fs^2 | 0 | GDD of the reflected beam (no coating) |
+| `leakGddFs2` | number | fs^2 | 0 | GDD of the leak (substrate; no coating) |
+| `coating` | model (coating) |  |  | Coating stack (name from coatings, or inline): its complex r and t at every wavelength replace the parametric splitting ratio (and gddFs2 / leakGddFs2); with it the ratio keys are an error (docs/reference/branches.md#splitters-with-a-coating) |
+| `substrate` | any |  | material, else FusedSilica | With coating: the material behind the stack (port b's side): a material, a substrate name or {material} |
+| `medium` | string |  | Air | With coating: the medium in front of the stack (port a's side) |
+| `aoiDeg` | number | deg | 45 | With coating: angle of incidence on the stack |
+| `aoiRad` | number | rad |  | With coating: angle of incidence |
+| `planeOfIncidenceDeg` | number | deg | 90 | With coating: s-direction angle from x, 90 (s along y, p along x) or 0 Also: `planeOfIncidence`. |
 | `output` | string |  | out | Port that continues in a Sequential system (out, leak) |
 
 ### `lens`
 
-Thin lens on a carried transverse profile (chromatic with a material). More: [system-file.md](system-file.md)
+Thin lens on a carried transverse profile (chromatic with a material), or a thick lens from the radii of its faces (faces.front / faces.back radiusOfCurvatureM, material, thicknessM). More: [system-file.md](system-file.md)
 
 | key | type | unit | default | meaning |
 |---|---|---|---|---|
 | `ghosts` | any |  | false | Ghost replicas of the end faces: true / false or a ghosts object (components.md#ghost-reflections) |
-| `focalLengthM` | number | m |  | Focal length at the carrier **Required.** |
+| `focalLengthM` | number | m |  | Focal length at the carrier (required unless the faces have radii of curvature, which then give it; both given and different is an error) |
 | `material` | string |  |  | Lens glass (chromatic focal length) |
 | `medium` | string |  | Air | Surrounding medium |
 | `thicknessM` | number | m | 0 | Glass thickness (adds its dispersion) |
 | `focalLengthXM` | number | m |  | Focal length in x (cylindrical / astigmatic) |
 | `focalLengthYM` | number | m |  | Focal length in y |
 | `aberration` | object (`aberration`) |  |  | Wavefront error |
+| `faces` | object (`faces`) |  |  | End faces (flat; normal incidence or tilted): "fresnel", a coating name, {front, back} or {coating, tiltDeg} for both; each face is "fresnel", a coating name or a face object (components.md#faces); needs material; outside medium: medium |
 
 ### `mask`
 
@@ -698,6 +765,7 @@ Also accepts: `beamSize` (see *Common key groups*).
 | `lidt` | object (`lidt`) |  |  | Damage threshold (else the coating's, else the material's) |
 | `radiusOfCurvatureM` | number | m |  | Curved mirror: f = R/2 (off-axis: f_t = R cos(aoi)/2, f_s = R/(2 cos(aoi))) on the tracked beam and a carried profile |
 | `focalLengthM` | number | m |  | Focal length (mirror, alternative to the radius) |
+| `conicConstant` | number |  | 0 | Conic constant kappa of a curved mirror at normal incidence (dimensionless; 0 = sphere, -1 = paraboloid, below -1 hyperboloid, between -1 and 0 prolate ellipsoid; sag z = c r^2 / (1 + sqrt(1 - (1 + kappa) c^2 r^2)), c = 1 / R). Needs radiusOfCurvatureM; an oblique mirror with a conic constant (off-axis parabola) comes in 1.1. The tracked beam uses the paraxial curvature |
 | `aberration` | object (`aberration`) |  |  | Wavefront error / surface figure (Zernike, random figure) |
 
 ### `modulator`
@@ -745,9 +813,10 @@ Also accepts: `nonlinearMedium`, `beamSize` (see *Common key groups*).
 | `aoiRad` | number | rad |  | Angle of incidence |
 | `planeOfIncidenceDeg` | number | deg | 90 | s-direction angle from x |
 | `medium` | string |  | Air | Surrounding medium |
-| `coating` | model (coating) |  |  | Coating of both surfaces |
-| `coatingFront` | model (coating) |  |  | Front coating |
-| `coatingBack` | model (coating) |  |  | Back coating |
+| `coating` | model (coating) |  |  | Coating of both surfaces (old key: the faces' layers are evaluated in the order given) |
+| `coatingFront` | model (coating) |  |  | Front coating (old key) |
+| `coatingBack` | model (coating) |  |  | Back coating (old key) |
+| `faces` | object (`faces`) |  |  | End faces (flat; normal incidence or tilted): "fresnel", a coating name, {front, back} or {coating, tiltDeg} for both; each face is "fresnel", a coating name or a face object (components.md#faces) |
 | `wedgeDeg` | number | deg | 0 | Wedge angle (tilts the ghosts) |
 | `ghosts` | any |  | false | true / false or a ghosts object |
 | `delayedScatter` | any |  |  | Bulk back-scatter returned as delayed light: {fraction, delay: {kind: uniform, maxS (default 2 n_g d cos(theta)/c)}, spectralExponent, seed}, or the analytic surface model {model: "surface", roughnessRmsM, correlationLengthM, beamRadiusM, surfaces (default 2), delay} (docs/reference/coatings.md#delayed-scatter) |
@@ -800,9 +869,10 @@ Also accepts: `nonlinearMedium`, `beamSize` (see *Common key groups*).
 | `aoiRad` | number | rad |  | Angle of incidence |
 | `planeOfIncidenceDeg` | number | deg | 90 | s-direction angle from x |
 | `medium` | string |  | Air | Surrounding medium |
-| `coating` | model (coating) |  |  | Coating of both surfaces |
-| `coatingFront` | model (coating) |  |  | Front coating |
-| `coatingBack` | model (coating) |  |  | Back coating |
+| `coating` | model (coating) |  |  | Coating of both surfaces (old key: the faces' layers are evaluated in the order given) |
+| `coatingFront` | model (coating) |  |  | Front coating (old key) |
+| `coatingBack` | model (coating) |  |  | Back coating (old key) |
+| `faces` | object (`faces`) |  |  | End faces (flat; normal incidence or tilted): "fresnel", a coating name, {front, back} or {coating, tiltDeg} for both; each face is "fresnel", a coating name or a face object (components.md#faces) |
 | `wedgeDeg` | number | deg | 0 | Wedge angle (tilts the ghosts) |
 | `ghosts` | any |  | false | true / false or a ghosts object |
 | `delayedScatter` | any |  |  | Bulk back-scatter returned as delayed light: {fraction, delay: {kind: uniform, maxS (default 2 n_g d cos(theta)/c)}, spectralExponent, seed}, or the analytic surface model {model: "surface", roughnessRmsM, correlationLengthM, beamRadiusM, surfaces (default 2), delay} (docs/reference/coatings.md#delayed-scatter) |
@@ -821,6 +891,8 @@ A linear polariser. More: [system-file.md](system-file.md)
 | `transmission` | number |  | 1 | Transmission along the axis |
 | `material` | string |  |  | Glass or crystal of the polariser (a Glan prism: e.g. calcite or a-BBO; a film polariser's substrate); with thicknessM its dispersion is applied |
 | `thicknessM` | number | m | 0 | Glass path length through the polariser (adds the material's dispersion) |
+| `faces` | object (`faces`) |  |  | End faces (flat; normal incidence or tilted): "fresnel", a coating name, {front, back} or {coating, tiltDeg} for both; each face is "fresnel", a coating name or a face object (components.md#faces); needs material |
+| `wedgeDeg` | number | deg | 0 | Wedge between the end faces (back tilt - front tilt; needs faces): deviates the beam (components.md#tilted-faces-brewster-faces-and-wedges) |
 
 ### `polarizingSplitter`
 
@@ -830,8 +902,14 @@ Also accepts: `elementCommon` (see *Common key groups*).
 
 | key | type | unit | default | meaning |
 |---|---|---|---|---|
-| `transmissionP` | number |  | 1 | Power transmission of x |
-| `reflectivityS` | number |  | 1 | Power reflectivity of y |
+| `transmissionP` | number |  | 1 | Power transmission of x (no coating) |
+| `reflectivityS` | number |  | 1 | Power reflectivity of y (no coating) |
+| `coating` | model (coating) |  |  | Coating stack (name from coatings, or inline): its complex r and t at every wavelength replace the parametric splitting ratio; with it the ratio keys are an error (docs/reference/branches.md#splitters-with-a-coating) |
+| `substrate` | any |  | material, else FusedSilica | With coating: the material behind the stack (port b's side): a material, a substrate name or {material} |
+| `medium` | string |  | Air | With coating: the medium in front of the stack (port a's side) |
+| `aoiDeg` | number | deg | 45 | With coating: angle of incidence on the stack |
+| `aoiRad` | number | rad |  | With coating: angle of incidence |
+| `planeOfIncidenceDeg` | number | deg | 90 | With coating: s-direction angle from x, 90 (s along y, p along x) or 0 Also: `planeOfIncidence`. |
 | `output` | string |  | c | Port that continues in a Sequential system (c, d) |
 | `side` | integer |  | 1 | 2 reverses the sign of r |
 | `material` | string |  |  | Glass of the splitter (a cube's prisms, a plate's substrate); with transmittedThicknessM / reflectedThicknessM its dispersion is applied on each path |
@@ -850,7 +928,8 @@ A prism in air: two refracting faces and the glass on the chief ray; disperses t
 | `pathM` | number | m | 0 | Glass path of the carrier's ray |
 | `medium` | string |  | Air | Surrounding medium |
 | `planeOfIncidenceDeg` | number | deg | 90 | s-direction angle from local x Also: `planeOfIncidence`. |
-| `fresnel` | boolean |  | true | Fresnel losses of the two faces |
+| `fresnel` | boolean |  | true | Fresnel losses of the two faces (old key; or faces) |
+| `faces` | object (`faces`) |  |  | Coatings of the two faces (layers from the outside medium inward); their tilts come from aoiDeg and apexDeg (components.md#faces) |
 
 ### `probe` (also `marker`)
 
@@ -1030,6 +1109,8 @@ A waveplate: dispersionless design model, or a thick birefringent plate (multi-o
 | `thicknessM` | number | m |  | Plate thickness (single) |
 | `order` | integer |  | 0 | Order m: retardance = m + retardanceWaves (single, when no thickness) |
 | `plateThicknessM` | number | m | 1e-3 | Thickness of the thicker plate (compound) |
+| `faces` | object (`faces`) |  |  | End faces (flat; normal incidence or tilted): "fresnel", a coating name, {front, back} or {coating, tiltDeg} for both; each face is "fresnel", a coating name or a face object (components.md#faces); needs the thick-plate model (material) |
+| `wedgeDeg` | number | deg | 0 | Wedge between the end faces (back tilt - front tilt; needs faces): deviates the beam (components.md#tilted-faces-brewster-faces-and-wedges) |
 
 ## Instruments
 
@@ -1213,6 +1294,22 @@ Detected power vs time with a rise time / bandwidth. More: [instruments.md#scope
 | `bandwidthHz` | number | Hz |  | Bandwidth (alternative: rise time = 0.35 / bandwidth) |
 | `points` | integer |  | 4096 | Output points |
 
+### `sfaSpectrum`
+
+Single-atom high-harmonic spectrum of the pulse in the strong-field approximation (virtual; no phase matching, no back-action). More: [instruments.md#virtual-instruments](instruments.md#virtual-instruments)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `gas` | string |  |  | Gas of the catalogue: its ionisation potential (and ADK rate for depletion) |
+| `ionisationPotentialEv` | number | eV |  | Ionisation potential (overrides the gas) |
+| `intensityScaleWPerM2` | number | W/m^2 |  | Peak intensity of the pulse at this location, in vacuum (a 1-D run has no beam area) **Required.** |
+| `gate` | boolean |  | true | sin^2 gate on the excursion time (short trajectories only) |
+| `maxDelayCycles` | number |  | 3 | Longest excursion time in driver cycles when the gate is off |
+| `depletion` | boolean |  | false | Ground-state depletion from the ADK rate of the gas |
+| `harmonicsMax` | number |  | 50 | Highest harmonic order written to the arrays |
+| `samplesPerCycle` | number |  | 1024 | Time samples per optical cycle of the real field |
+| `maxSamples` | integer |  | 2097152 | Largest number of real-field samples |
+
 ### `singleShotCorrelator`
 
 Single-shot time-to-space cross-correlator: two beams cross in a nonlinear crystal and the signal across the overlap is a delay trace (window and resolution from the geometry). More: [instruments.md#singleshotcorrelator](instruments.md#singleshotcorrelator)
@@ -1238,8 +1335,15 @@ Single-shot time-to-space cross-correlator: two beams cross in a nonlinear cryst
 | `seed` | integer |  | 1 | Noise seed |
 | `windowAroundPeakS` | number | s | 5 x FWHM | Pre / post-pulse contrast is read outside this distance from the peak |
 | `model` | `"analytic"` \| `"propagated"` |  | analytic | analytic: the correlation of the intensities with the depth rectangle; propagated: the crossed beams through the crystal with the chi(2) stepper, one 1-D sum-frequency run per column |
-| `beamHeightM` | number | m | beamWidthM | propagated: height H of the flat-top overlap (the area W x H sets the intensities) |
-| `deffPmPerV` | number | pm/V | 2 | propagated: effective nonlinear coefficient of the sum-frequency process |
+| `beamHeightM` | number | m | beamWidthM | Height H of the flat-top overlap (propagated: the area W x H sets the intensities; also the reference of the beam profiles) |
+| `deffPmPerV` | number | pm/V | 2 (phaseMatchingType none), else from the crystal's d tensor | propagated: effective nonlinear coefficient of the sum-frequency process |
+| `frequencyFactor` | boolean |  | true | propagated: the (1 + Omega / w) factor of the coupling of every wave |
+| `phaseMatchingType` | `"none"` \| `"I"` \| `"II"` \| `"IIb"` |  | none | none: ordinary index for all three waves, phase matched at the carriers; a type: the crystal's mode indices, with the signal's extraordinary index where the type gives it |
+| `thetaDeg` | number | deg | the phase-matching angle at the carriers | Crystal cut, polar angle (with phaseMatchingType) |
+| `phiDeg` | number | deg | the azimuth with the largest d_eff | Crystal cut, azimuth (with phaseMatchingType) |
+| `beamProfile` | object (`singleShotProfile`) |  | flat top over W x H | Transverse profile of the pulse under test |
+| `samplingBeamProfile` | object (`singleShotProfile`) |  | flat top over W x H | Transverse profile of the sampling pulse |
+| `profileRowsY` | integer |  | 8 | propagated: rows in y per column when a beam profile is given |
 | `samplingEnergyJ` | number | J | the pulse energy | propagated: energy of the sampling pulse over the overlap |
 | `steps` | integer |  | 0 | propagated: fixed RK4IP steps through the crystal (0: from the walk and the coupling) |
 | `samplesPerPixel` | integer |  | ceil(2 pixel delay / pulse FWHM), at most 16 | propagated: columns averaged per pixel |
@@ -1248,6 +1352,11 @@ Single-shot time-to-space cross-correlator: two beams cross in a nonlinear cryst
 | `faceReflectanceSampling` | number |  | Fresnel, normal incidence | The same at the sampling pulse |
 | `ghostDelayPtS` | number | s |  | Ghost delay of the pulse under test (e.g. a window in the beam), instead of 2 n_g L / (c cos a) |
 | `ghostDelaySamplingS` | number | s |  | Ghost delay of the sampling pulse, instead of 2 n_g L / (c cos a) |
+| `ghostOrders` | integer |  | 1 | Ghost orders k = 1..K of faceReflections: delay k Td, intensity R^(2k) |
+| `extraGhosts` | array of `extraGhost` |  |  | Ghosts of other surfaces (for example a window in one beam) |
+| `scatterKernel` | object (`scatterKernel`) |  |  | Scattered light that follows the signal: a fraction of it, spread over the detector by a kernel of unit area |
+| `scatterTable` | object (`scatterTable`) |  |  | Measured scatter shape (in place of scatterKernel): inline offsets and levels, or a data file |
+| `ghostTable` | object (`ghostTable`) |  |  | Measured ghosts (in place of the face reflections and extraGhosts): a list of rows, or {pt, sampling} with arrays or data files |
 | `airScatterFraction` | number |  | 0 | Fraction of the signal energy scattered in the air before the detector: an even floor over all pixels of that fraction of the mean signal |
 | `stripeWidthM` | number | m |  | Width of a neutral-density stripe on the detector (switches the stripe filter on) |
 | `stripeCentreM` | number | m | 0 | Centre of the stripe from the middle of the overlap |
@@ -1257,6 +1366,8 @@ Single-shot time-to-space cross-correlator: two beams cross in a nonlinear cryst
 | `fibrePitchM` | number | m |  | Fibre pitch (with fibreCount) |
 | `fibreCoreM` | number | m |  | Fibre core diameter: each fibre integrates the signal over it (with fibreCount) |
 | `fibreCentreM` | number | m | 0 | Centre of the array from the middle of the overlap |
+| `fibreCouplingEfficiency` | number or array |  | 1 | Coupling efficiency of each fibre: a number, or one value per fibre, each in [0, 1] (no default for a device: give the value of yours) |
+| `fibreCrossTalk` | number |  | 0 | Share of the light a fibre passes to each neighbour, below 0.5 (no default for a device: give the value of yours) |
 
 ### `spaceTime`
 
@@ -1370,8 +1481,9 @@ Keys every element accepts.
 | `wavelengthsM` | number or array | m |  | Wavelengths of this element's per-wavelength arrays (default: the file's sampling) |
 | `indexProfile` | model (field) |  |  | Position-dependent index change dn(x, y, z) (docs/reference/spatial-properties.md) |
 | `absorptionProfile` | model (field) |  |  | Position-dependent absorption alpha(x, y, z) [1/m] |
-| `n2Scale` | model (field) |  |  | Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; user-defined responses are not scaled |
+| `n2Scale` | model (field) |  |  | Position-dependent factor on every third-order response of the element: n2 (Kerr, delayed Raman, cubic anisotropy) and the rotational Raman of gases; n4 and n6 are scaled by the same factor; user-defined responses are not scaled |
 | `params` | any |  |  | Free parameters (expressions, user elements) |
+| `thz` | any |  | by element type | With physics.carryThz, how this element treats the carried THz: "block", "pass" (it travels with the pulse, e.g. a metal mirror), {"powerTransmission": T, "phaseRad": phi} or {"filter": <filter model>} (docs/reference/thz.md#carrying-the-thz-to-later-elements) |
 
 ### `gainCommon`
 
@@ -1380,6 +1492,8 @@ Keys of gain and amplifier elements.
 | key | type | unit | default | meaning |
 |---|---|---|---|---|
 | `medium` | model (gainMedium) |  |  | Yb:YAG, Ti:sapphire, Nd:YAG, a materials entry, or an object **Required.** |
+| `faces` | object (`faces`) |  |  | End faces (flat; normal incidence or tilted): "fresnel", a coating name, {front, back} or {coating, tiltDeg} for both; each face is "fresnel", a coating name or a face object (components.md#faces); index of the host; an amplifier crosses them on every pass |
+| `wedgeDeg` | number | deg | 0 | Wedge between the end faces (back tilt - front tilt; needs faces): deviates the beam (components.md#tilted-faces-brewster-faces-and-wedges); gain only (an amplifier's faces are parallel) |
 | `lengthM` | number | m |  | Crystal length **Required.** |
 | `pump` | object (`pump`) |  |  | kind, powerW / energyJ, wavelengthM, radiusM, profile, order, passes, delayS |
 | `inversion` | object (`inversion`) |  |  | fraction or smallSignalGain (instead of / before a pump) |
@@ -1411,6 +1525,10 @@ Keys of elements that propagate nonlinearly in a material.
 | `beam` | model (beam) |  |  | Beam model along the element (z from the element start); needed for nonlinear propagation |
 | `nonlinear` | boolean |  | true (gap: false) | false forces linear propagation |
 | `n2` | number | m^2/W |  | Nonlinear index (overrides the material's) |
+| `n4M4PerW2` | number | m^4/W^2 | the material's (0) | Fifth-order index coefficient, index change n4 I^2 (overrides the material's; docs/reference/nonlinear.md#higher-order-and-saturating-kerr) |
+| `n6M6PerW3` | number | m^6/W^3 | the material's (0) | Seventh-order index coefficient, index change n6 I^3 (overrides the material's) |
+| `kerrSaturationIntensityWPerM2` | number | W/m^2 | the material's (none) | Saturation intensity of the instantaneous Kerr term, n2 I / (1 + I/Isat) (overrides the material's); not together with n4 or n6 |
+| `n2Spectrum` | model (n2Spectrum) |  |  | n2 across the spectrum, as a shape about the carrier (overrides the material's; docs/reference/nonlinear.md#n2-across-the-spectrum) |
 | `kerrAnisotropy` | number |  | the material's (BaF2 -1.2, others 0) | Cubic anisotropy sigma = (chi1111 - 3 chi1122) / chi1111 of the electronic Kerr response (overrides the material's); n2 is then the value for light along [100] |
 | `kerrCutAxis` | number or array |  | [0, 0, 1] | Propagation direction in crystal coordinates [h, k, l] of a cubic crystal with kerrAnisotropy != 0 ([001] cut, [011] holographic cut, ...) |
 | `kerrAzimuthDeg` | number | deg | 0 | Angle of the lab x axis from the in-plane reference axis (the projection of [100], or of [010] for a [100] cut) about the propagation direction |
@@ -1418,7 +1536,7 @@ Keys of elements that propagate nonlinearly in a material.
 | `kerrLensModel` | `"secondMoment"` \| `"paraxial"` |  | secondMoment | Thin-lens factor of kerrLens: second-moment radius (c = 1) or paraxial on-axis curvature (c = 4) |
 | `timeResponse` | model (timeResponse) |  |  | An extra time-domain response n(t, I) |
 | `replaceKerr` | boolean |  | false | true switches off the built-in Kerr/Raman (use with your own timeResponse) |
-| `raman` | any |  |  | false, or a delayed-response model |
+| `raman` | any |  |  | false (or "none"): no delayed response, rotational Raman included, so all of n2 is instantaneous; or a delayed-response model |
 | `fR` | number |  |  | Raman fraction |
 | `selfSteepening` | boolean |  | run setting | Per-element self-steepening switch |
 | `ionization` | any |  | physics.ionization | Photo-ionisation and plasma: true or an ionization object |
@@ -1558,6 +1676,74 @@ Losses and dispersion between passes / per round trip.
 | `todS3` | number | s^3 |  | TOD |
 | `materials` | array of `materialPath` |  |  | Material paths {name, lengthM} |
 
+### `bidirectionalApodization`
+
+Envelope a(z) of the index modulation of a grating: dn(z) = indexModulation a(z).
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `kind` | `"uniform"` \| `"gaussian"` \| `"raisedCosine"` \| `"table"` |  | uniform | Shape |
+| `fwhmM` | number | m |  | gaussian: full width at half maximum of a(z), centred in the medium |
+| `flatFraction` | number |  | 0 | raisedCosine: central fraction with a = 1; the rest falls as cos^2 to zero at the faces |
+| `zM` | number or array | m |  | table: positions, increasing, covering 0 to lengthM |
+| `values` | number or array |  |  | table: a(z) at each position, linear between |
+
+### `bidirectionalBraggProfile`
+
+Bragg wavelength along a grating, linear between the points.
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `zM` | number or array | m |  | Positions from the front face, increasing, covering 0 to lengthM |
+| `braggWavelengthM` | number or array | m |  | Vacuum Bragg wavelength at each position |
+
+### `bidirectionalGrating`
+
+A Bragg grating of the bidirectional element.
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `periodM` | number | m |  | Grating period (or braggWavelengthM) |
+| `braggWavelengthM` | number | m |  | Vacuum Bragg wavelength: period = wavelength / (2 n) |
+| `indexModulation` | number |  |  | Amplitude dn of the index modulation **Required.** |
+| `chirpMPerM` | number | m/m | 0 | Linear chirp: d(Bragg wavelength)/dz; positive puts longer wavelengths deeper. The period or Bragg wavelength is then that of the centre |
+| `braggWavelengthProfile` | object (`bidirectionalBraggProfile`) |  |  | Tabulated Bragg wavelength along the medium (instead of periodM, braggWavelengthM and chirpMPerM) |
+| `apodization` | object (`bidirectionalApodization`) |  | "uniform" | Envelope a(z) of the index modulation: a kind name or an object |
+
+### `cellGas`
+
+The gas of a multi-pass cell. More: [models.md#beam](models.md#beam)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `species` | string |  |  | Gas name **Required.** |
+| `pressureBar` | number | bar |  | Pressure |
+| `pressurePa` | number | Pa |  | Pressure (instead of pressureBar) |
+| `temperatureK` | number | K | 293.15 | Temperature |
+| `densityModel` | string |  | "ideal" | Density model |
+| `n2M2PerW` | number | m^2/W |  | n2 (default: the library's at this pressure) |
+
+### `cellPlate`
+
+A plate between the mirrors of a cell, at normal incidence. More: [models.md#beam](models.md#beam)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `material` | string |  |  | Material (or give index) |
+| `thicknessM` | number | m |  | Thickness **Required.** |
+| `positionM` | number | m | separationM / 2 | Centre, from mirror 1 |
+| `index` | number |  |  | Refractive index |
+| `n2M2PerW` | number | m^2/W |  | n2 |
+
+### `cellReentrant`
+
+A Herriott pattern that closes after roundTrips round trips, winding order times. More: [models.md#beam](models.md#beam)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `roundTrips` | integer |  | passes / 2 | Round trips N |
+| `order` | integer |  | 1 | Order k |
+
 ### `chirp`
 
 Spectral phase coefficients about the carrier.
@@ -1570,6 +1756,94 @@ Spectral phase coefficients about the carrier.
 | `gddFs2` | number | fs^2 |  | GDD in fs^2 |
 | `todFs3` | number | fs^3 |  | TOD in fs^3 |
 | `fodFs4` | number | fs^4 |  | FOD in fs^4 |
+
+### `coatingChi2`
+
+Second-order susceptibility of a coating: the second harmonic of the reflection, undepleted first order; the reflected harmonic propagates in the main beam (or is the by-product sh), the one into the substrate is the by-product shBack. No catalogue values. More: [plugins/coatings.md#second-harmonic-of-films-and-interfaces](../plugins/coatings.md#second-harmonic-of-films-and-interfaces)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `layers` | any |  | none | By layer or material name: {symmetry: "cinfv", zzzMPerV, zxxMPerV, xzxMPerV} (m/V); an amorphous film has no bulk chi2, so the symmetry must be stated |
+| `interfaces` | any |  | none | List of {index (between layer index - 1 and index; 0 is the top surface), zzzM2PerV, zxxM2PerV, xzxM2PerV (m^2/V), side: incident \| substrate (where E_z is taken)} |
+| `secondHarmonic` | `"mainField"` \| `"byproduct"` |  | mainField | mainField: the reflected second harmonic joins the main beam at 2 omega0 (the grid is widened to hold it) and later elements act on it; byproduct: it is recorded on its own grid as the by-product sh |
+
+### `coatingLayer`
+
+One layer of a stack coating: a catalogue material or a constant index, with a physical or an optical thickness. More: [coatings.md#coating-kinds](coatings.md#coating-kinds)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `material` | string |  |  | Catalogue material name (alternative to n) |
+| `n` | number |  |  | Constant refractive index (alternative to material) |
+| `k` | number |  | 0 | Constant extinction coefficient (with n) |
+| `thicknessM` | number | m |  | Physical thickness |
+| `qwot` | number |  | 1 | Optical thickness in quarter waves at designWavelengthM (alternative to thicknessM) |
+| `name` | string |  | the material name | Layer name: nonlinear.n2M2PerW and nonlinear.carriers.material can address the layer by it |
+
+### `coatingMultiphotonAbsorption`
+
+Standalone K-photon absorption of coating layers: the absorbed power per volume is betaK I^K at the local intensity, without carriers. More: [plugins/coatings.md#film-laws](../plugins/coatings.md#film-laws)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `material` | any |  |  | The absorbing layers: a layer name, a material name or alias, a layer index, or a list of them **Required.** |
+| `order` | integer |  |  | Photons K (whole number >= 2) **Required.** |
+| `betaK` | number | m^(2K-3)/W^(K-1) |  | K-photon absorption coefficient (two-photon: m/W) **Required.** |
+| `model` | `"level1.5"` \| `"level1"` |  | level1.5 (a face: level1) | As carriers.model; level1 is the carrier standing wave (the only model on a face) |
+
+### `coatingNonlinear`
+
+The nonlinear part of a stack or quarterWave coating on a mirror or an interface in reflection (Level 1 Kerr, free carriers Level 1.5 or Level 1), applied before the reflection r(omega), or on an element's face in transmission (Level 1 Kerr, Level 1 carriers), applied before t(omega). More: [plugins/coatings.md#level-1-nonlinear-coating](../plugins/coatings.md#level-1-nonlinear-coating)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `n2M2PerW` | any | m^2/W | the catalogue n2 of each layer's material | Kerr index n2: a number for every layer, or an object by layer name, material name or layer index |
+| `carriers` | object (`coatingNonlinearCarriers`) |  |  | Free carriers made by K-photon absorption in the layers of one material |
+| `n4M4PerW2` | any | m^4/W^2 | 0 | Kerr saturation, dn = n2 I + n4 I^2: a number for every layer, or an object by layer name, material name or layer index |
+| `raman` | any |  | none | Delayed Raman of the films: an object by layer or material name, each a delayed-response model {kind, fraction, ...} (fraction: the delayed share of n2; default the model kind's own) |
+| `multiphotonAbsorption` | object (`coatingMultiphotonAbsorption`) |  |  | Standalone K-photon absorption beta I^K of some layers |
+| `chi2` | object (`coatingChi2`) |  |  | Second harmonic of films and interfaces (C-infinity-v, axis along the surface normal), mirrors and interfaces in reflection only |
+| `thermal` | object (`coatingThermal`) |  |  | Static heating of the mirror at the average power (needs repRateHz): dn/dT of the layers and the thermoelastic bulge of the substrate |
+| `selfSteepening` | boolean |  | true | Self-steepening of the Kerr term |
+| `areaM2` | number | m^2 | the element's beam, the carried profile, the tracked beam or inputBeam | Effective beam area at the mirror (intensity = power / area) |
+| `beamRadiusM` | number | m |  | 1/e^2 beam radius at the mirror (area pi w^2 / 2) |
+
+### `coatingNonlinearCarriers`
+
+Free carriers of a nonlinear coating: K-photon generation at the local intensity, the Drude index and absorption. More: [plugins/coatings.md#level-1-nonlinear-coating](../plugins/coatings.md#level-1-nonlinear-coating)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `material` | any |  |  | The layers that make carriers: a layer name, a material name or alias, a layer index, or a list of them **Required.** |
+| `order` | integer |  |  | Photons per carrier K (whole number >= 1) **Required.** |
+| `sigmaK` | number | (m^2/W)^K/s |  | K-photon cross-section per neutral (required with rate "mpi") |
+| `rate` | `"mpi"` \| `"keldysh"` |  | mpi | Photo-ionisation rate: mpi (sigmaK I^K) or keldysh (the band gap; Level 1.5 only; order then sets only the reported Q) |
+| `bandGapEv` | number | eV | the layer material's catalogue value | keldysh: band gap |
+| `reducedMass` | number |  | effectiveMass | keldysh: reduced electron-hole mass / electron mass |
+| `neutralDensityM3` | number | 1/m^3 | 2.1e28 | Density of electrons that can be excited |
+| `effectiveMass` | number |  | 1 | Carrier mass / electron mass in the Drude term |
+| `recombinationS` | number | s | none | Recombination (trapping) time |
+| `collisionTimeS` | any | s | none (no collisions) | Electron collision time: a number, or (level1.5) an object by layer or material name |
+| `avalanche` | boolean |  | false | Impact ionisation (needs collisionTimeS) |
+| `absorption` | boolean |  | true | K-photon and inverse-bremsstrahlung absorption |
+| `frequencyResolved` | boolean |  | true | Drude index at every frequency (else at the carrier) |
+| `model` | `"level1.5"` \| `"level1"` |  | level1.5 (a face: level1) | level1.5: carriers from the time-resolved internal field of every depth; level1: the carrier standing wave (the only model on a face) |
+
+### `coatingThermal`
+
+Steady heating of a mirror at high average power: absorbed power from the layers' extinction and the pulse's repRateHz, temperature on a half-space substrate, index change of the layers and thermoelastic bulge of the substrate. Values not given here come from the material catalogue (unverified). More: [plugins/coatings.md#thermal-effect-of-a-mirror](../plugins/coatings.md#thermal-effect-of-a-mirror)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `substrateConductivityWPerMK` | number | W/(m K) | catalogue; required if it has none | Thermal conductivity of the substrate |
+| `substrateThermalExpansionPerK` | number | 1/K | catalogue | Linear expansion of the substrate (bulge) |
+| `substratePoissonRatio` | number |  | catalogue | Poisson ratio of the substrate (bulge) |
+| `substrateThicknessM` | number | m |  | Substrate thickness, only to warn where the half-space bulge is approximate |
+| `substrateRadiusM` | number | m |  | Substrate radius, only to warn where the half-space bulge is approximate |
+| `dnDTPerK` | any | 1/K | catalogue, else 0 | dn/dT of the layers: a number, or by layer or material name |
+| `filmConductivityWPerMK` | any | W/(m K) | catalogue, else no series rise | Thermal conductivity of the layers (series temperature rise): a number, or by layer or material name |
+| `extraAbsorbedPowerW` | number | W | 0 | Absorbed power added to the linear absorption (for example a measured or nonlinear one) |
+| `bulge` | boolean |  | true when its expansion and Poisson ratio are known | Thermoelastic bulge of the substrate |
 
 ### `coherence`
 
@@ -1592,6 +1866,7 @@ Compute back-end (docs/reference/speed.md).
 | `backend` | string |  | cpu | Back-end: cpu, auto (the fastest available that supports each element), or one a plugin registers (cuda, opencl, metal) |
 | `threads` | integer |  | 0 | Worker threads (0 = all cores); also the most points a study runs at once |
 | `fft` | `"auto"` \| `"managed"` \| `"fftw"` \| `"accelerate"` |  | ULTRAFAST_FFT or auto | CPU FFT provider (process-wide): auto = Accelerate on macOS, FFTW when installed, else managed |
+| `cpuMath` | `"auto"` \| `"managed"` \| `"accelerate"` |  | ULTRAFAST_CPU_MATH or auto | CPU maths library for the FFT, the radial transform and vector exp (process-wide): auto = Apple's Accelerate on macOS, else the built-in code; fft overrides its FFT |
 | `device` | integer |  | -1 (first suitable) | GPU device index (ultrafast devices lists them) |
 | `devices` | array |  |  | GPU back-ends: device indices over which a study's ensemble points are split, in order (ultrafast devices lists them); the result equals the one-device result bit for bit, a device that fails hands its points to the others or the CPU, and the limits below apply to each device. An index may appear twice. Replaces device for ensembles; the CLI --device overrides it. Default: none (device is used) |
 | `gpuMinPoints` | integer |  | 8192 (1-D), 32768 (spatial); 0 for an explicit GPU back-end | backend auto: smallest problem (complex samples) sent to a GPU; smaller ones stay on the CPU |
@@ -1631,6 +1906,7 @@ Laboratory air.
 | `relativeHumidity` | number |  | 0 | Relative humidity of air, 0..1 |
 | `dewPointK` | number | K |  | Dew point of air (instead of relativeHumidity): RH = Svp(Td) / Svp(T) |
 | `co2Ppm` | number | ppm | 450 | CO2 of air |
+| `densityModel` | `"ideal"` \| `"virial"` |  | ideal | How the gas density follows from pressure and temperature: the ideal gas, or the second virial coefficient (single gases He, Ne, Ar, N2, O2; docs/reference/gases.md#real-gas-density) |
 | `regions` | array of `environmentRegion` |  |  | Places where the gas differs (a sealed or gas-filled cell): each names elements or a z range and gives the keys to change |
 
 ### `environmentRegion`
@@ -1648,6 +1924,43 @@ One region of the environment: the elements it covers and the gas state there.
 | `relativeHumidity` | number |  |  | Relative humidity of air, 0..1 |
 | `dewPointK` | number | K |  | Dew point of air |
 | `co2Ppm` | number | ppm |  | CO2 of air |
+| `densityModel` | `"ideal"` \| `"virial"` |  |  | Density model in the region (see environment.densityModel) |
+
+### `extraGhost`
+
+A ghost of one of the two beams from a surface other than the crystal faces. More: [instruments.md#single-shot-detection](instruments.md#single-shot-detection)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `beam` | `"pt"` \| `"sampling"` |  |  | The beam that has the ghost: pt (pulse under test) or sampling **Required.** |
+| `delayS` | number | s |  | Delay of the ghost behind its main pulse **Required.** |
+| `intensity` | number |  |  | Intensity of the ghost relative to its main pulse, in [0, 1) **Required.** |
+
+### `face`
+
+One end face of an element, flat, at normal incidence or tilted (docs/reference/components.md#faces).
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `coating` | model (coating) |  |  | Coating name (from coatings) or inline coating; layers listed from the outside medium inward; none = bare Fresnel |
+| `fresnel` | boolean |  | true | false: an ideal face that does not reflect (index-matched or perfectly anti-reflecting); not with a coating |
+| `tiltDeg` | any | deg | 0 | Tilt of the face normal from the element axis (the incoming beam), in the x-z plane: a number or "brewster" (front: atan(n_in / n_out), back: Brewster's angle from inside, at the carrier); not on plates or prisms |
+| `radiusOfCurvatureM` | number | m |  | Radius of curvature in both planes (Smith / Zemax sign: positive = centre of curvature downstream; a convex front face has R > 0); not given = flat. The tracked beam is focused by the Coddington power of the face; not on plates, prisms or amplifier crystals |
+| `radiusOfCurvatureXM` | number | m |  | Radius in the tangential (x-z) plane, for a cylindrical face (overrides radiusOfCurvatureM) |
+| `radiusOfCurvatureYM` | number | m |  | Radius in the sagittal (y-z) plane, for a cylindrical face (overrides radiusOfCurvatureM) |
+| `conicConstant` | number |  | 0 | Conic constant kappa of a curved face (dimensionless; 0 = sphere, -1 = paraboloid, below -1 hyperboloid, between -1 and 0 prolate ellipsoid; sag z = c r^2 / (1 + sqrt(1 - (1 + kappa) c^2 r^2)), c = 1 / R). Needs a radius, the same in both planes; the tracked beam uses the paraxial curvature |
+
+### `faces`
+
+The two end faces of an element, flat, at normal incidence or tilted (docs/reference/components.md#faces). front / back: one face each; coating / fresnel / tiltDeg at this level: the same face on both sides (front / back override it). A face not given is bare Fresnel.
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `front` | object (`face`) |  |  | Entrance face: "fresnel", a coating name, or a face object |
+| `back` | object (`face`) |  |  | Exit face: "fresnel", a coating name, or a face object |
+| `coating` | model (coating) |  |  | Coating of both faces (name from coatings, or inline); layers listed from the outside medium inward |
+| `fresnel` | boolean |  | true | Both faces: false = ideal faces that do not reflect (no coating) |
+| `tiltDeg` | any | deg | 0 | Both faces: tilt of the face normal from the element axis, a number or "brewster" (Brewster's angle at the carrier; front / back override it) |
 
 ### `fiberCapillary`
 
@@ -1933,13 +2246,16 @@ One transform operator (kind + parameters; numbers may be fit objects). More: [p
 | `layerIndex` | number or fit object |  | 1 | freeCarriers: linear index n0 of the layer in the Drude term |
 | `avalanche` | boolean |  | false | freeCarriers: impact ionisation (needs collisionTimeS) |
 | `absorption` | boolean |  | true | freeCarriers: K-photon and inverse-bremsstrahlung absorption |
-| `frequencyResolved` | boolean |  | true | freeCarriers: Drude index at every frequency (else at the carrier) |
+| `frequencyResolved` | boolean |  | true | freeCarriers, and the Level 1 carriers of a coating: Drude index at every frequency (else at the carrier). With no collisionTimeS and a time window above 10 ps the explicit stepper needs steps in proportion to the window (4 times the time at 6 ps, 8.5 at 12 ps, 17 at 24 ps, 38 at 48 ps) and can end with a NaN density at 96 ps or more; the run warns. Set collisionTimeS (for example 1e-15 s), shorten the window, or set this to false |
 | `stack` | object |  |  | coating: the multilayer, as the coatings plugin reads it: {incident, substrate, layers: [{material \| n, k; thicknessM \| qwot}], designWavelengthM} or {kind: quarterWave, design, H, L} |
 | `n2M2PerW` | object |  |  | coating: n2 (m^2/W) by material or layer name, overriding the catalogue n2 (values may be fit objects) |
+| `n4M4PerW2` | object |  |  | coating: n4 (m^4/W^2) by material or layer name |
+| `raman` | object |  |  | coating: delayed Raman by layer or material name, {kind, fraction, ...} |
+| `multiphotonAbsorption` | object |  |  | coating: standalone K-photon absorption {material, order, betaK, model} |
 | `aoiDeg` | number or fit object | deg | 0 | coating: angle of incidence on the stack |
 | `polarization` | `"s"` \| `"p"` |  | s | coating: polarisation of the light on the stack |
 | `linear` | boolean |  | true (with a stack) | coating: apply the stack's linear reflection r(omega) after the nonlinear part |
-| `carriers` | object |  |  | coating: free carriers {material (with a stack), order, sigmaK, neutralDensityM3, effectiveMass, recombinationS, collisionTimeS, avalanche, absorption, frequencyResolved; with a gammaTable also leffM, layerIndex, enhancement} |
+| `carriers` | object |  |  | coating: free carriers {material (with a stack), order, sigmaK, neutralDensityM3, effectiveMass, recombinationS, collisionTimeS (a number, or with "level1.5" an object by layer or material name), avalanche, absorption, frequencyResolved, model ("level1.5": the time-resolved internal field, the default with a stack; "level1": the carrier standing wave); with a gammaTable (Level 1 only) also leffM, layerIndex, enhancement} |
 | `enhancementTable` | object (`fitting:enhancementTable`) |  |  | coating (with a gammaTable): layer intensity / incident intensity of the carrier layers against wavelength, {wavelengthsNm, enhancement}; read at the carrier |
 | `transmission` | number or fit object |  | 1 | energy: power transmission |
 | `gainDb` | number or fit object | dB |  | energy: gain (alternative) |
@@ -2078,6 +2394,7 @@ A gas at pressure and temperature.
 | `pressureBar` | number | bar | 1 | Pressure |
 | `pressurePa` | number | Pa |  | Pressure (alternative) |
 | `temperatureK` | number | K | 293.15 | Temperature |
+| `densityModel` | `"ideal"` \| `"virial"` |  | ideal | How the density follows from pressure and temperature: "ideal" (n = p / k T), or "virial" (p = n k T (1 + B2 n) with the second virial coefficient B2(T) of the catalogue; He, Ne, Ar, N2, O2; warns when \|B2 n\| > 0.05; docs/reference/gases.md#real-gas-density) |
 
 ### `ghosts`
 
@@ -2092,6 +2409,26 @@ Ghost replicas of a plate (docs/reference/components.md#ghost-reflections).
 | `backReflectance` | number |  |  | Reflectance of the back surface (default: its coating / Fresnel) |
 | `material` | string |  |  | Material of the inside, when the element does not say (crystals defined inline) |
 | `wedgeDeg` | number | deg | 0 | Wedge between the end faces (bulk, crystal, gain, lens) |
+
+### `ghostTable`
+
+A measured ghost table by beam. More: [instruments.md#single-shot-detection](instruments.md#single-shot-detection)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `pt` | object (`ghostTableBeam`) |  |  | Ghosts of the pulse under test (post-pulses) |
+| `sampling` | object (`ghostTableBeam`) |  |  | Ghosts of the sampling pulse (pre-pulses in the trace) |
+
+### `ghostTableBeam`
+
+The ghosts of one beam: two arrays, or two columns of a data file. More: [instruments.md#single-shot-detection](instruments.md#single-shot-detection)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `delayS` | number or array | s |  | Delay of each ghost behind its main pulse |
+| `intensity` | number or array |  |  | Intensity of each ghost relative to its main pulse, in [0, 1) |
+| `file` | string |  |  | CSV or NPZ file in place of the arrays, relative to the run file |
+| `columns` | object |  |  | Column names in the file: {delay, intensity} |
 
 ### `imaging`
 
@@ -2197,23 +2534,44 @@ Photo-ionisation and plasma (docs/reference/ionization.md).
 
 | key | type | unit | default | meaning |
 |---|---|---|---|---|
-| `model` | `"ppt"` \| `"adk"` \| `"mpi"` \| `"keldysh"` |  | ppt (gases) / keldysh (solids) | Rate model |
+| `model` | `"ppt"` \| `"adk"` \| `"moadk"` \| `"mpi"` \| `"keldysh"` |  | ppt (gases) / keldysh (solids) | Rate model: ppt, adk, moadk (molecules) or mpi in gases; keldysh or mpi in solids |
+| `stages` | integer |  | 1 | Charge stages of an atom (He, Ne, Ar, Kr, Xe), each ionising the ions of the stage below |
+| `subCycle` | `"quasiStatic"` \| `"yudinIvanov"` |  | quasiStatic | Birth phase of the ppt electrons within a cycle: the quasi-static rate, or the Yudin-Ivanov non-adiabatic shape |
+| `moadkCoefficients` | any |  | "zhao2010" | moadk: the coefficient set "zhao2010" or "tong2002" of the catalogue, or an array of {"l", "m", "c"} terms |
+| `alignment` | any |  | "random" | moadk: "random", or the angle between the field and the molecular axis in degrees |
+| `occupancy` | number |  | 1 | moadk: electrons of the orbital per molecule |
 | `ionizationEv` | number | eV |  | Ionisation potential (gases) |
 | `zEff` | number |  |  | Effective charge (molecules) |
 | `bandGapEv` | number | eV |  | Band gap (solids) |
 | `effectiveMass` | number |  |  | Reduced mass / m_e (solids) |
 | `neutralDensityM3` | number | 1/m^3 |  | Density of ionisable atoms / valence electrons |
-| `sigmaK` | number | (m^2/W)^K/s |  | MPI cross section |
+| `sigmaK` | number or array | (m^2/W)^K/s |  | MPI cross section; an array with one value per charge stage when stages > 1 |
 | `photons` | integer |  |  | MPI order K |
 | `collisionTimeS` | number | s |  | Electron collision time |
 | `recombinationTimeS` | number | s |  | Recombination / trapping time |
 | `recombinationBetaM3PerS` | number | m^3/s |  | Two-body recombination |
 | `electronDensityM3` | number | 1/m^3 | 0 | Free-electron density present before the pulse (a prepared plasma) |
+| `attachmentRatePerS` | number | 1/s | 0 | Electron attachment rate eta: electrons become negative ions (air at 1 bar: 2.5e7) |
+| `ionIonRecombinationM3PerS` | number | m^3/s | 0 | Recombination of negative with positive ions |
+| `negativeIonDensityM3` | number | 1/m^3 | 0 | Negative ions present before the pulse |
+| `drudeMassRatio` | number | 1 | 1 | Effective mass of the free carriers over the electron mass in the Drude term (the reduced mass of electrons and holes); not with holes |
+| `holes` | boolean |  | false | Electrons and holes as separate densities, each with its own Drude term |
+| `holeDensityM3` | number | 1/m^3 | electronDensityM3 | Holes present before the pulse (with holes) |
+| `electronMassRatio` | number | 1 | 1 | Electron effective mass over m_e (with holes) |
+| `holeMassRatio` | number | 1 |  | Hole effective mass over m_e (required with holes, from a source) |
+| `holeCollisionTimeS` | number | s | collisionTimeS | Hole collision time (with holes) |
+| `electronTrappingTimeS` | number | s | infinite | Trapping of electrons alone (with holes) |
+| `holeTrappingTimeS` | number | s | infinite | Trapping of holes alone (with holes) |
+| `electronTemperature` | any |  | false | Hot-electron temperature: false, or {"electronPhononTimeS" (required, s), "latticeTemperatureK" (293.15), "birthTemperatureK" (the lattice temperature), "avalancheHeatFraction" (0; the share in [0, 1) of the built-in avalanche's absorbed power that heats the electrons instead of ionising, or "ladder" = 1 - ln 2)}; integrates with rk4 |
+| `persist` | any |  | false | Keep the plasma between passes: true (scope element) or {"scope": "element" \| "label", "label": name, "darkTimeS": s}; each later pass starts from the densities the previous one left, decayed (and diffused) with the light off over the lab time between them (or darkTimeS). A population coupled to the plasma must persist with it (same scope, no diffusion). Not with oscillator models, crystals or coating layers; runs on the CPU |
+| `diffusionM2PerS` | number | m^2/s | 0 | Ambipolar diffusion coefficient of the plasma between passes (with persist; from a source) |
+| `diffusionColumnRadiusM` | number | m |  | 1/e radius of the plasma column of a 1-D element (required there with diffusion) |
 | `skipNegligible` | boolean |  | true | Leave the plasma term out of an element when a conservative bound (rates at 4 x the entry peak intensity over 4 x the effective pulse duration, avalanche included) keeps its Drude phase below 1e-6 rad and its absorbed energy below 1e-9 of the pulse; the element note gives the density bound. 1-D elements only; never with a prepared plasma |
 | `frequencyResolved` | boolean |  | true | Apply the Drude index at every frequency of the pulse (1/(omega (omega + i nu))); false: at the carrier only |
 | `avalanche` | boolean |  | true for solids; false for gases, unless collisionTimeS is given, which switches it on | Avalanche (impact) ionisation |
 | `absorption` | boolean |  | true | Plasma and ionisation losses |
 | `species` | string |  |  | Gas species (when the material does not say) |
+| `integrator` | `"euler"` \| `"rk4"` \| `"exponential"` |  | euler | Integrator of the electron-density rate equation: euler = forward Euler on the time grid; rk4 = classical Runge-Kutta, intensity interpolated linearly between samples, sub-steps so that rate x step <= 0.05 (the element runs on the CPU, with a note); exponential = avalanche and recombination integrated exactly over each step with the density at the sample time (no half-step lag), built-in avalanche and recombination only (user rates or coupled populations need rk4); runs on the CPU and in the device plasma kernels |
 
 ### `lidt`
 
@@ -2236,6 +2594,10 @@ A material (docs/reference/materials.md).
 | `index` | model (index) |  |  | Refractive index model |
 | `indexReference` | `"air"` \| `"vacuum"` |  | vacuum | The index is relative to air or vacuum |
 | `n2` | number | m^2/W |  | Nonlinear index |
+| `n4M4PerW2` | number | m^4/W^2 | 0 | Fifth-order index coefficient: the index change also holds n4 I^2 (docs/reference/nonlinear.md#higher-order-and-saturating-kerr) |
+| `n6M6PerW3` | number | m^6/W^3 | 0 | Seventh-order index coefficient: the index change also holds n6 I^3 |
+| `kerrSaturationIntensityWPerM2` | number | W/m^2 | none | Saturation intensity of the instantaneous Kerr term, n2 I / (1 + I/Isat); not together with n4 or n6 |
+| `n2Spectrum` | model (n2Spectrum) |  |  | n2 across the spectrum, as a shape about the carrier (docs/reference/nonlinear.md#n2-across-the-spectrum) |
 | `kerrAnisotropy` | number |  | 0 | Cubic anisotropy sigma = (chi1111 - 3 chi1122) / chi1111 of the electronic Kerr response (docs/reference/nonlinear.md#cubic-anisotropy-xpw) |
 | `raman` | model (delayedResponse) |  |  | Raman response |
 | `ramanFraction` | number |  |  | Raman fraction fR |
@@ -2246,7 +2608,8 @@ A material (docs/reference/materials.md).
 | `gain` | object |  |  | A user gain medium (docs/reference/gain.md) |
 | `densityKgPerM3` | number | kg/m^3 |  | Density (informational) |
 | `name` | string |  |  | Display name |
-| `rotationalRaman` | any |  | on for N2, O2, CO2, H2, air | Molecular gases: false, or {species, pressureBar, temperatureK, dephasingTimeS} |
+| `rotationalRaman` | any |  | on for N2, O2, CO2, H2, air | Molecular gases: false, or {species, pressureBar, temperatureK, dephasingTimeS, dephasingModel: scaled \| linewidthLaw} |
+| `vibrationalRaman` | any |  | off | Molecular gases: true, or {species, pressureBar, temperatureK, dephasingTimeS} (catalogue: H2, N2), or an explicit line {vibrationalFrequencyHz, polarizabilityDerivativeM2, reducedMassU, dephasingTimeS \| linewidthAHzAmagat, linewidthBHzPerAmagat, linewidthCHz}: the Q-branch Stokes line (scalar; the grid must span the shift) |
 
 ### `materialPath`
 
@@ -2303,11 +2666,18 @@ One override (docs/reference/models.md#overrides).
 
 | key | type | unit | default | meaning |
 |---|---|---|---|---|
-| `target` | string |  |  | material:NAME, element:ID (trailing * wildcard), element:*, type:TYPE or global **Required.** |
-| `property` | string |  |  | Property to change (lengthM, n2, index, beam, coating, timeResponse, filter, enabled, ...) **Required.** |
+| `target` | string |  |  | material:NAME, element:ID (trailing * wildcard), element:*, type:TYPE or global; a layer rule: element:ID, type:TYPE or coating:NAME **Required.** |
+| `property` | string |  |  | Property to change (lengthM, n2, index, beam, coating, timeResponse, filter, ionizationRate, recombination, avalanche, plasmaIndex, population, enabled, ...); a layer rule: index, extinction (k) or n2 **Required.** |
 | `value` | any |  |  | New value (numbers may carry a unit string: "2.2E-20 m^2/W") |
 | `model` | any |  |  | New model (an object with kind, an expression, or "@callback") |
-| `mode` | `"replace"` \| `"add"` |  | replace | replace, or add (time responses and filters) |
+| `mode` | `"replace"` \| `"add"` \| `"transform"` |  | replace | replace (the model is the value); add (the model is added: an extra time response, filter or Raman response, or base + model for an index, attenuation, any number of an element, a nested key such as ionization.sigmaK, or a field profile; a population is always added); transform (an expression of base, the engine's own value: index, attenuation, every overridable number (docs/reference/models.md#overridable-properties), indexProfile, absorptionProfile, n2Scale, dopingProfile, ionizationRate, recombination (alias trapping), avalanche, plasmaIndex). Another mode on a property is an error that lists its modes |
+| `layer` | any |  |  | Makes the rule a layer rule on a stack or quarterWave coating (docs/reference/coatings.md#overriding-layers): the layer(s) to change, by layer name (or H / L / M of a quarterWave design), material name, catalogue alias or index from 0 at the incident side, or an array of them. A key that names no layer is an error listing the valid names (for an element or coating target) |
+| `face` | `"front"` \| `"back"` |  | every coating of the element | Layer rule: only the coating of this face of the element (faces.front / faces.back, coatingFront / coatingBack) |
+| `slices` | integer |  | 0 | Layer rule with a depth profile (an expression of z_layer): sublayers per layer, each with the profile at its centre; 0 = automatic (64 per quarter-wave of optical thickness at the carrier, 16 to 4096) |
+| `channel` | string |  |  | property ionizationRate: the plasma channel whose rate the rule changes (a gas: its species, such as N2; a solid: the material name); without it every channel. A name that is not a channel is an error listing the channels |
+| `quasiStatic` | boolean |  | false | property ionizationRate, mode replace or add: the rate (in add mode the added part) is a function of the instantaneous field (it reads E or I_inst); in carrier-resolved mode its ionisation power is booked at the field crests (divided by the instantaneous intensity) |
+| `energyFrom` | `"drude"` \| `"field"` |  | drude | property avalanche: where the energy of the avalanche electrons comes from: drude (the inverse-bremsstrahlung absorption the Drude index already books; a warning when the rate times U exceeds it) or field (U per electron the rule adds, taken from the field as an extra absorption at the carrier) |
+| `weight` | number |  |  | mode add on raman: the share of the added kernel in the sum (positive; each part, the material's own kernel included, enters with its own integral when no weight is given; the sum keeps unit integral) |
 | `source` | string |  |  | Provenance label |
 | `origin` | string |  |  | Provenance detail |
 
@@ -2379,6 +2749,18 @@ Quantum noise added to the input pulse (docs/reference/fibers.md#noise-and-coher
 | `kind` | `"onePhotonPerMode"` \| `"none"` |  | onePhotonPerMode | Noise model |
 | `seed` | integer |  | 1 | Random seed (a coherence study varies it) |
 | `polarization` | `"same"` \| `"both"` |  | same | Noise in the pulse's polarisation only, or one photon in each of x and y |
+
+### `pulseSecondColour`
+
+A second colour added to the input pulse: E2 cos(harmonic w0 t + relativePhaseRad) beside E1 cos(w0 t).
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `harmonic` | integer |  | 2 | Harmonic of the carrier |
+| `energyFraction` | number |  |  | Share of the total energy in the second colour (between 0 and 1) **Required.** |
+| `relativePhaseRad` | number | rad | 0 | Phase of the second colour against twice the fundamental |
+| `durationFwhmS` | number | s | the main duration / sqrt(2) | Intensity FWHM of the second colour |
+| `delayS` | number | s | 0 | Time offset of the second colour against the pulse |
 
 ### `pulseSpectrum`
 
@@ -2459,6 +2841,28 @@ Sampling wavelengths of per-wavelength arrays.
 | `wavelengthsM` | number or array | m |  | Wavelengths |
 | `wavelengthsNm` | number or array | nm |  | Wavelengths in nm (alternative) |
 
+### `scatterKernel`
+
+Scattered light that follows the signal. More: [instruments.md#single-shot-detection](instruments.md#single-shot-detection)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `fraction` | number |  |  | Share of the signal energy scattered, in [0, 1) **Required.** |
+| `kind` | `"gaussian"` \| `"lorentzian"` \| `"exponential"` |  |  | Shape of the kernel **Required.** |
+| `widthM` | number | m |  | gaussian: 1/e^2 half-width; lorentzian: half width at half maximum; exponential: 1/e length **Required.** |
+
+### `scatterTable`
+
+A measured scatter shape: the kernel is linearly interpolated, zero outside its range and scaled to unit area. More: [instruments.md#single-shot-detection](instruments.md#single-shot-detection)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `fraction` | number |  |  | Share of the signal energy scattered, in [0, 1) **Required.** |
+| `offsetM` | number or array | m |  | Position on the camera relative to the signal point that scatters, strictly increasing |
+| `level` | number or array |  |  | Shape of the kernel at each offset (not negative) |
+| `file` | string |  |  | CSV or NPZ file in place of the arrays, relative to the run file |
+| `columns` | object |  |  | Column names in the file: {x, y} |
+
 ### `sensor`
 
 A camera sensor.
@@ -2466,6 +2870,36 @@ A camera sensor.
 Also accepts: `sensorFlat` (see *Common key groups*).
 
 No parameters of its own.
+
+### `signal`
+
+One named signal of time (docs/reference/models.md#signals).
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `kind` | `"constant"` \| `"table"` \| `"expression"` \| `"callback"` \| `"perPass"` \| `"byElement"` |  |  | What gives the value; without it: expression with expr, table with timesS, callback with name, constant with value, byElement with elements. perPass and byElement are read in index and attenuation overrides only |
+| `time` | `"lab"` \| `"comoving"` |  | lab | The clock of a bare name in an expression: lab time t_lab, or the co-moving time t of the pulse frame |
+| `value` | number |  |  | Constant: the value |
+| `timesS` | number or array | s |  | Table: the times, strictly increasing |
+| `values` | number or array |  |  | Table: one value per time (linear interpolation); perPass: one value per pass, the first for pass 0 |
+| `outside` | `"hold"` \| `"zero"` \| `"periodic"` |  | hold | Table: outside the times, the end values, zero, or the table repeated with periodS; perPass: after the last pass, the last value, zero, or the values repeated |
+| `periodS` | number | s | the span of timesS | Table with outside periodic: the period |
+| `expr` | string |  |  | Expression: the value as an expression of t (s) and params |
+| `params` | object |  |  | Expression or callback: named numbers |
+| `name` | string |  |  | Callback: the registered model function (C# ModelRegistry.RegisterFunction or ArrayCallback, C uf_register_model_callback, Python Run.function) |
+| `elements` | object |  |  | byElement: the value per element id, {"id": number} (ids match regardless of case) |
+| `default` | number |  | 0 | byElement: the value of an element that elements does not name |
+
+### `singleShotProfile`
+
+Transverse profile of one beam of the single-shot correlator, centred on the middle of the overlap. More: [instruments.md#singleshotcorrelator](instruments.md#singleshotcorrelator)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `kind` | `"flatTop"` \| `"gaussian"` \| `"superGaussian"` |  |  | flatTop: uniform inside the half-widths; gaussian: exp(-2 (x^2/rx^2 + y^2/ry^2)); superGaussian: exp(-2 (x^2/rx^2 + y^2/ry^2)^order) **Required.** |
+| `radiusXM` | number | m |  | Radius across the overlap (flatTop: half-width, default W/2; gaussian, superGaussian: 1/e^2 radius, required) |
+| `radiusYM` | number | m |  | Radius in the height (flatTop: half-height, default H/2; gaussian, superGaussian: 1/e^2 radius, required) |
+| `order` | integer |  | 4 | superGaussian order |
 
 ### `studyCoherence`
 
@@ -2476,6 +2910,42 @@ Settings of a coherence study (docs/reference/studies.md#modes).
 | `trials` | integer |  | 10 | Runs with independent quantum noise (at least 2) |
 | `at` | string |  | end | Where the coherence is taken (an element id, a probe id or end) |
 
+### `studyConstraint`
+
+A bound on a quantity of an optimize study: one of output, expr or callback, and one of max, min or equals (docs/reference/optimisation.md#constraints-in-a-study).
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `name` | string |  |  | Name in the report |
+| `output` | string |  |  | A study output: pulse:, record:, instrument:, energy:, comparison: or summary: |
+| `expr` | string |  |  | Expression over the names of vars and of the merit terms |
+| `callback` | string |  |  | Model function f(base, **context) registered with the engine's model registry (C#) |
+| `vars` | any |  |  | Names an expression or callback reads, each with the output it stands for |
+| `params` | any |  |  | Constants of the expression or callback (name: number) |
+| `max` | number |  |  | Largest allowed value |
+| `min` | number |  |  | Smallest allowed value |
+| `equals` | number |  |  | Required value, within tol |
+| `tol` | number |  | 0 (equals: 1e-3 of the value) | Allowed excess, in the unit of the quantity |
+| `scale` | number |  | the magnitude of the bound, 1 for a zero bound | The excess is divided by this before the solver sees it |
+
+### `studyMeritTerm`
+
+One term of the merit function of an optimize study: exactly one of output, expr, callback or compare (docs/reference/optimisation.md#merit-functions).
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `name` | string |  |  | Name that later expressions and callbacks read the term's value by |
+| `output` | string |  |  | A study output: pulse:, record:, instrument:, energy:, comparison: or summary: |
+| `expr` | string |  |  | Expression over the names of vars and of earlier terms |
+| `callback` | string |  |  | Model function f(base, **context) registered with the engine's model registry (C#) |
+| `compare` | string |  |  | Distance to the measured data of an instrument, as instrument/chi2 or instrument/rms |
+| `vars` | any |  |  | Names an expression or callback reads, each with the output it stands for |
+| `params` | any |  |  | Constants of the expression or callback (name: number) |
+| `goal` | `"min"` \| `"max"` \| `"target"` |  | min | Minimise, maximise or reach target |
+| `target` | number |  |  | Value to reach (goal target) |
+| `weight` | number |  | 1 | Weight in the sum (0 = a named value only) |
+| `scale` | number |  | 1 | The value is divided by this first (in the unit of the output) |
+
 ### `studyObjective`
 
 Objective of an optimize study (docs/reference/studies.md#modes).
@@ -2485,8 +2955,29 @@ Objective of an optimize study (docs/reference/studies.md#modes).
 | `output` | string |  |  | The output to optimise (added to outputs) **Required.** |
 | `goal` | `"min"` \| `"max"` \| `"target"` |  | min | Minimise, maximise or reach target |
 | `target` | number |  |  | Value to reach (goal target) |
-| `maxEvaluations` | integer |  | 200 | Largest number of runs |
-| `tolerance` | number |  | 1e-4 | Convergence tolerance on the scaled box |
+| `maxEvaluations` | integer |  | 200 | Largest number of runs (optimiser.maxEvaluations wins when both are given) |
+| `tolerance` | number |  | 1e-4 | Convergence tolerance (optimiser.tolerance wins when both are given) |
+
+### `studyOptimiser`
+
+Solver and budget of an optimize study (docs/reference/studies.md#optimiser, docs/reference/optimisation.md).
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `method` | `"nelderMead"` \| `"cmaes"` \| `"de"` \| `"lbfgsb"` \| `"multistart"` \| `"bayesian"` \| `"lm"` |  | nelderMead | Solver: Nelder-Mead simplex, CMA-ES, differential evolution (jDE), L-BFGS-B with central differences, multistart (Sobol starts, a local solver from each), Gaussian-process Bayesian optimisation, Levenberg-Marquardt (goal target only) |
+| `maxEvaluations` | integer |  | 200 | Largest number of runs (a solver finishes the iteration in progress) |
+| `maxSeconds` | number | s | none | Wall-time limit, checked between batches |
+| `tolerance` | number |  | 1e-4 for nelderMead, else the solver's own | Convergence tolerance (relative; its meaning per solver in docs/reference/optimisation.md) |
+| `stall` | integer |  | 0 | Stop after this many batches without a relative improvement of tolerance in the best value (0 = off) |
+| `population` | integer |  |  | Population of cmaes (4 + 3 ln n) and de (10 n, between 20 and 200) |
+| `sigma0` | number |  | 0.3 | Initial step of cmaes, as a fraction of the parameter box |
+| `starts` | integer |  | 8 | Starts of multistart (the nominal point and a Sobol sequence) |
+| `local` | `"lbfgsb"` \| `"nelderMead"` |  | lbfgsb | Local solver of multistart |
+| `fdStep` | number |  | 1e-3 | Finite-difference step of lbfgsb and lm, as a fraction of the parameter box |
+| `checkpoint` | string |  |  | File for the optimiser state (relative to the working directory); an existing checkpoint of the same study is resumed without re-running its points |
+| `checkpointEvery` | integer |  | 1 | Batches between checkpoint writes |
+| `warmStart` | string |  | the nominal values | Start from an earlier search: a study result (study.json, its optimum) or an optimiser checkpoint of a study with the same parameters (its best point); relative to the working directory |
+| `constraintMode` | `"penalty"` \| `"augmentedLagrangian"` \| `"feasibility"` |  | feasibility for de, else augmentedLagrangian | How constraints are handled: a fixed quadratic penalty, rounds of an augmented Lagrangian, or feasibility first (de only) |
 
 ### `studyParameter`
 
@@ -2498,7 +2989,7 @@ One varied parameter of a study (docs/reference/studies.md#parameters).
 | `min` | number |  |  | Lower bound (with max; not needed with values) |
 | `max` | number |  |  | Upper bound |
 | `values` | array |  |  | Explicit values (instead of min and max) |
-| `scale` | `"linear"` \| `"log"` |  | linear | Spacing between min and max |
+| `scale` | `"linear"` \| `"log"` \| `"logit"` |  | linear | Spacing between min and max; logit is for fractions (0 < min < max < 1): uniform in ln(x / (1 - x)) |
 | `points` | integer |  | 5 | Points per parameter on a grid |
 | `nominal` | number |  | the middle of the range | Value of the reference run and of local sensitivities |
 
@@ -2531,7 +3022,8 @@ Spatial model of an element (docs/reference/transverse.md).
 | `transport` | `"auto"` \| `"exact"` \| `"rescale"` \| `"beam"` |  | auto | How a profile from before is brought in |
 | `initialProfile` | object (`initialProfile`) |  |  | The field at the first spatial element |
 | `polarization` | `"auto"` \| `"scalar"` \| `"vector"` |  | auto | Jones (vector) fields on the grid: auto = when the beam carries a y component |
-| `equation` | `"envelope"` \| `"uppe"` |  | envelope | Nonlinear coupling: paraxial envelope, or UPPE (n omega / c k_z per plane wave) |
+| `equation` | `"envelope"` \| `"uppe"` |  | envelope | Nonlinear coupling: paraxial envelope (default; warns when the beam holds energy beyond 0.3 rad), or UPPE (the exact factor n omega / (c k_z) = 1 / cos(angle) on every plane-wave component, forward wave, no clamp, evanescent components not driven) |
+| `longitudinal` | boolean |  | false | Include the longitudinal field E_z = -(k_perp . E_perp) / k_z in the Kerr term and project the nonlinear polarisation on the transverse plane of each plane wave (needs equation 'uppe' and model 'cartesian'; electronic Kerr only, no Raman or plasma; CPU only) |
 | `spectralSamples` | integer |  | 48 | Frequencies at which the transverse profile is stored and (linear elements) propagated; fewer is faster for narrowband pulses |
 | `frequencyBlock` | integer |  | 0 | Streaming: a linear spatial element propagates the stored frequencies in blocks of this many, so its propagator holds a block instead of all of them and a block-sized work buffer is added (saves memory for blocks under half the stored frequencies); the result does not depend on it. 0 = all at once |
 | `boundaryEnergyThreshold` | number |  | 1e-3 | Share of the exit energy in the outer 15 % of the grid radius above which the 'gridBoundary' validity flag is raised (the grid is too small there) |
@@ -2552,6 +3044,46 @@ Absorption from the k data of a refractiveindex.info page.
 | `file` | string |  |  | YAML file (alternative) |
 | `pressureBar` | number | bar |  | Gas pressure |
 | `temperatureK` | number | K |  | Temperature |
+
+### avalanche / `drude`
+
+The built-in sigma I / U rho (sigma the Drude avalanche cross-section, U the mean ionisation energy). More: [ionization.md#user-recombination-and-avalanche-rates](ionization.md#user-recombination-and-avalanche-rates)
+
+No parameters of its own.
+
+### avalanche / `expression`
+
+Avalanche generation rate (1/(m^3 s)) from an expression in rho (1/m^3), I (W/m^2), sigma (m^2), U (J), n0, omega0 (rad/s), lambda0 (m), tau_c, t, t_lab (s), base (1/(m^3 s); add and transform), signals and the entries of params; also a bare string. Evaluated at every time sample; a model function is refused. More: [ionization.md#user-recombination-and-avalanche-rates](ionization.md#user-recombination-and-avalanche-rates)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `expr` | string |  |  | The generation rate (1/(m^3 s)) **Required.** |
+
+### beam / `cellMode`
+
+The Kerr-matched mode of a two-mirror multi-pass cell (the cellMode command) at a point of the cell: a Gaussian per axis. More: [models.md#beam](models.md#beam)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `mirrorRadiusM` | number | m |  | Radius of curvature of both concave mirrors |
+| `mirrorRadiiM` | number or array | m |  | [R1, R2] instead of mirrorRadiusM |
+| `separationM` | number | m |  | Mirror spacing (or give reentrant) |
+| `reentrant` | object (`cellReentrant`) |  |  | Herriott spacing of equal mirrors |
+| `gas` | object (`cellGas`) |  |  | Gas that fills the cell |
+| `plates` | array of `cellPlate` |  |  | Plates between the mirrors |
+| `fillIndex` | number |  | 1 | Index of a uniform fill (instead of gas) |
+| `fillN2M2PerW` | number | m^2/W | 0 | n2 of a uniform fill |
+| `aoiDeg` | number | deg | 0 | Angle of incidence on both mirrors |
+| `aoiDegPerMirror` | number or array | deg |  | [mirror 1, mirror 2] instead of aoiDeg |
+| `planeOfIncidenceDeg` | number | deg | 0 | Tangential plane: 0 is x, 90 is y |
+| `peakPowerW` | number | W | the peak power of the input pulse | Peak power in the cell |
+| `wavelengthM` | number | m |  | Wavelength (filled in from the carrier) |
+| `pass` | integer |  | 1 | Which traversal the element is: odd from mirror 1 to mirror 2, even back |
+| `offsetM` | number | m | 0 | Where the element starts, from the mirror the traversal leaves |
+| `passes` | integer |  | 2 | Passes through the cell (for reentrant without roundTrips) |
+| `lensModel` | `"secondMoment"` \| `"paraxial"` |  | "secondMoment" | Kerr lens of a slice |
+| `slices` | integer |  | 12 | Kerr slices per medium |
+| `m2` | number |  | 1 | Beam quality: the radius is sqrt(M^2) times that of the cell mode |
 
 ### beam / `constant`
 
@@ -2598,14 +3130,21 @@ Beam radii sampled along z (e.g. from OpticStudio).
 
 ### coating / `ar`
 
-An anti-reflection coating: as ideal with R = 0.0025. More: [coatings.md#coating-kinds](coatings.md#coating-kinds)
+An anti-reflection coating: a residual reflectance R (default 0.0025), or with layers = 1 a single quarter-wave layer designed for a wavelength and angle. More: [coatings.md#coating-kinds](coatings.md#coating-kinds)
 
 | key | type | unit | default | meaning |
 |---|---|---|---|---|
-| `R` | number |  | 0.0025 | Reflectance |
+| `R` | number |  | 0.0025 | Residual reflectance (layers = 0) |
 | `Rs` | number |  |  | s reflectance |
 | `Rp` | number |  |  | p reflectance |
 | `T` | number |  |  | Transmittance (default 1 - R) |
+| `layers` | integer |  | 0 | 0 = residual reflectance R, 1 = one quarter-wave layer |
+| `designWavelengthM` | number | m |  | Design wavelength of the layer (default: the carrier) |
+| `designAngleRad` | number | rad | 0 | Design angle of incidence in the incident medium |
+| `incident` | string |  | Air | Incident medium used to design the layer |
+| `substrate` | string |  | FusedSilica | Substrate used to design the layer |
+| `layerIndex` | number |  |  | Index of the layer (default: sqrt(n0 ns) at normal incidence; the exact s-matching value at the design angle) |
+| `name` | string |  |  | Label |
 | `lidt` | any |  |  | Damage threshold |
 
 ### coating / `efficiency`
@@ -2655,17 +3194,22 @@ A dispersive mirror with a sinusoidal GDD (and reflectance) ripple; also "chirpe
 
 ### coating / `ideal`
 
-A specified coating: reflectance R (default 1), equal for s and p unless Rs / Rp are given. More: [coatings.md#coating-kinds](coatings.md#coating-kinds)
+A specified coating: reflectance R (default 1), equal for s and p unless Rs / Rp are given; optionally a reflectance band with a causal (minimum) phase. More: [coatings.md#coating-kinds](coatings.md#coating-kinds)
 
 | key | type | unit | default | meaning |
 |---|---|---|---|---|
-| `R` | number |  | 1 | Reflectance |
+| `R` | number |  | 1 | Reflectance (the peak of the band when bandwidthThz is given) |
 | `Rs` | number |  |  | s reflectance |
 | `Rp` | number |  |  | p reflectance |
 | `T` | number |  |  | Transmittance (default 1 - R) |
 | `Ts` | number |  |  | s transmittance |
 | `Tp` | number |  |  | p transmittance |
-| `phaseRad` | number | rad | 0 | Reflection phase |
+| `phaseRad` | number | rad | 0 | Reflection phase (added to the minimum phase) |
+| `bandwidthThz` | number | THz |  | Full width at half maximum of a reflectance band in frequency; the reflectance then follows the band and T = 1 - R |
+| `bandShape` | `"gaussian"` \| `"lorentzian"` |  | gaussian | Shape of the reflectance band |
+| `centreWavelengthM` | number | m |  | Centre of the band (default: the carrier) |
+| `RoutOfBand` | number |  | 0 | Reflectance far from the band (must be above 0 for minimumPhase) |
+| `minimumPhase` | boolean |  | false | Reflection phase from the Kramers-Kronig integral of ln\|r\| (needs bandwidthThz and RoutOfBand > 0) |
 | `lidt` | any |  |  | Damage threshold |
 
 ### coating / `none`
@@ -2687,6 +3231,7 @@ A stack from a design string such as "(HL)^14 H". More: [coatings.md#coating-kin
 | `M` | string |  |  | Medium-index material |
 | `name` | string |  |  | Label |
 | `lidt` | any |  |  | Damage threshold |
+| `nonlinear` | object (`coatingNonlinear`) |  |  | Nonlinear coating on a mirror, an interface in reflection or an element's face (faces.front / faces.back, in transmission): the Kerr effect of the layers (Level 1) and free carriers, run before the reflection r(omega) or the transmission t(omega); an error on other elements, modes and the old plate keys |
 
 ### coating / `stack`
 
@@ -2694,10 +3239,11 @@ A thin-film stack from explicit layers (transfer matrix). More: [coatings.md#coa
 
 | key | type | unit | default | meaning |
 |---|---|---|---|---|
-| `layers` | array |  |  | List of {material, thicknessM \| qwot}; qwot = optical thickness in quarter waves at the design wavelength **Required.** |
+| `layers` | array of `coatingLayer` |  |  | List of {material \| n (and k), thicknessM \| qwot}; qwot = optical thickness in quarter waves at the design wavelength; n and k give a constant-index layer **Required.** |
 | `designWavelengthM` | number | m |  | Design wavelength for qwot (default: the carrier) |
 | `name` | string |  |  | Label |
 | `lidt` | any |  |  | Damage threshold {fluenceJPerCm2, pulseDurationS} |
+| `nonlinear` | object (`coatingNonlinear`) |  |  | Nonlinear coating on a mirror, an interface in reflection or an element's face (faces.front / faces.back, in transmission): the Kerr effect of the layers (Level 1) and free carriers, run before the reflection r(omega) or the transmission t(omega); an error on other elements, modes and the old plate keys |
 
 ### coating / `table`
 
@@ -2705,11 +3251,38 @@ Tabulated reflectance / transmittance / phase against wavelength (keys as in doc
 
 | key | type | unit | default | meaning |
 |---|---|---|---|---|
+| `R` | number or array |  |  | Reflectance (both polarisations) |
+| `Rs` | number or array |  |  | s reflectance |
+| `Rp` | number or array |  |  | p reflectance |
+| `T` | number or array |  |  | Transmittance (default 1 - R) |
+| `Ts` | number or array |  |  | s transmittance |
+| `Tp` | number or array |  |  | p transmittance |
+| `phaseR` | number or array | rad |  | Reflection phase |
+| `phaseRs` | number or array | rad |  | s reflection phase |
+| `phaseRp` | number or array | rad |  | p reflection phase |
+| `phaseT` | number or array | rad |  | Transmission phase |
+| `phaseTs` | number or array | rad |  | s transmission phase |
+| `phaseTp` | number or array | rad |  | p transmission phase |
+| `groupDelayRS` | number or array | s |  | Reflection group delay, integrated to a phase (alternative to phaseR) |
+| `groupDelayRsS` | number or array | s |  | s reflection group delay |
+| `groupDelayRpS` | number or array | s |  | p reflection group delay |
+| `groupDelayTS` | number or array | s |  | Transmission group delay |
+| `groupDelayTsS` | number or array | s |  | s transmission group delay |
+| `groupDelayTpS` | number or array | s |  | p transmission group delay |
 | `wavelengthsM` | number or array | m |  | Wavelengths |
 | `wavelengthsNm` | number or array | nm |  | Wavelengths (alternative) |
 | `wavelengthsUm` | number or array | um |  | Wavelengths (alternative) |
+| `minimumPhase` | boolean |  | false | Reflection phases from the Kramers-Kronig integral of the tabulated reflectance (at least 8 points; \|r\| = 1 outside the table) |
 | `name` | string |  |  | Label |
 | `lidt` | any |  |  | Damage threshold |
+
+### collisionRate / `expression`
+
+Electron collision rate nu (1/s), replacing 1 / ionization.collisionTimeS, from an expression in Te (K), rho (1/m^3), I (W/m^2), t, t_lab (s), omega0 (rad/s), lambda0 (m), n0, tau_c (s), base (1/s; add and transform), signals and the entries of params; also a bare string. Needs ionization.electronTemperature and ionization.frequencyResolved false; a model function is refused. More: [ionization.md#user-recombination-and-avalanche-rates](ionization.md#user-recombination-and-avalanche-rates)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `expr` | string |  |  | The collision rate (1/s) **Required.** |
 
 ### delayedResponse / `callback`
 
@@ -2903,6 +3476,27 @@ Constant index.
 |---|---|---|---|---|
 | `value` | number |  |  | Index |
 
+### index / `expression`
+
+n from an expression in omega, lambda, lambda_um, lambda_nm, nu and params; with exprIm a complex index n + i k (absorption alpha = 2 omega k / c). In an add / transform override the expressions also read base (n_engine), k_engine, t, t_lab (s) and pass (docs/reference/models.md#time-in-the-index). More: [models.md#complex-index](models.md#complex-index)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `expr` | string |  |  | Real part n (an override in add / transform mode: the added amount or the new n) |
+| `exprRe` | string |  |  | Alternative name of expr |
+| `exprIm` | string |  |  | Imaginary part k, the extinction coefficient (positive = absorption); without it k is unchanged |
+| `carrierResolved` | boolean |  | false | An override that reads t or t_lab and changes on the optical-cycle scale: propagate the element with the real field |
+| `params` | object |  |  | Named constants used in the expressions |
+
+### index / `lorentzOscillators`
+
+eps = epsInf + sum S w_j^2 / (w_j^2 - w^2 - i g w), n + i k = sqrt(eps) (k >= 0, absorption alpha = 2 omega k / c). For phonon resonances, for example in the THz band (thzCatalogue has built-in data for GaP). More: [thz.md#index-models](thz.md#index-models)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `epsInf` | number |  | 1 | High-frequency permittivity |
+| `oscillators` | array |  |  | Resonances [{frequencyHz (w_j / 2 pi), strength (S_j), linewidthHz (g_j / 2 pi)}] **Required.** |
+
 ### index / `refractiveindex`
 
 A refractiveindex.info page (bundled, imported, a file, or ULTRAFAST_RII_PATH). More: [materials.md#refractiveindexinfo-pages](materials.md#refractiveindexinfo-pages)
@@ -2927,9 +3521,194 @@ Sellmeier: n^2 = A + sum B lambda^2 / (lambda^2 - C) (lambda in um, C in um^2). 
 | `C` | number or array | um^2 |  | C coefficients |
 | `A` | number |  | 1 | Constant term |
 
+### index / `split`
+
+Two index models joined at crossoverHz: "below" under it, "above" from it on. The crossover is also the THz split frequency of carrier-resolved propagation. The index is discontinuous there. More: [thz.md#index-models](thz.md#index-models)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `crossoverHz` | number | Hz |  | Crossover frequency **Required.** |
+| `below` | any |  |  | Index model below the crossover (an object, or a constant index) **Required.** |
+| `above` | any |  |  | Index model above the crossover **Required.** |
+
+### index / `thzCatalogue`
+
+Far-infrared (THz) index from the material catalogue: a measured Lorentz-oscillator fit (GaP). Use it below the crossover of a split index. More: [thz.md#built-in-thz-data](thz.md#built-in-thz-data)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `material` | string |  |  | Catalogue material with THz data: "GaP" **Required.** |
+
+### ionizationRate / `adk`
+
+The built-in ADK tunnel rate of a gas channel. More: [ionization.md#user-ionisation-rate](ionization.md#user-ionisation-rate)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `ionizationEv` | number | eV |  | Ionisation potential |
+| `zEff` | number |  |  | Effective charge |
+
+### ionizationRate / `callback`
+
+W from a registered model function (category ionizationRate); also "@name". The element runs on the CPU and is not cached. More: [ionization.md#user-ionisation-rate](ionization.md#user-ionisation-rate)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `name` | string |  |  | Registered model function name **Required.** |
+
+### ionizationRate / `constant`
+
+A constant rate W (1/s per neutral); also a bare number. More: [ionization.md#user-ionisation-rate](ionization.md#user-ionisation-rate)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `value` | number | 1/s |  | Rate **Required.** |
+
+### ionizationRate / `expression`
+
+W (1/s per neutral) from an expression in I (W/m^2, cycle-averaged), I_inst (W/m^2), E (V/m, carrier-resolved only, else NaN), omega0 (rad/s), lambda0 (m), n0, t, t_lab (s), x, y, z (m), base (1/s, the built-in rate; add and transform), signals and the entries of params; also a bare string. More: [ionization.md#user-ionisation-rate](ionization.md#user-ionisation-rate)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `expr` | string |  |  | The rate W (1/s) **Required.** |
+
+### ionizationRate / `keldysh`
+
+The built-in Keldysh rate of a solid channel. More: [ionization.md#user-ionisation-rate](ionization.md#user-ionisation-rate)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `bandGapEv` | number | eV |  | Band gap |
+| `effectiveMass` | number |  |  | Reduced mass / m_e |
+| `neutralDensityM3` | number | 1/m^3 |  | Valence electron density |
+
+### ionizationRate / `mpi`
+
+The built-in multiphoton rate sigma_K I^K, keys of the ionization object as defaults. More: [ionization.md#user-ionisation-rate](ionization.md#user-ionisation-rate)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `sigmaK` | number | (m^2/W)^K / s |  | Cross-section |
+| `photons` | integer |  |  | Photon number K |
+| `ionizationEv` | number | eV |  | Ionisation potential (gases) |
+| `bandGapEv` | number | eV |  | Band gap (solids) |
+
+### ionizationRate / `ppt`
+
+The built-in PPT rate of a gas channel. More: [ionization.md#user-ionisation-rate](ionization.md#user-ionisation-rate)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `ionizationEv` | number | eV |  | Ionisation potential |
+| `zEff` | number |  |  | Effective charge |
+
+### ionizationRate / `table`
+
+W(I) on intensity nodes, linear in ln W against ln I between them (a power law is exact), the end intervals extended. More: [ionization.md#user-ionisation-rate](ionization.md#user-ionisation-rate)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `intensityWPerM2` | number or array | W/m^2 |  | Cycle-averaged intensities, increasing **Required.** |
+| `ratePerS` | number or array | 1/s |  | Rates at the nodes **Required.** |
+
+### n2Spectrum / `expression`
+
+n2 as an expression of lambda (m) and omega (rad/s), up to one common factor: the value at the carrier is the element's n2. More: [nonlinear.md#n2-across-the-spectrum](nonlinear.md#n2-across-the-spectrum)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `expr` | string |  |  | Expression in lambda (m), omega (rad/s) and the entries of params **Required.** |
+
+### n2Spectrum / `table`
+
+n2 against wavelength, linear in frequency between the points and constant beyond the ends. Only the shape is used: the value at the carrier is the element's n2. More: [nonlinear.md#n2-across-the-spectrum](nonlinear.md#n2-across-the-spectrum)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `wavelengthsM` | number or array | m |  | Vacuum wavelengths |
+| `n2M2PerW` | number or array | m^2/W |  | n2 at each wavelength |
+
+### n2Spectrum / `twoBand`
+
+The two-band dispersion of a solid (Sheik-Bahae, Hagan and Van Stryland 1990): n2 proportional to G2(hbar omega / Eg). Refraction only. More: [nonlinear.md#n2-across-the-spectrum](nonlinear.md#n2-across-the-spectrum)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `bandGapEv` | number | eV |  | Band gap Eg **Required.** |
+
+### plasmaIndex / `callback`
+
+dn (and dk with the complex flag) from a registered model function (category plasmaIndex); also "@name". The element runs on the CPU and is not cached. More: [ionization.md#user-plasma-index](ionization.md#user-plasma-index)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `name` | string |  |  | Registered model function name **Required.** |
+
+### plasmaIndex / `drude`
+
+The built-in Drude index and inverse-bremsstrahlung absorption at the carrier (-rho / (2 n0 rho_c (1 + 1/(omega0 tau_c)^2)) (1 - i/(omega0 tau_c))). More: [ionization.md#user-plasma-index](ionization.md#user-plasma-index)
+
+No parameters of its own.
+
+### plasmaIndex / `expression`
+
+The plasma index dn + i dk (dimensionless, at the carrier) from expressions in rho (1/m^3), rho_c (1/m^3, critical density), n0, omega0 (rad/s), lambda0 (m), tau_c (s), nu (1/s, = 1/tau_c), I (W/m^2), t, t_lab (s), base and baseIm (dn and dk before the rule; add and transform), signals and the entries of params; also a bare string (dn). Replace: without exprIm dk = 0; transform: without exprIm dk is unchanged. More: [ionization.md#user-plasma-index](ionization.md#user-plasma-index)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `expr` | string |  |  | dn, the real index change (dimensionless) |
+| `exprIm` | string |  |  | dk, the imaginary part (dimensionless, positive = absorption) |
+
+### population / `callback`
+
+A population history callback (C#: ModelRegistry.RegisterPopulationFunction; Python: Run.population; C: uf_register_population_callback): one call per evaluation gets the drive arrays and writes the whole histories (states, dn, dk, absorbed and emitted power). The element runs on the CPU and is not cached. More: [ionization.md#user-populations](ionization.md#user-populations)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `name` | string |  |  | Registered history callback name **Required.** |
+| `states` | object |  |  | The states, as for rateEquations (names, initialM3, energyJ) |
+| `couplesTo` | `"plasma"` |  |  | Give the callback rho, G_ion and G_aval of the element's photo-ionisation (read only) |
+| `label` | string |  | the callback name | Name of the population in the energy ledger |
+| `params` | object |  |  | Named numbers passed to the callback |
+
+### population / `rateEquations`
+
+User rate equations with named states (densities, 1/m^3) in a bulk element, integrated with classical RK4 from initialM3 at the start of the time window at every pass (unless persist is set); expressions in the state names, rho, G_ion and G_aval (1/m^3, 1/(m^3 s); with couplesTo plasma), I, I_inst (W/m^2), E (V/m, carrier-resolved only), F (J/m^2, running fluence), t, t_lab (s), omega0 (rad/s), k0 (1/m), n0, x, y, z (m), signals and the entries of params. The kind may be left out when "states" is given. The element runs on the CPU. More: [ionization.md#user-populations](ionization.md#user-populations)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `preset` | string |  |  | A built-in population (excitedState, trap or saturableAbsorber) written out from the numbers in params, instead of states and rates; it takes only params and label beside it |
+| `states` | object |  |  | The states: {"NAME": {"initialM3": 0, "energyJ": "..."}} (initial density 1/m^3; energy per particle J, a constant expression in omega0, k0, n0 and params, for the stored energy of the ledger) or {"NAME": number} |
+| `rates` | object |  |  | dN/dt of each state (1/(m^3 s)) as expressions; with couplesTo plasma the key "rho" adds to the electron density's rate |
+| `couplesTo` | `"plasma"` |  |  | Integrate the states with the element's photo-ionisation density (rho, G_ion, G_aval readable; rates.rho writes; the plasma then runs rk4; the plasmaIndex hook reads the states) |
+| `index` | string |  |  | dn (dimensionless) at the carrier, an expression |
+| `indexIm` | string |  |  | dk (dimensionless, positive = absorption) at the carrier, an expression |
+| `absorbedPower` | string |  |  | Power taken from the field (W/m^3), an expression; applied as dk = P / (2 k0 I) |
+| `emission` | object |  |  | Re-emitted (fluorescence) power, booked only: {"STATE": {"rate": "photons 1/(m^3 s)", "photonEnergyJ": "J"}} |
+| `label` | string |  | the state names joined with + | Name of the population in the energy ledger ("population LABEL: absorbed") and the record's values |
+| `persist` | any |  |  | Keep the states between passes: true (scope element) or {"scope": "element" \| "label", "darkTimeS": s}; each later pass starts from the states the previous one left, relaxed with the light off over the lab time between them (or darkTimeS). With couplesTo plasma it needs ionization.persist of the same scope on the element. Not with a history callback, coating layers or an oscillator model |
+| `params` | object |  |  | Named numbers the expressions read |
+
+### recombination / `expression`
+
+Recombination (trapping) loss rate (1/(m^3 s)) from an expression in rho (1/m^3), rho_n_left (1/m^3), I (W/m^2), t, t_lab (s), omega0 (rad/s), lambda0 (m), n0, base (1/(m^3 s); add and transform), signals and the entries of params; also a bare string. Evaluated at every time sample; a model function is refused. More: [ionization.md#user-recombination-and-avalanche-rates](ionization.md#user-recombination-and-avalanche-rates)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `expr` | string |  |  | The loss rate (1/(m^3 s)) **Required.** |
+
+### recombination / `linearQuadratic`
+
+The built-in rho / tau_rec + beta rho^2; the numbers default to the element's ionization keys. More: [ionization.md#user-recombination-and-avalanche-rates](ionization.md#user-recombination-and-avalanche-rates)
+
+| key | type | unit | default | meaning |
+|---|---|---|---|---|
+| `recombinationTimeS` | number | s |  | Linear recombination time tau_rec |
+| `recombinationBetaM3PerS` | number | m^3/s |  | Quadratic recombination coefficient beta |
+
 ### timeResponse / `callback`
 
-Delta n(t) from a registered callback (C#, Python, C API). More: [models.md#the-time-domain-response-nt-i](models.md#the-time-domain-response-nt-i)
+Delta n(t) from a registered callback (C#, Python, C API). More: [models.md#the-time-domain-response](models.md#the-time-domain-response)
 
 | key | type | unit | default | meaning |
 |---|---|---|---|---|
@@ -2939,7 +3718,7 @@ Delta n(t) from a registered callback (C#, Python, C API). More: [models.md#the-
 
 ### timeResponse / `expression`
 
-Delta n(t) = expr + i exprIm from expressions in t, I, F (running fluence), ... and the entries of params, added to the Kerr response or replacing it. More: [models.md#the-time-domain-response-nt-i](models.md#the-time-domain-response-nt-i)
+Delta n(t) = expr + i exprIm from expressions in t, I, F (running fluence), ... and the entries of params, added to the Kerr response or replacing it. More: [models.md#the-time-domain-response](models.md#the-time-domain-response)
 
 | key | type | unit | default | meaning |
 |---|---|---|---|---|

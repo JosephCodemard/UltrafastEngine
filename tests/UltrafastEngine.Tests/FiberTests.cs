@@ -189,7 +189,7 @@ namespace UltrafastEngine.Tests
             Assert.Close(env.phiFund, c.phiFund, 0.001, 0, "carrier-resolved fundamental against the envelope result");
             Assert.Less(env.th, 1e-6, "the envelope solver makes no third harmonic");
             Assert.Close((1 - fR) / 3, c.th, 0.01, 0, "self-steepening off: |A3/A1| = (1 - fR) phi / 3 (prefactor w0 / c)");
-            Assert.Close(1 + (1 - fR) / 3, c.raw, 0.01, 0, "the unfiltered peak phase holds the in-phase third harmonic (the 27 % of WP fix-2)");
+            Assert.Close(1 + (1 - fR) / 3, c.raw, 0.01, 0, "the unfiltered peak phase holds the in-phase third harmonic (the 27 % seen before the fix)");
             // control: on 2048 points the half bandwidth (1.7 w0) is below 2 w0, the harmonic leaves the band and the raw phase is phi
             var o = Run("carrier", true, false, 0.1, 2048);
             Assert.False(o.note, "no third-harmonic note when 3 w0 is out of band");

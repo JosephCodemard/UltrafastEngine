@@ -20,7 +20,7 @@ Needs the .NET 10 SDK and Python 3.9+ (which runs this script; nothing else: the
 Linux / macOS: clang). Cross-platform CLI / C# / hosted-Python packages can be built anywhere; RID-specific
 publishing downloads runtime packs from nuget.org on first use.
 
-Documentation: docs/releasing.md.
+Documentation: docs/contributing/releasing.md.
 """
 from __future__ import annotations
 
@@ -57,7 +57,7 @@ ZEMAX_EXE = REPO / "plugins" / "zemax" / "src" / "UltrafastEngine.Zemax" / "Ultr
 PLUGINS = {
     "fitting": (REPO / "plugins" / "fitting" / "src" / "UltrafastEngine.Plugins.Fitting.csproj", ("transform", "transforms", "fit")),
     "zemax": (REPO / "plugins" / "zemax" / "src" / "UltrafastEngine.Zemax.Sampling" / "UltrafastEngine.Zemax.Sampling.csproj", ("opticstudio",)),
-    "gpu": (REPO / "plugins" / "gpu" / "src" / "UltrafastEngine.Plugins.Gpu.csproj", ("cuda", "opencl")),
+    "gpu": (REPO / "plugins" / "gpu" / "src" / "UltrafastEngine.Plugins.Gpu.csproj", ("cuda", "opencl", "metal")),
     "ao": (REPO / "plugins" / "ao" / "src" / "UltrafastEngine.Plugins.Ao.csproj", ("adaptive-optics", "slm", "dm")),
     "twin": (REPO / "plugins" / "twin" / "src" / "UltrafastEngine.Plugins.Twin.csproj", ("digital-twin", "mcp")),
     "hitran": (REPO / "plugins" / "hitran" / "src" / "UltrafastEngine.Plugins.Hitran.csproj", ("hapi", "gas", "water")),
@@ -71,6 +71,8 @@ ALIASES = {
     "linux": "linux-x64", "linux64": "linux-x64", "linuxarm": "linux-arm64", "linux-arm": "linux-arm64", "alpine": "linux-musl-x64",
     "mac": "osx-arm64", "macos": "osx-arm64", "osx": "osx-arm64", "mac-arm": "osx-arm64", "mac-intel": "osx-x64", "macos-x64": "osx-x64",
 }
+# plugins the NativeAOT library can compile in (UF_WITH_<ID>); the hosted engine never compiles any in
+COMPILED_IN = ("gpu", "hitran", "ao", "fitting", "coatings")
 # files that never go into a package: Ansys ZOS-API assemblies (property of Ansys), build leftovers
 NEVER = ["ZOSAPI*", "*.dbg", "*.dSYM", "CLAUDE.md", "CLAUDE.local.md"]
 
@@ -393,12 +395,17 @@ class Builder:
                 shutil.copy2(f, pkg / "schemas" / f.name)
         binp = pkg / "bin"
         if engine == "hosted":
-            run(["dotnet", "build", NATIVE, "-c", "Release", "-nologo", "-p:UF_NO_AOT=true", "-p:GenerateDocumentationFile=false", "-o", binp / "hosted"] + self._compiled_in_flags())
-            if not Log.dry and not self.a.symbols:
-                for p in (binp / "hosted").glob("*.pdb"):
+            # core only: no plugin compiled in (UF_NO_AOT; the csproj compiles plugins in only for NativeAOT) and no plugin
+            # folder next to it; the selected plugins (default: all) go into the wheel as ultrafast_plugins/<id>/ (stage_plugin)
+            run(["dotnet", "build", NATIVE, "-c", "Release", "-nologo", "-p:UF_NO_AOT=true", "-p:GenerateDocumentationFile=false", "-o", binp / "hosted"]
+                + ["-p:UF_WITH_%s=false" % pid.upper() for pid in COMPILED_IN])
+            # the `ultrafast` console script (ultrafast._cli) runs this framework-dependent CLI with the .NET 10 runtime
+            run(["dotnet", "publish", CLI, "-c", "Release", "-nologo", "-p:NoPluginBuild=true", "-p:GenerateDocumentationFile=false", "-p:UseAppHost=false", "-o", self.cache / "cli-wheel"])
+            if not Log.dry:
+                copy_tree(self.cache / "cli-wheel", binp / "cli", self.a.symbols, exclude=("plugins", "*.xml"))
+                for p in (binp / "hosted").glob("*.pdb") if not self.a.symbols else []:
                     p.unlink()
-            self.build_plugins()
-            self.copy_plugins(binp / "hosted" / "plugins")
+                shutil.rmtree(binp / "hosted" / "plugins", ignore_errors=True)
         else:
             lib = self.aot(rid)
             if lib is None:
@@ -409,9 +416,17 @@ class Builder:
                     if p.suffix in (".dll", ".so", ".dylib") and p.stem.replace("lib", "", 1) == "ultrafast":
                         name = p.name if os_of(rid) == "win" or p.name.startswith("lib") else "lib" + p.name
                         shutil.copy2(p, binp / "native" / name)
+        entry_points = {}
+        if engine == "hosted" and self.a.plugins:
+            self.build_plugins()
+            if not Log.dry:
+                for pid in self.a.plugins:
+                    stage_plugin(pid, stage)
+                entry_points = {"ultrafast.plugins": {pid: "ultrafast_plugins." + pid for pid in self.a.plugins}}
         if Log.dry:
             return None
-        return build_wheel(stage, self.cache / ("wheel-" + engine + ("-" + rid if rid else "")), "any" if engine == "hosted" else wheel_platform(rid))
+        return build_wheel(stage, self.cache / ("wheel-" + engine + ("-" + rid if rid else "")), "any" if engine == "hosted" else wheel_platform(rid),
+                           entry_points=entry_points)
 
     # OpticStudio extension ---------------------------------------------------------------------------
     def zemax(self, rid, root: Path):
@@ -551,9 +566,10 @@ def _pyproject_raw():
         return d
 
 
-def build_wheel(stage: Path, out: Path, plat: str, meta=None, readme=None) -> Path:
+def build_wheel(stage: Path, out: Path, plat: str, meta=None, readme=None, entry_points=None) -> Path:
     """Write a wheel of the package folders in ``stage`` (no setuptools needed). ``plat`` "any" for the hosted engine
-    (pure .NET assemblies: one wheel for every OS), a platform tag when it carries the NativeAOT library."""
+    (pure .NET assemblies: one wheel for every OS), a platform tag when it carries the NativeAOT library.
+    ``entry_points``: {group: {name: target}} besides ``console_scripts`` (from ``meta["scripts"]``)."""
     meta = meta or _pyproject()
     name, ver = meta["name"], meta["version"]
     dist = re.sub(r"[-_.]+", "_", name)
@@ -582,9 +598,12 @@ def build_wheel(stage: Path, out: Path, plat: str, meta=None, readme=None) -> Pa
     files[di + "/METADATA"] = ("\n".join(lines + ["Description-Content-Type: text/markdown", ""]) + "\n" + body).encode()
     files[di + "/WHEEL"] = ("Wheel-Version: 1.0\nGenerator: UltrafastEngine build/package.py\nRoot-Is-Purelib: %s\nTag: %s\n"
                             % ("true" if plat == "any" else "false", tag)).encode()
-    scripts = meta.get("scripts") or {}
-    if scripts:
-        files[di + "/entry_points.txt"] = ("[console_scripts]\n" + "".join("%s = %s\n" % kv for kv in scripts.items())).encode()
+    groups = dict(entry_points or {})
+    if meta.get("scripts"):
+        groups = {"console_scripts": meta["scripts"], **groups}
+    if groups:
+        files[di + "/entry_points.txt"] = "\n".join("[%s]\n" % g + "".join("%s = %s\n" % kv for kv in eps.items())
+                                                    for g, eps in groups.items() if eps).encode()
     files[di + "/top_level.txt"] = "".join(sorted({k.split("/")[0] + "\n" for k in files if not k.startswith(di)})).encode()
     record = []
     for k, v in files.items():
@@ -599,6 +618,41 @@ def build_wheel(stage: Path, out: Path, plat: str, meta=None, readme=None) -> Pa
             info.compress_type = zipfile.ZIP_DEFLATED
             z.writestr(info, v)
     return whl
+
+
+# ---------------------------------------------------------------------------------------------------- plugins of the wheel
+def stage_plugin(pid: str, stage: Path, src: Path | None = None) -> None:
+    """Lay the built plugin folder ``src`` (default ``artifacts/plugins/<id>``, written by build/Plugin.targets) into the
+    wheel folder ``stage``. Layout (docs/contributing/releasing.md):
+
+        ultrafast_plugins/<id>/plugin.json, README.md, lib/net10.0/*.dll   (namespace package: no __init__.py)
+        <python module>/...                                                 (top level, from <src>/python; if any)
+
+    The wheel names each in the entry point [ultrafast.plugins] <id> = ultrafast_plugins.<id>. net10.0 only (net48 is for
+    OpticStudio / .NET Framework hosts: the plugins.<id> release asset), no .pdb / .xml, never a ZOS-API file. The plugins
+    need no third-party package beyond the wheel's own dependencies (hitran-api, to download line lists, is the user's)."""
+    src = Path(src) if src else REPO / "artifacts" / "plugins" / pid
+    man = json.loads((src / "plugin.json").read_text(encoding="utf-8"))
+    if man.get("id") != pid:
+        raise SystemExit("%s: plugin.json id is %r, expected %r" % (src, man.get("id"), pid))
+    dst = stage / "ultrafast_plugins" / pid
+    dst.mkdir(parents=True)
+    for n in ("plugin.json", "README.md"):
+        if (src / n).is_file():
+            shutil.copy2(src / n, dst / n)
+    lib = src / "lib" / "net10.0"
+    if not lib.is_dir():
+        raise SystemExit("plugin %s has no lib/net10.0 in %s: build it first (dotnet build %s)" % (pid, src, PLUGINS.get(pid, ("?",))[0]))
+    copy_tree(lib, dst / "lib" / "net10.0", symbols=False, exclude=("*.xml",))
+    module = (man.get("python") or {}).get("module")
+    if module:
+        pysrc = src / "python" / module
+        if not pysrc.is_dir():
+            raise SystemExit("plugin %s names the Python module %s, which is not in %s" % (pid, module, src / "python"))
+        shutil.copytree(pysrc, stage / module, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+    bad = [p for p in stage.rglob("*") if rc.forbidden(p.name)]
+    if bad:
+        raise SystemExit("ZOS-API files in the %s plugin of the wheel (Ansys property, never packaged): %s" % (pid, ", ".join(map(str, bad))))
 
 
 # ---------------------------------------------------------------------------------------------------- examples wheel
@@ -731,15 +785,18 @@ endif()
 PY_README = """# UltrafastEngine {ver} for Python ({engine} engine)
 
 ```bash
-pip install ultrafast_engine-*.whl            # add [plot] for figures: pip install "ultrafast_engine-...whl[plot]"
+pip install --find-links . ultrafast-engine
 python -c "import ultrafast as uf; print(uf.version())"
+ultrafast plugins list
 ```
 
-* **hosted** wheel (any OS): needs the .NET 10 runtime (https://dotnet.microsoft.com/download) and
-  `pip install clr_loader` (`pip install "ultrafast_engine-...whl[hosted]"`). Loads plugins (bin/hosted/plugins).
-* **native** wheel (this platform only): the NativeAOT engine, nothing else needed; plugins cannot be loaded.
+* **hosted** (`ultrafast_engine-{ver}-py3-none-any.whl`, any OS): needs the .NET 10 runtime (https://dotnet.microsoft.com/download).
+  The wheel holds the engine and the plugins (`ultrafast_plugins/<id>/`), none compiled in. Includes the `ultrafast` command
+  (framework-dependent).
+* **native** wheel (this platform only, release asset python-native): the NativeAOT engine, no .NET needed; the gpu, hitran, ao,
+  coatings and fitting plugins are compiled in, no others; no `ultrafast` command, no plugin Python modules.
 
-Docs: docs/reference/python.md (with --docs in the package, or in the repository).
+Docs: docs/install.md (with --docs in the package, or in the repository).
 """
 
 ZEMAX_README = """# UltrafastEngine OpticStudio extension
@@ -863,7 +920,7 @@ def build_release(a, builder: "Builder") -> Path:
 
 
 def parse(argv):
-    ap = argparse.ArgumentParser(prog="build", description="Compile and package UltrafastEngine release folders (docs/releasing.md).",
+    ap = argparse.ArgumentParser(prog="build", description="Compile and package UltrafastEngine release folders (docs/contributing/releasing.md).",
                                  formatter_class=argparse.RawDescriptionHelpFormatter,
                                  epilog="platforms: %s, portable, host (this machine)\naliases: %s" % (", ".join(RIDS), ", ".join("%s=%s" % kv for kv in ALIASES.items())))
     ap.add_argument("--cli", action="store_true", help="command-line program (default when no component is given)")
@@ -874,7 +931,7 @@ def parse(argv):
     ap.add_argument("--all", action="store_true", help="every component")
     ap.add_argument("--components", nargs="*", default=None, metavar="NAME",
                     help="release assets: one .tar.gz per component and platform + manifest.json + install.py in <out>/release-<version>/ "
-                         "(names: docs/releasing.md, e.g. cli python plugins examples.Branched media tests; 'all' = all but media). "
+                         "(names: docs/contributing/releasing.md, e.g. cli python plugins examples.Branched media tests; 'all' = all but media). "
                          "--cli --python --cpp --csharp --zemax --examples --docs add their component names")
     ap.add_argument("--exclude", nargs="*", default=None, metavar="NAME", help="with --components: names to leave out")
     ap.add_argument("--plugins", nargs="*", default=None, metavar="ID", help="plugins to include: fitting (alias transform), zemax, all, none (default: all)")
@@ -902,7 +959,7 @@ def parse(argv):
                                  ("examples", a.examples), ("docs", a.docs), ("all", a.all)) if on]
         a.components = list(a.components) + extra
         if not a.components:
-            ap.error("--components needs at least one name (see docs/releasing.md)")
+            ap.error("--components needs at least one name (see docs/contributing/releasing.md)")
     if a.all:
         a.cli = a.python = a.cpp = a.csharp = a.zemax = True
     if not (a.cli or a.python or a.cpp or a.csharp or a.zemax or a.release_mode):

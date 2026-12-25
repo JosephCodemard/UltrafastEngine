@@ -2,8 +2,12 @@
 // share one time grid, 1-D (assumed Gaussian modes) or spatial (a transverse basis); and what a device back-end needs to run it (1-D, or
 // spatial on a radial or cartesian basis: the same pointwise operator per transverse point with area 1, WP G7).
 //
-// Classes: Chi2Problem (IPropagationProblem: Nonlinear(state, z, rate), CouplingAt(z), DeviceSpec(), DeviceUnsupportedReason, Plasmas),
-//   Chi2Field (one field), Chi2DeviceSpec (the model for a device), Chi2PlasmaDeviceSpec (its plasma term: per-field rate parameters,
+// The chi(3) terms are the isotropic vector Kerr effect of the fields split by polarisation: self- and cross-phase modulation and the
+// phase-sensitive monomials A_a A_b conj(A_c) (four-wave mixing between fields, Chi2FourWave.cs); a device gets them as a term list.
+//
+// Classes: Chi2Problem (IPropagationProblem: Nonlinear(state, z, rate), CouplingAt(z), DeviceSpec(), DeviceUnsupportedReason, Plasmas,
+//   FourWaveTerms, FourWaveDropped, FourWaveMaxMismatchPerM),
+//   Chi2Field (one field), Chi2DeviceSpec (the model for a device), Chi2FourWaveDeviceTerm (one four-wave term of it), Chi2PlasmaDeviceSpec (its plasma term: per-field rate parameters,
 //   density-history constants, Drude coefficients)
 using System;
 using System.Collections.Generic;
@@ -40,6 +44,19 @@ namespace UltrafastEngine.Crystals
         public Func<double, double> NextBreakpoint;
         /// <summary>Photo-ionisation and plasma (<see cref="Chi2Problem.Plasmas"/>), or null.</summary>
         public Chi2PlasmaDeviceSpec Plasma;
+        /// <summary>The four-wave-mixing terms between the fields (Chi2FourWave.cs), in the order the CPU adds them, or null.</summary>
+        public Chi2FourWaveDeviceTerm[] Fwm;
+    }
+
+    /// <summary>One four-wave-mixing term for a device: rate of field <see cref="D"/> += i <see cref="Coefficient"/> e^{i <see cref="PhasePerM"/> z}
+    /// <see cref="Carrier"/> A_A A_B conj(A_C) at every time sample and transverse point. The host evaluates the phase factor at each z, as the
+    /// CPU does.</summary>
+    public sealed class Chi2FourWaveDeviceTerm
+    {
+        public int A, B, C, D;
+        public double Coefficient, PhasePerM;
+        /// <summary>e^{-i offset t} in the engine's centred time order, or null without a frequency offset (shared between terms).</summary>
+        public Complex[] Carrier;
     }
 
     /// <summary>
@@ -59,8 +76,13 @@ namespace UltrafastEngine.Crystals
             RecombinationTimeS = 18, RecombinationBeta = 19, ChargeC = 20, HbarJS = 21, Eps0 = 22, LightMPerS = 23;
         public int K;
         public double[] Parameters;
+        /// <summary>ln W of every field's rate (field j at j <see cref="PlasmaDeviceSpec.TableN"/>): what the single-precision kernels read
+        /// (the closed forms exist in double only).</summary>
+        public Func<double[]> LnRateTable;
         /// <summary>Time step of the density integral (s): T[1] - T[0] of field 0's grid, as the CPU.</summary>
         public double DtS;
+        /// <summary>True for <c>ionization.integrator "exponential"</c>: the scan kernel takes the exponential step of <c>PlasmaRates.Exponential</c> (false: forward Euler).</summary>
+        public bool Exponential;
         /// <summary>Inverse-bremsstrahlung and ionisation loss on (field 0's switch, as the CPU).</summary>
         public bool Absorption;
         /// <summary>Called by the device back-end with the peak total electron density it found (1/m^3).</summary>
@@ -97,7 +119,7 @@ namespace UltrafastEngine.Crystals
     /// Domain-resolved QPM: the sign of d flips at <see cref="Walls"/>; the stepper lands on every wall.
     /// These conserve photon numbers exactly (Manley-Rowe) for any O.
     /// </summary>
-    public sealed class Chi2Problem : IPropagationProblem, IBreakpoints
+    public sealed partial class Chi2Problem : IPropagationProblem, IBreakpoints
     {
         private readonly Chi2Field[] _f;
         private readonly int _n, _M, _K;
@@ -139,7 +161,7 @@ namespace UltrafastEngine.Crystals
 
         public Chi2Problem(Chi2Field[] fields, bool degenerateShg, double gamma, double overlap, double deltaK0, double lengthM,
             ITransverseBasis basis, Func<double, double> qpmPhase, Func<double, double> domainSign, double n2, bool selfSteepening,
-            double vRefInv, bool paraxial, double maxStepHint)
+            double vRefInv, bool paraxial, double maxStepHint, bool fourWaveMixing = false)
         {
             _f = fields; _K = fields.Length; _shg = degenerateShg; _gamma = gamma; _overlap = overlap; _dk0 = deltaK0;
             _b = basis; _M = basis?.M ?? 1; _n = fields[0].Grid.N; LengthM = lengthM;
@@ -180,16 +202,22 @@ namespace UltrafastEngine.Crystals
                 }
                 Array.Copy(rate, 0, LinearRate, j * _M * _n, rate.Length);
             }
-            // 1-D chi(3): SPM area pi w^2/2, XPM overlap pi (wj^2 + wk^2)/2 with factor 2 (same role) or 2/3 (orthogonal)
+            // 1-D chi(3): one area for every monomial A_a A_b A_c* of the modes u_a u_b u_c u_d, 1/A = 2 int u_a u_b u_c u_d dA
+            // (SPM pi w^2/2, XPM of a by b pi (wa^2 + wb^2)/4), times the vector factor 2 (same role) or 2/3 (orthogonal)
             _xpmArea = new double[_K, _K]; _xpmFactor = new double[_K, _K];
             for (int a = 0; a < _K; a++)
                 for (int b = 0; b < _K; b++)
                 {
-                    double wa = fields[a].RadiusM, wb = fields[b].RadiusM;
-                    _xpmArea[a, b] = a == b ? Math.PI * wa * wa / 2 : Math.PI * (wa * wa + wb * wb) / 2;
+                    _xpmArea[a, b] = ModeArea(fields[a].RadiusM, fields[b].RadiusM, fields[b].RadiusM, fields[a].RadiusM);
                     _xpmFactor[a, b] = a == b ? 1.0 : (fields[a].Role == fields[b].Role ? 2.0 : 2.0 / 3.0);
                 }
+            if (fourWaveMixing && n2 != 0) BuildFourWave(vRefInv);
         }
+
+        /// <summary>A_abcd (m^2) of four normalised Gaussian modes with 1/e^2 radii w: 1/A = 2 int u_a u_b u_c u_d dA,
+        /// u = sqrt(2 / (pi w^2)) exp(-r^2 / w^2), so A = pi wa wb wc wd (sum of 1/w^2) / 8.</summary>
+        private static double ModeArea(double wa, double wb, double wc, double wd) =>
+            Math.PI * wa * wb * wc * wd * (1 / (wa * wa) + 1 / (wb * wb) + 1 / (wc * wc) + 1 / (wd * wd)) / 8;
 
         private static double InterpIndex(FrequencyGrid g, double[] n, double w)
         {
@@ -221,6 +249,8 @@ namespace UltrafastEngine.Crystals
                 if (Plasmas == null) return null;
                 foreach (var p in Plasmas)
                 {
+                    if (p != null && p.Integrator != Plasmas[0].Integrator) return "fields of one crystal with different ionization.integrator settings";
+                    if (p != null && p.Integrator == RateIntegrator.Rk4) return "ionization.integrator \"rk4\" (the device kernels take the Euler or the exponential step only)";
                     if (p == null || p.Channels.Count != 1) return "photo-ionisation with more than one channel per field in a chi(2) crystal";
                     var r = p.Channels[0].Rate;
                     if (!(r is MpiRate) && !(r is KeldyshRate)) return "photo-ionisation with a rate model that has no device form (" + r.Description + ")";
@@ -267,8 +297,9 @@ namespace UltrafastEngine.Crystals
             var t = _f[0].Grid.Time;
             return new Chi2PlasmaDeviceSpec
             {
-                K = _K, Parameters = q, DtS = _n > 1 ? t[1] - t[0] : 0, Absorption = p0.Absorption,
-                ReportPeakDensity = rho => { lock (_rhoLock) if (rho > _peakRho) _peakRho = rho; }
+                K = _K, Parameters = q, DtS = _n > 1 ? t[1] - t[0] : 0, Absorption = p0.Absorption, Exponential = p0.Integrator == RateIntegrator.Exponential,
+                ReportPeakDensity = rho => { lock (_rhoLock) if (rho > _peakRho) _peakRho = rho; },
+                LnRateTable = () => PlasmaResponse.LnRateTables(Enumerable.Range(0, _K).Select(j => Plasmas[j].Channels[0].Rate).ToArray())
             };
         }
 
@@ -279,14 +310,15 @@ namespace UltrafastEngine.Crystals
             if (DeviceUnsupportedReason != null) return null;
             var steep = _steep ? new double[_K * _n] : null;
             if (steep != null)
-                for (int j = 0; j < _K; j++) { var g = _f[j].Grid; for (int i = 0; i < _n; i++) steep[j * _n + i] = 1.0 + g.OmegaOffset[i] / g.OmegaCenter; }
+                for (int j = 0; j < _K; j++) { var g = _f[j].Grid; for (int i = 0; i < _n; i++) steep[j * _n + i] = 1.0 + g.CarrierOffset[i] / g.CarrierOmega; }
             var xf = new double[_K * _K]; var xa = new double[_K * _K];
             for (int a = 0; a < _K; a++) for (int b = 0; b < _K; b++) { xf[a * _K + b] = _xpmFactor[a, b]; xa[a * _K + b] = _b == null ? _xpmArea[a, b] : 1.0; }
             var spec = new Chi2DeviceSpec
             {
                 N = _n, K = _K, Shg = _shg, Omega0 = _f.Select(f => f.Omega0).ToArray(), N2 = _n2, XpmFactor = xf, XpmArea = xa, Steepening = steep,
                 LinearRate = LinearRate, LengthM = LengthM, CouplingAt = CouplingAt, NextBreakpoint = NextBreakpoint, Plasma = PlasmaDeviceSpec(),
-                M = _M, Spatial = _b != null
+                M = _M, Spatial = _b != null,
+                Fwm = _fwm.Length == 0 ? null : _fwm.Select(w => new Chi2FourWaveDeviceTerm { A = w.A, B = w.B, C = w.C, D = w.D, Coefficient = w.Coefficient, PhasePerM = w.PhasePerM, Carrier = w.Carrier }).ToArray()
             };
             if (_b is RadialBasis rb) { spec.Matrix = rb.Matrix; spec.Scale = rb.Scale; }
             else if (_b is CartesianBasis cb) { spec.Cartesian = true; spec.Nx = cb.Nx; spec.Ny = cb.Ny; }
@@ -380,10 +412,11 @@ namespace UltrafastEngine.Crystals
                         }
                     }
                 }
+                if (_fwm.Length > 0) AddFourWave(t, nt, z);
                 for (int j = 0; j < K; j++)
                 {
                     var nf = nt[j]; SpectralTransform.TimeToFreqInPlace(nf);
-                    if (_steep) { var g = _f[j].Grid; for (int i = 0; i < n; i++) nf[i] *= 1.0 + g.OmegaOffset[i] / g.OmegaCenter; }
+                    if (_steep) { var g = _f[j].Grid; for (int i = 0; i < n; i++) nf[i] *= 1.0 + g.CarrierOffset[i] / g.CarrierOmega; }
                     Array.Copy(nf, 0, data[j], m * n, n);
                 }
                 return lp;
@@ -393,9 +426,7 @@ namespace UltrafastEngine.Crystals
                 _b?.ToK(data[j], n);
                 Array.Copy(data[j], 0, rate, j * blk, blk);
             }
-            // step guide: chi(2) coupling rate ~ w G O |A|, plus chi(3)
-            double amax = 0;
-            for (int j = 0; j < K; j++) for (int i = 0; i < blk; i += Math.Max(1, blk / 4096)) amax = Math.Max(amax, state[j * blk + i].Magnitude);
+            // step guide: the largest chi(3) / plasma phase rate
             return Math.Max(peak, 1e-30);
         }
     }

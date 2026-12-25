@@ -1,0 +1,6 @@
+{
+  "format": "ultrafast-run", "version": 2, "name": "argon-cell",
+  "pulse": { "shape": "sech2", "centerWavelengthM": 1.03e-6, "durationFwhmS": 220e-15, "energyJ": 200e-6, "polarization": "x" },
+  "physics": { "raman": false },
+  "grid": { "n": 2048 }
+}

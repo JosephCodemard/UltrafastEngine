@@ -1,3 +1,13 @@
+// GainCrystal.cs -- the sliced rate-equation crystal of the gain and amplifier elements: pump, inversion, gain, ASE, thermal lens and SPM.
+//
+// Main classes: PumpSpec (the pump), GainCrystal (N2 per slice and transverse cell; Pump* / Decay, SmallSignalGain, ThermalLens,
+// Pass1D(ax, ay, d, n2, segments, reverse) and PassSpatial(Ek, d, halfStepK, n2, props, segments, reverse) -> PassStats,
+// FastPass for the energy model, GainStep with Frantz-Nodvik time-ordered saturation). The SPM phase and the B-integral of a
+// pass integrate the pulse energy exactly per slice (logarithmic mean, LogMean) times the mean power shape P / E of the
+// sub-step's ends, so they equal k0 n2 P0 L / A (G - 1) / ln G for an unsaturated, shape-preserving pulse growing as exp(g z), for any
+// number of SPM sub-steps; saturation and dispersion change the shape and leave an error that is second order in the sub-step length
+// (the end shape is read after the second half step of dispersion, where the energy weight ends).
+
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -399,7 +409,7 @@ namespace UltrafastEngine.Gain
         public GridData Prepare(FrequencyGrid g, Material host)
         {
             int n = g.N; var d = new GridData { Grid = g, SigmaE = new double[n], SigmaA = new double[n], KRel = new double[n], OmegaAbs = g.OmegaAbsolute };
-            double w0 = g.OmegaCenter, dw = 1e-4 * w0;
+            double w0 = g.CarrierOmega, dw = 1e-4 * w0;
             double k(double w) => host.IndexAt(w) * w / C;
             double k0 = k(w0), k1 = (k(w0 + dw) - k(w0 - dw)) / (2 * dw);
             d.K0 = k0;
@@ -453,10 +463,14 @@ namespace UltrafastEngine.Gain
             return groups.Where(x => x.Count > 0).Select(x => x.ToArray()).ToArray();
         }
 
+        /// <summary>Tests only: the number of SPM sub-steps of <see cref="Pass1D"/> (0: from the B-integral estimate, 0.05 rad per sub-step).</summary>
+        internal int SpmSubStepsOverride { get; set; }
+
         /// <summary>
         /// One pass of a 1-D pulse (spectra ax, ay on <paramref name="d"/>'s grid) through the crystal: per slice a
         /// half step of host dispersion, gain with time-ordered saturation (see <see cref="ArrivalGroups"/>),
-        /// SPM (n2 of the host on the mode area, applied in as many sub-steps as the B-integral needs) and the other
+        /// SPM (n2 of the host on the mode area, applied in as many sub-steps as the B-integral needs, each with the
+        /// exponential mean of the power over the sub-step) and the other
         /// half step. N2 is depleted photon by photon (exact energy bookkeeping).
         /// </summary>
         public PassStats Pass1D(Complex[] ax, Complex[] ay, GridData d, double n2, int segments, bool reverse)
@@ -466,16 +480,35 @@ namespace UltrafastEngine.Gain
             bool hasY = ay != null && ay.Any(z => z != Complex.Zero);
             var groups = ArrivalGroups(ax, hasY ? ay : null, g, segments);
             var half = new Complex[n]; for (int i = 0; i < n; i++) half[i] = Complex.FromPolarCoordinates(1, d.KRel[i] * dz / 2);
+            bool dispersive = d.KRel.Any(k => k != 0);
             // SPM sub-steps from the B-integral estimate of the pass (peak power at the entrance, unsaturated gain)
-            int spmEvery = 0; double kerr = (g.OmegaCenter / C) * n2;
+            int spmEvery = 0; double kerr = (g.ReportOmega / C) * n2;   // k0 at the requested carrier, as the envelope Kerr term (Nonlinear.cs), not at the snapped lattice centre
+            double[] sPrev = null;   // the power shape P(t) / E at the start of the sub-step
+            double eNow = SpectralEnergy(ax, hasY ? ay : null), stepW = 0, passW = 0;
             if (n2 != 0)
             {
-                double pk = PeakPower(ax, hasY ? ay : null);
-                double G = SmallSignalGain(new[] { g.OmegaCenter })[0];
+                sPrev = TimePower(ax, hasY ? ay : null);
+                double pk = sPrev.Max();
+                double G = SmallSignalGain(new[] { g.CarrierOmega })[0];
                 double Best = kerr * pk / A * LengthM * Math.Max(1, G);
-                int steps = Best < 1e-4 ? 0 : Math.Max(1, Math.Min(Nz, (int)Math.Ceiling(Best / 0.05)));
+                int steps = SpmSubStepsOverride > 0 ? Math.Min(Nz, SpmSubStepsOverride) : Best < 1e-4 ? 0 : Math.Max(1, Math.Min(Nz, (int)Math.Ceiling(Best / 0.05)));
                 spmEvery = steps == 0 ? 0 : Math.Max(1, Nz / steps);
+                if (eNow > 0) for (int i = 0; i < n; i++) sPrev[i] /= eNow;
             }
+            double dB;
+            if (DevicePass1D(ax, hasY ? ay : null, d, half, groups, dispersive, n2, kerr / A, spmEvery, sPrev, reverse, st, ref eNow, ref passW, out dB))
+            {
+                st.BIntegralRad += dB;
+                if (n2 != 0 && spmEvery == 0) AddNegligibleB(st, ax, hasY ? ay : null, sPrev, eNow, kerr / A, passW);
+                return st;
+            }
+            // The SPM phase of a sub-step is k0 n2 / A * int P(t, z) dz. Write P(t, z) = E(z) s(t, z), E the pulse energy, s the
+            // power shape: E(z) grows (or decays) exponentially in every slice, so int E dz = sum dz logmean(E_before, E_after)
+            // (exact for any inversion profile along z), and s, which changes only by the spectral shape of the gain and by
+            // dispersion, enters as the mean of its values at the two ends of the sub-step (trapezoid, second order; the end value is read
+            // after the second half step of dispersion, at the same z as the end of the energy weight, S2.11). For a gain
+            // that is flat in frequency s is constant and the phase is exactly k0 n2 P0 L / A (G - 1) / ln G. The phase and the
+            // reported B use the same quadrature (the right-endpoint rectangle used before S2.7 was 68 % high for G = 10 with 2 sub-steps).
             int since = 0;
             for (int jj = 0; jj < Nz; jj++)
             {
@@ -483,16 +516,23 @@ namespace UltrafastEngine.Gain
                 for (int i = 0; i < n; i++) { ax[i] *= half[i]; if (hasY) ay[i] *= half[i]; }
                 st.PhotonsGained += GainStep(ax, hasY ? ay : null, g, d, j, 0, A, dz, groups, out double eg); st.EnergyGainedJ += eg;
                 if (Ase != null) st.AseSeedJ += AddAse(ax, g, d, j, dz);
+                double eNext = SpectralEnergy(ax, hasY ? ay : null), w = dz * LogMean(eNow, eNext);
+                stepW += w; passW += w; eNow = eNext;
                 since++;
                 if (spmEvery > 0 && (since == spmEvery || jj == Nz - 1))
                 {
-                    double L = since * dz; since = 0;
+                    double W = stepW; since = 0; stepW = 0;   // int E dz over the sub-step (J m)
                     var tx = SpectralTransform.FreqToTime(ax); var ty = hasY ? SpectralTransform.FreqToTime(ay) : null;
-                    double pk = 0;
+                    double pk = 0, inv = eNow > 0 ? 1 / eNow : 0;
+                    // the shape at the END of the sub-step (after the second half step of dispersion), where the energy weight W ends:
+                    // read at mid-slice it lagged the weight by half a slice and the sum was first order in the slice length (S2.11)
+                    double[] pEnd = dispersive ? TimePower(Mul(ax, half), hasY ? Mul(ay, half) : null) : null;
                     for (int i = 0; i < n; i++)
                     {
-                        double P = tx[i].Real * tx[i].Real + tx[i].Imaginary * tx[i].Imaginary + (hasY ? ty[i].Real * ty[i].Real + ty[i].Imaginary * ty[i].Imaginary : 0);
-                        double ph = kerr * P / A * L; pk = Math.Max(pk, ph);
+                        double P = dispersive ? pEnd[i] : tx[i].Real * tx[i].Real + tx[i].Imaginary * tx[i].Imaginary + (hasY ? ty[i].Real * ty[i].Real + ty[i].Imaginary * ty[i].Imaginary : 0);
+                        double sEnd = P * inv;
+                        double ph = kerr / A * W * 0.5 * (sPrev[i] + sEnd); pk = Math.Max(pk, ph);
+                        sPrev[i] = sEnd;
                         var r = Complex.FromPolarCoordinates(1, ph); tx[i] *= r; if (hasY) ty[i] *= r;
                     }
                     st.BIntegralRad += pk;
@@ -501,9 +541,19 @@ namespace UltrafastEngine.Gain
                 }
                 for (int i = 0; i < n; i++) { ax[i] *= half[i]; if (hasY) ay[i] *= half[i]; }
             }
-            if (n2 != 0 && spmEvery == 0) st.BIntegralRad += kerr * PeakPower(ax, hasY ? ay : null) / A * LengthM;   // negligible: reported only
+            // negligible: reported only, with the same quadrature over the whole pass
+            if (n2 != 0 && spmEvery == 0) AddNegligibleB(st, ax, hasY ? ay : null, sPrev, eNow, kerr / A, passW);
             return st;
         }
+
+        private static void AddNegligibleB(PassStats st, Complex[] ax, Complex[] ay, double[] sPrev, double eNow, double kerrPerArea, double passW)
+        {
+            var sEnd = TimePower(ax, ay); double pk = 0, inv = eNow > 0 ? 1 / eNow : 0;
+            for (int i = 0; i < sEnd.Length; i++) pk = Math.Max(pk, 0.5 * (sPrev[i] + sEnd[i] * inv));
+            st.BIntegralRad += kerrPerArea * passW * pk;
+        }
+
+        private static Complex[] Mul(Complex[] a, Complex[] b) { var r = new Complex[a.Length]; for (int i = 0; i < a.Length; i++) r[i] = a[i] * b[i]; return r; }
 
         /// <summary>Spontaneous emission into the signal mode (one spatial mode, the signal polarisation): returns its energy.</summary>
         private double AddAse(Complex[] ax, FrequencyGrid g, GridData d, int j, double dz)
@@ -514,7 +564,7 @@ namespace UltrafastEngine.Gain
                 double w = d.OmegaAbs[i], se = d.SigmaE[i];
                 if (w <= 0 || se <= 0) continue;
                 double e = Hbar * w * se * n2 * dz;            // mean energy added to this bin (J)
-                double u1 = Math.Max(1e-300, Ase.NextDouble()), u2 = Ase.NextDouble();
+                double u1 = Math.Max(1e-300, NextAse()), u2 = NextAse();
                 double amp = Math.Sqrt(-Math.Log(u1) * e * n / g.DTime);
                 var z = Complex.FromPolarCoordinates(amp, 2 * Math.PI * u2);
                 double before = ax[i].Real * ax[i].Real + ax[i].Imaginary * ax[i].Imaginary;
@@ -524,11 +574,32 @@ namespace UltrafastEngine.Gain
             return tot;
         }
 
-        private static double PeakPower(Complex[] ax, Complex[] ay)
+        /// <summary>Sum of |a|^2 over the spectrum (both components): proportional to the pulse energy.</summary>
+        private static double SpectralEnergy(Complex[] ax, Complex[] ay)
         {
-            var tx = SpectralTransform.FreqToTime(ax); var ty = ay != null ? SpectralTransform.FreqToTime(ay) : null; double pk = 0;
-            for (int i = 0; i < tx.Length; i++) pk = Math.Max(pk, tx[i].Real * tx[i].Real + tx[i].Imaginary * tx[i].Imaginary + (ty != null ? ty[i].Real * ty[i].Real + ty[i].Imaginary * ty[i].Imaginary : 0));
-            return pk;
+            double e = 0;
+            for (int i = 0; i < ax.Length; i++) e += ax[i].Real * ax[i].Real + ax[i].Imaginary * ax[i].Imaginary + (ay != null ? ay[i].Real * ay[i].Real + ay[i].Imaginary * ay[i].Imaginary : 0);
+            return e;
+        }
+
+        /// <summary>
+        /// Logarithmic mean (b - a) / ln(b / a): the mean of a quantity growing exponentially from a to b (a series near a = b, 0 if
+        /// either is not positive). Used for the SPM phase and B-integral of a slice with gain or absorption.
+        /// </summary>
+        public static double LogMean(double a, double b)
+        {
+            if (!(a > 0) || !(b > 0)) return 0.5 * (Math.Max(0, a) + Math.Max(0, b));
+            double x = b / a - 1;
+            if (Math.Abs(x) < 1e-4) return a * (1 + x / 2 - x * x / 12 + x * x * x / 24);
+            return (b - a) / Math.Log(b / a);
+        }
+
+        /// <summary>The power |A(t)|^2 (both components) of a spectrum, W.</summary>
+        private static double[] TimePower(Complex[] ax, Complex[] ay)
+        {
+            var tx = SpectralTransform.FreqToTime(ax); var ty = ay != null ? SpectralTransform.FreqToTime(ay) : null; var p = new double[tx.Length];
+            for (int i = 0; i < tx.Length; i++) p[i] = tx[i].Real * tx[i].Real + tx[i].Imaginary * tx[i].Imaginary + (ty != null ? ty[i].Real * ty[i].Real + ty[i].Imaginary * ty[i].Imaginary : 0);
+            return p;
         }
 
         /// <summary>
@@ -579,18 +650,41 @@ namespace UltrafastEngine.Gain
 
         /// <summary>
         /// Factor s on the small-signal exponents of a slice so that its energy gain matches Frantz-Nodvik:
-        /// G = ln(1 + G0 (e^x - 1)) / x with x = F / F_sat; s = ln G / ln G0.
+        /// G = ln(1 + G0 (e^x - 1)) / x with x = F / F_sat; s = ln G / ln G0. Evaluated with log1p and expm1 (<see cref="Log1p"/>, <see cref="Expm1"/>):
+        /// ln(1 + G0 (e^x - 1)) written plainly loses its relative accuracy for small x (cancellation in e^x - 1 and in 1 + small), an error of up to
+        /// 4e-8 in ln G per slice that adds up over the slices; for x to 0, s = 1 - (G0 - 1) x / (2 ln G0) + O(x^2).
         /// </summary>
         public static double FrantzNodvikScale(double fluence, double fsat, double g0)
         {
             if (!(g0 > 0) || Math.Abs(Math.Log(g0)) < 1e-12 || !(fsat > 0)) return 1;
             double x = fluence / fsat;
-            if (x < 1e-9) return 1;
-            double lnArg = x < 700 ? Math.Log(1 + g0 * (Math.Exp(x) - 1)) : x + Math.Log(g0);
+            if (!(x > 0)) return 1;
+            double lnArg = x < 700 ? Log1p(g0 * Expm1(x)) : x + Math.Log(g0);
             if (!(lnArg > 0)) return 1;
             double lnG = Math.Log(lnArg / x);
             double s = lnG / Math.Log(g0);
             return Math.Max(0, Math.Min(1, s));
+        }
+
+        /// <summary>e^x - 1 to a few ulps for every x (Kahan's form (u - 1) x / ln u with u = e^x; .NET's ExpM1 is Exp(x) - 1, and net48 has none).</summary>
+        public static double Expm1(double x)
+        {
+            if (Math.Abs(x) < 1e-5) return x + x * x / 2 + x * x * x / 6;
+            double u = Math.Exp(x);
+            if (u == 1.0) return x;
+            double um1 = u - 1.0;
+            if (um1 == -1.0) return -1.0;
+            if (double.IsInfinity(u)) return u;
+            return um1 * x / Math.Log(u);
+        }
+
+        /// <summary>ln(1 + y) to a few ulps for every y > -1 (Goldberg's form ln(u) y / (u - 1) with u = 1 + y).</summary>
+        public static double Log1p(double y)
+        {
+            double u = 1.0 + y;
+            if (u == 1.0) return y;
+            if (double.IsInfinity(u)) return Math.Log(u);
+            return Math.Log(u) * y / (u - 1.0);
         }
 
         // ------------------------------------------------------------------------------------------ fast (energy) model
@@ -642,6 +736,15 @@ namespace UltrafastEngine.Gain
             return gained;
         }
 
+        /// <summary>The arrival groups of the field [m n + i] in space, taken from the transverse point with the most energy.</summary>
+        private int[][] GroupsOfPeakCell(Complex[] E, FrequencyGrid g, int segments)
+        {
+            int n = g.N, best = 0; double be = -1;
+            for (int m = 0; m < Basis.M; m++) { double e = 0; for (int i = 0; i < n; i++) e += E[m * n + i].Real * E[m * n + i].Real + E[m * n + i].Imaginary * E[m * n + i].Imaginary; e *= CellArea[m]; if (e > be) { be = e; best = m; } }
+            var row0 = new Complex[n]; Array.Copy(E, best * n, row0, 0, n);
+            return ArrivalGroups(row0, null, g, segments);
+        }
+
         /// <summary>
         /// One pass of a spatial field E (k-space layout [m * n + i] on <see cref="Basis"/>) through the crystal:
         /// per slice a half step of the linear operator (host dispersion + diffraction), gain per transverse cell,
@@ -653,6 +756,7 @@ namespace UltrafastEngine.Gain
             var st = new PassStats(); object lk = new object();
             var omc = g.OmegaAbsolute.Select(w => w / C).ToArray();
             int[][] groups = null;
+            if (DevicePassSpatial(Ek, d, halfStepK, n2, props, segments, reverse, st)) return st;
             for (int jj = 0; jj < Nz; jj++)
             {
                 int j = reverse ? Nz - 1 - jj : jj; double z = (j + 0.5) * dz;
@@ -661,10 +765,7 @@ namespace UltrafastEngine.Gain
                 if (jj == 0 && segments > 1)
                 {
                     // arrival order from the most energetic transverse point
-                    int best = 0; double be = -1;
-                    for (int m = 0; m < M; m++) { double e = 0; for (int i = 0; i < n; i++) e += Ek[m * n + i].Real * Ek[m * n + i].Real + Ek[m * n + i].Imaginary * Ek[m * n + i].Imaginary; e *= CellArea[m]; if (e > be) { be = e; best = m; } }
-                    var row0 = new Complex[n]; Array.Copy(Ek, best * n, row0, 0, n);
-                    groups = ArrivalGroups(row0, null, g, segments);
+                    groups = GroupsOfPeakCell(Ek, g, segments);
                 }
                 double[] dn = props?.IndexChange != null ? props.IndexChange.AtPoints(Basis.X, Basis.Y, z) : null;
                 double[] al = props?.Absorption != null ? props.Absorption.AtPoints(Basis.X, Basis.Y, z) : null;
@@ -673,6 +774,7 @@ namespace UltrafastEngine.Gain
                 Parallel.For(0, M, () => (0.0, 0.0, 0.0), (m, _, acc) =>
                 {
                     var row = new Complex[n]; Array.Copy(Ek, m * n, row, 0, n);
+                    double eIn = n2 != 0 ? SpectralEnergy(row, null) : 0;
                     if (dn != null || al != null)
                         for (int i = 0; i < n; i++) row[i] *= Complex.Exp(new Complex(-(al != null ? 0.5 * al[m] : 0) * dz, (dn != null ? omc[i] * dn[m] : 0) * dz));
                     // spatial fields are sqrt(W/m^2): photons and energy per m^2 of this point
@@ -680,9 +782,12 @@ namespace UltrafastEngine.Gain
                     double pk = 0;
                     if (n2 != 0)
                     {
+                        // the intensity grew (or decayed) exponentially through the slice: the phase uses the end intensity times the
+                        // exponential-mean length dz logmean(E_in, E_out) / E_out (exact for a shape-preserving pulse, see Pass1D)
+                        double eOut = SpectralEnergy(row, null), leff = eOut > 0 ? dz * LogMean(eIn, eOut) / eOut : dz;
                         SpectralTransform.FreqToTimeInPlace(row);
                         double sc = n2s != null ? n2s[m] : 1;
-                        for (int i = 0; i < n; i++) { double I = row[i].Real * row[i].Real + row[i].Imaginary * row[i].Imaginary, phi = (g.OmegaCenter / C) * sc * n2 * I * dz; row[i] *= Complex.FromPolarCoordinates(1, phi); pk = Math.Max(pk, phi); }
+                        for (int i = 0; i < n; i++) { double I = row[i].Real * row[i].Real + row[i].Imaginary * row[i].Imaginary, phi = (g.ReportOmega / C) * sc * n2 * I * leff; row[i] *= Complex.FromPolarCoordinates(1, phi); pk = Math.Max(pk, phi); }
                         SpectralTransform.TimeToFreqInPlace(row);
                     }
                     Array.Copy(row, 0, Ek, m * n, n);

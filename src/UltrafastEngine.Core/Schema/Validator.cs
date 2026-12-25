@@ -43,6 +43,8 @@ namespace UltrafastEngine.Schema
             if (sys.Materials != null)
                 foreach (var kv in sys.Materials)
                     if (kv.Value.Kind == JsonKind.Object) CheckObject(kv.Value.AsObject(), OptionRegistry.Get("material", ""), "Material '" + kv.Key + "'", w);
+            var sysSignals = OptionRegistry.Get("system", "")?.AllParams().FirstOrDefault(p => p.Name == "signals");
+            if (sys.SignalsJson != null && sysSignals != null) CheckObject(new JsonObject().Set("signals", sys.SignalsJson), new ComponentSpec("system", "") { Params = { sysSignals } }, "System file", w);
             return w.Distinct().ToList();
         }
 
@@ -67,6 +69,9 @@ namespace UltrafastEngine.Schema
             return w.Distinct().ToList();
         }
 
+        /// <summary>Keys of a study or evaluate command that are not study keys (a request with the study keys inline).</summary>
+        private static readonly string[] CommandKeys = { "command", "study", "history", "progressCallback", "points", "open" };
+
         /// <summary>Unknown or mistyped keys of a study (top level, parameters, objective, sensitivity, coherence).
         /// <paramref name="inline"/>: the study keys sit in an API request, which also carries "command" and "study".</summary>
         public static List<string> CheckStudy(JsonObject study, bool inline = false)
@@ -75,7 +80,7 @@ namespace UltrafastEngine.Schema
             var spec = OptionRegistry.Get("study", "");
             if (study == null || spec == null) return w;
             var o = study;
-            if (inline) { o = new JsonObject(); foreach (var kv in study) if (kv.Key != "command" && kv.Key != "study") o.Set(kv.Key, kv.Value); }
+            if (inline) { o = new JsonObject(); foreach (var kv in study) if (!CommandKeys.Contains(kv.Key)) o.Set(kv.Key, kv.Value); }
             CheckObject(o, spec, "Study", w);
             return w.Distinct().ToList();
         }
@@ -112,14 +117,21 @@ namespace UltrafastEngine.Schema
                     if (fs != null) CheckObject(kv.Value.AsObject(), fs, where + "." + kv.Key, warnings);
                     continue;
                 }
-                if (p.Type == ParamType.Object && p.ObjectRef != null && kv.Value.Kind == JsonKind.Object)
+                if (p.IsMap && p.ObjectRef != null && kv.Value.Kind == JsonKind.Object)
+                {
+                    var sub = Resolve(p.ObjectRef);
+                    if (sub != null)
+                        foreach (var e in kv.Value.AsObject())
+                            if (e.Value != null && e.Value.Kind == JsonKind.Object) CheckObject(e.Value.AsObject(), sub, where + "." + kv.Key + "." + e.Key, warnings);
+                }
+                else if (p.Type == ParamType.Object && p.ObjectRef != null && kv.Value.Kind == JsonKind.Object)
                 {
                     var sub = Resolve(p.ObjectRef);
                     if (sub != null) CheckObject(kv.Value.AsObject(), sub, where + "." + kv.Key, warnings);
                 }
-                else if (p.Type == ParamType.Array && p.ObjectRef != null && kv.Value.Kind == JsonKind.Array)
+                else if ((p.Type == ParamType.Array && p.ObjectRef != null || p.ListRef != null) && kv.Value.Kind == JsonKind.Array)
                 {
-                    var sub = Resolve(p.ObjectRef);
+                    var sub = Resolve(p.ListRef ?? p.ObjectRef);
                     int k = 0;
                     if (sub != null) foreach (var item in kv.Value.AsArray()) { if (item.Kind == JsonKind.Object) CheckObject(item.AsObject(), sub, where + "." + kv.Key + "[" + k + "]", warnings); k++; }
                 }
@@ -157,7 +169,7 @@ namespace UltrafastEngine.Schema
                     if (v.Kind != JsonKind.String) return p.Enum != null ? "one of " + string.Join(", ", p.Enum.Select(x => "\"" + x + "\"")) + (p.AllowBool ? " (or true / false)" : "") : "a string";
                     if (p.Enum != null && !p.Enum.Contains(v.AsString(), StringComparer.OrdinalIgnoreCase)) return "one of " + string.Join(", ", p.Enum.Select(x => "\"" + x + "\""));
                     return null;
-                case ParamType.Object: return v.Kind == JsonKind.Object || (p.ObjectRef != null && v.Kind == JsonKind.String) ? null : "an object";
+                case ParamType.Object: return v.Kind == JsonKind.Object || (p.ListRef != null && v.Kind == JsonKind.Array) || (p.ObjectRef != null && !p.IsMap && v.Kind == JsonKind.String) ? null : "an object";
                 case ParamType.Array: return v.Kind == JsonKind.Array ? null : "an array";
                 case ParamType.NumberOrArray: return v.Kind == JsonKind.Number || v.Kind == JsonKind.Array ? null : "a number or an array of numbers";
                 default: return null;

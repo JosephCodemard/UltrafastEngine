@@ -13,24 +13,30 @@ namespace UltrafastEngine.Physics
     /// Delta n(t) from expressions. Variables: t (co-moving, s), t_lab (s), t_arrival (s), z (m, within the
     /// element), L (element length, m), I, Ix, Iy (cycle-averaged intensity, W/m^2), I_inst (instantaneous
     /// intensity; = I in envelope mode), E (real field, sqrt(W)/m; 0 in envelope mode), omega0, lambda0, Aeff,
-    /// plus any "params". JSON:
+    /// plus any "params" and the run's signals (a bare V is the signal at t_lab, or at t for a co-moving signal). JSON:
     /// <code>{"kind":"expression", "expr":"n2x*I + dn0*sin(2*pi*t_lab/T)", "exprIm":"0",
     ///  "params":{"n2x":1e-20,"dn0":1e-5,"T":2.7e-15}, "carrierResolved": true}</code>
     /// </summary>
-    public sealed class ExpressionTimeResponse : ITimeDomainResponse, IDeviceTimeResponse, IResponseMemory
+    public sealed class ExpressionTimeResponse : ITimeDomainResponse, IDeviceTimeResponse, IResponseMemory, ISignalReader, ILabTimeResponse
     {
+        /// <summary>True when an expression reads t_lab or t_arrival (a bare lab signal reads t_lab): the response turns along the element.</summary>
+        public bool DependsOnLabTime => ReadsLab(_re) || ReadsLab(_im);
+        private static bool ReadsLab(CompiledExpression e) => e != null && (e.UsedVariables.Contains("t_lab") || e.UsedVariables.Contains("t_arrival"));
+        /// <summary>The run's signals the expressions resolve (empty when none are declared).</summary>
+        public SignalSet Signals { get; }
         /// <summary>Declared memory of the response (key <c>memoryS</c>, s; NaN if not given): the grid planner makes the window hold it.</summary>
         public double MemoryS { get; }
         public static readonly string[] Vars = { "t", "t_lab", "t_arrival", "z", "L", "I", "Ix", "Iy", "I_inst", "E", "omega0", "lambda0", "Aeff", "x", "y", "r", "theta", "spatial", "F" };
         private readonly CompiledExpression _re, _im;
         public bool NeedsCarrierResolution { get; }
-        public ExpressionTimeResponse(ModelSpec s)
+        public ExpressionTimeResponse(ModelSpec s, SignalSet signals = null)
         {
             var p = s.Params();
+            Signals = signals ?? SignalSet.Empty;
             string re = s.Json.GetString("expr") ?? s.Json.GetString("exprRe") ?? "0";
-            _re = CompiledExpression.Compile(re, Vars, p);
+            _re = CompiledExpression.Compile(re, Vars, p, Signals);
             string im = s.Json.GetString("exprIm");
-            if (!string.IsNullOrEmpty(im)) _im = CompiledExpression.Compile(im, Vars, p);
+            if (!string.IsNullOrEmpty(im)) _im = CompiledExpression.Compile(im, Vars, p, Signals);
             NeedsCarrierResolution = s.Json.GetBool("carrierResolved", false);
             MemoryS = s.GetDouble("memoryS", double.NaN);
         }
@@ -39,6 +45,16 @@ namespace UltrafastEngine.Physics
             re = _re.ToC(variable, used); im = _im?.ToC(variable, used);
             return re != null && (_im == null || im != null);
         }
+
+        public void Probe(IReadOnlyDictionary<string, double[]> variables, int n, bool single, double[] re, double[] im)
+        {
+            var r = single ? _re.EvaluateSinglePrecision(variables, n, Signals) : _re.Evaluate(variables, n, Signals);
+            Array.Copy(r, re, n);
+            if (_im != null) Array.Copy(single ? _im.EvaluateSinglePrecision(variables, n, Signals) : _im.Evaluate(variables, n, Signals), im, n);
+        }
+
+        /// <summary>The signals that keep this response on the CPU (table and callback signals read with a time argument); empty otherwise.</summary>
+        public IReadOnlyList<string> CpuOnlySignals => _re.CpuOnlySignals().Concat(_im?.CpuOnlySignals() ?? new string[0]).Distinct().ToList();
 
         public string Description => "expression dn = \"" + _re.Text + "\"" + (_im != null ? " + i(\"" + _im.Text + "\")" : "") + (NeedsCarrierResolution ? " [carrier-resolved]" : "");
 
@@ -64,15 +80,17 @@ namespace UltrafastEngine.Physics
                 { "theta", new[] { Math.Atan2(c.Y, c.X) } }, { "spatial", new[] { c.Spatial ? 1.0 : 0.0 } },
                 { "F", Fluence(c) }
             };
-            var r = _re.Evaluate(b, n);
+            var r = _re.Evaluate(b, n, c.Signals);
             Array.Copy(r, dnRe, n);
-            if (_im != null) { var q = _im.Evaluate(b, n); Array.Copy(q, dnIm, n); }
+            if (_im != null) { var q = _im.Evaluate(b, n, c.Signals); Array.Copy(q, dnIm, n); }
         }
     }
 
     /// <summary>Delta n(t) from a registered callback (C#, Python, C/C++).</summary>
-    public sealed class CallbackTimeResponse : ITimeDomainResponse, IResponseMemory
+    public sealed class CallbackTimeResponse : ITimeDomainResponse, IResponseMemory, ISignalReader
     {
+        /// <summary>The run's signals (ResponseContext.Signal gives one on the context's time axis).</summary>
+        public SignalSet Signals { get; set; } = SignalSet.Empty;
         private readonly TimeResponseCallback _cb; private readonly string _name;
         public bool NeedsCarrierResolution { get; }
         /// <summary>Declared memory of the response (key <c>memoryS</c>, s; NaN if not given): the grid planner makes the window hold it.</summary>
@@ -97,6 +115,12 @@ namespace UltrafastEngine.Physics
             im = "(((" + b + " * " + c + ") / (2.0 * " + variable("omega0") + ")) * " + variable("I") + ")";
             return true;
         }
+        public void Probe(IReadOnlyDictionary<string, double[]> variables, int n, bool single, double[] re, double[] im)
+        {
+            Func<double, double> f = single ? (Func<double, double>)CompiledExpression.ToSingle : v => v;
+            double b = f(Beta), c = f(PhysicalConstants.SpeedOfLightMPerS);
+            for (int i = 0; i < n; i++) im[i] = f(f(f(b * c) / f(2 * f(variables["omega0"][i]))) * f(variables["I"][i]));
+        }
         public string Description => "two-photon absorption beta = " + Beta.ToString("G4", System.Globalization.CultureInfo.InvariantCulture) + " m/W";
         public void Evaluate(ResponseContext c, double[] dnRe, double[] dnIm)
         {
@@ -120,12 +144,17 @@ namespace UltrafastEngine.Physics
         public Chi2Response(double deff, double period, double n0) { Deff = deff; PeriodM = period; N0Override = n0; }
         public bool NeedsCarrierResolution => true;
         public string Description => "chi(2): d_eff = " + (Deff * 1e12).ToString("G4", System.Globalization.CultureInfo.InvariantCulture) + " pm/V" + (PeriodM > 0 ? ", QPM period " + (PeriodM * 1e6).ToString("G5", System.Globalization.CultureInfo.InvariantCulture) + " um" : "");
+        /// <summary>The index change per unit of the field e(t) at z (quasi-phase matching by the sign) for the area and carrier index.</summary>
+        internal double Coefficient(double z, double aeff, double carrierIndex)
+        {
+            double n0 = N0Override > 0 ? N0Override : (carrierIndex > 0 ? carrierIndex : 1.0);
+            double sign = PeriodM > 0 ? (Math.Sin(2 * Math.PI * z / PeriodM) >= 0 ? 1 : -1) : 1;
+            return sign * Deff / n0 / Math.Sqrt(n0 * PhysicalConstants.SpeedOfLightMPerS * 8.8541878128e-12 * aeff);
+        }
         public void Evaluate(ResponseContext c, double[] dnRe, double[] dnIm)
         {
             if (!c.CarrierResolved || c.Field == null) return;   // averages to zero on an envelope
-            double n0 = N0Override > 0 ? N0Override : (c.N0 > 0 ? c.N0 : 1.0);
-            double sign = PeriodM > 0 ? (Math.Sin(2 * Math.PI * c.Z / PeriodM) >= 0 ? 1 : -1) : 1;
-            double k = sign * Deff / n0 / Math.Sqrt(n0 * PhysicalConstants.SpeedOfLightMPerS * 8.8541878128e-12 * c.EffectiveAreaM2);
+            double k = Coefficient(c.Z, c.EffectiveAreaM2, c.N0);
             for (int i = 0; i < c.N; i++) dnRe[i] = k * c.Field[i];
         }
     }
@@ -142,6 +171,11 @@ namespace UltrafastEngine.Physics
             var n = CompiledExpression.CLiteral(N2);
             re = n == null ? null : "(" + n + " * " + variable("I") + ")";
             return re != null;
+        }
+        public void Probe(IReadOnlyDictionary<string, double[]> variables, int n, bool single, double[] re, double[] im)
+        {
+            Func<double, double> f = single ? (Func<double, double>)CompiledExpression.ToSingle : v => v;
+            for (int i = 0; i < n; i++) re[i] = f(f(N2) * f(variables["I"][i]));
         }
         public string Description => "additional Kerr n2 = " + N2.ToString("G4", System.Globalization.CultureInfo.InvariantCulture) + " m^2/W";
         public void Evaluate(ResponseContext c, double[] dnRe, double[] dnIm) { for (int i = 0; i < c.N; i++) dnRe[i] = N2 * c.Intensity[i]; }
@@ -171,6 +205,9 @@ namespace UltrafastEngine.Physics
     {
         private double[] _w, _t, _phi, _gd; private bool _hold;
         public string Description { get; private set; }
+        /// <summary>The range of the table (rad/s).</summary>
+        public double MinOmega => _w[0];
+        public double MaxOmega => _w[_w.Length - 1];
         public static TableFilter FromSpec(ModelSpec s)
         {
             var wl = BuiltInModels.WavelengthsM(s);

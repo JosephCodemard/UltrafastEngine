@@ -158,7 +158,7 @@ namespace UltrafastEngine.Plugins.Coatings
         // ------------------------------------------------------------------------------------------------------------ Monte Carlo
         public static JsonObject MonteCarlo(JsonObject req)
         {
-            var stack = Stack.FromJson(req.GetObject("stack"));
+            var stack = Stack.FromRequest(req);
             var wl = req.GetDoubleArray("wavelengthsM") ?? throw new JsonException("coatings.monte_carlo needs wavelengthsM (m).");
             if (wl.Length < 1) throw new JsonException("wavelengthsM is empty.");
             for (int i = 1; i < wl.Length; i++) if (!(wl[i] > wl[i - 1])) throw new JsonException("wavelengthsM must increase.");

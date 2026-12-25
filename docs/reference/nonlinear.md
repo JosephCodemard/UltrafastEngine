@@ -7,16 +7,31 @@ the B-integral the engine reports, the Kerr lens of a 1-D beam, the carrier-reso
 Conventions are those of [Concepts](../concepts.md#the-pulse): E(t) = Re{A(t) exp(−iω0t)}, intensity I = |A|²/A_eff,
 the co-moving frame.
 
+Related terms and models have pages of their own:
+
+* absorbers, [populations](ionization.md#user-populations) and plasma, also when they
+  [persist between passes](ionization.md#populations-that-persist-between-passes):
+  [saturable and reverse-saturable absorbers](ionization.md#saturable-and-reverse-saturable-absorbers),
+  [ions that ionise again](ionization.md#ions-that-ionise-again),
+  [attachment](ionization.md#attachment-and-negative-ions), [electrons and holes](ionization.md#electrons-and-holes) and the
+  [hot-electron temperature](ionization.md#hot-electron-temperature);
+* [four-wave mixing between the fields of a crystal](crystals.md#four-wave-mixing-between-the-fields);
+* [THz generation and dispersion](thz.md), with the carrier-resolved model;
+* [backward waves](bidirectional.md): reflecting faces, Bragg gratings and counter-propagating pulses.
+
 ## Keys
 
 The keys that matter; every key with its default is in the [option reference](options.md).
 
 | where | keys |
 |---|---|
-| material ([`material`](options.md#material)) | `n2` (m²/W), `raman` (a delayed-response model, below), `ramanFraction`, `kerrAnisotropy` |
-| element ([`nonlinearMedium`](options.md#nonlinearmedium)) | `nonlinear`, `n2` and `kerrAnisotropy` (override the material's), `raman`, `fR`, `selfSteepening`, `kerrLens`, `kerrLensModel`, `kerrCutAxis`, `kerrAzimuthDeg`, `timeResponse`, `replaceKerr`, `beam` |
+| material ([`material`](options.md#material)) | `n2` (m²/W), `n4M4PerW2`, `n6M6PerW3`, `kerrSaturationIntensityWPerM2`, `n2Spectrum`, `raman` (a delayed-response model, below), `ramanFraction`, `kerrAnisotropy` |
+| element ([`nonlinearMedium`](options.md#nonlinearmedium)) | `nonlinear`, `n2`, `n4M4PerW2`, `n6M6PerW3`, `kerrSaturationIntensityWPerM2`, `n2Spectrum` and `kerrAnisotropy` (override the material's), `raman`, `fR`, `selfSteepening`, `kerrLens`, `kerrLensModel`, `kerrCutAxis`, `kerrAzimuthDeg`, `timeResponse`, `replaceKerr`, `beam` |
 | run spec [`physics`](options.md#physics) | `nonlinear`, `selfSteepening`, `raman`, `fieldMode` (`auto`, `envelope`, `carrier`), `fieldHarmonic` (default 3), `polarization` (`jones`, `scalar`) |
 | run spec [`stepper`](options.md#stepper) | `method` (`adaptive`, `rk4ip`), `tolerance` (1e-6), `maxPhasePerStepRad` (0.01), `maxAreaChangePerStep` (0.05), `minStepM`, `maxStepM`, `maxSteps`, `steps` |
+
+Bulk elements have no `shockTimeS`: their self-steepening factor is 1 + Ω/ω0. Only fibres take a set shock time. The fifth- and seventh-order terms (n4, n6) and a saturating Kerr law are [built in](#higher-order-and-saturating-kerr).
+With self-steepening the conserved quantity of the Kerr term is not the energy but the photon number weighted by the shock factor, Σ |A(Ω)|² / (1 + Ω τ_shock) (for the default τ_shock = 1/ω0 this is the usual photon number Σ |A|² / ω). A fibre with its own shock time (the 0.56 fs of the supercontinuum benchmark against 1/ω0 = 0.44 fs at 835 nm) therefore changes the plain photon number Σ |A|² / ω by about 1 % without Raman and 4 % with it over an octave-wide spectrum; the weighted number stays constant to 1e-4 (`DudleyTests.ShockTerm_*`). Raman scattering moves photons to lower frequencies and lowers the energy but leaves this number unchanged.
 
 The delayed-response kinds and their parameters are under *Model kinds* in the option reference
 ([`silica`](options.md#delayedresponse-silica), [`linAgrawal`](options.md#delayedresponse-linagrawal),
@@ -44,7 +59,9 @@ follows the element's beam model, so the focusing inside a multipass-cell pass i
 cross-phase modulation with the coherent term of an isotropic χ(3), the delayed response with its isotropic (h_a) and
 anisotropic (h_b) parts, self-steepening (the factor 1 + Ω/ω0, `selfSteepening`; a fibre may set its own shock time and a
 frequency-dependent area: [Fibres](fibers.md#frequency-dependent-effective-area)), and user responses
-Δn_user(t, t_lab, z, I, ...) (`timeResponse`). With γ = n2 ω0 / (c A_eff) this is the generalised nonlinear Schrödinger
+Δn_user(t, t_lab, z, I, ...) (`timeResponse`), and the time-varying part of an index or attenuation override that reads
+`t` or `t_lab` ([Time in the index](models.md#time-in-the-index)). That last part is weighted by ω/c at each frequency
+whatever the self-steepening setting (as a static index is), so a slow change delays the pulse by Δn L/c. With γ = n2 ω0 / (c A_eff) this is the generalised nonlinear Schrödinger
 equation of Agrawal (*Nonlinear Fiber Optics*) and Dudley, Genty & Coen (Rev. Mod. Phys. 78, 1135 (2006)). A purely <!-- style: ignore -->
 x-polarised pulse in an isotropic medium propagates A_x only (half the cost); for it the split of the delayed response
 does not matter (h_a + h_b = h_R).
@@ -148,7 +165,32 @@ intense time slice at the centre of the beam. Two averages are reported beside i
 
 Spatial and crystal elements report only the peak.
 
+The steppers integrate B over z with Simpson's rule on each step: the rates at the start and the end of the step, and at
+the middle the mean of the second and third Runge-Kutta stages. For a step of nonlinear phase φ, either stage alone reads
+|A|² too high or too low by φ²/4; their mean is right to order φ⁴. No extra nonlinear evaluation is needed. The trapezoid
+rule used before 1.0.0 read B 0.05 % low for a beam focused into a gas cell at the default tolerance, because the step is
+longest at the waist, where the curvature of 1/A_eff(z) is largest. Only the reported B changed; the field did not. The
+reported B of a dispersionless Kerr medium with a Gaussian beam now equals k0 n2 I0 L_eff to within 3 × 10⁻⁵ at the
+default tolerance. This holds at 515 nm, 1030 nm and 2 µm (test `BIntegralQuadratureTests`).
+
+Four things to include when you compare B with k0 n2 I0 L_eff by hand:
+
+* Inside a medium of index n the Rayleigh range of a waist w0 is z_R = π n w0² / (M² λ), with λ the vacuum wavelength. In
+  2 bar of argon this makes L_eff about 4 × 10⁻⁴ longer than the vacuum formula gives.
+* A gas n2 in the catalogue is given per bar at 273.0 K (the engine's catalogue convention). The engine
+  scales it with p · 273.0 / T. Using 273.15 K in the hand formula makes it 5.5 × 10⁻⁴ too high.
+* Group-velocity dispersion acting on the SPM chirp lowers the peak power along the path, so B falls below the formula.
+  To first order, at the peak of a sech² pulse, ΔB / B = −(2 β2 / T0²) (1 / B) ∫₀^L b(z) [∫₀^z B(z′) dz′] dz, with b(z) the
+  B per metre, B(z) the B accumulated up to z and T0 = τ_FWHM / 1.763. For a constant area this is −β2 B L / (3 T0²). In a gas
+  β2 and B both grow with the pressure, so the term grows as p². In the 0.55 m argon cell of tutorial 4 (220 fs, waist in
+  the middle) it is −2.0 × 10⁻⁵ at 1 bar, −8.0 × 10⁻⁵ at 2 bar and −3.2 × 10⁻⁴ at 4 bar. Without self-steepening the engine
+  agrees with this to 1 × 10⁻⁶ (test `BIntegralQuadratureTests`).
+* Self-steepening lowers B further, at second order in B: about −1.1 × 10⁻⁵ at 220 fs and B = 0.43 rad, −4.3 × 10⁻⁵ at
+  B = 0.87 rad, and −4.6 × 10⁻⁴ at 10 fs and B = 0.13 rad (no dispersion).
+
 ### Raman models
+
+The gas Raman responses (rotational orientation and the vibrational Q-branch Stokes line, with density-dependent dephasing) are on the [Gases](gases.md#vibrational-raman-q-branch-stokes-line) page.
 
 The delayed response h_R(t) is a material property (`"raman"` in a material, or on a `bulk` / `fiber` element), with
 the Raman fraction fR:
@@ -169,6 +211,11 @@ one third of its Gaussian width except mode 2 (100 cm⁻¹: Gaussian 110.42, Lor
 is 2 cm⁻¹ on one of thirteen modes. The default fR of 0.18 is the value commonly used for silica; set `fR` to use another.
 
 Molecular gases have their rotational Raman response as an anisotropic tensor response instead ([Gases](gases.md)).
+
+**Overrides.** A `raman` override in `add` mode adds a delayed response to the material's or the element's own; the
+parts are scaled to unit integral and averaged, so the kernel keeps unit sum and fR stays the base's
+([Models: modes](models.md#modes)). An `n2` override in `add` or `transform` mode changes the one n2 of an element; it
+may follow the carrier through `lambda0` / `omega0`, but the engine has no n2(ω) across the spectrum of a pulse.
 
 **Sampling.** Every kernel is sampled on the time grid and normalised there to unit sum, so the delayed fraction is
 exactly fR whatever the step (an analytic normalisation is off by a few % when the step is not much smaller than the
@@ -210,6 +257,8 @@ I0 = P / A_eff for the whole beam. The XPW beam is √3 narrower than the input 
 In the [carrier-resolved field model](#carrier-resolved-field-model) a cubic crystal is propagated with both real fields
 e_x, e_y (the record notes "vector (x, y) carrier-resolved propagation"); see the vector form there.
 
+A pulse with a y component in a medium with a [plasma](ionization.md#plasma) also runs this vector form: the plasma is isotropic and follows E_x² + E_y².
+
 ### Critical power
 
 The reported ratio of peak power to critical power (`criticalPowerRatio` in the element table, `peakPowerOverCritical`
@@ -245,9 +294,128 @@ seen by the nonlinear step, the B-integral and the reported peak intensity use t
 * The `n2` is the element's total (Kerr plus the delayed fraction at its adiabatic value); for pulses shorter than a
   delayed response the lens is somewhat weaker.
 * Off by default; with `off` every result is unchanged.
-* With beam tracking on and no `beam` on the element, the beam leaving the element is carried to the later elements
-  ([Components: Kerr-lensed beam](components.md#kerr-lensed-beam-after-a-kerrlens-element)); an element with its own `beam` keeps the
-  effect inside itself.
+* With beam tracking on and no `beam` on the element, the beam leaving the element is carried to the later elements, 1-D
+  nonlinear elements, crystals and gain media included
+  ([Components: Kerr-lensed beam](components.md#kerr-lensed-beam-after-a-kerrlens-element)). An element with its own `beam`
+  takes the intensity from it and applies the lens to the beam that arrives.
+* The envelope equation above is that of the ray equation x″ = −K(z) x, K = c n2 I0 / (n w_axis²). The engine integrates its
+  fundamental matrix on the same Runge-Kutta steps, so the lensed medium has a ray matrix M_K = [[A, B / n], [n C, D]] in the
+  reduced beam parameter q̂ = q / n, which maps any Gaussian beam through the same lens.
+
+## Higher-order and saturating Kerr
+
+Three keys extend the index change of the built-in Kerr term. Each can sit on a [material](options.md#material) or on an element
+(which wins over the material), and takes `replace`, `add` and `transform` [overrides](models.md#overrides) on an element.
+
+| key | unit | index change (linear light) |
+|---|---|---|
+| `n4M4PerW2` | m⁴/W² | n4 I², added to n2 I |
+| `n6M6PerW3` | m⁶/W³ | n6 I³, added to n2 I |
+| `kerrSaturationIntensityWPerM2` | W/m² | n2 I / (1 + I / I_sat) instead of n2 I |
+
+```json
+{ "id": "cell", "type": "bulk", "material": "FusedSilica", "lengthM": 0.003,
+  "n4M4PerW2": -2e-37, "n6M6PerW3": 6e-54, "beam": { "kind": "constant", "radiusM": 1e-4 } }
+```
+
+In Python, `ultrafast.build.material(...)` takes `n4_m4_per_w2`, `n6_m6_per_w3` and `kerr_saturation_intensity_w_per_m2`; element keys
+pass through `bulk(...)`. All three are zero or off by default and the engine ships no values: published n4 values disagree with each
+other, so take yours from a measurement of your material.
+
+* n4 and n6 are instantaneous: no Raman share, and they are not scaled by fR. The delayed Raman part of n2 stays as it is.
+* The saturating law applies to the instantaneous electronic part only (the isotropic terms, the coherent ⅓ term and the cubic
+  anisotropy); the delayed Raman part does not saturate. It is a phenomenological law, and it excludes n4 and n6: give one law.
+* `replaceKerr: true` switches all of them off with n2. A position-dependent `n2Scale` scales them by the same factor as n2.
+* The values are taken as given: they are not scaled with the pressure or density of a gas.
+* These terms are part of the reported B-integral (a user response is not) and of the grid planner's estimate. The critical power and
+  `kerrLens` use n2 only.
+* Gain elements and χ(2) crystals have their own nonlinearity and do not read these keys.
+* The device back-ends run these terms in envelope, spatial and carrier-resolved elements (checked on PoCL and an Apple GPU; UNVERIFIED on CUDA
+  hardware). Study ensembles do not take them: the points run one by one.
+
+### Polarisation
+
+The polarisation is that of an isotropic, Kleinman-symmetric instantaneous medium, proportional to (e·e)^k e of the field, averaged over
+a cycle and normalised to linear light. With I = |Ax|² + |Ay|² and P = Ax² + Ay² (as intensities), each component j sees the rate
+i k0 (α A_j + β A_j*), with
+
+α = n4 (4 I² + 2 |P|²) / 10 + n6 (8 I³ + 12 I |P|²) / 35,  β = 4 n4 I P / 10 + n6 (12 I² P + 3 P |P|²) / 35.
+
+Linear light sees n4 I² and n6 I³. Circular light sees (2/5) n4 I² and (8/35) n6 I³ (the analogue of ⅔ for n2). The
+[carrier-resolved model](#carrier-resolved-field-model) uses the instantaneous index change (2/5) n4 (e²)² + (8/35) n6 (e²)³, with e² the
+instantaneous intensity, which gives the same fundamental; raise `physics.fieldHarmonic` to 5 (n4) or 7 (n6) where the harmonics matter.
+In a medium without dispersion those harmonics are phase matched, and their back-action on the fundamental grows with length (1.2e-3 of
+the Kerr phase after 10 µm at n2 I of 3e-3, 1.2e-5 after 1 µm).
+
+In a flat-top pulse in a medium without dispersion the phase at the centre is exactly
+
+φ = (ω0 / c) L (n2 I + n4 I² + n6 I³),
+
+which the engine reproduces to 1e-5 (`HigherOrderKerrTests`).
+
+### Other saturating laws
+
+A user time response can carry any other law. It is added to the medium's own Kerr term (`mode: "add"`), and `I` is the cycle-averaged
+intensity in W/m²:
+
+```json
+"overrides": [
+  { "target": "global", "property": "timeResponse", "mode": "add",
+    "model": { "kind": "expression", "expr": "n4 * I^2 + n6 * I^3",
+               "params": { "n4": -2e-37, "n6": 6e-54 } } }
+]
+```
+
+A user response follows the intensity at each instant, is not part of the reported B-integral and forces the general solver path.
+
+## n2 across the spectrum
+
+`n2Spectrum`, on a material or on an element (which wins), makes n2 vary with frequency. It sets the **shape** only: the value at the
+element's carrier ω0 is the element's `n2`, and the propagation uses the ratio n2(ω) / n2(ω0).
+
+| kind | keys | n2(ω) |
+|---|---|---|
+| `table` | `wavelengthsM`, `n2M2PerW` | linear in frequency between the points, constant beyond the ends; a warning when the table's value at the carrier differs from `n2` by more than 1e-3 |
+| `expression` | `expr`, `params` | an expression of `lambda` (m) and `omega` (rad/s), up to a common factor |
+| `twoBand` | `bandGapEv` | the two-band dispersion of a solid, G2(ħω / Eg) |
+
+```json
+{ "id": "glass", "type": "bulk", "material": "FusedSilica", "lengthM": 0.002,
+  "n2Spectrum": { "kind": "twoBand", "bandGapEv": 9.0 }, "beam": { "kind": "constant", "radiusM": 1e-4 } }
+```
+
+In Python: `material(..., n2_spectrum=...)` or `bulk(..., n2Spectrum=...)` with `n2_spectrum_table`, `n2_spectrum_two_band` or
+`n2_spectrum_expression` from `ultrafast.build`. A run override with `property: "n2Spectrum"` replaces the model.
+
+The model is separable, χ(3)(ω; ω1, ω2, −ω3) ∝ q(ω) q(ω1) q(ω2) q(ω3) with q(ω) = (n2(ω) / n2(ω0))^(1/4). The χ(3) group (Kerr,
+Raman, cubic anisotropy, rotational Raman) is evaluated from B(ω) = q(ω) A(ω) and its rate is multiplied by q(ω), the form of the
+[frequency-dependent effective area](fibers.md#frequency-dependent-effective-area). It follows that
+
+* with self-steepening the photon number is conserved exactly, and without it the energy;
+* a narrow band at ω gets self-phase modulation with n2(ω);
+* a weak probe at ω_p beside a pump at ω_s gets the cross-phase 2 √(n2(ω_p) n2(ω_s)) I_s, the geometric mean. That is a statement of this
+  model, not of a measured χ(3).
+
+n4, n6, plasma, populations and user responses are not weighted. The reported B-integral takes n2 at the carrier times the intensity of
+the weighted field B, and the grid planner and `kerrLens` use n2 at the carrier. The number of frequencies that n2 is evaluated at is the
+grid's, so no resampling is involved.
+
+n2 must keep one sign over the pulse spectrum: where the ratio is zero or negative the χ(3) terms do not drive that frequency (a note),
+and a pulse with more than 1e-6 of its energy there is an error that names the wavelength range.
+
+**Two-band dispersion.** `twoBand` follows eq. (6) of M. Sheik-Bahae, D. J. Hagan and E. W. Van Stryland, Phys. Rev. Lett. 65, 96 (1990),
+with x = ħω / Eg:
+
+G2(x) = [−2 + 6x − 3x² − x³ − ¾x⁴ − ¾x⁵ + 2(1 − 2x)^(3/2) Θ(1 − 2x)] / (64 x⁶),
+
+with G2(0) = 7/512 and a change of sign near x = 0.7. The two ¾ coefficients are garbled in the scan that was read and were fixed by the
+requirement that G2 stays finite at x → 0. Only the refraction is used: the two-photon absorption that the same model implies above
+x = 0.5 is not added (give it as a `twoPhotonAbsorption` time response).
+
+On transverse grids `n2Spectrum` works with the envelope equation; `transverse.equation: "uppe"`, `transverse.longitudinal` and a cubic
+Kerr anisotropy are refused with it. It does not combine with a saturating Kerr law. The device back-ends run it (checked on PoCL and an
+Apple GPU, not on CUDA hardware) unless the element also has terms the spectrum does not act on (n4, n6, user or plasma responses): then it
+runs on the CPU, with a note.
 
 ## Carrier-resolved field model
 
@@ -298,7 +466,7 @@ cycles. Without dispersion and Raman, with self-steepening on, its Kerr equation
 carrier breaks (a carrier shock) near B = k0 n2 I0 z ≈ 1/4. For 10 fs at 2 µm and B = 0.1 the engine follows this
 solution to 5e-4 of the nonlinear change (the envelope model, without the harmonic, is 70 % off;
 `OneCycleTests.CarrierResolved_OneCyclePulse_FollowsTheSimpleWaveSolution`). A dispersionless full-field run far past
-B = 1/4 is therefore not meaningful; give the medium its dispersion, which phase-mismatches the harmonics. Input
+B = 1/4 is therefore not meaningful; give the medium its dispersion, which phase-mismatches the harmonics. The delay of the pulse centroid before the carrier shock follows the same solution (`FiberModeAreaTests.CarrierResolvedShockDelay_FollowsTheCharacteristicsSolution`, agreement 1e-4 up to 0.03 of the envelope shock distance); past it the flat-medium delay is a grid-regularised shock number (0.75 of the envelope model's at 0.3 to 0.6 of the envelope shock distance) with no closed form. With a phase-mismatched third harmonic the fundamental's delay approaches the envelope model's. To first order in γ P0 / Δk (Δk = k(3ω0) − 3 k(ω0)), the bound third harmonic B = −(γ / Δk)[A³ − (2/3) ∂t(A³) / (i ω0)] (its own shock factor and, in a quadratic-phase medium, its walk-off 2β2ω0 = Δk / ω0) feeds back on the fundamental, and the delay is 1 − (2/3)(γ / Δk) ∫P³ dt / ∫P² dt times the envelope model's, that is 1 − 0.544 γ P0 / Δk for a Gaussian. The engine follows this to 0.6 % (`CarrierResolvedShockDelay_MismatchedThirdHarmonic_FollowsTheCascadedShockLaw`, Δk z ≥ 50); after 0.3 shock distances the reshaped pulse gives 0.48 to 0.50. Input
 light at ω ≤ 0 has no place in the real field and is booked as `spectrum at non-positive frequency`; light generated
 below the envelope band is booked as `low frequencies (out of band)`, light above it as `harmonics (out of band)`.
 
@@ -316,12 +484,63 @@ energy conserved at high conversion. The model is scalar, so there is no birefri
   (2013)). The fourth-order RK4IP solution and an embedded third-order one share all stages (first-same-as-last), and
   their relative difference controls the step (`tolerance`, the local relative error per step, default 1e-6), so steps
   grow where little happens (mid-pass, weak fields) and shrink near foci. `maxPhasePerStepRad` sets the initial step.
+  In carrier-resolved elements the step is also capped so that its stages sample the phase mismatch of the waves the field
+  drives. The drive of a frequency bin j turns at its mismatch D_j (1/m), measured against a wave that moves with the
+  carrier's phase. The stages sit at 0, h/2 and h: a step on which a mismatch turns by a multiple of 4π looks constant to
+  them, and the error estimate misses that bin's error. A bin is sampled when D_j h ≤ π. A bin that is not sampled can put at
+  most (1 + 2/π) |N_j| h into a step (N_j its nonlinear rate), so the cap is the longest step for which the bins it leaves
+  unsampled err by at most `tolerance` × ‖a‖ together. This is the same local error the step accepts from its own
+  truncation. The rate is the operator's own N(a), the one the stepper already has, so every response counts (Kerr,
+  Raman, χ(2), a plasma, user responses) and bins the operator does not drive count for nothing. The cap is read on the end state of
+  every step, and a step longer than it is rejected: a wave born inside a step (the third harmonic of the entrance field)
+  drives further bands (the fifth) that the state at the start cannot show. Without the cap a 2 cm fibre (20 kW, 60 fs at
+  1550 nm; third-harmonic mismatch 2 × 10⁵ /m) settled on aliased steps and ended 2 × 10⁻³ away from its converged field at
+  the default tolerance (274 steps and 385 rejected). With the cap it is 4.6 × 10⁻⁶ away in 1514 steps (1.9 × 10⁻⁷ at
+  `tolerance` 1e-7). At 150 kW the same fibre broadens 20 times and the cap falls from 1.2 × 10⁻⁵ m to 8 × 10⁻⁷ m:
+  4.5 × 10⁻⁷ in 17159 steps (with the cap from the entrance field alone, 2 × 10⁻³). A weakly broadening 0.5 mm silica plate
+  (B = 0.77 rad) takes 1349 steps and is 4 × 10⁻⁸ from its converged field. A weak wave far out, such as the seventh
+  harmonic at 112 nm (D = 5 × 10⁹ /m, 5 × 10⁻¹² of the field), adds far less than the tolerance in a step and is not
+  sampled. The cap does not grow back within an element: it reads the content of the bins the steps leave unsampled, which
+  the steps themselves alias, and a cap that followed it up and down made the step sequence depend on rounding. The smallest
+  cap and the entrance value are reported in the element's notes. The CPU and GPU steppers apply the
+  cap at the same steps (the GPU reads the state and its rate back for it).
+
+  A time response that reads lab time (`t_lab` or `t_arrival` in an expression, an index or attenuation rule that reads
+  `t_lab`, a model function declared time dependent) limits the step in the envelope and the carrier-resolved models alike.
+  In the frame of the pulse t_lab = t + t_arrival(z), and t_arrival grows by n_g / c per metre, so a component of the
+  response at frequency Ω turns along the element at Ω n_g / c, whatever the field does: a 60 THz modulation in fused silica
+  turns at 1.8 × 10⁶ rad/m, a period of 3.4 µm. The error estimate does not see this at any step size. For a drive that
+  depends on z and not on the state, the last two stages are equal and the embedded difference is zero, while the step
+  integrates the drive with Simpson's rule. The step is therefore sized from that rule's error: the response, evaluated on
+  the state, is split by frequency, each part errs by ε(Ω n_g h / c) |N| h with ε(x) = (1 + 4e^(ix/2) + e^(ix))/6 − (e^(ix) − 1)/(ix)
+  (about x⁴/2880 for a small x), and the cap is the longest step whose summed error is at most `tolerance` × ‖a‖. Only the
+  response where the pulse has power counts. The cap is read on the end state of every step, as the mismatch cap, and the
+  element's notes give the smallest value. Without it a 0.1 mm silica plate modulated at 60 THz (2 × 10⁻⁴) took 12 steps
+  at the default tolerance and its sidebands came out 37 dB too strong; with it, 143 steps, and both sidebands are within
+  0.2 % of the first-order solution ((ω dn / 2c)² (2 sin(Δk L / 2) / Δk)², Δk = k(ω + Ω) − k(ω)). The envelope model had the
+  same hole: a 2 mm plate modulated at 20 THz was 11 % off at `tolerance` 1e-8, and is 0.02 % off with the cap. A callback
+  response that reads `TLab` is not recognised; declare it through an expression, or set `maxStepM`. The transverse
+  (radial and cartesian) models do not apply this cap: they warn and ask for `maxStepM`.
 * **`rk4ip`**: the classic fixed-step RK4IP (Hult, J. Lightwave Technol. 25, 3770 (2007)). The step count comes from the
   estimated B-integral (at most `maxPhasePerStepRad`, default 0.01 rad, per step) and the beam-size variation, or from
   `steps`.
 
 Both limit the change of the effective area per step (`maxAreaChangePerStep`, |d ln A_eff| ≤ 0.05 by default) and
 respect `minStepM`, `maxStepM` and `maxSteps`.
+
+## Shot noise and determinism
+
+A run is **deterministic when the pulse has no `noise` key**: the same inputs give the same output, and nothing is seeded from vacuum. With a `noise` object the input gets one photon per frequency mode with a
+random phase (`kind` defaults to `onePhotonPerMode`, `seed` to 1, so the run is still reproducible for a given seed). Turn it on when the physics is **seeded by quantum noise**:
+
+* modulation instability of a long pulse or a continuous wave in the anomalous-dispersion regime,
+* noise-seeded supercontinuum from pulses of many solitons (long pulses, N ≫ 10), where the spectral coherence is the result,
+* Raman scattering from vacuum (spontaneous start of the Stokes wave), and
+* soliton-fission seeding and the start-up of an oscillator (`"start": "noise"`).
+
+Leave it off for a short pulse in the low-N regime, a dispersion or compression study and any comparison where a smooth reproducible result is wanted. Several seeds are needed to get statistics:
+see the coherence study in [fibres](fibers.md). The engine does not detect a noise-seeded process by itself, so it prints no note when `noise` is missing; the option is documented in the
+[run spec](run-spec.md).
 
 ## Validation
 
@@ -344,6 +563,7 @@ respect `minStepM`, `maxStepM` and `maxSteps`.
 | XPW fraction in the [001] and [011] cuts, SPM index against β | cubic χ(3) tensor (Boyd, *Nonlinear Optics*, sec. 4.2; Minkovski et al., Opt. Lett. 29, 2237 (2004)) | 3 %, 0.3 % | `MaterialsCrystalsTests.CubicKerr_*` |
 | XPW on the transverse grid: plane wave against the 1-D vector envelope; Gaussian beam (B0 σ sin 4β / 4)² / (3√3), a third of 1-D | identity; ∫ I³ dA / ∫ I dA = I0² / 3 | 1e-9 (observed 0); 0.5 %, 0.2 % (observed 1e-4) | `SpatialTests.SpatialXpw_*` |
 | Kerr lens: exact solution for c = 1 and 4 at P/P_c = 0, 0.5, 1, 2; collapse distance z_R / √(P/P_c − 1); the ratio 4/3.77 | Ermakov equation; Marburger (1975) | 1e-6, 1 % | `KerrLensTests` |
+| Kerr-lens ray matrix: exit radius and slope of the Ermakov integration; round-waist closed form; own beam equal to the tracked beam; thin element 1/f = c n2 L I0 / (n w²) on a different arriving beam | Ermakov equation; thin-lens ray optics | 1e-6, 1e-9, 1e-3 | `KerrLensTests.KerrLensMatrix_*`, `KerrLensTests.OwnBeam*` |
 | Kerr-lensed beam carried on: a Herriott cell with a Kerr plate per pass stays on the matched mode; tracked beam at low power; bit-identical at zero power | `cellMode` (self-consistent round trip); the ABCD law | 1 % (observed 2e-4), 1e-7, exact | `KerrLensTests.CarriedBeam_*` |
 | carrier-resolved, 3ω0 in the envelope band: fundamental SPM phase; third harmonic | k0 n2 I0 L and the envelope model; undepleted phase-matched THG \|A3/A1\| = k0 n2 I0 L (1/3 of it, × (1 − fR), with self-steepening off) | 0.1 %, 1 % | `FiberTests.CarrierResolved_GridHoldingTheThirdHarmonic_FundamentalSpmEqualsTheEnvelopeAndTheHarmonicIsPhaseMatched` |
 | 1.5-cycle SPM reaching zero frequency (envelope solver) | energy and photon number of the positive-frequency equation; an independent RK4 of it | 1e-6, 1e-5; 1e-4 of the peak | `OneCycleTests.PositiveFrequencyEquation_*` |
@@ -353,6 +573,25 @@ respect `minStepM`, `maxStepM` and `maxSteps`.
 
 ## Limits
 
+* **Index and attenuation overrides that vary in time.** A rule on a material's `index` or `attenuation` that reads `t` or
+  `t_lab` is split into a static part n(ω, t_ref), which gives the element's dispersion, and the change from it at the
+  carrier, Δn(ω0, t), which acts as a time-domain response weighted by ω/c at each frequency, in every element whatever
+  its self-steepening ([Time in the index](models.md#time-in-the-index)). The sum is n(ω, t) when the change does not depend
+  on frequency and is slow against the optical cycle. It is valid when the change is slow against the pulse's
+  spectral structure, or when the element runs the carrier-resolved model (`"carrierResolved": true` in the rule's model, or
+  `physics.fieldMode` `"carrier"`) for a change on the optical-cycle scale; the run warns in both cases. The change is added to
+  any `timeResponse` of the element: a modulation written both as an index rule and as a `timeResponse` acts twice.
+* **Index changes made from a state.** An index change made from a state such as the
+  electron density (the Drude term, a user [plasma index](ionization.md#user-plasma-index)) or the states of a user
+  [population](ionization.md#user-populations) acts at the carrier in the
+  envelope model and as an instantaneous index in the carrier-resolved model. Both hold while the state varies slowly
+  against an optical cycle; a density that changes within a cycle (tunnel ionisation at the field crests) is outside that
+  form.
+* **Coating layers that vary in time.** A layer rule that reads time on a mirror's coating acts as a first-order term in the
+  index change on the reflected pulse ([Time-dependent layers](coatings.md#time-dependent-layers)), with the static part
+  (t = 0, `t_lab` = 0) in the reflection r(ω). It holds while the change of the reflected field is small (the run warns
+  above 5 %) and the change is slower than a tenth of the carrier frequency (the run warns otherwise); the Level 1 form also
+  needs a change slow against the stack's response time. It acts whatever `physics.nonlinear` says.
 * **Spectrum reaching zero frequency.** A pulse of a few cycles (10 fs at 2 µm is 1.5 cycles) broadened by SPM (B = 3)
   reaches ω = 0. The real field has no light at ω ≤ 0, so the envelope solver gives the nonlinear drive no share there
   (the projection P₊): on such a grid the envelope at ω > 0 is the analytic signal of the field, and the element
@@ -378,9 +617,10 @@ respect `minStepM`, `maxStepM` and `maxSteps`.
   the later elements ([Components](components.md#kerr-lensed-beam-after-a-kerrlens-element)); `cellMode` gives the matched mode
   of a multipass cell to launch.
 * **Cubic anisotropy** is implemented for the 1-D envelope model and the spatial (`transverse`) model, both vector, on the CPU and on the
-  GPU in double precision (under `compute.precision` `mixed` it runs in double with a note; an FP32-only device leaves it on the CPU with the reason),
-  and for the carrier-resolved model (vector, on the CPU, Kerr and Raman only). `transverse.polarization: "scalar"` with σ ≠ 0 is an
+  GPU in double, `mixed` and `single` precision,
+  and for the carrier-resolved model (vector, on the CPU, with Kerr, Raman and the built-in plasma only). `transverse.polarization: "scalar"` with σ ≠ 0 is an
   error, never silently ignored.
-* **Carrier-resolved model.** Outside a cubic crystal it is scalar (x): a y component is propagated linearly with a warning. It runs on the CPU.
+* **Carrier-resolved model.** It is scalar (x), except in a cubic crystal and in a medium with a plasma, where a y component
+  runs the vector form. Otherwise a y component is propagated linearly with a warning. It runs on the CPU.
 * **Phase-mismatched χ(2) crystals.** The integrator keeps the mismatch phase Δk·dz below 0.5 rad per step, so the
   generated field of a thick, strongly mismatched crystal (Δk L = 370 rad) follows sin²(Δk L / 2).

@@ -116,6 +116,12 @@ namespace UltrafastEngine.Tests
                 d[k + ".xw"] = R(ai.WaterVaporMoleFraction);
                 for (int i = 0; i < n.Length; i++) d[k + ".n[" + i + "]"] = R(n[i]);
             }
+            foreach (var e in Catalogue.Entries("thz"))
+            {
+                var ix = LorentzOscillatorIndex.FromThzCatalogue(e.Id);
+                var w = Enumerable.Range(1, 20).Select(i => 2 * Math.PI * 1e12 * i).ToArray();
+                for (int i = 0; i < w.Length; i++) { var eps = ix.Permittivity(w[i]); d["thz:" + e.Id + ".eps[" + i + "]"] = R(eps.Real) + " " + R(eps.Imaginary); }
+            }
             d["const:BaF2N2PerW"] = R(MaterialLibrary.BaF2N2PerW); d["const:BaF2Sigma"] = R(MaterialLibrary.BaF2Sigma);
             d["const:CS2"] = string.Join(" ", new[] { MaterialLibrary.CS2N2TotalPerW, MaterialLibrary.CS2OrientationalFraction, MaterialLibrary.CS2RiseS, MaterialLibrary.CS2DecayS }.Select(R));
             return d;

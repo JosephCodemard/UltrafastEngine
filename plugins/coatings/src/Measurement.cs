@@ -4,7 +4,7 @@
 //   Measurement.GaussianSmooth(y, step, fwhmSamples)         Gaussian smoothing of a uniformly sampled real curve (edges renormalised).
 //   Measurement.Emulate(stack, theta, p, wavelengthsM, spec) spectrophotometer R(lambda), T(lambda) at a resolution; white-light interferometer GD and GDD
 //                                                            after a time-domain phase-retrieval window and optional smoothing.
-//   KramersKronig.MinimumPhase(omega, ln|r|)                 phase of a minimum-phase (causal, no zeros in the upper half plane) response from its magnitude.
+//   KramersKronig.MinimumPhase(omega, ln|r|)                 (core, Numerics/KramersKronig.cs) phase of a minimum-phase response from its magnitude.
 //
 // Interferometer model: the retrieval keeps the part of the spectral interferogram within +-window of the main delay. In the spectral domain that is a
 // convolution of the complex reflection r(omega) with the Fourier transform of the (Gaussian, amplitude FWHM = windowFs) window; the retrieved phase is the phase
@@ -148,39 +148,6 @@ namespace UltrafastEngine.Plugins.Coatings
             if (xv >= x[x.Length - 1]) return y[y.Length - 1];
             double f = (xv - x[0]) / (x[1] - x[0]); int i = (int)f; if (i >= x.Length - 1) i = x.Length - 2;
             double t = f - i; return y[i] * (1 - t) + y[i + 1] * t;
-        }
-    }
-
-    public static class KramersKronig
-    {
-        /// <summary>
-        /// Phase of the minimum-phase response with |r| = exp(g): phi(omega) = -(2 omega / pi) PV int_0^inf g(omega') / (omega'^2 - omega^2) d omega'
-        /// (physics convention exp(-i omega t); r(-omega) = r*(omega)). <paramref name="g"/> = ln|r| is sampled on an ascending UNIFORM grid; outside it
-        /// g = 0 is assumed (|r| = 1). The principal value is taken by subtraction, so no grid point is skipped.
-        /// </summary>
-        public static double[] MinimumPhase(double[] omega, double[] g)
-        {
-            int n = omega.Length; double h = omega[1] - omega[0];
-            double a = omega[0], b = omega[n - 1];
-            var phi = new double[n];
-            for (int i = 0; i < n; i++)
-            {
-                double w = omega[i], gi = g[i];
-                double gp = i == 0 ? (g[1] - g[0]) / h : i == n - 1 ? (g[n - 1] - g[n - 2]) / h : (g[i + 1] - g[i - 1]) / (2 * h);
-                double sum = 0;
-                for (int j = 0; j < n; j++)
-                {
-                    double f;
-                    if (j == i) f = gp / (2 * w);
-                    else { double wj = omega[j]; f = (g[j] - gi) / (wj * wj - w * w); }
-                    double wt = (j == 0 || j == n - 1) ? 0.5 : 1.0;
-                    sum += wt * f * h;
-                }
-                double pv = (Math.Log(Math.Max(Math.Abs(b - w), 0.5 * h) / (b + w)) - Math.Log(Math.Max(Math.Abs(w - a), 0.5 * h) / (a + w))) / (2 * w);   // PV int_a^b d omega' / (omega'^2 - omega^2)
-                double integral = sum + gi * pv;
-                phi[i] = -2 * w / Math.PI * integral;
-            }
-            return phi;
         }
     }
 }

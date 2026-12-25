@@ -86,6 +86,15 @@ inline float uf_expm1(float x)
     return um1 * (x / log(u));   /* x / log(u) first: um1 * x overflows for x > 84 */
 }
 #define expm1 uf_expm1
+/* MSL has no log1p (used by user expressions): Goldberg's form, as GainCrystal.Log1p */
+inline float uf_log1p(float x)
+{
+    float u = 1.0f + x;
+    if (u == 1.0f) return x;
+    if (isinf(u)) return log(u);
+    return log(u) * (x / (u - 1.0f));
+}
+#define log1p uf_log1p
 ";
 
         private static readonly Dictionary<string, bool> Defines = new Dictionary<string, bool>(StringComparer.Ordinal)

@@ -119,7 +119,8 @@ easy to miss.
 
 `material` (a name from `materials` or a built-in; a `gap` defaults to `Air`), `lengthM` (required), `beam` (the beam model along the
 element, needed for nonlinear propagation), `nonlinear` (`false` forces linear; a `gap` is linear unless `true`), `timeResponse` (an extra
-time-domain response, see [Models](models.md)), `replaceKerr` (`true` switches off the built-in Kerr and Raman), `transverse` (a spatial model:
+time-domain response, see [Models](models.md)), `replaceKerr` (`true` switches off the built-in Kerr and Raman), `raman` (`false` or `"none"`: no delayed response in this element,
+the rotational Raman of a gas included, so all of n2 is instantaneous, as with `physics.raman` false; or a delayed-response model), `transverse` (a spatial model:
 [Spatial models](transverse.md)), `transmission` (per-wavelength internal transmission, else the material's `attenuation`), `ghosts`,
 `airPathM`. A `gap` also takes `air` (its own air; overrides `environment.air`).
 

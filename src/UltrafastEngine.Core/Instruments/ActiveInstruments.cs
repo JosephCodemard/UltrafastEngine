@@ -58,12 +58,12 @@ namespace UltrafastEngine.Instruments
             Tools.Put(o, "mainEnergyOutJ", rec.EnergyOutJ);
             Tools.Put(o, "efficiencyVsInput", rec.EnergyOutJ / Math.Max(1e-300, ein));
             Tools.Put(o, "efficiencyVsTotalIn", rec.EnergyOutJ / Math.Max(1e-300, ein + auxIn));
-            Tools.Put(o, "mainPhotons", rec.EnergyOutJ / (ActiveTools.Hbar * p.Grid.OmegaCenter));
+            Tools.Put(o, "mainPhotons", rec.EnergyOutJ / (ActiveTools.Hbar * p.Grid.CarrierOmega));
             foreach (var kv in rec.Byproducts)
             {
                 if (!ctx.Run.At.TryGetValue(rec.Id + "#" + kv.Key, out var bp)) continue;
                 Tools.Put(o, kv.Key + "EnergyJ", kv.Value.EnergyJ);
-                Tools.Put(o, kv.Key + "Photons", kv.Value.EnergyJ / (ActiveTools.Hbar * bp.Grid.OmegaCenter));
+                Tools.Put(o, kv.Key + "Photons", kv.Value.EnergyJ / (ActiveTools.Hbar * bp.Grid.CarrierOmega));
                 Tools.Put(o, kv.Key + "CentroidWavelengthM", kv.Value.CentroidWavelengthM);
             }
         }
@@ -82,7 +82,7 @@ namespace UltrafastEngine.Instruments
             var cr = ActiveTools.Crystal(ctx, out var rec);
             string scan = ctx.Spec.GetString("scan", "angle").ToLowerInvariant();
             int pts = ctx.Spec.GetInt("points", 201);
-            double wMain = ActiveTools.InputOf(ctx.Run, cr.Id).Grid.OmegaCenter;
+            double wMain = ActiveTools.InputOf(ctx.Run, cr.Id).Grid.CarrierOmega;
             double wAux = cr.Aux.Count > 0 ? cr.Aux[0].CenterOmega() : double.NaN;
             var x = new double[pts]; var s2 = new double[pts]; var dks = new double[pts];
             double range = ctx.Spec.GetDouble(scan == "angle" ? "rangeDeg" : scan == "temperature" ? "rangeK" : "rangeM", scan == "angle" ? 1.0 : scan == "temperature" ? 20 : scan == "period" ? 0.2e-6 : 20e-9);
@@ -176,10 +176,11 @@ namespace UltrafastEngine.Instruments
             var prof = p.Profile; var B = prof.Basis;
             // fluence from the stored frequency samples, each carrying the energy of its spectral band (as the cameras do)
             var flu = TransverseOps.SampleFluence(prof, p);
-            var (wx, wy) = prof.SecondMomentRadius();
+            // the second moment weighted by the pulse's spectrum bin by bin (each sample's moments interpolated in frequency), not by the band of each stored frequency
+            var (wx, wy) = TransverseOps.SecondMomentRadius(prof, p);
             Tools.Put(o, "radiusXM", wx); Tools.Put(o, "radiusYM", wy);
-            Tools.Put(o, "m2", TransverseOps.BeamQuality(prof));
-            if (B is CartesianBasis { Ny: > 1 }) Tools.Put(o, "m2Y", TransverseOps.BeamQuality(prof, -1, true));
+            Tools.Put(o, "m2", TransverseOps.BeamQuality(prof, p));   // weighted the same way as the radius
+            if (B is CartesianBasis { Ny: > 1 }) Tools.Put(o, "m2Y", TransverseOps.BeamQuality(prof, p, true));
             Tools.Put(o, "peakFluenceJPerM2", flu.Max());
             Tools.Put(o, "energyJ", p.TotalEnergyJ());
             if (ctx.Run?.Compiled?.Run?.Pulse?.IsCw == true) Tools.Put(o, "peakIntensityWPerM2", flu.Max() / (p.Grid.DTime * p.Grid.N));   // cw: fluence = intensity x window

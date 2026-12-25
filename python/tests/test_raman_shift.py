@@ -1,4 +1,4 @@
-"""Raman soliton self-frequency shift (WP7): the engine against pyNLO and against the exact-gain rate of a fixed-width soliton.
+"""Raman soliton self-frequency shift: the engine against pyNLO and against the exact-gain rate of a fixed-width soliton.
 
 Gordon's -8 T_R |beta2| / (15 T0^4) uses the first moment of the Raman response and is 15-40 % low for 40-65 fs solitons; the rate computed with the
 full Blow-Wood response (same physics, no first-moment approximation) is what the engine must reproduce. See docs/examples/Fibres/raman-soliton-shift.

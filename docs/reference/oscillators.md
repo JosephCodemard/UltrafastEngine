@@ -82,6 +82,9 @@ the correction to the round-trip time.
 
 ### Saturable absorbers
 
+The element below is a thin loss at one plane. For an absorber with a length (a dye cell, a doped plate, an optical limiter),
+resolved along the element and across the beam, use the [`saturableAbsorber` population preset](ionization.md#saturable-and-reverse-saturable-absorbers) on a bulk element.
+
 `"type": "saturableAbsorber"` (alias `sesam`) works anywhere in a system. In the Haus model it is the oscillator's
 `absorber`.
 

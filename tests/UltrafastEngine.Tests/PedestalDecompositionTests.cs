@@ -99,6 +99,36 @@ namespace UltrafastEngine.Tests
             Assert.Close(0.0, fit.GetDouble("relativeResidualRms", 1), 0, 1e-6, "residual");
         }
 
+        [Test(Reference = "the first ghost of a plate arrives at 2 n_g d / c: a window around it holds ghost energy (R^2 of the pulse energy, flagged and warned about), a window around the pre-pulse holds none (no flag, no warning)", Tolerance = "exact flags; 3 % on the ghost energy (normal-incidence Fresnel)")]
+        public void GhostInsideAWindow_IsFlaggedAndWarnedAbout_OutsideItIsNot()
+        {
+            double dg = Delay(), w = 1.5e-12;
+            var fs = Materials.MaterialLibrary.BuiltIn("FusedSilica");
+            double n = fs.IndexAt(W(Lam)), R = Math.Pow((n - 1) / (n + 1), 2);
+            var (rIn, vIn) = Decompose(O("windowsS", JsonValue.FromMatrix(new[] { new[] { dg - w, dg + w } }), "sources", A("input", "ghosts")));
+            var win = vIn.GetArray("windows")[0].AsObject();
+            Assert.True(win.GetBool("ghostInWindow", false), "ghost window is flagged");
+            double e0 = Go(Sys(O("id", "w", "type", "plate", "material", "FusedSilica", "thicknessM", Thick)), Spec(Gauss(Lam, 100e-15, 1e-6), O("physics", O("nonlinear", false)))).Output.TotalEnergyJ();
+            Assert.Close(R * R * e0, win.GetObject("aloneJ").GetDouble("ghosts", 0), 0.03, 0, "ghost energy in the window");
+            Assert.True(rIn.Warnings.Any(m => m.Contains("holds ghost energy") && m.Contains("window 1")), "warning names the window");
+            var (rOut, vOut) = Decompose(O("windowsS", JsonValue.FromMatrix(new[] { new[] { -PreDelay - w, -PreDelay + w } }), "sources", A("input", "ghosts")));
+            Assert.True(!vOut.GetArray("windows")[0].AsObject().GetBool("ghostInWindow", true), "pre-pulse window is not flagged");
+            Assert.True(!rOut.Warnings.Any(m => m.Contains("holds ghost energy")), "no ghost warning outside");
+        }
+
+        [Test(Reference = "the fit scale is a ratio of window energies: with no ghost energy in the windows it is 0/0 and is reported as null (n/a) while the input scale stays 1; with the ghost in a window both are 1", Tolerance = "0.01 absolute")]
+        public void GhostScale_IsNotAvailable_WhenNoGhostEnergySitsInTheWindows()
+        {
+            double dg = Delay(), w = 1.5e-12;
+            var (r, v) = Decompose(O("windowsS", JsonValue.FromMatrix(new[] { new[] { -PreDelay - w, -PreDelay + w } }), "sources", A("input", "ghosts")));
+            var sc = v.GetObject("fit").GetObject("scales");
+            Assert.Close(1.0, sc.GetDouble("input", 0), 0.01, 0, "input scale");
+            Assert.True(sc["ghosts"].IsNull, "ghost scale is null");
+            Assert.True(r.Notes.Any(m => m.Contains("fit scale of \"ghosts\" is n/a")), "note says n/a");
+            var (_, v2) = Decompose(O("windowsS", JsonValue.FromMatrix(new[] { new[] { -PreDelay - w, -PreDelay + w }, new[] { dg - w, dg + w } }), "sources", A("input", "ghosts")));
+            Assert.Close(1.0, v2.GetObject("fit").GetObject("scales").GetDouble("ghosts", 0), 0.01, 0, "ghost scale with the ghost in a window");
+        }
+
         [Test(Reference = "in a system with no nonlinear element the nonlinear and Raman switches change nothing: their shares are 0 (and raman, which needs nonlinear, takes its marginal path)", Tolerance = "1e-9 of the pre-pulse energy")]
         public void NonlinearAndRamanSources_AreZeroInALinearSystem()
         {

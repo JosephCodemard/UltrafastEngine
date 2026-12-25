@@ -34,7 +34,7 @@ Top-level keys of `summary.json`:
 
 ## Pulse metrics (`input`, `output`, and per element `pulse`)
 
-energyJ, peakPowerW, fwhmS, rmsWidthS, transformLimitFwhmS, temporalStrehl (peak / TL peak), spectralFwhmM,
+energyJ, peakPowerW, fwhmS, rmsWidthS, transformLimitFwhmS (the shortest pulse the pulse's own spectrum allows: after a nonlinear stage that broadened the spectrum it is shorter than the input's limit, so a pulse can be longer than its limit while the limit itself fell), temporalStrehl (peak / TL peak), spectralFwhmM,
 spectralRmsWidthM, centroidWavelengthM, peakWavelengthM, timeBandwidthProduct, pulseGddS2 / pulseTodS3 (cubic
 fit of the spectral phase above -10 dB), centroidTimeS, edgeEnergyFraction (energy in the outer 5 % of the samples at each end of
 the window, 10 % in total: wrap-around check), peakCount (separate intervals above half maximum: 1 for a single pulse; above 1 the FWHM spans several
@@ -75,7 +75,7 @@ One entry per element and check that crossed its threshold: `{code, elementId, v
 human warning in `warnings`, which names every element where it fired (a 46-pass cell gives one warning listing the passes, not only the first).
 `physics.strictValidity: true` or the environment variable `ULTRAFAST_STRICT_VALIDITY=1` turns any entry into an error after the run
 (`ValidityException`; the C# exception keeps the whole result). The zero-frequency check fires only when the output spectrum reaches the blocked
-bins at ω ≤ 0 (before 2026-11-17 any energy deficit, including the stepper's own error, was reported as reaching zero frequency).
+bins at ω ≤ 0 (results written before 2026-11-17 report any energy deficit, including the stepper's own error, as reaching zero frequency).
 
 ## Per-element records
 

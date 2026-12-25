@@ -3,7 +3,9 @@
 //   partial class Executor
 //     void RunGraph(ExecutionState st)     every stage in order; fills res.Output, res.At["id#port"], res.Graph
 //   class GraphCache                       what elements gave, by a key of everything upstream, for studies
-//     int Hits; bool Store
+//     int Hits; bool Store                 an element that uses a callback (CallbackUse) and everything it feeds have no key: never cached;
+//                                          an element whose material counts passes keys on every earlier element of that material, and a
+//                                          cache hit counts its passes again (CachedNode.PassRuns)
 //
 // Each element's input ports hold queues of packets. An element takes what is queued, merged where the packets are coherent
 // and fit a window, runs once per packet through RunElement (the same code a Sequential system uses), and delivers each output
@@ -41,15 +43,23 @@ namespace UltrafastEngine.Engine
         public ElementRecord Record;
         public PulseField Pulse;
         public List<(string Port, PulseField Pulse, PathLedger Path)> Outputs;
+        /// <summary>The passes the element's runs counted, by pass key (material): a cache hit counts them again, so the elements after it
+        /// see the same pass numbers as without the cache.</summary>
+        public Dictionary<string, int> PassRuns;
     }
 
     public static partial class Executor
     {
         private const int MaxPackets = 2000;
 
-        /// <summary>The key of each element outside loops: a hash of its JSON, what feeds it, and the run. Same key, same output.</summary>
-        private static Dictionary<string, string> NodeKeys(CompiledRun cr)
+        /// <summary>The key of each element outside loops: a hash of its JSON, what feeds it, the run and the signals in force. Same key, same output.
+        /// An element that uses a callback (<see cref="CallbackUse"/>) gets no key, and so neither does anything it feeds: user code is never cached.
+        /// An element whose material is evaluated per pass (<see cref="CompiledElement.IndexContext"/>) depends on how many runs of elements of the
+        /// same material came before it, in any branch: its key holds the keys of all those earlier elements (none when one of them has no key or
+        /// runs in a loop), so a study that changes a sibling branch cannot return a stale output.</summary>
+        internal static Dictionary<string, string> NodeKeys(CompiledRun cr)
         {
+            var callbacks = CallbackUse.Of(cr.System, cr.Run);
             var keys = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             var sysJson = cr.System.ToJson(); sysJson.Remove("elements");
             var runJson = (JsonObject)JsonValue.Parse(cr.Run.Raw.ToJson(false));
@@ -71,17 +81,41 @@ namespace UltrafastEngine.Engine
                 }
                 runJson.Set("overrides", shared);
             }
-            string global = sysJson.ToJson(false) + runJson.ToJson(false);
+            // the signals in force, as parsed (a signal set in code, not in the JSON, still changes every key)
+            var signals = new SortedDictionary<string, string>(StringComparer.Ordinal);
+            foreach (var sg in cr.System.Signals) signals[sg.Name] = sg.Fingerprint();
+            foreach (var sg in cr.Run?.Signals ?? new List<SignalSpec>()) signals[sg.Name] = sg.Fingerprint();
+            string global = sysJson.ToJson(false) + runJson.ToJson(false) + "|signals:" + string.Join(";", signals.Values);
+            string PassKeyOf(string id) => cr.Elements.FirstOrDefault(x => string.Equals(x.Id, id, StringComparison.OrdinalIgnoreCase))?.IndexContext?.PassKey;
+            // per pass key: the keys of the elements counted so far (in stage order), or null once one of them cannot be keyed
+            var passHistory = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+            void Counted(string id, string key)
+            {
+                string pk = PassKeyOf(id);
+                if (pk == null) return;
+                if (!passHistory.TryGetValue(pk, out var h)) passHistory[pk] = h = new List<string>();
+                if (h == null) return;
+                if (key == null) passHistory[pk] = null; else h.Add(id + "=" + key);
+            }
             foreach (var stage in cr.Graph.Stages)
             {
-                if (stage.Loop != null) continue;
+                if (stage.Loop != null) { foreach (var lid in stage.Ids) Counted(lid, null); continue; }
                 string id = stage.Ids[0];
+                string passPart = "";
+                string myPassKey = PassKeyOf(id);
+                if (myPassKey != null)
+                {
+                    if (passHistory.TryGetValue(myPassKey, out var before) && before == null) { Counted(id, null); continue; }
+                    passPart = "|passes:" + string.Join(";", before ?? new List<string>());
+                }
+                if (callbacks.Uses(id)) { Counted(id, null); continue; }
                 var sources = cr.Graph.Edges.Where(e => string.Equals(e.To, id, StringComparison.OrdinalIgnoreCase)).OrderBy(e => e.ToPort, StringComparer.Ordinal).ToList();
-                if (sources.Any(e => !keys.ContainsKey(e.From))) continue;
+                if (sources.Any(e => !keys.ContainsKey(e.From))) { Counted(id, null); continue; }
                 var el = cr.System.Elements.First(x => string.Equals(x.Id, id, StringComparison.OrdinalIgnoreCase));
-                string text = global + el.Json.ToJson(false) + (own.TryGetValue(id, out var mine) ? mine : "") + string.Join("|", sources.Select(e => e.ToPort + "<" + e.FromPort + keys[e.From]));
+                string text = global + el.Json.ToJson(false) + (own.TryGetValue(id, out var mine) ? mine : "") + string.Join("|", sources.Select(e => e.ToPort + "<" + e.FromPort + keys[e.From])) + passPart;
                 using (var sha = System.Security.Cryptography.SHA256.Create())
                     keys[id] = Convert.ToBase64String(sha.ComputeHash(System.Text.Encoding.UTF8.GetBytes(text)));
+                Counted(id, keys[id]);
             }
             return keys;
         }
@@ -120,7 +154,7 @@ namespace UltrafastEngine.Engine
             double lam = spec.Pulse?.ResolveCenterWavelengthM() ?? double.NaN;
             if (double.IsNaN(lam) || lam <= 0) return main;
             double w = 2 * Math.PI * PhysicalConstants.SpeedOfLightMPerS / lam;
-            if (Math.Abs(w - main.OmegaCenter) <= 0.5 * main.DOmega) return main;
+            if (Math.Abs(w - main.CarrierOmega) <= 0.5 * main.DOmega) return main;
             return GridResampler.Derive(main, 0, 0, w);
         }
 
@@ -205,12 +239,21 @@ namespace UltrafastEngine.Engine
                 st.Res.Records.Add(rec); run.Records[id] = rec;
                 st.Res.At[id] = hit.Pulse;
                 foreach (var (port, pulse, path) in hit.Outputs) Deliver(run, st, id, port, pulse, path.Clone());
+                if (hit.PassRuns != null)
+                    foreach (var kv in hit.PassRuns) { st.Passes.TryGetValue(kv.Key, out int p0); st.Passes[kv.Key] = p0 + kv.Value; }
                 return;
             }
             run.Delivered = new List<(string, PulseField, PathLedger)>();
+            var passesBefore = new Dictionary<string, int>(st.Passes, StringComparer.OrdinalIgnoreCase);
             RunNodeOnce(st, run, id);
+            Dictionary<string, int> passRuns = null;
+            foreach (var kv in st.Passes)
+            {
+                passesBefore.TryGetValue(kv.Key, out int p0);
+                if (kv.Value != p0) (passRuns ?? (passRuns = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase)))[kv.Key] = kv.Value - p0;
+            }
             if (cache.Store && run.Records.TryGetValue(id, out var made))
-                cache.Nodes[key] = new CachedNode { Record = made.Copy(), Pulse = st.Res.At.TryGetValue(id, out var p) ? p : null, Outputs = run.Delivered };
+                cache.Nodes[key] = new CachedNode { Record = made.Copy(), Pulse = st.Res.At.TryGetValue(id, out var p) ? p : null, Outputs = run.Delivered, PassRuns = passRuns };
             run.Delivered = null;
         }
 
@@ -296,11 +339,11 @@ namespace UltrafastEngine.Engine
                                 if (side.Tail != null) ScaleTail(side.Tail, bs, port, kv.Key, run.Records[id]);
                                 AddGlass(side, bs, port, kv.Key, kv.Value.Grid);
                                 // the path ran with the kept port's dispersion: swap it for this port's (leakMirror gddFs2 / leakGddFs2)
-                                double wc = kv.Value.Grid.OmegaCenter;
+                                double wc = kv.Value.Grid.FrameOmega;   // the reported carrier, as BeamSplitterElement.Execute and Executor.Reported
                                 var dKeep = bs.PortDispersion(port, keep, wc); var dSide = bs.PortDispersion(port, kv.Key, wc);
                                 side.System.GddS2 += dSide.GddS2 - dKeep.GddS2;
                             }
-                            if (el.Active is Crystals.CrystalElement)
+                            if (el.Active is Crystals.CrystalElement || el.FaceSegments.Any(f => f.Segment.Chi2 != null))
                             {
                                 // a crystal books its by-products itself: an unlinked one stays booked, a linked one continues
                                 if (st.Cr.Graph.EdgeFrom(id, kv.Key) == null) continue;
@@ -315,7 +358,7 @@ namespace UltrafastEngine.Engine
 
         private static void ScaleTail(TailLedger tail, BeamSplitterElement bs, string inPort, string outPort, ElementRecord rec)
         {
-            tail.MultiplyPolarized(w => bs.Coefficient(inPort, outPort, w, tail.Long.OmegaCenter));
+            tail.MultiplyPolarized(w => bs.Coefficient(inPort, outPort, w, tail.Long.CarrierOmega));
             var glass = bs.GlassOn(inPort, outPort);
             if (glass.Count > 0) tail.PropagateTail(glass, (m, dE) => AddLoss(rec, m, dE));
         }
@@ -339,7 +382,22 @@ namespace UltrafastEngine.Engine
             res.Records.RemoveAt(res.Records.Count - 1);
             first.EnergyInJ += rec.EnergyInJ; first.EnergyOutJ += rec.EnergyOutJ;
             foreach (var kv in rec.LossJ) AddLoss(first, kv.Key, kv.Value);
+            MergePopulationValues(first.Values, rec.Values);
             first.Values["runs"] = (first.Values.TryGetValue("runs", out double runs) ? runs : 1) + 1;
+        }
+
+        /// <summary>The population values of a later run of an element (Physics/UserPopulation.cs): energies add up, the final densities are the last
+        /// run's, the peak and initial densities the largest.</summary>
+        private static void MergePopulationValues(IDictionary<string, double> first, IDictionary<string, double> later)
+        {
+            foreach (var kv in later)
+            {
+                if (!kv.Key.StartsWith("population", StringComparison.Ordinal)) continue;
+                if (!first.TryGetValue(kv.Key, out double v)) first[kv.Key] = kv.Value;
+                else if (kv.Key.StartsWith("populationFinalM3.", StringComparison.Ordinal)) first[kv.Key] = kv.Value;
+                else if (kv.Key.StartsWith("populationPeakM3.", StringComparison.Ordinal) || kv.Key.StartsWith("populationInitialM3.", StringComparison.Ordinal)) first[kv.Key] = Math.Max(v, kv.Value);
+                else first[kv.Key] = v + kv.Value;
+            }
         }
 
         private static void Deliver(GraphRun run, ExecutionState st, string id, string port, PulseField pulse, PathLedger path)

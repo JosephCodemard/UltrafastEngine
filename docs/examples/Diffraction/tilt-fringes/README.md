@@ -2,7 +2,7 @@
 
 A Michelson interferometer on the command line, in a branched .ufs file: one arm is tilted by 2 mrad, carried profiles add point by point at the return, and straight fringes appear with a period of 515.0 µm against λ / angle = 515.0 µm.
 
-**The story.** A beam splitter sends a Gaussian beam (radius 3 mm, 1030 nm) into two arms. One arm is tilted by 2 mrad, so its wavefront
+A beam splitter sends a Gaussian beam (radius 3 mm, 1030 nm) into two arms. One arm is tilted by 2 mrad, so its wavefront
 meets the other at an angle, and the two cross at the return. Carried transverse profiles add point by point there, so straight fringes
 appear with no fringe model. Their period is the textbook λ / θ = 1030 nm / 2 mrad = 515 µm. The plate is met twice: the return is a
 second element with `"sameAs": "bs"` and `"side": 2`, which reverses the sign of r
@@ -12,12 +12,16 @@ second element with `"sameAs": "bs"` and `"side": 2`, which reverses the sign of
 
 *`python make_figures.py` redraws the overview figure (`hero.png`).*
 
-**Layout** (`michelson.ufs`, `run.json`): a `gap` source of zero length with a cartesian profile (128 x 128 points over `halfWidthM` = 8e-3,
+## What it models
+
+In `michelson.ufs`, `run.json`: a `gap` source of zero length with a cartesian profile (128 x 128 points over `halfWidthM` = 8e-3,
 Gaussian `radiusM` = 3e-3, `spectralSamples` = 2), a `beamSplitter` with `reflectivity` = 0.5, two `delay` elements (`delayS` = 0; the
 second with `tiltXRad` = 2e-3), the return splitter, and a `gap` of 50 mm to the screen. Pulse: Gaussian, 1030 nm, 1 ps, 1 mJ. One beam
 profile on the screen. About 2 s.
 
-**Run it** in the example folder. The two tabs run the same simulation and print the same key numbers. `ultrafast validate michelson.ufs
+## Run it
+
+Run it in the example folder. The two tabs run the same simulation and print the same key numbers. `ultrafast validate michelson.ufs
 --graph` prints the branches and links of the system first.
 
 === "CLI"
@@ -69,11 +73,15 @@ profile on the screen. About 2 s.
     fringe period 515.0 um   lambda / angle 515.0 um
     ```
 
-**What it shows.** The fringe period agrees with λ / angle to the printed precision: the measured value comes from the strongest spatial
+## What you get
+
+The fringe period agrees with λ / angle to the printed precision: the measured value comes from the strongest spatial
 frequency of the screen profile above the Gaussian envelope, refined between samples with a parabola. Half the energy leaves towards the
 screen (T = 50.00 %): the tilt gives many fringes across the beam, so the arms' interference averages out and the other half leaves
 through the virtual output.
 
-**Limits.** The model is scalar and paraxial, and both arms keep the same pulse (`delayS` = 0, no dispersion), so the fringes have full
+## Limits
+
+The model is scalar and paraxial, and both arms keep the same pulse (`delayS` = 0, no dispersion), so the fringes have full
 contrast at every point of the overlap. The other half of the energy leaves through the virtual output `c` of the return splitter, which is
 not read. Related: [Branched systems reference](../../../reference/branches.md), [Diffraction by an iris](../iris-diffraction/README.md).

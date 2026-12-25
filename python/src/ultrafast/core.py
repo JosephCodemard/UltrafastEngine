@@ -91,7 +91,7 @@ def command(request: Mapping[str, Any]) -> dict:
 
 
 def devices(selftest: bool = False, benchmark: bool = False, backend: Optional[str] = None, device: Optional[int] = None) -> dict:
-    """Compute back-ends and devices (docs/reference/speed.md): ``{"defaultBackend", "fft", "backends": [...],
+    """Compute back-ends and devices (docs/reference/speed.md): ``{"defaultBackend", "fft", "cpuMath", "cpuMathDescription", "backends": [...],
     "devices": [{"backend", "index", "name", "memoryBytes", "doublePrecision", "usable", ...}]}`` -- the CPU first, then
     CUDA / OpenCL devices found by the gpu plugin. ``selftest=True`` compares every usable device (or only
     ``backend`` / ``device``) with the CPU on standard problems (result in ``"selftest"``); ``benchmark=True`` also
@@ -114,13 +114,16 @@ def benchmark(backend: Optional[str] = None, device: Optional[int] = None) -> Li
     return rows
 
 
-def set_default_backend(backend: Optional[str] = None, fft: Optional[str] = None) -> dict:
+def set_default_backend(backend: Optional[str] = None, fft: Optional[str] = None, cpu_math: Optional[str] = None) -> dict:
     """Process-wide defaults: the back-end of runs whose spec has no ``compute.backend`` ("cpu", "auto", "cuda",
-    "opencl", "metal"; None keeps the current one) and the CPU FFT provider ("auto", "managed", "fftw", "accelerate").
-    Returns the settings in force. The ULTRAFAST_BACKEND / ULTRAFAST_FFT environment variables set the initial values."""
+    "opencl", "metal"; None keeps the current one), the CPU FFT provider ("auto", "managed", "fftw", "accelerate") and the
+    CPU maths library ``cpu_math`` ("auto": Apple's Accelerate on macOS, else the built-in code; "managed", "accelerate"),
+    which ``fft`` overrides for the FFT only. Returns the settings in force (``backend``, ``fft``, ``cpuMath``). The
+    ULTRAFAST_BACKEND / ULTRAFAST_FFT / ULTRAFAST_CPU_MATH environment variables set the initial values."""
     req: Dict[str, Any] = {"command": "compute.default"}
     if backend is not None: req["backend"] = backend
     if fft is not None: req["fft"] = fft
+    if cpu_math is not None: req["cpuMath"] = cpu_math
     return command(req)
 
 
@@ -137,15 +140,21 @@ class MemoryWarning(UserWarning):
     """A run, scan or fit is estimated to need more than 80 % of the free memory (docs/reference/memory.md)."""
 
 
-def estimate_memory(system: Any, run_spec: Any) -> dict:
+def estimate_memory(system: Any, run_spec: Any,
+                    elements: Optional[Mapping[str, Callable[..., Any]]] = None) -> dict:
     """Memory one run of ``system`` with ``run_spec`` is estimated to hold, without running it (docs/reference/memory.md).
 
     The engine compiles the run and counts what it keeps: the pulse after every element, the transverse profiles (``outputs.keepProfiles``),
     the solver's working arrays and the delayed-light tail. Returns ``{"totalBytes", "estimate": {"pulseBytes", "profileBytes",
     "workspaceBytes", "tailBytes", "instrumentBytes", ...}, "summary": str, "availableBytes" (-1: unknown), "limitBytes"
     (``compute.memoryLimitBytes``, 0: none), "exceedsLimit": bool, "warning": str (empty: none)}``. The figure is a planning estimate
-    (in the tests: between a tenth of and all of what a finished run retains); a scan or fit holds one such run per parallel worker."""
-    return command({"command": "memory", "system": _as_source(system), "run": _as_source(run_spec)})
+    (in the tests: between a tenth of and all of what a finished run retains); a scan or fit holds one such run per parallel worker.
+    ``elements``: {"name": f(ctx)} user elements of the system (as :meth:`Run.element`)."""
+    req = {"command": "memory", "system": _as_source(system), "run": _as_source(run_spec)}
+    if not elements:
+        return command(req)
+    with _command_run(req["system"], req["run"], {}, elements) as carrier:
+        return carrier._command(req)
 
 
 def _preflight(system: Any, run_spec: Any, memory: str, copies: int = 1) -> None:
@@ -175,7 +184,9 @@ def _preflight(system: Any, run_spec: Any, memory: str, copies: int = 1) -> None
 
 def study(system: Any, run_spec: Any, parameters: "Sequence[T.StudyParameter]" = (), outputs: Sequence[str] = (),
           mode: Literal["scan", "optimize", "sensitivity", "coherence"] = "scan",
-          output: Optional[PathLike] = None, **options: "Unpack[T.StudyOptions]") -> dict:
+          output: Optional[PathLike] = None, functions: Optional[Mapping[str, Callable[..., Any]]] = None,
+          elements: Optional[Mapping[str, Callable[..., Any]]] = None,
+          **options: "Unpack[T.StudyOptions]") -> dict:
     """Parameter study (docs/reference/studies.md): ``mode`` "scan" (``sampling`` grid | random | lhs | sobol,
     ``samples``), "optimize" (``objective={"output": ..., "goal": "min" | "max" | "target", "target": ...}``) or
     "sensitivity" (``sensitivity={"method": "local" | "sobol"}``) or "coherence" (``coherence={"trials": 10, "at": "end"}``:
@@ -183,13 +194,56 @@ def study(system: Any, run_spec: Any, parameters: "Sequence[T.StudyParameter]" =
     "max"}``; outputs are names like ``"pulse:end/fwhmS"``, ``"record:plate/BIntegralRad"``, ``"instrument:ac/fwhmS"``.
     Returns the study result (rows, analysis); ``output`` also writes study.json / study.csv. The keyword options are the other keys
     of a study (``T.StudyOptions``, from schemas/study.schema.json); a key the engine does not know is an error under
-    ``ULTRAFAST_STRICT_OPTIONS=1`` and a note in the result otherwise."""
+    ``ULTRAFAST_STRICT_OPTIONS=1`` and a note in the result otherwise.
+
+    ``functions``: {"name": f(base, **context)} model functions (as :meth:`Run.function`), for ``callback`` terms of ``merit`` and
+    ``constraints`` and for "@name" models of the system or run; a term's ``callback`` may also be the function itself. An exception
+    raised by one ends the study and is raised here. ``elements``: {"name": f(ctx)} user elements (as :meth:`Run.element`).
+    To optimise from Python see :func:`ultrafast.optimize`."""
     req: Dict[str, Any] = {"command": "study", "system": _as_source(system), "run": _as_source(run_spec),
                            "parameters": list(parameters), "outputs": list(outputs), "mode": mode}
     req.update(options)
     if output is not None:
         req["output"] = os.path.abspath(os.fspath(output))
-    return command(req)
+    registered = _lift_callbacks(req, functions)
+    if not registered and not elements:
+        return command(req)
+    with _command_run(req["system"], req["run"], registered, elements) as carrier:
+        return carrier._command(req)
+
+
+def _lift_callbacks(keys: Dict[str, Any], functions: Optional[Mapping[str, Callable[..., Any]]]) -> Dict[str, Callable[..., Any]]:
+    """The model functions of a study: ``functions`` and every ``callback`` of ``merit`` / ``constraints`` given as a Python function,
+    which is replaced (in a copy of the term) by a name it is registered under."""
+    registered = dict(functions or {})
+    for key in ("merit", "constraints"):
+        terms = []
+        for term in keys.get(key) or ():
+            fn = term.get("callback")
+            if callable(fn):
+                base = getattr(fn, "__name__", "")
+                base = base if base.isidentifier() else "callback"
+                name, i = base, 1
+                while registered.get(name, fn) is not fn:
+                    i += 1
+                    name = "%s_%d" % (base, i)
+                registered[name] = fn
+                term = {**term, "callback": name}
+            terms.append(term)
+        if keys.get(key) is not None:
+            keys[key] = terms
+    return registered
+
+
+def _command_run(system: Any, run_spec: Any, functions: Mapping[str, Callable[..., Any]],
+                 elements: Optional[Mapping[str, Callable[..., Any]]] = None) -> "Run":
+    """A run whose only purpose is to carry model functions and user elements into a JSON command (``uf_run_command``)."""
+    carrier = Run(System.load(system), run_spec)
+    for name, fn in functions.items():
+        carrier.function(name, fn)
+    for name, fn in (elements or {}).items():
+        carrier.element(name, fn)
+    return carrier
 
 
 class Scan:
@@ -315,7 +369,9 @@ def retrieve_multi(traces: Sequence[dict], output: Optional[PathLike] = None, en
     ``traces``: a list of ``{"trace": <file or dict of arrays>, "kind": "shg-frog" | "pg-frog" | "sd-frog" | "xfrog",
     "pulse": <name of the pulse it measures>, "gate": <name of the unknown gate pulse, XFROG only>}``. Example (Kida et al. 2014):
     the SHG-FROG of ``ref``, the SHG-FROG of ``test`` and the XFROG of ``test`` gated by ``ref``. Returns ``{"pulses": {name: {...,
-    "pulse": run-spec pulse}}, "traceErrors": [...], ...}``. Options: ``maxIterations``, ``seed``, ``points``, ``dtS``, ``tolerance``."""
+    "pulse": run-spec pulse}}, "traceErrors": [...], ...}``. Options: ``maxIterations``, ``seed``, ``points``, ``dtS``, ``tolerance``, ``initialPhaseSpreadRad``,
+    ``twinCheck`` (default True: a run that has not converged is tried again from its time-reversed pulses), ``twinCheckIterations``,
+    ``starts``."""
     items = []
     for t in traces:
         e = dict(t)
@@ -392,7 +448,7 @@ class ResponseContext:
     """What a Python time-response callback sees (NumPy views, valid only during the call).
 
     Attributes: ``t``, ``t_lab``, ``intensity``, ``intensity_x``, ``intensity_y``, ``instant_intensity``,
-    ``field`` (None in envelope mode), ``t_arrival``, ``z``, ``length``, ``omega0``, ``area``,
+    ``field`` (None in envelope mode), ``t_arrival``, ``z``, ``length``, ``omega0`` (the pulse carrier, rad/s), ``area``,
     ``carrier_resolved``, ``element_id``, the transverse position ``x``, ``y``, ``r``, ``theta`` of this point
     (spatial models; 0 in 1-D, ``spatial`` tells which), and the outputs ``dn_re`` / ``dn_im`` (pre-zeroed, writable).
     """
@@ -423,9 +479,13 @@ class ElementContext:
     ``element_id``, ``params`` (dict from the element's "params"), and the main beam's spectrum ``ax`` / ``ay``
     (complex NumPy copies; sqrt(W) per bin). Return ``(ax, ay)`` (or just ``ax``) from the callback, or call
     ``set(ax, ay)``; returning None leaves the beam unchanged. ``time_x()`` gives the temporal envelope.
+
+    ``is_probe`` is True in the second, diagnostic call the engine makes when the callback changes the group delay (a grid eight
+    times finer about the spectral peak, to find a delay that wraps round the window). The result of the run does not use it,
+    so a callback that keeps state, counts calls or records data must leave it unchanged then.
     """
 
-    __slots__ = ("n", "omega", "t", "omega0", "dt", "arrival", "element_id", "params", "ax", "ay", "_c")
+    __slots__ = ("n", "omega", "t", "omega0", "dt", "arrival", "element_id", "params", "ax", "ay", "is_probe", "_c")
 
     def __init__(self, c: N.ElementCtx):
         n = c.n
@@ -435,6 +495,7 @@ class ElementContext:
         self.omega, self.t = arr(c.omega).copy(), arr(c.t).copy()
         self.omega0, self.dt, self.arrival = c.omega0, c.dt, c.arrival
         self.element_id = c.element_id.decode() if c.element_id else ""
+        self.is_probe = bool(c.is_probe)
         self.params = json.loads(c.params_json.decode()) if c.params_json else {}
         self.ax = arr(c.ax_re) + 1j * arr(c.ax_im)
         self.ay = arr(c.ay_re) + 1j * arr(c.ay_im)
@@ -452,6 +513,100 @@ class ElementContext:
     def time_x(self):
         """Temporal envelope of x (sqrt(W)) on ``t`` (engine convention: A(t) = (1/N) sum A(W) exp(-i W t))."""
         return np.fft.fftshift(np.fft.fft(np.fft.ifftshift(self.ax))) / self.n
+
+
+# Python names of model-function variables that are Python keywords
+_MODEL_KEYWORDS = {"lambda": "lambda_", "pass": "pass_"}
+
+
+def _model_keywords(fn: Callable) -> Optional[set]:
+    """The keyword names ``fn`` accepts after ``base``, or None when it takes ``**kwargs`` (then it gets every keyword)."""
+    import inspect
+    try:
+        sig = inspect.signature(fn)
+    except (TypeError, ValueError):  # a builtin without a signature: pass everything
+        return None
+    if any(p.kind is inspect.Parameter.VAR_KEYWORD for p in sig.parameters.values()):
+        return None
+    return {name for name, p in sig.parameters.items()
+            if p.kind in (inspect.Parameter.POSITIONAL_OR_KEYWORD, inspect.Parameter.KEYWORD_ONLY)}
+
+
+def _write_model_output(value: Any, n: int, out_re: np.ndarray, out_im: Optional[np.ndarray], sp_pair: bool = False) -> None:
+    """Store what a model function returned. ``out_re`` / ``out_im`` (``out_im`` None in the real categories) are pre-filled
+    so that returning None changes nothing. A real value writes ``out_re`` and leaves ``out_im`` (k unchanged); a complex value or
+    a ``(re, im)`` tuple writes both; with ``sp_pair`` a ``(s, p)`` tuple fills the first and the second half of outputs of length 2 n."""
+    if value is None:
+        return
+    if sp_pair:
+        if not isinstance(value, tuple) or len(value) != 2:
+            raise TypeError("a model function registered with sp_pair=True returns a (s, p) tuple")
+        for half, part in enumerate(value):
+            _write_model_output(part, n, out_re[half * n:(half + 1) * n], None if out_im is None else out_im[half * n:(half + 1) * n])
+        return
+    if isinstance(value, tuple):
+        if len(value) != 2:
+            raise TypeError("a model function returns a value, a complex value or a (re, im) tuple, not a tuple of %d" % len(value))
+        re, im = value
+        out_re[:] = np.broadcast_to(np.asarray(re, dtype=float), (n,))
+        if im is not None:
+            _write_imaginary(np.asarray(im, dtype=float), n, out_im)
+        return
+    a = np.asarray(value)
+    if np.iscomplexobj(a):
+        out_re[:] = np.broadcast_to(a.real.astype(float), (n,))
+        _write_imaginary(a.imag.astype(float), n, out_im)
+    else:
+        out_re[:] = np.broadcast_to(a.astype(float), (n,))
+
+
+def _write_imaginary(im: np.ndarray, n: int, out_im: Optional[np.ndarray]) -> None:
+    if out_im is None:
+        if np.any(im != 0):
+            raise TypeError("this model function returned an imaginary part, but it was not registered with complex=True "
+                            "(only an index (the extinction coefficient k) and a plasmaIndex (dk) have one)")
+        return
+    out_im[:] = np.broadcast_to(im, (n,))
+
+
+def _model_callback(fn: Callable[..., Any], sp_pair: bool) -> Callable:
+    """The ctypes-level adapter of :meth:`Run.function`: builds ``base`` and the keywords from ``uf_model_ctx``, calls
+    ``fn(base, **ctx)`` and stores the result."""
+    accepted = _model_keywords(fn)
+
+    def cb(user, cptr, out_re, out_im):
+        c = cptr.contents
+        n = c.n
+        width = 2 * n if sp_pair else n
+        category = N.MODEL_CATEGORIES.get(c.category, str(c.category))
+        base_re = np.ctypeslib.as_array(c.base_re, (n,)).copy() if n > 0 else np.zeros(0)
+        if c.base_im:
+            base: Any = base_re + 1j * np.ctypeslib.as_array(c.base_im, (n,))
+        else:
+            base = base_re
+        signals: Dict[str, np.ndarray] = {}
+        kw: Dict[str, Any] = {}
+        for i in range(c.n_vars):
+            name = c.names[i].decode()
+            arr = np.ctypeslib.as_array(c.values[i], (c.lengths[i],)).copy() if c.lengths[i] > 0 else np.zeros(0)
+            if name.startswith("signal:"):
+                signals[name[len("signal:"):]] = arr
+            else:
+                kw[_MODEL_KEYWORDS.get(name, name)] = arr
+        if category == "n2":   # one number: base and the carrier as scalars
+            base = float(base_re[0])
+            kw = {k: float(v[0]) for k, v in kw.items()}
+        kw.update(signals=signals, params=json.loads(c.params_json.decode()) if c.params_json else {},
+                  category=category, mode=N.MODEL_MODES.get(c.mode, str(c.mode)),
+                  element_id=c.element_id.decode() if c.element_id else "", layer=c.layer, pass_=c.pass_)
+        if accepted is not None:
+            kw = {k: v for k, v in kw.items() if k in accepted}
+        value = fn(base, **kw)
+        ore = np.ctypeslib.as_array(out_re, (width,))
+        oim = np.ctypeslib.as_array(out_im, (width,)) if out_im else None
+        _write_model_output(value, n, ore, oim, sp_pair)
+        return 0
+    return cb
 
 
 class Run(_Handle):
@@ -476,12 +631,27 @@ class Run(_Handle):
 
     def _guard(self, f):
         def wrapped(*a):
+            if self._error is not None:   # a callback already failed: call no more user code, fail until the engine returns
+                return 1
             try:
                 return f(*a)
             except BaseException as e:  # report to the engine, re-raise after the run
                 self._error = e
                 return 1
         return wrapped
+
+    def _command(self, request: Mapping[str, Any]) -> dict:
+        """A JSON command with this run's registered functions (``uf_run_command``); a callback's exception is raised here."""
+        pp = ctypes.c_void_p()
+        self._error = None
+        rc = _lib().fn("uf_run_command")(self._h, json.dumps(request, default=_json_default).encode(), ctypes.byref(pp))
+        if self._error is not None:
+            err, self._error = self._error, None
+            if rc == 0:
+                _lib().fn("uf_free")(pp)
+            raise err
+        _check(rc)
+        return json.loads(_take_string(pp))
 
     # -------------------------------------------------------------- callbacks
     def time_response(self, name: str, fn: Callable[[ResponseContext], Any], carrier_resolved: bool = False) -> "Run":
@@ -502,6 +672,77 @@ class Run(_Handle):
         c = N.TIME_RESPONSE_FN(self._guard(cb))
         self._keep.append(c)
         _check(_lib().fn("uf_run_set_time_response_callback")(self._h, _b(name), c, None, 1 if carrier_resolved else 0))
+        return self
+
+    def function(self, name: str, fn: Callable[..., Any], carrier_resolved: bool = False, complex: bool = False,
+                 sp_pair: bool = False) -> "Run":
+        """Register a model function under ``name`` (docs/reference/models.md#model-functions). It serves a material ``index`` or
+        ``attenuation``, ``n2``, the field profiles (``indexProfile`` ...) and ``raman`` (delayed response) in replace, add and
+        transform mode: reference it as ``"@name"``.
+
+        The engine calls ``fn(base, **ctx)``. ``base`` is the engine's value (complex n + i k for an index, a float for n2, an
+        array otherwise; 0 in replace mode). ``ctx`` holds the variables of the category (``omega``, ``lambda_``, ``lambda_um``,
+        ``lambda_nm``, ``nu``; ``omega0``, ``lambda0``; ``x``, ``y``, ``z``, ``r``, ``theta``; ``t``), ``signals`` and ``params``
+        (dicts), ``category``, ``mode``, ``element_id``, ``layer`` and ``pass_``; only the keywords ``fn`` names are passed, unless
+        it takes ``**kwargs``. Return the new value (transform, replace) or the amount added (add): a real value leaves k
+        unchanged; a complex value or a ``(re, im)`` tuple sets k too and needs ``complex=True``; with ``sp_pair=True`` a
+        ``(s, p)`` tuple (reserved: no category takes a pair yet). Returning None changes nothing.
+        ``carrier_resolved`` is kept for time-dependent categories."""
+        flags = (N.MODEL_CARRIER_RESOLVED if carrier_resolved else 0) | (N.MODEL_COMPLEX if complex else 0) | (N.MODEL_SP_PAIR if sp_pair else 0)
+        c = N.MODEL_FN(self._guard(_model_callback(fn, sp_pair)))
+        self._keep.append(c)
+        _check(_lib().fn("uf_register_model_callback")(self._h, _b(name), c, None, flags))
+        return self
+
+    def population(self, name: str, fn: Callable[..., Any]) -> "Run":
+        """Register a population history callback under ``name`` (docs/reference/ionization.md#user-populations); a population rule
+        references it as ``{"kind": "callback", "name": name, "states": {...}}``.
+
+        The engine calls ``fn(**ctx)`` once per evaluation (one point, one propagation step) with the drive along the time axis:
+        ``I``, ``I_inst`` (W/m^2), ``E`` (V/m, NaN unless carrier-resolved), ``F`` (J/m^2, running fluence), ``t``, ``t_lab`` (s)
+        as arrays; ``omega0``, ``k0``, ``n0``, ``x``, ``y``, ``z`` as numbers; with ``"couplesTo": "plasma"`` also ``rho``
+        (1/m^3), ``G_ion`` and ``G_aval`` (1/(m^3 s)); ``initial_m3`` (a dict of the states' initial densities), ``signals``,
+        ``params``, ``element_id`` and ``pass_``. Only the keywords ``fn`` names are passed, unless it takes ``**kwargs``.
+        Return a dict: ``"states"`` (a dict of arrays, 1/m^3; a state left out keeps its initial density), ``"dn"`` and
+        ``"dk"`` (dimensionless, at the carrier; dk > 0 absorbs), ``"absorbed"`` (W/m^3 taken from the field) and ``"emitted"``
+        (W/m^3 re-emitted, booked only); keys left out are 0. The element runs on the CPU and is not cached."""
+        accepted = _model_keywords(fn)
+
+        def cb(user, cptr):
+            c = cptr.contents
+            n = c.n
+            kw: Dict[str, Any] = {}
+            signals: Dict[str, np.ndarray] = {}
+            for i in range(c.n_vars):
+                key = c.names[i].decode()
+                arr = np.ctypeslib.as_array(c.values[i], (c.lengths[i],)).copy() if c.lengths[i] > 0 else np.zeros(0)
+                if key.startswith("signal:"):
+                    signals[key[len("signal:"):]] = arr
+                else:
+                    kw[key] = float(arr[0]) if c.lengths[i] == 1 and key not in ("I", "I_inst", "E", "F", "t", "t_lab", "rho", "G_ion", "G_aval") else arr
+            states = [c.state_names[k].decode() for k in range(c.n_states)]
+            kw.update(initial_m3={states[k]: float(c.initial_m3[k]) for k in range(c.n_states)}, signals=signals,
+                      params=json.loads(c.params_json.decode()) if c.params_json else {},
+                      element_id=c.element_id.decode() if c.element_id else "", pass_=c.pass_)
+            if accepted is not None:
+                kw = {k: v for k, v in kw.items() if k in accepted}
+            out = fn(**kw) or {}
+            if not isinstance(out, dict):
+                raise TypeError("a population history callback returns a dict with \"states\", \"dn\", \"dk\", \"absorbed\" and \"emitted\"")
+            unknown = set(out) - {"states", "dn", "dk", "absorbed", "emitted"}
+            if unknown:
+                raise TypeError("a population history callback returned unknown key(s) %s; keys: states, dn, dk, absorbed, emitted" % sorted(unknown))
+            for k, arr in (out.get("states") or {}).items():
+                if k not in states:
+                    raise TypeError("the history callback returned state %r, which is not a state of the population (%s)" % (k, ", ".join(states)))
+                np.ctypeslib.as_array(c.states[states.index(k)], (n,))[:] = np.broadcast_to(np.asarray(arr, dtype=float), (n,))
+            for key, ptr in (("dn", c.dn), ("dk", c.dk), ("absorbed", c.absorbed), ("emitted", c.emitted)):
+                if out.get(key) is not None:
+                    np.ctypeslib.as_array(ptr, (n,))[:] = np.broadcast_to(np.asarray(out[key], dtype=float), (n,))
+            return 0
+        c = N.POPULATION_FN(self._guard(cb))
+        self._keep.append(c)
+        _check(_lib().fn("uf_register_population_callback")(self._h, _b(name), c, None))
         return self
 
     def index(self, name: str, fn: Callable[[np.ndarray], np.ndarray]) -> "Run":

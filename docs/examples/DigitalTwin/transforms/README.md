@@ -2,7 +2,7 @@
 
 A transform element (residual dispersion, gain narrowing, post-pulse, ASE pedestal) is fitted to a spectrum, a d-scan, a cross-correlator trace and a power reading (chi² 93 000 to 4158; GDD 818 ± 35 fs² against a true 800 fs²), then the fitted line is run on a new seed and the measured output field is propagated back to the seed (105 fs and 0.998 mJ against 100 fs and 1 mJ).
 
-**The story.** A CPA line on paper: a stretcher (+100 000 fs², −300 000 fs³) and a compressor that undoes it exactly. In the lab the compressed
+A CPA line on paper: a stretcher (+100 000 fs², −300 000 fs³) and a compressor that undoes it exactly. In the lab the compressed
 pulse is 157 fs instead of 100 fs, the spectrum is narrower, and the contrast trace shows a post-pulse and a pedestal. The recordings are synthetic:
 `make_data.py` made them from the same line with hidden true values and added noise, so every fitted number can be checked against the answer. The example:
 
@@ -14,7 +14,9 @@ pulse is 157 fs instead of 100 fs, the spectrum is narrower, and the contrast tr
 2. **reuses** the fitted line on a different seed pulse (`run-new-input.json`);
 3. **propagates backward** the measured output field to find the seed (`run-backward.json`).
 
-**Layout** (`line.ufs`, `run-fit.json`, `run-new-input.json`, `run-backward.json`): a 100 fs, 1030 nm, 1 mJ Gaussian seed on a 40 ps grid of 16384 points
+## What it models
+
+In `line.ufs`, `run-fit.json`, `run-new-input.json`, `run-backward.json`: a 100 fs, 1030 nm, 1 mJ Gaussian seed on a 40 ps grid of 16384 points
 through a stretcher, the transform `lab` and a compressor. The fit takes about 3 s (54 runs); the other runs under a second.
 
 ```jsonc
@@ -45,7 +47,9 @@ automatically. The levels are in dB because contrast features span decades. The 
 | `power.json` | power meter | 2 % uncertainty |
 | `output_field.csv` | the output field (spectrum and phase, as a d-scan retrieval gives it) | for the backward run |
 
-**Run it** in the example folder. The two tabs run the same three steps (fit, new seed, backward) and print the same numbers; the CLI tab prints
+## Run it
+
+Run it in the example folder. The two tabs run the same three steps (fit, new seed, backward) and print the same numbers; the CLI tab prints
 more lines (every instrument's rms error), the Python tab pins `fidelity="full"` because quick fidelity drops instruments. Later runs read
 `results-fit/fitted-system.ufs`, the fit's output: `line.ufs` with plain numbers in place of the fit objects.
 
@@ -138,7 +142,9 @@ more lines (every instrument's rms error), the Python tab pins `fidelity="full"`
       reconstructed seed: 105.3 fs, 0.9982 mJ
     ```
 
-**What it shows.** Quote the fitted values with their uncertainty: a fit that lands within its error bar of a value is noise at the last digit, and the
+## What you get
+
+Quote the fitted values with their uncertainty: a fit that lands within its error bar of a value is noise at the last digit, and the
 digits below are the ones that do not move between runs.
 
 | | true | fitted |
@@ -151,7 +157,7 @@ digits below are the ones that do not move between runs.
 | post-pulse | −46 dB | −45.9 ± 0.3 dB |
 | ASE pedestal | −88 dB | −88.0 ± 0.1 dB |
 
-Every value is within its error bar of the truth (the centre wavelength is 1.3 of its linearised sigma away, and 20 times smaller than the 0.2 nm resolution of the spectrometer). An earlier version of this page quoted a centre 0.03 nm above the truth: the recordings in `data/` had been written by an older engine and differed from what the present engine gives for the true line by 7e-4 in energy; `python make_data.py` rewrites them, and a fit to noise-free recordings made with the present engine returns the true centre wavelength to the printed 0.005 nm. `fit.png` shows the **influence map**:
+Every value is within its error bar of the truth (the centre wavelength is 1.3 of its linearised sigma away, and 20 times smaller than the 0.2 nm resolution of the spectrometer). The recordings in `data/` were written by an older engine and differ from what the present engine gives for the true line by 7e-4 in energy; `python make_data.py` rewrites them, and a fit to noise-free recordings made with the present engine returns the true centre wavelength to the printed 0.005 nm. `fit.png` shows the **influence map**:
 
 * the d-scan determines GDD (99 %) and TOD (77 %);
 * the cross-correlator determines the post-pulse and pedestal levels (98 to 100 %);
@@ -179,6 +185,8 @@ note), then the stretcher. The reconstructed seed is 105 fs and 0.998 mJ (true: 
 the spectral wings the seed had, and no measurement downstream can bring them back. The seed is written to `results-backward/reconstructed-pulse.json`,
 ready to use as the `pulse` of another run.
 
-**Limits.** The error bars are linearised around the optimum and assume the model is right; the recordings are synthetic, made by `make_data.py` from
+## Limits
+
+The error bars are linearised around the optimum and assume the model is right; the recordings are synthetic, made by `make_data.py` from
 the same line. The ASE pedestal is a model (a fixed seed and duration), so its level is a contrast, not a spectrum. Related: [Fitting plugin](../../../plugins/fitting.md)
 (every option), [measured data](../../Diagnostics/measured-data/README.md).

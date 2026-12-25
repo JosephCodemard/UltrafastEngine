@@ -104,6 +104,10 @@ namespace UltrafastEngine.Plugins
         /// declares its parameters for the schema, validation and reference docs.</summary>
         public void RegisterElement(string type, ElementCompiler compiler, Schema.ComponentSpec spec = null)
         {
+            if (PluginManager.ElementOwners.TryGetValue(type, out var owner) && !string.Equals(owner, Plugin.Id, StringComparison.OrdinalIgnoreCase))
+                PluginManager.ElementConflicts[type] = "element type \"" + type + "\" is registered by two plugins (" + owner + " and " + Plugin.Id + "); " + Plugin.Id
+                    + ", loaded last, is used. Remove one of the two or rename its element type.";
+            PluginManager.ElementOwners[type] = Plugin.Id;
             PluginManager.ElementCompilers[type] = compiler;
             if (spec != null) Schema.OptionRegistry.Add(spec.WithOrigin(Plugin.Id));
         }
@@ -116,7 +120,7 @@ namespace UltrafastEngine.Plugins
         }
 
         /// <summary>Models (index, timeResponse, filter, beam, ...) added to every default model registry.</summary>
-        public void RegisterModels(Action<ModelRegistry> configure) => ModelRegistry.AddDefaultConfigurator(configure);
+        public void RegisterModels(Action<ModelRegistry> configure) => ModelRegistry.AddDefaultConfigurator(configure, Plugin?.Id);
 
         public void RegisterInstrumentHook(IInstrumentHook hook) => PluginManager.InstrumentHooks.Add(hook);
         public void RegisterRunMode(IRunMode mode) => PluginManager.RunModes.Add(mode);
@@ -187,6 +191,8 @@ namespace UltrafastEngine.Plugins
         private static readonly HashSet<string> _ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         internal static readonly Dictionary<string, ElementCompiler> ElementCompilers = new Dictionary<string, ElementCompiler>(StringComparer.OrdinalIgnoreCase);
+        internal static readonly Dictionary<string, string> ElementOwners = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        internal static readonly Dictionary<string, string> ElementConflicts = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         internal static readonly List<IInstrumentHook> InstrumentHooks = new List<IInstrumentHook>();
         internal static readonly List<IRunMode> RunModes = new List<IRunMode>();
         internal static readonly List<IResultExtension> ResultExtensions = new List<IResultExtension>();
@@ -205,6 +211,23 @@ namespace UltrafastEngine.Plugins
 
         /// <summary>Is a plugin with this id loaded?</summary>
         public static bool Has(string id) { EnsureLoaded(); lock (Lock) return _ids.Contains(id); }
+
+        /// <summary>Ids of the first-party plugins (plugins/&lt;id&gt; in the repository); the pip wheel holds all of them.</summary>
+        public static readonly IReadOnlyList<string> FirstPartyIds = new[] { "fitting", "coatings", "hitran", "ao", "twin", "gpu", "zemax" };
+
+        /// <summary>How to install a missing plugin, for error messages: <c>the &lt;id&gt; plugin is not installed: pip install ultrafast-engine (the wheel holds every plugin), or install.sh --plugins &lt;id&gt; (docs/install.md)</c>.</summary>
+        public static string MissingPluginHint(string id)
+            => "the " + id + " plugin is not installed: pip install ultrafast-engine (the wheel holds every plugin), or install.sh --plugins " + id + " (docs/install.md)";
+
+        /// <summary>The first-party plugin that provides a JSON command or CLI verb (<c>coatings.response</c> -> coatings,
+        /// <c>hitran.fid</c> -> hitran, <c>twin</c> -> twin, <c>zemax-build</c> -> zemax), or null.</summary>
+        public static string PluginOfCommand(string name)
+        {
+            if (string.IsNullOrEmpty(name)) return null;
+            int cut = name.IndexOfAny(new[] { '.', '-' });
+            var head = cut > 0 ? name.Substring(0, cut) : name;
+            return FirstPartyIds.FirstOrDefault(i => string.Equals(i, head, StringComparison.OrdinalIgnoreCase));
+        }
 
         /// <summary>Register a plugin from code (before or after discovery). A second plugin with the same id is ignored.</summary>
         public static bool Register(IPlugin plugin, string source = "code")

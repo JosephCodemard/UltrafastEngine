@@ -13,7 +13,7 @@
 
 <p align="center">
   <a href="https://josephcodemard.github.io/UltrafastEngine/"><b>Documentation</b></a> ·
-  <a href="https://josephcodemard.github.io/UltrafastEngine/tutorials/01-first-run/">Tutorial</a> ·
+  <a href="https://josephcodemard.github.io/UltrafastEngine/tutorials/01-your-first-simulation/">Tutorial</a> ·
   <a href="https://josephcodemard.github.io/UltrafastEngine/examples/">Examples</a> ·
   <a href="https://github.com/JosephCodemard/UltrafastEngine"><b>Repository</b></a> ·
   <a href="https://github.com/JosephCodemard/UltrafastEngine/issues">Issues</a>
@@ -26,7 +26,7 @@
 * **Pulse compression:** dispersion to all orders, grating and prism compressors, chirped mirrors and multipass-cell compression, with the B-integral and the transform limit.
 * **Virtual instruments:** spectrometer, autocorrelator, FROG, d-scan, cross-correlator and cameras, each with its resolution and detector model.
 * **Compare with your lab:** fit the model to your measurements and propagate the fitted system to new inputs.
-* **Fast:** GPU back-ends (CUDA, OpenCL and Apple Metal) and native FFTs.
+* **Fast:** GPU back-ends (CUDA, OpenCL and Apple Metal) and native FFTs; Apple Accelerate is used by default on macOS.
 
 ## Install
 
@@ -78,7 +78,7 @@ figure, is the [Python quick start](https://josephcodemard.github.io/UltrafastEn
 
 ## Extras
 
-`pip install ultrafast-engine` is enough to **simulate and plot**. It installs NumPy, `clr_loader` (which starts the engine on .NET)
+`pip install ultrafast-engine` is enough to **simulate and plot**. It installs the engine with all seven plugins, NumPy, `clr_loader` (which starts the engine on .NET)
 and Matplotlib. Extras add optional features; combine them with commas, for example `pip install "ultrafast-engine[paper,animate]"`.
 
 | you want to ... | install | adds |
@@ -100,7 +100,7 @@ GPU back-ends use the drivers on your computer and need nothing extra from pip.
   the data ([measured data](https://josephcodemard.github.io/UltrafastEngine/reference/measured-data/)).
 * **For AI agents:** `ultrafast-mcp` is a local [MCP](https://modelcontextprotocol.io) server with 16 tools, and `ultrafast-agent install --target claude`
   adds skills for Claude Code, Codex or Cursor ([guide](https://josephcodemard.github.io/UltrafastEngine/reference/mcp/)).
-* **Examples:** [67 worked systems](https://josephcodemard.github.io/UltrafastEngine/examples/), each with code, a figure and the numbers to expect,
+* **Examples:** [81 worked systems](https://josephcodemard.github.io/UltrafastEngine/examples/), each with code, a figure and the numbers to expect,
   and [paper replications](https://josephcodemard.github.io/UltrafastEngine/papers/).
 
 ## Help, source and citation

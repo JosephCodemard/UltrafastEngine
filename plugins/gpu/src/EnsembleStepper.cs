@@ -85,7 +85,7 @@ namespace UltrafastEngine.Plugins.Gpu
             for (int b = 0; b < _B; b++) { mc[b] = _p[b].K0; mc[_B + b] = _p[b].N2; mc[2 * _B + b] = _p[b].RamanFraction; _cc0[b] = _p[b].N2 * (1 - _p[b].RamanFraction) / 3.0; }
             _mc = Buf(8L * mc.Length); S.Write(_mc, mc);
             _prmHost = new double[8 * _B]; _prm = Buf(8L * _prmHost.Length);
-            _outHost = new double[3 * _B]; _out = Buf(8L * _outHost.Length);
+            _outHost = new double[5 * _B]; _out = Buf(8L * _outHost.Length);   // [err num | err den | end peak | stage-2 peak | stage-3 peak] per point
         }
 
         private GpuBuffer Buf(long bytes) { var b = C.Alloc(bytes); _all.Add(b); return b; }
@@ -199,8 +199,8 @@ namespace UltrafastEngine.Plugins.Gpu
                 S.Launch("uf_ens_exp", _gTot, _L, _prm, 0.5, half, _tot, _n, B);
                 S.Launch("uf_mul", _gTot, half, a, aI, _tot);
                 S.Launch("uf_mul", _gTot, half, kN, k1, _tot);
-                S.Launch("uf_ens_axpy", _gTot, aI, _prm, 0.5, k1, tmp, _tot, _n, B); Nonlinear(tmp, 1, k2, -1);
-                S.Launch("uf_ens_axpy", _gTot, aI, _prm, 0.5, k2, tmp, _tot, _n, B); Nonlinear(tmp, 1, k3, -1);
+                S.Launch("uf_ens_axpy", _gTot, aI, _prm, 0.5, k1, tmp, _tot, _n, B); Nonlinear(tmp, 1, k2, 3 * B);
+                S.Launch("uf_ens_axpy", _gTot, aI, _prm, 0.5, k2, tmp, _tot, _n, B); Nonlinear(tmp, 1, k3, 4 * B);   // mid-step peaks for the Simpson B
                 S.Launch("uf_ens_axpy_mul", _gTot, half, aI, _prm, k3, tmp, _tot, _n, B);
                 Nonlinear(tmp, 2, k4, -1);
                 S.Launch("uf_ens_rk_beta", _gTot, half, aI, k1, k2, k3, _prm, beta, _tot, _n, B);
@@ -219,7 +219,7 @@ namespace UltrafastEngine.Plugins.Gpu
                     if (err <= st.Tolerance || forced)
                     {
                         sb.Accepted++;
-                        sb.BIntegralRad += 0.5 * (pk[b] + pk5) * hb;
+                        sb.BIntegralRad += Steppers.BIntegralStep(pk[b], 0.5 * (_outHost[3 * B + b] + _outHost[4 * B + b]), pk5, hb);   // as Steppers.AdaptiveErk43Ip
                         sb.MinStepM = Math.Min(sb.MinStepM, hb); sb.MaxStepM = Math.Max(sb.MaxStepM, hb);
                         z[b] += hb; pk[b] = pk5;
                         _prmHost[OffMask + b] = 1;

@@ -83,6 +83,8 @@ namespace UltrafastEngine.Plugins.Fitting
         public virtual PulseField Apply(PulseField p, ActiveContext ctx) => Apply(p);
         /// <summary>Loss-budget mechanism for the energy the operator removes.</summary>
         public virtual string LossMechanism => "transform";
+        /// <summary>Books the energy the operator took from the pulse (J; negative: added) in the loss budget, by default all under <see cref="LossMechanism"/>.</summary>
+        public virtual void BookEnergy(ActiveContext ctx, double lostJ) => ctx.Energy(LossMechanism, lostJ);
 
         /// <summary>Undo the operator. Linear operators: the regularised inverse of the transfer (Tikhonov, relative
         /// level <paramref name="regularization"/>). Non-invertible parts return the pulse unchanged with a note.</summary>
@@ -460,7 +462,7 @@ namespace UltrafastEngine.Plugins.Fitting
         private PulseField Run(PulseField p, double sign)
         {
             var terms = Terms();
-            double lamRef = Wavelength("wavelength", 2 * Math.PI * C / p.Grid.OmegaCenter);
+            double lamRef = Wavelength("wavelength", 2 * Math.PI * C / p.Grid.CarrierOmega);
             double rmsWaves = Math.Sqrt(terms.Where(t => t.J > 3).Sum(t => t.Waves * t.Waves));   // piston and tilt do not reduce the Strehl ratio
             Context.Values["wavefrontRmsWaves"] = rmsWaves;
             Context.Values["strehlEstimate"] = Math.Exp(-Math.Pow(2 * Math.PI * rmsWaves, 2));

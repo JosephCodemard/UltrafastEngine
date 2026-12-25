@@ -177,26 +177,56 @@ namespace UltrafastEngine.Numerics
         }
     }
 
+    /// <summary>
+    /// fftshift / ifftshift of the centred convention (index n / 2 holds time 0 and frequency offset 0, as in
+    /// <see cref="UltrafastEngine.Pulses.FrequencyGrid"/>), correct for every length: <see cref="FftShift"/> moves sample i to
+    /// (i + n/2) mod n (numpy.fft.fftshift), <see cref="IfftShift"/> moves sample i to (i - n/2) mod n (numpy.fft.ifftshift). The two are the
+    /// same swap of halves for even n and differ by one sample for odd n.
+    /// </summary>
     public static class ArrayShift
     {
-        public static Complex[] FftShift(Complex[] a) => SwapHalves(a);
-        public static Complex[] IfftShift(Complex[] a) => SwapHalves(a);
+        public static Complex[] FftShift(Complex[] a) => Rotated(a, a.Length / 2);
+        public static Complex[] IfftShift(Complex[] a) => Rotated(a, a.Length - a.Length / 2);
 
-        /// <summary>fftshift / ifftshift in place (identical for even lengths).</summary>
+        /// <summary>fftshift / ifftshift in place for an even length (where they are the same swap of halves); an odd length throws.</summary>
         public static void SwapHalvesInPlace(Complex[] a)
+        {
+            if ((a.Length & 1) != 0) throw new ArgumentException("SwapHalvesInPlace needs an even length: use FftShiftInPlace or IfftShiftInPlace");
+            SwapEven(a);
+        }
+
+        /// <summary>fftshift in place (any length): sample i moves to (i + n/2) mod n.</summary>
+        public static void FftShiftInPlace(Complex[] a) { if ((a.Length & 1) == 0) SwapEven(a); else RotateInPlace(a, a.Length / 2); }
+
+        /// <summary>ifftshift in place (any length): sample i moves to (i - n/2) mod n.</summary>
+        public static void IfftShiftInPlace(Complex[] a) { if ((a.Length & 1) == 0) SwapEven(a); else RotateInPlace(a, a.Length - a.Length / 2); }
+
+        private static void SwapEven(Complex[] a)
         {
             int half = a.Length / 2;
             for (int i = 0; i < half; i++) { var t = a[i]; a[i] = a[i + half]; a[i + half] = t; }
         }
 
-        private static Complex[] SwapHalves(Complex[] a)
+        // result[(i + k) mod n] = a[i]
+        private static Complex[] Rotated(Complex[] a, int k)
         {
             int n = a.Length;
-            int half = n / 2;
             var result = new Complex[n];
-            Array.Copy(a, half, result, 0, n - half);
-            Array.Copy(a, 0, result, n - half, half);
+            if (n == 0) return result;
+            k %= n;
+            Array.Copy(a, 0, result, k, n - k);
+            Array.Copy(a, n - k, result, 0, k);
             return result;
+        }
+
+        // the same in place by three reversals
+        private static void RotateInPlace(Complex[] a, int k)
+        {
+            int n = a.Length;
+            if (n == 0) return;
+            k %= n;
+            if (k == 0) return;
+            Array.Reverse(a, 0, n); Array.Reverse(a, 0, k); Array.Reverse(a, k, n - k);
         }
     }
 
@@ -240,16 +270,16 @@ namespace UltrafastEngine.Numerics
         /// <summary>In-place versions (no allocation): the array is overwritten with its transform.</summary>
         public static void TimeToFreqInPlace(Complex[] a)
         {
-            ArrayShift.SwapHalvesInPlace(a);
+            ArrayShift.IfftShiftInPlace(a);
             Fft.Provider.TransformInPlace(a, +1, false);
-            ArrayShift.SwapHalvesInPlace(a);
+            ArrayShift.FftShiftInPlace(a);
         }
 
         public static void FreqToTimeInPlace(Complex[] a)
         {
-            ArrayShift.SwapHalvesInPlace(a);
+            ArrayShift.IfftShiftInPlace(a);
             Fft.Provider.TransformInPlace(a, -1, true);
-            ArrayShift.SwapHalvesInPlace(a);
+            ArrayShift.FftShiftInPlace(a);
         }
 
         public static Complex[] FreqToTime(Complex[] freqDomainCentered)
@@ -287,8 +317,8 @@ namespace UltrafastEngine.Numerics
     {
         private static IFft _provider;
         /// <summary>The backend used by <see cref="SpectralTransform"/>. Thread-safe to read; set once at start-up. The
-        /// first use picks one with <see cref="FftProviders"/>: ULTRAFAST_FFT if set, else "auto" (Accelerate on macOS,
-        /// FFTW when installed, else the managed FFT).</summary>
+        /// first use picks one with <see cref="FftProviders"/>: ULTRAFAST_FFT if set, else "auto" (Accelerate on macOS unless
+        /// the CPU maths library is "managed", FFTW when installed, else the managed FFT).</summary>
         public static IFft Provider
         {
             get

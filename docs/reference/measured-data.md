@@ -14,7 +14,7 @@ few hundred femtoseconds. Only the part both cover is compared, and the run says
 
 The keys are in [options: `pulseSpectrum`](options.md#pulsespectrum) and [`measured`](options.md#measured); the tables below give the ones you use most and the rules behind them.
 
-A checklist for bringing recordings in (floors, zeros, a TOCC trace to intensity) is [Importing measured data](../measured-data-import.md).
+A checklist for bringing recordings in (floors, zeros, a TOCC trace to intensity) is [Importing measured data](measured-data-import.md).
 
 Fitting parameters to the recordings (`"fit"`), fittable `transform` elements and backward propagation come from
 the [fitting plugin](../plugins/fitting.md), which uses these comparisons.
@@ -238,7 +238,7 @@ then called `x`/`y` (or picked with `"columns"`).
 
 | key | default | meaning |
 |---|---|---|
-| `file` | | CSV / NPZ / JSON, relative to the run file |
+| `file` | | CSV / NPZ / JSON, relative to the run spec |
 | `columns` | auto | see above |
 | `normalize` | `peak` | an unknown value is taken as `peak`. `peak`: the simulation is scaled to a maximum of 1 and the data are scaled onto it by least squares, so noise on the measured maximum does not set the scale. `maximum`: both divided by their maxima. `area`: both to unit area. `scale`: the simulation times a best-fit factor (reported as `measuredScale`), with the data left in their own units. `none` (or `absolute`): absolute comparison (data in SI units of the simulated reading). |
 | `sigma` | 0.02 | uncertainty of each point, relative to the data peak (when there is no sigma column) |
@@ -310,8 +310,8 @@ uf.plot(res, "measurements")                    # measured vs simulated, residua
 
 The Python `b.measured(...)` has no named arguments for `value_weight`, `row_unit` or `col_unit`; pass `valueWeight=`, `rowUnit=`, `colUnit=` as extra keywords (they go through `**extra`).
 
-`ultrafast_fitting.measured` and `ultrafast_fitting.comparisons` (fitting plugin) are the same functions, kept for
-scripts written against earlier versions.
+`ultrafast_fitting.measured` and `ultrafast_fitting.comparisons` (fitting plugin) are the same functions, kept so that
+scripts that import them keep working.
 
 ## Validation
 

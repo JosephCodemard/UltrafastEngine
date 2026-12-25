@@ -146,14 +146,47 @@ namespace UltrafastEngine.Physics
         }
     }
 
+    /// <summary>A coating met <see cref="Bounces"/> times in reflection (a chirped mirror's bounces): r^n for s and p, no transmission.</summary>
+    public sealed class BounceCoating : ICoating
+    {
+        public ICoating Inner { get; }
+        public int Bounces { get; }
+        public BounceCoating(ICoating inner, int bounces) { Inner = inner ?? throw new ArgumentNullException(nameof(inner)); Bounces = bounces; }
+        public string Description => Inner.Description + (Bounces == 1 ? "" : ", " + Bounces + " bounces");
+        public LidtSpec Lidt => Inner.Lidt;
+        public SurfaceCoefficients Evaluate(double omega, double theta0, Complex n0, Complex ns)
+        {
+            var c = Inner.Evaluate(omega, theta0, n0, ns);
+            Complex rs = Complex.One, rp = Complex.One;
+            for (int k = 0; k < Bounces; k++) { rs *= c.Rs; rp *= c.Rp; }
+            return new SurfaceCoefficients { Rs = rs, Rp = rp };
+        }
+    }
+
     /// <summary>Builds coatings from JSON (see docs/reference/coatings.md).</summary>
     public static class CoatingFactory
     {
-        /// <summary>kinds: none | stack | quarterWave | ideal | ar | gdd | table | efficiency.</summary>
-        public static ICoating Create(JsonObject o, Func<string, Material> materials, double defaultOmega0, string origin)
+        /// <summary>kinds: none | stack | quarterWave | ideal | ar | gdd | table | efficiency. A <c>nonlinear</c> object (a nonlinear coating) is accepted on
+        /// a stack or quarterWave only, and only where the caller runs it (<paramref name="allowNonlinear"/>: a mirror or an interface in reflection, a face);
+        /// elsewhere it is an error naming the place. The linear coefficients do not depend on it.</summary>
+        /// <paramref name="perturb"/> (or null): override rules on the layers of a stack or quarterWave coating (Physics/LayerOverrides.cs); each
+        /// layer it addresses gets its own perturbed clone of the material (perturb(layerIndex, Material) -> Material), a depth profile is sliced.
+        public static ICoating Create(JsonObject o, Func<string, Material> materials, double defaultOmega0, string origin, bool allowNonlinear = false, LayerPerturbation perturb = null)
         {
             if (o == null) return new StackCoating(null, null);
             string kind = o.GetString("kind", "stack");
+            if (perturb != null && perturb.IsEmpty) perturb = null;
+            string lk = kind.ToLowerInvariant();
+            if (perturb != null && lk != "stack" && lk != "quarterwave")
+                throw new JsonException(origin + ": a layer override (" + string.Join("; ", perturb.Rules.Select(r => r.Target + " / " + r.Property + ", " + r.Origin)) + ") needs a coating of kind \"stack\" or \"quarterWave\"; this coating is of kind \"" + kind + "\" and has no layers.");
+            if (o.Has("nonlinear"))
+            {
+                string k = kind.ToLowerInvariant();
+                if (k != "stack" && k != "quarterwave")
+                    throw new JsonException(origin + ": \"nonlinear\" needs a coating of kind \"stack\" or \"quarterWave\" (the layers carry the Kerr effect and the carriers); this coating is of kind \"" + kind + "\".");
+                if (!allowNonlinear)
+                    throw new JsonException(origin + ": a coating with \"nonlinear\" acts only on a mirror, an interface in reflection (mode \"reflect\") or an element's face (faces.front / faces.back); splitters and other transmitted coatings are not supported yet -- use a coating without \"nonlinear\" here.");
+            }
             var lidt = LidtSpec.FromJson(o.GetObject("lidt"));
             double c = PhysicalConstants.SpeedOfLightMPerS;
             ICoating result;
@@ -166,15 +199,19 @@ namespace UltrafastEngine.Physics
                 case "stack":
                 {
                     var layers = new List<FilmLayer>();
+                    var names = new List<string>();
                     var arr = o.GetArray("layers") ?? new JsonArray();
                     double designL = o.GetDouble("designWavelengthM", 2 * Math.PI * c / defaultOmega0);
                     foreach (var lv in arr)
                     {
                         var lo = lv.AsObject();
-                        var m = materials(lo.GetRequiredString("material", origin + " layer"));
+                        FilmStack.CheckLayerIndex(lo, origin + " layer " + layers.Count);
+                        var m = lo.Has("material") ? materials(lo.GetRequiredString("material", origin + " layer")) : FilmStack.Constant(lo.GetRequiredDouble("n", origin + " layer (material or n)"), lo.GetDouble("k", 0));
                         double d = lo.Has("thicknessM") ? lo.GetDouble("thicknessM", 0) : lo.GetDouble("qwot", 1.0) * designL / (4 * m.IndexAt(2 * Math.PI * c / designL));
                         layers.Add(new FilmLayer { Material = m, ThicknessM = d });
+                        names.Add(lo.GetString("name", null) ?? m.Name);
                     }
+                    if (perturb != null) layers = PerturbLayers(layers, names, null, perturb, o, origin);
                     result = new StackCoating(layers, o.GetString("name") ?? (layers.Count + "-layer stack"));
                     break;
                 }
@@ -188,18 +225,23 @@ namespace UltrafastEngine.Physics
                     if (!symbols.ContainsKey('H')) symbols['H'] = materials("Ta2O5");
                     if (!symbols.ContainsKey('L')) symbols['L'] = materials("SiO2_film");
                     var layers = ExpandDesign(design, symbols, designL, origin);
+                    if (perturb != null) layers = PerturbLayers(layers, layers.ConvertAll(l => l.Material.Name), Symbols(layers, symbols), perturb, o, origin);
                     result = new StackCoating(layers, o.GetString("name") ?? ("quarter-wave " + design + " @ " + (designL * 1e9).ToString("G4", System.Globalization.CultureInfo.InvariantCulture) + " nm"));
                     break;
                 }
                 case "ideal":
+                    result = IdealCoating.Build(o, defaultOmega0, origin);
+                    break;
                 case "ar":
                 {
-                    double R = o.GetDouble("R", kind == "ar" ? 0.0025 : 1.0);
+                    // layers: 1 = a physical single quarter-wave layer at the design angle; otherwise a residual reflectance (ideal with R = 0.0025)
+                    if ((int)o.GetDouble("layers", 0) == 1) { result = IdealCoating.SingleLayerAr(o, materials, defaultOmega0, origin); break; }
+                    if ((int)o.GetDouble("layers", 0) != 0) throw new JsonException(origin + ": an ar coating has layers 0 (residual reflectance R) or 1 (single quarter-wave layer).");
+                    double R = o.GetDouble("R", 0.0025);
                     double Rs = o.GetDouble("Rs", R), Rp = o.GetDouble("Rp", R);
                     double Ts = o.GetDouble("Ts", o.GetDouble("T", 1 - Rs)), Tp = o.GetDouble("Tp", o.GetDouble("T", 1 - Rp));
                     double ph = o.GetDouble("phaseRad", 0);
-                    result = new SpecCoating(kind == "ar" ? "AR coating R = " + R.ToString("G3", System.Globalization.CultureInfo.InvariantCulture) : "ideal coating R = " + R.ToString("G6", System.Globalization.CultureInfo.InvariantCulture),
-                        w => (Rs, Rp, Ts, Tp, ph, ph, 0, 0));
+                    result = new SpecCoating("AR coating R = " + R.ToString("G3", System.Globalization.CultureInfo.InvariantCulture), w => (Rs, Rp, Ts, Tp, ph, ph, 0, 0));
                     break;
                 }
                 case "gdd":
@@ -265,6 +307,13 @@ namespace UltrafastEngine.Physics
                         double f = (x - ws[k - 1]) / (ws[k] - ws[k - 1]); return y[k - 1] + f * (y[k] - y[k - 1]);
                     };
                     // phases: cubic spline (smooth GD), clamped linear continuation outside
+                    if (o.GetBool("minimumPhase", false))
+                    {
+                        // reflection phases from the reflectance table (Kramers-Kronig), unless the table gives them itself
+                        if (n < 8) throw new JsonException(origin + ": minimumPhase needs at least 8 table points.");
+                        if (!o.Has("phaseR") && !o.Has("phaseRs") && !o.Has("groupDelayRS") && !o.Has("groupDelayRsS")) I[4] = KramersKronig.CompleteTable(ws, I[0]);
+                        if (!o.Has("phaseR") && !o.Has("phaseRp") && !o.Has("groupDelayRS") && !o.Has("groupDelayRpS")) I[5] = KramersKronig.CompleteTable(ws, I[1]);
+                    }
                     var phSpl = I.Skip(4).Select(y => ws.Length >= 4 ? new NaturalCubicSpline(ws, y) : null).ToArray();
                     Func<int, double, double> ph = (k, x) => phSpl[k] != null ? phSpl[k].EvaluateLinearExtrapolate(x) : interp(I[4 + k], x);
                     result = new SpecCoating(o.GetString("name") ?? ("tabulated coating (" + n + " wavelengths)"),
@@ -284,6 +333,21 @@ namespace UltrafastEngine.Physics
             if (result is StackCoating sc) sc.Lidt = lidt;
             if (result is SpecCoating spc) spc.Lidt = lidt;
             return result;
+        }
+
+        /// <summary>The design symbol (H, L, M) of each layer of an expanded quarterWave design (by material), for addressing layers by symbol.</summary>
+        public static List<string> Symbols(IList<FilmLayer> layers, IDictionary<char, Material> symbols) =>
+            layers.Select(l => symbols.Where(kv => ReferenceEquals(kv.Value, l.Material)).Select(kv => kv.Key.ToString()).FirstOrDefault() ?? l.Material.Name).ToList();
+
+        /// <summary>The layers with the layer rules applied; a depth profile (sublayers) on a nonlinear coating is refused (its layer keys count
+        /// the written layers).</summary>
+        private static List<FilmLayer> PerturbLayers(List<FilmLayer> layers, List<string> names, List<string> bindNames, LayerPerturbation perturb, JsonObject o, string origin)
+        {
+            perturb.Bind(bindNames ?? names, layers.Select(l => l.Material.Name).ToList(), origin);
+            var res = perturb.Apply(layers, names, out _);
+            if (res.Count != layers.Count && o.Has("nonlinear"))
+                throw new JsonException(origin + ": a layer override with a depth profile (z_layer or \"slices\") cuts layers into sublayers, which a coating with \"nonlinear\" does not take yet; use a constant change per layer here, or remove \"nonlinear\".");
+            return res;
         }
 
         private static double[] WavelengthsM(JsonObject o, string origin)
@@ -347,6 +411,12 @@ namespace UltrafastEngine.Physics
         public Material Before { get; } public Material After { get; } public ICoating Coating { get; }
         public string Mode { get; }  // "refract" | "reflect" | "diffract"
         public Func<double, double> Aoi { get; }
+        /// <summary>Apply the angle-resolved factor r(omega, k) / r(omega, theta0) to a carried transverse profile (<c>physics.angleResolvedCoatings</c>;
+        /// Transverse/AngularCoating.cs). Set by the compiler; false for a term built by hand.</summary>
+        public bool AngleResolved { get; set; }
+        /// <summary>The element this surface belongs to applies the angle-resolved factor itself, on its (k, omega) field (an oblique face of a spatial
+        /// bulk element). Set by the executor before the element runs.</summary>
+        public bool AngleInElement { get; set; }
         public double B11 { get; } public double B12 { get; } public double B21 { get; } public double B22 { get; }
         private readonly string _label;
 
@@ -359,12 +429,30 @@ namespace UltrafastEngine.Physics
 
         public override string Description => _label + ": " + Mode + " " + Before.Name + " -> " + After.Name + ", " + Coating.Description;
 
-        public SurfaceCoefficients Coefficients(double omega)
+        /// <summary>A chirped mirror's bounces (BounceCoating): GD and GDD by central differences of arg r with the step 1e-6 omega, TOD with 1e-5 omega (the
+        /// default GDD step 2e-4 omega averages away a ripple or a thick layer's fringes narrower than that); other coatings as any Jones term.</summary>
+        public override DispersionPoint DispersionAt(double omega)
         {
-            var n0 = ThinFilm.ComplexIndex(Before, omega);
-            var ns = ThinFilm.ComplexIndex(After, omega);
-            return Coating.Evaluate(omega, Aoi(omega), n0, ns);
+            if (!(Coating is BounceCoating)) return base.DispersionAt(omega);
+            var z = RefValue(omega);
+            // GD and GDD with the step 1e-6 omega (Engine.BeamSplitterElement.CoatingGddStep); TOD with 1e-5 omega (its round-off grows as h^-3)
+            double h = 1e-6 * omega;
+            var m1 = RefValue(omega - h); var p1 = RefValue(omega + h);
+            double dm1 = (z / m1).Phase, dp1 = (p1 / z).Phase;   // unwrapped phase differences between neighbours
+            double gd = (dm1 + dp1) / (2 * h);
+            double gdd = (dp1 - dm1) / (h * h);
+            double ht = 1e-5 * omega;
+            var tm2 = RefValue(omega - 2 * ht); var tm1 = RefValue(omega - ht); var tp1 = RefValue(omega + ht); var tp2 = RefValue(omega + 2 * ht);
+            double em2 = (tm1 / tm2).Phase, em1 = (z / tm1).Phase, ep1 = (tp1 / z).Phase, ep2 = (tp2 / tp1).Phase;
+            double tod = (em2 + ep2 - em1 - ep1) / (2 * ht * ht * ht);   // [phi(2h) - 2 phi(h) + 2 phi(-h) - phi(-2h)] / (2 h^3)
+            return new DispersionPoint { GroupDelayS = gd, GddS2 = gdd, TodS3 = tod, FrameDelayS = gd, FramePhaseRad = z.Phase, PhaseUnknown = false };
         }
+
+        public SurfaceCoefficients Coefficients(double omega) => CoefficientsAt(omega, Aoi(omega));
+
+        /// <summary>The coefficients at another angle of incidence (in <see cref="Before"/>).</summary>
+        public SurfaceCoefficients CoefficientsAt(double omega, double theta)
+            => Coating.Evaluate(omega, theta, ThinFilm.ComplexIndex(Before, omega), ThinFilm.ComplexIndex(After, omega));
 
         protected override void Jones(double[] omega, Complex[] xx, Complex[] xy, Complex[] yx, Complex[] yy)
         {

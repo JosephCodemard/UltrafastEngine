@@ -96,7 +96,7 @@ def model_spectrum(t, p, phi, carrier_offset=0.0):
     """Power spectrum of sqrt(P) exp(i phi) on the engine's frequency grid (convention exp(-i w t): A(W) = int a e^{+iWt} dt).
 
     carrier_offset (rad/s) = requested carrier minus the lattice frequency nearest to it (summary grid reportOmega0 - omega0).  Since the
-    engine builds the input pulse at the REQUESTED carrier (2026-11 change), the envelope carries exp(-i offset t) on the lattice; a
+    engine builds the input pulse at the REQUESTED carrier, the envelope carries exp(-i offset t) on the lattice; a
     reference that assumes the carrier sits on a lattice point is shifted by that sub-bin amount (0.02 cm^-1 here) and the total variation
     of the fringe pattern then differs by 4e-3 - 6e-3 (see README, 'regression')."""
     a = np.sqrt(p) * np.exp(1j * phi) * np.exp(-1j * carrier_offset * (t - t[0]))
@@ -106,7 +106,7 @@ def model_spectrum(t, p, phi, carrier_offset=0.0):
     return W, S / S.sum()
 
 
-# ---- built-in CS2 (2026-11): Kedenburg index, total n2 3e-18 m2/W of which 90 % is the delayed orientational response
+# ---- built-in CS2: Kedenburg index, total n2 3e-18 m2/W of which 90 % is the delayed orientational response
 # h(t) = (exp(-t/1.6 ps) - exp(-t/0.2 ps))/1.4 ps (UNVERIFIED typical values, docs/reference/materials.md).
 N2_BUILTIN = 3e-18
 ORIENT = {"kind": "orientational", "riseS": 0.2e-12, "decayS": 1.6e-12, "fR": 0.9}
@@ -173,7 +173,7 @@ def builtin_cs2(tfwhm=T_FWHM, b=B_PEAK):
 
 
 def auto_grid_check(tau=18e-12, b=B_PEAK):
-    """Regression check of the 2026-11 grid-planner fix (was repro_1.py): a delayed response is a circular convolution; the auto window
+    """Regression check of the grid-planner fix: a delayed response is a circular convolution; the auto window
     must include its memory.  Returns the planned window, whether the fixed 120 ps window warns, and the TV of the auto-grid spectrum
     against the paper's model evaluated on the same grid."""
     e = b / b_per_joule(T_FWHM)

@@ -2,7 +2,7 @@
 
 Self-phase modulation in a normal-dispersion fibre and a compressor found from the peak power alone shorten a 300 fs pulse to 88 fs.
 
-**The story.** A 300 fs, 4 nJ pulse at 1030 nm goes through 0.8 m of normal-dispersion fibre. Self-phase modulation broadens the
+A 300 fs, 4 nJ pulse at 1030 nm goes through 0.8 m of normal-dispersion fibre. Self-phase modulation broadens the
 spectrum while the dispersion stretches the pulse to about 1 ps; the pulse is chirped but its spectrum is broad. A compressor (here a
 `dispersion` element of negative GDD) removes the chirp and the pulse comes out at 88 fs, with 3.4 times the peak power. This is the
 workhorse of post-compression for high-power ytterbium lasers. The compressor's GDD is **found from the peak power alone**, by
@@ -12,10 +12,14 @@ the same modal search that tunes a deformable mirror.
 
 ![the pulse and its spectrum along the fibre](animation.gif)
 
-**Layout** (`spm_compression.py`): `fiber` with β₂ = +23 ps²/km, γ = 1.0 /(W km), Raman and self-steepening off; a Gaussian pulse
+## What it models
+
+In `spm_compression.py`: `fiber` with β₂ = +23 ps²/km, γ = 1.0 /(W km), Raman and self-steepening off; a Gaussian pulse
 (12.5 kW peak, γ P₀ L = 10 rad). The evolution is 30 runs of increasing length.
 
-**Run it** in the example folder. The CLI tab runs the script (it also checks the numbers against the formula); the Python tab is its plot-free core and prints the same lines
+## Run it
+
+Run it in the example folder. The CLI tab runs the script (it also checks the numbers against the formula); the Python tab is its plot-free core and prints the same lines
 (the 30 lengths of the evolution figure are left out).
 
 === "CLI"
@@ -95,10 +99,14 @@ To redraw the figures (optional):
 python make_figures.py          # optional: hero.png, animation.gif
 ```
 
-**What it shows.** Without dispersion (same fibre, β₂ = 0) the rms bandwidth grows by 8.85 times, exactly the SPM formula for a
+## What you get
+
+Without dispersion (same fibre, β₂ = 0) the rms bandwidth grows by 8.85 times, exactly the SPM formula for a
 Gaussian pulse `sqrt(1 + 4 φ²/(3√3))`, φ = γ P₀ L = 10 rad. With the real dispersion it grows only 4.05 times: the pulse stretches
 while it is modulated, its power falls and so does the phase. After the compressor the pulse is 88 fs against a transform limit
 of 78 fs (temporal Strehl 0.87): the remaining gap is not analysed here; a pure GDD cannot remove higher-order chirp.
 
-**Limits.** Raman and self-steepening are off. The compressor is an ideal GDD element, not a grating pair or chirped mirrors
+## Limits
+
+Raman and self-steepening are off. The compressor is an ideal GDD element, not a grating pair or chirped mirrors
 (see [stretcher-compressor](../../LaserSystems/stretcher-compressor/README.md)).

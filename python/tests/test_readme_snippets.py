@@ -1,4 +1,4 @@
-"""The Python tabs of the example READMEs run (WP D1).
+"""The Python tabs of the example READMEs run.
 
 Every ``docs/examples/<Group>/<name>/README.md`` is searched for snippets: a ```python fence directly after a line ``<!-- snippet -->``
 (``<!-- snippet slow -->``: only with ``ULTRAFAST_SLOW=1``); the parser and the convention are in ``build/readme_snippets.py``.
@@ -52,6 +52,8 @@ def _collect():
         rel = readme.parent.relative_to(EXAMPLES).as_posix()
         for i, s in enumerate(readme_snippets.find_snippets(readme.read_text(encoding="utf-8")), 1):
             marks = [pytest.mark.skipif(not SLOW, reason="slow snippet (set ULTRAFAST_SLOW=1)")] if s.slow else []
+            if s.hitran:
+                marks.append(pytest.mark.skipif(readme_snippets.hitran_data_dir(str(readme.parent)) is None, reason="needs the HITRAN line files (docs/plugins/hitran.md)"))
             out.append(pytest.param(readme, s, id="%s#%d" % (rel, i), marks=marks))
     return out
 
@@ -113,6 +115,20 @@ def test_parser_finds_marked_blocks_in_tabs_and_skips_unmarked_ones():
     assert [x.line for x in s] == [4, 15]
     assert s[0].code == "import ultrafast as uf\n\nprint(1)\n" and not s[0].slow
     assert s[1].code == "print(2)\n" and s[1].slow
+
+
+def test_snippet_hitran_option(tmp_path, monkeypatch):
+    """``<!-- snippet slow hitran -->``: the options combine; hitran_data_dir finds H2O lines in the folder or $ULTRAFAST_HITRAN_DIR."""
+    s = readme_snippets.find_snippets("<!-- snippet slow hitran -->\n```python\nprint(3)\n```\n")
+    assert len(s) == 1 and s[0].slow and s[0].hitran
+    assert not readme_snippets.find_snippets("<!-- snippet -->\n```python\nx\n```\n")[0].hitran
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    monkeypatch.delenv("ULTRAFAST_HITRAN_DIR", raising=False)
+    assert readme_snippets.hitran_data_dir(str(tmp_path)) is None
+    (tmp_path / "lines").mkdir()
+    (tmp_path / "lines" / "H2O.csv").write_text("x", encoding="utf-8")
+    monkeypatch.setenv("ULTRAFAST_HITRAN_DIR", str(tmp_path / "lines"))
+    assert readme_snippets.hitran_data_dir(str(tmp_path)) == str(tmp_path / "lines")
 
 
 @pytest.mark.parametrize("text,why", [

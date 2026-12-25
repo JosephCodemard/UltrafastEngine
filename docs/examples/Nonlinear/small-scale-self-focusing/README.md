@@ -2,7 +2,7 @@
 
 A 300 fs, 130 µJ pulse crosses 10 mm of fused silica in a flat-top beam of radius 0.3 mm at 96.5 times the critical power; 1 % seeded noise grows 3.13 times in the plate (B = 4.27 rad) and is not yet saturated.
 
-**The story.** A beam far above the critical power for self-focusing does not collapse as a whole: noise on its profile grows first, because a
+A beam far above the critical power for self-focusing does not collapse as a whole: noise on its profile grows first, because a
 ripple of the right period is amplified by the Kerr effect (Bespalov-Talanov). Here the pulse carries 3.3e8 W, about 100 times the
 critical power. A 1 % random amplitude noise with a 40 µm correlation length seeds the break-up, and the beam is propagated in 2-D
 (x, y) on a 128 x 128 grid over 4 beam radii ([Small-scale self-focusing](../../../reference/transverse.md#small-scale-self-focusing)).
@@ -12,13 +12,17 @@ The growth law is checked against the Bespalov-Talanov result, cosh(Delta L), by
 
 *The overview figure of this example's run (`python make_figures.py` redraws it; the file is `hero.png`).*
 
-**Layout** (`plate.ufs`, `run.json`): one `bulk` element of fused silica, `lengthM` = 10e-3, a Gaussian `beam` of `w0M` = 0.3e-3, and
+## What it models
+
+In `plate.ufs`, `run.json`: one `bulk` element of fused silica, `lengthM` = 10e-3, a Gaussian `beam` of `w0M` = 0.3e-3, and
 `transverse` `cartesian` with `nx` = `ny` = 128, `halfWidthM` = 0.6e-3 and an `initialProfile` `flatTop` with `noise`
 (`relativeAmplitudeRms` = 0.01, `correlationLengthM` = 40e-6, `seed` = 1). Pulse: Gaussian, `centerWavelengthM` = 1030e-9,
 `durationFwhmS` = 300e-15, `energyJ` = 130e-6. Physics: `raman` and `selfSteepening` off. Grid: `n` = 256 (the planner makes N = 512).
 About 1 minute on a laptop CPU.
 
-**Run it** in the example folder. The two tabs run the same simulation and print the same key numbers.
+## Run it
+
+Run it in the example folder. The two tabs run the same simulation and print the same key numbers.
 
 === "CLI"
 
@@ -60,7 +64,9 @@ About 1 minute on a laptop CPU.
       P/Pcr 96.5, fluence contrast 0.0148 -> 0.0465, small-scale gain 3.13
     ```
 
-**What it shows.** `summary.json` -> `elements[0].values` (the small-scale diagnostics):
+## What you get
+
+`summary.json` -> `elements[0].values` (the small-scale diagnostics):
 
 | key | value | meaning |
 |---|---|---|
@@ -71,7 +77,9 @@ About 1 minute on a laptop CPU.
 
 The arrays `el_plate_x_m`, `el_plate_fluence_in_x` and `el_plate_fluence_out_x` in `results/result.npz` hold the fluence along y = 0.
 
-**Limits.** The model is 2-D in space with one carrier: no filament plasma and no Raman here (both are switched off), and the result
+## Limits
+
+The model is 2-D in space with one carrier: no filament plasma and no Raman here (both are switched off), and the result
 depends on the noise realisation (`seed`) and the grid. Resolution: the grid must resolve the most unstable ripple (86 µm here; 128
 points over 1.2 mm give 9.4 µm steps, 9 samples per period) and the correlation length of the seed. See
 [Transverse](../../../reference/transverse.md) and [spatial Kerr](../spatial-kerr/README.md).

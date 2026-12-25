@@ -91,6 +91,8 @@ class Gen:
         if t == "array":
             return "List[" + self.ann(s.get("items")) + "]"
         if t == "object":
+            if isinstance(s.get("additionalProperties"), dict):   # a map from names to values ("signals")
+                return "Dict[str, " + self.ann(s["additionalProperties"]) + "]"
             return "Dict[str, Any]"
         return "Any"
 
@@ -156,7 +158,7 @@ def generate() -> str:
     base_elem = defs.get("element", {}).get("properties", {})
     blocks = []
     for d in sorted(defs):
-        if d in ("_any", "element"):
+        if d in ("_any", "element", "elementCopy"):   # elementCopy: the sameAs branch, a plain dict in Python
             continue
         sch = defs[d]
         if d.startswith("element."):

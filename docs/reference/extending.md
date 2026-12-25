@@ -4,7 +4,7 @@ The engine is extended at three levels, from no code to C#. This page shows each
 
 1. **Data or expressions** in the system file / run spec ([Models](models.md)) -- no code.
 2. **Callbacks** in Python, C/C++ or C#: register a function under a name, reference it as `"@name"`.
-3. **New model kinds, element types, instruments or FFT back-ends** in C#. Ship them as a **plugin** ([Plugin system](plugins.md)); a program that links the library can also register them in code.
+3. **New model kinds, element types, instruments or FFT back-ends** in C#. Ship them as a **plugin** ([Plugin system](plugins.md)); a program that links the library can also register them in code. A step-by-step guide with a complete minimal plugin is [Writing and installing your own plugin or element](writing-plugins.md).
 
 ## Keys
 

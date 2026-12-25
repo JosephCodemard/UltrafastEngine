@@ -3,7 +3,7 @@
   "citation": "H. J. Liu, Q. B. Sun, N. Huang, J. Wen, Z. L. Wang, \"Highly efficient pulse cleaner via nonlinear ellipse rotation in liquid CS2 for ultrashort pulses\", Opt. Lett. 38(11), 1838-1840 (2013)",
   "doi": "10.1364/OL.38.001838",
   "openAccess": false,
-  "fullTextRead": "Yes: the licensed PDF (3 pages) was read through its text layer (PyMuPDF; the Read tool's PDF mode needs pdftoppm, which is not installed) and the equations and figures through rendered page images. Eq. (1) and the n2 value were checked on a rendered crop. Figure values are read off the plots. The PDF is not in the repository.",
+  "scope": "All 3 pages are used: text, equations and figures. Figure values are read off the plots. The PDF is not in the repository.",
   "topic": "temporal-contrast enhancement by nonlinear ellipse rotation: QWP, CS2 Kerr cell, perpendicular QWP, crossed polariser",
   "referenceNumbers": [
     {

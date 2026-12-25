@@ -2,7 +2,7 @@
 
 A pump and a delayed probe from one pulse cross a Kerr plate in a branched system; the probe's centroid shift follows the exact cross-phase result to 1.8 % of the peak shift (1.745e12 rad/s against 1.735e12).
 
-**The story.** A strong pump and a weak probe come from one pulse on a 98:2 splitter and travel in two arms of a Branched system
+A strong pump and a weak probe come from one pulse on a 98:2 splitter and travel in two arms of a Branched system
 ([Branched systems](../../../reference/branches.md)). A quarter-wave plate at +45° in the pump arm and one at −45° in the
 probe arm make them **opposite circular polarisations**; the probe arm is delayed by τ. The arms recombine on a 50:50
 splitter and cross a 2 mm fused-silica plate (Kerr only: no Raman, no self-steepening). A quarter-wave plate and a
@@ -10,9 +10,13 @@ polariser then pass only the probe, and the probe's spectrum is measured. The re
 
 ![The probe's spectral centroid shift against the delay, engine and analytic](pump_probe.png)
 
-**Layout** (`pump_probe.py`): 1030 nm, 1 ps pulses, 5 µJ into the first splitter (reflectivity 0.98 towards the pump arm), beam area 4e-10 m², 2 mm of `FusedSilica`, a grid of 8192 points over 40 ps, 33 delays from −2 ps to +2 ps. Each delay is run with and without the Kerr term. About 4 s.
+## What it models
 
-**Run it** in the example folder. The CLI tab runs the example's script, which also draws `pump_probe.png`; the Python tab is its builder core (no plotting), with the same output.
+In `pump_probe.py`: 1030 nm, 1 ps pulses, 5 µJ into the first splitter (reflectivity 0.98 towards the pump arm), beam area 4e-10 m², 2 mm of `FusedSilica`, a grid of 8192 points over 40 ps, 33 delays from −2 ps to +2 ps. Each delay is run with and without the Kerr term. About 4 s.
+
+## Run it
+
+Run it in the example folder. The CLI tab runs the example's script, which also draws `pump_probe.png`; the Python tab is its builder core (no plotting), with the same output.
 
 === "CLI"
 
@@ -111,7 +115,7 @@ A pure phase modulation shifts the spectral centroid exactly by minus the intens
 exact, not a perturbation result: δω(τ) = −(4/3) k0 n2 L ⟨dI_pump/dt⟩ over the probe. For Gaussian pulses it is odd in τ, zero at τ = 0 and
 extremal at τ = ±√((T_p² + T_r²)/2) (here ±0.6 ps).
 
-**What it shows.**
+## What you get
 
 * The engine's shift follows the reference to 1.8 % of the peak shift at every delay (the residual is largest where the curve is steepest).
 * `packetsAtEnd == 1`: the pump and the probe stay one packet. A merged packet needs the same source and a window that holds both
@@ -125,4 +129,6 @@ at 100 fs about 1e-4 of the pump leaks into the probe channel and shifts the mea
 the leak is 1e-6. A real waveplate has the same property; the example shows how to see it, by repeating the run with `FWHM = 100e-15`
 and `AREA = 4e-9`.
 
-**Limits.** The plate is thin and the beams are plane (a constant beam area); no diffraction, dispersion of the waveplates or birefringence is modelled. Related: [Two interferometers](../interferometers/README.md), [Branched systems](../../../reference/branches.md).
+## Limits
+
+The plate is thin and the beams are plane (a constant beam area); no diffraction, dispersion of the waveplates or birefringence is modelled. Related: [Two interferometers](../interferometers/README.md), [Branched systems](../../../reference/branches.md).

@@ -46,7 +46,7 @@ described in [Install and build](install.md).
 
 Build a system in Python, run it and read the numbers: two 3 mm fused-silica plates with a chirped mirror between them take a
 180 fs, 8 µJ pulse at 1030 nm to a B-integral of 1.14 rad, and the broadened spectrum compresses to 114 fs. The code is in the
-[Python quick start](examples/GettingStarted/quickstart/README.md); the step-by-step version is the [first tutorial](tutorials/01-first-run.md).
+[Python quick start](examples/GettingStarted/quickstart/README.md); the step-by-step version is the [first tutorial](tutorials/01-your-first-simulation.md).
 
 ## In short
 
@@ -75,13 +75,14 @@ Build a system in Python, run it and read the numbers: two 3 mm fused-silica pla
 | install and build | [Install and build](install.md), then [Getting started](getting-started.md) |
 | learn step by step | [Tutorials](tutorials/index.md) |
 | see what is modelled and what is not | [Capabilities and limitations](capabilities.md) |
-| understand the model and conventions | [Concepts](concepts.md), [Model levels](model-levels.md) |
+| understand the model and conventions | [Concepts](concepts.md), [Model levels](reference/model-levels.md) |
 | describe a system / a run | [System file](reference/system-file.md), [Run spec](reference/run-spec.md) |
 | change physics without code | [Models and overrides](reference/models.md) |
 | fibres and supercontinuum | [Fibres](reference/fibers.md) |
 | frequency conversion, OPA / OPCPA | [Crystals](reference/crystals.md) |
 | time-bandwidth product, transform limit | [Pulse calculator](reference/pulse-calculator.md) |
 | Gaussian beams, mode matching, critical power, B-integral (no engine needed) | [Calculators](reference/calculators.md) |
+| coatings: design, tolerances, nonlinear mirrors | [Coatings](reference/coatings.md), [Coatings examples](examples/Coatings/README.md) |
 | amplifiers and lasers | [Gain media](reference/gain.md), [Oscillators](reference/oscillators.md) |
 | diffraction, self-focusing, filaments | [Spatial models](reference/transverse.md), [Ionisation](reference/ionization.md) |
 | splitters, interferometers, loops | [Branched systems](reference/branches.md) |
@@ -91,10 +92,10 @@ Build a system in Python, run it and read the numbers: two 3 mm fused-silica pla
 | correct a wavefront, shape a beam with a DM or SLM, combine tiled apertures | [Adaptive optics plugin](plugins/ao.md), [AdaptiveOptics examples](examples/AdaptiveOptics/README.md) |
 | optical computing (correlator, convolution, matrix-vector) | [Computing examples](examples/Computing/README.md) |
 | a worked example for each topic | [Examples](examples/README.md), [gallery](gallery.md) |
-| install or check plugins | [Installing plugins](plugins/installing.md) |
-| scan, optimise, retrieve a pulse | [Studies](reference/studies.md), [Pulse retrieval](reference/retrieval.md) |
+| install or check plugins | [Installing plugins](install.md#plugin-folders-check-install-find) |
+| scan, optimise, retrieve a pulse | [Studies](reference/studies.md), [Optimising a setup](guides/optimising-a-setup/README.md), [Pulse retrieval](reference/retrieval.md) |
 | plug in my own function or element | [Extending](reference/extending.md), [Python](reference/python.md), [C API](reference/c-api.md) |
-| check the validation | [Testing and validation](testing.md), [paper replications](papers/README.md) |
+| check the validation | [Testing and validation](contributing/testing.md), [paper replications](papers/README.md) |
 | see what is planned | [Roadmap](roadmap.md) |
-| drive it from an AI agent | [For AI agents](agents.md) |
+| drive it from an AI agent | [For AI agents](contributing/agents.md) |
 | cite it, licence, contact | the [README](https://github.com/JosephCodemard/UltrafastEngine#citing): BibTeX, Apache-2.0 and NOTICE, jac318@bath.ac.uk |

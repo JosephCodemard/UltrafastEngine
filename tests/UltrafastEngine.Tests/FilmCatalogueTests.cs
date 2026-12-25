@@ -108,5 +108,24 @@ namespace UltrafastEngine.Tests
             foreach (var id in new[] { "HfO2", "TiO2", "Al2O3_film", "SiO2_film" })
                 Assert.True(MaterialLibrary.BuiltIn(id).N2 == 0.0, id + " n2 stays unset");
         }
+
+        [Test(Category = "materials", Reference = "Corning HPFS 7980 product brochure (2025-11) for fused silica (used in bulk value for the SiO2 film); Farsi et al., J. Appl. Phys. 111, 043101 (2012) for the Ta2O5 film", Tolerance = "exact")]
+        public void ThermalValues_ArePinned_WithSourceAndUnverifiedStatus()
+        {
+            var silica = new[] { ("thermalConductivityWPerMK", "valueWPerMK", 1.38), ("thermalExpansionPerK", "valuePerK", 0.52e-6), ("poissonRatio", "value", 0.16), ("dnDTPerK", "valuePerK", 9.6e-6), ("heatCapacityJPerM3K", "valueJPerM3K", 1.694e6) };
+            var tantala = new[] { ("thermalConductivityWPerMK", "valueWPerMK", 0.4), ("thermalExpansionPerK", "valuePerK", 4.8e-6), ("dnDTPerK", "valuePerK", 17e-6), ("heatCapacityJPerM3K", "valueJPerM3K", 1.4e6) };
+            foreach (var (id, values) in new[] { ("FusedSilica", silica), ("SiO2_film", silica), ("Ta2O5", tantala) })
+                foreach (var (name, key, value) in values)
+                {
+                    var q = Catalogue.Get(id, "solid").Q(name);
+                    Assert.Close(value, q.Number(key), 0, 0, id + "." + name);
+                    Assert.True(q.Source.Contains(id == "Ta2O5" ? "111, 043101" : "HPFS"), id + "." + name + " names its source");
+                    Assert.True(q.Status == CatalogueStatus.Unverified && q.Uncertainty.Length > 0, id + "." + name + " is unverified and states its uncertainty");
+                }
+            // no value was read for these: none is given
+            Assert.True(!Catalogue.Get("Ta2O5", "solid").Quantities.ContainsKey("poissonRatio"), "no Poisson ratio of tantala");
+            foreach (var id in new[] { "HfO2", "Nb2O5", "TiO2", "Al2O3_film" })
+                Assert.True(!Catalogue.Get(id, "solid").Quantities.ContainsKey("thermalConductivityWPerMK"), id + ": no thermal values");
+        }
     }
 }

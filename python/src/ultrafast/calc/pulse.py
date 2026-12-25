@@ -6,7 +6,7 @@
 >>> r["timeBandwidthProduct"], r["stretchFactor"], r["gddMagnitudeFs2"]
 >>> pulse.measure(time_s, intensity, spectrum, wavelength_m=wl)                  # from measured arrays (FWHM and rms TBP)
 
-``shapes()`` and ``tbp()`` are closed forms and work without the engine (decision E7); ``limit``, ``analyze`` and ``measure`` call the
+``shapes()`` and ``tbp()`` are closed forms and work without the engine; ``limit``, ``analyze`` and ``measure`` call the
 engine's ``PulseCalculator`` (one implementation for the CLI, the C API and Python). Durations and bandwidths are intensity FWHM; the
 bandwidth is in Hz or in metres (with ``center_m``). Errors in the arguments raise ``ValueError``.
 

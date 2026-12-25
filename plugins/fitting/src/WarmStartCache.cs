@@ -10,6 +10,8 @@
 //
 // Not keyed: models registered by plugins under the same name with different behaviour in one process (restart the process, or call
 // WarmStartCache.Shared.Clear()).
+// Not used: a fit whose system or run refers to a callback (a model function, a callback model or signal, a user element) runs every evaluation
+// with the note "callback: not cached" (core Engine/CallbackUse.cs): user code may give other values for the same JSON.
 //
 // Classes: WarmStartCache (Shared, Key, TryGet, Put, Clear, Configure, Count, Bytes, Hits, Misses)
 using System;

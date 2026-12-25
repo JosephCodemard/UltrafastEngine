@@ -22,7 +22,7 @@ namespace UltrafastEngine.Tests
         private static JsonObject Ss(params object[] kv)
         {
             var o = O("kind", "singleShotCorrelator", "name", "ss", "noise", false, "dynamicRangeDb", 200.0);
-            for (int i = 0; i < kv.Length; i += 2) o.Set((string)kv[i], kv[i + 1] is double d ? (JsonValue)d : kv[i + 1] is int n ? (JsonValue)n : (JsonValue)(string)kv[i + 1]);
+            for (int i = 0; i < kv.Length; i += 2) o.Set((string)kv[i], kv[i + 1] is double d ? (JsonValue)d : kv[i + 1] is int n ? (JsonValue)n : kv[i + 1] is bool b ? (JsonValue)b : kv[i + 1] is JsonValue j ? j : (JsonValue)(string)kv[i + 1]);
             return o;
         }
         private static JsonObject Grid(int n, double windowS) => O("auto", false, "n", n, "windowS", windowS);
@@ -48,7 +48,7 @@ namespace UltrafastEngine.Tests
             int points = 201;
             double W = WidthForPixelDelay(pu, grid, points, 30, out double dt);
             var r = Run(pu, grid,
-                Ss("model", "propagated", "crystal", "BBO", "crossingAngleDeg", 30.0, "beamWidthM", W, "crystalLengthM", 1e-7, "points", points, "samplesPerPixel", 1),
+                Ss("model", "propagated", "crystal", "BBO", "crossingAngleDeg", 30.0, "beamWidthM", W, "crystalLengthM", 1e-7, "points", points, "samplesPerPixel", 1, "frequencyFactor", false),
                 O("kind", "crossCorrelator", "name", "cc", "noise", false, "rangeS", new[] { -100 * dt, 100 * dt }, "stepS", dt, "dynamicRangeDb", 200.0));
             var ss = Inst(r, "ss"); var cc = Inst(r, "cc");
             var tS = Arr(ss, "delay_s"); var tC = Arr(cc, "delay_s"); var yS = Arr(ss, "signal_ideal"); var yC = Arr(cc, "signal_ideal");
@@ -67,7 +67,7 @@ namespace UltrafastEngine.Tests
             var pu = Gauss(Lam, 100e-15, 1e-9); var grid = Grid(2048, 20e-12);
             double L = 1e-7, W = 1e-3, H = 2e-3, d = 2.5e-12, eS = 3e-10;
             var r = Run(pu, grid, Ss("model", "propagated", "crystal", "BBO", "crossingAngleDeg", 30.0, "beamWidthM", W, "beamHeightM", H, "crystalLengthM", L,
-                "points", 101, "samplesPerPixel", 1, "deffPmPerV", d * 1e12, "samplingEnergyJ", eS));
+                "points", 101, "samplesPerPixel", 1, "deffPmPerV", d * 1e12, "samplingEnergyJ", eS, "frequencyFactor", false));
             var ss = Inst(r, "ss"); var v = ss.Values;
             var a = r.Output.TemporalAx(); double dt = r.Output.Grid.DTime, area = W * H;
             // I_T = |A|^2 / area; I_S = |A^2|^2 scaled to the sampling energy over the same area
@@ -144,7 +144,7 @@ namespace UltrafastEngine.Tests
             var pu = Gauss(Lam, 100e-15, 20e-6); var grid = Grid(1024, 10e-12);
             double W = 1e-3, H = 1e-3, L = 1e-3, d = 2.0e-12, eS = 20e-6;
             var r = Run(pu, grid, Ss("model", "propagated", "samplingPulse", "fundamental", "indexPt", 1.6, "indexSampling", 1.6, "crossingAngleDeg", 10.0,
-                "beamWidthM", W, "beamHeightM", H, "crystalLengthM", L, "points", 21, "samplesPerPixel", 1, "deffPmPerV", d * 1e12, "samplingEnergyJ", eS, "steps", 4000));
+                "beamWidthM", W, "beamHeightM", H, "crystalLengthM", L, "points", 21, "samplesPerPixel", 1, "deffPmPerV", d * 1e12, "samplingEnergyJ", eS, "steps", 4000, "frequencyFactor", false));
             var ss = Inst(r, "ss"); var v = ss.Values;
             double aT = v.GetDouble("angleToSignalPtDeg", 0) * Math.PI / 180, aS = v.GetDouble("angleToSignalSamplingDeg", 0) * Math.PI / 180;
             Assert.Close(aT, aS, 1e-9, 0, "symmetric crossing");
@@ -173,6 +173,232 @@ namespace UltrafastEngine.Tests
             int mid = 10; Assert.Close(0, tau[mid], 0, 1e-18, "centre pixel at zero delay");
             double pixel = W / 21;
             Assert.Close(fluence, e[mid] / (pixel * H), 1e-4, 0, "signal fluence at zero delay");
+        }
+
+        private static double ProfileX(double x, double rxT, double rxS) => Math.Exp(-2 * x * x * (1 / (rxT * rxT) + 1 / (rxS * rxS)));
+
+        [Test(Category = "physics", Reference = "thin crystal, no depletion, Gaussian beams F_j = E_j f_j / integral f_j: the signal of a pixel is the flat-top law (w_3 G L)^2 integral F_T F_S dt / (cos a cos b) times integral c_T c_S dy, c = f W H / integral f (closed Gaussian integrals written out in the test); the analytic trace takes the same factor integral c_T c_S dy / H", Tolerance = "1e-6")]
+        public void GaussianBeams_ThinCrystalSignalFollowsTheProfiles()
+        {
+            var pu = Gauss(Lam, 100e-15, 1e-9); var grid = Grid(2048, 20e-12);
+            double L = 1e-7, W = 1e-3, H = 2e-3, d = 2.5e-12, eS = 3e-10, rxT = 4e-4, ryT = 5e-4, rxS = 6e-4, ryS = 3e-4;
+            int points = 101; double pixel = W / points;
+            var common = new object[] { "model", "propagated", "crystal", "BBO", "crossingAngleDeg", 30.0, "beamWidthM", W, "beamHeightM", H, "crystalLengthM", L,
+                "points", points, "samplesPerPixel", 1, "deffPmPerV", d * 1e12, "samplingEnergyJ", eS, "frequencyFactor", false };
+            var profiles = new object[] { "beamProfile", O("kind", "gaussian", "radiusXM", rxT, "radiusYM", ryT), "samplingBeamProfile", O("kind", "gaussian", "radiusXM", rxS, "radiusYM", ryS) };
+            var r = Run(pu, grid, Ss(common.Concat(profiles).ToArray()));
+            var flat = Run(pu, grid, Ss(common));
+            var v = Inst(r, "ss").Values;
+            var a = r.Output.TemporalAx(); double dt = r.Output.Grid.DTime, area = W * H;
+            double sumG = a.Sum(z => Math.Pow(z.Magnitude, 4)) * dt, overlap = 0;
+            foreach (var z in a) { double p = z.Magnitude * z.Magnitude; overlap += (p / area) * (p * p * eS / sumG / area) * dt; }
+            var bbo = UltrafastEngine.Crystals.CrystalLibrary.Get("BBO");
+            double wT = r.Output.Grid.OmegaCenter, w3 = 3 * wT;
+            double Idx(double w) { var o = new double[1]; bbo.Nx.Evaluate(new[] { w }, o); return o[0]; }
+            double nT = Idx(wT), nS = Idx(2 * wT);
+            double ca = Math.Cos(v.GetDouble("angleToSignalPtDeg", 0) * Math.PI / 180), cb = Math.Cos(v.GetDouble("angleToSignalSamplingDeg", 0) * Math.PI / 180);
+            double n3 = (nT * wT * ca + nS * 2 * wT * cb) / w3;
+            double G = d * Math.Sqrt(2 / (Eps0 * C * C * C * nT * nS * n3));
+            double law = Math.Pow(w3 * G * L, 2) * overlap / (ca * cb);
+            double peakT = area / (Math.PI * rxT * ryT / 2), peakS = area / (Math.PI * rxS * ryS / 2);
+            double yInt = peakT * peakS * Math.Sqrt(Math.PI / (2 * (1 / (ryT * ryT) + 1 / (ryS * ryS))));   // integral c_T c_S dy at x = 0
+            var e = Arr(Inst(r, "ss"), "signal_energy_j"); var ef = Arr(Inst(flat, "ss"), "signal_energy_j");
+            Assert.Close(law * yInt, e[50] / pixel, 1e-6, 0, "signal per unit width at the centre");
+            int checkedPixels = 0;
+            for (int k = 0; k < points; k++)
+            {
+                if (ef[k] < 1e-3 * ef[50]) continue;
+                double x = -W / 2 + (k + 0.5) * pixel; checkedPixels++;
+                Assert.Close(ef[k] * yInt / H * ProfileX(x, rxT, rxS), e[k], 1e-6, 0, "pixel " + k);
+            }
+            Assert.Greater(checkedPixels, 5, "several pixels checked");
+            // analytic model: the mean of the factor over each pixel
+            var an = new object[] { "crystal", "BBO", "crossingAngleDeg", 30.0, "beamWidthM", W, "beamHeightM", H, "points", points };
+            var y0 = Arr(Inst(Run(pu, grid, Ss(an)), "ss"), "signal_raw"); var y1 = Arr(Inst(Run(pu, grid, Ss(an.Concat(profiles).ToArray())), "ss"), "signal_raw");
+            for (int k = 45; k < 56; k++)
+            {
+                double mean = 0; int m = 4000;
+                for (int j = 0; j < m; j++) mean += ProfileX(-W / 2 + (k + (j + 0.5) / m) * pixel, rxT, rxS) / m;
+                Assert.Close(y0[k] * yInt / H * mean, y1[k], 1e-6, 0, "analytic pixel " + k);
+            }
+        }
+
+        [Test(Category = "physics", Reference = "the fluence E f / integral f of each profile holds the pulse energy over the plane (integral f computed here by the trapezoidal rule)", Tolerance = "1e-12")]
+        public void BeamProfiles_HoldThePulseEnergy()
+        {
+            foreach (var (kind, order) in new[] { ("gaussian", 1), ("superGaussian", 4), ("superGaussian", 2) })
+            {
+                var o = O("kind", "singleShotCorrelator", "p", O("kind", kind, "radiusXM", 4e-4, "radiusYM", 7e-4, "order", order));
+                var p = SingleShotProfile.Parse(o, "p", 1, 1);
+                int m = 400; double hx = 4 * 4e-4, hy = 4 * 7e-4, dx = 2 * hx / m, dy = 2 * hy / m, sum = 0;
+                for (int i = 0; i <= m; i++)
+                    for (int j = 0; j <= m; j++) sum += p.Value(-hx + i * dx, -hy + j * dy);
+                Assert.Close(1.0, sum * dx * dy / p.Integral, 1e-12, 0, kind + " of order " + order);
+            }
+        }
+
+        [Test(Category = "physics", Reference = "a flat top given explicitly over W x H is the default beam", Tolerance = "1e-12")]
+        public void ExplicitFlatTopProfile_EqualsTheDefault()
+        {
+            var pu = Gauss(Lam, 100e-15, 1e-9); var grid = Grid(1024, 10e-12);
+            var common = new object[] { "model", "propagated", "crystal", "BBO", "crossingAngleDeg", 30.0, "beamWidthM", 1e-3, "crystalLengthM", 1e-4, "points", 16, "samplesPerPixel", 2 };
+            var a = Arr(Inst(Run(pu, grid, Ss(common)), "ss"), "signal_energy_j");
+            var b = Arr(Inst(Run(pu, grid, Ss(common.Concat(new object[] { "beamProfile", O("kind", "flatTop") }).ToArray())), "ss"), "signal_energy_j");
+            for (int k = 0; k < a.Length; k++) Assert.Close(a[k], b[k], 1e-12, 0, "pixel " + k);
+        }
+
+        private const double Lam1064 = 1064e-9;
+
+        private static JsonObject TypeOne(params object[] extra)
+            => Ss(new object[] { "model", "propagated", "crystal", "BBO", "phaseMatchingType", "I", "crossingAngleDeg", 0.1, "beamWidthM", 2e-3, "points", 5, "samplesPerPixel", 1, "deffPmPerV", 2.0 }.Concat(extra).ToArray());
+
+        [Test(Category = "physics", Reference = "BBO type I third harmonic of 1064 nm: theta = 31.3 deg (Dmitriev, Handbook of Nonlinear Optical Crystals); the extraordinary signal index from the index ellipsoid 1/n^2 = cos^2 theta / no^2 + sin^2 theta / ne^2", Tolerance = "0.3 deg; 1e-12")]
+        public void PhaseMatchingTypeOne_FindsTheCutAndTheExtraordinaryIndex()
+        {
+            var r = Run(Gauss(Lam1064, 2e-12, 1e-9), Grid(1024, 40e-12), TypeOne("crystalLengthM", 1e-4));
+            var v = Inst(r, "ss").Values;
+            double theta = v.GetDouble("thetaDeg", 0);
+            Assert.Close(31.3, theta, 0, 0.3, "cut");
+            Assert.Less(Math.Abs(v.GetDouble("deltaKPerM", 1e9)) * 1e-4, 1e-6, "phase matched at the carriers");
+            var bbo = UltrafastEngine.Crystals.CrystalLibrary.Get("BBO");
+            double w3 = 3 * r.Output.Grid.OmegaCenter;
+            double Idx(UltrafastEngine.Models.IRefractiveIndex n) { var o = new double[1]; n.Evaluate(new[] { w3 }, o); return o[0]; }
+            double no = Idx(bbo.Nx), ne = Idx(bbo.Nz), c = Math.Cos(theta * Math.PI / 180), s = Math.Sin(theta * Math.PI / 180);
+            Assert.Close(1 / Math.Sqrt(c * c / (no * no) + s * s / (ne * ne)), v.GetDouble("indexSignal", 0), 1e-12, 0, "extraordinary signal index");
+        }
+
+        [Test(Category = "physics", Reference = "thin undepleted sum frequency of a cut detuned from phase matching: signal energy times sinc^2(dk L / 2) n_3(tuned) / n_3(detuned) (G^2 is proportional to 1 / n_3; n_3 extraordinary, from the index ellipsoid; the ordinary inputs do not change with the cut), dk from the three-wave geometry (ThreeWave); d_eff given, pulses of 10 ps so that the group-velocity walk (second order in walk over pulse width) is negligible", Tolerance = "1e-3")]
+        public void DetunedCut_ReducesTheSignalBySincSquared()
+        {
+            var pu = Gauss(Lam1064, 10e-12, 1e-9); var grid = Grid(1024, 200e-12); double L = 2e-4;
+            var tuned = Inst(Run(pu, grid, TypeOne("crystalLengthM", L)), "ss");
+            double theta = tuned.Values.GetDouble("thetaDeg", 0), phi = tuned.Values.GetDouble("phiDeg", 0), detuned = theta + 0.23;
+            var r = Run(pu, grid, TypeOne("crystalLengthM", L, "thetaDeg", detuned, "phiDeg", phi));
+            var off = Inst(r, "ss");
+            double wT = r.Output.Grid.OmegaCenter;
+            var tw = new UltrafastEngine.Crystals.ThreeWave
+            {
+                Crystal = UltrafastEngine.Crystals.CrystalLibrary.Get("BBO"), Process = "sfg", ThetaRad = detuned * Math.PI / 180, PhiRad = phi * Math.PI / 180,
+                NoncollinearRad = 0.1 * Math.PI / 180, ReferenceWave = 1
+            };
+            double x = tw.At(wT, 2 * wT).DeltaK * L / 2;
+            Assert.Greater(Math.Abs(x), 0.5, "well detuned");
+            var bbo = tw.Crystal;
+            double Idx(UltrafastEngine.Models.IRefractiveIndex n) { var o = new double[1]; n.Evaluate(new[] { 3 * wT }, o); return o[0]; }
+            double N3(double deg) => Ellipsoid(Idx(bbo.Nx), Idx(bbo.Nz), deg);
+            double expected = Math.Pow(Math.Sin(x) / x, 2) * N3(theta) / N3(detuned);
+            Assert.Close(expected, off.Values.GetDouble("signalEnergyJ", 0) / tuned.Values.GetDouble("signalEnergyJ", 1), 1e-3, 0, "sinc^2(dk L / 2) n3 / n3' = " + expected.ToString("G4"));
+        }
+
+        private static double Ellipsoid(double no, double ne, double thetaDeg)
+        {
+            double c = Math.Cos(thetaDeg * Math.PI / 180), s = Math.Sin(thetaDeg * Math.PI / 180);
+            return 1 / Math.Sqrt(c * c / (no * no) + s * s / (ne * ne));
+        }
+
+        // Born (undepleted) solution of the collinear sum frequency: A_3(W) ~ sum_W1 A_T(W1) A_S(W - W1) exp(-i L (v_T W1 + v_S W2) / 2)
+        // int_0^L exp(i dk(W1, W2) z) dz, with v the walk of each input against the signal and W2 = W - W1. The exponential is the delay that
+        // puts the inputs on top of each other at mid-depth. To first order dk = dk0 + v_T W1 + v_S W2, so the spectrum is moved towards the
+        // frequencies where dk = 0: with v_T, v_S < 0 (signal slowest) a positive dk0 moves it up.
+        [Test(Category = "physics", Reference = "undepleted (first-order Born) sum frequency of short pulses at a detuned cut: the signal spectrum centroid moves towards the phase-matched frequency, sign(shift) = sign(-dk0 / (v_T + v_S)), and equals the integral over the two input spectra with the BBO dispersion", Tolerance = "1e-3 of the shift (fixed-step integration)")]
+        public void DetunedCut_ShortPulse_MovesTheSignalSpectrumTowardsPhaseMatching()
+        {
+            const double L = 2e-4, fwhm = 100e-15;
+            double wT = 2 * Math.PI * C / Lam1064, wS = 2 * wT, w3 = wT + wS;
+            var bbo = UltrafastEngine.Crystals.CrystalLibrary.Get("BBO");
+            double Idx(UltrafastEngine.Models.IRefractiveIndex n, double w) { var o = new double[1]; n.Evaluate(new[] { w }, o); return o[0]; }
+            double No(double w) => Idx(bbo.Nx, w);
+            var tw = new UltrafastEngine.Crystals.ThreeWave { Crystal = bbo, Process = "sfg", PhiRad = Math.PI / 2, NoncollinearRad = 0, ReferenceWave = 1 };
+            double K3(double w, double deg) => Ellipsoid(Idx(bbo.Nx, w), Idx(bbo.Nz, w), deg) * w / C;
+            // the collinear type I cut from the ellipsoid: k_o(w_T) + k_o(w_S) = k_e(w_3, theta)
+            double lo = 10, hi = 60, kSum = (No(wT) * wT + No(wS) * wS) / C;
+            for (int it = 0; it < 60; it++) { double mid = 0.5 * (lo + hi); if (K3(w3, mid) > kSum) lo = mid; else hi = mid; }
+            double theta = 0.5 * (lo + hi);
+
+            var g = UltrafastEngine.Pulses.FrequencyGrid.Create(1024, 4e-15, wT);
+            var a = new System.Numerics.Complex[g.N];
+            for (int i = 0; i < g.N; i++) a[i] = Math.Exp(-2 * Math.Log(2) * Math.Pow(g.Time[i] / fwhm, 2));
+            double Spec(double om) => Math.Exp(-om * om * fwhm * fwhm / (8 * Math.Log(2)));
+
+            (double Model, double Born, double Sign) Centroid(double deg)
+            {
+                tw.ThetaRad = deg * Math.PI / 180;
+                double dk0 = tw.At(wT, wS).DeltaK;
+                Assert.Close(kSum - K3(w3, deg), dk0, 0, 1e-6, "dk0 = k_T + k_S - k_3");
+                var r = SingleShotPropagation.Run(new SingleShotPropagation.Setup
+                {
+                    Grid = g, PtTime = a, SamplingTime = a, OmegaT = wT, OmegaS = wS, SamplingEnergyJ = 1e-15,
+                    IndexT = No, IndexS = No, IndexSignal = w => K3(w, deg) * C / w, SignalIndexGiven = true, DeltaK0 = dk0,
+                    AngleTRad = 0, AngleSRad = 0, LengthM = L, DeffMPerV = 2e-12, AreaM2 = 1e-6, FrequencyFactor = false, KeepSpectra = true
+                }, new[] { 0.0 });
+                var sp = r.SignalSpectra[0]; var om = r.SignalGrid.OmegaOffset;
+                double model = 0, norm = 0;
+                for (int i = 0; i < sp.Length; i++) { model += om[i] * sp[i]; norm += sp[i]; }
+                model /= norm;
+                // Born integral on its own frequency mesh
+                double h = 5e11, dw = 1e11, vT, vS;
+                vT = (No(wT + dw) * (wT + dw) - No(wT - dw) * (wT - dw) - (K3(w3 + dw, deg) - K3(w3 - dw, deg)) * C) / (2 * dw * C);
+                vS = (No(wS + dw) * (wS + dw) - No(wS - dw) * (wS - dw) - (K3(w3 + dw, deg) - K3(w3 - dw, deg)) * C) / (2 * dw * C);
+                double num = 0, den = 0;
+                for (int i = -300; i <= 300; i++)
+                {
+                    double W = i * h; var sum = System.Numerics.Complex.Zero;
+                    for (int j = -300; j <= 300; j++)
+                    {
+                        double w1 = j * h, w2 = W - w1;
+                        double dk = No(wT + w1) * (wT + w1) / C + No(wS + w2) * (wS + w2) / C - K3(w3 + W, deg);
+                        double x = 0.5 * dk * L, sinc = Math.Abs(x) < 1e-8 ? 1 : Math.Sin(x) / x;
+                        sum += System.Numerics.Complex.FromPolarCoordinates(Spec(w1) * Spec(w2), x - 0.5 * L * (vT * w1 + vS * w2)) * sinc;
+                    }
+                    double p = sum.Real * sum.Real + sum.Imaginary * sum.Imaginary;
+                    num += W * p; den += p;
+                }
+                Assert.True(vT < 0 && vS < 0, "the signal is the slowest wave");
+                return (model, num / den, Math.Sign(-dk0 / (vT + vS)));
+            }
+
+            var up = Centroid(theta + 0.23); var down = Centroid(theta - 0.23); var tuned = Centroid(theta);
+            foreach (var (c, name) in new[] { (up, "theta + 0.23 deg"), (down, "theta - 0.23 deg") })
+            {
+                double shift = c.Model - tuned.Model;
+                Assert.Greater(c.Sign * shift, 1e11, name + ": shift towards phase matching, " + shift.ToString("G3") + " rad/s");
+                Assert.Close(c.Born - tuned.Born, shift, 1e-3, 0, name + ": shift equals the Born integral");
+            }
+            Assert.Less(up.Sign * down.Sign, 0, "opposite detunings, opposite shifts");
+        }
+
+        [Test(Category = "physics", Reference = "phaseMatchingType none is the default: ordinary index for all three waves", Tolerance = "exact")]
+        public void PhaseMatchingNone_IsTheDefault()
+        {
+            var pu = Gauss(Lam, 100e-15, 1e-9); var grid = Grid(1024, 10e-12);
+            var common = new object[] { "model", "propagated", "crystal", "BBO", "crossingAngleDeg", 30.0, "beamWidthM", 1e-3, "crystalLengthM", 1e-4, "points", 16, "samplesPerPixel", 1 };
+            var a = Arr(Inst(Run(pu, grid, Ss(common)), "ss"), "signal_energy_j");
+            var b = Arr(Inst(Run(pu, grid, Ss(common.Concat(new object[] { "phaseMatchingType", "none" }).ToArray())), "ss"), "signal_energy_j");
+            for (int k = 0; k < a.Length; k++) Assert.Close(a[k], b[k], 0, 0, "pixel " + k);
+        }
+
+        [Test(Category = "physics", Reference = "the (1 + Omega / w_3) factor of the coupling multiplies each component of a thin, undepleted signal by w / w_3 in amplitude: the ratio of the signal spectra with and without it is (w / w_3)^2", Tolerance = "1e-6")]
+        public void FrequencyFactor_ScalesTheThinSignalSpectrumByOmegaOverCarrierSquared()
+        {
+            var g = UltrafastEngine.Pulses.FrequencyGrid.Create(1024, 2e-15, 2 * Math.PI * C / Lam);
+            var a = new System.Numerics.Complex[g.N];
+            for (int i = 0; i < g.N; i++) a[i] = 1e3 * Math.Exp(-2 * Math.Log(2) * Math.Pow(g.Time[i] / 15e-15, 2));
+            SingleShotPropagation.Result Go3(bool factor) => SingleShotPropagation.Run(new SingleShotPropagation.Setup
+            {
+                Grid = g, PtTime = a, SamplingTime = a, OmegaT = g.CarrierOmega, OmegaS = g.CarrierOmega, SamplingEnergyJ = 1e-12,
+                IndexT = w => 1.6, IndexS = w => 1.6, IndexSignal = w => 1.6, AngleTRad = 0.1, AngleSRad = 0.1, LengthM = 1e-7, DeffMPerV = 2e-12, AreaM2 = 1e-6,
+                FrequencyFactor = factor, KeepSpectra = true
+            }, new[] { 0.0 });
+            var on = Go3(true); var off = Go3(false);
+            var s0 = off.SignalSpectra[0]; var s1 = on.SignalSpectra[0]; double peak = s0.Max(), w3 = 2 * g.CarrierOmega, widest = 0;
+            for (int i = 0; i < s0.Length; i++)
+            {
+                if (s0[i] < 1e-6 * peak) continue;
+                double w = on.SignalGrid.OmegaAbsolute[i];
+                widest = Math.Max(widest, Math.Abs(w / w3 - 1));
+                Assert.Close(Math.Pow(w / w3, 2), s1[i] / s0[i], 1e-6, 0, "bin " + i);
+            }
+            Assert.Greater(widest, 0.05, "a broad enough spectrum for the factor to matter");
         }
     }
 }

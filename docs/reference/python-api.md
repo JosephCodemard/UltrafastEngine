@@ -13,7 +13,7 @@ Top level: `import ultrafast as uf`.
 
 UltrafastEngine -- nonlinear ultrafast pulse propagation through complete optical systems.
 
-Exported names: `ElementContext`, `MemoryWarning`, `ResponseContext`, `Result`, `Run`, `Scan`, `System`, `UltrafastError`, `UnverifiedInput`, `algorithms`, `benchmark`, `build`, `calc`, `capabilities`, `cells`, `coherence`, `command`, `components`, `crystal`, `devices`, `estimate_memory`, `instruments`, `laser`, `load`, `materials`, `measured`, `plot`, `plugins`, `results`, `retrieve`, `retrieve_multi`, `run`, `scan`, `set_default_backend`, `sources`, `studies`, `study`, `system`, `types`, `version`
+Exported names: `ElementContext`, `MemoryWarning`, `OptimiseResult`, `Optimiser`, `ResponseContext`, `Result`, `Run`, `Scan`, `System`, `UltrafastError`, `UnverifiedInput`, `algorithms`, `benchmark`, `build`, `calc`, `capabilities`, `cells`, `coherence`, `command`, `components`, `crystal`, `devices`, `estimate_memory`, `instruments`, `laser`, `load`, `materials`, `measured`, `optim`, `optimize`, `plot`, `plugins`, `results`, `retrieve`, `retrieve_multi`, `run`, `scan`, `set_default_backend`, `sources`, `studies`, `study`, `system`, `types`, `version`
 
 ### `plot(result, what: str = 'overview', ax = None)`
 
@@ -49,26 +49,26 @@ Run a JSON command of the engine (``uf_command``): ``{"command": "study" | "retr
 
 ### `devices(selftest: bool = False, benchmark: bool = False, backend: Optional[str] = None, device: Optional[int] = None) -> dict`
 
-Compute back-ends and devices (docs/reference/speed.md): ``{"defaultBackend", "fft", "backends": [...], "devices": [{"backend", "index", "name", "memoryBytes", "doublePrecision", "usable", ...}]}`` -- the CPU first, then CUDA / OpenCL devices found by the gpu plugin. ``selftest=True`` compares every usable device (or only ``backend`` / ``device``) with the CPU on standard problems (result in ``"selftest"``); ``benchmark=True`` also times both.
+Compute back-ends and devices (docs/reference/speed.md): ``{"defaultBackend", "fft", "cpuMath", "cpuMathDescription", "backends": [...], "devices": [{"backend", "index", "name", "memoryBytes", "doublePrecision", "usable", ...}]}`` -- the CPU first, then CUDA / OpenCL devices found by the gpu plugin. ``selftest=True`` compares every usable device (or only ``backend`` / ``device``) with the CPU on standard problems (result in ``"selftest"``); ``benchmark=True`` also times both.
 
 ### `benchmark(backend: Optional[str] = None, device: Optional[int] = None) -> List[dict]`
 
 Seconds per run on the CPU and on each device for growing 1-D and spatial problems, with the speed-up (``[{"problem", "n", "cpuSeconds", "deviceSeconds", "speedup", "relativeError", ...}]``; the first device of each available back-end unless ``backend`` / ``device`` are given). Takes a few minutes.
 
-### `set_default_backend(backend: Optional[str] = None, fft: Optional[str] = None) -> dict`
+### `set_default_backend(backend: Optional[str] = None, fft: Optional[str] = None, cpu_math: Optional[str] = None) -> dict`
 
-Process-wide defaults: the back-end of runs whose spec has no ``compute.backend`` ("cpu", "auto", "cuda", "opencl", "metal"; None keeps the current one) and the CPU FFT provider ("auto", "managed", "fftw", "accelerate"). Returns the settings in force. The ULTRAFAST_BACKEND / ULTRAFAST_FFT environment variables set the initial values.
+Process-wide defaults: the back-end of runs whose spec has no ``compute.backend`` ("cpu", "auto", "cuda", "opencl", "metal"; None keeps the current one), the CPU FFT provider ("auto", "managed", "fftw", "accelerate") and the CPU maths library ``cpu_math`` ("auto": Apple's Accelerate on macOS, else the built-in code; "managed", "accelerate"), which ``fft`` overrides for the FFT only. Returns the settings in force (``backend``, ``fft``, ``cpuMath``). The ULTRAFAST_BACKEND / ULTRAFAST_FFT / ULTRAFAST_CPU_MATH environment variables set the initial values.
 
 ### class `MemoryWarning(UserWarning)`
 
 A run, scan or fit is estimated to need more than 80 % of the free memory (docs/reference/memory.md).
 
 
-### `estimate_memory(system: Any, run_spec: Any) -> dict`
+### `estimate_memory(system: Any, run_spec: Any, elements: Optional[Mapping[str, Callable[..., Any]]] = None) -> dict`
 
 Memory one run of ``system`` with ``run_spec`` is estimated to hold, without running it (docs/reference/memory.md).
 
-### `study(system: Any, run_spec: Any, parameters: 'Sequence[T.StudyParameter]' = (), outputs: Sequence[str] = (), mode: Literal['scan', 'optimize', 'sensitivity', 'coherence'] = 'scan', output: Optional[PathLike] = None, **options) -> dict`
+### `study(system: Any, run_spec: Any, parameters: 'Sequence[T.StudyParameter]' = (), outputs: Sequence[str] = (), mode: Literal['scan', 'optimize', 'sensitivity', 'coherence'] = 'scan', output: Optional[PathLike] = None, functions: Optional[Mapping[str, Callable[..., Any]]] = None, elements: Optional[Mapping[str, Callable[..., Any]]] = None, **options) -> dict`
 
 Parameter study (docs/reference/studies.md): ``mode`` "scan" (``sampling`` grid | random | lhs | sobol, ``samples``), "optimize" (``objective={"output": ..., "goal": "min" | "max" | "target", "target": ...}``) or "sensitivity" (``sensitivity={"method": "local" | "sobol"}``) or "coherence" (``coherence={"trials": 10, "at": "end"}``: repeated runs with independent quantum noise, result in ``analysis["coherence"]``). Parameters are ``{"path": "element:ID/key", "min", "max"}``; outputs are names like ``"pulse:end/fwhmS"``, ``"record:plate/BIntegralRad"``, ``"instrument:ac/fwhmS"``. Returns the study result (rows, analysis); ``output`` also writes study.json / study.csv. The keyword options are the other keys of a study (``T.StudyOptions``, from schemas/study.schema.json); a key the engine does not know is an error under ``ULTRAFAST_STRICT_OPTIONS=1`` and a note in the result otherwise.
 
@@ -128,6 +128,8 @@ A system + a run spec (+ callbacks). Call :meth:`execute` to propagate.
 
 * `__init__(system: System, spec: JsonLike)`
 * `time_response(name: str, fn: Callable[[ResponseContext], Any], carrier_resolved: bool = False) -> 'Run'` -- Register a Delta n(t) model under ``name``; reference it from the run spec / system file as ``{"kind": "callback", "name": name}`` (e.g. an override with ``"property": "timeResponse"``). ``fn(ctx)`` may write ``ctx.dn_re`` / ``ctx.dn_im`` in place, or return ``dn_re`` or ``(dn_re, dn_im)``.
+* `function(name: str, fn: Callable[..., Any], carrier_resolved: bool = False, complex: bool = False, sp_pair: bool = False) -> 'Run'` -- Register a model function under ``name`` (docs/reference/models.md#model-functions). It serves a material ``index`` or ``attenuation``, ``n2``, the field profiles (``indexProfile`` ...) and ``raman`` (delayed response) in replace, add and transform mode: reference it as ``"@name"``.
+* `population(name: str, fn: Callable[..., Any]) -> 'Run'` -- Register a population history callback under ``name`` (docs/reference/ionization.md#user-populations); a population rule references it as ``{"kind": "callback", "name": name, "states": {...}}``.
 * `index(name: str, fn: Callable[[np.ndarray], np.ndarray]) -> 'Run'` -- Register n(omega) under ``name`` (use as a material ``"index": "@name"``).
 * `field(name: str, fn: Callable[[np.ndarray, np.ndarray, np.ndarray], np.ndarray]) -> 'Run'` -- Register a position-dependent property f(x, y, z) (arrays in m, x/y from the beam axis, z from the element start) -> values; use it as ``"indexProfile": "@name"``, ``"absorptionProfile": "@name"``, ``"n2Scale": "@name"`` or in gain media (docs/reference/spatial-properties.md).
 * `filter(name: str, fn: Callable[[np.ndarray], Union[np.ndarray, Tuple[np.ndarray, np.ndarray]]]) -> 'Run'` -- Register a spectral filter: ``fn(omega) -> T`` or ``(T, phase)`` (power transmission, rad).
@@ -194,31 +196,53 @@ A beam on an input port with no beamline behind it. With no ``pulse``, the port 
 
 Settings of a loop: ``"ringDown"`` keeps every pass that leaves, ``"steadyState"`` runs until the shape repeats.
 
-### `beam_splitter(id: str, reflectivity: float = 0.5, output: Optional[str] = None, **extra) -> Dict[str, Any]`
+### `beam_splitter(id: str, reflectivity: Optional[float] = None, output: Optional[str] = None, *, coating: Any = None, substrate: Any = None, aoi_deg: Optional[float] = None, plane_of_incidence_deg: Optional[float] = None, medium: Optional[str] = None, **extra) -> 'T.BeamSplitterElement'`
 
-A lossless 2x2 splitter, c = t a - r b, d = r a + t b. ``output`` is the port a Sequential system keeps.
+A 2x2 splitter, c = t a - r b, d = r a + t b; ``reflectivity`` is R (the engine's default 0.5). ``output`` is the port a Sequential system keeps. ``coating`` (a name from the system's coatings, or :func:`coating_stack` / :func:`coating_quarter_wave`) replaces ``reflectivity``: the stack's complex r and t at every wavelength, between ``medium`` (port a's side, default Air) and ``substrate`` (port b's side: a material or a substrate name, default the splitter's ``material``, else FusedSilica) at ``aoi_deg`` (default 45); ``plane_of_incidence_deg`` 90 (default: s along y, p along x) or 0. Giving both ``coating`` and ``reflectivity`` is an error.
 
-### `polarizing_splitter(id: str, transmission_p: Optional[float] = None, reflectivity_s: Optional[float] = None, output: Optional[str] = None, **extra) -> Dict[str, Any]`
+### `polarizing_splitter(id: str, transmission_p: Optional[float] = None, reflectivity_s: Optional[float] = None, output: Optional[str] = None, *, coating: Any = None, substrate: Any = None, aoi_deg: Optional[float] = None, plane_of_incidence_deg: Optional[float] = None, medium: Optional[str] = None, **extra) -> 'T.PolarizingSplitterElement'`
 
-A polarising splitter: x mostly to port c, y mostly to port d.
+A polarising splitter: x mostly to port c, y mostly to port d. ``coating`` (with ``substrate``, ``aoi_deg``, ``plane_of_incidence_deg``, ``medium``, as in :func:`beam_splitter`) gives the stack's s and p coefficients instead of ``transmission_p`` / ``reflectivity_s``.
 
-### `leak_mirror(id: str, transmission: float = 0.01, gdd_fs2: Optional[float] = None, leak_gdd_fs2: Optional[float] = None, output: Optional[str] = None, **extra) -> Dict[str, Any]`
+### `leak_mirror(id: str, transmission: Optional[float] = None, gdd_fs2: Optional[float] = None, leak_gdd_fs2: Optional[float] = None, output: Optional[str] = None, *, coating: Any = None, substrate: Any = None, aoi_deg: Optional[float] = None, plane_of_incidence_deg: Optional[float] = None, medium: Optional[str] = None, **extra) -> 'T.LeakMirrorElement'`
 
-A mirror whose leak is a port (``out``, ``leak``).
+A mirror whose leak is a port (``out``: the reflection, which continues; ``leak``: the transmission). ``transmission`` defaults to 0.01 in the engine. ``coating`` (as in :func:`beam_splitter`, ``aoi_deg`` defaults to 45) gives r and t of the stack instead of ``transmission``, ``gdd_fs2`` and ``leak_gdd_fs2``.
 
-### `dichroic(id: str, edge_wavelength_m: float, edge_width_m: Optional[float] = None, reflect_long: Optional[bool] = None, output: Optional[str] = None, **extra) -> Dict[str, Any]`
+### `dichroic(id: str, edge_wavelength_m: Optional[float] = None, edge_width_m: Optional[float] = None, reflect_long: Optional[bool] = None, output: Optional[str] = None, *, coating: Any = None, substrate: Any = None, aoi_deg: Optional[float] = None, plane_of_incidence_deg: Optional[float] = None, medium: Optional[str] = None, **extra) -> 'T.DichroicElement'`
 
-A spectral splitter: port d reflects one side of the edge, port c transmits the other.
+A spectral splitter: port d reflects one side of the edge, port c transmits the other. Give either the logistic edge (``edge_wavelength_m``, ``edge_width_m``, ``reflect_long``) or a ``coating`` (an edge filter's stack, as in :func:`beam_splitter`), whose complex r(omega) and t(omega) carry the edge's phase and group delay.
 
 ### `delay(id: str, delay_s: Optional[float] = None, length_m: Optional[float] = None, tilt_x_rad: Optional[float] = None, tilt_y_rad: Optional[float] = None, offset_x_m: Optional[float] = None, offset_y_m: Optional[float] = None, **extra) -> Dict[str, Any]`
 
 A pure delay on a stage: a time, or a path in vacuum. Tilts and offsets misalign the arm, for mode overlap and tilt fringes.
 
-### `system(name: str, elements: Sequence[Mapping[str, Any]], materials: Optional[Mapping[str, Any]] = None, coatings: Optional[Mapping[str, Any]] = None, wavelengths_m: Optional[Sequence[float]] = None, overrides: Optional[list] = None, environment: Optional[Mapping[str, Any]] = None, description: Optional[str] = None, substrates: Optional[Mapping[str, Any]] = None) -> 'T.System'`
+### `system(name: str, elements: Sequence[Mapping[str, Any]], materials: Optional[Mapping[str, Any]] = None, coatings: Optional[Mapping[str, Any]] = None, wavelengths_m: Optional[Sequence[float]] = None, overrides: Optional[list] = None, environment: Optional[Mapping[str, Any]] = None, description: Optional[str] = None, substrates: Optional[Mapping[str, Any]] = None, signals: Optional[Mapping[str, Any]] = None) -> 'T.System'`
 
-A system file. ``substrates`` defines mirror substrates by name (see :func:`substrate`); ``environment`` is the lab air (:func:`environment`).
+A system file. ``substrates`` defines mirror substrates by name (see :func:`substrate`); ``environment`` is the lab air (:func:`environment`); ``signals`` names functions of time that expressions read (:func:`signal`; a run-spec signal of the same name replaces one given here).
 
-### `bulk(id: str, material: str, length_m: float, beam: Optional[Mapping[str, Any]] = None, nonlinear: Optional[bool] = None, **extra) -> 'T.BulkElement'`
+### `bulk(id: str, material: str, length_m: float, beam: Optional[Mapping[str, Any]] = None, nonlinear: Optional[bool] = None, *, faces: Any = None, wedge_deg: Optional[float] = None, thz_split_hz: Optional[float] = None, pulse_front_tilt_deg: Optional[float] = None, **extra) -> 'T.BulkElement'`
+
+A piece of material of length ``length_m`` (with tilted faces: the carrier's path inside). ``faces``: its two end faces (:func:`faces`, ``"fresnel"`` or a coating name); without ``faces`` the element has no surfaces (no reflection loss). ``wedge_deg``: the wedge between the faces (back tilt - front tilt), which deviates the beam (summary value ``faceDeviationRad``). ``thz_split_hz``: the THz split frequency of the element; ``pulse_front_tilt_deg``: tilted-pulse-front THz generation in the 1-D reduced model (docs/reference/thz.md).
+
+### `bidirectional_grating(index_modulation: float, *, bragg_wavelength_m: Optional[float] = None, period_m: Optional[float] = None, chirp_m_per_m: Optional[float] = None, apodization: Any = None, bragg_wavelength_profile: Optional[Mapping[str, Any]] = None) -> 'T.BidirectionalGrating'`
+
+The Bragg grating of a :func:`bidirectional` element (docs/reference/bidirectional.md): n(z) = n + dn(z) cos theta(z) with the amplitude ``index_modulation``. Give one of ``bragg_wavelength_m``, ``period_m`` and ``bragg_wavelength_profile`` (``{"zM": [...], "braggWavelengthM": [...]}``). ``chirp_m_per_m``: d(Bragg wavelength)/dz, positive for longer wavelengths deeper; the period is then that of the centre. ``apodization``: a :func:`grating_apodization` or "uniform".
+
+### `grating_apodization(kind: str, *, fwhm_m: Optional[float] = None, flat_fraction: Optional[float] = None, z_m: Optional[Sequence[float]] = None, values: Optional[Sequence[float]] = None) -> 'T.BidirectionalApodization'`
+
+The envelope of a grating's index modulation: ``kind`` "uniform", "gaussian" (``fwhm_m``), "raisedCosine" (``flat_fraction``) or "table" (``z_m``, ``values``).
+
+### `bidirectional(id: str, material: str, length_m: float, *, grating: Optional[Mapping[str, Any]] = None, counter_pulse: Optional[Mapping[str, Any]] = None, front_reflectance: Optional[float] = None, back_reflectance: Optional[float] = None, output: str = 'transmitted', beam: Optional[Mapping[str, Any]] = None, medium: Optional[str] = None, nonlinear: Optional[bool] = None, dispersion: Optional[str] = None, z_nodes: Optional[int] = None, **extra) -> 'T.BidirectionalElement'`
+
+Forward and backward waves inside a medium (docs/reference/bidirectional.md): a 1-D scalar envelope with instantaneous Kerr. ``dispersion``: "none" (default, group velocity only) or "full" (the material index at every frequency; ``z_nodes``: its node count, even). ``grating``: a :func:`bidirectional_grating`; ``counter_pulse``: a :func:`pulse` entering the back face (its ``delayS``: its peak enters that long after the main pulse's); ``front_reflectance`` / ``back_reflectance``: power reflectances of the faces (default: Fresnel against ``medium``); ``output``: "transmitted" or "reflected", the port that continues. A material with a Raman response needs ``raman=False``.
+
+### `face(coating: Any = None, *, fresnel: Optional[bool] = None, tilt_deg: Any = None, radius_of_curvature_m: Optional[float] = None, radius_of_curvature_x_m: Optional[float] = None, radius_of_curvature_y_m: Optional[float] = None, conic_constant: Optional[float] = None) -> 'T.Face'`
+
+One end face of an element (docs/reference/components.md#faces): a ``coating`` (a name from the system's coatings or a coating object such as :func:`coating_stack`, layers listed from the outside medium inward), or bare Fresnel (no coating). ``fresnel=False`` without a coating: an ideal face that does not reflect. ``tilt_deg``: the tilt of the face normal from the element axis (the incoming beam) in the x-z plane, in degrees, or ``"brewster"`` (Brewster's angle at the carrier); not on plates or prisms. ``radius_of_curvature_m``: a curved face (Smith / Zemax sign: positive = centre of curvature downstream, so a convex front face has R > 0; flat when absent) in both planes; ``radius_of_curvature_x_m`` / ``radius_of_curvature_y_m``: the tangential (x-z) / sagittal (y-z) radius of a cylindrical face (they override the common radius). The tracked beam is focused by the Coddington power of the face (docs/reference/components.md#curved-faces); not on plates, prisms or amplifier crystals. ``conic_constant``: the conic constant of a curved face with the same radius in both planes (dimensionless; 0 sphere, -1 paraboloid). On a spatial grid a curved face at normal incidence acts as a sag phase screen (docs/reference/components.md#curved-faces); a tilted curved face focuses the tracked beam only.
+
+### `faces(front: Any = None, back: Any = None, *, coating: Any = None, fresnel: Optional[bool] = None, tilt_deg: Any = None) -> 'T.Faces'`
+
+The two end faces of an element (flat, at normal incidence or tilted; docs/reference/components.md#faces), for ``faces=`` of :func:`bulk`, :func:`crystal`, :func:`gain`, the amplifiers, :func:`lens`, :func:`waveplate`, :func:`faraday_rotator`, :func:`polarizer`, :func:`plate` and :func:`nd_filter`. ``front`` / ``back``: :func:`face`, ``"fresnel"`` or a coating name; ``coating`` / ``fresnel`` / ``tilt_deg``: the same face on both sides (``front`` / ``back`` override it; ``tilt_deg="brewster"``: a Brewster-angled element). A face not given is bare Fresnel. The reflection of each face is booked in the loss budget; ghosts (``ghosts=True``) reflect from the faces. :func:`prism` takes ``faces`` for the coatings of its two faces.
 
 ### `fiber(id: str, length_m: float, betas: Optional[Sequence[float]] = None, gamma: Any = None, *, betas_ps_km: Optional[Sequence[float]] = None, loss_db_per_km: Optional[float] = None, gain_db_per_m: Optional[float] = None, raman: Any = None, **extra) -> 'T.FiberElement'`
 
@@ -230,19 +254,19 @@ Free space (air by default). ``air`` (see :func:`air`) gives this gap its own te
 
 ### `interface(id: str, before: str = 'Air', after: str = 'Air', aoi_deg: float = 0.0, coating = None, mode: str = 'refract', **extra) -> 'T.InterfaceElement'`
 
-### `mirror(id: str, coating = None, aoi_deg: float = 0.0, medium: str = 'Air', substrate: Any = None, ripple: Optional[Mapping[str, Any]] = None, delayed_scatter: Optional[Mapping[str, Any]] = None, **extra) -> 'T.MirrorElement'`
+### `mirror(id: str, coating = None, aoi_deg: float = 0.0, medium: str = 'Air', substrate: Any = None, ripple: Optional[Mapping[str, Any]] = None, delayed_scatter: Optional[Mapping[str, Any]] = None, conic_constant: Optional[float] = None, **extra) -> 'T.MirrorElement'`
 
-A reflecting surface. ``substrate``: a name ("FS-12.7mm", or one defined with ``system(substrates=...)``) or :func:`substrate` -- light leaking through the coating returns as an echo delayed by 2 n_g d cos(theta) / c. ``ripple``: :func:`coating_ripple`. ``delayed_scatter``: :func:`delayed_scatter`. ``aoi_deg`` defaults to 0 (a Herriott cell: a few mrad).
+A reflecting surface. ``substrate``: a name ("FS-12.7mm", or one defined with ``system(substrates=...)``) or :func:`substrate` -- light leaking through the coating returns as an echo delayed by 2 n_g d cos(theta) / c. ``conic_constant``: the conic constant of a curved mirror at normal incidence (dimensionless; 0 sphere, -1 paraboloid; give ``radiusOfCurvatureM`` through ``extra``); on a spatial grid it gives the carried profile the reflective sag screen, without it the paraxial quadratic phase. ``ripple``: :func:`coating_ripple`. ``delayed_scatter``: :func:`delayed_scatter`. ``aoi_deg`` defaults to 0 (a Herriott cell: a few mrad).
 
 ### `dispersion(id: str, gdd_s2: float = 0.0, tod_s3: float = 0.0, fod_s4: float = 0.0, **extra) -> 'T.DispersionElement'`
 
-### `grating_pair(id: str, lines_per_mm: float, aoi_deg: float, separation_m: float, order: int = -1, passes: int = 2, efficiency: float = 1.0) -> 'T.GratingPairElement'`
+### `grating_pair(id: str, lines_per_mm: float, aoi_deg: float, separation_m: float, order: int = -1, passes: int = 2, efficiency: float = 1.0, **extra) -> 'T.GratingPairElement'`
 
-### `chirped_mirror(id: str, gdd_s2: float, bounces: int = 1, reflectance: float = 0.999, tod_s3: float = 0.0, **extra) -> 'T.ChirpedMirrorElement'`
+### `chirped_mirror(id: str, gdd_s2: Optional[float] = None, bounces: int = 1, reflectance: Optional[float] = None, tod_s3: Optional[float] = None, *, coating: Any = None, substrate: Any = None, aoi_deg: Optional[float] = None, **extra) -> 'T.ChirpedMirrorElement'`
 
-Dispersive mirror (GDD/TOD per bounce). ``extra``: e.g. ``rippleGddFs2=30, ripplePeriodNm=25, complementaryPairs=True``.
+Dispersive mirror (GDD/TOD per bounce; ``reflectance`` per bounce, 0.999 when not given). ``extra``: e.g. ``rippleGddFs2=30, ripplePeriodNm=25, complementaryPairs=True``. ``coating`` (a stack: a name from the system's coatings or :func:`coating_stack`) gives the mirror's reflection r(omega)^bounces instead (its phase, group delay and reflectance), on ``substrate`` (default FusedSilica) at ``aoi_deg`` (default 0); together with ``gdd_s2``, ``tod_s3`` or ``reflectance`` it is an error.
 
-### `aperture(id: str, radius_m: Optional[float] = None, beam_radius_m: Optional[float] = None, *, half_width_x_m: Optional[float] = None, half_width_y_m: Optional[float] = None, decenter_x_m: Optional[float] = None, decenter_y_m: Optional[float] = None) -> 'T.ApertureElement'`
+### `aperture(id: str, radius_m: Optional[float] = None, beam_radius_m: Optional[float] = None, *, half_width_x_m: Optional[float] = None, half_width_y_m: Optional[float] = None, decenter_x_m: Optional[float] = None, decenter_y_m: Optional[float] = None, **extra) -> 'T.ApertureElement'`
 
 A hard aperture: round (``radius_m``) or rectangular (``half_width_x_m``, ``half_width_y_m``), optionally decentred. On a carried transverse profile it masks the field (edge cells transmit their area fraction) and the light diffracts in the spatial elements after it (docs/reference/transverse.md#diffraction-and-apertures); without one it clips the beam model of radius ``beam_radius_m``.
 
@@ -258,11 +282,11 @@ A pixelated thin phase / amplitude modulator (SLM, deformable-mirror surface, ti
 
 A coherent tiled-aperture source for ``transverse(initial_profile=...)`` (docs/reference/transverse.md#coherent-tiles): N sub-beams of 1/e^2 radius ``tile_radius_m`` on a "square" (``count_x`` x ``count_y``), "hex" (``rings``: 1, 7, 19, 37, 61 tiles) or "ring" layout, or at ``positions_m``. Per-tile ``piston_rad``, ``tile_tilt_*_rad``, ``delays_s`` and ``amplitudes`` take a number or one value per tile.
 
-### `prism(id: str, material: str, apex_deg: float, aoi_deg: float, path_m: float = 0.0, *, medium: str = 'Air', fresnel: Optional[bool] = None, **extra) -> dict`
+### `prism(id: str, material: str, apex_deg: float, aoi_deg: float, path_m: float = 0.0, *, medium: str = 'Air', fresnel: Optional[bool] = None, faces: Any = None, **extra) -> dict`
 
-A prism: two refracting faces and ``path_m`` of glass on the carrier's ray. ``aoi_deg`` is signed in the unfolded beam; a second prism that undoes the angular dispersion takes the first's exit angle (see the note it writes) as its ``aoi_deg``. Disperses the tracked beam (docs/reference/components.md#spatio-temporal-couplings).
+A prism: two refracting faces and ``path_m`` of glass on the carrier's ray. ``aoi_deg`` is signed in the unfolded beam; a second prism that undoes the angular dispersion takes the first's exit angle (see the note it writes) as its ``aoi_deg``. Disperses the tracked beam (docs/reference/components.md#spatio-temporal-couplings). ``faces`` (:func:`faces`): coatings of the two faces (their tilts come from ``aoi_deg`` and ``apex_deg``); not together with ``fresnel``.
 
-### `resonator(id: str, elements: Sequence[Mapping[str, Any]], geometry: str = 'ring', *, transverse: Optional[Mapping[str, Any]] = None, round_trips: Optional[Mapping[str, Any]] = None) -> dict`
+### `resonator(id: str, elements: Sequence[Mapping[str, Any]], geometry: str = 'ring', *, transverse: Optional[Mapping[str, Any]] = None, round_trips: Optional[Mapping[str, Any]] = None, **extra) -> dict`
 
 A passive resonator around ``elements`` (docs/reference/oscillators.md#resonators): round-trip matrix, stability, eigenmode on the tracked beam; with a ``transverse`` grid, the Fox-Li mode and its round-trip loss. ``geometry`` "ring" or "linear" (forward and back, end elements once).
 
@@ -274,29 +298,29 @@ A partially coherent source (``run_spec(coherence=...)``; docs/reference/transve
 
 Where does the energy before and behind the pulse come from (``run_spec(analysis=...)``; docs/reference/run-spec.md#pedestal-decomposition)? The engine reruns the system with each of ``sources`` ("input", "ghosts", "hitran", "raman", "nonlinear") off and alone and reports the energy per window (``windows_s``: ``[t0, t1]`` in s from the pulse peak, or ``{"name", "fromS", "toS"}``), the interaction and a non-negative least-squares fit of the traces to ``target`` (``{"timesS", "relativeIntensities"}``, a measured pedestal; default the simulated one). Use as ``analysis={"pedestalDecomposition": pedestal_decomposition(...)}``.
 
-### `grating(id: str, lines_per_mm: float, aoi_deg: float, order: int = -1, efficiency: Optional[float] = None, **extra) -> 'T.GratingElement'`
+### `grating(id: str, lines_per_mm: float, aoi_deg: float, order: int = -1, efficiency: Optional[float] = None, coating: Any = None, **extra) -> 'T.GratingElement'`
 
 One diffraction grating. With the beam tracked (an ``inputBeam``) it disperses the beam: sin(theta_out) = sin(theta_in) + m lambda / period with signed angles in the unfolded beam (a second grating that undoes it has ``aoi_deg`` = the first's diffraction angle and the opposite order), anamorphic magnification, angular dispersion, pulse-front tilt, and the group-delay dispersion of the spatio-temporal couplings (docs/reference/components.md#spatio-temporal-couplings).
 
-### `waveplate(id: str, plate: str = 'half', axis_deg: float = 0.0, design_wavelength_m: Optional[float] = None, *, material: Optional[str] = None, order: Optional[int] = None, thickness_m: Optional[float] = None, construction: Optional[str] = None, plate_thickness_m: Optional[float] = None) -> 'T.WaveplateElement'`
+### `waveplate(id: str, plate: str = 'half', axis_deg: float = 0.0, design_wavelength_m: Optional[float] = None, *, material: Optional[str] = None, order: Optional[int] = None, thickness_m: Optional[float] = None, construction: Optional[str] = None, plate_thickness_m: Optional[float] = None, faces: Any = None, **extra) -> 'T.WaveplateElement'`
 
-Waveplate: dispersionless design model, or with ``material`` (Quartz, MgF2, ...) a thick plate with full dispersion (multi-order ``order`` / ``thickness_m``, or ``construction="compound"`` zero-order).
+Waveplate: dispersionless design model, or with ``material`` (Quartz, MgF2, ...) a thick plate with full dispersion (multi-order ``order`` / ``thickness_m``, or ``construction="compound"`` zero-order). ``faces`` (thick plate only): :func:`faces`.
 
-### `plate(id: str, material: str, thickness_m: float, aoi_deg: float = 0.0, ghosts: Any = False, coating: Any = None, wedge_deg: float = 0.0, beam: Optional[Mapping[str, Any]] = None, delayed_scatter: Optional[Mapping[str, Any]] = None, **extra) -> 'T.PlateElement'`
+### `plate(id: str, material: str, thickness_m: float, aoi_deg: float = 0.0, ghosts: Any = False, coating: Any = None, wedge_deg: float = 0.0, beam: Optional[Mapping[str, Any]] = None, delayed_scatter: Optional[Mapping[str, Any]] = None, coating_front: Any = None, coating_back: Any = None, faces: Any = None, **extra) -> 'T.PlateElement'`
 
-Plane-parallel plate / window: surfaces, bulk (dispersion, nonlinearity with a beam), optional ghost replicas. The ghosts use the reflectance of ``coating`` at each wavelength (a ``table`` coating or a stack), not a flat value. ``delayed_scatter``: bulk back-scatter returned as delayed light (:func:`delayed_scatter`; the default delay is 0 .. 2 n_g d / c).
+Plane-parallel plate / window: surfaces, bulk (dispersion, nonlinearity with a beam), optional ghost replicas. The ghosts use the reflectance of ``coating`` at each wavelength (a ``table`` coating or a stack), not a flat value. ``delayed_scatter``: bulk back-scatter returned as delayed light (:func:`delayed_scatter`; the default delay is 0 .. 2 n_g d / c). ``coating`` coats both surfaces; ``coating_front`` / ``coating_back`` override it per surface (the coating kinds: :func:`coating_ar`, :func:`coating_stack`, ...). ``faces`` (:func:`faces`) is the newer form: its stacks list their layers from the outside medium inward (the old keys evaluate a back stack in the order given); a face set both ways is an error.
 
-### `nd_filter(id: str, od: Any, kind: str = 'absorptive', material: Optional[str] = None, thickness_m: Optional[float] = None, wavelengths_m: Optional[Sequence[float]] = None, aoi_deg: float = 0.0, ghosts: Any = False, **extra) -> 'T.NdFilterElement'`
+### `nd_filter(id: str, od: Any, kind: str = 'absorptive', material: Optional[str] = None, thickness_m: Optional[float] = None, wavelengths_m: Optional[Sequence[float]] = None, aoi_deg: float = 0.0, ghosts: Any = False, coating: Any = None, coating_front: Any = None, coating_back: Any = None, faces: Any = None, **extra) -> 'T.NdFilterElement'`
 
-Neutral-density filter: OD (or OD per wavelength with ``wavelengths_m``), absorptive or reflective.
+Neutral-density filter: OD (or OD per wavelength with ``wavelengths_m``), absorptive or reflective. ``coating`` / ``coating_front`` / ``coating_back``: coatings of both surfaces or of one; ``faces``: :func:`faces` (see :func:`plate`).
 
-### `thin_film_polarizer(id: str, output: str = 'transmitted', axis_deg: float = 0.0, aoi_deg: float = 56.0, model: str = 'stack', **extra) -> 'T.ThinFilmPolarizerElement'`
+### `thin_film_polarizer(id: str, output: str = 'transmitted', axis_deg: float = 0.0, aoi_deg: float = 56.0, model: str = 'stack', coating_back: Any = None, **extra) -> 'T.ThinFilmPolarizerElement'`
 
-Thin-film polariser (physical quarter-wave stack or ideal); ``output`` "transmitted" (p) or "reflected" (s).
+Thin-film polariser (physical quarter-wave stack or ideal); ``output`` "transmitted" (p) or "reflected" (s). ``coating_back``: coating of the back surface of the substrate.
 
-### `faraday_rotator(id: str, rotation_deg: float = 45.0, material: Optional[str] = None, length_m: Optional[float] = None, **extra) -> 'T.FaradayRotatorElement'`
+### `faraday_rotator(id: str, rotation_deg: float = 45.0, material: Optional[str] = None, length_m: Optional[float] = None, *, faces: Any = None, **extra) -> 'T.FaradayRotatorElement'`
 
-Faraday rotator (non-reciprocal, Verdet ~ 1/(lambda^2 - lambda0^2)); with a crystal ``material`` and ``length_m``.
+Faraday rotator (non-reciprocal, Verdet ~ 1/(lambda^2 - lambda0^2)); with a crystal ``material`` and ``length_m``. ``faces`` (with a material): :func:`faces`.
 
 ### `wavefront(id: str, zernike_noll_waves: Optional[Sequence[float]] = None, radius_m: Optional[float] = None, random_rms_m: Optional[float] = None, correlation_length_m: Optional[float] = None, **extra) -> 'T.WavefrontElement'`
 
@@ -330,11 +354,11 @@ Scatter as delayed light, not loss. Generic model: ``fraction`` of the power ret
 
 Lab air (Ciddor index from temperature, pressure, relative humidity 0..1 and CO2), for ``environment(air=...)`` or one ``gap(air=...)``. ``apply_to_gaps=True`` uses it as the "Air" of every gap (off by default: existing results do not change). ``kind="hitran"`` (hitran plugin) adds line-by-line absorption and dispersion: see ``ultrafast_hitran.air``.
 
-### `environment(air: Optional[Mapping[str, Any]] = None, index_reference: Optional[str] = None, *, gas: Any = None, pressure_pa: Optional[float] = None, temperature_k: Optional[float] = None, relative_humidity: Optional[float] = None, dew_point_k: Optional[float] = None, co2_ppm: Optional[float] = None, regions: Optional[Sequence[Any]] = None) -> 'T.Environment'`
+### `environment(air: Optional[Mapping[str, Any]] = None, index_reference: Optional[str] = None, *, gas: Any = None, pressure_pa: Optional[float] = None, temperature_k: Optional[float] = None, relative_humidity: Optional[float] = None, dew_point_k: Optional[float] = None, co2_ppm: Optional[float] = None, density_model: Optional[str] = None, regions: Optional[Sequence[Any]] = None) -> 'T.Environment'`
 
 The system's ``environment``: the lab air and whether quoted data are relative to "air" or "vacuum".
 
-### `environment_region(*, elements: Optional[Sequence[str]] = None, z_range_m: Optional[Sequence[float]] = None, name: Optional[str] = None, gas: Any = None, pressure_pa: Optional[float] = None, temperature_k: Optional[float] = None, relative_humidity: Optional[float] = None, dew_point_k: Optional[float] = None, co2_ppm: Optional[float] = None) -> 'T.EnvironmentRegion'`
+### `environment_region(*, elements: Optional[Sequence[str]] = None, z_range_m: Optional[Sequence[float]] = None, name: Optional[str] = None, gas: Any = None, pressure_pa: Optional[float] = None, temperature_k: Optional[float] = None, relative_humidity: Optional[float] = None, dew_point_k: Optional[float] = None, co2_ppm: Optional[float] = None, density_model: Optional[str] = None) -> 'T.EnvironmentRegion'`
 
 A region of the environment: ``elements`` (ids, a trailing ``*`` matches a prefix) or ``z_range_m`` ``[z0, z1]`` select whole elements; the other keys replace the environment's state there (``environment_region(elements=["cell*"], gas="Ar", pressure_pa=2e5)``).
 
@@ -366,21 +390,21 @@ One delay range of a cross-correlator scan measured through an attenuation (a po
 
 A pedestal / contrast component for ``pulse(..., pedestal=[...])``: kind replica | prePulse | postPulse | ase | phaseNoise | exponential (docs/reference/run-spec.md#pedestal); parameters in the engine's spelling (``delayS``, ``relativeIntensity``, ``rmsRad``, ...).
 
-### `polarizer(id: str, axis_deg: float = 0.0, extinction_ratio: float = 100000.0, material: Optional[str] = None, thickness_m: float = 0.0) -> 'T.PolarizerElement'`
+### `polarizer(id: str, axis_deg: float = 0.0, extinction_ratio: float = 100000.0, material: Optional[str] = None, thickness_m: float = 0.0, *, faces: Any = None, **extra) -> 'T.PolarizerElement'`
 
-A linear polariser. ``material`` with ``thickness_m`` adds the glass path of a real one (a Glan prism: its dispersion).
+A linear polariser. ``material`` with ``thickness_m`` adds the glass path of a real one (a Glan prism: its dispersion). ``faces`` (with a material): :func:`faces`.
 
-### `filter_element(id: str, model: Mapping[str, Any]) -> dict`
+### `filter_element(id: str, model: Mapping[str, Any], **extra) -> dict`
 
-### `probe(id: str) -> 'T.ProbeElement'`
+### `probe(id: str, **extra) -> 'T.ProbeElement'`
 
 ### `measured_field(id: str, spectrum: Optional[Mapping[str, Any]] = None, *, phase: Optional[str] = None, gdd_s2: Optional[float] = None, tod_s3: Optional[float] = None, fod_s4: Optional[float] = None, phase_csv: Optional[str] = None, phase_wavelengths_m: Optional[Sequence[float]] = None, phase_rad: Optional[Sequence[float]] = None, energy: Optional[float] = None, polarization: Any = None, reference_wavelength_m: Optional[float] = None, delay_s: Optional[float] = None, **extra) -> 'T.MeasuredFieldElement'`
 
 Replace the beam at this point by a measured field (docs/reference/measured-data.md#measured-field-element).
 
-### `lens(id: str, focal_length_m: float, material: Optional[str] = None, thickness_m: float = 0.0, medium: str = 'Air') -> 'T.LensElement'`
+### `lens(id: str, focal_length_m: Optional[float] = None, material: Optional[str] = None, thickness_m: float = 0.0, medium: str = 'Air', *, faces: Any = None) -> 'T.LensElement'`
 
-Thin lens acting on a carried transverse profile (chromatic if a lens material is given).
+Thin lens acting on a carried transverse profile (chromatic if a lens material is given). ``faces`` (with a material): :func:`faces`, against ``medium``. A thick lens: give ``material``, ``thickness_m`` and ``radius_of_curvature_m`` on the faces (:func:`face`) and leave ``focal_length_m`` out; the engine computes the effective, back and front focal lengths and the principal planes (summary ``lensEffectiveFocalLengthM`` ...; docs/reference/components.md#curved-faces). Giving both and a different value is an error.
 
 ### `user(id: str, callback: str, params: Optional[Mapping[str, Any]] = None, length_m: float = 0.0) -> 'T.UserElement'`
 
@@ -406,7 +430,7 @@ Seeded smooth random amplitude (relative rms) and phase noise with the given cor
 
 Auxiliary beam for a crystal: a pulse spec (see :func:`pulse`), ``from_results`` (a results folder), or ``from_port=True`` in a Branched system: the beam arriving at the input port named ``role`` (docs/reference/branches.md#crystals).
 
-### `crystal(id: str, crystal: Any, length_m: float, process: str = 'shg', type: Optional[str] = None, *, cut: Any = 'auto', noncollinear: Any = None, external_angle_deg: Optional[float] = None, qpm: Any = None, aux: Optional[list] = None, output: Optional[str] = None, main_role: Optional[str] = None, record: Optional[list] = None, beam: Optional[Mapping[str, Any]] = None, transverse: Optional[Mapping[str, Any]] = None, deff_pm_per_v: Optional[float] = None, seed_noise: Optional[bool] = None, temperature_c: Optional[float] = None, overlap: Any = None, chi3: Optional[bool] = None, **extra) -> 'T.CrystalElement'`
+### `crystal(id: str, crystal: Any, length_m: float, process: str = 'shg', type: Optional[str] = None, *, cut: Any = 'auto', noncollinear: Any = None, external_angle_deg: Optional[float] = None, qpm: Any = None, aux: Optional[list] = None, output: Optional[str] = None, main_role: Optional[str] = None, record: Optional[list] = None, beam: Optional[Mapping[str, Any]] = None, transverse: Optional[Mapping[str, Any]] = None, deff_pm_per_v: Optional[float] = None, seed_noise: Optional[bool] = None, temperature_c: Optional[float] = None, overlap: Any = None, chi3: Optional[bool] = None, faces: Any = None, four_wave_mixing: Optional[bool] = None, **extra) -> 'T.CrystalElement'`
 
 A chi(2) crystal element (docs/reference/crystals.md).
 
@@ -414,51 +438,128 @@ A chi(2) crystal element (docs/reference/crystals.md).
 
 A pump for gain / amplifier elements: kind "cw" (power_w) or "pulsed" (energy_j, delay_s before the seed); profile "tophat" | "gaussian" | "superGaussian" (order); passes 2 = reflected back through the crystal.
 
-### `gain(id: str, medium: Any, length_m: float, pump: Optional[Mapping[str, Any]] = None, inversion: Optional[Mapping[str, Any]] = None, beam: Optional[Mapping[str, Any]] = None, mode_radius_m: Optional[float] = None, transverse: Optional[Mapping[str, Any]] = None, thermal_lens: Any = None, slices: Optional[int] = None, steady_state: Any = None, **extra) -> 'T.GainElement'`
+### `gain(id: str, medium: Any, length_m: float, pump: Optional[Mapping[str, Any]] = None, inversion: Optional[Mapping[str, Any]] = None, beam: Optional[Mapping[str, Any]] = None, mode_radius_m: Optional[float] = None, transverse: Optional[Mapping[str, Any]] = None, thermal_lens: Any = None, slices: Optional[int] = None, steady_state: Any = None, faces: Any = None, **extra) -> 'T.GainElement'`
 
-A pumped gain medium crossed once (docs/reference/gain.md). ``medium`` = "Yb:YAG" | "Ti:sapphire" | "Nd:YAG" or a gain-medium object ({"base": "Yb:YAG", "dopingDensityM3": ...} or a full definition); ``inversion`` = {"fraction": b} or {"smallSignalGain": G} instead of / on top of a pump; ``transverse`` for spatial gain.
+A pumped gain medium crossed once (docs/reference/gain.md). ``medium`` = "Yb:YAG" | "Ti:sapphire" | "Nd:YAG" or a gain-medium object ({"base": "Yb:YAG", "dopingDensityM3": ...} or a full definition); ``inversion`` = {"fraction": b} or {"smallSignalGain": G} instead of / on top of a pump; ``transverse`` for spatial gain; ``faces``: the end faces (:func:`faces`, index of the host).
 
 ### `thermal_lens(*, rod_radius_m: Optional[float] = None, heat_fraction: Optional[float] = None, apply: Optional[bool] = None, track: Optional[bool] = None, focal_length_m: Optional[float] = None, pass_gap_m: Optional[float] = None, stress: Optional[bool] = None) -> dict`
 
 The thermal lens of a gain element (``gain(thermal_lens=...)``; docs/reference/gain.md#thermal-lens): heat = ``heat_fraction`` (default the quantum defect) x absorbed pump, conducted to a rod of radius ``rod_radius_m``. ``track`` (default True) also puts it on the tracked Gaussian beam (thin lenses per slice, fitted over the beam; a multipass amplifier only when ``track`` or ``pass_gap_m``, the free path between passes, is given); ``focal_length_m`` is a measured focal length used instead of the heat model; ``stress`` adds thermal birefringence (cubic hosts): the depolarised fraction moves to y, and the two thermal lenses f_r, f_phi are reported.
 
-### `multipass_amplifier(id: str, medium: Any, length_m: float, passes: int, pump: Optional[Mapping[str, Any]] = None, between_passes: Optional[Mapping[str, Any]] = None, mode_radius_m: Optional[float] = None, beam: Optional[Mapping[str, Any]] = None, inversion: Optional[Mapping[str, Any]] = None, **extra) -> dict`
+### `multipass_amplifier(id: str, medium: Any, length_m: float, passes: int, pump: Optional[Mapping[str, Any]] = None, between_passes: Optional[Mapping[str, Any]] = None, mode_radius_m: Optional[float] = None, beam: Optional[Mapping[str, Any]] = None, inversion: Optional[Mapping[str, Any]] = None, faces: Any = None, **extra) -> dict`
 
-A multipass amplifier (1-D): ``between_passes`` = {"loss": 0.02, "gddFs2": .., "materials": [{"name", "lengthM"}]}.
+A multipass amplifier (1-D): ``between_passes`` = {"loss": 0.02, "gddFs2": .., "materials": [{"name", "lengthM"}]}; ``faces`` (:func:`faces`): the crystal's end faces, crossed on every pass.
 
-### `regenerative_amplifier(id: str, medium: Any, length_m: float, round_trips: Any = 'auto', pump: Optional[Mapping[str, Any]] = None, cavity: Optional[Mapping[str, Any]] = None, mode_radius_m: Optional[float] = None, beam: Optional[Mapping[str, Any]] = None, inversion: Optional[Mapping[str, Any]] = None, passes_per_round_trip: Optional[int] = None, **extra) -> dict`
+### `regenerative_amplifier(id: str, medium: Any, length_m: float, round_trips: Any = 'auto', pump: Optional[Mapping[str, Any]] = None, cavity: Optional[Mapping[str, Any]] = None, mode_radius_m: Optional[float] = None, beam: Optional[Mapping[str, Any]] = None, inversion: Optional[Mapping[str, Any]] = None, passes_per_round_trip: Optional[int] = None, faces: Any = None, **extra) -> dict`
 
-A regenerative amplifier (1-D): ``round_trips`` = N or "auto" (eject at the energy maximum); ``cavity`` = {"lossPerRoundTrip": .., "gddFs2": .., "todFs3": .., "materials": [...]}.
+A regenerative amplifier (1-D): ``round_trips`` = N or "auto" (eject at the energy maximum); ``cavity`` = {"lossPerRoundTrip": .., "gddFs2": .., "todFs3": .., "materials": [...]}; ``faces`` (:func:`faces`): the crystal's end faces, crossed on every pass.
 
-### `saturable_absorber(id: str, kind: str = 'slow', modulation_depth: float = 0.02, nonsaturable_loss: float = 0.0, recovery_time_s: Optional[float] = None, saturation_fluence_j_per_m2: Optional[float] = None, spot_radius_m: Optional[float] = None, saturation_energy_j: Optional[float] = None, saturation_power_w: Optional[float] = None, kappa_per_w: Optional[float] = None) -> 'T.SaturableAbsorberElement'`
+### `saturable_absorber(id: str, kind: str = 'slow', modulation_depth: float = 0.02, nonsaturable_loss: float = 0.0, recovery_time_s: Optional[float] = None, saturation_fluence_j_per_m2: Optional[float] = None, spot_radius_m: Optional[float] = None, saturation_energy_j: Optional[float] = None, saturation_power_w: Optional[float] = None, kappa_per_w: Optional[float] = None, **extra) -> 'T.SaturableAbsorberElement'`
 
 A saturable absorber element: kind "slow" (SESAM), "fast" or "kerrLens".
 
-### `soft_aperture(id: str, radius_m: float, order: int = 1) -> dict`
+### `soft_aperture(id: str, radius_m: float, order: int = 1, **extra) -> dict`
 
 A soft (Gaussian, or super-Gaussian of ``order``) aperture acting on a carried transverse profile.
 
 ### `gaussian_beam(w0_m: float, z_waist_m: float = 0.0, m2: float = 1.0, wavelength_m: Optional[float] = None) -> dict`
 
+### class `CellModeBeam(TypedDict)`
+
+A beam of kind "cellMode": the Kerr-matched mode of a two-mirror multi-pass cell (keys of the ``cellMode`` command).
+
+
+### `cell_mode_beam(mirror_radius_m: Optional[float] = None, separation_m: Optional[float] = None, *, mirror_radii_m: Optional[Sequence[float]] = None, reentrant: Optional[Mapping[str, int]] = None, gas: Optional[Mapping[str, Any]] = None, plates: Optional[Sequence[Mapping[str, Any]]] = None, fill_index: Optional[float] = None, fill_n2_m2_per_w: Optional[float] = None, aoi_deg: Optional[float] = None, aoi_deg_per_mirror: Optional[Sequence[float]] = None, plane_of_incidence_deg: Optional[float] = None, peak_power_w: Optional[float] = None, wavelength_m: Optional[float] = None, pass_: Optional[int] = None, offset_m: Optional[float] = None, passes: Optional[int] = None, lens_model: Optional[str] = None, slices: Optional[int] = None, m2: Optional[float] = None) -> CellModeBeam`
+
+The matched mode of a multi-pass cell as a beam (element ``beam``, ``input_beam`` of a system or a run). ``pass_`` is the traversal the element is (odd: mirror 1 to mirror 2), ``offset_m`` where it starts from the mirror it leaves; ``peak_power_w`` defaults to the peak power of the input pulse.
+
 ### `constant_beam(radius_m: Optional[float] = None, area_m2: Optional[float] = None) -> dict`
 
 ### `sampled_beam(z_m: Sequence[float], radius_m: Sequence[float]) -> dict`
 
-### `material(index: Any = None, n2: Optional[float] = None, base: Optional[str] = None, raman: Any = None, attenuation: Any = None, gas: Optional[Mapping[str, Any]] = None, index_reference: Optional[str] = None, **extra) -> dict`
+### `material(index: Any = None, n2: Optional[float] = None, base: Optional[str] = None, raman: Any = None, attenuation: Any = None, gas: Optional[Mapping[str, Any]] = None, index_reference: Optional[str] = None, n4_m4_per_w2: Optional[float] = None, n6_m6_per_w3: Optional[float] = None, kerr_saturation_intensity_w_per_m2: Optional[float] = None, n2_spectrum: Optional[Mapping[str, Any]] = None, **extra) -> dict`
+
+A material block. ``n4_m4_per_w2`` and ``n6_m6_per_w3`` add n4 I^2 + n6 I^3 to the Kerr index change; ``kerr_saturation_intensity_w_per_m2`` saturates the instantaneous Kerr term, n2 I / (1 + I/Isat), and excludes them. ``n2_spectrum``: how n2 varies across the spectrum (:func:`n2_spectrum_table`, :func:`n2_spectrum_two_band` or :func:`n2_spectrum_expression`).
+
+### `n2_spectrum_table(wavelengths_m: Sequence[float], n2_m2_per_w: Sequence[float]) -> dict`
+
+An ``n2Spectrum`` from a table of n2 (m^2/W) against vacuum wavelength (linear in frequency, constant beyond the ends). Only the shape is used: the value at the carrier is the element's n2.
+
+### `n2_spectrum_two_band(band_gap_ev: float) -> dict`
+
+An ``n2Spectrum`` with the two-band dispersion of a solid of band gap ``band_gap_ev`` (Sheik-Bahae, Hagan and Van Stryland 1990).
+
+### `n2_spectrum_expression(expr: str, params: Optional[Mapping[str, float]] = None) -> dict`
+
+An ``n2Spectrum`` from an expression of ``lambda`` (m) and ``omega`` (rad/s), used relative to its value at the carrier.
 
 ### `sellmeier(B: Sequence[float], C: Sequence[float]) -> dict`
 
-### `gas(species: str, pressure_bar: float = 1.0, temperature_k: float = 293.15) -> dict`
+### `lorentz_oscillators(eps_inf: float, oscillators: Sequence[Mapping[str, float]]) -> dict`
 
-### `coating_gdd(R: float, gdd_s2: float, tod_s3: float = 0.0) -> dict`
+A complex index from Lorentz oscillators (docs/reference/thz.md#index-models): ``oscillators`` is a list of ``{"frequencyHz": w_j / 2 pi, "strength": S_j, "linewidthHz": g_j / 2 pi}``; ``eps = eps_inf + sum S w_j^2 / (w_j^2 - w^2 - i g w)``.
 
-### `coating_quarter_wave(design: str, design_wavelength_m: float, H: str = 'Ta2O5', L: str = 'SiO2_film') -> dict`
+### `thz_index(material: str) -> dict`
+
+The catalogue's far-infrared (THz) index of ``material`` ("GaP"; docs/reference/thz.md#built-in-thz-data). Use it as ``below`` of :func:`split_index`; the optical model ``above`` is yours to give.
+
+### `split_index(crossover_hz: float, below: Any, above: Any) -> dict`
+
+Two index models joined at ``crossover_hz`` (docs/reference/thz.md#index-models): ``below`` under it, ``above`` from it on (model objects, or numbers for a constant index). The crossover is also the THz split of carrier-resolved propagation.
+
+### `gas(species: str, pressure_bar: float = 1.0, temperature_k: float = 293.15, density_model: Optional[str] = None) -> dict`
+
+A gas material block; ``density_model="virial"`` uses the second virial coefficient (He, Ne, Ar, N2, O2) for the density.
+
+### `coating_layer(material: Optional[str] = None, *, n: Optional[float] = None, k: Optional[float] = None, thickness_m: Optional[float] = None, qwot: Optional[float] = None, name: Optional[str] = None) -> 'T.CoatingLayer'`
+
+One layer of a :func:`coating_stack`: a catalogue ``material`` or a constant index ``n`` (with extinction ``k``), and a physical thickness ``thickness_m`` or an optical thickness ``qwot`` in quarter waves at the stack's design wavelength (default 1). ``name``: a label that :func:`coating_nonlinear` (``n2_m2_per_w``) and :func:`coating_carriers` (``material``) can address the layer by. ``n`` / ``k`` cannot be given with ``material`` (the engine refuses the layer).
+
+### `coating_carriers(material: Any, order: int, sigma_k: Optional[float] = None, *, neutral_density_m3: Optional[float] = None, effective_mass: Optional[float] = None, recombination_s: Optional[float] = None, collision_time_s: Any = None, avalanche: Optional[bool] = None, absorption: Optional[bool] = None, frequency_resolved: Optional[bool] = None, model: Optional[str] = None, rate: Optional[str] = None, band_gap_ev: Optional[float] = None, reduced_mass: Optional[float] = None) -> 'T.CoatingNonlinearCarriers'`
+
+Free carriers of a nonlinear coating: made by ``order``-photon absorption (cross-section ``sigma_k``, (m^2/W)^K / s) in the layers ``material`` (a layer name, a material name, a layer index or a list), with the Drude index and absorption. ``model``: ``"level1.5"`` (default: the carriers of every depth from the time-resolved internal field) or ``"level1"`` (the carrier standing wave; the only model on a face, and its default there). ``collision_time_s``: a number, or with level1.5 a dict by layer or material name. ``rate``: ``"mpi"`` (default, needs ``sigma_k``) or ``"keldysh"`` (level1.5 only) with ``band_gap_ev`` (default: the catalogue value) and ``reduced_mass`` (default: ``effective_mass``).
+
+### `coating_nonlinear(n2_m2_per_w: Any = None, *, carriers: Optional[Mapping[str, Any]] = None, self_steepening: Optional[bool] = None, area_m2: Optional[float] = None, beam_radius_m: Optional[float] = None, n4_m4_per_w2: Any = None, raman: Optional[Mapping[str, Mapping[str, Any]]] = None, multiphoton_absorption: Optional['T.CoatingMultiphotonAbsorption'] = None, chi2: Optional['T.CoatingChi2'] = None, thermal: Optional['T.CoatingThermal'] = None) -> 'T.CoatingNonlinear'`
+
+The ``nonlinear`` part of a :func:`coating_stack` or :func:`coating_quarter_wave` on a mirror or an interface in reflection, or on an element's face (:func:`face`, in transmission): the Kerr effect of the layers (Level 1: n2 Leff(omega) from the stack's internal field) and optional free carriers (:func:`coating_carriers`; Level 1 only on a face), applied before the reflection r(omega) or the transmission t(omega). ``n2_m2_per_w``: a number for every layer or a dict by layer or material name (default: the catalogue n2). The intensity is the power over ``area_m2`` (or pi w^2 / 2 from ``beam_radius_m``; default: the element's beam, a carried profile, the tracked beam or inputBeam).
+
+### `coating_stack(layers: Sequence[Mapping[str, Any]], design_wavelength_m: Optional[float] = None, *, name: Optional[str] = None, lidt: Any = None, nonlinear: Optional[Mapping[str, Any]] = None) -> 'T.CoatingStackModel'`
+
+A thin-film stack from explicit layers (transfer matrix), listed from the incident medium to the substrate. ``design_wavelength_m`` fixes the ``qwot`` thicknesses (default: the carrier). ``lidt``: damage threshold ``{fluenceJPerCm2, pulseDurationS}``. ``nonlinear``: :func:`coating_nonlinear` (a mirror, an interface in reflection, or a face: :func:`face`).
+
+### `coating_quarter_wave(design: str, design_wavelength_m: Optional[float] = None, H: str = 'Ta2O5', L: str = 'SiO2_film', *, M: Optional[str] = None, name: Optional[str] = None, lidt: Any = None, nonlinear: Optional[Mapping[str, Any]] = None) -> 'T.CoatingQuarterWaveModel'`
+
+A stack from a design string such as ``"(HL)^14 H"``: H, L (and optional M) are catalogue materials, ``design_wavelength_m`` the wavelength of the quarter waves (default: the carrier). ``nonlinear``: :func:`coating_nonlinear` (a mirror, an interface in reflection, or a face: :func:`face`).
+
+### `coating_ar(R: Optional[float] = None, *, Rs: Optional[float] = None, Rp: Optional[float] = None, T: Optional[float] = None, layers: Optional[int] = None, design_wavelength_m: Optional[float] = None, design_angle_rad: Optional[float] = None, incident: Optional[str] = None, substrate: Optional[str] = None, layer_index: Optional[float] = None, name: Optional[str] = None, lidt: Any = None) -> 'T.CoatingArModel'`
+
+An anti-reflection coating. ``layers=0`` (default): a residual reflectance ``R`` (default 0.0025, ``Rs`` / ``Rp`` per polarisation, ``T`` default 1 - R). ``layers=1``: one quarter-wave layer designed for ``design_wavelength_m`` and ``design_angle_rad`` (angle of incidence in the ``incident`` medium) on ``substrate``; ``layer_index`` overrides the designed layer index.
+
+### `coating_ideal(R: Optional[float] = None, *, Rs: Optional[float] = None, Rp: Optional[float] = None, T: Optional[float] = None, Ts: Optional[float] = None, Tp: Optional[float] = None, phase_rad: Optional[float] = None, bandwidth_thz: Optional[float] = None, band_shape: Optional[str] = None, centre_wavelength_m: Optional[float] = None, R_out_of_band: Optional[float] = None, minimum_phase: Optional[bool] = None, lidt: Any = None) -> 'T.CoatingIdealModel'`
+
+A specified coating: reflectance ``R`` (default 1; ``Rs`` / ``Rp``, ``T`` default 1 - R). With ``bandwidth_thz`` the reflectance is a band (``band_shape`` ``"gaussian"`` or ``"lorentzian"``) about ``centre_wavelength_m`` with ``R_out_of_band`` far from it; ``minimum_phase`` gives it the causal phase (needs ``bandwidth_thz`` and ``R_out_of_band`` > 0). ``phase_rad`` is added to the phase.
+
+### `coating_gdd(R: float, gdd_s2: float, tod_s3: float = 0.0, *, fod_s4: Optional[float] = None, reference_wavelength_m: Optional[float] = None, lidt: Any = None) -> 'T.CoatingGddModel'`
+
+A dispersive mirror: reflectance ``R`` and the polynomial phase GDD, TOD, FOD about ``reference_wavelength_m`` (default: the carrier).
+
+### `coating_gdd_ripple(R: Optional[float] = None, *, gdd_s2: Optional[float] = None, gdd_fs2: Optional[float] = None, tod_s3: Optional[float] = None, tod_fs3: Optional[float] = None, ripple_gdd_s2: Optional[float] = None, ripple_gdd_fs2: Optional[float] = None, reflectance_ripple: Optional[float] = None, ripple_period_nm: Optional[float] = None, ripple_period_thz: Optional[float] = None, ripple_period_rad_per_s: Optional[float] = None, ripple_phase_rad: Optional[float] = None, reference_wavelength_m: Optional[float] = None, lidt: Any = None) -> 'T.CoatingGddRippleModel'`
+
+A dispersive mirror with a sinusoidal GDD (and reflectance) ripple; the ripple period is given in nm, THz or rad/s.
+
+### `coating_efficiency(efficiency: Optional[float] = None, *, s: Optional[float] = None, p: Optional[float] = None, lidt: Any = None) -> 'T.CoatingEfficiencyModel'`
+
+A power efficiency for s and p (gratings, special surfaces), used in the reflect and diffract modes.
+
+### `coating_table(wavelengths_m: Optional[Sequence[float]] = None, *, wavelengths_nm: Optional[Sequence[float]] = None, wavelengths_um: Optional[Sequence[float]] = None, R: Optional[Sequence[float]] = None, Rs: Optional[Sequence[float]] = None, Rp: Optional[Sequence[float]] = None, T: Optional[Sequence[float]] = None, Ts: Optional[Sequence[float]] = None, Tp: Optional[Sequence[float]] = None, phase_R: Optional[Sequence[float]] = None, phase_Rs: Optional[Sequence[float]] = None, phase_Rp: Optional[Sequence[float]] = None, phase_T: Optional[Sequence[float]] = None, phase_Ts: Optional[Sequence[float]] = None, phase_Tp: Optional[Sequence[float]] = None, group_delay_R_s: Optional[Sequence[float]] = None, group_delay_Rs_s: Optional[Sequence[float]] = None, group_delay_Rp_s: Optional[Sequence[float]] = None, group_delay_T_s: Optional[Sequence[float]] = None, group_delay_Ts_s: Optional[Sequence[float]] = None, group_delay_Tp_s: Optional[Sequence[float]] = None, minimum_phase: Optional[bool] = None, name: Optional[str] = None, lidt: Any = None) -> 'T.CoatingTableModel'`
+
+A coating tabulated against wavelength (one of ``wavelengths_m`` / ``_nm`` / ``_um``): reflectance ``R`` (or ``Rs`` / ``Rp``), transmittance ``T`` (default 1 - R), phases in rad or group delays in s (integrated to a phase). ``minimum_phase=True`` (eight or more points) takes the reflection phases from the reflectance by the Kramers-Kronig integral unless the table gives them.
 
 ### `cw(wavelength_m: float, power_w: float) -> dict`
 
 A cw source: one spectral bin at ``wavelength_m`` (docs/reference/run-spec.md#cw-sources). Fluences are intensity x the window (1 ns unless ``grid.windowS`` is set); ``beamProfile`` also reports ``peakIntensityWPerM2``.
 
-### `pulse(center_wavelength_m: float, duration_fwhm_s: Optional[float] = None, energy: Optional[float] = None, shape: str = 'gaussian', rep_rate_hz: Optional[float] = None, average_power_w: Optional[float] = None, peak_power_w: Optional[float] = None, gdd_s2: float = 0.0, tod_s3: float = 0.0, polarization = 'x', **extra) -> 'T.Pulse'`
+### `pulse(center_wavelength_m: float, duration_fwhm_s: Optional[float] = None, energy: Optional[float] = None, shape: str = 'gaussian', rep_rate_hz: Optional[float] = None, average_power_w: Optional[float] = None, peak_power_w: Optional[float] = None, gdd_s2: float = 0.0, tod_s3: float = 0.0, polarization = 'x', second_colour: Optional[Mapping[str, Any]] = None, **extra) -> 'T.Pulse'`
 
 ### `measured_spectrum(wavelengths_m: Sequence[float], intensity: Sequence[float], energy: Optional[float] = None, phase_rad: Optional[Sequence[float]] = None, *, background: Any = None, threshold: Optional[float] = None, resolution_m: Optional[float] = None, deconvolve: Optional[bool] = None, extrapolate: Optional[str] = None, center_wavelength_m: Optional[float] = None, **extra) -> 'T.Pulse'`
 
@@ -480,17 +581,27 @@ An instrument (docs/reference/instruments.md). Keyword arguments are its paramet
 
 Where a curve instrument takes its readings (docs/reference/instruments.md#axis-where-readings-are-taken): explicit ``values`` (e.g. your spectrometer's pixel wavelengths) or ``start``/``stop`` with ``step`` or ``points``, each reading integrating over ``bin_width`` (a number or "pixel") and blurred by a Gaussian ``resolution`` (FWHM). SI units of the axis (m for wavelengths, s for delays). Use as ``instrument("spectrometer", axis=axis(...))``.
 
-### `override(target: str, prop: str, model: Any = None, value: Any = None, mode: str = 'replace') -> dict`
+### `override(target: str, prop: str, model: Any = None, value: Any = None, mode: str = 'replace', *, layer: Any = None, face: Optional[str] = None, slices: Optional[int] = None) -> 'T.Override'`
 
-### `physics(*, beam_tracking: Any = None, spatio_temporal: Any = None, transverse: Optional[Mapping[str, Any]] = None, **extra) -> 'T.Physics'`
+One override rule (docs/reference/models.md#overrides). ``target``: "material:NAME", "element:ID" (``*`` wildcard), "type:TYPE" or "global"; ``prop``: the property ("index", "attenuation", "n2", "timeResponse", ...); ``model`` / ``value``: the new model or value (an object with ``kind``, an expression string, "@callback" or a number). ``mode``: "replace" (default), "add" (an added time response or filter; base + model for a material index or attenuation) or "transform" (an expression of ``base``, the engine's own value, alias ``n_engine`` for an index and ``alpha_engine`` for an attenuation) or a model function ``"@name"`` (``Run.function``, docs/reference/models.md#model-functions), e.g. ``override("material:FusedSilica", "index", "n_engine + lambda_um*0.01", mode="transform")``. ``layer`` makes it a layer rule on a stack or quarterWave coating (docs/reference/coatings.md#overriding-layers): the layer name (or "H" / "L" of a quarterWave design), material name or index from 0 at the incident side, or a list of them; ``target`` is then "element:ID", "type:TYPE" or "coating:NAME" and ``prop`` "index", "extinction" or "n2"; ``face`` ("front" / "back") picks one face of the element; an expression may read ``z_layer`` (m, depth in the layer) and ``d_layer`` (m), and ``slices`` sets the sublayers of such a depth profile (0 or None: automatic), e.g. ``override("element:M1", "index", 0.01, mode="add", layer="H")``.
 
-Physics switches of a run (``run_spec(physics=...)``). ``beam_tracking``: "auto" | "on" | "off" (Gaussian q tracking from the ``input_beam``); ``spatio_temporal``: "auto" | "on" | "track" | "profile" | "off" -- angular / spatial dispersion and pulse-front tilt carried with the tracked beam, their dispersion applied to the pulse ("track": reported only; "profile": gratings and tilted surfaces tilt each frequency of a carried cartesian profile instead); ``transverse``: the default spatial model. Other keys (``nonlinear``, ``raman``, ...) go through ``extra``.
+### `population_preset(preset: str, *, label: Optional[str] = None, persist: Any = None, **params) -> dict`
 
-### `run_spec(pulse: Mapping[str, Any], name: str = 'run', grid: Optional[Mapping[str, Any]] = None, physics: Optional[Mapping[str, Any]] = None, stepper: Optional[Mapping[str, Any]] = None, probes: Any = 'all', instruments: Optional[list] = None, overrides: Optional[list] = None, outputs: Optional[Mapping[str, Any]] = None, input_beam: Optional[Mapping[str, Any]] = None, compute: Optional[Mapping[str, Any]] = None, detectors: Optional[Mapping[str, Any]] = None, analysis: Optional[Mapping[str, Any]] = None, **extra) -> 'T.RunSpec'`
+A built-in population model (docs/reference/ionization.md#population-presets) for ``override(target, "population", model=...)``: "excitedState", "trap" or "saturableAbsorber". Keyword arguments are the preset's params in the engine's names, e.g. ``population_preset("saturableAbsorber", densityM3=1e23, sigmaGsM2=4e-20, tauS=3e-9)``. ``label`` names the population in the energy ledger; ``persist`` (True or ``{"scope": "label", "darkTimeS": 1e-8}``) keeps the states between passes (a population coupled to the plasma, such as ``trap``, needs ``ionization.persist`` with the same scope).
 
-A run spec. ``compute`` selects the compute back-end (:func:`compute`; GPU: ``compute(backend="auto")``). ``extra`` adds top-level keys provided by plugins, e.g. ``fit=`` (fitting plugin: ``from ultrafast_fitting import fit``).
+### `signal(value: Any = None, *, times_s: Optional[Sequence[float]] = None, values: Optional[Sequence[float]] = None, outside: Optional[str] = None, period_s: Optional[float] = None, expr: Optional[str] = None, function: Optional[str] = None, params: Optional[Mapping[str, float]] = None, time: Optional[str] = None, per_pass: Optional[Sequence[float]] = None, by_element: Optional[Mapping[str, float]] = None, default: Optional[float] = None) -> 'T.Signal'`
 
-### `compute(backend: Optional[str] = None, *, threads: Optional[int] = None, fft: Optional[str] = None, device: Optional[int] = None, gpu_min_points: Optional[int] = None, memory_limit_bytes: Optional[float] = None, gpu_memory_limit_bytes: Optional[float] = None, gpu_utilisation: Optional[float] = None, devices: Optional[Sequence[int]] = None) -> 'T.Compute'`
+A named signal of time (docs/reference/models.md#signals), for ``signals={"V": signal(...)}`` in :func:`run_spec` or :func:`system`. Give one of: ``value`` (a constant), ``times_s`` and ``values`` (a table in s, linear interpolation; ``outside`` "hold" (default), "zero" or "periodic" with ``period_s``, default the span of the times), ``expr`` (an expression of ``t`` in s and ``params``) or ``function`` (the name of a function registered with ``Run.function``: it is called as ``fn(base, t=...)`` and returns the values). ``time``: the clock of a bare ``V`` in an expression, "lab" (``t_lab``, the default) or "comoving" (``t``, the pulse frame). In an expression, ``V`` is the signal on the expression's own time axis (``t_lab`` in a time response and in an index or attenuation override, ``t = 0`` in n2, field and delayedResponse) and ``V(x)`` the signal at ``x``; model functions receive the signals as the ``signals`` dict. Two kinds are not functions of time and are read in index and attenuation overrides only: ``per_pass`` (one value per pass through the elements of the material, the first for pass 0; ``outside`` "hold", "zero" or "periodic" after the last) and ``by_element`` (``{"element id": value}``, ``default`` for the others; docs/reference/ models.md#time-in-the-index). Example: ``signal(times_s=[0, 1e-12], values=[0, 5.0])``, ``signal(per_pass=[0, 1e-6, 2e-6])``.
+
+### `physics(*, beam_tracking: Any = None, spatio_temporal: Any = None, transverse: Optional[Mapping[str, Any]] = None, thz_split_hz: Optional[float] = None, carry_thz: Optional[bool] = None, **extra) -> 'T.Physics'`
+
+Physics switches of a run (``run_spec(physics=...)``). ``beam_tracking``: "auto" | "on" | "off" (Gaussian q tracking from the ``input_beam``); ``spatio_temporal``: "auto" | "on" | "track" | "profile" | "off" -- angular / spatial dispersion and pulse-front tilt carried with the tracked beam, their dispersion applied to the pulse ("track": reported only; "profile": gratings and tilted surfaces tilt each frequency of a carried cartesian profile instead); ``transverse``: the default spatial model; ``thz_split_hz``: the THz split frequency of carrier-resolved propagation; ``carry_thz``: carry the THz field to the later elements (1-D; an element's ``thz`` key, passed as ``thz=``, says how it treats it) (docs/reference/thz.md). Other keys (``nonlinear``, ``raman``, ...) go through ``extra``.
+
+### `run_spec(pulse: Mapping[str, Any], name: str = 'run', grid: Optional[Mapping[str, Any]] = None, physics: Optional[Mapping[str, Any]] = None, stepper: Optional[Mapping[str, Any]] = None, probes: Any = 'all', instruments: Optional[list] = None, overrides: Optional[list] = None, outputs: Optional[Mapping[str, Any]] = None, input_beam: Optional[Mapping[str, Any]] = None, compute: Optional[Mapping[str, Any]] = None, detectors: Optional[Mapping[str, Any]] = None, analysis: Optional[Mapping[str, Any]] = None, signals: Optional[Mapping[str, Any]] = None, **extra) -> 'T.RunSpec'`
+
+A run spec. ``compute`` selects the compute back-end (:func:`compute`; GPU: ``compute(backend="auto")``). ``signals`` names functions of time that expressions and model functions read (:func:`signal`); they replace system-file signals of the same name. ``extra`` adds top-level keys provided by plugins, e.g. ``fit=`` (fitting plugin: ``from ultrafast_fitting import fit``).
+
+### `compute(backend: Optional[str] = None, *, threads: Optional[int] = None, fft: Optional[str] = None, device: Optional[int] = None, gpu_min_points: Optional[int] = None, memory_limit_bytes: Optional[float] = None, gpu_memory_limit_bytes: Optional[float] = None, gpu_utilisation: Optional[float] = None, devices: Optional[Sequence[int]] = None, cpu_math: Optional[str] = None) -> 'T.Compute'`
 
 Where the run computes (docs/reference/speed.md).
 
@@ -499,6 +610,18 @@ Where the run computes (docs/reference/speed.md).
 Where an instrument looks (docs/reference/instruments.md): ``plane`` "near" | "far" (focal plane of a lens of ``focal_length_m``), ``aperture`` "integrated" | "pinhole" | "iris" | "fibre" | "slit" | "point". Use as ``instrument("spectrometer", sampling=sampling("far", "fibre", radius_m=25e-6, focal_length_m=0.1))``.
 
 ### `save(obj: Mapping[str, Any], path: str) -> str`
+
+### `variable(path: str, min: Optional[float] = None, max: Optional[float] = None, *, values: Optional[Sequence[float]] = None, scale: Optional[str] = None, points: Optional[int] = None, nominal: Optional[float] = None) -> 'T.StudyParameter'`
+
+One varied parameter of a study (``parameters``; docs/reference/studies.md#parameters): ``path`` as in "element:ID/key", with ``min`` and ``max`` (``scale`` "linear" | "log" | "logit") or a list of ``values``; ``nominal`` is the start of an optimisation.
+
+### `merit_term(output: Optional[str] = None, *, expr: Optional[str] = None, callback: Optional[Union[str, Callable[..., Any]]] = None, compare: Optional[str] = None, goal: Optional[str] = None, target: Optional[float] = None, weight: Optional[float] = None, scale: Optional[float] = None, name: Optional[str] = None, vars: Optional[Mapping[str, str]] = None, params: Optional[Mapping[str, float]] = None) -> 'T.StudyMeritTerm'`
+
+One term of the merit function of an optimize study (``merit``; docs/reference/optimisation.md#merit-functions). Give one of ``output`` (e.g. "pulse:end/fwhmS", "summary:totals/bIntegralRad"), ``expr`` (over ``vars`` names and earlier term names), ``callback`` (the name of a registered model function, or the Python function f(base, **context) itself) or ``compare`` ("instrument/chi2" or "instrument/rms"). The value is divided by ``scale``; ``goal`` "min" (default), "max" or "target"; the terms are summed with their ``weight``.
+
+### `constraint(output: Optional[str] = None, *, max: Optional[float] = None, min: Optional[float] = None, equals: Optional[float] = None, tol: Optional[float] = None, scale: Optional[float] = None, expr: Optional[str] = None, callback: Optional[Union[str, Callable[..., Any]]] = None, name: Optional[str] = None, vars: Optional[Mapping[str, str]] = None, params: Optional[Mapping[str, float]] = None) -> 'T.StudyConstraint'`
+
+A bound of an optimize study (``constraints``; docs/reference/optimisation.md#constraints-in-a-study): one quantity (``output``, ``expr`` or ``callback``) and one of ``max``, ``min`` or ``equals``; ``tol`` is the allowed excess in the unit of the quantity.
 
 ## `ultrafast.measured`
 
@@ -649,7 +772,22 @@ Kerr-matched mode of a multi-pass cell (also `ultrafast.cells`).
 
 Kerr-matched mode of a two-mirror multi-pass cell (Herriott or quasi-concentric): the engine's ``cellMode`` command.
 
-### `cell_mode(wavelength_m: float, *, mirror_radius_m: Union[None, float, Sequence[float]] = None, separation_m: Optional[float] = None, reentrant: Optional[Dict[str, int]] = None, passes: int = 2, peak_power_w: float = 0.0, gas: Optional[Dict[str, Any]] = None, plates: Optional[List[Dict[str, Any]]] = None, lens_model: str = 'secondMoment', slices: int = 12) -> dict`
+### class `CellModeAxis(TypedDict)`
+
+The mode of one axis: lengths in metres, q reduced (q / n).
+
+
+### class `CellModeDescription(CellModeAxis)`
+
+``emptyCell`` and ``mode``: the x axis' keys, with both axes under ``x`` and ``y``.
+
+
+### class `CellModeResult(TypedDict)`
+
+Result of :func:`cell_mode`. Keys ending in ``Y`` (before the unit) are the y axis.
+
+
+### `cell_mode(wavelength_m: float, *, mirror_radius_m: Union[None, float, Sequence[float]] = None, separation_m: Optional[float] = None, reentrant: Optional[Dict[str, int]] = None, passes: int = 2, peak_power_w: float = 0.0, gas: Optional[Dict[str, Any]] = None, plates: Optional[List[Dict[str, Any]]] = None, lens_model: str = 'secondMoment', slices: int = 12, aoi_deg: Optional[float] = None, aoi_deg_per_mirror: Optional[Sequence[float]] = None, plane_of_incidence_deg: Optional[float] = None) -> CellModeResult`
 
 Eigenmode of a cell of two concave mirrors, with the Kerr lens of the intracavity medium at ``peak_power_w`` (W).
 
@@ -858,9 +996,17 @@ Plugins from Python: which are installed, and loading their Python parts.
 An installed plugin folder (from its ``plugin.json``).
 
 
+### `wheel_plugin_folders() -> List[Path]`
+
+Plugin folders installed by pip (inside the wheel), in a stable order: the entry points of group ``ultrafast.plugins`` (located without importing anything), then ``<sys.path entry>/ultrafast_plugins/<id>/``.
+
+### `engine_plugin_path(env: Optional[Dict[str, str]] = None) -> Optional[str]`
+
+``ULTRAFAST_PLUGIN_PATH`` for the C# engine: the parent folders of :func:`wheel_plugin_folders` put before the value already in ``env`` (default ``os.environ``), duplicates removed. None when there is nothing to add.
+
 ### `search_paths() -> List[Path]`
 
-Folders searched for plugins, in order.
+Folders searched for plugins, in order (the wheel plugin folders are listed one by one).
 
 ### `installed() -> List[PluginInfo]`
 
@@ -1236,6 +1382,71 @@ Near-field or far-field camera with a described sensor. Kind ``camera``; paramet
 ### `WavefrontSensor(at: str = 'end', name: Optional[str] = None, **params) -> dict`
 
 Shack-Hartmann-like wavefront map and Zernike coefficients (Noll, rms waves). Kind ``wavefrontSensor``; parameters: docs/reference/instruments.md.
+
+### `SfaSpectrum(at: str = 'end', name: Optional[str] = None, **params) -> dict`
+
+Single-atom high-harmonic spectrum of the pulse (strong-field approximation). Kind ``sfaSpectrum``; give ``gas`` or ``ionisationPotentialEv`` and ``intensityScaleWPerM2``; parameters: docs/reference/instruments.md.
+
+## `ultrafast.optim`
+
+Optimisation from Python: named engine solvers, your own minimiser or ask / tell object.
+
+Optimise a simulated setup from Python (docs/reference/optimisation.md#from-python).
+
+### class `Optimiser(Protocol)`
+
+An ask / tell optimiser run by :func:`optimize`. Points are in parameter units, inside the parameter ranges.
+
+* `ask() -> Optional[Sequence[Sequence[float]]]`
+* `tell(points: Sequence[Sequence[float]], values: np.ndarray) -> None`
+
+### class `Evaluation`
+
+One point of the search: ``x`` in the order of the variables, the merit ``f`` (+inf: failed), constraint values ``g`` (holds when at most zero) and the error of a failed point.
+
+
+### class `Sensitivity`
+
+Finite differences of the merit at the optimum for one variable: ``derivative`` (merit per unit of the variable), ``curvature`` (second derivative; NaN at a range end), ``step`` (in the unit of the variable) and ``change`` (the largest change of the merit for one step).
+
+
+### class `Progress`
+
+What the ``progress`` callback of :func:`optimize` receives.
+
+
+### class `OptimiseResult`
+
+The result of :func:`optimize`. ``x`` maps each variable (its name, by default the path) to its best value; ``f`` is the merit there; ``history`` every evaluation in order; ``stop_reason`` as in docs/reference/optimisation.md ("converged", "maxEvaluations", "stopped", ...); ``merit`` and ``constraints`` list each term and bound at the optimum.
+
+* `plot(ax: Any = None) -> Any` -- Merit of every evaluation and the best so far (matplotlib); returns the axes.
+
+### `optimize(system: Any, run: Any, variables: 'Sequence[T.StudyParameter]', merit: 'Union[str, Callable[..., Any], T.StudyMeritTerm, Sequence[T.StudyMeritTerm]]', *, constraints: 'Optional[Sequence[T.StudyConstraint]]' = None, method: Union[Method, Minimiser, Optimiser] = 'nelderMead', max_evaluations: int = 200, max_seconds: Optional[float] = None, tolerance: Optional[float] = None, stall: Optional[int] = None, seed: Optional[int] = None, parallel: Optional[int] = None, x0: 'Optional[Union[OptimiseResult, Mapping[str, float], Sequence[float]]]' = None, optimiser: 'Optional[T.StudyOptimiser]' = None, outputs: Sequence[str] = (), functions: Optional[Mapping[str, Callable[..., Any]]] = None, progress: Optional[Callable[[Progress], Optional[bool]]] = None, elements: Optional[Mapping[str, Callable[..., Any]]] = None, sensitivity: bool = True, sensitivity_step: float = 0.001, **options) -> OptimiseResult`
+
+Find the parameter values that minimise a merit function (docs/reference/optimisation.md#from-python).
+
+## `ultrafast.optim.adapters`
+
+SciPy and nevergrad optimisers for ultrafast.optimize (not dependencies).
+
+External optimisers for :func:`ultrafast.optimize`: SciPy and nevergrad. Neither is a dependency of UltrafastEngine; each is imported when its adapter is made. Both search the box of the variables scaled to [0, 1], so variables of different sizes (metres, fs^2) are treated alike.
+
+### `scipy(method: str = 'Nelder-Mead', **options) -> Callable[..., Any]`
+
+``scipy.optimize.minimize`` with ``method`` (e.g. "Nelder-Mead", "Powell", "L-BFGS-B", "COBYLA") and its ``options``.
+
+### class `NevergradOptimiser`
+
+A nevergrad optimiser as an ask / tell object (:class:`ultrafast.optim.Optimiser`).
+
+* `__init__(module: Any, name: str, budget: int, seed: Optional[int], batch: int)`
+* `start(x0: np.ndarray, bounds: Sequence[Tuple[float, float]]) -> None`
+* `ask() -> List[np.ndarray]`
+* `tell(points: Sequence[Sequence[float]], values: np.ndarray) -> None`
+
+### `nevergrad(name: str = 'NGOpt', budget: int = 200, seed: Optional[int] = None, batch: int = 1) -> NevergradOptimiser`
+
+The nevergrad optimiser ``name`` with ``budget`` evaluations, ``batch`` points per ask.
 
 ## `ultrafast.algorithms.zernike`
 

@@ -2,13 +2,17 @@
 
 An interferometric autocorrelator, a Fourier-transform spectrometer and a FROG, each assembled from a splitter, delays and a crystal, reproduce their analytic readings: peak to background 8.000 against 8, the input centroid at 1030.00 nm, and a FROG marginal of 84.9 fs against 84.9 fs.
 
-**The story.** Three instruments from the same parts, written with the Python API ([Branched systems](../../../reference/branches.md)): an interferometer with an SHG crystal after it is an **interferometric autocorrelator**, with its 8:1 ratio of peak to background; with a plain detector it is a **Fourier-transform spectrometer**, whose interferogram transforms into the spectrum; a crystal fed by two arms, read by a spectrometer at each delay, is a **FROG**, where `arrayOutputs` keeps the whole spectrum per point in `study.npz`.
+Three instruments from the same parts, written with the Python API ([Branched systems](../../../reference/branches.md)): an interferometer with an SHG crystal after it is an **interferometric autocorrelator**, with its 8:1 ratio of peak to background; with a plain detector it is a **Fourier-transform spectrometer**, whose interferogram transforms into the spectrum; a crystal fed by two arms, read by a spectrometer at each delay, is a **FROG**, where `arrayOutputs` keeps the whole spectrum per point in `study.npz`.
 
 ![Interferometric autocorrelation, recovered spectrum and FROG trace](instruments.png)
 
-**Layout** (`instruments.py`): 1030 nm, 60 fs, 1 nJ; two 50:50 splitters (a Michelson-like interferometer) and 10 µm of type I BBO with a 200 µm beam; the delay stage scans 0.25 fs steps (IAC), 0.5 fs steps over 512 fs (FTS) and steps of 0.15 τ (FROG). The FROG study writes `results-frog/`. About 1.5 minutes.
+## What it models
 
-**Run it** in the example folder. The CLI tab runs the example's script, which also draws `instruments.png`; the Python tab is its builder core (no plotting), with the same output.
+In `instruments.py`: 1030 nm, 60 fs, 1 nJ; two 50:50 splitters (a Michelson-like interferometer) and 10 µm of type I BBO with a 200 µm beam; the delay stage scans 0.25 fs steps (IAC), 0.5 fs steps over 512 fs (FTS) and steps of 0.15 τ (FROG). The FROG study writes `results-frog/`. About 1.5 minutes.
+
+## Run it
+
+Run it in the example folder. The CLI tab runs the example's script, which also draws `instruments.png`; the Python tab is its builder core (no plotting), with the same output.
 
 === "CLI"
 
@@ -99,6 +103,10 @@ An interferometric autocorrelator, a Fourier-transform spectrometer and a FROG, 
     FROG marginal FWHM 84.9 fs   analytic 84.9 fs
     ```
 
-**What it shows.** The interferometric autocorrelation has the 8:1 ratio of peak to background of a monochromatic-phase-locked pair of pulses. The Fourier transform of the interferogram has the centroid of the input spectrum. The FROG's delay marginal is the autocorrelation, √2 τ = 84.9 fs wide.
+## What you get
 
-**Limits.** The crystal is thin, collinear and has no detector response. An f-2f interferometer is [An f-2f interferometer](../../Branched/f2f-cep/README.md). Related: [Branched systems](../../../reference/branches.md).
+The interferometric autocorrelation has the 8:1 ratio of peak to background of a monochromatic-phase-locked pair of pulses. The Fourier transform of the interferogram has the centroid of the input spectrum. The FROG's delay marginal is the autocorrelation, √2 τ = 84.9 fs wide.
+
+## Limits
+
+The crystal is thin, collinear and has no detector response. An f-2f interferometer is [An f-2f interferometer](../../Branched/f2f-cep/README.md). Related: [Branched systems](../../../reference/branches.md).

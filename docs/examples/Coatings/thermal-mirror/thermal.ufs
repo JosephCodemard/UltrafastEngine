@@ -1,0 +1,44 @@
+{
+  // A 25-layer quarter-wave mirror whose high-index layers absorb (k = 5e-5), heated by the average power of a 1 MHz pulse train,
+  // then 10 m of vacuum. The mirror becomes slightly convex and the beam behind it grows.
+  "$schema": "../../../../schemas/ufs.schema.json",
+  "format": "ultrafast-system",
+  "version": 2,
+  "name": "thermal-mirror",
+  "coatings": {
+    "hot": { "kind": "stack", "designWavelengthM": 1.03e-6,
+      "layers": [
+        {"n": 2.07, "k": 5e-05, "qwot": 1},
+        {"n": 1.45, "qwot": 1},
+        {"n": 2.07, "k": 5e-05, "qwot": 1},
+        {"n": 1.45, "qwot": 1},
+        {"n": 2.07, "k": 5e-05, "qwot": 1},
+        {"n": 1.45, "qwot": 1},
+        {"n": 2.07, "k": 5e-05, "qwot": 1},
+        {"n": 1.45, "qwot": 1},
+        {"n": 2.07, "k": 5e-05, "qwot": 1},
+        {"n": 1.45, "qwot": 1},
+        {"n": 2.07, "k": 5e-05, "qwot": 1},
+        {"n": 1.45, "qwot": 1},
+        {"n": 2.07, "k": 5e-05, "qwot": 1},
+        {"n": 1.45, "qwot": 1},
+        {"n": 2.07, "k": 5e-05, "qwot": 1},
+        {"n": 1.45, "qwot": 1},
+        {"n": 2.07, "k": 5e-05, "qwot": 1},
+        {"n": 1.45, "qwot": 1},
+        {"n": 2.07, "k": 5e-05, "qwot": 1},
+        {"n": 1.45, "qwot": 1},
+        {"n": 2.07, "k": 5e-05, "qwot": 1},
+        {"n": 1.45, "qwot": 1},
+        {"n": 2.07, "k": 5e-05, "qwot": 1},
+        {"n": 1.45, "qwot": 1},
+        {"n": 2.07, "k": 5e-05, "qwot": 1}
+      ],
+      "nonlinear": { "n2M2PerW": 0,
+        "thermal": { "substrateConductivityWPerMK": 1.38, "substrateThermalExpansionPerK": 5.5e-7, "substratePoissonRatio": 0.17, "dnDTPerK": 1.7e-5 } } }
+  },
+  "elements": [
+    { "id": "mirror", "type": "mirror", "after": "FusedSilica", "coating": "hot" },
+    { "id": "drift", "type": "gap", "material": "Vacuum", "lengthM": 10.0 }
+  ]
+}

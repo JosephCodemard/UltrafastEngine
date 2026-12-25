@@ -251,6 +251,90 @@ namespace UltrafastEngine.Tests
             }
         }
 
+        /// <summary>1/q^ = n w'/w - i n Lambda / w^2 from radius and slope, propagated by a reduced matrix; returns the radius and slope again.</summary>
+        private static (double w, double slope) ByMatrix(double w, double slope, double lambdaM, double n, double[] m)
+        {
+            var q = 1 / new System.Numerics.Complex(n * slope / w, -n * lambdaM / (w * w));
+            var inv = (m[2] * q + m[3]) / (m[0] * q + m[1]);
+            double wOut = Math.Sqrt(-n * lambdaM / inv.Imaginary);
+            return (wOut, inv.Real * wOut / n);
+        }
+
+        [Test(Reference = "the Ermakov equation w'' = Lambda^2 / w^3 - K(z) w is the envelope equation of x'' = -K(z) x: the fundamental matrix of the latter maps the entrance q to the exit radius and slope", Tolerance = "1e-6 (RK4)")]
+        public void KerrLensMatrix_ReproducesTheErmakovExit()
+        {
+            double n = 1.45, n2 = 2.7e-20, L = 0.06, p = 0.3 * ModelCriticalPowerW(n2, n, 1.0);
+            foreach (var (w0x, w0y) in new[] { (100e-6, 100e-6), (100e-6, 180e-6) })
+            {
+                var bx = Beam(w0x, n); var by = Beam(w0y, n);
+                var b = new GaussianBeam { W0X = w0x, W0Y = w0y, ZwX = 0.02, ZwY = 0.035, ZrX = bx.ZrX, ZrY = by.ZrY };
+                KerrLens.Integrate(b, n2, n, p, L, 1.0, out _, out KerrLensExit exit);
+                foreach (var (w0, zr, zw, m, wExit, vExit, lam, axis) in new[] {
+                    (w0x, b.ZrX, b.ZwX, exit.MatrixX, exit.RadiusXM, exit.SlopeX, exit.LambdaXM, "x"),
+                    (w0y, b.ZrY, b.ZwY, exit.MatrixY, exit.RadiusYM, exit.SlopeY, exit.LambdaYM, "y") })
+                {
+                    double wIn = w0 * Math.Sqrt(1 + zw * zw / (zr * zr));
+                    var (w, slope) = ByMatrix(wIn, w0 * w0 * -zw / (zr * zr * wIn), lam, n, m);
+                    Assert.Close(wExit, w, 1e-6, 0, axis + ": radius, w0y = " + w0y);
+                    Assert.Close(vExit, slope, 1e-6, 1e-12, axis + ": slope, w0y = " + w0y);
+                    Assert.Close(1, m[0] * m[3] - m[1] * m[2], 1e-9, 0, axis + ": unit determinant");
+                }
+            }
+        }
+
+        [Test(Reference = "round beam at its waist: w^2 = w0^2 [1 + (1 - P/P_c)(z/zR)^2], here from the matrix-propagated q", Tolerance = "1e-6")]
+        public void KerrLensMatrix_RoundWaist_IsTheClosedForm()
+        {
+            double n = 1.45, n2 = 2.7e-20, w0 = 100e-6, L = 0.06;
+            var b = Beam(w0, n);
+            foreach (double frac in new[] { 0.0, 0.3, 1.0 })
+            {
+                KerrLens.Integrate(b, n2, n, frac * ModelCriticalPowerW(n2, n, 1.0), L, 1.0, out _, out KerrLensExit exit);
+                var (w, _) = ByMatrix(w0, 0, exit.LambdaXM, n, exit.MatrixX);
+                Assert.Close(w0 * Math.Sqrt(1 + (1 - frac) * Math.Pow(L / b.ZrX, 2)), w, 1e-6, 0, "exit radius at P/Pc = " + frac);
+            }
+        }
+
+        private static RunResult OwnBeamRun(JsonObject beam, double lengthM, double energyJ, double w0In)
+        {
+            var cell = O("id", "cell", "type", "bulk", "material", "flat", "lengthM", lengthM, "n2", 2.7e-20, "selfSteepening", false, "raman", false, "kerrLens", "peak");
+            if (beam != null) cell.Set("beam", beam);
+            var o = O("format", "ultrafast-system", "version", 2, "name", "own beam lens", "materials", O("flat", FlatMaterial(0, 1.45)));
+            o.Set("elements", new JsonArray(new JsonValue[] { cell }));
+            return Go(Systems.SystemDescription.FromJson(o), Spec(Gauss(Lam, 300e-15, energyJ), O("inputBeam", O("kind", "gaussian", "w0M", w0In), "physics", O("beamTracking", "on"))));
+        }
+
+        private static JsonObject BeamJson(GaussianBeam b) =>
+            O("kind", "gaussian", "w0XM", b.W0X, "w0YM", b.W0Y, "zWaistXM", b.ZwX, "zWaistYM", b.ZwY, "zRayleighXM", b.ZrX, "zRayleighYM", b.ZrY);
+
+        [Test(Reference = "an element's own beam equal to the tracked beam: the ray-matrix path gives the carried q and Gouy phase of the Ermakov path", Tolerance = "1e-9")]
+        public void OwnBeamEqualToTracked_CarriesAsWithout()
+        {
+            var tracked = OwnBeamRun(null, 0.04, 0.5e-6, 100e-6);
+            var beam = (GaussianBeam)tracked.Compiled.Elements[0].Nonlinear.Beam;
+            var own = OwnBeamRun(BeamJson(beam), 0.04, 0.5e-6, 100e-6);
+            var a = tracked.CarriedBeams["cell"]; var b = own.CarriedBeams["cell"];
+            var free = tracked.Compiled.Elements[0].BeamOut;
+            Assert.Greater((a.Qx - free.Qx).Magnitude / free.Qx.Magnitude, 1e-2, "set-up: the lens changes the beam");
+            Assert.Less((a.Qx - b.Qx).Magnitude / a.Qx.Magnitude, 1e-9, "q, x");
+            Assert.Less((a.Qy - b.Qy).Magnitude / a.Qy.Magnitude, 1e-9, "q, y");
+            Assert.Close(a.GouyRad, b.GouyRad, 0, 1e-9, "Gouy phase");
+            Assert.True(own.Records[0].Notes.Any(nt => nt.Contains("own beam") && nt.Contains("arrives")), "a note says which lens acts on which beam");
+        }
+
+        [Test(Reference = "thin Kerr lens of the own beam on the arriving beam: change of the wavefront curvature 1/R against free propagation = -1/f, 1/f = c n2 L I0 / (n w_own^2), I0 = 2 P / (pi w_own^2)", Tolerance = "1e-3 (O(L / zR))")]
+        public void OwnBeam_ThinElement_IsAThinKerrLensOnTheArrivingBeam()
+        {
+            double n = 1.45, n2 = 2.7e-20, wOwn = 100e-6, L = 20e-6;
+            var r = OwnBeamRun(O("kind", "gaussian", "w0M", wOwn, "zWaistM", 0.0), L, 0.5e-6, 200e-6);
+            var ce = r.Compiled.Elements[0];
+            double p = r.Records[0].Values["kerrLensPowerW"], i0 = 2 * p / (Math.PI * wOwn * wOwn);
+            double invF = n2 * L * i0 / (n * wOwn * wOwn);
+            var free = ce.BeamIn.Qx + L / n;
+            double change = ((1 / r.CarriedBeams["cell"].Qx).Real - (1 / free).Real) / n;
+            Assert.Close(-invF, change, 1e-3, 0, "change of 1/R");
+        }
+
         private static IEnumerable<Engine.ElementRecord> Records(RunResult r) => r.Records;
         private static JsonObject Mode(JsonObject r, string key) => r.GetObject(key);
     }

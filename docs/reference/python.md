@@ -31,6 +31,7 @@ The API, by task. Every function takes SI units, with the unit in the name (`dur
 | `uf.System.load(path | dict | json)` | load a system; `.to_dict()`, `.validate()` |
 | `uf.Run(system, spec)` | spec = path, dict or JSON text |
 | `run.time_response(name, fn, carrier_resolved=False)` | `fn(ctx)` writes `ctx.dn_re` / `ctx.dn_im` or returns `dn_re` or `(dn_re, dn_im)` |
+| `run.function(name, fn, complex=False)` | `fn(base, **ctx)` -> the value: one function for `index`, `attenuation`, `n2`, field profiles and `raman` in replace, add and transform mode, and for callback signals (`fn(base, t)` returns the signal) ([Models: model functions](models.md#model-functions)); `ctx["signals"]` holds the run's signals |
 | `run.index(name, fn)` | `fn(omega) -> n` |
 | `run.filter(name, fn)` | `fn(omega) -> T` or `(T, phase)` |
 | `run.beam(name, fn)` | `fn(z) -> w` or `(wx, wy)` |
@@ -54,6 +55,7 @@ The API, by task. Every function takes SI units, with the unit in the name (`dur
 | `uf.plot(result, "overview" | "temporal" | "spectrum" | "phase" | "losses" | "elements" | "measurements" | "numbers")` | quick matplotlib plots |
 | `ultrafast.plotting.report(result_or_folder, out_dir)` | all figures as PNG/SVG + `report.pdf` (see [Plotting](#plotting-results)) |
 | `uf.study(system, spec, parameters=[...], outputs=[...], mode="scan" \| "optimize" \| "sensitivity" \| "coherence", **options)` | parameter studies ([Parameter studies](studies.md)); related: `uf.coherence(...)`, `uf.scan(...)` ([below](#scans)), `uf.estimate_memory(...)` and the `MemoryWarning` it raises, `uf.retrieve_multi(...)` |
+| `uf.optimize(system, run, variables, merit, constraints=, method=, progress=, ...)` | minimise a merit function with an engine solver, your own `minimize(f, x0, bounds)` or an ask / tell object; `uf.optim.adapters` for SciPy and nevergrad ([Optimisation](optimisation.md#from-python)) |
 | `uf.retrieve("pcgpa" \| "epie" \| "dscan" \| "gerchbergSaxton", trace, instrument=, fundamental=, material=, output=)` | pulse retrieval; returns a ready-to-use `"pulse"` ([Pulse retrieval](retrieval.md)) |
 | `uf.materials.available()`, `.show(name)`, `.import_page(path, name=)`, `.refractiveindex(page, pressure_bar=, temperature_k=)` | material library and refractiveindex.info pages ([Materials](materials.md#refractiveindexinfo-pages)) |
 | `uf.devices(selftest=False, benchmark=False, backend=None, device=None)` | compute back-ends and devices (CPU, CUDA, OpenCL), optional self-test against the CPU ([GPU](../plugins/gpu.md)) |
@@ -77,7 +79,8 @@ functions: `uf.run(..., fields={"name": lambda x, y, z: ...})` or `Run.field("na
 `execute()`.
 
 `ElementContext` fields: `omega` (absolute, ascending), `t`, `omega0`, `dt`, `arrival`, `element_id`, `params`
-(the element's `params` dict), `ax`, `ay` (complex spectra, copies), `set(ax, ay)`, `time_x()`.
+(the element's `params` dict), `ax`, `ay` (complex spectra, copies), `set(ax, ay)`, `time_x()`, and `is_probe` (True in the
+[second, diagnostic call](custom-limits.md#the-second-call-of-a-user-element): keep no state from it).
 
 ## Package structure
 
@@ -92,7 +95,8 @@ still imports (a test checks a list of the old names); only `ultrafast.diagram` 
 | `ultrafast.components` | the same builders by kind with CapWords names: `optics` (`Mirror`, `Lens`, `Grating`, `Mask`, `Wavefront` ...), `splitters` (`BeamSplitter`, `Dichroic`, `Delay` ...), `polarisation`, `crystals`, `fibres`, `amplifiers` (`Gain`, `Pump`, ...), `media` (`Bulk`, `Gap`) |
 | `ultrafast.sources` | `Pulse`, `Cw`, `GaussianBeam`, `MeasuredSpectrum`, `Pedestal`, `InitialProfile` ... |
 | `ultrafast.instruments` | one factory per kind: `Spectrometer`, `Frog`, `DScan`, `Camera`, `WavefrontSensor` ..., plus `Axis`, `Detector` |
-| `ultrafast.algorithms` | NumPy-only algorithms: `zernike` (Noll polynomials, fit, evaluate), `retrieval`, `optimisation` |
+| `ultrafast.algorithms` | NumPy-only algorithms: `zernike` (Noll polynomials, fit, evaluate), `retrieval`, `optimisation` (`study`, `optimize`) |
+| `ultrafast.optim` | `optimize`, the `Optimiser` protocol, `OptimiseResult`; `ultrafast.optim.adapters` (SciPy, nevergrad) |
 | `ultrafast.results` | `Result`, `SavedResult`, `load`, curve metrics (`fwhm`, `rms_width`, `strehl_marechal`) |
 | `ultrafast.plotting` | figures and reports (below) |
 
@@ -125,9 +129,9 @@ spec = b.run_spec(b.pulse(1.03e-6, 220e-15, energy=200e-6),
                   overrides=[b.override("element:pass*", "timeResponse", "@mymodel", mode="add")])
 ```
 
-Helpers: `system, bulk, gap, interface, mirror, dispersion, grating, grating_pair, mask, chirped_mirror, aperture, waveplate,
-polarizer, filter_element, probe, delay, beam_splitter, polarizing_splitter, leak_mirror, dichroic, gaussian_beam, constant_beam, sampled_beam, material, sellmeier, gas,
-coating_gdd, coating_quarter_wave, pulse, instrument, override, run_spec, save`, and for active elements:
+Helpers: `system, bulk, gap, interface, mirror, dispersion, grating, grating_pair, mask, chirped_mirror, aperture, waveplate,`
+`polarizer, filter_element, probe, delay, beam_splitter, polarizing_splitter, leak_mirror, dichroic, gaussian_beam, constant_beam, sampled_beam, material, sellmeier, gas,` <!-- style: ignore -->
+`coating_gdd, coating_quarter_wave, coating_stack, coating_layer, coating_ar, coating_ideal, coating_gdd_ripple, coating_efficiency, coating_table, pulse, instrument, override, run_spec, save`, and for active elements:
 `crystal` (χ(2) element: `process`, `type`, `cut`, `noncollinear`, `qpm`, `aux`, `output`, `main_role`, `record`,
 `overlap`, `chi3`, `deff_pm_per_v`, `temperature_c`, `transverse`, ...), `aux_beam(role, pulse | from_results=,
 radius_m=, delay_s="auto")`, `transverse(model, points=, radius_m=, absorbing_boundary=, spectral_samples=, ...)`,
@@ -208,7 +212,7 @@ thousand times.
 
 Styles (`up.use_style("ultrafast" | "ultrafast-dark" | "paper" | "science")`, `--style`, `ULTRAFAST_PLOT_STYLE`), the schematics of branched systems, `spectrogram_3d` and `animate_evolution`: [Plotting](plotting.md).
 
-`ultrafast-plot` (installed with the package; or `python -m ultrafast.plot`, or simply
+`ultrafast-plot` (installed with the package; or `python -m ultrafast.plot`, or
 `python python/src/ultrafast/plot.py` from a checkout without installing) turns a results folder written by the
 CLI into figures. It needs only NumPy and matplotlib, not the engine:
 

@@ -4,7 +4,7 @@
   "doi": "10.1364/OL.39.003006",
   "openAccess": false,
   "fullTextRead": true,
-  "readability": "PDF text layer extracted (pypdf; the Read tool's PDF renderer was unavailable: pdftoppm not installed). All text read; the figures (traces, retrieved pulses, phases) could NOT be viewed, so retrieved intensities / phases / the chirp magnitude are UNVERIFIED and not used.",
+  "scope": "All text is used. The figures (traces, retrieved pulses, phases) are not used for any number.",
   "topic": "double FROG: SHG-FROG of two pulses + XFROG analysed together removes the SHG time-direction ambiguity",
   "referenceNumbers": [
     {"key": "referencePulse", "value": "800 nm, 35 fs, 4 mJ, 1 kHz Ti:sapphire", "where": "p. 3007, experiment", "status": "read"},

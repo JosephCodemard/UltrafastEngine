@@ -272,7 +272,7 @@ numerical integral of `S(f)`, the lost power `TIS (1 - g)`, lambda^-2, the retur
   `2 n_g d / c`; the first-order ripple pedestal `sigma^2`; amplitude-ripple energy `1 - sqrt(2/pi) sigma + sigma^2/2`;
   scatter fraction, delay support and `lambda^-n` weight; Faddeeva values; Lorentz peak absorption and dispersion
   extremum; Kramers-Kronig of a Voigt line by a numerical Hilbert transform; Beer-Lambert absorption of lines on the grid.
-* The tests are listed in [Testing](../testing.md).
+* The tests are listed in [Testing](../contributing/testing.md).
 
 ## Limits
 

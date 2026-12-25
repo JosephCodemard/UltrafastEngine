@@ -40,6 +40,10 @@ namespace UltrafastEngine.Engine
 {
     public static class PedestalDecomposition
     {
+        /// <summary>A ghost counts as inside a window when its alone energy there exceeds this fraction of the window's energy.</summary>
+        public const double GhostInWindowFraction = 1e-6;
+        /// <summary>A source's trace-fit scale is defined only when its alone trace carries more than this fraction of the larger of the target and the strongest source in the windows.</summary>
+        public const double ScaleAvailableFraction = 1e-9;
         public static readonly string[] KnownSources = { "input", "ghosts", "hitran", "raman", "nonlinear" };
         private static readonly CultureInfo Ic = CultureInfo.InvariantCulture;
 
@@ -264,6 +268,14 @@ namespace UltrafastEngine.Engine
                 }
                 wo.Set("removedJ", removed);
                 if (alone) wo.Set("aloneJ", aloneJ).Set("interactionJ", eF - eC - sumAlone);
+                if (alone && present.Contains("ghosts"))
+                {
+                    // a ghost that arrives inside the window beats with the other light there: the cross term then enters interactionJ
+                    bool ghostIn = aloneJ.GetDouble("ghosts", 0) > GhostInWindowFraction * Math.Max(eF, 1e-300);
+                    wo.Set("ghostInWindow", ghostIn);
+                    if (ghostIn)
+                        full.Warnings.Add(string.Format(Ic, "pedestal decomposition: window {0} [{1:G4}, {2:G4}] ps holds ghost energy ({3:G3} J); the ghost interferes with the other light in the window, so interactionJ is large and the shares of the other sources are not reliable there. Choose windows that no ghost reaches (list every source of ghosts: plate faces, filters, windows) and rerun.", k + 1, windows[k].From * 1e12, windows[k].To * 1e12, aloneJ.GetDouble("ghosts", 0)));
+                }
                 // with leave-one-out alone the interaction is not defined (each removed share contains the cross terms)
                 wl.Add(wo);
             }
@@ -300,17 +312,33 @@ namespace UltrafastEngine.Engine
                 double tmax = keep.Count > 0 ? keep.Max(j => Math.Abs(target[j])) : 0;
                 if (!(tmax > 0)) { o.Notes.Add("trace fit skipped: the target has no pedestal above the clean pulse."); keep.Clear(); }
                 double floor = spec.GetDouble("weightFloor", 1e-3) * tmax;
-                var cols = present.Select(s => { var tr = AloneTrace(s); var bs = AloneBase(s); return keep.Select(j => tr.Power[samples[j]] - bs.Power[samples[j]]).ToArray(); }).ToArray();
+                // a source whose alone trace adds no energy to the fitted samples has no defined scale: it is left out of the fit and reported as n/a
+                double[] AloneCol(string s) { var tr = AloneTrace(s); var bs = AloneBase(s); return keep.Select(j => tr.Power[samples[j]] - bs.Power[samples[j]]).ToArray(); }
+                var colAll = present.Select(AloneCol).ToArray();
+                var mass = colAll.Select(c => c.Sum(Math.Abs)).ToArray();
+                double massRef = Math.Max(mass.Length > 0 ? mass.Max() : 0, keep.Sum(j => Math.Abs(target[j])));
+                var usable = present.Select((s, i) => mass[i] > ScaleAvailableFraction * massRef && mass[i] > 0).ToArray();
+                var useIdx = Enumerable.Range(0, present.Count).Where(i => usable[i]).ToArray();
+                var cols = useIdx.Select(i => colAll[i]).ToArray();
                 var rhs = keep.Select(j => target[j]).ToArray();
                 var wts = rhs.Select(v => 1.0 / (Math.Abs(v) + floor + 1e-300)).ToArray();
                 var a2 = new double[keep.Count][];
                 for (int r = 0; r < keep.Count; r++) a2[r] = cols.Select(c => c[r] * wts[r]).ToArray();
                 var b2 = rhs.Select((v, r) => v * wts[r]).ToArray();
-                var x = keep.Count > 0 ? Nnls(a2, b2) : new double[present.Count];
+                var x = keep.Count > 0 && cols.Length > 0 ? Nnls(a2, b2) : new double[cols.Length];
                 double rss = 0, tss = 0;
                 for (int r = 0; r < keep.Count; r++) { double m = 0; for (int s = 0; s < x.Length; s++) m += a2[r][s] * x[s]; rss += (m - b2[r]) * (m - b2[r]); tss += b2[r] * b2[r]; }
                 var scales = new JsonObject();
-                for (int s = 0; s < present.Count; s++) scales.Set(present[s], x[s]);
+                for (int s = 0; s < present.Count; s++)
+                {
+                    int u = Array.IndexOf(useIdx, s);
+                    if (u >= 0) scales.Set(present[s], x[u]);
+                    else
+                    {
+                        scales.Set(present[s], JsonValue.Null);
+                        o.Notes.Add("fit scale of \"" + present[s] + "\" is n/a: the source adds no energy to the fitted window samples, so its scale is not defined. Widen the windows to where it arrives, or ignore it.");
+                    }
+                }
                 o.Values.Set("fit", new JsonObject().Set("target", targetKind).Set("scales", scales).Set("samples", keep.Count)
                     .Set("relativeResidualRms", tss > 0 ? Math.Sqrt(rss / tss) : 0.0).Set("method", "non-negative least squares on the window samples, each weighted by 1 / (|target| + weightFloor max|target|)"));
             }

@@ -25,16 +25,19 @@ namespace UltrafastEngine.Engine
         public double Min = double.NaN, Max = double.NaN, Nominal = double.NaN;
         public double[] Values;
         public bool Log;
+        /// <summary>Spacing between Min and Max: linear, log or logit (Optimisation/Variables.cs); <see cref="Log"/> mirrors Scale == Log.</summary>
+        public Optimisation.VariableScale Scale = Optimisation.VariableScale.Linear;
         public int Points = 5;
         public string Name => Path;
 
         public double FromUnit(double u)
         {
             if (Values != null && Values.Length > 0) return Values[Math.Min(Values.Length - 1, (int)Math.Floor(u * Values.Length))];
+            if (Scale == Optimisation.VariableScale.Logit) return Optimisation.Variable.FromUnit(u, Min, Max, Scale);
             return Log ? Math.Exp(Math.Log(Min) + u * (Math.Log(Max) - Math.Log(Min))) : Min + u * (Max - Min);
         }
-        public double ToUnit(double v) => Log ? (Math.Log(v) - Math.Log(Min)) / (Math.Log(Max) - Math.Log(Min)) : (v - Min) / (Max - Min);
-        public double NominalValue => !double.IsNaN(Nominal) ? Nominal : Values != null && Values.Length > 0 ? Values[Values.Length / 2] : Log ? Math.Sqrt(Min * Max) : 0.5 * (Min + Max);
+        public double ToUnit(double v) => Scale == Optimisation.VariableScale.Logit ? Optimisation.Variable.ToUnit(v, Min, Max, Scale) : Log ? (Math.Log(v) - Math.Log(Min)) / (Math.Log(Max) - Math.Log(Min)) : (v - Min) / (Max - Min);
+        public double NominalValue => !double.IsNaN(Nominal) ? Nominal : Values != null && Values.Length > 0 ? Values[Values.Length / 2] : Scale == Optimisation.VariableScale.Logit ? FromUnit(0.5) : Log ? Math.Sqrt(Min * Max) : 0.5 * (Min + Max);
 
         public static StudyParameter FromJson(JsonObject o)
         {
@@ -45,7 +48,11 @@ namespace UltrafastEngine.Engine
                 Values = o.GetDoubleArray("values"), Log = o.GetString("scale", "linear").Equals("log", StringComparison.OrdinalIgnoreCase), Points = o.GetInt("points", 5)
             };
             if (p.Values == null && (double.IsNaN(p.Min) || double.IsNaN(p.Max))) throw new JsonException("study parameter " + p.Path + " needs min and max (or values).");
+            string sc = o.GetString("scale", "linear");
+            if (sc.Equals("logit", StringComparison.OrdinalIgnoreCase)) p.Scale = Optimisation.VariableScale.Logit;
+            else if (p.Log) p.Scale = Optimisation.VariableScale.Log;
             if (p.Log && (p.Min <= 0 || p.Max <= 0)) throw new JsonException("study parameter " + p.Path + ": log scale needs positive bounds.");
+            if (p.Scale == Optimisation.VariableScale.Logit && p.Values == null && !(p.Min > 0 && p.Max < 1 && p.Max > p.Min)) throw new JsonException("study parameter " + p.Path + ": logit scale is for fractions and needs 0 < min < max < 1.");
             return p;
         }
     }
@@ -70,6 +77,20 @@ namespace UltrafastEngine.Engine
         public List<string> ArrayOutputs = new List<string>();
         // optimisation
         public string Objective; public string Goal = "min"; public double Target = double.NaN; public int MaxEvaluations = 200; public double Tolerance = 1e-4;
+        /// <summary>True when the tolerance was given (objective.tolerance or optimiser.tolerance); else each solver uses its own default (Nelder-Mead: 1e-4).</summary>
+        public bool ToleranceGiven;
+        /// <summary>Solver and budget of an optimize study ("optimiser" block; docs/reference/studies.md#optimiser).</summary>
+        public StudyOptimiserSpec Optimiser = new StudyOptimiserSpec();
+        /// <summary>The "merit" terms of an optimize study (docs/reference/optimisation.md#merit-functions); empty with "objective".</summary>
+        public List<StudyMeritTerm> Merit = new List<StudyMeritTerm>();
+        /// <summary>The "constraints" of an optimize study.</summary>
+        public List<StudyConstraint> Constraints = new List<StudyConstraint>();
+        /// <summary>Optimize studies, set by the host (not a study key): called after every batch with the number of evaluations, the best value
+        /// and the best parameters; returning false stops the study (stop reason "stopped").</summary>
+        public Func<int, double, double[], bool> OnBatch;
+        /// <summary>The merit terms: <see cref="Merit"/>, or the one term the "objective" stands for.</summary>
+        public IReadOnlyList<StudyMeritTerm> EffectiveMerit() => Merit.Count > 0 || Objective == null ? Merit
+            : new List<StudyMeritTerm> { new StudyMeritTerm { Output = Objective, Goal = Goal, Target = Target } };
         // sensitivity
         public string SensitivityMethod = "local"; public double StepFraction = 0.01;
         // coherence (repeated runs with independent quantum noise)
@@ -99,13 +120,84 @@ namespace UltrafastEngine.Engine
             if (ob != null)
             {
                 s.Objective = ob.GetRequiredString("output", "objective"); s.Goal = ob.GetString("goal", "min").ToLowerInvariant(); s.Target = ob.GetDouble("target", double.NaN);
-                s.MaxEvaluations = ob.GetInt("maxEvaluations", 200); s.Tolerance = ob.GetDouble("tolerance", 1e-4);
+                s.MaxEvaluations = ob.GetInt("maxEvaluations", 200); s.Tolerance = ob.GetDouble("tolerance", 1e-4); s.ToleranceGiven = ob.Has("tolerance");
                 if (!s.Outputs.Contains(s.Objective)) s.Outputs.Add(s.Objective);
+            }
+            var ma = o.GetArray("merit");
+            if (ma != null) foreach (var t in ma) s.Merit.Add(StudyMeritTerm.FromJson(t.AsObject(), s.Merit.Count));
+            var ca = o.GetArray("constraints");
+            if (ca != null) foreach (var t in ca) s.Constraints.Add(StudyConstraint.FromJson(t.AsObject(), s.Constraints.Count));
+            if ((ma != null || ca != null) && s.Mode != "optimize") throw new JsonException("merit and constraints belong to mode \"optimize\" (this study's mode is " + s.Mode + ")");
+            if (ma != null && s.Merit.Count == 0) throw new JsonException("merit needs at least one term");
+            if (s.Merit.Count > 0 && s.Objective != null) throw new JsonException("give \"objective\" or \"merit\", not both (objective is a one-term merit)");
+            foreach (var output in s.Merit.SelectMany(t => t.Outputs()).Concat(s.Constraints.SelectMany(c => c.Outputs())))
+                if (!s.Outputs.Contains(output)) s.Outputs.Add(output);
+            var oo = o.GetObject("optimiser");
+            if (oo != null)
+            {
+                s.Optimiser = StudyOptimiserSpec.FromJson(oo);
+                if (s.Optimiser.MaxEvaluations.HasValue) s.MaxEvaluations = s.Optimiser.MaxEvaluations.Value;
+                if (s.Optimiser.Tolerance.HasValue) { s.Tolerance = s.Optimiser.Tolerance.Value; s.ToleranceGiven = true; }
             }
             var se = o.GetObject("sensitivity");
             if (se != null) { s.SensitivityMethod = se.GetString("method", "local").ToLowerInvariant(); s.StepFraction = se.GetDouble("stepFraction", 0.01); if (se.Has("samples")) s.Samples = se.GetInt("samples", s.Samples); }
             if (s.Outputs.Count == 0 && s.Mode != "coherence") throw new JsonException("study needs \"outputs\" (e.g. \"pulse:end/fwhmS\").");
-            if (s.Mode == "optimize" && s.Objective == null) throw new JsonException("an optimize study needs \"objective\": {\"output\": ..., \"goal\": \"min\" | \"max\" | \"target\"}.");
+            if (s.Mode == "optimize" && s.Objective == null && s.Merit.Count == 0) throw new JsonException("an optimize study needs \"objective\": {\"output\": ..., \"goal\": \"min\" | \"max\" | \"target\"} or a list \"merit\".");
+            var other = s.EffectiveMerit().FirstOrDefault(t => t.Goal != "target");
+            if (s.Mode == "optimize" && s.Optimiser.Method == "levenbergMarquardt" && other != null)
+                throw new JsonException("optimiser method lm (Levenberg-Marquardt) needs residuals: use goal \"target\" (for the objective or every merit term), or another method for goal " + other.Goal + ".");
+            if (s.Optimiser.ConstraintMode == Optimisation.ConstraintMode.FeasibilityFirst && s.Optimiser.Method != "de")
+                throw new JsonException("optimiser constraintMode feasibility needs method de (got " + s.Optimiser.Method + "); use augmentedLagrangian or penalty");
+            return s;
+        }
+    }
+
+    /// <summary>The "optimiser" block of an optimize study: which solver, its budget and settings, checkpointing (docs/reference/studies.md#optimiser).</summary>
+    public sealed class StudyOptimiserSpec
+    {
+        /// <summary>Canonical solver name (Optimisation.Optimisers): nelderMead (default), cmaes, de, lbfgsb, multistart, bayesian, levenbergMarquardt.</summary>
+        public string Method = "nelderMead";
+        public int? MaxEvaluations;
+        public double? MaxSeconds, Tolerance, Sigma0, FdStep;
+        public int Stall;
+        public int? Population, Starts;
+        /// <summary>Multistart's local solver (lbfgsb or nelderMead).</summary>
+        public string Local;
+        /// <summary>File of the optimiser state (written as the study runs; an existing one of the same study is resumed). Relative to the working directory, like "cache".</summary>
+        public string Checkpoint;
+        public int CheckpointEvery = 1;
+        /// <summary>Start point from an earlier search ("warmStart"): a study result (study.json: its analysis.optimum) or an optimiser
+        /// checkpoint (its best point). Relative to the working directory, like "checkpoint". Null: the nominal values.</summary>
+        public string WarmStart;
+        /// <summary>How constraints are handled ("constraintMode": penalty, augmentedLagrangian, feasibility; Auto: the solver's default).</summary>
+        public Optimisation.ConstraintMode ConstraintMode = Optimisation.ConstraintMode.Auto;
+
+        private static Optimisation.ConstraintMode ParseConstraintMode(string m)
+        {
+            if (m == null) return Optimisation.ConstraintMode.Auto;
+            if (m.Equals("penalty", StringComparison.OrdinalIgnoreCase)) return Optimisation.ConstraintMode.Penalty;
+            if (m.Equals("augmentedLagrangian", StringComparison.OrdinalIgnoreCase)) return Optimisation.ConstraintMode.AugmentedLagrangian;
+            if (m.Equals("feasibility", StringComparison.OrdinalIgnoreCase)) return Optimisation.ConstraintMode.FeasibilityFirst;
+            throw new JsonException("study optimiser: constraintMode must be penalty, augmentedLagrangian or feasibility (got " + m + ")");
+        }
+
+        public static StudyOptimiserSpec FromJson(JsonObject o)
+        {
+            var m = o.GetString("method", "nelderMead");
+            var name = Optimisation.Optimisers.Resolve(m) ?? throw new JsonException("study optimiser: unknown method \"" + m + "\" (" + string.Join(", ", Optimisation.Optimisers.Names) + ")");
+            var s = new StudyOptimiserSpec
+            {
+                Method = name,
+                MaxEvaluations = o.Has("maxEvaluations") ? o.GetInt("maxEvaluations", 200) : (int?)null,
+                MaxSeconds = o.GetDoubleOrNull("maxSeconds"), Tolerance = o.GetDoubleOrNull("tolerance"), Sigma0 = o.GetDoubleOrNull("sigma0"), FdStep = o.GetDoubleOrNull("fdStep"),
+                Stall = Math.Max(0, o.GetInt("stall", 0)),
+                Population = o.Has("population") ? o.GetInt("population", 0) : (int?)null, Starts = o.Has("starts") ? o.GetInt("starts", 8) : (int?)null,
+                ConstraintMode = ParseConstraintMode(o.GetString("constraintMode", null)),
+                Local = o.GetString("local", null), Checkpoint = o.GetString("checkpoint", null), CheckpointEvery = Math.Max(1, o.GetInt("checkpointEvery", 1)),
+                WarmStart = o.GetString("warmStart", null),
+            };
+            if (s.MaxEvaluations.HasValue && s.MaxEvaluations.Value < 1) throw new JsonException("study optimiser: maxEvaluations must be at least 1");
+            if (s.Local != null && Optimisation.Optimisers.Resolve(s.Local) == null) throw new JsonException("study optimiser: unknown local method \"" + s.Local + "\"");
             return s;
         }
     }
@@ -122,6 +214,8 @@ namespace UltrafastEngine.Engine
         public List<string> Notes = new List<string>();
         public double ElapsedS;
         public int Evaluations => Parameters.Count;
+        /// <summary>Optimize studies: every evaluation in the solver's order, X in parameter units (not part of <see cref="ToJson"/>).</summary>
+        public List<Optimisation.Evaluation> History = new List<Optimisation.Evaluation>();
 
         public JsonObject ToJson()
         {
@@ -184,114 +278,9 @@ namespace UltrafastEngine.Engine
             var sw = System.Diagnostics.Stopwatch.StartNew();
             registry = registry ?? ModelRegistry.CreateDefault();
             if (spec.Mode == "coherence") return Coherence(system, run, spec, registry, progress, cancel, sw);
-            var res = new StudyResult();
-            res.ParameterNames.AddRange(spec.Parameters.Select(p => p.Name));
-            res.OutputNames.AddRange(spec.Outputs);
-            var sysJson = (JsonObject)JsonValue.Parse(system.ToJson().ToJson(false));
-            var runJson = (JsonObject)JsonValue.Parse(run.Raw.ToJson(false));
-            // instruments cost time at every point: keep them only when an output reads one
-            var instArr = runJson.GetArray("instruments");
-            if (instArr != null && instArr.Count > 0 && spec.ArrayOutputs.Count == 0 && !spec.Outputs.Any(o => o.StartsWith("instrument:", StringComparison.OrdinalIgnoreCase)) && !runJson.Has("fit"))
-            {
-                runJson.Set("instruments", new JsonArray());
-                res.Notes.Add("instruments of the run spec skipped (" + instArr.Count + "): no output of this study reads one");
-            }
-            // nominal run (and the frozen grid)
-            var nomVals = spec.Parameters.Select(p => p.NominalValue).ToArray();
-            var (s0, r0) = Build(sysJson, runJson, spec.Parameters, nomVals, system.BaseDirectory, run.BaseDirectory);
-            bool branched = string.Equals(system.Topology, SystemGraph.Branched, StringComparison.OrdinalIgnoreCase);
-            var cache = branched && spec.PrefixCache && spec.FreezeGrid ? new GraphCache() : null;
-            if (spec.PrefixCache && r0.Outputs != null) r0.Outputs.KeepProfiles = "all";   // points resume from the nominal run's pulses: they need their profiles
-            var nominal = Simulation.Run(s0, r0, registry);
-            if (spec.FreezeGrid)
-            {
-                var g = nominal.Output.Grid;
-                var gridObj = runJson.GetObject("grid") ?? new JsonObject();
-                int gridN = nominal.Compiled.Grid.N; double gridW = nominal.Compiled.Grid.N * nominal.Compiled.Grid.DTime, gridDt = nominal.Compiled.Grid.DTime;
-                GridUnion(sysJson, runJson, spec, system, run, registry, ref gridN, ref gridW, ref gridDt, res.Notes);
-                gridObj.Set("auto", false).Set("n", gridN).Set("windowS", gridW);
-                runJson.Set("grid", gridObj);
-                (s0, r0) = Build(sysJson, runJson, spec.Parameters, nomVals, system.BaseDirectory, run.BaseDirectory);
-                if (spec.PrefixCache && r0.Outputs != null) r0.Outputs.KeepProfiles = "all";
-                nominal = Simulation.Run(s0, r0, registry);
-                if (cache != null)
-                {
-                    var c0 = Compiler.Compile(s0, r0, registry);
-                    c0.GraphCache = cache; cache.Store = true;
-                    Executor.Execute(c0, null, cancel);
-                    cache.Store = false;
-                }
-                res.Notes.Add(string.Format(CultureInfo.InvariantCulture, "grid frozen at N = {0}, window {1:G4} ps", nominal.Compiled.Grid.N, nominal.Compiled.Grid.N * nominal.Compiled.Grid.DTime * 1e12));
-            }
-            int parallel = LimitParallel(spec.Parallel, run.Threads, run.MemoryLimitBytes, nominal.Compiled.Memory?.TotalBytes ?? 0, res.Notes);
-            int first = spec.PrefixCache && spec.FreezeGrid && !branched ? FirstAffected(system, spec.Parameters) : 0;
-            var kept = new System.Collections.Concurrent.ConcurrentDictionary<double[], double[][]>();
-            if (first > 0) res.Notes.Add("prefix cache: every point restarts at element #" + first + " (" + system.Elements[first].Id + ")");
-            int done = 0, total = 0;
-            var lockObj = new object();
-            var ensembleGates = new List<EnsembleGate>();
-            int cached = 0;
-            (double[] Out, string Err) Eval(double[] values)
-            {
-                cancel.ThrowIfCancellationRequested();
-                string cacheFile = spec.CacheDir != null && spec.ArrayOutputs.Count == 0 ? PointCacheFile(spec, sysJson, runJson, values) : null;
-                if (cacheFile != null && TryReadPoint(cacheFile, spec.Outputs.Count, out var hit))
-                {
-                    Interlocked.Increment(ref cached);
-                    lock (lockObj) progress?.Invoke(++done, total);
-                    return (hit, null);
-                }
-                var (s, r) = Build(sysJson, runJson, spec.Parameters, values, system.BaseDirectory, run.BaseDirectory);
-                // memory: a point's outputs read scalars and 1-D pulses, never a transverse profile that no instrument reads; an explicit outputs.keepProfiles is kept
-                if (r.Outputs != null && !(runJson.GetObject("outputs")?.Has("keepProfiles") ?? false)) r.Outputs.KeepProfiles = "used";
-                if (r.Outputs != null) r.Outputs.ZSnapshots = 0;   // a point's outputs read scalars and 1-D pulses, never the z snapshots
-                RunResult rr;
-                string err = null;
-                double[] outv;
-                try
-                {
-                    if (cache != null)
-                    {
-                        var c = Compiler.Compile(s, r, registry);
-                        c.GraphCache = cache;
-                        rr = Executor.Execute(c, null, cancel);
-                    }
-                    else if (first > 0 && !(r.Raw?.Has("fit") ?? false))
-                    {
-                        var c = Compiler.Compile(s, r, registry);
-                        rr = Executor.ExecuteFrom(c, nominal, first, cancel);
-                    }
-                    else rr = Simulation.Run(s, r, registry, null, cancel);
-                    outv = spec.Outputs.Select(o => Extract(rr, o)).ToArray();
-                    if (spec.ArrayOutputs.Count > 0) kept[values] = spec.ArrayOutputs.Select(a => ExtractArray(rr, a)).ToArray();
-                }
-                catch (Exception ex) when (!(ex is OperationCanceledException)) { err = ex.Message; outv = spec.Outputs.Select(_ => double.NaN).ToArray(); }
-                if (cacheFile != null && err == null) WritePoint(cacheFile, outv);
-                lock (lockObj) progress?.Invoke(++done, total);
-                return (outv, err);
-            }
-            int ensemble = EnsembleSize(spec, r0);
-            double[][] Batch(IList<double[]> points)
-            {
-                total += points.Count;
-                var outs = new double[points.Count][]; var errs = new string[points.Count];
-                if (ensemble > 1 && points.Count > 1) RunEnsemble(points.Count, Math.Min(points.Count, ensemble), i => { var e = Eval(points[i]); outs[i] = e.Out; errs[i] = e.Err; }, ensemble, ensembleGates);
-                else
-                {
-                    var po = new ParallelOptions { MaxDegreeOfParallelism = parallel, CancellationToken = cancel };
-                    System.Threading.Tasks.Parallel.For(0, points.Count, po, i => { var e = Eval(points[i]); outs[i] = e.Out; errs[i] = e.Err; });
-                }
-                // rows in the order of the points (not of completion), so parallel studies are reproducible
-                for (int i = 0; i < points.Count; i++)
-                    if (kept.TryGetValue(points[i], out var rows))
-                        for (int k = 0; k < rows.Length; k++)
-                        {
-                            if (!res.Arrays.TryGetValue(spec.ArrayOutputs[k], out var list)) res.Arrays[spec.ArrayOutputs[k]] = list = new List<double[]>();
-                            list.Add(rows[k]);
-                        }
-                for (int i = 0; i < points.Count; i++) { res.Parameters.Add((double[])points[i].Clone()); res.Outputs.Add(outs[i]); res.Errors.Add(errs[i]); }
-                return outs;
-            }
+            if (spec.Mode != "scan" && spec.Mode != "optimize" && spec.Mode != "sensitivity") throw new JsonException("study mode must be scan, optimize, sensitivity or coherence");
+            var ctx = new StudyContext(system, run, spec, registry, progress, cancel);
+            var res = ctx.Result;
             int d = spec.Parameters.Count;
             switch (spec.Mode)
             {
@@ -299,42 +288,18 @@ namespace UltrafastEngine.Engine
                 {
                     var pts = Sample(spec, d).Select(u => u.Select((x, k) => spec.Parameters[k].FromUnit(x)).ToArray()).ToList();
                     if (spec.Sampling == "grid") pts = GridPoints(spec.Parameters);
-                    Batch(pts);
+                    ctx.Batch(pts);
                     break;
                 }
                 case "optimize":
-                {
-                    int io = spec.Outputs.IndexOf(spec.Objective);
-                    double Obj(double[] u)
-                    {
-                        var v = u.Select((x, k) => spec.Parameters[k].FromUnit(Math.Max(0, Math.Min(1, x)))).ToArray();
-                        double y = Batch(new[] { v })[0][io];
-                        if (double.IsNaN(y)) return double.PositiveInfinity;
-                        return spec.Goal == "max" ? -y : spec.Goal == "target" ? (y - spec.Target) * (y - spec.Target) : y;
-                    }
-                    var start = spec.Parameters.Select(p => p.ToUnit(p.NominalValue)).ToArray();
-                    var (best, fbest, evals) = NelderMead(Obj, start, spec.MaxEvaluations, spec.Tolerance);
-                    var bv = best.Select((x, k) => spec.Parameters[k].FromUnit(Math.Max(0, Math.Min(1, x)))).ToArray();
-                    var o = new JsonObject();
-                    for (int k = 0; k < d; k++) o.Set(spec.Parameters[k].Name, bv[k]);
-                    int ib = res.Parameters.FindIndex(p => p.SequenceEqual(bv));
-                    res.Analysis.Set("optimum", o).Set("objective", spec.Objective).Set("goal", spec.Goal).Set("value", ib >= 0 ? res.Outputs[ib][io] : double.NaN).Set("evaluations", evals);
+                    StudyOptimisation.Run(ctx);
                     break;
-                }
                 case "sensitivity":
-                    if (spec.SensitivityMethod == "sobol") SobolIndices(spec, res, Batch);
-                    else LocalSensitivity(spec, res, Batch, nomVals);
+                    if (spec.SensitivityMethod == "sobol") SobolIndices(spec, res, ctx.Batch);
+                    else LocalSensitivity(spec, res, ctx.Batch, ctx.NominalValues);
                     break;
-                default: throw new JsonException("study mode must be scan, optimize or sensitivity");
             }
-            if (ensembleGates.Count > 0)
-            {
-                int launches = ensembleGates.Sum(g => g.Launches), members = ensembleGates.Sum(g => g.Members), largest = ensembleGates.Max(g => g.Largest);
-                res.Notes.Add(string.Format(CultureInfo.InvariantCulture, "device ensembles: {0} element propagations in {1} launches (largest {2} points)", members, launches, largest));
-            }
-            if (spec.CacheDir != null) res.Notes.Add("point cache " + spec.CacheDir + ": " + cached + " of " + res.Evaluations + " points read from it");
-            if (cache != null) res.Notes.Add("node cache: " + cache.Hits + " element runs reused from the nominal run");
-            res.ElapsedS = sw.Elapsed.TotalSeconds;
+            ctx.Finish(sw);
             return res;
         }
 
@@ -349,16 +314,13 @@ namespace UltrafastEngine.Engine
             return spec.Ensemble > 0 ? spec.Ensemble : 64;
         }
 
-        /// <summary>Run <paramref name="count"/> points on <paramref name="threads"/> threads that all meet at one ensemble gate.</summary>
-        private static void RunEnsemble(int count, int threads, Action<int> eval, int maxMembers, List<EnsembleGate> gates) => EnsembleGate.RunMembers(count, threads, eval, maxMembers, gates);
-
         // ------------------------------------------------------------------------------------------ grid union and point cache
 
         /// <summary>
         /// The frozen grid must serve every point, not only the nominal one: the grid planner is run (compile only) for the ends of each
         /// parameter's range, and the frozen grid takes the longest window at the finest sample spacing (rounded up to a power of two).
         /// </summary>
-        private static void GridUnion(JsonObject sysJson, JsonObject runJson, StudySpec spec, SystemDescription system, RunSpec run, ModelRegistry registry, ref int n, ref double window, ref double dt, List<string> notes)
+        internal static void GridUnion(JsonObject sysJson, JsonObject runJson, StudySpec spec, SystemDescription system, RunSpec run, ModelRegistry registry, ref int n, ref double window, ref double dt, List<string> notes)
         {
             int d = spec.Parameters.Count; if (d == 0) return;
             var pts = new List<double[]>();
@@ -385,7 +347,7 @@ namespace UltrafastEngine.Engine
             notes.Add(string.Format(CultureInfo.InvariantCulture, "grid union: {0} of {1} range-end points need a larger window or finer sampling than the nominal point; the frozen grid is N = {2}, window {3:G4} ps, dt {4:G4} fs", changed, pts.Count, n, window * 1e12, dt * 1e15));
         }
 
-        private static string PointCacheFile(StudySpec spec, JsonObject sysJson, JsonObject runJson, double[] values)
+        internal static string PointCacheFile(StudySpec spec, JsonObject sysJson, JsonObject runJson, double[] values)
         {
             var sb = new StringBuilder();
             sb.Append(EngineInfo.Version).Append('\n').Append(sysJson.ToJson(false)).Append('\n').Append(runJson.ToJson(false)).Append('\n');
@@ -399,7 +361,7 @@ namespace UltrafastEngine.Engine
             }
         }
 
-        private static bool TryReadPoint(string file, int count, out double[] outs)
+        internal static bool TryReadPoint(string file, int count, out double[] outs)
         {
             outs = null;
             try
@@ -414,7 +376,7 @@ namespace UltrafastEngine.Engine
             catch (IOException) { return false; }
         }
 
-        private static void WritePoint(string file, double[] outs)
+        internal static void WritePoint(string file, double[] outs)
         {
             try
             {
@@ -498,7 +460,7 @@ namespace UltrafastEngine.Engine
                     var rr = Simulation.Run(s, r, registry, null, cancel);
                     if (!rr.At.TryGetValue(spec.CoherenceAt, out var p)) throw new JsonException("coherence: no pulse recorded at \"" + spec.CoherenceAt + "\"");
                     fields[t] = p;
-                    outs[t] = spec.Outputs.Select(o => Extract(rr, o)).ToArray();
+                    outs[t] = Extract(rr, spec.Outputs);
                 }
                 catch (Exception ex) when (!(ex is OperationCanceledException)) { errs[t] = ex.Message; outs[t] = spec.Outputs.Select(_ => double.NaN).ToArray(); }
                 lock (lk) progress?.Invoke(++done, spec.Trials);
@@ -631,10 +593,20 @@ namespace UltrafastEngine.Engine
             return a.Data;
         }
 
-        public static double Extract(RunResult r, string spec)
+        public static double Extract(RunResult r, string spec) => Extract(r, spec, null);
+
+        /// <summary>The outputs of one run, in order (the summary is built once, when a "summary:" output asks for it).</summary>
+        internal static double[] Extract(RunResult r, IList<string> specs)
+        {
+            var summary = new Lazy<JsonObject>(r.SummaryJson);
+            return specs.Select(o => Extract(r, o, summary)).ToArray();
+        }
+
+        private static double Extract(RunResult r, string spec, Lazy<JsonObject> summary)
         {
             int c = spec.IndexOf(':'); if (c < 0) throw new JsonException("output \"" + spec + "\": expected kind:location/key");
             string kind = spec.Substring(0, c), rest = spec.Substring(c + 1);
+            if (kind == "summary") return SummaryValue(summary?.Value ?? r.SummaryJson(), rest, spec);
             int s = rest.IndexOf('/');
             string loc = s < 0 ? rest : rest.Substring(0, s), key = s < 0 ? "" : rest.Substring(s + 1);
             switch (kind)
@@ -659,10 +631,54 @@ namespace UltrafastEngine.Engine
                     var v = o.Values[key];
                     return v == null || v.IsNull ? double.NaN : v.AsDouble();
                 }
-                default: throw new JsonException("output kind must be pulse, record, instrument or energy (got " + kind + ")");
+                case "comparison":
+                {
+                    var cm = r.Comparisons.FirstOrDefault(x => string.Equals(x.Instrument, loc, StringComparison.OrdinalIgnoreCase))
+                        ?? throw new JsonException("output " + spec + ": no comparison for instrument " + loc + (r.Comparisons.Count > 0 ? " (compared: " + string.Join(", ", r.Comparisons.Select(x => x.Instrument)) + ")" : " (give the instrument \"measured\" data)"));
+                    if (key.Equals("chi2", StringComparison.OrdinalIgnoreCase)) return cm.Chi2;
+                    if (key.Equals("rms", StringComparison.OrdinalIgnoreCase)) return cm.RmsError;
+                    throw new JsonException("output " + spec + ": a comparison gives chi2 or rms");
+                }
+                default: throw new JsonException("output kind must be pulse, record, instrument, energy, comparison or summary (got " + kind + ")");
             }
         }
 
+        /// <summary>A number of summary.json by its path ("totals/bIntegralRad", "elements/cell/pulse/fwhmS"): an array entry is picked
+        /// by its index or by its id, name or instrument. A null entry is NaN.</summary>
+        private static double SummaryValue(JsonObject summary, string path, string spec)
+        {
+            JsonValue v = summary;
+            foreach (var part in path.Split(path.IndexOf('/') >= 0 ? '/' : '.'))
+            {
+                if (v.Kind == JsonKind.Object)
+                {
+                    var o = v.AsObject();
+                    if (!o.TryGet(part, out var next))
+                    {
+                        if (o.Keys.Contains(part)) return double.NaN;
+                        throw new JsonException("output " + spec + ": no \"" + part + "\" (there: " + string.Join(", ", o.Keys) + ")");
+                    }
+                    v = next;
+                }
+                else if (v.Kind == JsonKind.Array)
+                {
+                    var a = v.AsArray().ToList();
+                    bool index = int.TryParse(part, NumberStyles.None, CultureInfo.InvariantCulture, out int i) && i < a.Count;
+                    v = index ? a[i] : a.FirstOrDefault(x => x.Kind == JsonKind.Object && new[] { "id", "name", "instrument" }.Any(k => string.Equals(x.AsObject().GetString(k, null), part, StringComparison.OrdinalIgnoreCase)))
+                        ?? throw new JsonException("output " + spec + ": no entry \"" + part + "\" in the list");
+                }
+                else throw new JsonException("output " + spec + ": \"" + part + "\" goes below a value");
+            }
+            if (v.IsNull) return double.NaN;
+            if (v.Kind != JsonKind.Number) throw new JsonException("output " + spec + " is not a number");
+            return v.AsDouble();
+        }
+
+        // the outputs are read by name by reflection: the NativeAOT library must keep these members
+#if NET
+        [System.Diagnostics.CodeAnalysis.DynamicDependency(System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.PublicFields | System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.PublicProperties, typeof(PulseSummary))]
+        [System.Diagnostics.CodeAnalysis.DynamicDependency(System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.PublicFields | System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.PublicProperties, typeof(ElementRecord))]
+#endif
         private static double Member(object o, string name, string spec)
         {
             var t = o.GetType();
@@ -708,36 +724,15 @@ namespace UltrafastEngine.Engine
 
         // ------------------------------------------------------------------------------------------ optimisation
 
-        /// <summary>Nelder-Mead on the unit box (points clamped); returns the best point, value and evaluation count.</summary>
+        /// <summary>Nelder-Mead on the unit box (points clamped); returns the best point, value and evaluation count. Kept for
+        /// compatibility: the solver is the core <see cref="Optimisation.NelderMeadOptimiser"/> (Optimisation/NelderMead.cs).</summary>
         public static (double[] Best, double Value, int Evaluations) NelderMead(Func<double[], double> f, double[] x0, int maxEval, double tol)
         {
-            int n = x0.Length, evals = 0;
-            double F(double[] x) { evals++; return f(x.Select(v => Math.Max(0, Math.Min(1, v))).ToArray()); }
-            var simplex = new List<(double[] X, double F)>();
-            simplex.Add((x0, F(x0)));
-            for (int i = 0; i < n; i++) { var x = (double[])x0.Clone(); x[i] = x[i] + (x[i] < 0.75 ? 0.2 : -0.2); simplex.Add((x, F(x))); }
-            while (evals < maxEval)
-            {
-                simplex = simplex.OrderBy(s => s.F).ToList();
-                if (Math.Abs(simplex[n].F - simplex[0].F) <= tol * (Math.Abs(simplex[0].F) + 1e-30) && Spread(simplex) < 1e-3) break;
-                var c = new double[n];
-                for (int i = 0; i < n; i++) for (int k = 0; k < n; k++) c[k] += simplex[i].X[k] / n;
-                double[] Pt(double t) => c.Select((v, k) => v + t * (simplex[n].X[k] - v)).ToArray();
-                var xr = Pt(-1); double fr = F(xr);
-                if (fr < simplex[0].F) { var xe = Pt(-2); double fe = F(xe); simplex[n] = fe < fr ? (xe, fe) : (xr, fr); }
-                else if (fr < simplex[n - 1].F) simplex[n] = (xr, fr);
-                else
-                {
-                    var xc = fr < simplex[n].F ? Pt(-0.5) : Pt(0.5); double fc = F(xc);
-                    if (fc < Math.Min(fr, simplex[n].F)) simplex[n] = (xc, fc);
-                    else for (int i = 1; i <= n; i++) { var x = simplex[i].X.Select((v, k) => simplex[0].X[k] + 0.5 * (v - simplex[0].X[k])).ToArray(); simplex[i] = (x, F(x)); }
-                }
-            }
-            var b = simplex.OrderBy(s => s.F).First();
-            return (b.X.Select(v => Math.Max(0, Math.Min(1, v))).ToArray(), b.F, evals);
+            int n = x0.Length;
+            var prob = new Optimisation.Problem { N = n, Lower = new double[n], Upper = Enumerable.Repeat(1.0, n).ToArray(), X0 = (double[])x0.Clone(), Objective = new Optimisation.DelegateObjective(f) { Propagate = true } };
+            var r = Optimisation.Optimisers.Minimise(prob, new Optimisation.NelderMeadOptimiser(), new Optimisation.OptimiserSettings { Tolerance = tol }, new Optimisation.Budget { MaxEvaluations = maxEval });
+            return (r.X, r.F, r.Evaluations);
         }
-
-        private static double Spread(List<(double[] X, double F)> s) { double m = 0; for (int i = 1; i < s.Count; i++) for (int k = 0; k < s[0].X.Length; k++) m = Math.Max(m, Math.Abs(s[i].X[k] - s[0].X[k])); return m; }
 
         // ------------------------------------------------------------------------------------------ sensitivities
 

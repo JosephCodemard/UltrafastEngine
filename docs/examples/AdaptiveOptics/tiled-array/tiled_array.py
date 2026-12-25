@@ -79,7 +79,7 @@ def main():
     print("energy in the central lobe %.2f, in the first grating lobes %.2f" % (r["metrics"]["central_lobe_fraction"], r["metrics"]["grating_lobe_fraction"]))
     print("delay mismatch of the 30 fs tiles: axis fluence over the aligned value (engine, formula)")
     for d in r["delay"]:
-        print("  rms %2.0f fs   %.3f   %.3f" % (d["rms_fs"], d["engine"], d["formula"]))
+        print("  rms %2.0f fs   %.2f   %.2f" % (d["rms_fs"], d["engine"], d["formula"]))
     k = r["lock"]
     print("SPGD locking of the 7 pistons: axis fluence %.2f -> %.2f of the in-phase value in %d iterations (%d engine runs)"
           % (k["start"], k["result"].history[-1], len(k["result"].history), k["result"].evaluations))

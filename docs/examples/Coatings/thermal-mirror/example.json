@@ -1,0 +1,14 @@
+{
+  "title": "Thermal effect of a mirror at high average power",
+  "summary": "500 W on a mirror whose layers absorb 1.4e-4 of the light heats it by 20.8 K and bends it into a convex mirror of 93.6 m radius, equal to the half-space formulas, and the beam 10 m behind grows from 3.428 mm to 3.496 mm.",
+  "group": "Coatings",
+  "script": "thermal_mirror.py",
+  "plugins": [
+    "coatings"
+  ],
+  "figures": [
+    "hero.png"
+  ],
+  "wave": 2,
+  "python": true
+}

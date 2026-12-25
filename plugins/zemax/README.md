@@ -1,6 +1,8 @@
 # zemax plugin
 
-The OpticStudio (Zemax) integration. **Status: experimental.** It has never been run against a real OpticStudio since the engine's rewrite; only the
+Install: `pip install ultrafast-engine` (every plugin is in the wheel) (no OpticStudio extension; the ZOS-API is never shipped), or from a release `sh install.sh --plugins zemax` (Windows: `install.bat --plugins zemax`) or `python install.py --include python --plugins zemax`. Details: [docs/install.md](../../docs/install.md).
+
+The OpticStudio (Zemax) integration. **Status: experimental.** It has not been run against a real OpticStudio; only the
 fake-OpticStudio path is tested. Before using it, follow [HARDWARE-CHECKLIST.md](HARDWARE-CHECKLIST.md).
 
 
@@ -12,7 +14,7 @@ fake-OpticStudio path is tested. Before using it, follow [HARDWARE-CHECKLIST.md]
 * `tools/ZosApiStubs`: compile-only ZOS-API stand-in (build without OpticStudio).
 
 Documentation: [docs/plugins/zemax.md](../../docs/plugins/zemax.md). Example: `docs/examples/Interop/zemax-workflow`.
-Planned extensions are on the roadmap (ROADMAP.md).
+Planned extensions are on the roadmap ([docs/roadmap.md](../../docs/roadmap.md)).
 
 <p align="center">
 <picture>

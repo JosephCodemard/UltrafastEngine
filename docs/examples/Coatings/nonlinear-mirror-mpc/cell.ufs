@@ -1,0 +1,33 @@
+{
+  // Ten bounces on the two mirrors of a multipass cell, both a 25-layer quarter-wave stack with a nonlinear response (Level 1):
+  // Ta2O5 n2 = 6.2e-19 m^2/W, SiO2 film n2 = 2.2e-20 m^2/W, beam radius 0.7 mm on the mirrors. Vacuum gaps, so only the coatings add B.
+  "$schema": "../../../../schemas/ufs.schema.json",
+  "format": "ultrafast-system",
+  "version": 2,
+  "name": "nonlinear-mirror-mpc",
+  "coatings": {
+    "hr": { "kind": "quarterWave", "design": "(HL)^12 H", "H": "Ta2O5_film", "L": "SiO2_film", "designWavelengthM": 1.03e-6,
+            "nonlinear": { "n2M2PerW": { "Ta2O5_film": 6.2e-19, "SiO2_film": 2.2e-20 }, "beamRadiusM": 0.7e-3 } }
+  },
+  "elements": [
+    { "id": "m01", "type": "mirror", "after": "FusedSilica", "coating": "hr" },
+    { "id": "d01", "type": "gap", "material": "Vacuum", "lengthM": 0.5, "nonlinear": false },
+    { "id": "m02", "sameAs": "m01" },
+    { "id": "d02", "type": "gap", "material": "Vacuum", "lengthM": 0.5, "nonlinear": false },
+    { "id": "m03", "sameAs": "m01" },
+    { "id": "d03", "type": "gap", "material": "Vacuum", "lengthM": 0.5, "nonlinear": false },
+    { "id": "m04", "sameAs": "m01" },
+    { "id": "d04", "type": "gap", "material": "Vacuum", "lengthM": 0.5, "nonlinear": false },
+    { "id": "m05", "sameAs": "m01" },
+    { "id": "d05", "type": "gap", "material": "Vacuum", "lengthM": 0.5, "nonlinear": false },
+    { "id": "m06", "sameAs": "m01" },
+    { "id": "d06", "type": "gap", "material": "Vacuum", "lengthM": 0.5, "nonlinear": false },
+    { "id": "m07", "sameAs": "m01" },
+    { "id": "d07", "type": "gap", "material": "Vacuum", "lengthM": 0.5, "nonlinear": false },
+    { "id": "m08", "sameAs": "m01" },
+    { "id": "d08", "type": "gap", "material": "Vacuum", "lengthM": 0.5, "nonlinear": false },
+    { "id": "m09", "sameAs": "m01" },
+    { "id": "d09", "type": "gap", "material": "Vacuum", "lengthM": 0.5, "nonlinear": false },
+    { "id": "m10", "sameAs": "m01" }
+  ]
+}

@@ -1,5 +1,7 @@
 # fitting plugin
 
+Install: `pip install ultrafast-engine` (every plugin is in the wheel), or from a release `sh install.sh --plugins fitting` (Windows: `install.bat --plugins fitting`) or `python install.py --include python --plugins fitting`. Details: [docs/install.md](../../docs/install.md).
+
 Makes the model reproduce your lab, then reuses what it learned.
 
 * **`transform` elements**: fittable physical changes to the beam: spectral phase (Taylor or spline), spectral
@@ -22,11 +24,11 @@ Makes the model reproduce your lab, then reuses what it learned.
   the `measurements` and `fit` figures of `ultrafast-plot`.
 
 Documentation: [docs/plugins/fitting.md](../../docs/plugins/fitting.md). Worked examples: `docs/examples/DigitalTwin/transforms`
-(transforms, new inputs, backward propagation) and `docs/examples/Diagnostics/measured-data` (fitting by path), tutorial 4.
+(transforms, new inputs, backward propagation) and `docs/examples/Diagnostics/measured-data` (fitting by path), tutorial 7.
 
 Build: `dotnet build plugins/fitting/src -c Release` lays out the installable folder in `artifacts/plugins/fitting`.
 It is also built and copied with the CLI, the test runner and `python python/tools/build_engine.py`. Installing it
-elsewhere: [docs/plugins/installing.md](../../docs/plugins/installing.md).
+elsewhere: [docs/install.md](../../docs/install.md#plugin-folders-check-install-find).
 
 <p align="center">
 <picture>

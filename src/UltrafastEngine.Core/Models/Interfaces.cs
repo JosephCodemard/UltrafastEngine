@@ -61,6 +61,8 @@ namespace UltrafastEngine.Models
         public double[] InstantIntensity { get; set; }
         /// <summary>Real optical field in sqrt(W) units (field mode only, otherwise null).</summary>
         public double[] Field { get; set; }
+        /// <summary>The pulse carrier (rad/s; <c>FrequencyGrid.ReportOmega</c>, not the snapped lattice centre): the carrier of the solver's k0, at which
+        /// carrier-frequency responses (the Drude index 1/omega^2, a loss turned into an index with k0) are evaluated.</summary>
         public double Omega0 { get; set; }
         public bool CarrierResolved { get; set; }
         public double EffectiveAreaM2 { get; set; }
@@ -73,8 +75,21 @@ namespace UltrafastEngine.Models
         public double Theta => Math.Atan2(Y, X);
         /// <summary>True when evaluated at one point of a transverse (radial / cartesian) grid.</summary>
         public bool Spatial { get; set; }
+        /// <summary>Peak intensity (W/m^2) of the whole step (all transverse points and times) when the caller knows it, else NaN: the plasma's "field can pay" floor is a share of it (the evaluation's own peak when NaN).</summary>
+        public double ReferenceIntensityWPerM2 { get; set; } = double.NaN;
         /// <summary>Refractive index of the medium at the carrier (carrier-resolved mode; NaN if unknown).</summary>
         public double N0 { get; set; } = double.NaN;
+        /// <summary>The run's signals for this element, with callback signals sampled once before the propagation (null when no
+        /// response reads signals). Expressions read them by name; <see cref="Signal"/> gives one on this context's time axis.</summary>
+        public SignalSet Signals { get; set; }
+        /// <summary>Signal <paramref name="name"/> on this context's time axis: at <see cref="TLab"/> for a lab signal, at <see cref="T"/>
+        /// for a co-moving one. An unknown name is an error that lists the declared signals.</summary>
+        public double[] Signal(string name)
+        {
+            if (Signals == null || !Signals.TryGetSignal(name, out var s))
+                throw new ModelException("no signal named \"" + name + "\" (declared signals: " + (Signals == null || Signals.SignalNames.Count == 0 ? "none" : string.Join(", ", Signals.SignalNames)) + ").");
+            return s.Evaluate(s.Time == SignalTime.Comoving || TLab == null ? T : TLab);
+        }
         public int N => T?.Length ?? 0;
     }
 
@@ -91,6 +106,17 @@ namespace UltrafastEngine.Models
         /// period). The engine then switches that element to the carrier-resolved field representation.</summary>
         bool NeedsCarrierResolution { get; }
         void Evaluate(ResponseContext ctx, double[] dnRe, double[] dnIm);
+    }
+
+    /// <summary>
+    /// A time-domain response that says whether it may depend on lab time (t_lab, t_arrival). In the frame of the pulse t_lab = T + t_arrival(z)
+    /// with d t_arrival / dz = n_g / c, so such a response turns along the element at its own frequencies times n_g / c, whatever the field does;
+    /// the adaptive steps must sample that turning (Physics/LabModulationStepCap.cs). A response that does not implement it is taken to depend
+    /// on the field and co-moving time only (a callback that reads <see cref="ResponseContext.TLab"/> should implement it).
+    /// </summary>
+    public interface ILabTimeResponse
+    {
+        bool DependsOnLabTime { get; }
     }
 
     /// <summary>
@@ -118,6 +144,15 @@ namespace UltrafastEngine.Models
         void EvaluateSplit(ResponseContext ctx, double[] dnRe, double[] dnIm, double[] dispRe, double[] dispIm);
         /// <summary>Complex factor that takes the dispersive index change from the reference frequency to <paramref name="omegaAbs"/> (rad/s, &gt; 0): 1 at the reference.</summary>
         System.Numerics.Complex Spectral(double omegaAbs, double omegaRef);
+    }
+
+    /// <summary>A dispersive response with more than one part, each with its own frequency dependence (a plasma of electrons and holes).
+    /// With <see cref="TermCount"/> 1 the response is used as a plain <see cref="IDispersiveResponse"/>.</summary>
+    public interface IMultiDispersiveResponse : IDispersiveResponse
+    {
+        int TermCount { get; }
+        void EvaluateSplitTerms(ResponseContext ctx, double[] dnRe, double[] dnIm, double[][] dispRe, double[][] dispIm);
+        System.Numerics.Complex Spectral(int term, double omegaAbs, double omegaRef);
     }
 
     /// <summary>A spectral filter: power transmission T(omega) in [0,1] and spectral phase phi(omega) (rad).

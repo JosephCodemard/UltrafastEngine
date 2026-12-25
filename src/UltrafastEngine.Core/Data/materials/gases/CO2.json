@@ -41,6 +41,12 @@
       "conditions": {},
       "uncertainty": "ionisation potentials are tabulated constants; the effective charge and orbital l are model choices"
     },
+    "moadk": {
+      "ionizationEv": 13.78,
+      "zhao2010": [[2, 1, 1.97], [4, 1, 0.4], [6, 1, 0.04]],
+      "source": "S.-F. Zhao, C. Jin, A.-T. Le, T. F. Jiang, C. D. Lin, arXiv:1001.3862 (Phys. Rev. A 81, 033423 (2010)), Table III (coefficients C_lm) and Table II (experimental vertical ionisation energy); entries are [l, m, C_lm]",
+      "status": "verified"
+    },
     "rotation": {
       "rotationalConstantBPerCm": 0.39021,
       "centrifugalDistortionDPerCm": 1.33e-07,

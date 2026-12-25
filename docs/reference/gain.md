@@ -28,6 +28,12 @@ The keys that matter; every key with its default is in the option reference:
 | `repRateHz`, `steadyState` | the pulse train at the repetition rate |
 | `thermalLens`, `ase`, `aseSeed`, `aseModel`, `ghosts` | thermal lens and stress, ASE, end-face ghosts |
 | `geometry`, `passes`, `betweenPasses`, `roundTrips`, `passesPerRoundTrip`, `maxRoundTrips`, `cavity` | `amplifier` only ([below](#the-amplifier-element)) |
+| `faces`, `wedgeDeg` | the end faces: coatings or bare Fresnel, tilted or Brewster ([Faces](components.md#faces)); an `amplifier` crosses them on every pass |
+
+A face coating with `nonlinear` ([Nonlinear faces](components.md#nonlinear-faces)) adds its Kerr phase (and Level 1 carriers) at every crossing:
+an `amplifier`'s forward passes cross the front face from outside and the back face from inside, its reverse passes the other way, and the
+B-integral of every crossing adds to the element's `bIntegralRad`. The energy model of a pulse train (`steadyState`) crosses the faces with their
+linear transmission only.
 
 ## Model
 
@@ -87,7 +93,7 @@ deposited in 40 sub-steps (bleaching), then decays until the seed arrives.
 
 On a GPU back-end (`cuda`, `opencl`) the cw pumping interval with its ASE, the decay with ASE and the energy-model passes of the
 pulse-train iteration run on the device, equal to the CPU to 1e-9. A regenerative-amplifier scan over the pump power agrees to 2e-13 on
-PoCL. The full-model pass of the pulse stays on the CPU. Under `auto` a 1-D element stays on the CPU, because it is too small to gain:
+PoCL. The full-model pass of the pulse runs there too, in double precision (checked on PoCL; UNVERIFIED on CUDA hardware). Under `auto` a 1-D element stays on the CPU, because it is too small to gain:
 [GPU](../plugins/gpu.md#rate-equation-gain).
 
 ### Amplification
@@ -106,7 +112,19 @@ The crystal is cut into `slices` (default 24) along z. In each slice:
    reshaping and red shift of CPA amplifiers. `segments` is chosen automatically from the time–bandwidth product
    (1 for a transform-limited pulse, up to 24 for a stretched one);
 4. SPM with the host n2 on the mode area (sub-stepped by B-integral; `spm: false` or `physics.nonlinear: false` removes
-   it). This is the instantaneous Kerr phase only: no Raman response and no self-steepening;
+   it). This is the instantaneous Kerr phase only: no Raman response and no self-steepening. The phase of a sub-step is
+   k0 n2 / A times the integral of P(t, z) dz over it, written as the pulse energy E(z) times the power shape P / E: the
+   energy grows (or, with reabsorption, decays) exponentially in each slice, so its integral is exact (dz times the
+   logarithmic mean (E2 − E1) / ln(E2 / E1) per slice), and the shape is taken as the mean of its values at the two ends of
+   the sub-step. For a gain flat in frequency the phase and the reported B are then exactly k0 n2 I0 L (G − 1) / ln G for
+   a single-pass gain G (I0 L for G = 1), whatever the number of sub-steps, as long as the pulse is not saturated and keeps
+   its shape. Saturation (time-ordered extraction reshapes the pulse) and dispersion change the shape along the rod; the sum
+   then has an error that is second order in the sub-step length (saturation: 2.6e-4 at 16 slices for a pulse of half the
+   saturation energy and G = 10; dispersion: 1.1e-4 at 16 sub-steps for 6e4 fs² over 10 mm, against the closed-form peak
+   power of a dispersed Gaussian). The shape at the end of a sub-step is read after the second half step of dispersion, where
+   its energy weight ends. The number of sub-steps follows the B-integral (0.05 rad each), so a pass with a small B and strong
+   dispersion is summed over few sub-steps. The B of an
+   `amplifier` is this sum over its passes plus the materials between them. The spatial model uses the same energy integral per slice and transverse point;
 5. the other half step.
 
 In **1-D** the signal is one cell of area πw²/2, where w is the beam radius from `beam`, `modeRadiusM`, the

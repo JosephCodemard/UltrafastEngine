@@ -18,6 +18,8 @@ Every key with its default is in the generated [option reference](options.md#ele
 | [Gaussian beam tracking](#gaussian-beam-tracking) | q parameters (x and y) through the whole system, so later elements get the right beam |
 | [Spatio-temporal couplings](#spatio-temporal-couplings) | angular dispersion, spatial chirp and pulse-front tilt from gratings, prisms and tilted plates, carried with the tracked beam, and the dispersion they add |
 | [`mirror`](#curved-and-off-axis-mirrors) with `radiusOfCurvatureM` | focusing with off-axis astigmatism; `aberration`: Zernike / figure |
+| [`mirror`](#nonlinear-coating-on-a-mirror) with `coating.nonlinear` | the Kerr effect and the free carriers of the coating's layers, before the reflection |
+| [Faces](#faces) (`faces`) | the coated or bare end faces of a bulk piece, crystal, gain medium, amplifier, lens, waveplate, Faraday rotator, polariser or plate |
 | [`plate`](#plate) (`window`) | a plane-parallel plate: two surfaces, the bulk, optional ghost replicas |
 | [`ndFilter`](#ndfilter) | neutral density, absorptive or reflective, OD or OD(λ) |
 | [`waveplate`](#waveplates) with `material` | thick multi-order, true zero-order and compound zero-order plates with full dispersion |
@@ -41,9 +43,11 @@ An astigmatic or elliptical input beam gives the axes separately: `w0xM` / `w0yM
 
 The q parameters are kept in reduced form q/n (vacuum-equivalent distances), so the ABCD law needs no index
 bookkeeping: a length L in a medium of index n adds L/n, a thin lens subtracts 1/f, a mirror in a medium of index n
-subtracts 2n/R. A tilted flat interface magnifies the tangential axis by cos θ₂ / cos θ₁; a grating with `linesPerMm`
+subtracts 2n/R, a refracting `interface` with `radiusOfCurvatureM` subtracts (n_after − n_before)/R. A carried transverse profile gets the
+same power: the phase −(n_after(ω) − n_before(ω)) (ω/c) r²/(2R) at each stored frequency. A tilted flat interface magnifies the tangential axis by cos θ₂ / cos θ₁; a grating with `linesPerMm`
 by cos θ_out / cos θ_in. Grating pairs, crystals, gain media and plates are crossed with their own length and index
-(the crystal and gain compilers report the index they use). The thermal lens of a pumped `gain` element is applied to
+(the crystal and gain compilers report the index they use). Tilted `faces` (Brewster faces, wedges) refract the tracked beam
+at both faces, with the same magnification and angular dispersion ([Tilted faces](#tilted-faces-brewster-faces-and-wedges)). The thermal lens of a pumped `gain` element is applied to
 the tracked beam ([Gain: thermal lens](gain.md#thermal-lens)).
 
 What uses the tracked beam:
@@ -78,15 +82,37 @@ from the exit radius w and its slope w′ of each axis. The engine carries this 
 * a later 1-D nonlinear element without a `beam` of its own propagates with the carried beam (a note names the element that
   lensed it), and a later `kerrLens` element lenses the carried beam, so the lens of each pass of a multipass cell acts on the
   beam the earlier passes made;
+* a later `crystal`, `gain` or `amplifier` whose beam is the tracked one (no `beam`, and for gain media no `modeRadiusM`, of its
+  own) works with the carried beam where its medium starts, behind any tilted or curved front face: the crystal's beam area (SHG,
+  OPA and the other processes; the start profile on a spatial grid) and the gain medium's signal mode radius (saturation, B-integral);
+  a note names the element that lensed it;
 * `trackedBeamRadiusXM` / `YM`, `trackedCurvatureXM` / `YM`, the Gouy phase of the path and the cameras and `spaceTime` instruments use the
   carried beam.
 
-Limits: the spatio-temporal couplings stay the compile-time ones. Active elements (crystals, gain media, spatial elements) keep their
-compile-time beam; the carried beam passes them by their ray matrix, with a note. An element that replaces the tracked beam (a fibre's
-mode, a resonator's eigenmode) ends the carried beam, and so does a Kerr lens that collapses the beam (warning `kerrLensCollapse`). The
-beam of an element with a `beam` of its own is not carried. A study run with a `kerrLens` element before the changed one does not use the
+A `kerrLens` element with a `beam` of its own takes the intensity from that beam. Its lens then acts on the beam that actually
+arrives (the carried beam, or the tracked one), through the ray matrix of the lensed medium ([Nonlinear: Kerr
+lens](nonlinear.md#kerr-lens-in-a-1-d-element)) between the matrices of the front and back faces, and the result is carried on.
+
+The spatio-temporal couplings ([below](#spatio-temporal-couplings)) of the carried beam follow the same matrices. With M_run the
+ray matrix of the carried beam through the element (the lensed medium between its faces, else the matrix the tracker used, M_seg),
+
+[E; F]_carried,out = [E; F]_tracked,out + M_run [E; F]_carried,in − M_seg [E; F]_tracked,in
+
+so a thin lens of focal length f on a spatially chirped beam adds −E/f to the angular dispersion. `trackedPulseFrontTilt*`,
+`trackedSpatialChirp*`, `trackedAngularDispersion*` and the `spaceTime` instrument use these values.
+
+A spatial element (`transverse`) whose beam is the tracked one, and that has no carried transverse profile, starts its field from the
+carried beam. A carried profile wins: it holds the lens already.
+
+Limits: the ray bundle, and with it the dispersion that the couplings add to the spectral phase, is the compile-time one. A spatial
+element with its own `beam` keeps it. An amplifier uses the carried beam where its medium starts for every pass;
+its compile-time thermal lens and pump overlap stay those of the tracked beam. An element that replaces the tracked beam (a fibre's
+mode, a resonator's eigenmode) ends the carried beam, and so does a Kerr lens that collapses the beam (warning `kerrLensCollapse`). A study run with a `kerrLens` element before the changed one does not use the
 prefix cache. At zero power nothing is carried and the run is the one without `kerrLens`, bit for bit.
-Tests: `KerrLensTests.CarriedBeam_*` (a Herriott cell with a Kerr plate per pass stays on the `cellMode` matched mode within 2e-4 on
+Tests: `CarriedBeamCouplingsTests` (the −E/f of a thin lens to 1e-3; the coupling report equals that of the carried beam; a spatial
+element starts with the carried radius and curvature to 1e-6), `CarriedBeamElementsTests` (a crystal's SHG efficiency and a gain medium's B and output energy equal, to 1e-9, those of the
+same run with the carried beam given as the element's own beam; the compile-time beam gives 21 % and 24 % less; an element with its own
+beam ignores the carried one), `KerrLensTests.CarriedBeam_*` (a Herriott cell with a Kerr plate per pass stays on the `cellMode` matched mode within 2e-4 on
 every mirror for five round trips; the compile-time beam misses it by up to 16 %).
 
 ## Spatio-temporal couplings
@@ -103,8 +129,9 @@ E' = A E + B F + E_el,      F' = C E + D F + F_el
 | element | own dispersion |
 |---|---|
 | `grating` with `linesPerMm` (and `order`, default −1) | sin θ_out = sin θ_in + m λ / Λ; dθ_out/dλ = m / (Λ cos θ_out); magnification cos θ_out / cos θ_in |
-| `interface` / `surface` (refract) at an angle | Snell's law between dispersive media: n₂ dθ₂/dω = (sin θ₁ dn₁/dω − sin θ₂ dn₂/dω) / cos θ₂ |
+| `interface` / `surface` (refract) at an angle | Snell's law between dispersive media: n2 dθ₂/dω = (sin θ₁ dn₁/dω − sin θ₂ dn₂/dω) / cos θ₂ |
 | `plate` / `window` at an angle | its two faces: spatial chirp ~ L sin θ / n, and a GDD above that of the carrier path (see [Plate](#plate)) |
+| element with tilted `faces` or `wedgeDeg`; `prism` | its two faces, as two refracting interfaces at their angles ([Tilted faces](#tilted-faces-brewster-faces-and-wedges)) |
 | `gratingPair` with `passes: 1` | the output's spatial chirp G cos α / cos²β · dβ/dω |
 
 Angles are **signed in the unfolded beam**: the same sign on both faces of a parallel plate, opposite signs on the faces of a
@@ -177,6 +204,27 @@ incidence) and the sagittal one f_s = R / (2 cos θ). `planeOfIncidenceDeg` is t
 carried transverse profile. A radial grid cannot hold astigmatism: it gets the mean power, with a note (use a
 cartesian model). A `lens` can be astigmatic too (`focalLengthXM`, `focalLengthYM`). A lens or curved mirror whose phase k r² / 2f changes by more than π between neighbouring grid points at the beam edge (1.5 second-moment radii) is under-sampled: the field after it is aliased, and the run warns (more points, a smaller extent or a longer focal length fix it).
 
+## Nonlinear coating on a mirror
+
+A face coating can be nonlinear too, in transmission: [Nonlinear faces](#nonlinear-faces).
+
+A `mirror`, or an `interface` with mode `reflect`, whose coating (kind `stack` or `quarterWave`) has a `nonlinear` object runs the Level 1
+nonlinear coating before its reflection: the Kerr effect of the layers with n2 Leff(omega) from the stack's internal field, then free carriers
+(Level 1.5, the default, or Level 1) in the layers `carriers.material` names; then the stack's linear reflection r(omega).
+
+```jsonc
+{ "id": "m1", "type": "mirror", "aoiDeg": 1.0, "after": "FusedSilica",
+  "coating": { "kind": "stack", "designWavelengthM": 1.03e-6,
+               "layers": [ { "material": "Ta2O5", "qwot": 1, "name": "H" }, { "material": "SiO2_film", "qwot": 1, "name": "L" } /* ... */ ],
+               "nonlinear": { "n2M2PerW": { "H": 7e-19, "L": 2.5e-20 }, "beamRadiusM": 0.5e-3 } } }
+```
+
+The stack lies between `before` and `after` (or the material of the mirror's `substrate` model); the angle is the carrier's angle of incidence; s or p
+comes from the pulse's polarisation at the surface (`planeOfIncidenceDeg`). The B-integral, `coatingN2LeffM3PerW`, the carrier densities and the
+absorbed energy (`absorption`) go into the element's record; identical copies of a mirror solve the stack once per grid and warn once. A core engine
+without plugins runs it. Keys, equations, validity and the same physics as the fitting plugin's `coating` operator:
+[Level 1 nonlinear coating](../plugins/coatings.md#level-1-nonlinear-coating).
+
 ## Aberrations
 
 Mirrors, surfaces and lenses accept an `aberration`; the `wavefront` element is a pure wavefront error:
@@ -200,6 +248,229 @@ element reports the wavefront rms over the beam (piston and tilt removed) and th
 ratio, `strehlEstimate` = exp(-(2π σ / λ)²), for the tracked beam (or `beamRadiusM`). The Zernike polynomials are
 evaluated beyond `radiusM` too, so choose a radius that covers the beam.
 
+## Faces
+
+`faces` gives an element its two end faces: the entrance (`front`) and the exit (`back`). Each face is a coating or a bare
+Fresnel interface, flat, at normal incidence or tilted ([Tilted faces](#tilted-faces-brewster-faces-and-wedges)). It is accepted by
+`bulk` (`medium`), `crystal`, `gain`, `amplifier`, `lens`, `waveplate` (thick plate, with `material`), `faradayRotator` and
+`polarizer` (with `material`), by `plate`, `window` and `ndFilter`, and by `prism` (coatings only).
+
+```jsonc
+"coatings": { "AR1030": { "kind": "stack", "layers": [ { "material": "MgF2", "qwot": 1 } ] } },
+"elements": [
+  { "id": "rod", "type": "bulk", "material": "YAG", "lengthM": 0.02, "faces": { "coating": "AR1030" } },
+  { "id": "bbo", "type": "crystal", "crystal": "BBO", "lengthM": 2e-3, "interaction": { "process": "shg" },
+    "faces": { "front": "AR1030", "back": { "coating": { "kind": "ar", "R": 0.002 } } }, "ghosts": true },
+  { "id": "slab", "type": "bulk", "material": "FusedSilica", "lengthM": 5e-3, "faces": "fresnel" }
+]
+```
+
+| form | meaning |
+|---|---|
+| `"faces": "fresnel"` | both faces bare (Fresnel reflection against the outside medium) |
+| `"faces": "AR1030"` or `{ "coating": "AR1030" }` | the same coating on both faces |
+| `"faces": { "front": ..., "back": ... }` | one value per face; a face not given is bare Fresnel |
+| a face: `"fresnel"`, a coating name, or `{ "coating": ..., "fresnel": false, "tiltDeg": ... }` | `"fresnel": false` without a coating is an ideal face that does not reflect |
+| `"faces": { "tiltDeg": "brewster" }` | both faces bare and tilted (here at Brewster's angle); `front` / `back` override the common keys |
+
+**What the engine does.** The front face is the first linear term of the element (outside → inside), the back face the
+last (inside → outside). Each is the transfer-matrix (Abeles) result of its coating, power-normalised, for s and p, at every
+frequency of the grid. The light the faces reflect or absorb leaves the beam and is booked in the loss budget as
+`fresnel` (bare face) or `coating`, so input − output = Σ losses still holds exactly. The outside medium is air (`medium`
+for a lens); the inside index is the element's material: the host of a gain medium, the ordinary index of a thick waveplate,
+and the x (ordinary) index of a crystal for every wave. A wave generated in a crystal leaves through the back face at its own
+frequency. An `amplifier` crosses both faces on every pass: a forward pass enters through the front face and leaves through
+the back face, a reverse pass the other way; its energy model (the steady state of the pulse train) scales each crossing by
+the face transmission at the carrier.
+
+**Layer order.** A face lists its layers **from the outside medium inward**, as a coating is usually written (the outermost
+layer first). Light arriving from inside (the back face in transmission, both faces for a ghost) sees them in reverse order;
+the engine reverses them. The old plate keys `coating`, `coatingFront` and `coatingBack` keep their former evaluation: the
+layers in the order given from whichever side the light comes from. For a single layer and for lossless transmission the two
+agree; for the ghost of a multilayer and for absorbing stacks they differ ([Limits](#limits)).
+Giving a face both ways (`coatingFront` and `faces.front`, `coating` and `faces`) is an error that names both keys.
+
+**Ghosts.** With `ghosts` the round trip reflects from the faces seen from inside: g = r_back r_front exp(i 2 n(ω) ω L / c),
+times exp(−α L) in amplitude for the material's absorption over the two extra passes (a crystal's `absorption`), so an
+AR-coated crystal has the ghost level R_front R_back of its coatings. `ghosts.frontReflectance` / `backReflectance` still set the ghost of a face that `faces` does not describe; on a
+face that `faces` describes they are an error (the coating already says it).
+
+Without `faces` an element has no end faces at all (a `bulk` piece has no Fresnel loss), exactly as before. Faces are flat; a
+face coating with a `nonlinear` object is nonlinear ([Nonlinear faces](#nonlinear-faces)).
+
+### Nonlinear faces
+
+A face coating of kind `stack` or `quarterWave` with a `nonlinear` object (the same keys as on a [mirror](#nonlinear-coating-on-a-mirror))
+runs the Level 1 nonlinear coating of the face in transmission: the Kerr effect of its layers with n2 Leff_T(omega) from the stack's internal
+field, then (optionally) Level 1 free carriers in the layers `carriers.material` names; then the face's linear transmission t(omega).
+
+```jsonc
+"coatings": { "AR-nl": { "kind": "stack",
+  "layers": [ { "material": "SiO2_film", "qwot": 1, "name": "L" }, { "material": "Ta2O5", "qwot": 0.6, "name": "H" } ],
+  "nonlinear": { "n2M2PerW": { "H": 7e-19, "L": 2.5e-20 }, "beamRadiusM": 0.3e-3 } } },
+"elements": [ { "id": "rod", "type": "bulk", "material": "YAG", "lengthM": 0.02, "faces": { "coating": "AR-nl" } } ]
+```
+
+**What the engine does.** The front face is seen from the outside (its layers as listed), the back face from inside (the layers reversed, a
+layer index in `n2M2PerW` or `carriers.material` still counted from the outside); each runs at the carrier's angle of incidence on that face
+(tilted faces included). An index change dn(z) in the layers moves the phase of the transmitted wave by
+(ω/c) ∫ w_T(z, ω) dn(z) dz, with the transmission weight w_T = Re[N E · E_rev / t] / (n_s cos θ_s) (N the layer's complex index) from Lorentz reciprocity (E the field of
+the light arriving from the incident side, E_rev that of light arriving from the substrate side, t the transmission, n_s and θ_s the
+index and angle on the substrate side); the Kerr index is dn = n2 I η(z) with the local intensity enhancement η of the carrier. A layer
+matched to both media gives n2 Leff_T = n2 L / cos θ, the path of the beam through it. The face's B-integral is added to the element's
+`bIntegralRad`, and `coatingN2LeffM3PerW`, the carrier density and the absorbed energy (`absorption`) go into its record.
+An `amplifier` runs the face's coating on every crossing: forward passes cross the front face from outside and the back face from inside,
+reverse passes the other way. Backward propagation undoes the Kerr phase (−n2) and passes the carriers through with a note. Branched
+systems run the faces exactly as sequential ones. The face's Kerr effect changes the phase of the transmitted wave only: the
+first-order change of |t| (the stack's reflectance moving with its layer indices) is left out, so the transmitted energy is the linear
+face's. Frequencies that meet a face beyond its critical angle (a strongly tilted back face) are totally reflected by the linear face and
+get no Kerr weight; the run warns with their share of the pulse energy. Just below the critical angle the weight stays finite.
+
+Limits: the carriers are Level 1 only on a face (`carriers.model` `"level1"`, the default there; `"level1.5"` is an error naming
+`"level1"`); the old plate keys `coating` / `coatingFront` / `coatingBack` cannot carry `nonlinear` (an error points to `faces`), and a
+bare `"fresnel"` face has no layers to be nonlinear. An amplifier's energy model (the steady state of a pulse train) crosses the faces
+with their linear transmission only, and backward propagation does not undo an amplifier's nonlinear faces on their own (it warns:
+`backward.active` `"identity"` keeps their Kerr phase, `"linearized"` holds it at the reference pulse only). With `grid.tail` the coating acts on the main field; the delayed tail passes the face's linear
+transmission. The back face of a tilted element uses the carrier's angle of incidence for every frequency. A carried transverse profile is
+marked not exact (one Kerr phase for the whole beam), as on a mirror.
+
+### Tilted faces, Brewster faces and wedges
+
+```jsonc
+{ "id": "tisa", "type": "gain", "medium": "Ti:sapphire", "lengthM": 0.01, "faces": { "tiltDeg": "brewster" } },   // Brewster-cut rod
+{ "id": "w", "type": "bulk", "material": "FusedSilica", "lengthM": 3e-3, "faces": "fresnel", "wedgeDeg": 2 },        // 2 deg wedge
+{ "id": "p", "type": "prism", "material": "FusedSilica", "apexDeg": 60, "aoiDeg": 55, "faces": { "coating": "AR1030" } }
+```
+
+**Geometry.** The element axis is the direction of the incoming beam. `tiltDeg` of a face is the angle of its normal from that
+axis, in the x-z plane (p along x, s along y), and both faces are measured in the same sense. `"brewster"` sets Brewster's angle at
+the carrier: atan(n_in / n_out) for the front face; for the back face, the tilt at which the light inside meets it at
+atan(n_out / n_in). `wedgeDeg` (on `bulk`, `crystal`, `gain`, `waveplate`, `faradayRotator`, `polarizer`) is the back tilt minus the
+front tilt; give it alone (the front face is then normal to the beam, or keeps its own `tiltDeg`) or together with the tilts, which
+must then agree (otherwise an error names both). `wedgeDeg` needs `faces`. `lengthM` stays the path of the carrier inside the
+element, along which the element's own model (dispersion, gain, nonlinearity) runs.
+
+**What the engine does.** Every colour arrives along the axis, so the front face sees the fixed external angle t_F. Inside, Snell's
+law gives θ_int(ω) = asin(n_out(ω) sin t_F / n_in(ω)); the back face sees θ_int(ω) + wedge from inside, and the beam leaves at
+θ_out = asin(n_in sin(θ_int + wedge) / n_out) from the back normal. Each face is the transfer-matrix result of its coating at its
+angle, for s and p separately, so a bare face at Brewster's angle transmits p fully and s by 1 − R_s (Born & Wolf). Parallel tilted
+faces add the tilted-plate path phase of the refracted colours, as a [plate](#plate) at an angle does. The tracked beam refracts at
+both faces (the tangential axis x is magnified by cos θ₂ / cos θ₁ at each; a Brewster plate of internal path L acts as L / n³ in x
+and L / n in y, Kogelnik et al., IEEE J. Quantum Electron. 8, 373 (1972)) and picks up the faces' angular dispersion. A wedge
+deviates the beam by t_B − θ_out at the carrier: the beam's x tilt after the element changes by that much (it sets crossing angles
+and mode overlaps downstream), and the summary reports it as `faceDeviationRad` (`elements[].values`, for every element with tilted
+faces, a prism included). Ghosts of tilted faces run at the internal angle (delay 2 n_g d cos θ_int / c with d = L cos θ_int, an
+approximation: the exact optical delay differs by the relative amount sin² θ_int (n_g − n) / n_g, about 1e-3 for fused silica at 30
+degrees and 1030 nm) and are displaced sideways as a plate's.
+
+A `prism` maps `aoiDeg` and `apexDeg` onto its faces (front tilt `aoiDeg`, wedge −`apexDeg` in the sense of `aoiDeg`), with Snell's
+law at the entrance evaluated with the medium's index at the carrier, as before; `faces` gives the faces coatings (`tiltDeg` there is
+an error), and the old key `fresnel` with `faces` is an error. A prism's deviation is reported but does not change the beam's x tilt
+(prism sequences are described in the unfolded beam). Plates keep `aoiDeg` for their tilt (`tiltDeg` on a plate's faces is an error)
+and their `wedgeDeg` still tilts only the ghosts. A lens takes neither.
+
+Limits: an amplifier's faces must be parallel (a wedge would deviate each pass differently); its tilted faces apply the internal
+angle at the faces only (no tilted-path phase per pass). A wedged element with a tilted front face gets no tilted-path phase either:
+only parallel faces add it (the colours cross a wedge at their own angles, which the 1-D field does not follow; their angular
+dispersion and the deviation are on the tracked beam). A crystal's waves all use the carrier's internal angle at the back face, and
+its phase matching uses its own cut and angles, not the direction refracted at a tilted front face. The tilt is in the x-z plane
+only.
+
+<a id="curved-faces"></a>
+
+### Curved faces and thick lenses
+
+A face is flat unless it is given a radius of curvature:
+
+```jsonc
+{ "id": "L1", "type": "lens", "material": "N-BK7", "thicknessM": 5e-3, "medium": "Air",
+  "faces": { "front": { "radiusOfCurvatureM": 0.1 }, "back": { "radiusOfCurvatureM": -0.1 } } }   // biconvex, no focalLengthM
+```
+
+| key (on a face object) | meaning |
+|---|---|
+| `radiusOfCurvatureM` | radius R in both planes [m] |
+| `radiusOfCurvatureXM`, `radiusOfCurvatureYM` | radius in the tangential (x-z) or sagittal (y-z) plane, for a cylindrical face; they override `radiusOfCurvatureM` |
+| `conicConstant` | conic constant kappa of the face (dimensionless; 0 = sphere, the default; -1 = paraboloid; below -1 hyperboloid; between -1 and 0 prolate ellipsoid; above 0 oblate ellipsoid). Only with a curved face and the same radius in both planes |
+
+**Sign.** Smith / Zemax convention: R > 0 when the centre of curvature lies downstream of the face (in the direction of
+propagation), R < 0 when it lies upstream. A convex front face has R > 0, and so has a concave back face. A biconvex lens has
+R1 > 0 and R2 < 0. No key means a flat face. Curved faces are accepted wherever [faces](#faces) are, except on `plate`, `prism`
+and amplifier crystals (an error names the element).
+
+**Conic faces.** With `c = 1 / R` and `r` the distance from the axis, the surface height (sag) is
+
+```text
+z(r) = c r^2 / (1 + sqrt(1 - (1 + kappa) c^2 r^2))
+```
+
+which is the sphere `R - sqrt(R^2 - r^2)` for kappa = 0 and the paraboloid `r^2 / (2 R)` for kappa = -1. Near the axis
+`z = r^2 / (2 R) + (1 + kappa) r^4 / (8 R^3) + ...`, so kappa changes the surface only from the fourth order in r. A surface with
+kappa above -1 ends at `r = R / sqrt(1 + kappa)`; the paraboloid and hyperboloid do not end. `conicConstant` is an error on a flat
+face and on a face with different radii in the two planes (the conic formula is only used for round faces); a `mirror` takes
+`conicConstant` too, at normal incidence only (an oblique conic mirror, the off-axis parabola, and aspheric coefficients, the keys
+`asphere` and `aspheric*`, come in 1.1). The tracked Gaussian beam uses the paraxial curvature `1 / R` whatever kappa is; the conic term acts
+through the sag screens on the transverse field (below).
+
+**Power.** A face between indices n1 and n2 (at the carrier) has the paraxial power Δ/R with Δ = n2 cos θ2 − n1 cos θ1 for a
+tilted face. The Coddington powers are tangential Δ / (R cos² θ2) and sagittal Δ / R, so a tilted spherical face is astigmatic.
+At normal incidence both are (n2 − n1) / R.
+
+**Thick lens.** A `lens` with `material`, `thicknessM` d and radii on its faces needs no `focalLengthM`; the engine computes it from
+the faces (give both with different values and the compiler reports an error). With n the lens index and na, nb the media before
+and after:
+
+the surface powers are P1 = (n − na)/R1 and P2 = (nb − n)/R2, and they combine as P = P1 + P2 − (d / n) P1 P2 with
+f = 1 / P (with na = nb = 1 this is the lensmaker's formula). The back focal length is BFL = f (1 − d P1 / n) and the front focal
+length FFL = f (1 − d P2 / n); the principal planes lie f − BFL inside the back vertex and f − FFL inside the front vertex. The
+summary reports them under `elements[].values` (for the tangential plane when the radii differ between the planes):
+`lensEffectiveFocalLengthM`, `lensBackFocalLengthM`, `lensFrontFocalLengthM`, `lensPrincipalPlaneBackM`, `lensPrincipalPlaneFrontM`.
+A given `focalLengthM` (or `focalLengthXM` / `focalLengthYM`) must agree with the radii to 1e-6 relative.
+
+Worked example: n = 1.5 in vacuum, R1 = +0.1 m, R2 = −0.1 m, d = 10 mm. P1 = P2 = 5 /m, P = 10 − (0.01 / 1.5) 25 = 9.8333 /m, so
+f = 0.101695 m; BFL = f (1 − 0.01 · 5 / 1.5) = 0.098305 m; the back principal plane lies 3.3898 mm inside the back vertex (the same
+at the front, by symmetry). In air the engine gives f within 1e-3 of this (n_air − 1 = 3e-4).
+
+**What acts on what.**
+
+* The tracked Gaussian beam is focused by each face's power, and carries on inside the element: the beam behind a tilted or curved
+  front face is what a `bulk`, spatial `bulk`, `crystal`, `gain` or `amplifier` starts from (the intensity of a Kerr or gain
+  calculation follows it), the coating area of the back face is taken from the beam at the back vertex, and a Kerr-lens carry
+  applies the back face.
+* The ghosts of curved faces use the overlap of two Gaussian beams (the q of the ghost path against the main beam); it is skipped
+  for M² > 1. Flat faces at normal incidence do the same ([Ghost reflections](#ghost-reflections)). An amplifier keeps one ghost per amplifier.
+* **Sag screens on the transverse field.** On a spatial grid (`transverse`) a curved face at normal incidence acts as a thin phase screen
+  -(w/c)(n2 - n1) sag(x, y), with the conic sag above, on the carried profile:
+  * A spatial `bulk` piece applies its front face to the carried profile and its back face to the field leaving. A field built from the
+    tracked beam (no carried profile, or one made stale by a 1-D element) starts behind the front face, so the front face does not focus twice.
+  * A thick `lens` with radii applies its front screen, diffracts through the glass between the faces (angular spectrum) and applies the
+    back screen. Its exit wavefront converges to the back focal length, with the spherical aberration of the sag; with the beam tracked it
+    reports `lensPulseFrontDelayAtBeamRadiusS` (Bor, Opt. Lett. 14, 119 (1989)): r² λ (−dn/dλ) / (2 c f (n − 1)) at the tracked beam
+    radius r (the geometric mean of its x and y radii), with f (n − 1) = 1 / (1/R1 − 1/R2) from the x radii of the faces and the glass's
+    own dispersion (the lens in vacuum or air). It is positive for a positive lens in normal dispersion and means that at r the pulse front
+    is ahead of the phase front by that time, relative to the axis: the axis crosses the most glass and lags.
+  * A `mirror` with `conicConstant` at normal incidence gives the profile the reflective screen -2 (w/c) n sag(r). Without the key a curved
+    mirror keeps the paraxial quadratic phase. The reflective screen is a projection: it is not the exact optical path of the reflected rays.
+    A paraboloid (`conicConstant` -1) gets exactly the quadratic phase -k r² / (2f), f = R / 2, while the spherical wave that converges to
+    the focus is -k (√(f² + r²) − f); so under the exact (non-paraxial) diffraction of the spatial models the screen leaves a spherical
+    aberration W040 = −r⁴ / (8 f³), where a real paraboloid has none. A sphere gets −1.25 r⁴ / R³ against the Seidel value r⁴ / (4 R³)
+    in size. Both are negligible for long radii: f = 50 mm at r = 5 mm gives 0.6 wavelengths at 1030 nm, and W040 falls as 1 / f³.
+  * **Glass thickness.** With a nonlinear medium the third-order response of the piece is scaled by the local thickness
+    t(x, y) / d, t = d - sag_front + sag_back (clamped at 0 with a warning), through [`n2Scale`](spatial-properties.md); valid when d is much
+    shorter than the Rayleigh range.
+  * **Checks.** A screen phase step above pi per grid cell at the beam edge, and a sag over the beam above 0.05 of the Rayleigh range in the
+    glass (`faceSagOverRayleighRange`), are warnings.
+  * **Not applied:** tilted curved faces and the spatial grids of `crystal` and `gain` elements (the profile is not focused by their
+    faces; the compiler warns); on radial grids Rx != Ry uses the mean curvature. The screen is the thin-element approximation: its
+    spherical aberration does not depend on the bending of a lens. See [limitations](../capabilities.md#known-limitations).
+  * For a 1-D element the faces focus the tracked beam, and the next spatial element rescales its profile from it (a note).
+* The thermal lens of a gain element is sized with the beam at the entrance.
+* At total internal reflection on a curved face the tracked beam gets neither refraction nor power (a note and a warning).
+
+Tests: `CurvedFaceTests` (paraxial imaging equation, Coddington powers with Kogelnik matrices, cylindrical faces, the thick lens against
+the lensmaker's formula), `FaceSagTests` (conic sag), `FaceScreenTests` (sag screens, back focal length, mirror sign, thickness profile);
+Python `tests/test_curved_faces.py`, `tests/test_conic_faces.py`. Worked examples: [thick lens](../examples/Components/thick-lens/README.md) (cardinal points and the waist behind a biconvex lens against the lensmaker's equation), [AR-coated crystal](../examples/Coatings/ar-coated-crystal/README.md) (B behind a flat and a curved front face) and [B across a convex plate](../examples/Components/lens-radial-b/README.md).
+
 ## Plate
 
 ```jsonc
@@ -208,7 +479,8 @@ evaluated beyond `radiusM` too, so choose a radius that covers the beam.
 ```
 
 Front surface → bulk over the internal path d / cos θ_t (dispersion, absorption, and with a beam its nonlinearity or a
-spatial model) → back surface. `coatingFront` / `coatingBack` override `coating`.
+spatial model) → back surface. `coatingFront` / `coatingBack` override `coating`; [`faces`](#faces) is the newer form
+(layers listed from the outside inward).
 
 **Tilted plates and their phase.** At an angle every colour refracts at its own internal angle, so the phase through the
 plate is the plane-wave phase k_z(ω) d = (ω/c) d √(n² − n_o² sin²θ) (n_o: the surrounding medium), plus the air path each
@@ -231,7 +503,26 @@ per s and p, with the extra internal absorption of each round trip. The replica 
 fused silica). η_k is the mode overlap of the replica with the main beam: its lateral offset 2 k d tan θ_t cos θ and
 the tilt of a wedge (2 k n α) reduce it, η = exp(-s²/2w²) exp(-(π w δ/λ)²/2), with w from the tracked beam,
 `ghosts.beamRadiusM` or `beamRadiusM` (full overlap and a note when none is known). `ghosts.overlap` sets it
-directly; `frontReflectance` / `backReflectance` replace the coatings' values. The grid planner widens the time
+directly; `frontReflectance` / `backReflectance` replace the coatings' values.
+
+With beam tracking on, parallel flat faces add the defocus of the extra path to η_k, and the offset s is then
+compared with the waist radius w0 of the beam, broadened by that defocus: the factor of s on an axis is
+exp(−s² / (2 w0² (1 + β²))), β = B / (2 z_R), in place of exp(−s² / (2 w²)). This is the exact overlap of the two
+Gaussian beams; s lies in the plane of incidence, so only the tangential axis has it. Curved faces use the same overlap with
+the ghost's own q: exp(−π s² (Im q + Im q_g) / (λ |q_g − q*|²)). A `ghosts.beamRadiusM` takes the place of w0. The
+wedge tilt stays a separate factor with the local radius (an approximation when the beam is also far from its waist).
+A flat face has no power, so the ghost of
+order k is the main beam after an extra reduced length B on each axis. For thickness d, incidence θ and refraction angle θ_t
+(from the plane-wave phase 2 d √(n²k0² − k_x² − k_y²) of one round trip),
+
+B_sagittal = 2 k d cos²θ / (n cos θ_t),  B_tangential = 2 k d cos²θ / (n cos³θ_t) − 2 k d sin²θ / (n cos θ_t),
+
+both 2 k d / n at normal incidence. With q̂ the reduced parameter of the exit beam, η_k also has the factor (η_x η_y)^¼, where η is
+the Gaussian coupling of q̂ and q̂ + B. For a round beam at normal incidence this is [1 + (k d / (n z_R))²]^−½, with
+z_R = π w0² / λ. It matters only for a tight focus: a 1 mm beam and 3 mm of glass lose 2·10⁻⁷. An element with parallel tilted
+`faces` is the plate of thickness L cos θ_t; curved tilted faces take the same air-path term. It is left out, with a note, for
+wedged faces at oblique incidence, for M² > 1, with a user `overlap`, and for a `lens` without curved faces. With a `kerrLens` element before, the
+overlap is that of the carried beam; the time window is still sized from the compile-time level. The grid planner widens the time
 window for the replicas down to `grid.satelliteLevel` (default 1e-8, combinations of several elements' ghosts
 included; see [Run spec](run-spec.md#grid)). The reflectances come from the coatings **at each wavelength**
 (a `table` or `stack` coating gives a spectrally varying ghost); weak ghosts far outside a manual window are reported by name,
@@ -339,6 +630,21 @@ GDD_r(ω) = A sin(2π (ω - ω0) / Ω + φ) per bounce, i.e. the phase -A (Ω / 
 alternate φ and φ + π, so an even number of bounces cancels the ripple. The coating kind `"gddRipple"` gives the
 same for a `mirror` coating (with an optional reflectance ripple).
 
+## Chirped mirror with a coating stack
+
+```jsonc
+"coatings": { "dcm": { "kind": "stack", "designWavelengthM": 1.03e-6, "layers": [ { "material": "Ta2O5", "qwot": 1.0 }, { "material": "SiO2_film", "qwot": 1.1 } ] } },
+"elements": [ { "id": "cm", "type": "chirpedMirror", "coating": "dcm", "substrate": "FusedSilica", "aoiDeg": 5, "bounces": 6 } ]
+```
+
+A `chirpedMirror` with a `coating` reflects with the stack's complex r(ω) per bounce, between Air and `substrate` (default
+FusedSilica) at `aoiDeg` (default 0), s and p by `planeOfIncidenceDeg` (default 90: s along y): the element's transfer is
+r(ω) to the power `bounces`, so its group delay, GDD, higher orders and reflectance all come from the stack, and the
+reflection loss is booked as `coating`. The reported GDD is a second difference of arg r^bounces with the step 1e-6 ω (TOD:
+1e-5 ω), so a ripple or a fringe down to about 1e-4 of the carrier frequency is resolved. The polynomial keys (`gddFs2`, `todFs3`, `fodFs4` and their SI forms), `reflectance`,
+the ripple keys and `referenceWavelengthM` describe the same reflection another way: together with `coating` they are an error
+that names both. The splitters take a coating the same way ([Splitters with a coating](branches.md#splitters-with-a-coating)).
+
 ## Multipass cell mode (`cellMode`)
 
 A Herriott or quasi-concentric cell is stable only for a beam whose complex parameter q reproduces itself after one round trip. In the empty cell
@@ -368,8 +674,35 @@ Vlasov-Petrishchev-Talanov evolution of the rms radius, and agrees with the radi
 `KerrLensOfTheHelper_ReproducesTheRadialModelsRmsRadius` (the on-axis parabolic lens, `lensModel: "paraxial"`, is 4 times stronger and does not).
 The self-consistent mode is found by a damped fixed point over the lens powers with continuation in the power (10 steps).
 
-**Limits.** Round beams (astigmatism at the injection angle is not included); the peak power only (the wings of a pulse see a weaker lens, so the match
-holds at the peak); instantaneous Kerr effect, no dispersion, ionisation or loss; mirrors at normal incidence.
+**Angle of incidence.** `aoiDeg` (both mirrors) or `aoiDegPerMirror [a1, a2]`, with `planeOfIncidenceDeg` (0: the tangential plane is x, 90: y).
+A spherical mirror then has the powers 2n / (R cos θ) in the tangential plane and 2n cos θ / R in the sagittal plane (Kogelnik et al. 1972),
+and the Kerr lens of a slice couples the axes: 1/f_x = c n2 dz (2P / (π w_x w_y)) / w_x², and the same for y with w_y². Both axes must be
+stable. `emptyCell` and `mode` keep the x axis in their own keys and give both axes under `x` and `y`; the y values of the scalar results end
+in `Y` (`stabilityY`, `shiftOfWaistRadiusY`, ...). Plates stay at normal incidence.
+
+**Limits.** The peak power only (the wings of a pulse see a weaker lens, so the match holds at the peak); instantaneous Kerr effect, no
+dispersion, ionisation or loss; plates at normal incidence.
+
+### The matched mode as a beam
+
+A beam of kind `cellMode` is the matched mode at a point of the cell. It is a beam model, so it serves as an element's `beam`, the system's
+`inputBeam` and the run's `inputBeam` override. It takes the keys above and:
+
+| key | default | meaning |
+|---|---|---|
+| `pass` | 1 | which traversal the element is: odd from mirror 1 to mirror 2, even back |
+| `offsetM` | 0 | where the element starts, from the mirror the traversal leaves |
+| `peakPowerW` | the peak power of the input pulse | power of the Kerr lens; give it when the power in the cell differs (a note says which was used) |
+| `wavelengthM` | the carrier | |
+| `m2` | 1 | the radius is √M² times that of the mode, with the same q |
+
+```json
+"inputBeam": {"kind": "cellMode", "mirrorRadiusM": 0.35, "separationM": 0.68, "aoiDeg": 5,
+              "plates": [{"thicknessM": 0.003, "material": "FusedSilica"}]}
+```
+
+The solver runs once per element that uses the beam. A cell without a matched mode is an error with the solver's message. From Python:
+`ultrafast.build.cell_mode_beam(...)`.
 
 ## Validation
 
@@ -380,6 +713,7 @@ holds at the peak); instantaneous Kerr effect, no dispersion, ionisation or loss
 | tilted plate | plane-wave phase k_z d plus the air path, 1e-4 | `OpenBugRegressionTests.TiltedPlate_WithoutBeam_HasTheRefractedColoursGdd_AndMatchesTheTrackedBeam` |
 | plate ghosts | delay 2 n_g d cos θ_t / c and level \|g\|²; wedge tilt | `ComponentTests.Plate_GhostReplicaDelayAndIntensity`, `ComponentTests.Plate_GhostTiltedOutOfTheBeamByAWedge`, `ComponentTests.Ghosts_OfBulkCrystalAndLensEndFaces` |
 | ghost turned into a pre-pulse by a Kerr medium | intensity ∝ B² | `ComponentTests.Ghost_KerrMediumCreatesPrePulsePartner` |
+| faces | out / in = \|t_f\|² \|t_b\|² from the transfer matrix, 1e-12; (1 − R)² on every element kind, 1e-12; loss budget closes, 1e-12; ghost level R_f R_b, 1e-12; amplifier (T_f T_b)^passes, 1e-10; layer order of the old keys and of faces; errors | `FaceTests` |
 | ND filter | 10^−OD, OD(λ) | `ComponentTests.NdFilter_AbsorptiveAndReflectiveOd`, `ComponentTests.NdFilter_OdPerWavelengthShapesTheSpectrum` |
 | thick waveplates | retardance from Δn(λ); group-delay split \|Δn_g\| d / c | `ComponentTests.ThickWaveplate_RetardanceFromMaterialDispersion`, `ComponentTests.ThickWaveplate_SplitsPulseByGroupDelayDifference` |
 | glass in polarisers and lenses | GDD = β₂ L | `ComponentTests.ThickPolarizerAndLens_AddTheirGlassDispersion` |
@@ -388,6 +722,8 @@ holds at the peak); instantaneous Kerr effect, no dispersion, ionisation or loss
 | GDD ripple | ripple law; complementary pairs cancel | `ComponentTests.ChirpedMirror_GddRippleAndComplementaryPairs` |
 | aberrations | Noll ordering and orthonormality; Maréchal Strehl on a 1-D beam | `ComponentTests.Zernike_NollOrderingAndOrthonormality`, `ComponentTests.Aberration_StrehlOnOneDBeamAndPhaseOnSpatialBeam` |
 | `cellMode` Kerr lens | rms radius of the radial model, 0.3 % | `CellModeTests.KerrLensOfTheHelper_ReproducesTheRadialModelsRmsRadius` |
+| `cellMode` at an angle of incidence | Kogelnik-Li per axis (1e-9); thin Kerr lens per axis (0.3 %) | `CellModeTests.AstigmaticEmptyCell_IsKogelnikLiPerAxis`, `CellModeTests.WeakKerr_PerAxisThinLensShift` |
+| `cellMode` beam | tracked q after a round trip is the injected q (1e-9; 1e-4 with Kerr-lensed plates) | `CellModeTests.CellModeBeam_*` |
 
 ## Limits
 
@@ -398,4 +734,14 @@ holds at the peak); instantaneous Kerr effect, no dispersion, ionisation or loss
 * Aberrations on a 1-D beam only report the rms and the Strehl estimate; the field changes only on a spatial grid (radial
   grids keep the axisymmetric terms).
 * Beam splitters have no glass: put a `plate` in the arm that crosses it.
-* `cellMode`: round beams, the peak power only, instantaneous Kerr effect, mirrors at normal incidence ([above](#multipass-cell-mode-cellmode)).
+* Faces (`faces`) are flat and linear, at normal incidence or tilted in the x-z plane, with one isotropic index inside (a
+  crystal's x index for every wave); an amplifier's faces are parallel ([Tilted faces](#tilted-faces-brewster-faces-and-wedges)). An `amplifier` crosses its faces on every pass but gets one ghost per element (`ghosts`: one round trip between
+  its faces, not one per pass), and the ghost of a `gain` or `amplifier` medium sees the host's absorption only, not the
+  gain or the dopant absorption of its two extra passes. `ghosts.material` replaces the element's material in the ghost only (the
+  faces' reflection seen from inside, the index, delay and absorption of the round trip); the transmission of the faces
+  keeps the element's own material.
+  `ghosts` on a `waveplate`, `faradayRotator` or `polarizer` is not modelled: the key is an unknown parameter (a warning, an
+  error with `ULTRAFAST_STRICT_OPTIONS=1`) and no ghost is added. The group delay of the faces is in the time window the grid planner sizes (an amplifier's over all its
+  passes; a regenerative amplifier with `roundTrips: "auto"` leaves it out, with a note). The old plate keys `coating` / `coatingFront` / `coatingBack` evaluate a stack in the order given from either side,
+  so a back-face multilayer is read as the mirror image of a stack listed from the outside inward: use `faces` for new files.
+* `cellMode`: the peak power only, instantaneous Kerr effect, plates at normal incidence ([above](#multipass-cell-mode-cellmode)).

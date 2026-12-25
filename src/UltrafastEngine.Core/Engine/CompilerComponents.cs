@@ -25,7 +25,7 @@ namespace UltrafastEngine.Engine
         private const double Cl = PhysicalConstants.SpeedOfLightMPerS;
 
         /// <summary>Keys a plate passes on to its internal bulk element.</summary>
-        private static readonly string[] BulkPassKeys = { "beam", "transverse", "nonlinear", "n2", "timeResponse", "replaceKerr", "raman", "fR", "selfSteepening",
+        private static readonly string[] BulkPassKeys = { "beam", "transverse", "nonlinear", "n2", "timeResponse", "replaceKerr", "raman", "fR", "selfSteepening", "n4M4PerW2", "n6M6PerW3", "kerrSaturationIntensityWPerM2", "n2Spectrum",
             "indexProfile", "absorptionProfile", "n2Scale", "wavelengthsM", "dispersionSource", "kerrAnisotropy", "kerrCutAxis", "kerrAzimuthDeg",
             "ionization", "kerrLens", "kerrLensModel" };   // ionization and kerrLens were silently dropped before 2026-11-17
 
@@ -54,6 +54,17 @@ namespace UltrafastEngine.Engine
         {
             var cr = Find(c, e, key);
             JsonValue cv = cr != null ? cr.RawValue : e.Json[key];
+            return CoatingFromValue(c, e, cv, key, cr);
+        }
+
+        /// <summary>A coating from a value (a name in the file's coatings, "none" / "bare", or an inline object), or null; <paramref name="key"/>
+        /// names it in messages and provenance, <paramref name="cr"/> is the override that supplied it (or null).</summary>
+        private static ICoating CoatingFromValue(Ctx c, SystemElement e, JsonValue cv, string key, OverrideRule cr) => CoatingFromValue(c, e, cv, key, cr, false, out _);
+
+        /// <summary>As above; <paramref name="face"/>: the coating of a face ("nonlinear" allowed), <paramref name="json"/> its JSON object.</summary>
+        private static ICoating CoatingFromValue(Ctx c, SystemElement e, JsonValue cv, string key, OverrideRule cr, bool face, out JsonObject json)
+        {
+            json = null;
             if (cv == null || cv.IsNull) return null;
             JsonObject co;
             if (cv.Kind == JsonKind.String)
@@ -63,12 +74,40 @@ namespace UltrafastEngine.Engine
                 foreach (var kv in c.Sys.Coatings) if (string.Equals(kv.Key, name, StringComparison.OrdinalIgnoreCase)) co = kv.Value.AsObject();
                 if (co == null && (name.Equals("none", StringComparison.OrdinalIgnoreCase) || name.Equals("bare", StringComparison.OrdinalIgnoreCase) || name.Length == 0)) co = new JsonObject().Set("kind", "none");
                 if (co == null) throw new JsonException("coating \"" + name + "\" is not defined in the system's \"coatings\" section.");
-                if (!co.Has("name")) co.Set("name", name);
+                if (!co.Has("name")) { var named = new JsonObject(); foreach (var kn in co) named.Set(kn.Key, kn.Value); co = named.Set("name", name); }   // a copy: the system's "coatings" stay as written
             }
             else co = cv.AsObject();
-            var coating = CoatingFactory.Create(co, n => GetMaterial(c, n), c.Omega0, "element " + e.Id + "." + key);
+            if (!face && co.Has("nonlinear") && (key == "coating" || key == "coatingFront" || key == "coatingBack"))
+                throw new JsonException("element '" + e.Id + "'." + key + ": a coating with \"nonlinear\" on the old plate key \"" + key + "\" -- give it as a face instead, \"faces\": {\"" + (key == "coatingBack" ? "back" : "front")
+                    + "\": {\"coating\": ...}} (faces list the layers from the outside medium inward; the old keys stay linear).");
+            json = co;
+            var coating = CoatingFactory.Create(co, n => GetMaterial(c, n), c.Omega0, "element " + e.Id + "." + key, allowNonlinear: face, perturb: LayerRules(c, e, co, key));
             c.Out.Provenance.Record("element:" + e.Id, key, coating.Description, cr?.Source ?? ModelSource.SystemData, cr?.Origin ?? "system file");
             return coating;
+        }
+
+        /// <summary>The layer rules (overrides with "layer") for the coating <paramref name="co"/> at <paramref name="key"/> of element <paramref name="e"/>:
+        /// rules on the element, its type or the coating's name; a rule with "face" only on that face (a key with "front" / "back"). Null when none.
+        /// Each rule that changes a layer is marked used, warns once ("User override active") and records provenance under the element.</summary>
+        /// <paramref name="allowTime"/>: the coating's reflection runs a time-varying part (a mirror or an interface in reflection); elsewhere a
+        /// rule that depends on time is an error.
+        private static LayerPerturbation LayerRules(Ctx c, SystemElement e, JsonObject co, string key, bool allowTime = false)
+        {
+            string k = (key ?? "").ToLowerInvariant();
+            string face = k.Contains("front") ? "front" : k.Contains("back") ? "back" : null;
+            var rules = c.Ov.FindLayerRules("element", e.Id, e.Type, face);
+            string name = co?.GetString("name", null);
+            if (name != null) rules.AddRange(c.Ov.FindLayerRules("coating", name, null, face).Where(r => !rules.Contains(r)));
+            if (rules.Count == 0) return null;
+            var p = new LayerPerturbation(rules, c.Reg, c.Omega0, e.Id, allowTime);
+            p.Applied += (r, layer, desc) =>
+            {
+                c.Used.Add(r);
+                c.Out.Provenance.Record("element:" + e.Id, key + ".layers[" + layer + "]." + r.Property, desc, r.Source, r.Origin);
+                if (c.ModifierWarned.Add(r))
+                    c.Out.Warnings.Add("User override active: " + r.Target + " / " + r.Property + " (" + OverrideRule.ModeName(r.Mode) + ", " + r.Origin + ") on element " + e.Id + " " + key + " " + desc + ".");
+            };
+            return p;
         }
 
         private static double AoiOf(Ctx c, SystemElement e, double fallbackRad = 0)
@@ -112,11 +151,17 @@ namespace UltrafastEngine.Engine
             double tt0 = thetaT(c.Omega0);
             double L = d / Math.Cos(tt0);
             var basis = BasisTracker.FromPsi(Angle(c, e, "planeOfIncidence", Math.PI / 2));
-            var front = CoatingFrom(c, e, "coatingFront") ?? CoatingFrom(c, e, "coating");
-            var back = CoatingFrom(c, e, "coatingBack") ?? CoatingFrom(c, e, "coating");
-            ce.Surface = new SurfaceInfo { AoiRad = aoi, Coating = front?.Description ?? "bare" };
+            // the two faces: "faces" (layers from the outside inward) or the old keys coating / coatingFront / coatingBack
+            var faces = ReadFaces(c, e, true);
+            if (faces.Curved) throw new JsonException("element '" + e.Id + "': a radius of curvature on the face of a plate -- curved faces are on bulk, crystal, gain, waveplate, Faraday and polariser elements and (with a thickness) on a lens; a plate's faces are flat.");
+            faces.Inside = mat; faces.Outside = medium;
+            ce.Faces = faces;
+            ce.InsideMaterial = mat;
+            ce.Surface = new SurfaceInfo { AoiRad = aoi, Coating = faces.Front.Coating?.Description ?? "bare" };
             AddClip(c, e, ce);
-            ce.Pre.Add(new InterfaceTerm(ce.Label + " front", medium, mat, front, "refract", _ => aoi, basis));
+            InterfaceTerm frontTerm = null;
+            if (faces.Front.Acts) ce.Pre.Add(frontTerm = new InterfaceTerm(ce.Label + " front", medium, mat, faces.Front.FromOutside, "refract", _ => aoi, basis) { AngleResolved = c.Run.Physics.AngleResolvedCoatings });
+            if (faces.Front.Nonlinear) FaceNonlinear(c, e, ce, faces.Front, false, false, medium, mat, aoi, basis, frontTerm, false);
 
             // OD: absorptive = distributed in the bulk; reflective = at the front coating (reflected light leaves the beam)
             JsonValue bulkT = null; double odAt0 = 0; double[] denseWl = null;
@@ -167,7 +212,12 @@ namespace UltrafastEngine.Engine
             ce.LengthM = L;
             if (nd && ndKind == "absorptive" && ce.Nonlinear == null && ce.Active == null)
                 ce.Notes.Add(string.Format(CultureInfo.InvariantCulture, "absorptive ND: OD {0:G4} distributed over the {1:G4} mm path", odAt0, L * 1e3));
-            ce.Post.Add(new InterfaceTerm(ce.Label + " back", mat, medium, back, "refract", thetaT, basis));
+            if (faces.Back.Acts)
+            {
+                var backTerm = new InterfaceTerm(ce.Label + " back", mat, medium, faces.Back.FromInside, "refract", thetaT, basis) { AngleResolved = c.Run.Physics.AngleResolvedCoatings };
+                ce.Post.Add(backTerm);
+                if (faces.Back.Nonlinear) FaceNonlinear(c, e, ce, faces.Back, true, true, mat, medium, tt0, basis, backTerm, true);
+            }
             ce.TrackingIndex = mat.IndexAt(c.Omega0);
 
             AddDelayedScatter(c, e, ce, 2 * mat.GroupIndexAt(c.Omega0) * d * Math.Cos(tt0) / Cl, ce.Post,
@@ -181,28 +231,13 @@ namespace UltrafastEngine.Engine
             {
                 var go = gj?.Kind == JsonKind.Object ? gj.AsObject() : new JsonObject();
                 int orders = Math.Max(1, go.GetInt("orders", 1));
-                var frontIn = front ?? new StackCoating(null, "bare (Fresnel)");
-                var backIn = back ?? new StackCoating(null, "bare (Fresnel)");
                 double rFrontOverride = nd && ndKind == "reflective" ? go.GetDouble("frontReflectance", 0.5) : go.GetDouble("frontReflectance", double.NaN);
                 double rBackOverride = go.GetDouble("backReflectance", double.NaN);
-                // extra absorption of each round trip (material attenuation and the absorptive OD)
-                var att = mat.Attenuation;
-                var odf = nd && ndKind == "absorptive" ? odFn : null;
-                Func<double, (Complex, Complex)> rt = w =>
-                {
-                    double th = thetaT(w);
-                    if (double.IsNaN(th)) return (Complex.Zero, Complex.Zero);
-                    var n0 = ThinFilm.ComplexIndex(mat, w); var ns = ThinFilm.ComplexIndex(medium, w);
-                    var cb = backIn.Evaluate(w, th, n0, ns); var cf = frontIn.Evaluate(w, th, n0, ns);
-                    Complex rbs = double.IsNaN(rBackOverride) ? cb.Rs : Math.Sqrt(rBackOverride), rbp = double.IsNaN(rBackOverride) ? cb.Rp : Math.Sqrt(rBackOverride);
-                    Complex rfs = double.IsNaN(rFrontOverride) ? cf.Rs : Math.Sqrt(rFrontOverride), rfp = double.IsNaN(rFrontOverride) ? cf.Rp : Math.Sqrt(rFrontOverride);
-                    double psi = 2 * mat.IndexAt(w) * w * d * Math.Cos(th) / Cl;
-                    double a = 1;
-                    if (att != null) { var al = new double[1]; att.Evaluate(new[] { w }, al); a *= Math.Exp(-al[0] * d / Math.Cos(th)); }   // amplitude over 2 passes = exp(-alpha L)
-                    if (odf != null) a *= Math.Pow(10, -odf(w));
-                    var ph = Complex.FromPolarCoordinates(a, psi);
-                    return (rbs * rfs * ph, rbp * rfp * ph);
-                };
+                if (!faces.Front.Acts) rFrontOverride = 0;   // an ideal face ("fresnel": false) does not reflect
+                if (!faces.Back.Acts) rBackOverride = 0;
+                // extra absorption of each round trip (material attenuation and the absorptive OD): GhostRoundTrip
+                var rt = GhostRoundTrip(mat, medium, faces.Front.FromInside, faces.Back.FromInside, thetaT, d, rFrontOverride, rBackOverride,
+                    nd && ndKind == "absorptive" ? odFn : null);
                 // delay and overlap
                 double ngd = mat.GroupIndexAt(c.Omega0);
                 double delay = 2 * ngd * d * Math.Cos(tt0) / Cl;
@@ -224,19 +259,79 @@ namespace UltrafastEngine.Engine
                 ce.Post.Add(g);
                 ce.SatelliteDelayS = Math.Max(ce.SatelliteDelayS, orders * delay);
                 var (g0s, g0p) = rt(c.Omega0);
-                double lv = Math.Max(g0s.Magnitude * g0s.Magnitude, g0p.Magnitude * g0p.Magnitude);
-                for (int k = 1; k <= orders; k++) ce.Satellites.Add((k * delay, Math.Pow(lv, k) * ov[k - 1] * ov[k - 1]));
-                ce.Notes.Add(string.Format(CultureInfo.InvariantCulture, "ghost: +{0:G4} ps per round trip, relative intensity {1:G3} (s) / {2:G3} (p) x overlap {3:G3}",
-                    delay * 1e12, g0s.Magnitude * g0s.Magnitude, g0p.Magnitude * g0p.Magnitude, ov[0] * ov[0]));
-                c.Out.Provenance.Record("element:" + e.Id, "ghosts", g.Description, gr?.Source ?? ModelSource.SystemData, gr?.Origin ?? "system file");
+                void Finish()
+                {
+                    double lv = Math.Max(g0s.Magnitude * g0s.Magnitude, g0p.Magnitude * g0p.Magnitude);
+                    for (int k = 1; k <= orders; k++) ce.Satellites.Add((k * delay, Math.Pow(lv, k) * ov[k - 1] * ov[k - 1]));
+                    ce.Notes.Add(string.Format(CultureInfo.InvariantCulture, "ghost: +{0:G4} ps per round trip, relative intensity {1:G3} (s) / {2:G3} (p) x overlap {3:G3}",
+                        delay * 1e12, g0s.Magnitude * g0s.Magnitude, g0p.Magnitude * g0p.Magnitude, ov[0] * ov[0]));
+                    c.Out.Provenance.Record("element:" + e.Id, "ghosts", g.Description, gr?.Source ?? ModelSource.SystemData, gr?.Origin ?? "system file");
+                }
+                // flat faces reflect without power: the ghost is the beam after an extra path inside, so its overlap also has the defocus
+                if (!FlatGhostDefocusApplies(c, ce, go, Math.Abs(aoi) >= 1e-12 && wedge != 0)) Finish();
+                else
+                {
+                    double nIn = mat.IndexAt(c.Omega0);
+                    double wUser = go.GetDouble("beamRadiusM", Num(c, e, "beamRadiusM", double.NaN));
+                    // the shift is part of the flat-ghost overlap (with the defocus); the wedge tilt stays a separate factor
+                    var tiltOnly = new Func<int, double, double>((k, w) => GhostTerm.Overlap(0, 2 * k * nIn * wedge, w, lam0));
+                    Func<BeamState, int, double> flat = (at, k) => FlatGhostOverlap(at, nIn, d, aoi, tt0, k, tx, 2 * k * d * Math.Tan(tt0) * Math.Cos(aoi), wUser, lam0);
+                    ce.AfterTracking.Add(() =>
+                    {
+                        // the defocus formula is that of the exit space (BeamOut)
+                        for (int k = 1; k <= orders; k++) ov[k - 1] = tiltOnly(k, wBeam) * flat(ce.BeamOut, k);
+                        g.OverlapFor = carried =>
+                        {
+                            var at = CarriedBeam.To(ce, carried, ce.BeamOut);
+                            if (at == null) return null;
+                            var front = CarriedBeam.Inside(ce, carried);
+                            double w = double.IsNaN(wUser) ? (tx ? front.RadiusX : front.RadiusY) : wUser;
+                            return Enumerable.Range(1, orders).Select(k => tiltOnly(k, w) * flat(at, k)).ToArray();
+                        };
+                        Finish();
+                    });
+                }
             }
+        }
+
+        /// <summary>Whether a flat-face ghost's overlap takes the defocus of its extra path: beam tracking on, no user "overlap", not a wedge at
+        /// oblique incidence (the parallel-face formula does not cover it: shift and tilt only) and M^2 = 1 (the overlap of embedded Gaussians
+        /// with M^2 > 1 is not this formula). Notes why when it does not.</summary>
+        private static bool FlatGhostDefocusApplies(Ctx c, CompiledElement ce, JsonObject go, bool obliqueWedge)
+        {
+            if (c.Track == null || go.Has("overlap")) return false;
+            if (obliqueWedge) { ce.Notes.Add("ghosts: wedged faces at oblique incidence have the ghost's shift and tilt only, not its defocus; give ghosts.overlap if it matters"); return false; }
+            if (c.Track.M2x > 1 || c.Track.M2y > 1) { ce.Notes.Add("ghosts: the beam has M^2 > 1, so the overlap of the flat faces' ghost leaves out its defocus (shift and tilt only); give ghosts.overlap if it matters"); return false; }
+            return true;
+        }
+
+        /// <summary>Field overlap of the order-k ghost of two parallel flat faces with the main beam, evaluated on the exit beam
+        /// <paramref name="exit"/>: the exact overlap of the main Gaussian beam (q^) with the ghost (q^ + B per axis, displaced by
+        /// <paramref name="shiftM"/> in the plane of incidence): (eta_x eta_y)^(1/4), eta the Gaussian coupling of q^ and q^ + B, times
+        /// <see cref="Optics.FaceCurvature.ShiftFactor"/>. The ghost is the main
+        /// beam times exp(2 i k d kz), kz = sqrt(n^2 k0^2 - kx^2 - ky^2) in the plate's frame; its second derivative in the beam's own transverse
+        /// wavenumbers gives, for a plate of thickness d, incidence theta and refraction angle theta_t, the extra reduced lengths
+        /// B_sagittal = 2 k d cos^2 theta / (n cos theta_t) and
+        /// B_tangential = 2 k d cos^2 theta / (n cos^3 theta_t) - 2 k d sin^2 theta / (n cos theta_t) (both 2 k d / n at normal incidence).
+        /// <paramref name="tangentialIsX"/> says which axis lies in the plane of incidence; <paramref name="userRadiusM"/> (NaN: the beam's own
+        /// waist) replaces the waist radius that the shift is compared with.</summary>
+        private static double FlatGhostOverlap(BeamState exit, double n, double d, double theta, double thetaT, int k, bool tangentialIsX,
+            double shiftM, double userRadiusM, double lambdaM)
+        {
+            double c1 = Math.Cos(theta), c2 = Math.Cos(thetaT), s1 = Math.Sin(theta), b = 2 * k * d / (n * c2);
+            double tangential = b * (c1 * c1 / (c2 * c2) - s1 * s1), sagittal = b * c1 * c1;
+            double bx = tangentialIsX ? tangential : sagittal, by = tangentialIsX ? sagittal : tangential;
+            double defocus = Math.Pow(Optics.FaceCurvature.GaussianOverlap(exit.Qx, exit.Qx + bx) * Optics.FaceCurvature.GaussianOverlap(exit.Qy, exit.Qy + by), 0.25);
+            Complex q = tangentialIsX ? exit.Qx : exit.Qy;
+            return defocus * Optics.FaceCurvature.ShiftFactor(q, q + tangential, shiftM, userRadiusM, lambdaM);
         }
 
         /// <summary>
         /// Ghost replicas of the two end faces of a bulk element, crystal, gain medium or thick lens (normal incidence):
         /// the double reflection (back face, then front face) follows the main pulse by 2 n_g L / c with relative field
         /// r_back r_front exp(i 2 n(w) w L / c). Reflectances default to Fresnel against air; give the coatings' values
-        /// as ghosts.frontReflectance / backReflectance (an AR coating of 0.2 % gives 4e-6 = -54 dB per round trip).
+        /// as ghosts.frontReflectance / backReflectance (an AR coating of 0.2 % gives 4e-6 = -54 dB per round trip). With "faces"
+        /// the ghost takes the faces' reflection coefficients seen from inside and the material's attenuation (GhostRoundTrip).
         /// </summary>
         private static void AddElementGhosts(Ctx c, SystemElement e, CompiledElement ce, string type)
         {
@@ -249,53 +344,178 @@ namespace UltrafastEngine.Engine
             // the index of the inside
             Func<double, double> n;
             string what;
-            if (go.Has("material")) { var m = GetMaterial(c, go.GetString("material")); n = m.IndexAt; what = m.Name; }
-            else if (type == "bulk" || type == "lens")
+            Func<double, (Complex, Complex)> rt;
+            double L;
+            double cos2 = 1, shift = 0, faceWedge = 0;   // tilted faces: the ghost runs at the internal angle (delay x cos^2) and is displaced sideways
+            double[] ghostBasis = null;
+            if (ce.Faces != null && ce.Faces.Inside != null)
             {
-                string mn = Str(c, e, "material", null) ?? throw new JsonException("ghosts on a " + type + " need its material (or ghosts.material)");
-                var m = GetMaterial(c, mn); n = m.IndexAt; what = m.Name;
-            }
-            else if (type == "crystal")
-            {
-                var cv = e.Json["crystal"];
-                if (cv == null || cv.Kind != JsonKind.String) throw new JsonException("ghosts on a crystal defined inline need ghosts.material");
-                var cm = Crystals.CrystalLibrary.Get(cv.AsString(), e.Json.GetDouble("temperatureC", double.NaN));
-                n = w => { var o = new double[1]; cm.Nx.Evaluate(new[] { w }, o); return o[0]; }; what = cm.Name + " (x / ordinary index)";
+                // the element has faces: the ghost reflects from them (seen from inside), with the material's attenuation
+                var fs = ce.Faces;
+                var m = go.Has("material") ? GetMaterial(c, go.GetString("material")) : fs.Inside;
+                n = m.IndexAt; what = m.Name + ", faces";
+                L = type == "lens" ? Num(c, e, "thicknessM", 0) : ce.LengthM > 0 ? ce.LengthM : Num(c, e, "lengthM", 0);
+                if (!(L > 0)) throw new JsonException("ghosts on a " + type + " need its length (thicknessM for a lens)");
+                double rfo = fs.Front.Acts ? go.GetDouble("frontReflectance", double.NaN) : 0, rbo = fs.Back.Acts ? go.GetDouble("backReflectance", double.NaN) : 0;
+                if (fs.Tilted)
+                {
+                    // as a tilted plate of thickness d = L cos(theta_int): both reflections at the internal angle (a wedge is taken as small here)
+                    double ti0 = fs.InternalAngle(c.Omega0), d = L * Math.Cos(ti0);
+                    cos2 = Math.Cos(ti0) * Math.Cos(ti0);
+                    shift = 2 * d * Math.Tan(Math.Abs(ti0)) * Math.Cos(fs.FrontTiltRad);
+                    faceWedge = Math.Abs(fs.WedgeRad);
+                    rt = GhostRoundTrip(m, fs.Outside, fs.Front.FromInside, fs.Back.FromInside, fs.InternalAngle, d, rfo, rbo, null);
+                    if (fs.WedgeRad != 0) ce.Notes.Add("ghosts: the wedged faces' ghost is evaluated at the internal angle of the front face (small-wedge approximation); its tilt sets the overlap");
+                }
+                else rt = GhostRoundTrip(m, fs.Outside, fs.Front.FromInside, fs.Back.FromInside, _ => 0.0, L, rfo, rbo, null);
+                ghostBasis = BasisTracker.FromPsi(Math.PI / 2);   // the basis of the faces' interface terms
             }
             else
             {
-                string host = e.Json.GetString("host");
-                if (host == null && e.Json.Has("medium")) { var gm = Gain.GainMedium.FromJson(e.Json["medium"], c.Reg, "element " + e.Id + ".medium"); host = gm.Host; }
-                var m = GetMaterial(c, host ?? throw new JsonException("ghosts on a gain element need its host (or ghosts.material)")); n = m.IndexAt; what = m.Name;
+                if (go.Has("material")) { var m = GetMaterial(c, go.GetString("material")); n = m.IndexAt; what = m.Name; }
+                else if (type == "bulk" || type == "lens")
+                {
+                    string mn = Str(c, e, "material", null) ?? throw new JsonException("ghosts on a " + type + " need its material (or ghosts.material)");
+                    var m = GetMaterial(c, mn); n = m.IndexAt; what = m.Name;
+                }
+                else if (type == "crystal")
+                {
+                    var cv = e.Json["crystal"];
+                    if (cv == null || cv.Kind != JsonKind.String) throw new JsonException("ghosts on a crystal defined inline need ghosts.material");
+                    var cm = Crystals.CrystalLibrary.Get(cv.AsString(), e.Json.GetDouble("temperatureC", double.NaN));
+                    n = w => { var o = new double[1]; cm.Nx.Evaluate(new[] { w }, o); return o[0]; }; what = cm.Name + " (x / ordinary index)";
+                }
+                else
+                {
+                    string host = e.Json.GetString("host");
+                    if (host == null && e.Json.Has("medium")) { var gm = Gain.GainMedium.FromJson(e.Json["medium"], c.Reg, "element " + e.Id + ".medium"); host = gm.Host; }
+                    var m = GetMaterial(c, host ?? throw new JsonException("ghosts on a gain element need its host (or ghosts.material)")); n = m.IndexAt; what = m.Name;
+                }
+                L = type == "lens" ? Num(c, e, "thicknessM", 0) : ce.LengthM > 0 ? ce.LengthM : Num(c, e, "lengthM", 0);
+                if (!(L > 0)) throw new JsonException("ghosts on a " + type + " need its length (thicknessM for a lens)");
+                double Rf(double nn) => Math.Pow((nn - 1) / (nn + 1), 2);
+                double rFront = go.GetDouble("frontReflectance", double.NaN), rBack = go.GetDouble("backReflectance", double.NaN);
+                var nIn = n; double LIn = L;
+                rt = w =>
+                {
+                    double nw = nIn(w);
+                    if (double.IsNaN(nw)) return (Complex.Zero, Complex.Zero);
+                    double rf = Math.Sqrt(double.IsNaN(rFront) ? Rf(nw) : rFront), rb = Math.Sqrt(double.IsNaN(rBack) ? Rf(nw) : rBack);
+                    var g = Complex.FromPolarCoordinates(rf * rb, 2 * nw * w * LIn / Cl);
+                    return (g, g);
+                };
             }
-            double L = type == "lens" ? Num(c, e, "thicknessM", 0) : ce.LengthM > 0 ? ce.LengthM : Num(c, e, "lengthM", 0);
-            if (!(L > 0)) throw new JsonException("ghosts on a " + type + " need its length (thicknessM for a lens)");
             double n0 = n(c.Omega0);
-            double Rf(double nn) => Math.Pow((nn - 1) / (nn + 1), 2);
-            double rFront = go.GetDouble("frontReflectance", double.NaN), rBack = go.GetDouble("backReflectance", double.NaN);
-            Func<double, (Complex, Complex)> rt = w =>
-            {
-                double nw = n(w);
-                if (double.IsNaN(nw)) return (Complex.Zero, Complex.Zero);
-                double rf = Math.Sqrt(double.IsNaN(rFront) ? Rf(nw) : rFront), rb = Math.Sqrt(double.IsNaN(rBack) ? Rf(nw) : rBack);
-                var g = Complex.FromPolarCoordinates(rf * rb, 2 * nw * w * L / Cl);
-                return (g, g);
-            };
             double h = c.Omega0 * 1e-4;
             double ng = n0 + c.Omega0 * (n(c.Omega0 + h) - n(c.Omega0 - h)) / (2 * h);
-            double delay = 2 * ng * L / Cl;
-            double wedge = go.GetDouble("wedgeDeg", 0) * Math.PI / 180, lam0 = 2 * Math.PI * Cl / c.Omega0;
+            double delay = 2 * ng * L * cos2 / Cl;
+            double wedge = go.Has("wedgeDeg") ? go.GetDouble("wedgeDeg", 0) * Math.PI / 180 : faceWedge, lam0 = 2 * Math.PI * Cl / c.Omega0;
             double wBeam = go.GetDouble("beamRadiusM", c.Track != null ? Math.Max(c.Track.RadiusX, c.Track.RadiusY) : double.NaN);
             var ov = new double[orders];
-            for (int k = 1; k <= orders; k++) ov[k - 1] = go.Has("overlap") ? go.GetDouble("overlap", 1) : GhostTerm.Overlap(0, 2 * k * n0 * wedge, wBeam, lam0);
-            var gt = new GhostTerm(rt, ov, new double[] { 1, 0, 0, 1 }, delay);
+            for (int k = 1; k <= orders; k++) ov[k - 1] = go.Has("overlap") ? go.GetDouble("overlap", 1) : GhostTerm.Overlap(k * shift, 2 * k * n0 * wedge, wBeam, lam0);
+            var gt = new GhostTerm(rt, ov, ghostBasis ?? new double[] { 1, 0, 0, 1 }, delay);
             ce.Post.Add(gt);
             ce.SatelliteDelayS = Math.Max(ce.SatelliteDelayS, orders * delay);
             var (g0, _) = rt(c.Omega0);
-            for (int k = 1; k <= orders; k++) ce.Satellites.Add((k * delay, Math.Pow(g0.Magnitude * g0.Magnitude, k) * ov[k - 1] * ov[k - 1]));
-            ce.Notes.Add(string.Format(CultureInfo.InvariantCulture, "ghost of the end faces ({0}): +{1:G4} ps per round trip, relative intensity {2:G3} x overlap {3:G3}",
-                what, delay * 1e12, g0.Magnitude * g0.Magnitude, ov[0] * ov[0]));
-            c.Out.Provenance.Record("element:" + e.Id, "ghosts", gt.Description, gr?.Source ?? ModelSource.SystemData, gr?.Origin ?? "system file");
+            void Finish()
+            {
+                for (int k = 1; k <= orders; k++) ce.Satellites.Add((k * delay, Math.Pow(g0.Magnitude * g0.Magnitude, k) * ov[k - 1] * ov[k - 1]));
+                ce.Notes.Add(string.Format(CultureInfo.InvariantCulture, "ghost of the end faces ({0}): +{1:G4} ps per round trip, relative intensity {2:G3} x overlap {3:G3}",
+                    what, delay * 1e12, g0.Magnitude * g0.Magnitude, ov[0] * ov[0]));
+                c.Out.Provenance.Record("element:" + e.Id, "ghosts", gt.Description, gr?.Source ?? ModelSource.SystemData, gr?.Origin ?? "system file");
+            }
+            // curved faces: the ghost's round trip focuses or defocuses it (the faces act as mirrors from inside), so its q no longer matches
+            // the main beam's; the q-mismatch overlap is found once the tracker knows the beam at the back vertex (flat faces: the formula above)
+            bool curved = ce.Faces != null && ce.Faces.Inside != null && ce.Faces.Curved && !go.Has("overlap") && c.Track != null;
+            if (curved && (c.Track.M2x > 1 || c.Track.M2y > 1))
+            {
+                ce.Notes.Add("ghosts: the beam has M^2 > 1, so the overlap of the curved faces' ghost leaves out its focusing (shift and tilt only); give ghosts.overlap if it matters");
+                curved = false;
+            }
+            if (!curved)
+            {
+                // flat faces reflect without power: the overlap also has the defocus of the extra path (a lens's surfaces are curved: not this)
+                bool tilted = ce.Faces?.Inside != null && ce.Faces.Tilted;
+                double theta = tilted ? ce.Faces.FrontTiltRad : 0, thetaT = tilted ? ce.Faces.InternalAngle(c.Omega0) : 0;
+                if (type == "lens" || ce.Faces?.Curved == true || !FlatGhostDefocusApplies(c, ce, go, tilted && (ce.Faces.WedgeRad != 0 || wedge != 0))) { Finish(); return; }
+                double df = L * Math.Cos(thetaT);   // the plate thickness of an element of carrier path L
+                double wUser = go.GetDouble("beamRadiusM", double.NaN);
+                Func<BeamState, int, double> flat = (at, k) => FlatGhostOverlap(at, n0, df, theta, thetaT, k, true, k * shift, wUser, lam0);
+                ce.AfterTracking.Add(() =>
+                {
+                    // the plane of incidence of an element's faces is x-z (TrackFace)
+                    for (int k = 1; k <= orders; k++) ov[k - 1] = GhostTerm.Overlap(0, 2 * k * n0 * wedge, wBeam, lam0) * flat(ce.BeamOut, k);
+                    gt.OverlapFor = carried =>
+                    {
+                        var at = CarriedBeam.To(ce, carried, ce.BeamOut);
+                        if (at == null) return null;
+                        var front = CarriedBeam.Inside(ce, carried);
+                        double w = go.GetDouble("beamRadiusM", Math.Max(front.RadiusX, front.RadiusY));
+                        return Enumerable.Range(1, orders).Select(k => GhostTerm.Overlap(0, 2 * k * n0 * wedge, w, lam0) * flat(at, k)).ToArray();
+                    };
+                    Finish();
+                });
+                return;
+            }
+            var fsC = ce.Faces; double Lc = L;
+            ce.AfterTracking.Add(() =>
+            {
+                var b = ce.BeamAtBackVertex;
+                if (b != null)
+                {
+                    double wB = go.GetDouble("beamRadiusM", Math.Max(b.RadiusX, b.RadiusY));
+                    double wUser = go.GetDouble("beamRadiusM", double.NaN);
+                    for (int k = 1; k <= orders; k++)
+                        ov[k - 1] = CurvedGhostOverlap(fsC, b, n0, Lc, c.Omega0, k, k * shift, wUser) * GhostTerm.Overlap(0, 2 * k * n0 * wedge, wB, lam0);
+                    ce.Notes.Add("ghosts: curved faces -- the overlap includes the q mismatch of the ghost, focused by the faces as mirrors from inside (Gaussian overlap at the back vertex)");
+                    gt.OverlapFor = carried =>
+                    {
+                        var at = CarriedBeam.To(ce, carried, ce.BeamAtBackVertex);
+                        if (at == null) return null;
+                        double w = go.GetDouble("beamRadiusM", Math.Max(at.RadiusX, at.RadiusY));
+                        return Enumerable.Range(1, orders).Select(k =>
+                            CurvedGhostOverlap(fsC, at, n0, Lc, c.Omega0, k, k * shift, wUser) * GhostTerm.Overlap(0, 2 * k * n0 * wedge, w, lam0)).ToArray();
+                    };
+                }
+                Finish();
+            });
+        }
+
+        /// <summary>
+        /// Field overlap of the ghost of order k with the main beam (x tangential, y sagittal), both at the back vertex inside the element:
+        /// the ghost is the main beam (reduced q at the back vertex) after k round trips: reflection at the back face from inside (reduced C = +2 n / R2,
+        /// Smith sign), the length L back (B = L / n), reflection at the front face from inside (C = -2 n / R1), the length L forward. A tilted face
+        /// reflects with the tangential power 2 n / (R cos th) and the sagittal 2 n cos th / R at the angle th inside. Parallel tilted faces also
+        /// take off the shorter air path of the displaced exit point, so that with no curvature this is <see cref="FlatGhostDefocus"/> (wedged
+        /// faces: the plain path, approximate). The overlap is (eta_x eta_y)^(1/4), eta from
+        /// <see cref="Optics.FaceCurvature.GaussianOverlap"/>, times <see cref="Optics.FaceCurvature.ShiftFactor"/> in the tangential axis; <paramref name="shiftM"/> is
+        /// the displacement outside the element (its tangential size inside is that times cos theta_t / cos theta, as is a user radius).
+        /// </summary>
+        private static double CurvedGhostOverlap(Optics.FaceSet fs, Optics.BeamState atBack, double n, double L, double omega0, int k,
+            double shiftM, double userRadiusM)
+        {
+            double thB = fs.Tilted ? fs.BackIncidence(omega0) : 0, thF = fs.Tilted ? fs.InternalAngle(omega0) : 0;
+            double P(double r, double cosFactor) => double.IsInfinity(r) ? 0 : 2 * n * cosFactor / r;
+            double cbX = P(fs.Back.RadiusXM, 1 / Math.Cos(thB)), cbY = P(fs.Back.RadiusYM, Math.Cos(thB));
+            double cfX = -P(fs.Front.RadiusXM, 1 / Math.Cos(thF)), cfY = -P(fs.Front.RadiusYM, Math.Cos(thF));
+            Complex Trip(Complex q, double cb, double cf)
+            {
+                q = q / (cb * q + 1); q += L / n;            // back face as a mirror, then L back
+                q = q / (cf * q + 1); q += L / n;            // front face as a mirror, then L forward
+                return q;
+            }
+            Complex gx = atBack.Qx, gy = atBack.Qy;
+            for (int j = 0; j < k; j++) { gx = Trip(gx, cbX, cfX); gy = Trip(gy, cbY, cfY); }
+            if (fs.Tilted && fs.WedgeRad == 0)
+            {
+                // the ghost leaves the back face displaced along it, so its air path to a common plane is shorter by 2 L sin^2(theta) / n per round
+                // trip (reduced, outside); inside the glass the tangential axis is that times (cos theta_t / cos theta)^2
+                double s = Math.Sin(fs.FrontTiltRad), a = Math.Cos(thF) / Math.Cos(fs.FrontTiltRad), air = 2 * k * L * s * s / n;
+                gx -= air * a * a; gy -= air;
+            }
+            double mag = fs.Tilted ? Math.Cos(thF) / Math.Cos(fs.FrontTiltRad) : 1, lambda = 2 * Math.PI * Cl / omega0;
+            return Math.Pow(Optics.FaceCurvature.GaussianOverlap(atBack.Qx, gx) * Optics.FaceCurvature.GaussianOverlap(atBack.Qy, gy), 0.25)
+                 * Optics.FaceCurvature.ShiftFactor(atBack.Qx, gx, mag * shiftM, mag * userRadiusM, lambda);
         }
 
         // ================================================================================== thin-film polariser
@@ -349,17 +569,17 @@ namespace UltrafastEngine.Engine
                 var stack = new StackCoating(layers, string.Format(CultureInfo.InvariantCulture, "TFP stack (HL)^{0}H at {1:G4} deg, {2:G4} nm", pairs, aoi * 180 / Math.PI, lamD * 1e9));
                 ce.Surface.Coating = stack.Description;
                 if (output == "reflected")
-                    ce.Pre.Add(new InterfaceTerm(ce.Label, medium, sub, stack, "reflect", _ => aoi, basis));
+                    ce.Pre.Add(new InterfaceTerm(ce.Label, medium, sub, stack, "reflect", _ => aoi, basis) { AngleResolved = c.Run.Physics.AngleResolvedCoatings });
                 else
                 {
-                    ce.Pre.Add(new InterfaceTerm(ce.Label + " coating", medium, sub, stack, "refract", _ => aoi, basis));
+                    ce.Pre.Add(new InterfaceTerm(ce.Label + " coating", medium, sub, stack, "refract", _ => aoi, basis) { AngleResolved = c.Run.Physics.AngleResolvedCoatings });
                     double d = Num(c, e, "thicknessM", 3e-3);
                     var thetaT = InternalAngle(medium, sub, aoi);
                     double L = d / Math.Cos(thetaT(c.Omega0));
                     CompileBulk(c, Inner(c, e, subName, L), ce, false);
                     AddTiltedPath(c, ce, medium, sub, d, aoi);
                     ce.LengthM = L;
-                    ce.Post.Add(new InterfaceTerm(ce.Label + " back", sub, medium, CoatingFrom(c, e, "coatingBack"), "refract", thetaT, basis));
+                    ce.Post.Add(new InterfaceTerm(ce.Label + " back", sub, medium, CoatingFrom(c, e, "coatingBack"), "refract", thetaT, basis) { AngleResolved = c.Run.Physics.AngleResolvedCoatings });
                     ce.TrackingIndex = sub.IndexAt(c.Omega0);
                 }
                 // design check at the carrier
@@ -450,6 +670,7 @@ namespace UltrafastEngine.Engine
             double axis = Angle(c, e, "axis", 0);
             var t = new BirefringentPlateTerm(ce.Label, mo, me, d1, d2, axis);
             ce.Pre.Add(t);
+            ce.InsideMaterial = mo;   // faces: one isotropic index (the ordinary one)
             ce.LengthM = d1 + d2;
             ce.TrackingIndex = 0.5 * (mo.IndexAt(c.Omega0) + me.IndexAt(c.Omega0));
             double g0 = t.RetardanceRad(c.Omega0) / (2 * Math.PI);

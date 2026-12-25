@@ -362,6 +362,10 @@ namespace UltrafastEngine.Plugins.Fitting
             bool batch = batchMode == "on" || (batchMode == "auto" && EnsembleGate.DeviceAvailable(run.ComputeBackend));
             var gates = new List<EnsembleGate>();
             bool warm = fo.GetBool("warmStart", true);
+            // residuals of a model with callbacks come from user code: never kept (docs/reference/models.md#callbacks-and-caches)
+            var callbacks = CallbackUse.Of(system, run);
+            string callbackNote = warm && callbacks.Any ? callbacks.Note("the fit warm-start cache is off") : null;
+            if (callbackNote != null) warm = false;
             if (warm) WarmStartCache.Shared.Configure((long)(Math.Max(0, fo.GetDouble("warmStartMB", 64)) * (1 << 20)));
             int warmHits = 0;
             // one condition at one parameter vector: write the values into copies of the files, compile, run (or take the residuals of an identical earlier evaluation)
@@ -642,6 +646,7 @@ namespace UltrafastEngine.Plugins.Fitting
             best.ElapsedS = clock.Elapsed.TotalSeconds;
             best.Notes.Add(string.Format(CultureInfo.InvariantCulture, "fit ({0}): chi^2 {1:G4} -> {2:G4} in {3} iterations ({4} runs)", estimator.Name, rep.Chi2Initial, rep.Chi2Final, rep.Iterations, evals));
             if (gates.Count > 0) best.Notes.Add(string.Format(CultureInfo.InvariantCulture, "fit batching: {0} element propagations in {1} device launches (largest {2} members)", gates.Sum(g => g.Members), gates.Sum(g => g.Launches), gates.Max(g => g.Largest)));
+            if (callbackNote != null) best.Notes.Add(callbackNote);
             if (warmHits > 0) best.Notes.Add("fit warm start: " + warmHits + " of " + (evals + warmHits) + " condition evaluations came from the content-keyed cache (" + WarmStartCache.Shared.Count + " entries kept)");
             foreach (var w in rep.Warnings) best.Warnings.Add("Fit: " + w);
             return best;

@@ -2,7 +2,7 @@
 
 A 150 fs, 1 nJ sech² pulse at 1030 nm is stretched to 233.6 ps by a grating pair, trimmed by a gain-narrowing filter and recompressed to 268.8 fs, within 0.2 % of the 268.4 fs transform limit of the narrowed spectrum, with 45.38 % of the energy left.
 
-**The story.** A chirped-pulse-amplification (CPA) line built from analytic elements: a Treacy grating-pair stretcher, a gain-narrowing
+A chirped-pulse-amplification (CPA) line built from analytic elements: a Treacy grating-pair stretcher, a gain-narrowing
 filter and a YAG crystal standing in for the amplifier, a second grating pair as the compressor and chirped mirrors that cancel the
 rest of the dispersion. Stretching keeps the peak power low where the amplifier sits. The check is internal: the compressor and the
 chirped mirrors must cancel the stretcher's GDD and TOD, so the output must sit at its transform limit (temporal Strehl ratio 1).
@@ -14,14 +14,18 @@ resulting `.ufs` instead.
 *Left: spectrum in and out (the filter trims it). Middle: the stretched pulse as a 20 ps photodiode sees it. Right: the compressed
 pulse. `python plot.py` draws the figure from `results/`.*
 
-**Layout** (`cpa.ufs`, `run.json`): `stretcher` and `compressor` (`gratingPair`), a `probe` after the stretcher, `gain_narrowing` (filter),
+## What it models
+
+In `cpa.ufs`, `run.json`: `stretcher` and `compressor` (`gratingPair`), a `probe` after the stretcher, `gain_narrowing` (filter),
 a `crystal` (bulk YAG) and `cm` (`chirpedMirror`). Pulse: `sech2`, `centerWavelengthM` = 1.03e-6, `durationFwhmS` = 150e-15,
 `energyJ` = 1e-9, `repRateHz` = 50e6. Instruments, where you would put them on the table: a spectrometer and an autocorrelator at the
 input; a photodiode (`scope`, `riseTimeS` = 20e-12), a spectrometer and a virtual Wigner distribution after the stretcher
 (`probe_stretched`); a spectrometer, an autocorrelator, a virtual field probe and the ideal compressor (`residual`) at the end. The
 grid is sized automatically from the stretcher's group-delay spread (N = 262144, window 3277 ps, dt = 12.5 fs). About 3 s.
 
-**Run it** in the example folder. The two tabs run the same simulation and print the same key numbers.
+## Run it
+
+Run it in the example folder. The two tabs run the same simulation and print the same key numbers.
 
 === "CLI"
 
@@ -73,7 +77,7 @@ grid is sized automatically from the stretcher's group-delay spread (N = 262144,
     stretched pulse 233.6 ps, temporal Strehl after the compressor 1.00
     ```
 
-**What it shows.**
+## What you get
 
 * **Stretching:** the 150 fs input becomes 233.6 ps at the photodiode (`photodiode_stretched`, `fwhmS`). The Wigner panel shows the
   ~230 ps linear chirp the stretcher imposes.
@@ -85,7 +89,9 @@ grid is sized automatically from the stretcher's group-delay spread (N = 262144,
   optimal is `compressorGddS2` and `compressorTodS3` there.
 * **Grid:** the notes printed at the start say why the window is 3277 ps; `edgeEnergyFraction` in the summary should be about 0.
 
-**Limits.** The line is linear (B = 0 rad): no nonlinearity, no gain saturation and no spatial chirp. The amplifier is a
+## Limits
+
+The line is linear (B = 0 rad): no nonlinearity, no gain saturation and no spatial chirp. The amplifier is a
 filter and a crystal, not a gain model; see [Yb multipass CPA](../yb-multipass-cpa/README.md) for real gain and the
 [four-grating compressor](../four-grating-compressor/README.md) for spatial chirp. Grating pairs are the analytic Treacy model;
 [gratings](../../../reference/components.md) describes the ray-traced one.

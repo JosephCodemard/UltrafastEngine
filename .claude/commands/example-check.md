@@ -10,6 +10,6 @@ python3 build/example_check.py $ARGUMENTS                  # add --against HEAD 
 ```
 
 The script (`build/example_check.py`, read its docstring) runs every command of the example READMEs and tutorials in strict mode and
-checks the quoted output blocks and `key | number` table rows. Examples 07 and cpp are manual. Prose and prose tables are not
+checks the quoted output blocks and `key | number` table rows. `Interop/zemax-workflow` and `Interop/cpp` are manual. Prose and prose tables are not
 checked: when `--against` shows a change, update them by hand and explain any change larger than noise in the README or CHANGELOG.
 Plain ``` blocks count as expected output: use ```text for anything else.

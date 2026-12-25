@@ -11,7 +11,7 @@
     python build/setup.py --python --check             # build, then smoke-test (CLI runs, `import ultrafast`, plugins listed)
     python build/setup.py --doctor                     # what is installed here (dotnet, python, mono, C toolchain) and what you can build
 
-Wrappers: ./setup.sh (macOS / Linux), setup.bat (Windows). Release packages for other computers: ./build.sh (docs/releasing.md);
+Wrappers: ./setup.sh (macOS / Linux), setup.bat (Windows). Release packages for other computers: ./build.sh (docs/contributing/releasing.md);
 installing a release: install.py. Guide: docs/install.md.
 Main functions: ``main``, ``build_cli``, ``build_python``, ``build_cpp``, ``refresh_plugin``, ``check``, ``doctor``.
 """

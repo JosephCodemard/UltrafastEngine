@@ -9,9 +9,10 @@ The line data are **not** part of the plugin or the engine: HITRAN has its own t
 
 ## Install and get the data
 
-The plugin ships with the engine packages (`--plugins hitran`; the NativeAOT C library and the Python hosted engine have it
-compiled in). Download the lines with the HITRAN API (`pip install hitran-api`; the module is `hapi`, or `hapi2` in the newer
-release):
+It comes with `pip install ultrafast-engine`; otherwise use `install.sh --plugins hitran` (source builds: `--plugins hitran`; the NativeAOT C
+library has it compiled in). Download the lines with the HITRAN API (`pip install hitran-api`; the module is
+`hapi`, or `hapi2` in the newer release). **You download the data yourself, under HITRAN's terms of use** ([hitran.org](https://hitran.org));
+this project never redistributes them and the repository holds none:
 
 ```bash
 python -m ultrafast_hitran download H2O                       # 6500-14000 cm-1 (714-1538 nm), main isotopologues
@@ -173,11 +174,16 @@ The cost of the model is the line sum: one complex Voigt value w(z) per line and
 costs nothing extra (the same w(z) gives n and alpha), and building the grid is negligible. With real lines (202 412 H2O and CO2 lines,
 6500-14000 cm-1) a 2 ns delayed-light grid (N = 262 144, step 0.017 cm-1) needs about 3.5 x 10^8 values of w(z).
 
+**Many elements.** The grid planner estimates the B-integral from the group delay of the elements before each nonlinear element. Each element's
+group delay is evaluated once per frequency and reused, so the compile time grows in proportion to the number of elements. A 47-element multipass cell
+in hitran air (24 gaps, 12 nonlinear plates, N = 16 384) compiled and ran in 72 s before this and takes 10 s now; with the pedestal decomposition
+(each run compiles again) 739 s became 83 s (Apple M3, line subset fetched into `docs/assets/hitran` with `fetch_subset.py`; the results are identical).
+
 **What the plugin does about it.**
 
 * **Parallel sum over frequency bins.** Each block of 512 bins is summed by one thread, over the lines whose cutoff window contains the bin
   (found by two pointers on the sorted line centres), in the order of the centres. The result does not depend on the number of threads and,
-  on an ascending axis (every engine grid), equals the earlier serial loop over lines bit for bit; an unsorted axis is sorted first. The thread count follows the engine's (`ParallelismSettings.MaxDegreeOfParallelism`).
+  on an ascending axis (every engine grid), equals the serial loop over lines bit for bit; an unsorted axis is sorted first. The thread count follows the engine's (`ParallelismSettings.MaxDegreeOfParallelism`).
 * **Per-line quantities once per gas state.** Strength, Lorentz and Doppler widths and the Voigt prefactor are computed once per
   (temperature, pressure, composition, line scale); line files and partition files are parsed once per (path, size, last-write time, range).
 * **Identical air paths share one line sum.** A multipass, Herriott or MPC cell applies the same air on every pass, and each gap with its
@@ -193,8 +199,8 @@ costs nothing extra (the same w(z) gives n and alpha), and building the grid is 
   cache existed; use it only to check a result. A file is recognised by path, size and last-write time: a file replaced by one of the same
   size and time stamp (`cp -p`, `rsync -t`) is not noticed until the process restarts (the line sums themselves are keyed by content).
 
-**Measured** on an Apple M3 (8 cores: 4 performance, 4 efficiency), macOS, .NET 10.0.402, Release, on 2026-11-30 (before) and
-2026-12-01 (after), with the real lines above (22 °C, 45 % humidity, 420 ppm CO2, cutoff 25 cm-1), a 1030 nm, 100 fs, 1 µJ pulse and
+**Measured** on an Apple M3 (8 cores: 4 performance, 4 efficiency), macOS, .NET 10.0.402, Release, on 2026-11-30 (baseline) and
+2026-12-01 (current), with the real lines above (22 °C, 45 % humidity, 420 ppm CO2, cutoff 25 cm-1), a 1030 nm, 100 fs, 1 µJ pulse and
 `grid.tail` of 2 ns (main N = 512). Command (the opt-in test prints the rows; the lines are read from `ULTRAFAST_HITRAN_DIR` or
 `~/.ultrafast/hitran`):
 
@@ -202,7 +208,7 @@ costs nothing extra (the same w(z) gives n and alpha), and building the grid is 
 ULTRAFAST_HITRAN_BENCH=1 dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll HitranSpeedTests.Benchmark
 ```
 
-| case | before | after | speed-up |
+| case | baseline | current | speed-up |
 |---|---|---|---|
 | line sum, N = 4096 (10 ps window) | 0.13 s | 0.015 s | 9 |
 | line sum, N = 262 144 (2 ns), 1 thread | 3.2 s | 3.0 s | 1.1 |
@@ -247,7 +253,7 @@ tail) with the cache on and off, bit for bit.
 `pip install hitran-api`) and lets HAPI -- the HITRAN team's own code, with TIPS partition sums -- compute its Voigt absorption coefficient at 250, 296 and
 350 K; the opt-in test `HitranTests.AgainstHapi_RealLines_AgreeWithTheReferenceImplementation`
 (`ULTRAFAST_HITRAN_VALIDATE_DIR=DIR`) compares the plugin with it. With the same wing cutoff as HAPI's default (`cutoffCm1: 5`, 50 half widths), results of
-the run of 2026-10-29 (repeated on 2026-12-01 after the speed work of [Speed](#speed) for the H2O and CO2 bands, with HAPI 1.3 on the
+the run of 2026-10-29 (repeated on 2026-12-01 for the H2O and CO2 bands, with HAPI 1.3 on the
 tables already downloaded: the same ratios, 0.995 - 1.004 integrated, worst point 1.1 - 3.2 %):
 
 | band | lines (points on a line) | integrated absorption, plugin / HAPI | worst point on a line |

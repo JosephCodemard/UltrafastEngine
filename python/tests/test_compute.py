@@ -1,6 +1,6 @@
 """Compute back-ends from Python: devices(), set_default_backend(), the compute() builder, and -- when a CUDA or
 OpenCL device with double precision is present (on a machine without a GPU: pip install pocl-binary-distribution,
-docs/testing.md) -- a run on the device that must match the CPU run to 1e-9."""
+docs/contributing/testing.md) -- a run on the device that must match the CPU run to 1e-9."""
 import numpy as np
 import pytest
 
@@ -35,6 +35,16 @@ def test_devices_lists_the_cpu_first():
 
 
 @requires_engine
+def test_cpu_math_is_selected_and_reported():
+    """compute.cpuMath through the builder, set_default_backend and devices()."""
+    assert b.compute(cpu_math="managed")["cpuMath"] == "managed"
+    try:
+        assert uf.set_default_backend(cpu_math="managed")["cpuMath"] == "managed"
+        assert uf.devices()["cpuMath"] == "managed"
+    finally:
+        assert uf.set_default_backend(cpu_math="auto")["cpuMath"] in ("managed", "accelerate")
+
+
 def test_set_default_backend_round_trip():
     before = uf.devices()["defaultBackend"]
     try:

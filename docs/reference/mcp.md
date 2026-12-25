@@ -1,7 +1,7 @@
 # MCP server and agent pack
 
-`ultrafast-mcp` is a local [Model Context Protocol](https://modelcontextprotocol.io) server for agents that cannot or should not run a shell (decision E8).
-It ships in the wheel (`pip install --pre ultrafast-engine`, version 1.0.0), needs no other package, speaks JSON-RPC 2.0 over stdio only (no network port) and is limited to
+`ultrafast-mcp` is a local [Model Context Protocol](https://modelcontextprotocol.io) server for agents that cannot or should not run a shell.
+It ships in the wheel (`pip install ultrafast-engine`, version 1.0.0), needs no other package, speaks JSON-RPC 2.0 over stdio only (no network port) and is limited to
 one workspace folder. It speaks the stateless revision 2026-07-28 (`server/discover`, per-request `_meta`) and the handshake revisions
 2025-11-25, 2025-06-18, 2025-03-26 and 2024-11-05 (`initialize`), so current clients work. Use it when an agent drives the engine through tool calls.
 
@@ -38,7 +38,7 @@ The server has sixteen tools:
 | `run` | one propagation; arguments `system`, `run`, `name`, `fidelity`. Writes `.ultrafast-mcp/<name>/`; returns the output pulse, per-element B-integral and fluence, instrument values, `warnings`, `validity`, the `fidelityReport` and advice |
 | `scan` | a grid of 1 to 4 `axes` (`{path: [values]}`, at most 400 points) and 1 to 20 `outputs`; `parallel` (1 to 4 points at once, default 1) and `fidelity`. Returns the output arrays |
 | `explain_warning` | what a warning text (`warning`) or a validity code (`code`) means and what to do |
-| `compare_to_measured` | runs a system whose instruments carry `measured` recordings and returns only the agreement per instrument: chi2, reduced chi2, rms error, scalar deviations, the notes (units, background, points left out); `name` also saves the results |
+| `compare_to_measured` | runs a system whose instruments carry `measured` recordings and returns only the agreement per instrument: chi-squared, reduced chi-squared, rms error, scalar deviations, the notes (units, background, points left out); `name` also saves the results |
 | `fit` | a run spec with a `fit` section (fitting plugin): returns the fitted values with uncertainties and χ² before / after, writes `.ultrafast-mcp/<name>/` with the fitted system; `timeBudgetS` (at most the server budget) kills a slow fit, the next call works |
 | `study` | a parameter study through `uf.study`. `mode`: `scan` (`sampling` grid, random, lhs or sobol; `samples` for the last three, default 64), `optimize` (`objective`: `{output, goal: min or max or target, target?, maxEvaluations?}`; `maxEvaluations` defaults to 100 here (200 in a [study file](studies.md))) or `sensitivity` (`{method: local or sobol, samples?}`). 1 to 4 `parameters` `{path, min, max, points}` (or `values`, `scale`), 1 to 20 `outputs` like `pulse:end/fwhmS`; `seed`, `parallel`, `fidelity`. At most 400 evaluations; returns the rows and the analysis |
 | `backward` | backward propagation (fitting plugin): a run spec with a `backward` section whose pulse is the field measured downstream; writes `.ultrafast-mcp/<name>/` including `reconstructed-pulse.json` and returns the steps, the instrument values at the planes upstream and warnings |
@@ -161,7 +161,7 @@ instrument; read warnings and validity; compare then fit; plot and report; optim
 * `run_live.py --transcript FILE` runs nothing: it scores a saved transcript (the standard output of the agent's JSON mode). The format is detected, or given with `--agent`; the eval is
   the first dotted part of the file name (`quick-then-confirm.run1.jsonl`) or `--only ID`. Exit code 1 when a mandatory eval fails a checked criterion.
 
-How the owner runs a live score (each writes the transcripts it scored with `--out`):
+How to run a live score (each writes the transcripts it scored with `--out`):
 
 | agent | command | transcript format read |
 |---|---|---|

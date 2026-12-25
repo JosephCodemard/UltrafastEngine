@@ -25,8 +25,9 @@ namespace UltrafastEngine.Transverse
     /// crystal (<see cref="NonlinearMedium.HasCubicAnisotropy"/>), the anisotropic delta_ijkl term that generates the
     /// cross-polarised wave (XPW), with the same arithmetic as the 1-D <see cref="Physics.EnvelopeProblem"/>.
     /// </summary>
-    public sealed class SpatialEnvelopeProblem : IPropagationProblem, IStaticRate
+    public sealed class SpatialEnvelopeProblem : IPropagationProblem, IStaticRate, Physics.ISampledSignals
     {
+        public Models.SignalSet SampledSignals => _signals;
         /// <summary>Phase / attenuation rate (1/m) of the position-dependent terms where the beam is (step control; not part of the B-integral).</summary>
         public double StaticPhaseRate { get; private set; }
         private readonly FrequencyGrid _g;
@@ -35,6 +36,8 @@ namespace UltrafastEngine.Transverse
         private readonly Complex[] _ramanKernelFreq, _ramanAnisoFreq;
         private readonly double _k0, _tArrival0, _tauElement;
         private readonly string _id;
+        /// <summary>The signals the extra responses read, callback signals sampled once in the constructor, before the parallel loops; null when none.</summary>
+        private readonly Models.SignalSet _signals;
         private readonly SpatialProperties _props;
         private readonly double[] _dnStatic, _alphaStatic, _n2Static; // per point, when independent of z
         private readonly double[] _omegaOverC;
@@ -48,20 +51,50 @@ namespace UltrafastEngine.Transverse
         public bool Vector { get; }
         private readonly int _block;
         private readonly double[] _uppe;   // UPPE nonlinear coupling factor n(w) w / (c k_z) per (mode, frequency), or null
+        private readonly bool _long;       // longitudinal field E_z in the Kerr term and projection on the transverse plane of each plane wave (cartesian, uppe, electronic Kerr)
+        private readonly double[] _kzGrid; // k_z per (mode, frequency), 0 for an evanescent mode or omega <= 0 (longitudinal only)
+        private readonly double[] _kGrid;  // k = n(w) w / c per bin (longitudinal only)
         private readonly int[] _nonPositive;   // grid bins at omega <= 0: the drive is kept off them (WP fix-8a, as EnvelopeProblem since WP P11)
+
+        // n2Spectrum: q(omega) per bin (the chi(3) group is evaluated from q E and its rate multiplied by q); with terms outside that group, two
+        // problems whose rates add (as EnvelopeProblem)
+        private readonly double[] _kerrQ;
+        private readonly SpatialEnvelopeProblem _chi3, _rest;
+        private bool _kerrQChecked;
 
         public SpatialEnvelopeProblem(FrequencyGrid grid, ITransverseBasis basis, NonlinearMedium medium, double lengthM, double[] ph1D, double[] amp1D,
             Func<double, double> indexAt, bool paraxial, double tArrivalAtStart, double elementCarrierGroupDelay, string elementId, SpatialProperties props = null,
-            bool vector = false, double[] ph1DY = null, double[] amp1DY = null, bool uppe = false)
+            bool vector = false, double[] ph1DY = null, double[] amp1DY = null, bool uppe = false, bool longitudinal = false)
         {
+            if (longitudinal)
+            {
+                CheckLongitudinal(basis, medium, props, uppe, elementId);
+                vector = true;   // an x input generates y through k_y in the projection
+            }
+            _long = longitudinal;
             if (!vector && medium != null && medium.IsActive && medium.HasCubicAnisotropy)
                 throw new InvalidOperationException("A cubic-anisotropic Kerr medium needs vector (x, y) propagation on the transverse grid: the orthogonal wave (XPW) would be lost.");
+            if (vector && Materials.RotationalRamanResponse.Unwrap(medium?.Rotational) is Materials.RotationalRamanResponse vibr && vibr.VibrationalLineCount > 0)
+                throw new InvalidOperationException("Element '" + elementId + "': the vibrational (Q-branch) Raman response of a gas is scalar: it is not defined for two polarisation components. Use a linearly polarised pulse (transverse.polarization \"scalar\") or switch it off (vibrationalRaman: false).");
             if (medium?.SpectralWeight != null)
                 throw new InvalidOperationException("a spectral weight of the nonlinear rate (a coating Kerr path) is defined for the 1-D envelope problem only, not on a transverse grid");
+            if (medium != null && medium.HasKerrSpectrum && (uppe || longitudinal || medium.HasCubicAnisotropy))
+                throw new InvalidOperationException("Element '" + elementId + "': n2Spectrum on a transverse grid takes the envelope equation only: transverse.equation \"uppe\", transverse.longitudinal and a cubic Kerr anisotropy are not available with it. Remove that key or n2Spectrum.");
+            if (medium != null && medium.HasKerrSpectrum)
+            {
+                if (medium.HasUnweightedTerms)
+                {
+                    var scaleOnly = props?.N2Scale == null ? null : new SpatialProperties { N2Scale = props.N2Scale };
+                    _chi3 = new SpatialEnvelopeProblem(grid, basis, medium.WeightedGroup(), lengthM, ph1D, amp1D, indexAt, paraxial, tArrivalAtStart, elementCarrierGroupDelay, elementId, scaleOnly, vector, ph1DY, amp1DY);
+                    _rest = new SpatialEnvelopeProblem(grid, basis, medium.UnweightedGroup(), lengthM, ph1D, amp1D, indexAt, paraxial, tArrivalAtStart, elementCarrierGroupDelay, elementId, props, vector, ph1DY, amp1DY);
+                }
+                else _kerrQ = medium.KerrSpectrumWeights(grid.OmegaAbsolute);
+            }
             Vector = vector;
             _props = props != null && props.Any ? props : null;
             _g = grid; _b = basis; _m = medium; LengthM = lengthM; _id = elementId;
             _tArrival0 = tArrivalAtStart; _tauElement = elementCarrierGroupDelay;
+            _signals = Models.SignalSet.ForResponses(medium?.ExtraResponses, grid.Time, _tArrival0, _tArrival0 + _tauElement);
             _k0 = grid.ReportOmega / PhysicalConstants.SpeedOfLightMPerS;
             int n = grid.N, M = basis.M;
             _block = M * n;
@@ -75,6 +108,13 @@ namespace UltrafastEngine.Transverse
             }
             else LinearRate = lx;
             if (uppe) _uppe = UppeFactor(grid, basis, indexAt);
+            if (_long)
+            {
+                _kGrid = new double[n]; _kzGrid = new double[M * n];
+                for (int i = 0; i < n; i++) { double w = grid.OmegaAbsolute[i]; double ni = w > 0 ? indexAt(w) : double.NaN; _kGrid[i] = w > 0 && !double.IsNaN(ni) ? ni * w / PhysicalConstants.SpeedOfLightMPerS : 0; }
+                for (int m = 0; m < M; m++)
+                    for (int i = 0; i < n; i++) { double kz2 = _kGrid[i] * _kGrid[i] - basis.K2[m]; _kzGrid[m * n + i] = _kGrid[i] > 0 && kz2 > 0 ? Math.Sqrt(kz2) : 0.0; }
+            }
             _nonPositive = Physics.EnvelopeProblem.NonPositiveIndices(grid.OmegaAbsolute);
             Active = (medium != null && medium.IsActive) || _props != null;
             _omegaOverC = grid.OmegaAbsolute.Select(w => w / PhysicalConstants.SpeedOfLightMPerS).ToArray();
@@ -86,6 +126,44 @@ namespace UltrafastEngine.Transverse
             }
             if (medium != null && medium.IsActive && medium.EffectiveRamanFraction > 0)
                 (_ramanKernelFreq, _ramanAnisoFreq) = Physics.EnvelopeProblem.RamanKernels(medium.Raman, grid, Vector);
+        }
+
+        /// <summary>Refusals of <c>transverse.longitudinal</c> (what it does not carry yet), each naming the element, the key and the fix.</summary>
+        private static void CheckLongitudinal(ITransverseBasis basis, NonlinearMedium medium, SpatialProperties props, bool uppe, string id)
+        {
+            string head = "Element '" + id + "': transverse.longitudinal ";
+            if (!uppe) throw new InvalidOperationException(head + "needs transverse.equation \"uppe\" (the longitudinal field belongs to the exact non-paraxial coupling). Set transverse.equation to \"uppe\" or switch transverse.longitudinal off.");
+            if (!(basis is CartesianBasis)) throw new InvalidOperationException(head + "needs transverse.model \"cartesian\": the longitudinal field of a linearly or circularly polarised beam varies as cos(phi) or exp(i phi), which the radial (order-0 Hankel) grid cannot hold. Set transverse.model to \"cartesian\".");
+            if (medium != null && medium.IsActive)
+            {
+                if (medium.EffectiveRamanFraction > 0) throw new InvalidOperationException(head + "is not included with a Raman response yet (the Raman tensor with a z component is not modelled). Set physics.raman to false or switch transverse.longitudinal off.");
+                if (medium.Rotational != null) throw new InvalidOperationException(head + "is not included with a rotational Raman response yet. Switch off the gas rotational response or transverse.longitudinal.");
+                if (medium.HasCubicAnisotropy) throw new InvalidOperationException(head + "is not included with a cubic Kerr anisotropy yet. Use an isotropic medium or switch transverse.longitudinal off.");
+                if (medium.ExtraResponses.Count > 0) throw new InvalidOperationException(head + "is not included with a plasma or user response yet (their current has no z component here). Remove the response or switch transverse.longitudinal off.");
+            }
+            if (props != null && (props.IndexChange != null || props.Absorption != null)) throw new InvalidOperationException(head + "is not included with an index or absorption profile (indexProfile, absorptionProfile, absorbing boundary) yet. Remove it or switch transverse.longitudinal off.");
+        }
+
+        /// <summary>Share of the field energy in the longitudinal component E_z = -(k_perp . E_perp) / k_z (propagating modes, positive frequencies):
+        /// sum |E_z|^2 / sum (|E_x|^2 + |E_y|^2 + |E_z|^2) of a cartesian k-space state (two blocks [Ex; Ey], layout [m * n + i]).</summary>
+        internal static double LongitudinalEnergyFraction(FrequencyGrid grid, CartesianBasis basis, Func<double, double> indexAt, Complex[] stateK)
+        {
+            int n = grid.N, M = basis.M; double ez = 0, tot = 0;
+            for (int i = 0; i < n; i++)
+            {
+                double w = grid.OmegaAbsolute[i]; double ni = w > 0 ? indexAt(w) : double.NaN;
+                if (!(w > 0) || double.IsNaN(ni) || ni <= 0) continue;
+                double k = ni * w / PhysicalConstants.SpeedOfLightMPerS;
+                for (int m = 0; m < M; m++)
+                {
+                    double kz2 = k * k - basis.K2[m]; if (kz2 <= 0) continue;
+                    var ex = stateK[m * n + i]; var ey = stateK.Length >= 2 * M * n ? stateK[M * n + m * n + i] : Complex.Zero;
+                    var z = -(basis.Kx[m] * ex + basis.Ky[m] * ey) / Math.Sqrt(kz2);
+                    double a = ex.Real * ex.Real + ex.Imaginary * ex.Imaginary + ey.Real * ey.Real + ey.Imaginary * ey.Imaginary, b = z.Real * z.Real + z.Imaginary * z.Imaginary;
+                    tot += a + b; ez += b;
+                }
+            }
+            return tot > 0 ? ez / tot : 0;
         }
 
         /// <summary>Linear rate per (k mode, frequency): L_1D + i (k_z - k) [+ i kxShift * k_x for walk-off / lateral drift].</summary>
@@ -124,7 +202,11 @@ namespace UltrafastEngine.Transverse
         /// <summary>
         /// Unidirectional pulse propagation equation (UPPE) coupling: the nonlinear polarisation drives each plane-wave
         /// component with ω² / (2 c² ε0 k_z) instead of the paraxial ω / (2 c ε0 n); relative to the envelope model this is
-        /// the factor n(ω) ω / (c k_z(ω, k⊥)) (1 on axis, larger for steep components; evanescent components are not driven).
+        /// the exact factor n(ω) ω / (c k_z(ω, k⊥)) = 1 / cos θ (1 on axis, larger for steep components). It is not clamped: it
+        /// diverges only as the angle approaches 90 degrees, where the grid must carry no energy (the element warns about the
+        /// share of energy beyond <see cref="LargeAngleRad"/> and in evanescent components, <see cref="AngularSpectrum"/>).
+        /// Evanescent components (k⊥ above n ω / c) are not driven (factor 0). Before this version the factor was clamped at 10
+        /// (angles above 84.3 degrees); no run with its energy below that angle changes.
         /// </summary>
         internal static double[] UppeFactor(FrequencyGrid grid, ITransverseBasis basis, Func<double, double> indexAt)
         {
@@ -136,9 +218,65 @@ namespace UltrafastEngine.Transverse
                 for (int i = 0; i < n; i++)
                 {
                     double kz2 = k[i] * k[i] - basis.K2[m];
-                    f[m * n + i] = k[i] > 0 && kz2 > 0 ? Math.Min(k[i] / Math.Sqrt(kz2), 10.0) : 0.0;
+                    f[m * n + i] = k[i] > 0 && kz2 > 0 ? k[i] / Math.Sqrt(kz2) : 0.0;
                 }
             return f;
+        }
+
+        /// <summary>The conserved z-flux of a lossless forward-UPPE Kerr step, sum cos(theta) |a|^2 = sum (k_z / k) |a|^2 over the positive-frequency propagating
+        /// modes of a k-space state (both polarisation blocks when the state holds two), and the plain sum |a|^2 over the same modes.</summary>
+        internal static (double Flux, double Power) UppeFlux(FrequencyGrid grid, ITransverseBasis basis, Func<double, double> indexAt, Complex[] stateK)
+        {
+            var f = UppeFactor(grid, basis, indexAt); int block = f.Length; double sum = 0, power = 0;
+            for (int j = 0; j < stateK.Length; j++)
+            {
+                double fj = f[j % block]; if (!(fj > 0)) continue;
+                double a2 = stateK[j].Real * stateK[j].Real + stateK[j].Imaginary * stateK[j].Imaginary;
+                sum += a2 / fj; power += a2;
+            }
+            return (sum, power);
+        }
+
+        /// <summary>Angle to the axis (rad) beyond which the paraxial envelope coupling is no longer a good approximation: the
+        /// envelope element warns when its input holds at least <see cref="LargeAngleWarnShare"/> of the energy there (1 / cos 0.3 rad = 1.047:
+        /// the exact coupling is 4.7 % stronger).</summary>
+        public const double LargeAngleRad = 0.3;
+        /// <summary>Share of the energy beyond <see cref="LargeAngleRad"/> above which a nonlinear element on the envelope equation warns.</summary>
+        public const double LargeAngleWarnShare = 0.01;
+        /// <summary>Share of the energy in evanescent components (k⊥ above n ω / c) above which a nonlinear element warns.</summary>
+        public const double EvanescentWarnShare = 1e-3;
+
+        /// <summary>
+        /// The angular spectrum of a field in k space (layout [m * n + i], the two polarisation blocks when <paramref name="blocks"/> is 2):
+        /// the share of the energy of the positive frequencies in evanescent components (k⊥ above n(ω) ω / c; they cannot carry power) and the
+        /// share in propagating components steeper than <see cref="LargeAngleRad"/>. Both transforms (Hankel, FFT) are orthogonal, so the
+        /// energy of a mode is its squared magnitude. The sum runs over the modes of the grid: a mode counts wholly on one side of the cut.
+        /// </summary>
+        internal static (double Evanescent, double Steep) AngularSpectrum(FrequencyGrid grid, ITransverseBasis basis, Func<double, double> indexAt, Complex[] stateK, int blocks)
+        {
+            int n = grid.N, M = basis.M;
+            var k2 = new double[n]; bool[] on = new bool[n];
+            for (int i = 0; i < n; i++)
+            {
+                double w = grid.OmegaAbsolute[i]; double ni = w > 0 ? indexAt(w) : double.NaN;
+                on[i] = w > 0 && !double.IsNaN(ni) && ni > 0;
+                double k = on[i] ? ni * w / PhysicalConstants.SpeedOfLightMPerS : 0; k2[i] = k * k;
+            }
+            double s2 = Math.Sin(LargeAngleRad); s2 *= s2;
+            double tot = 0, ev = 0, steep = 0;
+            for (int b = 0; b < blocks; b++)
+                for (int m = 0; m < M; m++)
+                {
+                    double q = basis.K2[m]; int o = b * M * n + m * n;
+                    for (int i = 0; i < n; i++)
+                    {
+                        if (!on[i]) continue;
+                        var c = stateK[o + i]; double v = c.Real * c.Real + c.Imaginary * c.Imaginary;
+                        tot += v;
+                        if (q > k2[i]) ev += v; else if (q > s2 * k2[i]) steep += v;
+                    }
+                }
+            return tot > 0 ? (ev / tot, steep / tot) : (0, 0);
         }
 
         /// <summary>Why <see cref="DeviceSpec"/> returns null (or null when it does not).</summary>
@@ -147,11 +285,26 @@ namespace UltrafastEngine.Transverse
             get
             {
                 if (!Active) return "linear element";
-                if (_props != null) return "position-dependent properties";
+                if (_chi3 != null) return Physics.EnvelopeProblem.KerrSpectrumDeviceReason;
+                if (_long) return "the longitudinal field (transverse.longitudinal), which the device kernels do not have; the CPU runs the element with the same physics";
+                if (_props != null)
+                {
+                    // of the position-dependent properties the device carries a static n2 scale (the glass thickness t(x, y) / d between
+                    // curved faces, a user n2Scale that does not vary along z); a Delta n, an absorption or a z-dependent n2 scale stay on the CPU
+                    if (_props.IndexChange != null || _props.Absorption != null)
+                        return "an index change or absorption across the beam (indexProfile, absorptionProfile or transverse.absorbingBoundary), which the device kernels do not have; the CPU runs the element with the same physics (without these keys it can run on the device)";
+                    if (_props.N2Scale != null && _n2Static == null)
+                        return "an n2Scale that varies along z, which the device kernels do not have (only a static n2 scale per point); the CPU runs the element with the same physics";
+                    if (_m == null || !_m.IsActive) return "position-dependent properties without a nonlinear medium";
+                }
                 if (_m.Rotational != null && RotationalKernel() == null) return "rotational Raman of a response without a padded kernel";
                 // WP MB4: one plasma response (photo-ionisation) runs on the device with its own kernels; the other responses need a C form
                 if (_m.ExtraResponses.OfType<Physics.PlasmaResponse>().Count() > 1) return "more than one plasma response";
-                var others = _m.ExtraResponses.Where(r => !(r is Physics.PlasmaResponse)).ToList();
+                var plasmaWhy = _m.ExtraResponses.OfType<Physics.PlasmaResponse>().Select(p => p.SpatialDeviceReason).FirstOrDefault(x => x != null);
+                if (plasmaWhy != null) return plasmaWhy;
+                var popWhy = _m.ExtraResponses.OfType<Physics.PopulationResponse>().Select(p => p.SpatialDeviceReason).FirstOrDefault(x => x != null);
+                if (popWhy != null) return popWhy;
+                var others = _m.ExtraResponses.Where(r => !(r is Physics.PlasmaResponse) && !(r is Physics.PopulationResponse)).ToList();
                 if (others.Count > 0 && Physics.DeviceResponses.Build(others, out var why) == null) return why;
                 if (!(_b is RadialBasis) && !(_b is CartesianBasis)) return "transverse basis " + _b.Kind;
                 if (_g.N % 2 != 0) return "odd grid size";
@@ -170,23 +323,102 @@ namespace UltrafastEngine.Transverse
             bool kerr = !_m.ReplaceKerr && _m.N2 != 0;
             double fR = _m.EffectiveRamanFraction;
             var plasma = _m.ExtraResponses.OfType<Physics.PlasmaResponse>().FirstOrDefault();
-            var others = _m.ExtraResponses.Where(r => !(r is Physics.PlasmaResponse)).ToList();
+            var others = _m.ExtraResponses.Where(r => !(r is Physics.PlasmaResponse) && !(r is Physics.PopulationResponse)).ToList();
             var spec = new SpatialDeviceSpec
             {
                 N = _g.N, M = _b.M, Vector = Vector, K0 = _k0, N2 = kerr ? _m.N2 : 0, RamanFraction = fR,
                 RotationalKernelFreq = _m.Rotational != null ? RotationalKernel() : null,
                 Responses = others.Count > 0 ? Physics.DeviceResponses.Build(others, out _) : null,
-                Plasma = plasma?.DeviceForm(_g.OmegaCenter, _g.OmegaAbsolute), PositiveMask = PositiveMask(),
-                Time = _g.Time, TArrivalAtStart = _tArrival0, ElementCarrierGroupDelay = _tauElement, ResponseOmega0 = _g.OmegaCenter,
+                Plasma = plasma?.DeviceForm(_g.ReportOmega, _g.OmegaAbsolute), PositiveMask = PositiveMask(),
+                Time = _g.Time, TArrivalAtStart = _tArrival0, ElementCarrierGroupDelay = _tauElement, ResponseOmega0 = _g.ReportOmega,
                 PointX = _b.X, PointY = _b.Y, PointWeights = _b.Weights,
                 RamanKernelFreq = kerr && fR > 0 ? _ramanKernelFreq : null, RamanAnisoFreq = kerr && fR > 0 && Vector ? _ramanAnisoFreq : null,
                 SelfSteepening = _m.EnableSelfSteepening, OmegaOffset = _g.OmegaOffsetFromReport(), OmegaCenter = _g.ReportOmega, DTime = _g.DTime,
-                LinearRate = LinearRate, LengthM = LengthM, Uppe = _uppe
+                LinearRate = LinearRate, LengthM = LengthM, Uppe = _uppe, PointN2Scale = _n2Static,
+                N4 = _m.ReplaceKerr ? 0 : _m.N4, N6 = _m.ReplaceKerr ? 0 : _m.N6,
+                KerrSaturationIntensityWPerM2 = _m.HasHigherOrderKerr ? _m.KerrSaturationIntensityWPerM2 : double.NaN,
+                SpectrumWeight = _kerrQ == null ? null : (double[])_kerrQ.Clone(), CheckInitialState = CheckInitialState, EntryPeakIntensityWPerM2 = EntryPeakIntensity
             };
+            Physics.PopulationDeviceSpec Booked(Physics.PopulationResponse p, Physics.PopulationDeviceSpec d)
+            {
+                d.Report = (z, v) => { for (int m = 0; m < _b.M; m++) p.TallyDevice(v, m, _b.X[m], _b.Y[m], z, _b.Weights[m] > 0 && !double.IsInfinity(_b.Weights[m]) ? _b.Weights[m] : 1, _g.N, _g.Time); };
+                return d;
+            }
+            var pops = _m.ExtraResponses.OfType<Physics.PopulationResponse>().ToList();
+            if (pops.Count > 0) spec.Populations = pops.Select(p => Booked(p, p.DeviceForm(_g.ReportOmega))).ToArray();
+            if (spec.Plasma?.Populations != null)
+                for (int j = 0; j < spec.Plasma.Populations.Length; j++) Booked(plasma.Populations[j], spec.Plasma.Populations[j]);
+            if (plasma != null && plasma.Persistence != null) Persisting(spec.Plasma, plasma.Persistence);
+            if (plasma != null && spec.Plasma.HotElectrons)
+                spec.Plasma.ReportHeat = (z, v) => { for (int m = 0; m < _b.M; m++) plasma.TallyHot(_b.X[m], _b.Y[m], z, LengthM, _b.Weights[m] > 0 && !double.IsInfinity(_b.Weights[m]) ? _b.Weights[m] : 1, v[2 * m + 1], v[2 * m]); };
             if (kerr && Vector && _m.HasCubicAnisotropy) { spec.CubicAnisotropy = _m.KerrAnisotropy; spec.CubicAxes = Physics.EnvelopeProblem.FlatAxes(_m.CubicAxes); }
             if (_b is RadialBasis rb) { spec.Matrix = rb.Matrix; spec.Scale = rb.Scale; }
             else { var cb = (CartesianBasis)_b; spec.Cartesian = true; spec.Nx = cb.Nx; spec.Ny = cb.Ny; }
             return spec;
+        }
+
+        /// <summary>A persisting plasma on a device: the start and end states of every transverse point, with the context <see cref="Nonlinear"/>
+        /// hands the response (position, depth, time axis).</summary>
+        private void Persisting(Physics.PlasmaDeviceSpec spec, Physics.PlasmaPersistence persistence)
+        {
+            int size = spec.StateSize, M = _b.M;
+            var carried = new double[M][];
+            ResponseContext At(int m, double z) => new ResponseContext
+            {
+                T = _g.Time, TArrival = _tArrival0 + _tauElement * (z / LengthM), Z = z, ElementLength = LengthM, X = _b.X[m], Y = _b.Y[m],
+                Intensity = new double[_g.N], Omega0 = _g.ReportOmega, ElementId = _id
+            };
+            spec.PersistInitial = z =>
+            {
+                var all = new double[M * size];
+                for (int m = 0; m < M; m++)
+                {
+                    carried[m] = persistence.Initial(At(m, z));
+                    if (carried[m] != null) Array.Copy(carried[m], 0, all, m * size, size);
+                    else
+                    {
+                        all[m * size] = spec.InitialDensityM3; all[m * size + 1] = spec.InitialNegativeIonDensityM3; all[m * size + 2] = spec.InitialHoleDensityM3;
+                        if (spec.HotElectrons) all[m * size + 3] = 1.5 * 1.380649e-23 * spec.LatticeK * spec.InitialDensityM3;
+                    }
+                }
+                return all;
+            };
+            spec.PersistRecord = (z, ends) =>
+            {
+                for (int m = 0; m < M; m++)
+                {
+                    var end = new double[size]; Array.Copy(ends, m * size, end, 0, size);
+                    persistence.Record(At(m, z), carried[m], end);
+                }
+            };
+        }
+
+        /// <summary>The n2-spectrum sign check of the first CPU evaluation, for a device (which does not call <see cref="Nonlinear"/>).</summary>
+        private void CheckInitialState(Complex[] state)
+        {
+            if (_kerrQ == null || _kerrQChecked) return;
+            NonlinearMedium.CheckKerrSpectrumSupport(_kerrQ, _g.OmegaAbsolute, Physics.EnvelopeProblem.BinEnergy(state, _g.N)); _kerrQChecked = true;
+        }
+
+        /// <summary>The peak of |E|^2 (W/m^2) over transverse points and time of a state (wavevector, centred spectra): the scale a
+        /// single-precision device kernel divides the intensity by (see <see cref="Physics.EnvelopeDeviceSpec.EntryPeakIntensityWPerM2"/>).</summary>
+        private double EntryPeakIntensity(Complex[] state)
+        {
+            int n = _g.N, M = _b.M;
+            var sum = new double[_block];
+            for (int off = 0; off < state.Length; off += _block)
+            {
+                var d = new Complex[_block]; Array.Copy(state, off, d, 0, _block);
+                _b.ToSpace(d, n);
+                for (int m = 0; m < M; m++)
+                {
+                    var a = new Complex[n]; Array.Copy(d, m * n, a, 0, n);
+                    if (_kerrQ != null) for (int i = 0; i < n; i++) a[i] *= _kerrQ[i];
+                    SpectralTransform.FreqToTimeInPlace(a);
+                    for (int i = 0; i < n; i++) sum[m * n + i] += a[i].Real * a[i].Real + a[i].Imaginary * a[i].Imaginary;
+                }
+            }
+            return sum.Max();
         }
 
         /// <summary>1 at omega &gt; 0, 0 at omega &lt;= 0 (centred order), or null when the grid has no bin at omega &lt;= 0: the device keeps the drive
@@ -212,14 +444,39 @@ namespace UltrafastEngine.Transverse
         {
             int n = _g.N, M = _b.M;
             if (!Active) { Array.Clear(rate, 0, rate.Length); return 0; }
+            if (_chi3 != null)
+            {
+                double b = _chi3.Nonlinear(state, z, rate);
+                var other = new Complex[rate.Length];
+                b += _rest.Nonlinear(state, z, other);
+                for (int i = 0; i < rate.Length; i++) rate[i] += other[i];
+                StaticPhaseRate = _rest.StaticPhaseRate;
+                return b;
+            }
+            var kq = _kerrQ;
+            if (kq != null && !_kerrQChecked)
+            {
+                var en = Physics.EnvelopeProblem.BinEnergy(state, n);   // unweighted over the transverse modes
+                NonlinearMedium.CheckKerrSpectrumSupport(kq, _g.OmegaAbsolute, en); _kerrQChecked = true;
+            }
             var data = new Complex[_block]; Array.Copy(state, 0, data, 0, _block);
             _b.ToSpace(data, n);
             Complex[] dataY = null;
             if (Vector) { dataY = new Complex[_block]; Array.Copy(state, _block, dataY, 0, _block); _b.ToSpace(dataY, n); }
+            Complex[] dataZ = null, outZ = null;
+            if (_long)
+            {
+                // E_z = -(k_x E_x + k_y E_y) / k_z per plane wave (Gauss's law of a forward wave), then to space with the transverse components
+                var cb = (CartesianBasis)_b; dataZ = new Complex[_block]; outZ = new Complex[_block];
+                for (int m = 0; m < M; m++)
+                    for (int i = 0; i < n; i++) { double kz = _kzGrid[m * n + i]; if (kz > 0) dataZ[m * n + i] = -(cb.Kx[m] * state[m * n + i] + cb.Ky[m] * state[_block + m * n + i]) / kz; }
+                _b.ToSpace(dataZ, n);
+            }
             double[] peaks = new double[M];
             bool nl = _m != null && _m.IsActive;
             double fR = nl ? _m.EffectiveRamanFraction : 0;
-            bool kerr = nl && !_m.ReplaceKerr && _m.N2 != 0;
+            bool kerr = nl && _m.HasKerrTerm;
+            bool higher = kerr && (_m.N4 != 0 || _m.N6 != 0);
             bool cubic = kerr && Vector && _m.HasCubicAnisotropy;
             double elec = cubic ? (1 - fR) * (1 - _m.KerrAnisotropy) : (1 - fR);   // isotropic share of the electronic Kerr response (1 - fR exactly without the cubic term)
             var rot = nl ? _m.Rotational : null;
@@ -232,6 +489,22 @@ namespace UltrafastEngine.Transverse
             }
             double tArr = _tArrival0 + _tauElement * (z / LengthM);
             double[] pointE = _props != null && (dnS != null || alS != null) ? new double[M] : null;
+            // peak intensity over all points and times of this step: the reference of the "field can pay" floor of the plasma (Ionization.UnpaidFloor),
+            // so a far-wing point is not judged against its own tiny peak
+            double refPeak = double.NaN;
+            if (nl && _m.ExtraResponses.Count > 0)
+            {
+                double gp = 0; var gl = new object();
+                Parallel.For(0, M, m =>
+                {
+                    var q = new Complex[n]; Array.Copy(data, m * n, q, 0, n); SpectralTransform.FreqToTimeInPlace(q);
+                    Complex[] qy = null; if (Vector) { qy = new Complex[n]; Array.Copy(dataY, m * n, qy, 0, n); SpectralTransform.FreqToTimeInPlace(qy); }
+                    double lp = 0;
+                    for (int i = 0; i < n; i++) { double v = q[i].Real * q[i].Real + q[i].Imaginary * q[i].Imaginary + (qy != null ? qy[i].Real * qy[i].Real + qy[i].Imaginary * qy[i].Imaginary : 0); if (v > lp) lp = v; }
+                    lock (gl) if (lp > gp) gp = lp;
+                });
+                refPeak = gp;
+            }
             Parallel.For(0, M, m =>
             {
                 var ef = new Complex[n];
@@ -246,9 +519,51 @@ namespace UltrafastEngine.Transverse
                     return;
                 }
                 var e = (Complex[])ef.Clone();
+                if (kq != null) for (int i = 0; i < n; i++) e[i] *= kq[i];
                 SpectralTransform.FreqToTimeInPlace(e);
                 Complex[] ey = null;
-                if (Vector) { ey = (Complex[])efy.Clone(); SpectralTransform.FreqToTimeInPlace(ey); }
+                if (Vector) { ey = (Complex[])efy.Clone(); if (kq != null) for (int i = 0; i < n; i++) ey[i] *= kq[i]; SpectralTransform.FreqToTimeInPlace(ey); }
+                if (_long)
+                {
+                    // full-vector isotropic electronic Kerr: N_j = i k0 n2 [ (2/3) (E.E*) E_j + (1/3) (E.E) E_j* ], E.E* = |Ex|^2 + |Ey|^2 + |Ez|^2
+                    var ez = new Complex[n]; Array.Copy(dataZ, m * n, ez, 0, n); SpectralTransform.FreqToTimeInPlace(ez);
+                    double cK = kerr ? (n2S != null ? n2S[m] : 1.0) * _m.N2 * elec : 0;
+                    var ntx = new Complex[n]; var nty2 = new Complex[n]; var ntz = new Complex[n];
+                    double pmax = 0, peakDn = 0;
+                    for (int i = 0; i < n; i++)
+                    {
+                        double ii = e[i].Real * e[i].Real + e[i].Imaginary * e[i].Imaginary + ey[i].Real * ey[i].Real + ey[i].Imaginary * ey[i].Imaginary + ez[i].Real * ez[i].Real + ez[i].Imaginary * ez[i].Imaginary;
+                        if (ii > pmax) pmax = ii;
+                        Complex ee = e[i] * e[i] + ey[i] * ey[i] + ez[i] * ez[i];
+                        var ik = Complex.ImaginaryOne * _k0 * cK * (kerr ? _m.KerrSaturation(ii) : 1.0);
+                        ntx[i] = ik * (2.0 / 3.0 * ii * e[i] + 1.0 / 3.0 * ee * Complex.Conjugate(e[i]));
+                        nty2[i] = ik * (2.0 / 3.0 * ii * ey[i] + 1.0 / 3.0 * ee * Complex.Conjugate(ey[i]));
+                        ntz[i] = ik * (2.0 / 3.0 * ii * ez[i] + 1.0 / 3.0 * ee * Complex.Conjugate(ez[i]));
+                        if (higher)
+                        {
+                            double sc4 = n2S != null ? n2S[m] : 1.0;
+                            NonlinearMedium.HigherOrderKerrCoefficients(sc4 * _m.N4, sc4 * _m.N6, ii, ee, out double alpha, out Complex beta);
+                            var i0 = Complex.ImaginaryOne * _k0;
+                            ntx[i] += i0 * (alpha * e[i] + beta * Complex.Conjugate(e[i]));
+                            nty2[i] += i0 * (alpha * ey[i] + beta * Complex.Conjugate(ey[i]));
+                            ntz[i] += i0 * (alpha * ez[i] + beta * Complex.Conjugate(ez[i]));
+                        }
+                    }
+                    if (pmax > 0)
+                        for (int i = 0; i < n; i++)
+                        {
+                            double ii = e[i].Real * e[i].Real + e[i].Imaginary * e[i].Imaginary + ey[i].Real * ey[i].Real + ey[i].Imaginary * ey[i].Imaginary + ez[i].Real * ez[i].Real + ez[i].Imaginary * ez[i].Imaginary;
+                            if (ii < 1e-6 * pmax) continue;
+                            var sv = Complex.Conjugate(e[i]) * ntx[i] + Complex.Conjugate(ey[i]) * nty2[i] + Complex.Conjugate(ez[i]) * ntz[i];
+                            peakDn = Math.Max(peakDn, Math.Abs(sv.Imaginary / (_k0 * ii)));
+                        }
+                    SpectralTransform.TimeToFreqInPlace(ntx); SpectralTransform.TimeToFreqInPlace(nty2); SpectralTransform.TimeToFreqInPlace(ntz);
+                    if (_m.EnableSelfSteepening)
+                        for (int i = 0; i < n; i++) { double f = _g.OmegaAbsolute[i] / _g.ReportOmega; ntx[i] *= f; nty2[i] *= f; ntz[i] *= f; }
+                    Array.Copy(ntx, 0, data, m * n, n); Array.Copy(nty2, 0, dataY, m * n, n); Array.Copy(ntz, 0, outZ, m * n, n);
+                    peaks[m] = peakDn;
+                    return;
+                }
                 var Ix = new double[n]; var Iy = new double[n]; var I = new double[n];
                 for (int i = 0; i < n; i++)
                 {
@@ -276,8 +591,10 @@ namespace UltrafastEngine.Transverse
                     {
                         double rx = fR > 0 ? fR * (ramX != null ? ramX[i] : ram[i]) : 0;
                         double ry = fR > 0 ? fR * (ramY != null ? ramY[i] : ram[i]) : 0;
-                        dnX[i] = sc * _m.N2 * (elec * (Ix[i] + (Vector ? 2.0 / 3.0 * Iy[i] : 0)) + rx);
-                        if (Vector) dnY[i] = sc * _m.N2 * (elec * (Iy[i] + 2.0 / 3.0 * Ix[i]) + ry);
+                        double sat = _m.KerrSaturation(I[i]);
+                        dnX[i] = sc * _m.N2 * (elec * sat * (Ix[i] + (Vector ? 2.0 / 3.0 * Iy[i] : 0)) + rx);
+                        if (Vector) dnY[i] = sc * _m.N2 * (elec * sat * (Iy[i] + 2.0 / 3.0 * Ix[i]) + ry);
+                        else if (higher) dnX[i] += sc * I[i] * I[i] * (_m.N4 + _m.N6 * I[i]);
                     }
                 }
                 if (rot != null)
@@ -300,8 +617,8 @@ namespace UltrafastEngine.Transverse
                     var ctx = new ResponseContext
                     {
                         T = _g.Time, TArrival = tArr, TLab = tl, Z = z, ElementLength = LengthM, Intensity = I, IntensityX = Ix, IntensityY = Iy,
-                        InstantIntensity = I, Field = null, Omega0 = _g.OmegaCenter, CarrierResolved = false, EffectiveAreaM2 = _b.Weights[m], ElementId = _id,
-                        X = _b.X[m], Y = _b.Y[m], Spatial = true
+                        InstantIntensity = I, Field = null, Omega0 = _g.ReportOmega, CarrierResolved = false, EffectiveAreaM2 = _b.Weights[m], ElementId = _id,
+                        X = _b.X[m], Y = _b.Y[m], Spatial = true, Signals = _signals, ReferenceIntensityWPerM2 = refPeak
                     };
                     var ure = new double[n]; var uim = new double[n];
                     disp = Physics.DispersiveResponses.Evaluate(ctx, _m.ExtraResponses, ure, uim, true);
@@ -318,12 +635,14 @@ namespace UltrafastEngine.Transverse
                         nty[i] = Complex.ImaginaryOne * _k0 * new Complex(dnY[i], dnI[i]) * ey[i];
                         if (cc != 0)
                         {
-                            nt[i] += Complex.ImaginaryOne * _k0 * cc * ey[i] * ey[i] * Complex.Conjugate(e[i]);
-                            nty[i] += Complex.ImaginaryOne * _k0 * cc * e[i] * e[i] * Complex.Conjugate(ey[i]);
+                            double sat = _m.KerrSaturation(I[i]);
+                            nt[i] += Complex.ImaginaryOne * _k0 * cc * sat * ey[i] * ey[i] * Complex.Conjugate(e[i]);
+                            nty[i] += Complex.ImaginaryOne * _k0 * cc * sat * e[i] * e[i] * Complex.Conjugate(ey[i]);
                         }
+                        if (higher) Physics.EnvelopeProblem.AddHigherOrder(_k0, sc * _m.N4, sc * _m.N6, I[i], e[i] * e[i] + ey[i] * ey[i], e[i], ey[i], ref nt[i], ref nty[i]);
                         if (dnXY != null) { nt[i] += Complex.ImaginaryOne * _k0 * dnXY[i] * ey[i]; nty[i] += Complex.ImaginaryOne * _k0 * dnXY[i] * e[i]; }
                         if (ramXY != null) { double d = sc * _m.N2 * fR * ramXY[i]; nt[i] += Complex.ImaginaryOne * _k0 * d * ey[i]; nty[i] += Complex.ImaginaryOne * _k0 * d * e[i]; }
-                        if (cubic) Physics.EnvelopeProblem.AddCubicTerm(kCubic, _m.CubicAxes, e[i], ey[i], ref nt[i], ref nty[i]);
+                        if (cubic) Physics.EnvelopeProblem.AddCubicTerm(kCubic * _m.KerrSaturation(I[i]), _m.CubicAxes, e[i], ey[i], ref nt[i], ref nty[i]);
                     }
                 }
                 Complex[] ntP = nt, ntyP = nty;
@@ -337,6 +656,8 @@ namespace UltrafastEngine.Transverse
                 Complex[] nfy = null; if (Vector) { nfy = nty; SpectralTransform.TimeToFreqInPlace(nfy); }
                 if (_m.EnableSelfSteepening)
                     for (int i = 0; i < n; i++) { double f = _g.OmegaAbsolute[i] / _g.ReportOmega; nf[i] *= f; if (Vector) nfy[i] *= f; }
+                if (kq != null)
+                    for (int i = 0; i < n; i++) { nf[i] *= kq[i]; if (Vector) nfy[i] *= kq[i]; }
                 if (disp != null)
                 {
                     Physics.DispersiveResponses.AddRate(disp, e, _g.OmegaAbsolute, nf, 0, 0, double.PositiveInfinity);
@@ -352,15 +673,29 @@ namespace UltrafastEngine.Transverse
                 peaks[m] = pk;
             });
             _b.ToK(data, n);
-            if (_uppe != null) for (int k = 0; k < _block; k++) data[k] *= _uppe[k];
+            if (_long)
+            {
+                // project the polarisation on the transverse plane of each plane wave: rate_t = f [ N_t - k_t (k_perp . N_perp + k_z N_z) / k^2 ]
+                _b.ToK(dataY, n); _b.ToK(outZ, n);
+                var cb = (CartesianBasis)_b;
+                for (int m = 0; m < M; m++)
+                    for (int i = 0; i < n; i++)
+                    {
+                        int q = m * n + i; double kz = _kzGrid[q];
+                        if (kz <= 0) { data[q] = Complex.Zero; dataY[q] = Complex.Zero; continue; }
+                        double kk = _kGrid[i] * _kGrid[i], f = _uppe[q];
+                        Complex sp = (cb.Kx[m] * data[q] + cb.Ky[m] * dataY[q] + kz * outZ[q]) / kk;
+                        data[q] = f * (data[q] - cb.Kx[m] * sp); dataY[q] = f * (dataY[q] - cb.Ky[m] * sp);
+                    }
+            }
+            else if (_uppe != null) for (int k = 0; k < _block; k++) data[k] *= _uppe[k];
             // WP fix-8a: the positive-frequency equation, as in the 1-D envelope model (WP P11): no drive at omega <= 0, where the linear
             // term has no index and damps the light (before, light driven there was lost and booked as 'numerical')
             if (_nonPositive != null) for (int m = 0; m < M; m++) foreach (int i in _nonPositive) data[m * n + i] = Complex.Zero;
             Array.Copy(data, 0, rate, 0, _block);
             if (Vector)
             {
-                _b.ToK(dataY, n);
-                if (_uppe != null) for (int k = 0; k < _block; k++) dataY[k] *= _uppe[k];
+                if (!_long) { _b.ToK(dataY, n); if (_uppe != null) for (int k = 0; k < _block; k++) dataY[k] *= _uppe[k]; }
                 if (_nonPositive != null) for (int m = 0; m < M; m++) foreach (int i in _nonPositive) dataY[m * n + i] = Complex.Zero;
                 Array.Copy(dataY, 0, rate, _block, _block);
             }
@@ -397,11 +732,24 @@ namespace UltrafastEngine.Transverse
         /// device adds the delta_ijkl term with k = k0 n2 (1 - fR) sigma (m/W) and scales the isotropic electronic share by 1 - sigma.</summary>
         public double CubicAnisotropy;
         public double[] CubicAxes;
+        /// <summary>Higher-order and saturating Kerr, and the initial-state hooks, as <see cref="Physics.EnvelopeDeviceSpec"/>.</summary>
+        public double N4, N6, KerrSaturationIntensityWPerM2 = double.NaN;
+        public bool HasHigherOrderKerr => N4 != 0 || N6 != 0 || !double.IsNaN(KerrSaturationIntensityWPerM2);
+        /// <summary>The n2Spectrum weight q(omega) per frequency bin (centred order) on the field the operator reads and on its rate, or null.</summary>
+        public double[] SpectrumWeight;
+        public Action<Complex[]> CheckInitialState;
+        public Func<Complex[], double> EntryPeakIntensityWPerM2;
         /// <summary>Photo-ionisation and plasma (WP MB4): the one <see cref="Physics.PlasmaResponse"/> of the element in device form, run with one
         /// density history per transverse point (intensity |E|^2, as <see cref="SpatialEnvelopeProblem.Nonlinear"/>), or null.</summary>
         public Physics.PlasmaDeviceSpec Plasma;
+        /// <summary>The uncoupled user populations of the element, run at every transverse point after the plasma, or null.</summary>
+        public Physics.PopulationDeviceSpec[] Populations;
         /// <summary>1 at omega &gt; 0, 0 at omega &lt;= 0 (centred order; the positive-frequency equation, WP fix-8a), or null when every bin is positive.</summary>
         public double[] PositiveMask;
+        /// <summary>Static n2 scale per transverse point (<see cref="Models.SpatialProperties.N2Scale"/> when it does not depend on z: the glass
+        /// thickness t(x, y) / d of a piece with curved faces, a user <c>n2Scale</c>), or null for 1 everywhere. It multiplies the Kerr, Raman and
+        /// orientational terms of the point, not the user or plasma responses (as <see cref="SpatialEnvelopeProblem.Nonlinear"/>).</summary>
+        public double[] PointN2Scale;
     }
 
     /// <summary>Building the transverse field an element starts from, following the transport rules
@@ -409,7 +757,13 @@ namespace UltrafastEngine.Transverse
     public static class TransverseStart
     {
         public static TransverseProfile Initial(TransverseSpec spec, ITransverseBasis basis, PulseField p, IBeamModel beam, Func<double, double> indexAt, string elementId, List<string> notes)
+            => Initial(spec, basis, p, beam, indexAt, elementId, notes, out _);
+
+        /// <summary>As above; <paramref name="carried"/> is true when the field is the carried profile itself (exact, or resampled for want of a beam
+        /// model), false when it was built from or rescaled to the element's beam model (which, for a tracked beam, already includes curved front faces).</summary>
+        public static TransverseProfile Initial(TransverseSpec spec, ITransverseBasis basis, PulseField p, IBeamModel beam, Func<double, double> indexAt, string elementId, List<string> notes, out bool carried)
         {
+            carried = false;
             var spectrum = p.SpectralIntensity();
             var bins = TransverseOps.SampleBins(spectrum, spec.SpectralSamples);
             var omegas = bins.Select(b => p.Grid.OmegaAbsolute[b]).ToArray();
@@ -428,11 +782,13 @@ namespace UltrafastEngine.Transverse
                 bool exact = mode == "exact" || (mode == "auto" && p.Profile.Exact);
                 if (exact)
                 {
+                    carried = true;
                     notes.Add("transverse field: profile carried exactly from '" + p.Profile.Origin + "'");
                     return ReferenceEquals(p.Profile.Basis, basis) ? p.Profile : TransverseOps.Rescale(p.Profile, basis, double.NaN, double.NaN, double.NaN, indexAt, p.Profile.Origin).WithExact(true);
                 }
                 if (double.IsNaN(wx))
                 {
+                    carried = true;
                     notes.Add("transverse field: profile from '" + p.Profile.Origin + "' resampled (no beam model on this element to rescale it to)");
                     return TransverseOps.Rescale(p.Profile, basis, double.NaN, double.NaN, double.NaN, indexAt, p.Profile.Origin);
                 }
@@ -497,7 +853,8 @@ namespace UltrafastEngine.Transverse
             if (Medium != null && Medium.IsActive && Medium.N2 > 0 && !Medium.ReplaceKerr)
             {
                 double lam = 2 * Math.PI * PhysicalConstants.SpeedOfLightMPerS / g.ReportOmega, n0 = Material.IndexAt(g.ReportOmega);
-                ctx.Record.Values["peakPowerOverCritical"] = PulseMetrics.TemporalPower(p).Max() / (PhysicalConstants.CriticalPowerFactor * lam * lam / (8 * Math.PI * n0 * Medium.SelfFocusingN2(p)));   // cubic crystals: n2 of the polarisation (WP fix-8a)
+                double n2Seen = Medium.SelfFocusingN2(p);   // cubic crystals: n2 of the polarisation (WP fix-8a); not positive: defocusing, no critical power
+                ctx.Record.Values["peakPowerOverCritical"] = n2Seen > 0 ? PulseMetrics.TemporalPower(p).Max() / (PhysicalConstants.CriticalPowerFactor * lam * lam / (8 * Math.PI * n0 * n2Seen)) : 0.0;
             }
             if (basis.Kind == "cartesian")
             {
@@ -514,9 +871,16 @@ namespace UltrafastEngine.Transverse
         public TransverseSpec Spec { get; set; }
         public NonlinearMedium Medium { get; set; }
         public IBeamModel Beam { get; set; }
+        /// <summary>True when <see cref="Beam"/> is the compile-time tracked beam (the compiler may move its start behind a curved or tilted front face), with the index it was built for.</summary>
+        public bool BeamFromTracking { get; set; }
+        public double TrackedIndex { get; set; } = 1;
         public Material Material { get; set; }
         public double LengthM { get; set; }
         public SpatialProperties Properties { get; set; }
+        /// <summary>Curved end faces at normal incidence (set by the compiler; null for flat or tilted faces): the front face's sag screen acts on a
+        /// carried profile, the back face's on the field leaving, and with a nonlinear medium the glass thickness t(x, y) / d scales n2
+        /// (<see cref="FaceScreen"/>). <see cref="Optics.FaceSet.Outside"/> is the surrounding medium.</summary>
+        public Optics.FaceSet Faces { get; set; }
         public List<LinearTerm> Background { get; } = new List<LinearTerm>();
         private List<LinearTerm> Bg(ActiveContext ctx) => ctx.BackgroundOverride ?? Background;
         public string Kind => "spatial";
@@ -562,17 +926,71 @@ namespace UltrafastEngine.Transverse
             return q;
         }
 
+        /// <summary>The surface terms among <paramref name="terms"/> whose angle-resolved factor this element applies on its own (k, omega) field: oblique
+        /// (more than 1e-6 rad at the carrier) coated or Fresnel surfaces on a cartesian grid. Marks them so the executor leaves the carried profile alone.
+        /// At normal incidence, and on a radial grid, the executor's carried-profile path is unchanged.</summary>
+        public List<(InterfaceTerm Term, bool Scalar)> TakeFaces(IEnumerable<LinearTerm> terms, double carrierOmega)
+        {
+            var list = new List<(InterfaceTerm Term, bool Scalar)>();
+            foreach (var t in terms)
+            {
+                var scalar = t as Engine.ScalarizedTerm;
+                if (!((scalar?.Inner ?? t) is InterfaceTerm s)) continue;
+                s.AngleInElement = s.AngleResolved && s.Mode != "diffract" && Spec.Model == "cartesian" && Math.Abs(s.Aoi(carrierOmega)) > 1e-6;
+                if (s.AngleInElement) list.Add((s, scalar != null));
+            }
+            return list;
+        }
+
+        /// <summary>The energy of a full field in k space, in any unit (only ratios are used).</summary>
+        private static double FieldEnergy(Complex[] ex, Complex[] ey, int n, FrequencyGrid g, ITransverseBasis basis)
+        {
+            double sum = 0;
+            foreach (var e in new[] { ex, ey })
+            {
+                if (e == null) continue;
+                var real = (Complex[])e.Clone(); basis.ToSpace(real, n);
+                var flu = TransverseOps.Fluence(real, n, g, basis);
+                for (int m = 0; m < flu.Length; m++) sum += basis.Weights[m] * flu[m];
+            }
+            return sum;
+        }
+
+        /// <summary>Apply the faces' H(omega, k) to the field in k space; returns the energy after over the energy before.</summary>
+        private static double ApplyFaces(List<(InterfaceTerm Term, bool Scalar)> faces, Complex[] ex, Complex[] ey, ITransverseBasis basis, FrequencyGrid g, bool exit)
+        {
+            if (faces == null || faces.Count == 0) return 1;
+            double before = FieldEnergy(ex, ey, g.N, g, basis);
+            foreach (var f in faces) AngularCoating.ApplyToState(ex, ey, basis, g.OmegaAbsolute, f.Term, f.Scalar, exit);
+            return before > 0 ? FieldEnergy(ex, ey, g.N, g, basis) / before : 1;
+        }
+
+        /// <summary>The beam the element's field starts from: the Kerr-lensed beam carried from an earlier kerrLens element (Engine/CarriedBeam.cs)
+        /// when <see cref="Beam"/> is the compile-time tracked one and no carried profile exists (a profile holds the lens already), else <see cref="Beam"/>.</summary>
+        private IBeamModel StartBeam(ActiveContext ctx, PulseField p)
+        {
+            var carried = ctx?.Path?.CarriedBeam;
+            if (carried == null || !BeamFromTracking || p.Profile != null || ctx.Element == null) return Beam;
+            var inside = Engine.CarriedBeam.Inside(ctx.Element, carried);
+            string note = "beam: the Kerr-lensed beam carried from '" + ctx.Path.CarriedBeamFrom + "' (" + inside.Describe() + " at the start), not the compile-time tracked beam";
+            if (ctx.Record != null && !ctx.Record.Notes.Contains(note)) ctx.Record.Notes.Add(note);
+            return inside.ToModel(TrackedIndex);
+        }
+
         private PulseField ExecuteOnce(ActiveContext ctx, PulseField p)
         {
             var g = p.Grid; int n = g.N;
             Func<double, double> idx = w => Material.IndexAt(w);
-            double wexp = TransverseStart.ExpectedRadius(Beam, LengthM, p, Spec.InitialProfile);
+            var beam = StartBeam(ctx, p);
+            double wexp = TransverseStart.ExpectedRadius(beam, LengthM, p, Spec.InitialProfile);
             if (!(wexp > 0)) wexp = !double.IsNaN(Spec.RadiusM) ? Spec.RadiusM : Spec.HalfWidthXM;      // a measured map: the explicit grid
             if (!(wexp > 0)) throw new InvalidOperationException("element '" + ctx.Element.Id + "': cannot size the transverse grid (no beam model and no carried profile).");
             var basis = Spec.CreateBasis(wexp);
-            var prof = TransverseStart.Initial(Spec, basis, p, Beam, idx, ctx.Element.Id, ctx.Record.Notes);
+            var prof = TransverseStart.Initial(Spec, basis, p, beam, idx, ctx.Element.Id, ctx.Record.Notes, out bool carried);
             basis = prof.Basis;
             ctx.Record.Values["gridExtentM"] = basis.Extent;
+            var (sagFront, sagBack, thickness) = PrepareFaces(ctx, prof, carried, g);
+            Func<double, double> nOut = Faces?.Outside != null ? (Func<double, double>)Faces.Outside.IndexAt : (_ => 1.0);
             var axis = OmegaAxis.FromGrid(g);
             Executor.Combine(Bg(ctx), axis, out var phX, out var ampX, out var phY, out var ampY);
             double tauEl = Bg(ctx).Sum(b => b.GroupDelayAt(g.FrameOmega));
@@ -582,31 +1000,79 @@ namespace UltrafastEngine.Transverse
             double eyFrac = p.Ay.Sum(c => c.Real * c.Real + c.Imaginary * c.Imaginary) / Math.Max(1e-300, p.Ax.Concat(p.Ay).Sum(c => c.Real * c.Real + c.Imaginary * c.Imaginary));
             bool cubicKerr = Medium != null && Medium.IsActive && Medium.HasCubicAnisotropy;   // XPW: the orthogonal wave needs the y component even for x input
             bool vector = Spec.Polarization == "vector" || (Spec.Polarization == "auto" && (eyFrac > 1e-6 || cubicKerr)) || (prof.DataY != null && Spec.Polarization != "scalar");
+            if (Spec.Longitudinal && Medium != null && Medium.IsActive) vector = true;   // an x input generates y through k_y of the projection
+            var faces = (ctx.EntryFaces ?? new List<(InterfaceTerm, bool)>()).Concat(ctx.ExitFaces ?? new List<(InterfaceTerm, bool)>()).ToList();
+            if (!vector && Spec.Polarization != "scalar" && faces.Any(f => !f.Item2))
+            {
+                // turning the plane of incidence over the beam's angular spread moves light to y: the field needs both components where the faces move more
+                // than 1e-8 of it (the threshold of the carried-profile path)
+                var probe = TransverseOps.Expand(p.Ax, g.OmegaAbsolute, prof);
+                basis.ToK(probe, n);
+                double cross = 0;
+                foreach (var f in faces) cross += AngularCoating.ApplyToState((Complex[])probe.Clone(), null, basis, g.OmegaAbsolute, f.Item1, f.Item2, false);
+                vector = cross >= 1e-8;
+            }
             if (!vector && prof.DataY == null && (Medium == null || !Medium.IsActive) && (Properties == null || !Properties.Any))
-                return ExecuteLinear(ctx, p, prof, basis, idx, phX, ampX, phY, ampY, wexp, e0);
+            {
+                // entry faces: the carried-profile form (exact at the stored frequencies, which are all a linear element propagates)
+                foreach (var f in ctx.EntryFaces ?? new List<(InterfaceTerm, bool)>())
+                {
+                    var carriedP = p.WithSpectrum(p.Ax, p.Ay); carriedP.Profile = prof;
+                    var r = AngularCoating.Apply(carriedP, f.Item1, f.Item2, out _, out _, false, true);
+                    if (ReferenceEquals(r, carriedP)) continue;
+                    ctx.Energy("coating", e0 - r.TotalEnergyJ()); e0 = r.TotalEnergyJ();
+                    p = r; prof = r.Profile; prof.DataY = null;   // not vector: the y share is below the threshold
+                }
+                if (sagFront != null) { prof = prof.Clone(); FaceScreen.Apply(prof, sagFront, nOut, idx, false, 1); }
+                var ql = ExecuteLinear(ctx, p, prof, basis, idx, phX, ampX, phY, ampY, wexp, e0);
+                foreach (var f in ctx.ExitFaces ?? new List<(InterfaceTerm, bool)>())
+                {
+                    var r = AngularCoating.Apply(ql, f.Item1, f.Item2, out _, out _, true, true);
+                    if (ReferenceEquals(r, ql)) continue;
+                    ctx.Energy("coating", ql.TotalEnergyJ() - r.TotalEnergyJ());
+                    ql = r; ql.Profile.DataY = null;
+                }
+                if (sagBack != null) FaceScreen.Apply(ql.Profile, sagBack, idx, nOut, false, 1);
+                return ql;
+            }
+            CheckSpectralSampling(ctx, prof);
             var E = TransverseOps.Expand(p.Ax, g.OmegaAbsolute, prof);
+            if (sagFront != null) FaceScreen.Apply(E, g.OmegaAbsolute, sagFront, nOut, idx, false, 1);   // exact at every frequency of the grid
             var fluIn = TransverseOps.Fluence(E, n, g, basis);          // the input fluence (before the transform to k space), for the small-scale diagnostics
             basis.ToK(E, n);
             Complex[] state = E;
             int block = E.Length;
+            Complex[] EyK = null;
             if (vector)
             {
-                var Ey = TransverseOps.ExpandY(p.Ay, g.OmegaAbsolute, prof);
-                basis.ToK(Ey, n);
+                EyK = TransverseOps.ExpandY(p.Ay, g.OmegaAbsolute, prof);
+                if (sagFront != null) FaceScreen.Apply(EyK, g.OmegaAbsolute, sagFront, nOut, idx, false, 1);
+                basis.ToK(EyK, n);
+            }
+            double entry = ApplyFaces(ctx.EntryFaces, E, EyK, basis, g, false);
+            if (entry != 1) { ctx.Energy("coating", e0 * (1 - entry)); e0 *= entry; }
+            if (vector)
+            {
                 state = new Complex[2 * block];
-                Array.Copy(E, 0, state, 0, block); Array.Copy(Ey, 0, state, block, block);
+                Array.Copy(E, 0, state, 0, block); Array.Copy(EyK, 0, state, block, block);
             }
             bool uppe = Spec.Equation == "uppe";
             // the absorbing boundary of a nonlinear element: an absorption in the outer layer, for waves up to a third of the grid's steepest angle
-            var props = Properties;
+            var props = SpatialProperties.Combine(Properties, thickness);
             bool boundary = Spec.AbsorbingBoundary > 0;
             if (boundary)
             {
-                double theta = Math.Min(1.0, Math.Sqrt(basis.K2.Max()) * PhysicalConstants.SpeedOfLightMPerS / (g.OmegaCenter * idx(g.OmegaCenter))) / 3;
-                props = SpatialProperties.Combine(Properties, new SpatialProperties { Absorption = new PointValuesField(TransverseOps.AbsorberAlpha(basis, Spec.AbsorbingBoundary, theta), "absorbing boundary") });
+                double theta = Math.Min(1.0, Math.Sqrt(basis.K2.Max()) * PhysicalConstants.SpeedOfLightMPerS / (g.CarrierOmega * idx(g.CarrierOmega))) / 3;
+                props = SpatialProperties.Combine(props, new SpatialProperties { Absorption = new PointValuesField(TransverseOps.AbsorberAlpha(basis, Spec.AbsorbingBoundary, theta), "absorbing boundary") });
                 ctx.Note(string.Format(CultureInfo.InvariantCulture, "absorbing boundary: outer {0:P0} of the grid, as an absorption", Spec.AbsorbingBoundary));
             }
-            var prob = new SpatialEnvelopeProblem(g, basis, Medium, LengthM, phX, ampX, idx, Spec.Paraxial, ctx.ArrivalS, tauEl, ctx.Element.Id, props, vector, phY, ampY, uppe);
+            var prob = new SpatialEnvelopeProblem(g, basis, Medium, LengthM, phX, ampX, idx, Spec.Paraxial, ctx.ArrivalS, tauEl, ctx.Element.Id, props, vector, phY, ampY, uppe, Spec.Longitudinal && Medium != null && Medium.IsActive);
+            AngularSpectrumDiagnostics(ctx, basis, g, idx, state, vector ? 2 : 1, uppe);
+            if (Spec.Longitudinal && Medium != null && Medium.IsActive)
+            {
+                ctx.Record.Values["longitudinalEnergyFraction"] = SpatialEnvelopeProblem.LongitudinalEnergyFraction(g, (CartesianBasis)basis, idx, state);
+                ctx.Note("longitudinal field in the Kerr term");
+            }
             // WP fix-8a: input light at omega <= 0 has no index there and is damped by the linear term: book it by name, not as numerical
             double inputNonPositive = 0;
             {
@@ -620,9 +1086,27 @@ namespace UltrafastEngine.Transverse
             }
             if (Properties != null && Properties.Any) ctx.Note("position-dependent properties: " + Properties.Describe());
             var stats = new StepStatistics();
+            if (Medium != null) Physics.PopulationResponse.ResetAll(Medium);   // the population states and their ledger start afresh at every pass
+            bool fluxBooking = uppe && Medium != null && Medium.IsActive && LengthM > 0;
+            var flux0 = fluxBooking ? SpatialEnvelopeProblem.UppeFlux(g, basis, idx, state) : (Flux: 0.0, Power: 0.0);
+            var plasma = Engine.Executor.PersistingPlasma(Medium);
+            if (Medium != null && (Physics.PopulationResponse.Persisting(Medium) || plasma != null)) stats.AcceptedZ = new List<double> { 0.0 };
+            plasma?.Persistence.BeginPass(plasma, basis, g.Time, ctx.ArrivalS, g.ReportOmega);
+            if (Medium != null && LengthM > 0 && tauEl > 0 && Physics.LabModulation.Of(Medium.ExtraResponses).Count > 0 && double.IsInfinity(ctx.Run.Run.Stepper.MaxStepM))
+            {
+                // the 1-D models size their steps from the quadrature error of a lab-time response (Physics/LabModulationStepCap.cs); this one does not
+                string msg = string.Format(CultureInfo.InvariantCulture, "a response in lab time (t_lab) turns along this element at its frequencies times n_g / c = {0:G3} s/m, which the error estimate does not see, and the transverse model does not size its steps from it; set stepper.maxStepM to a small fraction of 1 / (f n_g / c) for a modulation at frequency f (check by halving it)", tauEl / LengthM);
+                if (!ctx.Record.TermWarnings.Contains(msg)) { ctx.Record.TermWarnings.Add(msg); ctx.Record.Notes.Add(msg); }
+            }
             var outS = LengthM > 0 ? Steppers.Propagate(prob, state, ctx.Run.Run.Stepper, stats, ctx.Progress) : state;
+            if (Medium != null) foreach (var pop in Physics.PopulationResponse.In(Medium)) pop.Freeze(stats.AcceptedZ);
+            plasma?.Persistence.Freeze(stats.AcceptedZ);
+            var flux1 = fluxBooking ? SpatialEnvelopeProblem.UppeFlux(g, basis, idx, outS) : (Flux: 0.0, Power: 0.0);
             Complex[] outK = outS, outKy = null;
-            if (vector) { outK = new Complex[block]; outKy = new Complex[block]; Array.Copy(outS, 0, outK, 0, block); Array.Copy(outS, block, outKy, 0, block); basis.ToSpace(outKy, n); }
+            if (vector) { outK = new Complex[block]; outKy = new Complex[block]; Array.Copy(outS, 0, outK, 0, block); Array.Copy(outS, block, outKy, 0, block); }
+            if (ctx.ExitFaces != null && ctx.ExitFaces.Count > 0 && ReferenceEquals(outK, state)) outK = (Complex[])outK.Clone();
+            double exit = ApplyFaces(ctx.ExitFaces, outK, outKy, basis, g, true);
+            if (vector) basis.ToSpace(outKy, n);
             basis.ToSpace(outK, n);
             Complex[] ax, ay; TransverseProfile profOut;
             if (vector) { (ax, ay) = TransverseOps.CollapseVector(outK, outKy, basis, g.OmegaAbsolute, ctx.Element.Id, out profOut, Spec.SpectralSamples); ctx.Note("vector (Jones) propagation on the transverse grid" + (cubicKerr ? " (cubic Kerr anisotropy: cross-polarised wave)" : "") + (uppe ? ", UPPE coupling" : "")); }
@@ -638,6 +1122,7 @@ namespace UltrafastEngine.Transverse
                 }
                 if (uppe) ctx.Note("UPPE coupling");
             }
+            if (sagBack != null) FaceScreen.Apply(profOut, sagBack, idx, nOut, false, 1);
             var q = new PulseField(g, ax, ay, p.RepRateHz) { Profile = profOut };
             // diagnostics
             var flu = TransverseOps.Fluence(outK, n, g, basis);
@@ -648,10 +1133,15 @@ namespace UltrafastEngine.Transverse
             RecordBoundary(ctx, basis, flu, double.NaN);
             ctx.Record.Steps = stats; ctx.Record.BIntegralRad = stats.BIntegralRad;
             if (Medium != null) foreach (var rr in Medium.ExtraResponses.OfType<IReportingResponse>()) rr.Report(ctx.Record.Values);
+            if (Medium != null && ctx.Result != null)
+                foreach (var wr in Medium.ExtraResponses.OfType<Physics.IWarningResponse>())
+                    foreach (var w in wr.RunWarnings) { string msg = "Element '" + ctx.Record.Id + "': " + w + "."; if (!ctx.Result.Warnings.Contains(msg)) ctx.Result.Warnings.Add(msg); }
             ctx.Record.Representation = basis.Describe() + " x " + n + " samples";
             stats.Representation = ctx.Record.Representation;
             foreach (var s in stats.Notes) ctx.Note(s);
+            foreach (var w in stats.Warnings) { string msg = "Element '" + ctx.Record.Id + "': " + w + "."; if (ctx.Result != null && !ctx.Result.Warnings.Contains(msg)) ctx.Result.Warnings.Add(msg); }
             double e1 = q.TotalEnergyJ();
+            if (exit != 1 && exit > 0) { ctx.Energy("coating", e1 / exit - e1); e0 -= e1 / exit - e1; }
             if (inputNonPositive > 0) { ctx.Energy("spectrum at non-positive frequency", inputNonPositive); e0 -= inputNonPositive; }
             // WP fix-8a: the spectrum reached zero frequency (the drive is kept off omega <= 0): flag it as the 1-D model does (WP P11)
             if (Engine.Executor.ReachedZeroFrequency(g, g.OmegaAbsolute.Select(x => x > 0 ? 1.0 : 0.0).ToArray(), ax, vector ? ay : null))   // the spatial linear term blocks omega <= 0 whatever the 1-D amplitude says
@@ -660,7 +1150,7 @@ namespace UltrafastEngine.Transverse
                 for (int i = 0; i < n; i++)
                 {
                     double v = ax[i].Real * ax[i].Real + ax[i].Imaginary * ax[i].Imaginary + (vector ? ay[i].Real * ay[i].Real + ay[i].Imaginary * ay[i].Imaginary : 0);
-                    all += v; if (g.OmegaAbsolute[i] < 0.5 * g.OmegaCenter) low += v;
+                    all += v; if (g.OmegaAbsolute[i] < 0.5 * g.CarrierOmega) low += v;
                 }
                 double lowFraction = all > 0 ? low / all : 0;
                 if (lowFraction > 1e-7)
@@ -669,10 +1159,141 @@ namespace UltrafastEngine.Transverse
                     ctx.Note("the spectrum reached zero frequency: nonlinear drive kept off omega <= 0 (positive-frequency equation)");
                 }
             }
-            bool absorbs = Bg(ctx).Any(b => b.Mechanism == "absorption") || (Medium?.ExtraResponses.Count ?? 0) > 0 || Properties?.Absorption != null;
+            bool absorbs = Bg(ctx).Any(b => b.Mechanism == "absorption") || (Medium?.ResponsesMayAbsorb ?? false) || Properties?.Absorption != null;
             if (boundary && !absorbs) ctx.Record.Values["boundaryEnergyFraction"] = Math.Max(0, e0 - e1) / Math.Max(1e-300, e0);   // the absorber took it: that is the energy that reached the edge
-            ctx.Energy(boundary && !absorbs ? "grid boundary" : absorbs ? "absorption" : (Medium != null && Medium.EffectiveRamanFraction > 0 && Medium.IsActive ? "raman+numerical" : "numerical"), e0 - e1);
+            double spLost = e0 - e1;
+            if (Medium != null && Physics.PopulationResponse.In(Medium).Count > 0)
+                spLost = Physics.PopulationResponse.Book(Medium, spLost, LengthM, boundary || Bg(ctx).Any(b => b.Mechanism == "absorption") || Properties?.Absorption != null || Physics.PopulationResponse.OthersTakeEnergy(Medium),
+                    ctx.Energy, ctx.Record.Values, ctx.Record.Notes);
+            if (fluxBooking && flux0.Flux > 0 && flux0.Power > 0 && !boundary && !absorbs && Physics.PopulationResponse.In(Medium).Count == 0)
+            {
+                // the exact UPPE Kerr step conserves the z-flux sum cos(theta) |E_perp|^2, not sum |E_perp|^2 (which energy is measured as): the difference, taken over the
+                // propagating modes (the decay of evanescent input stays with the usual mechanism), is a convention of the energy measure, not a loss. Book it by name; what the flux itself loses is the solver error and stays with the usual mechanism.
+                double conv = e0 * ((flux0.Power - flux1.Power) / flux0.Power - (flux0.Flux - flux1.Flux) / flux0.Flux);
+                ctx.Energy("uppe flux convention", conv); spLost -= conv;
+                ctx.Record.Values["uppeFluxConventionFraction"] = e0 > 0 ? conv / e0 : 0.0;
+            }
+            ctx.Energy(boundary && !absorbs ? "grid boundary" : absorbs ? "absorption" : (Medium != null && Medium.IsActive ? Medium.EnergyMechanism(false) : "numerical"), spLost);
             return q;
+        }
+
+        /// <summary>
+        /// Records <c>evanescentEnergyFraction</c> and <c>largeAngleEnergyFraction</c> of the input field (<see cref="AngularSpectrum"/>) and warns, with the fix,
+        /// when the evanescent share is above <see cref="EvanescentWarnShare"/> or, on the envelope equation with a nonlinear medium, the share beyond
+        /// <see cref="LargeAngleRad"/> is above <see cref="LargeAngleWarnShare"/>.
+        /// </summary>
+        private void AngularSpectrumDiagnostics(ActiveContext ctx, ITransverseBasis basis, FrequencyGrid g, Func<double, double> idx, Complex[] stateK, int blocks, bool uppe)
+        {
+            var (ev, steep) = SpatialEnvelopeProblem.AngularSpectrum(g, basis, idx, stateK, blocks);
+            ctx.Record.Values["evanescentEnergyFraction"] = ev;
+            ctx.Record.Values["largeAngleEnergyFraction"] = steep;
+            if (ctx.Result == null) return;
+            if (ev > SpatialEnvelopeProblem.EvanescentWarnShare)
+            {
+                string msg = string.Format(CultureInfo.InvariantCulture,
+                    "Element '{0}': {1:P2} of the field energy at the input is in evanescent components (transverse wavenumber above n omega / c; limit {2:P2}). They carry no power, are not driven by the nonlinear polarisation and decay within a wavelength, so the field here is not that of the beam you described. Use a beam waist of at least about one wavelength, or a smoother profile.",
+                    ctx.Element.Id, ev, SpatialEnvelopeProblem.EvanescentWarnShare);
+                if (!ctx.Result.Warnings.Contains(msg)) ctx.Result.Warnings.Add(msg);
+            }
+            bool nonlinear = Medium != null && Medium.IsActive;
+            if (!uppe && nonlinear && steep + ev > SpatialEnvelopeProblem.LargeAngleWarnShare)
+            {
+                string msg = string.Format(CultureInfo.InvariantCulture,
+                    "Element '{0}': {1:P2} of the field energy propagates more than {2:G2} rad ({3:F0} degrees) from the axis, where the paraxial envelope coupling of the nonlinear term is wrong by more than {4:P1} (limit {5:P1} of the energy). Set transverse.equation to \"uppe\" for the exact non-paraxial coupling of each plane-wave component (the linear diffraction operator is exact already).",
+                    ctx.Element.Id, steep + ev, SpatialEnvelopeProblem.LargeAngleRad, SpatialEnvelopeProblem.LargeAngleRad * 180 / Math.PI, 1 / Math.Cos(SpatialEnvelopeProblem.LargeAngleRad) - 1, SpatialEnvelopeProblem.LargeAngleWarnShare);
+                if (!ctx.Result.Warnings.Contains(msg)) ctx.Result.Warnings.Add(msg);
+            }
+        }
+
+        /// <summary>Energy-weighted rms phase step between neighbouring stored frequencies (<see cref="TransverseOps.SpectralPhaseStep"/>) above which
+        /// the element warns. For a quadratic phase across a Gaussian beam (a wavefront curvature) the step at radius r is sqrt(2) step_rms r^2 / w^2,
+        /// and the share of the energy where it passes pi (where the interpolated phase between the samples aliases; the magnitude is kept) is
+        /// exp(-sqrt(2) pi / step_rms): 1.2 % at 1 rad, 1.4e-4 at 0.5 rad.</summary>
+        public const double PhaseStepWarnRad = 1.0;
+
+        /// <summary>
+        /// How well the stored frequencies of the starting profile resolve its change with frequency, before it is expanded onto every frequency
+        /// of the grid (<see cref="TransverseProfile.At(double[], bool)"/>): records <c>spectralPhaseStepRad</c> and <c>spectralSamplingError</c>
+        /// (<see cref="TransverseOps.InterpolationError"/> along the phase: the error of the interpolation itself) and warns, with the fix, when the step is above <see cref="PhaseStepWarnRad"/> or the
+        /// error above <see cref="Physics.PointwiseScreen.SamplingWarnError"/>.
+        /// </summary>
+        private void CheckSpectralSampling(ActiveContext ctx, TransverseProfile prof)
+        {
+            if (prof.Omega.Length < 2) return;
+            double step = Math.Max(TransverseOps.SpectralPhaseStep(prof), prof.DataY != null ? TransverseOps.SpectralPhaseStep(prof, true) : 0);
+            double err = TransverseOps.InterpolationError(prof, alongPhase: true);
+            ctx.Record.Values["spectralPhaseStepRad"] = step;
+            ctx.Record.Values["spectralSamplingError"] = err;
+            if (step > PhaseStepWarnRad || err > Physics.PointwiseScreen.SamplingWarnError)
+            {
+                string msg = string.Format(CultureInfo.InvariantCulture,
+                    "Element '{0}': the {1} stored frequencies of the starting transverse profile do not resolve how it changes across the spectrum (phase step {2:G3} rad between neighbouring samples, limit {3:G2}; interpolation error {4:G2}, limit {5:G2}): the field between them, and the B-integral and fluence of this element, are approximate. Raise transverse.spectralSamples (of this element, or of the element that made the carried profile) until the step is below the limit",
+                    ctx.Element.Id, prof.Omega.Length, step, PhaseStepWarnRad, err, Physics.PointwiseScreen.SamplingWarnError);
+                if (!ctx.Result.Warnings.Contains(msg)) ctx.Result.Warnings.Add(msg);
+            }
+        }
+
+        /// <summary>
+        /// The curved faces on the grid: the sag of each face at the grid points (the front one only when the field is the carried profile:
+        /// a field built from the tracked beam behind the front face already holds its focusing), the screen checks (phase step below pi
+        /// per cell, sag / z_R in the glass below 0.05) and, for a nonlinear medium, the n2 scale t(x, y) / d with t = d - sag_front + sag_back
+        /// (the Kerr phase of a thin piece goes with the glass it crosses; valid for d much shorter than z_R). All null without curved faces.
+        /// </summary>
+        private (double[] Front, double[] Back, SpatialProperties Thickness) PrepareFaces(ActiveContext ctx, TransverseProfile prof, bool carried, FrequencyGrid g)
+        {
+            if (Faces == null || !Faces.Curved) return (null, null, null);
+            string id = ctx.Element.Id, where = "element '" + id + "'";
+            var B = prof.Basis;
+            double[] sf = null, sb = null; bool avF = false, avB = false;
+            if (Faces.Front.Curved) sf = FaceScreen.Sag(B, Faces.Front, where + " front face", out avF);
+            if (Faces.Back.Curved) sb = FaceScreen.Sag(B, Faces.Back, where + " back face", out avB);
+            if (avF || avB) ctx.Note("curved faces: a radial grid holds round faces only; a face with different x and y radii takes their mean curvature (use a cartesian transverse model)");
+            double w0 = g.ReportOmega, lam = 2 * Math.PI * PhysicalConstants.SpeedOfLightMPerS / w0;
+            double nIn = Material.IndexAt(w0), nO = Faces.Outside?.IndexAt(w0) ?? 1.0;
+            var (wx, wy) = prof.SecondMomentRadius();
+            double wb = Math.Max(wx, double.IsNaN(wy) ? wx : wy);
+            double[] front = sf != null && carried ? sf : null;
+            if (sf != null && !carried)
+                ctx.Note(BeamFromTracking
+                    ? "curved front face: the field starts from the tracked beam behind the front face, which includes its focusing (no sag screen; the profile was rescaled)"
+                    : "curved front face: the field starts from the element's beam, taken as the beam inside (no sag screen)");
+            foreach (var (sag, name) in new[] { (front, "front"), (sb, "back") })
+            {
+                if (sag == null) continue;
+                double step = FaceScreen.PhaseStepAtBeamEdgeRad(prof, sag, nIn - nO);
+                if (step > Math.PI)
+                {
+                    string msg = string.Format(CultureInfo.InvariantCulture, "Element '{0}': the sag phase of the curved {1} face changes by {2:G3} rad between neighbouring grid points at the beam edge (above pi): it is under-sampled and the field after it is aliased. Use more transverse points, a smaller grid extent or a longer radius of curvature.", id, name, step);
+                    if (!ctx.Result.Warnings.Contains(msg)) ctx.Result.Warnings.Add(msg);
+                }
+            }
+            double sagMax = Math.Max(sf != null ? FaceScreen.SagOverBeam(B, sf, 1.5 * wb) : 0, sb != null ? FaceScreen.SagOverBeam(B, sb, 1.5 * wb) : 0);
+            if (wb > 0)
+            {
+                double ratio = FaceScreen.ThinElementRatio(sagMax, wb, nIn, lam);
+                ctx.Record.Values["faceSagOverRayleighRange"] = ratio;
+                if (ratio > 0.05)
+                {
+                    string msg = string.Format(CultureInfo.InvariantCulture, "Element '{0}': the curved faces' sag over the beam ({1:G3} um) is {2:G3} of the Rayleigh range in the glass (above 0.05): the thin phase screen that models each face is not accurate there (the field diffracts over the sag depth). Use a larger beam or a longer radius of curvature, or treat the result as approximate.", id, sagMax * 1e6, ratio);
+                    if (!ctx.Result.Warnings.Contains(msg)) ctx.Result.Warnings.Add(msg);
+                }
+            }
+            ctx.Note("curved faces on the grid: " + (front != null ? "front" + (sb != null ? " and back" : "") : "back") + " face as sag phase screens -(w/c)(n2 - n1) sag(x, y)");
+            SpatialProperties thick = null;
+            if (Medium != null && Medium.IsActive && LengthM > 0)
+            {
+                var t = FaceScreen.Thickness(sf, sb, B.M, LengthM);
+                int clamped = 0;
+                for (int m = 0; m < t.Length; m++) { if (t[m] < 0) { t[m] = 0; clamped++; } t[m] /= LengthM; }
+                if (clamped > 0)
+                {
+                    string msg = string.Format(CultureInfo.InvariantCulture, "Element '{0}': the curved faces meet inside the transverse grid (the glass thickness d - sag_front + sag_back falls to zero at {1} grid points); the Kerr effect is set to zero there. Check the radii and lengthM, or reduce the grid extent.", id, clamped);
+                    if (!ctx.Result.Warnings.Contains(msg)) ctx.Result.Warnings.Add(msg);
+                }
+                thick = new SpatialProperties { N2Scale = new PointValuesField(t, "glass thickness t(x, y) / d between the curved faces") };
+                ctx.Note("curved faces: n2 scaled by the glass thickness t(x, y) / d (valid while d is much shorter than the Rayleigh range)");
+            }
+            return (front, sb, thick);
         }
 
         /// <summary>

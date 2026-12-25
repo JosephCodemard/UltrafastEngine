@@ -38,8 +38,9 @@ namespace UltrafastEngine.Cli
         Phase-matching calculator: angles (or QPM period), deff, walk-off, acceptance bandwidths, GVM, gain spectrum.
   ultrafast template <run.json>
         Write a commented starter run spec.
-  ultrafast plugins [list|install <folder|zip>|remove <id>|paths]
-        Installed plugins (fitting, zemax, ...), where they are searched, and installing / removing them.
+  ultrafast plugins [list|install <folder|zip>|remove <id>|paths|new <name> [-o dir] [--force]]
+        Installed plugins (fitting, zemax, ...), where they are searched, and installing / removing them; ""new"" writes
+        the starting folder of your own C# plugin (dir/<name>).
   ultrafast schema [system|run|study] [-o file.schema.json]
         JSON Schema of system files / run specs / studies (for editor autocompletion; see docs/reference/schema.md).
   ultrafast reference [-o options.md]
@@ -59,6 +60,9 @@ namespace UltrafastEngine.Cli
         kind is read from summary.json there; a bare trace needs --kind unless it is symmetric in the delay = SHG);
         writes retrieved_spectrum.csv (usable as a run-spec pulse). --reference: the measured gate pulse of an XFROG trace (CSV of
         wavelength, intensity, phase in rad). multiFrog: several traces that share pulses, from a spec file (docs/reference/retrieval.md).
+  ultrafast command <name> [request.json | -] [-o out.json] | --list
+        Run a JSON command (what uf_command and Python's ultrafast.command run), including the commands of installed plugins
+        (coatings.response, hitran.fid, ...); prints the JSON reply. --list: the available names (docs/reference/cli.md).
   ultrafast materials list | show <name|page> | import <page.yml> [--name <name>]
         Built-in materials, gases and bundled refractiveindex.info pages; add a page to the user library.
 Docs: docs/index.md   Examples: docs/examples/";
@@ -87,6 +91,7 @@ Docs: docs/index.md   Examples: docs/examples/";
                     case "agent": return AgentCommand.Run(args.Skip(1).ToArray(), Console.Out, Console.Error);
                     case "devices": return DevicesCommand(args.Skip(1).ToArray());
                     case "retrieve": return RetrieveCommand(args.Skip(1).ToArray());
+                    case "command": return Api.CommandCli.Run(args.Skip(1).ToArray(), Console.In, Console.Out, Console.Error);
                     case "materials": return MaterialsCommand(args.Skip(1).ToArray());
                     case "reference":
                     {
@@ -96,7 +101,7 @@ Docs: docs/index.md   Examples: docs/examples/";
                     }
                     default:
                         if (Plugins.PluginManager.CliCommands.TryGetValue(args[0], out var pcmd)) return pcmd.Run(args.Skip(1).ToArray(), Console.Out, Console.Error);
-                        Console.Error.WriteLine("unknown command '" + args[0] + "'" + (args[0].StartsWith("zemax", StringComparison.OrdinalIgnoreCase) ? " (it is provided by the zemax plugin, which is not installed: see ultrafast plugins list)" : "") + "\n\n" + FullUsage()); return 1;
+                        Console.Error.WriteLine("unknown command '" + args[0] + "'" + (Plugins.PluginManager.PluginOfCommand(args[0]) is string owner && !Plugins.PluginManager.Has(owner) ? " (it is provided by the " + owner + " plugin; " + Plugins.PluginManager.MissingPluginHint(owner) + ")" : "") + "\n\n" + FullUsage()); return 1;
                 }
             }
             catch (Exception ex) when (ex is JsonException || ex is ModelException || ex is FileNotFoundException || ex is FormatException || ex is ArgumentException || ex is InvalidOperationException)
@@ -175,6 +180,7 @@ Docs: docs/index.md   Examples: docs/examples/";
             var r = Commands.Devices(self, bench, Opt(a, "--backend"), dev);
             if (a.Contains("--json")) { Console.WriteLine(r.ToJson(true)); return 0; }
             Console.WriteLine("default back-end: " + r.GetString("defaultBackend", "cpu") + "    CPU FFT: " + r.GetString("fft", ""));
+            Console.WriteLine("CPU maths: " + r.GetString("cpuMathDescription", ""));
             Console.WriteLine("back-ends:");
             foreach (JsonObject b in r.GetArray("backends"))
                 Console.WriteLine(string.Format("  {0,-8} {1}", b.GetString("name", ""), b.GetBool("available", true) ? b.GetString("description", "") : "unavailable: " + b.GetString("unavailable", "")));
@@ -288,8 +294,18 @@ Docs: docs/index.md   Examples: docs/examples/";
                     if (a.Length < 2) { Console.Error.WriteLine("usage: ultrafast plugins remove <id>"); return 1; }
                     Console.WriteLine(Plugins.PluginManager.Remove(a[1]) ? "removed " + a[1] : "'" + a[1] + "' is not installed in " + Plugins.PluginManager.UserPluginFolder());
                     return 0;
+                case "new":
+                    var names = Positional(a.Skip(1).ToArray());
+                    if (names.Length != 1) { Console.Error.WriteLine("usage: ultrafast plugins new <name> [-o dir] [--force]"); return 1; }
+                    var dir = Opt(a, "-o") ?? Opt(a, "--out") ?? ".";
+                    var written = Plugins.PluginScaffold.Create(names[0], dir, null, a.Contains("--force"));
+                    var folder = Path.Combine(dir, names[0]);
+                    Console.WriteLine("wrote " + written.Count + " files to " + folder + " (element type \"" + Plugins.PluginScaffold.TypeName(names[0]) + "\")");
+                    Console.WriteLine("  dotnet build " + Path.Combine(folder, "src") + " -c Release");
+                    Console.WriteLine("  dotnet run --project " + Path.Combine(folder, "checks") + " -c Release");
+                    return 0;
                 default:
-                    Console.Error.WriteLine("usage: ultrafast plugins [list|paths|install <folder|zip>|remove <id>]"); return 1;
+                    Console.Error.WriteLine("usage: ultrafast plugins [list|paths|install <folder|zip>|remove <id>|new <name>]"); return 1;
             }
         }
 

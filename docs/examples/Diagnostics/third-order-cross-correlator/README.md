@@ -2,13 +2,17 @@
 
 A SHG crystal, a stage that delays the second harmonic and a THG crystal form a third-order cross-correlator whose trace is 122.8 fs wide, against 122.5 fs for Gaussians (a 100 fs pulse).
 
-**The story.** The layout of a SEQUOIA or TOCC: a crystal makes the second harmonic, a stage delays it, and a second crystal mixes it with the remaining fundamental into the third harmonic, which goes to a detector. It is a Branched system in Python, and the scan is a study of the stage. The reference is the width √(τ² + τ²/2) of the correlation of a Gaussian pulse with its second harmonic.
+The layout of a SEQUOIA or TOCC: a crystal makes the second harmonic, a stage delays it, and a second crystal mixes it with the remaining fundamental into the third harmonic, which goes to a detector. It is a Branched system in Python, and the scan is a study of the stage. The reference is the width √(τ² + τ²/2) of the correlation of a Gaussian pulse with its second harmonic.
 
 ![The third harmonic against the delay of the second harmonic](tocc.png)
 
-**Layout** (`tocc.py`): 1030 nm, 100 fs, 1 µJ; two 50 µm BBO crystals, `cut: "auto"`, beam radius 300 µm, 241 delays over ±600 fs. Each crystal's `cut: "auto"` solves for the colours reaching its ports, here 1030 nm and 515 nm. About 10 s.
+## What it models
 
-**Run it** in the example folder. The CLI tab runs the example's script, which also draws `tocc.png`; the Python tab is its builder core (no plotting), with the same output.
+In `tocc.py`: 1030 nm, 100 fs, 1 µJ; two 50 µm BBO crystals, `cut: "auto"`, beam radius 300 µm, 241 delays over ±600 fs. Each crystal's `cut: "auto"` solves for the colours reaching its ports, here 1030 nm and 515 nm. About 10 s.
+
+## Run it
+
+Run it in the example folder. The CLI tab runs the example's script, which also draws `tocc.png`; the Python tab is its builder core (no plotting), with the same output.
 
 === "CLI"
 
@@ -71,6 +75,10 @@ A SHG crystal, a stage that delays the second harmonic and a THG crystal form a 
     trace FWHM 122.8 fs (Gaussians: 122.5 fs)
     ```
 
-**What it shows.** The trace is the correlation of the pulse with its second harmonic, so its width is √(τ² + τ²/2) for Gaussians; the engine agrees to 0.3 fs.
+## What you get
 
-**Limits.** Both crystals are collinear here; [Beams crossing in a crystal](../noncollinear-correlators/README.md) crosses the beams to separate the signal. There is no noise floor or PMT response. A dynamic range measurement needs the `crossCorrelator` instrument. Polarisation is not tracked between the crystals: the waveplate a type I stage needs is assumed. See [Crystals](../../../reference/crystals.md#limits).
+The trace is the correlation of the pulse with its second harmonic, so its width is √(τ² + τ²/2) for Gaussians; the engine agrees to 0.3 fs.
+
+## Limits
+
+Both crystals are collinear here; [Beams crossing in a crystal](../noncollinear-correlators/README.md) crosses the beams to separate the signal. There is no noise floor or PMT response. A dynamic range measurement needs the `crossCorrelator` instrument. Polarisation is not tracked between the crystals: the waveplate a type I stage needs is assumed. See [Crystals](../../../reference/crystals.md#limits).

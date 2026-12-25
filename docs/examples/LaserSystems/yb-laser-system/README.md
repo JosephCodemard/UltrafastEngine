@@ -1,23 +1,25 @@
 # A complete Yb laser system: oscillator, stretcher, amplifier, compressor
 
-A SESAM mode-locked Yb:YAG oscillator (1.08 W, 871 fs) feeds a grating stretcher, an 8-pass Yb:YAG amplifier at 10 kHz and a compressor, and the system delivers 198 µJ in 1.08 ps, at the transform limit of the amplified spectrum.
+A SESAM mode-locked Yb:YAG oscillator (1.08 W, 886 fs) feeds a grating stretcher, an 8-pass Yb:YAG amplifier at 10 kHz and a compressor, and the system delivers 198 µJ in 1.09 ps, at the transform limit of the amplified spectrum.
 
-**The story.** The whole chain of a Yb CPA laser in one system file, from the oscillator to the compressed pulse. The oscillator is
+The whole chain of a Yb CPA laser in one system file, from the oscillator to the compressed pulse. The oscillator is
 a cavity model with a real 2 mm Yb:YAG crystal, so its power, pulse duration and stability follow from the gain, the dispersion and the
-SESAM. The checks are internal: the oscillator pulse must match the soliton area theorem (871 fs against 873 fs), and the compressor must
-restore the transform-limited pulse of the narrowed spectrum (Strehl 0.99997).
+SESAM. The checks are internal: the oscillator pulse must match the soliton area theorem (886 fs against 885 fs), and the compressor must
+restore the transform-limited pulse of the narrowed spectrum (Strehl 0.99946).
 
 ![A complete Yb laser system: oscillator, stretcher, amplifier, compressor](hero.png)
 
 *The overview figure of this example's run (`python make_figures.py` redraws it; the file is `hero.png`).*
 
-**Layout** (`system.ufs`, `run.json`):
+## What it models
+
+In `system.ufs`, `run.json`: 
 
 1. **Oscillator** (`oscillator`, `model` cavity). A real 2 mm Yb:YAG crystal (8 W at 969 nm, double pass) in a
    cavity with 12 bounces on −1500 fs² chirped mirrors, a SESAM (1 % modulation depth, 50 µJ/cm², 1 ps) and a
    5 % output coupler at 80 MHz.
 2. **Pulse picker and stretcher.** The amplifier's `repRateHz` (10 kHz) replaces the 80 MHz of the oscillator
-   pulse; the grating pair stretches it to 131 ps.
+   pulse; the grating pair stretches it to 128 ps.
 3. **Amplifier.** The 8-pass amplifier of [Yb multipass CPA](../yb-multipass-cpa/README.md) (150 W pump, pulse train iterated to
    steady state at 10 kHz).
 4. **Compressor**, matched to the stretcher.
@@ -25,7 +27,9 @@ restore the transform-limited pulse of the narrowed spectrum (Strehl 0.99997).
 Pulse in `run.json`: sech², `centerWavelengthM` = 1.03e-6, `durationFwhmS` = 600e-15, `energyJ` = 1e-12; it sets the grid and seeds the
 oscillator. About 6 s.
 
-**Run it** in the example folder. The two tabs run the same simulation and print the same key numbers.
+## Run it
+
+Run it in the example folder. The two tabs run the same simulation and print the same key numbers.
 
 === "CLI"
 
@@ -35,7 +39,7 @@ oscillator. About 6 s.
     ```
 
     ```
-    energy 0.0001985 J (gain x1.985E+08), FWHM 1081 fs (TL 1081 fs), peak 1.663E+08 W, B = 0.0221 rad
+    energy 0.0001985 J (gain x1.985E+08), FWHM 1095 fs (TL 1093 fs), peak 1.642E+08 W, B = 0.0129 rad
     ```
 
 === "Python"
@@ -77,25 +81,27 @@ oscillator. About 6 s.
     ```
 
     ```
-    energy 0.0001985 J (gain x1.985E+08), FWHM 1081 fs (TL 1081 fs), peak 1.663E+08 W, B = 0.0221 rad
-      oscillator: 1.08 W, 13.5 nJ, 871 fs, 1.29 nm (soliton: theory 873 fs), QML parameter 6.3, 1700 round trips
-      stretched 131 ps; amplified 277 uJ, 2.77 W, gain 2.9E+04, f_th = 15 cm, 1.18 nm
-      compressed 198 uJ, 1.08 ps, Strehl 0.99997
+    energy 0.0001985 J (gain x1.985E+08), FWHM 1095 fs (TL 1093 fs), peak 1.642E+08 W, B = 0.0129 rad
+      oscillator: 1.08 W, 13.5 nJ, 886 fs, 1.26 nm (soliton: theory 885 fs), QML parameter 6.3, 1700 round trips
+      stretched 128 ps; amplified 277 uJ, 2.77 W, gain 2.9E+04, f_th = 15 cm, 1.16 nm
+      compressed 198 uJ, 1.09 ps, Strehl 0.99946
     ```
 
-**What it shows.**
+## What you get
 
 | stage | result |
 |---|---|
-| oscillator | 1.08 W, 13.5 nJ, 871 fs, 1.29 nm (soliton: theory 873 fs), QML parameter 6.3 (stable), steady state after 1700 round trips |
-| stretched | 131 ps (photodiode) |
-| amplified | 277 µJ, 2.77 W at 10 kHz (gain 2.9×10⁴; thermal lens f = 15 cm); 1.18 nm (gain narrowing) |
-| compressed | 198 µJ, 1.08 ps, transform-limited (Strehl 0.99997) |
+| oscillator | 1.08 W, 13.5 nJ, 886 fs, 1.26 nm (soliton: theory 885 fs), QML parameter 6.3 (stable), steady state after 1700 round trips |
+| stretched | 128 ps (photodiode) |
+| amplified | 277 µJ, 2.77 W at 10 kHz (gain 2.9×10⁴; thermal lens f = 15 cm); 1.16 nm (gain narrowing) |
+| compressed | 198 µJ, 1.09 ps, transform-limited (Strehl 0.99946) |
 
 The oscillator iterates on a 4096-point part of the system's 32768-point window (`gridPoints`), so the long
 stretcher does not slow it down. Its output is embedded exactly into the full window.
 
-**Limits.** The stages are linked by their pulses only: the oscillator, the picker and the amplifier share no transverse beam, and the
+## Limits
+
+The stages are linked by their pulses only: the oscillator, the picker and the amplifier share no transverse beam, and the
 pulse picker is the change of repetition rate (no picker loss). The thermal lens of the amplifier is reported, not applied. The Yb:YAG
 catalogue values are approximate (listed in `unverifiedInputs`). See [Kerr-lens oscillator](../ti-sapphire-klm-haus/README.md) for a
 second oscillator model.

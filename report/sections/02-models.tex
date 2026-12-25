@@ -5,7 +5,7 @@
 The same system file can be propagated at different levels of spatial fidelity. Each element chooses its level;
 nothing in the file has to change to move between them. Table~\ref{tab:levels} lists the levels.
 
-\begin{table}[H]
+\begin{table}[htbp]
 \centering\tabsize
 \begin{tabularx}{\textwidth}{@{}l>{\raggedright\arraybackslash}p{3.4cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{3.4cm}@{}}
 \toprule
@@ -25,7 +25,8 @@ The temporal level includes dispersion to all orders, losses with exact energy a
 Raman and self-steepening with full vector coupling, user time responses, ionisation, beam-size variation along each
 element (for example focusing inside a multi-pass-cell pass), carrier-resolved propagation, fluence and
 laser-induced-damage checks, and every instrument. It does not include anything that changes the transverse profile:
-self-focusing, Kerr lensing, diffraction by apertures, or the effect of aberrations on the focus. For every nonlinear
+self-focusing, diffraction by apertures, or the effect of aberrations on the focus (a 1-D element can follow the Kerr
+lens of the pulse as a beam radius, on request). For every nonlinear
 element the engine reports the ratio of peak power to the critical power for self-focusing and warns above 0.3; giving
 the element a transverse model removes the limit. With a tracked Gaussian beam the engine also follows spatio-temporal
 couplings of gratings, prisms and tilted plates (angular dispersion, spatial chirp, pulse-front tilt) with ray-pulse
@@ -59,7 +60,7 @@ element; instruments read the pulse where they are placed.
 \subsection{Energy accounting}
 
 Every linear term carries a \emph{mechanism} tag (dispersion, absorption, Fresnel, coating, clip, scatter, grating,
-filter, polarisation, transmission, ghost, custom) and the energy each removes is booked to it. Inside nonlinear
+filter, polarisation, transmission, ghost, custom and others) and the energy each removes is booked to it. Inside nonlinear
 segments the change is booked as absorption, Raman plus numerical, or numerical. Gain, pump light, harmonics out of
 band and by-products of crystals have their own entries. The sum of the loss budget equals the input minus the output
 energy exactly.
@@ -83,11 +84,15 @@ ports: most have \code{in} and \code{out}; splitters have two inputs and two out
 generated wave. Light that arrives at the same element by different paths adds in amplitude. For this each path keeps a
 ledger of the carrier phase and carrier group delay that the co-moving frame removed, so interferometers (Mach--Zehnder,
 Michelson, f-2f) and cavities meet with the right relative phase and time. A link back to an earlier element makes a
-loop (ring-down or steady state).
+loop (ring-down or steady state). Beam splitters, polarising splitters, dichroics, leaky mirrors and delays build the
+graph; the by-products of a crystal (the idler of an amplifier, for example) are output ports that can be routed on,
+and partial coherence is treated as one run per coherent mode. All models carry light in one direction, except the
+\code{bidirectional} element (Section~\ref{sec:backward}).
 
 \subsection{Carrier-resolved mode and measured data}
 
 In carrier-resolved mode the element propagates the real field on a finer grid reaching a chosen harmonic of the
 carrier, so third-harmonic generation, broadband $\chi^{(2)}$ and optical-cycle effects emerge without envelope
 approximations (Section~\ref{sec:carrier}). A measured spectrum can be the input pulse, and any instrument can be
-compared with a recording on the recording's own axis, linearly or in dB.
+compared with a recording on the recording's own axis, linearly or in dB. A \code{measuredField} element replaces the
+beam at any point by a field built from a measured spectrum and spectral phase.

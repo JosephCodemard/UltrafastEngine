@@ -8,6 +8,7 @@
 using System;
 using System.Linq;
 using System.Numerics;
+using UltrafastEngine.Numerics;
 using UltrafastEngine.Plugins.Coatings;
 using UltrafastEngine.Physics;
 using UltrafastEngine.Serialization;
@@ -21,6 +22,23 @@ namespace UltrafastEngine.Tests
         private const double C = 2.99792458e8;
         private const double L0 = 1.0e-6;
         private static double W(double lambdaM) => 2 * Math.PI * C / lambdaM;
+
+        [Test(Category = "coatings", Reference = "input rule: a layer is a catalogue material or a constant index; k or n next to \"material\" is refused, not ignored", Tolerance = "error message")]
+        public void LayerWithMaterialAndIndex_IsRefused()
+        {
+            foreach (var key in new[] { "k", "n" })
+            {
+                var layer = O("material", "Ta2O5_film", key, 0.01, "thicknessM", 1e-7);
+                string Error(Action a) { try { a(); return "nothing thrown"; } catch (Exception x) { return x.Message; } }
+                var msg = Error(() => Commands.Execute(O("command", "coatings.response", "stack", O("layers", new JsonArray().Add(layer)), "wavelengthsM", new[] { 1e-6 })));
+                Assert.True(msg.Contains("not read with \"material\""), msg);
+                // the same reader rule in a system file's coating
+                var sys = O("format", "ultrafast-system", "version", 2, "name", "layer");
+                sys.Set("elements", A(O("id", "m", "type", "mirror", "coating", O("kind", "stack", "layers", A(O("material", "Ta2O5_film", key, 0.01, "thicknessM", 1e-7))))));
+                msg = Error(() => Go(Systems.SystemDescription.FromJson(sys), Spec(Gauss(1030e-9, 100e-15, 1e-9))));
+                Assert.True(msg.Contains("not read with \"material\""), msg);
+            }
+        }
 
         private static Stack Bragg(int pairs, bool endWithH = false, double nH = 2.35, double nL = 1.46, double ns = 1.52, double n0 = 1.0)
         {

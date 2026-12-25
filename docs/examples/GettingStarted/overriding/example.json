@@ -1,0 +1,10 @@
+{
+  "title": "Overriding the index, the ionisation rate and a signal",
+  "summary": "Three overrides change what the engine uses without editing the system: an index expression moves the group delay of a 1 mm fused-silica plate by -21.35 fs (the group index change gives -21.35 fs), a user ionisation rate of argon replaces or adds to the built-in rate, and a signal written in Python red-shifts the centroid by 1.01 % (the formula gives 1.00 %).",
+  "group": "GettingStarted",
+  "script": "overriding.py",
+  "plugins": [],
+  "figures": [],
+  "wave": 2,
+  "python": true
+}

@@ -70,7 +70,7 @@ namespace UltrafastEngine.Tests
             return (pr.Level1(), QuasiStaticTmm.Run(pr), Fdtd1D.Run(pr, kerr, carriers), pr);
         }
 
-        [Test(Category = "coatings", Reference = "WP K9 acceptance: Level 1 (the K8a weight, B = k_c n2Leff(omega_c) I) against the 1-D nonlinear FDTD (an independent solution of Maxwell's equations with D = eps0 (n^2 E + chi3 E^3)) on a 20-layer stack and a Gires-Tournois mirror, 300 fs, B at the peak of the reflected pulse; Level 2 (quasi-static nonlinear transfer matrix) against the FDTD where the stack's group delay is below 0.2 of the pulse; the K8a operator itself (spectral weight, self-steepening) measured the same way; energy conserved and the phase odd in n2 at first order", Tolerance = "Level 1: 4 % at first order, 10 % at B = 3.5e-2 rad (measured 0.8 and 2.8 % at B = 3.5e-3 rad, 8 and 6 % at 3.5e-2 rad: the self-consistent field, second order); the K8a operator 1 % at low B; Level 2: 5 % (measured 2.3 % on the 20 layers, 3.8 % on the GTI, whose group delay is 0.11 of the pulse); energy 1e-5")]
+        [Test(Category = "coatings", Reference = "acceptance: Level 1 (the K8a weight, B = k_c n2Leff(omega_c) I) against the 1-D nonlinear FDTD (an independent solution of Maxwell's equations with D = eps0 (n^2 E + chi3 E^3)) on a 20-layer stack and a Gires-Tournois mirror, 300 fs, B at the peak of the reflected pulse; Level 2 (quasi-static nonlinear transfer matrix) against the FDTD where the stack's group delay is below 0.2 of the pulse; the K8a operator itself (spectral weight, self-steepening) measured the same way; energy conserved and the phase odd in n2 at first order", Tolerance = "Level 1: 4 % at first order, 10 % at B = 3.5e-2 rad (measured 0.8 and 2.8 % at B = 3.5e-3 rad, 8 and 6 % at 3.5e-2 rad: the self-consistent field, second order); the K8a operator 1 % at low B; Level 2: 5 % (measured 2.3 % on the 20 layers, 3.8 % on the GTI, whose group delay is 0.11 of the pulse); energy 1e-5")]
         public void LevelOne_AgainstTheFdtd_OnATwentyLayerStackAndAGti_BWithinTenPercent()
         {
             foreach (var (name, st, iLow) in new[] { ("20 layers", QwStack(20), 3e15), ("Gires-Tournois", Gti(), 2e14) })
@@ -171,7 +171,7 @@ namespace UltrafastEngine.Tests
             Assert.Less(f.GetObject("linearCheck").GetDouble("maxAbsError", 1), 1e-2, "fdtd linear check at 48 cells per wavelength");
             var c = Commands.Execute(R("coatings.nonlinear_compare"));
             foreach (var k in new[] { "bRad", "level1OverLevel3", "level2OverLevel3", "level3" }) Assert.True(c.Has(k), "nonlinear_compare: " + k);
-            Assert.Throws<JsonException>(() => Commands.Execute(R("coatings.fdtd").Set("aoiDeg", 10.0)));
+            Assert.True(Commands.Execute(R("coatings.fdtd").Set("aoiDeg", 10.0)).Has("bRad"), "fdtd at oblique incidence (the vector lattice)");
             var thin = Req(O("incident", O("n", 1.0), "substrate", O("n", 1.45), "layers", A(O("n", 2.1, "thicknessM", 2e-9))), 100, 1e15, 48);
             thin.Set("command", "coatings.fdtd");
             Assert.Throws<JsonException>(() => Commands.Execute(thin));

@@ -1,8 +1,8 @@
 # Shimizu 1967 -- frequency broadening in CS2 by a short pulse with a relaxing index
 
-**PDF readable?** Yes. The 5-page PDF has an OCR text layer, garbled in places; it was read through that layer and every number was
-confirmed on rendered page images (the Read tool's PDF mode needs `pdftoppm`, which is not installed). Pages 1 and 4-5 belong to other
-papers of the issue. Fig. 1 is a photograph: only its 100 cm^-1 scale bar is used. Nothing is copied from the paper.
+**Scope.** The 5-page paper is used (pages 2-3 in full; pages 1 and 4-5 belong to other papers of the issue). The source is a scanned
+text with some garbled characters, so every quoted number was checked against the page images. Fig. 1 is a photograph: only its
+100 cm^-1 scale bar is used. Nothing is copied from the paper.
 
 ## What the paper does
 A Q-switched ruby laser (694.3 nm) makes filaments in a 7.5 cm CS2 cell. Their spectra show broadening mostly on the low-frequency
@@ -14,13 +14,13 @@ It gives no n2, intensity, tau or pulse shape.
 ## Engine set-up (`run.py`, `paper.json`)
 * **Main run: a user material**, because the paper's model is a single exponential with the whole nonlinearity delayed: Kedenburg et al. 2012 index
   formula (via refractiveindex.info, not from the paper), n2 = 3e-19 m2/W (sets only the intensity scale), response `h(t) = exp(-t/tau)/tau`, fR = 1.
-* **Second run: the built-in material `CS2`** (since 2026-11: Kedenburg index, total n2 3e-18 m2/W of which 90 % is a delayed `orientational` response,
-  `h = (exp(-t/1.6 ps) - exp(-t/0.2 ps))/1.4 ps`; the total, the split and both times are UNVERIFIED typical values). It is compared with the same
+* **Second run: the built-in material `CS2`** (Kedenburg index, total n2 3e-18 m2/W of which 90 % is a delayed `orientational` response,
+  `h = (exp(-t/1.6 ps) - exp(-t/0.2 ps))/1.4 ps`; the total, the split and both times are typical values, not verified here). It is compared with the same
   material written out as a user material (identical to 1e-45) and, with dispersion off, with the paper's model in numpy using that response (3.6e-5).
 * Assumed (not from the paper): Gaussian, 6 ps FWHM (the paper's own inferred duration); tau = 2 ps for the main run (literature value,
-  UNVERIFIED) with a scan 0..18 ps; B = 120 rad (stationary peak phase), giving ~100-150 cm^-1 of broadening, the scale of Fig. 1. 1-D.
+  not verified here) with a scan 0..18 ps; B = 120 rad (stationary peak phase), giving ~100-150 cm^-1 of broadening, the scale of Fig. 1. 1-D.
 * Reference: the paper's own model evaluated in numpy on the engine's input pulse, **including the sub-bin offset of the requested carrier from the
-  frequency lattice** (see "Regression" below).
+  frequency lattice** (see "Carrier offset" below).
 
 ## Results
 ![spectrum and fringes](figures/spectrum-fringes.png)
@@ -52,18 +52,16 @@ Spectra for several tau, and the energy fraction on the low-frequency side again
 ![built-in CS2](figures/builtin-cs2.png)
 The built-in CS2 (blue) against the same response without dispersion (cyan) and the paper's model (dashed, hidden behind cyan), and the single-exponential
 main run (grey). The built-in response is a bi-exponential (1.6 ps decay, 0.2 ps rise) with a 10 % instantaneous part; its low-side fraction is 0.69, a little
-below the 2 ps single exponential (0.72). I did not separate how much comes from the instantaneous part and how much from the rise. With CS2's own dispersion the spectrum
+below the 2 ps single exponential (0.72). The split between the instantaneous part and the rise is not separated. With CS2's own dispersion the spectrum
 differs by 0.28 (total variation) from the dispersion-free one.
 
-## Regression found and explained (2026-11-08)
-After the engine change "input pulse built at the requested carrier, not the lattice-snapped carrier", the hard check "engine (CS2 dispersion off) = the
-paper's lowest-order model" went from 6e-4 to 5.8e-3 (tolerance 5e-3). **Cause: the numpy reference, not the engine.** The reference
-multiplied sqrt(P) exp(i phi) on the engine's frequency lattice, i.e. it assumed the carrier sits on a lattice point. The engine now centres the pulse at
-the requested 694.3 nm, which is 0.0238 cm^-1 (0.086 of the 0.278 cm^-1 lattice step; `grid.reportOmega0 - grid.omega0`) off the nearest lattice
-frequency, so the whole fringe pattern (periods of 4-10 cm^-1, ~15 fringes) is shifted by that amount against the reference: total variation 3.7e-3 (tau = 0) to
-5.8e-3 (tau = 18 ps). Multiplying the reference field by exp(-i delta t) with delta = reportOmega0 - omega0 brings it back to 5e-5 (tau = 0) and <= 6.2e-4 (all tau), the old
-value. The window was not involved (fixed 120 / 480 ps here). The engine is right; the run now records both numbers
-(`modelVsEngineTVMax`, `modelVsEngineTVMaxLatticeCarrierRef`) and the check tolerance is tightened to 2e-3.
+## Carrier offset
+
+The pulse is centred at the requested 694.3 nm, which is 0.0238 cm^-1 (0.086 of the 0.278 cm^-1 lattice step) off the nearest frequency of the
+engine's lattice. The fringe pattern (periods of 4-10 cm^-1, about 15 fringes) is shifted by that amount, so the numpy reference includes the
+same offset (multiplying the reference field by exp(-i delta t) with delta = `grid.reportOmega0 - grid.omega0`). Without it the total variation
+would be 3.7e-3 (tau = 0) to 5.8e-3 (tau = 18 ps); with it the engine and the model agree to 5e-5 (tau = 0) and at most 6.2e-4 (all tau). The
+window does not enter (fixed 120 / 480 ps here). `run.py` records both numbers (`modelVsEngineTVMax`, `modelVsEngineTVMaxLatticeCarrierRef`).
 
 ## What does not reproduce / caveats
 * **Average period and blue-side spacing** differ from the paper, but both depend on quantities the paper does not give (B, T, tau);
@@ -73,9 +71,9 @@ value. The window was not involved (fixed 120 / 480 ps here). The engine is righ
   not a simple inverse because the period varies along the spectrum.
 * **CS2 dispersion** (GDD 2e-26 s2 over 7.5 cm) changes the spectra by 0.2 % (tau = 18 ps) to 38 % (tau <= 1 ps) (total variation) at B = 120 rad,
   because the SPM chirp is large; the paper's model neglects it. With a constant index the engine matches the model to 6e-4.
-* **Grid finding, fixed** (old `repro_1.py`, deleted): a delayed response is a circular convolution; with tau = 18 ps in a 120 ps window the spectrum
-  was wrong (total variation 0.48) with no warning. Now the planner adds the response memory (690 ps window, 2.3e-4 from the model) and a too-short fixed window warns;
-  both are hard checks in `run.py`.
+* **Response memory.** A delayed response is a circular convolution: with tau = 18 ps in a 120 ps window the spectrum is wrong
+  (total variation 0.48) unless the window is long enough. The planner adds the response memory (690 ps window, 2.3e-4 from the model), and a
+  too-short fixed window warns; both are hard checks in `run.py`.
 * Not modelled: the filament (1-D only; P/Pcr = 56 here), the ruby laser's mode structure, Raman scattering.
 
 ## How well the science matched
@@ -84,7 +82,7 @@ value. The window was not involved (fixed 120 / 480 ps here). The engine is righ
 | spectral model: phase modulation by a relaxing index (Debye integral) | p. 1098-1099 | engine = paper's model to 6e-4 (total variation, all tau) | agrees | engine reproduces the paper's own model |
 | tau = 0: two-sided, symmetric | p. 1099 | 0.4998 | agrees | |
 | red side grows with tau, one-sided for large tau | p. 1099 | 0.50 / 0.72 / 0.86 / 0.95 for tau = 0 / 2 / 6 / 18 ps | agrees | |
-| about 90 % of the energy on the low side | p. 1098 | 0.86 (tau = T); 0.72 (2 ps); 0.69 (built-in CS2) | partly | paper does not specify tau, T, B (assumption); built-in response values UNVERIFIED |
+| about 90 % of the energy on the low side | p. 1098 | 0.86 (tau = T); 0.72 (2 ps); 0.69 (built-in CS2) | partly | paper does not specify tau, T, B (assumption); built-in response values not verified |
 | maximum at the low extremity; peak at the laser line | p. 1098 | 8 cm^-1 from the extremum; present | agrees | |
 | period grows linearly with distance, follows 1/(c (t2-t1)) | p. 1098-99 | R^2 0.94; ratio 1.02 | agrees | |
 | max/min of the structure at least 10 | p. 1098 | median 26 | agrees | smooth Gaussian assumed |

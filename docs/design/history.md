@@ -7,7 +7,7 @@ stage. Each physics stage ends with tests that pin the new physics to an analyti
 The version numbers below are the development ones: the internal 2.x numbering was retired before the first release (decision P1,
 [decisions.md](decisions.md)). Open items that still matter are in [limitations.md](limitations.md) and
 [future-plugins.md](future-plugins.md); the user-facing record is the [changelog](../../CHANGELOG.md) and the [roadmap](../roadmap.md).
-Test counts and verification status are in [testing.md](../testing.md#verified-status).
+Test counts and verification status are in [testing.md](../contributing/testing.md#verified-status).
 
 Stages in order: the core (Phases 0 to 2.5, Stage 1), the plugins and their depth (Stages 2 to 4), branched systems (Stages 5 and 6),
 adaptive optics and the digital twin (Stage 7), the road to 1.0.0 (Stages 8 to 16 and the release stages after them).
@@ -252,7 +252,7 @@ device B test tolerance went from 1e-8 to 1e-5, because one step change in an ad
 
 ## Stage 19 -- the style guide  (2026-11-25)
 
-`docs/style.md` records the house style of the best existing pages rather than a new voice. The word lists come from counting the docs
+`docs/contributing/style.md` records the house style of the best existing pages rather than a new voice. The word lists come from counting the docs
 prose: British -ise forms win every pair, and messages and comments stay ASCII while docs prose uses Unicode symbols.
 
 ## Stage 20 -- mypy as a CI gate  (2026-11-25)
@@ -281,7 +281,7 @@ picks a CPU OpenCL device.
 ## Stage 24 -- Python next to the CLI in the example READMEs  (2026-11-26)
 
 Example READMEs have a CLI tab and a Python tab (`pymdownx` tabs). `python/tests/test_readme_snippets.py` runs each snippet at quick
-fidelity, and `build/example_check.py` checks the quoted output at full fidelity. The convention is in `docs/style.md` ("Run it").
+fidelity, and `build/example_check.py` checks the quoted output at full fidelity. The convention is in `docs/contributing/style.md` ("Run it").
 
 ## Stage 25 -- coordinator session: work packages A to D, G0, P1 to P2, Z1 to Z2, AG, Q1  (2026-11-25 and 26)
 
@@ -306,7 +306,7 @@ The coordinator's procedure and scripts are no longer kept (they were removed wi
 
 ## Stage 26 -- the style linter  (2026-11-25)
 
-`build/style_lint.py` reads the banned-filler, spelling and term tables of `docs/style.md` (nothing is duplicated in code) and reports
+`build/style_lint.py` reads the banned-filler, spelling and term tables of `docs/contributing/style.md` (nothing is duplicated in code) and reports
 `file:line: rule` for each hit. A baseline file keeps today's hits; a hit moves with its line, and a new or edited line fails.
 
 ## Stage 27 -- reference pages: calculators, pulse calculator, plotting, MCP  (2026-11-25)
@@ -381,7 +381,7 @@ again on the Apple M3 with the command and date quoted. Physics review: no wrong
 ## Stage 40 -- consistency pass after the reference rewrites  (2026-11-26)
 
 Docs only. Every `page.md#anchor` link was checked (504 anchors, none broken). Main numbers were compared page by page and fixed where they
-disagreed (MCP tool count, system-file versions, the 1920 x 1080 panel at 2.2 s and 260 MB, README test counts). Decision: `docs/style.md`
+disagreed (MCP tool count, system-file versions, the 1920 x 1080 panel at 2.2 s and 260 MB, README test counts). Decision: `docs/contributing/style.md`
 gained "Numbers with one owner", the page that owns each repeated number.
 
 ## Stage 41 -- Diffraction examples to the template  (2026-11-26)
@@ -920,7 +920,7 @@ and a reverse-engineering example on synthetic data (`coatings-reverse-engineeri
 ## Stage 134 -- hybrid air-glass MPC example, pedestal guide, measured-data import, Windows install  (2026-12-04, `dev/wp-mf1`, Apple M3)
 
 Documentation and an example on the features of the MPC stages: a 12-pass air cell with a fused-silica plate, B of 0.342 rad with the plate
-against 0.155 rad without, and the output transform limit of 234 fs. Pages `diagnosing-a-pedestal.md`, `measured-data-import.md` and
+against 0.155 rad without, and the output transform limit of 234 fs. Pages `diagnosing-a-pedestal.md` (deleted later), `reference/measured-data-import.md` and
 `install-windows.md` (the Windows page is untested on Windows). Findings: `ultrafast run` ignored `analysis.pedestalDecomposition` (fixed); a
 TOCC trace without its peak row is normalised by its own largest value (warned in Stage 135); decomposition windows must lie on the grid.
 
@@ -934,3 +934,57 @@ and `PedestalDecompositionTests.CliBranch_RunsFromFilesAndWritesTheDecomposition
 `WarmStartCache.Key` hashed data files but memoised the digest by (length, last write time); a same-length rewrite within the
 timestamp resolution (Windows) kept the stale digest. The memo is now used only for files older than 3 s. Not run on Windows
 (reasoned from the code); the new test forces the same length and time on every platform.
+
+## Stage S1.2 -- tilted faces, Brewster faces, wedges and prism faces  (2026-12-14, `dev/2026-12`)
+
+`tiltDeg` (number or `"brewster"`) on faces and `wedgeDeg` on elements; prisms mapped onto faces (bare prism unchanged to the bit);
+amplifier faces in the reported carrier phase (X1) and in the grid planner's window (X8). Sign convention chosen: both face tilts in the
+same sense, back-face incidence = theta_int + (tB - tF) (the plan's draft wrote theta_int - apex with the opposite sense for the back tilt).
+Tests `FaceTiltTests` (11) with Born & Wolf, Kogelnik and Snell references; 3 Python tests. The thin-film polariser's back face via
+`faces` was not done (not required by S1.2).
+
+**2026-12-14, S1.3: the nonlinear coating moved into the core; `coating.nonlinear` on mirrors.** New `Physics/ThinLayerSegment.cs`
+(the thin dispersionless segment, plasma of a freeCarriers spec, long-window warning; `ICoatingSegmentHost`) and
+`Physics/CoatingNonlinearSegment.cs` (the former `CoatingOperator` body: solve cache, Level 1 Kerr, Level 1 / 1.5 carriers, counters);
+the fitting `coating` / `kerr` / `freeCarriers` operators are wrappers (217 existing tests unchanged). `Engine/CompilerCoatingNonlinear.cs`
+and `Engine/CoatingFaceSegment.cs`: a `FaceSegmentSlot` before the surface term in Pre, split by `Executor.RunElement` and the fitting
+`Backward.cs`; s or p chosen from the pulse at the surface (rotated into the s-p frame when needed). `CoatingFactory.Create` refuses
+`nonlinear` outside a reflecting mirror / interface. Finding: at oblique incidence the mirror's frame is referenced to r_s + r_p (JonesTerm)
+and the operator's to r_x: same field up to that constant phase and delay. Whole-mirror backward is limited to ~3e-5 in bandwidth by the
+rebuilt pulse's reported carrier (the reference of the Level 1 weights). S1.2 review follow-ups: 3 more `FaceTiltTests` (wedge sign on the
+tracked tilt: correct, towards the thick end; negative angles; Brewster back face); ghost-delay approximation noted in limitations.
+
+**2026-12-14, S1.4: nonlinear faces (transmission weight).** `CoatingNonlinearity.TransmissionWeights` (`Physics/ThinFilmFields.cs`):
+w_T = n Re[s_s^2 (B B_rev + (xi^2 / N^4) C C_rev) / (t n_s cos theta_s)] from Lorentz reciprocity, the reverse problem being the reversed stack lit
+from the substrate (`ThinFilmFields.Solve` with the media swapped, heights mirrored; `LayerField.CrossProductIntegral` in closed form;
+`PolSolution.TTangential`). The two open signs were settled by test: the C C_rev term enters with **+** (the matched 45 deg p layer gives
+1 / cos theta only with +; the reflection's E_rev = (Ex, -Ez) does not carry over, because the transmitted reverse wave is the 180 deg
+rotation of the reversed-stack solution, not its mirror image), and the normalisation is the tangential t with s_s = cos theta_s of the
+**substrate** side (the sliced transfer matrix at 45 deg p from air into n 1.5 agrees to 1e-8; cos theta_0 would be 56 % off). Faces:
+`FaceSpec.CoatingJson`, `FaceSegmentSlot.InPost / AtPost` (the back face runs before its term in Post; Executor and fitting Backward split
+Post as Pre), `FacePasses` with four optional segments for the amplifier (every crossing, reverse passes from the other side; the energy
+model ignores them with a note), plate and prism faces through the same `FaceNonlinear`; Level 1 carriers only on a face. S1.3 review
+follow-ups: n2 = 0 everywhere is a warning naming the layers without n2 (M1); an asymmetric-stack equivalence with golden values of the
+pre-move fitting operator (run at 84f8051 in a scratch worktree), a closed-form single-layer B, the whole-mirror backward bandwidth
+tolerance 2e-4, the no-plugin test loading the plugins before it sets the variable (M2); index fingerprints in the weight cache key (M3);
+planner warning for run-time-only areas and the p weight for p pulses (M4). Tests `CoatingFaceNonlinearTests` (13), 2 more
+`CoatingMirrorNonlinearTests`, 1 Python test. Not done: a GPU-specific route for the face segment (it runs on the run's stepper as the
+mirror's does); no `docs/reference/beam-tracking.md` page exists (the faces' beam tracking is in components.md).
+
+## Overrides everywhere (modes, complex index, unified callback, signals, time in the index, caching)
+
+Built on `dev/2026-12` after 1790a680. Modes `add` and `transform` with the variable `base` for index and attenuation (b88c92e9); complex index (`exprIm`, `k_engine`, alpha = 2 omega k / c), scalar n2, field and delayed-response modes (f015287d); one model function `f(base, **context)` in every overridable category with a C export and a Python adapter (26545aec); named signals of time as constant, table, expression or callback (e06e9ce8); `t` / `t_lab` in index and attenuation as a first-order time-varying term, weighted omega / c in every element, with pass-keyed signals (cc2e5e8a, e3d758d7); callbacks make an element volatile for every cache, signals and pass counts are in the node keys, coating caches carry an override fingerprint, plugin model kinds no longer leak into the generated schema (1bbd1333, e3d758d7). One physics review (opus) over the whole range found two medium issues (callback signals in index rules not sampled once; different omega weighting of the time-varying index per element) and four low ones; all fixed except the Raman add semantics, scheduled as O-F6. Verified at the end: C# 1365 passed, 2 skipped; Python 853 passed plus 4 re-run after fixes (stale quick-fidelity example snippets), 11 skipped; example_check, lints and strict docs clean. Not verified: net48 on Mono, CUDA, Windows and Linux builds, the NativeAOT library parse (O-F5).
+
+## Session 5: audit fixes, tests and the plasma overrides closed
+
+Built on `dev/2026-12`. A user ionisation rate with W(0) > 0 now books absorption only where the field can pay (floor 1e-6 of the step's peak intensity over all transverse points, with a warning), also for population `absorbedPower`; the review of the overrides and coating populations (O7) fixed the per-point floor, the quasi-static crest, per-execution warning tallies and signed coating population shares. New `ionization.integrator` `exponential` (avalanche and first-order loss exact per step, exact two-body recombination; Euler stays the default; CPU only). New tests: two-photon absorption, recombination, avalanche, chi(3) SPM / XPM of two carriers, carrier-resolved rectification, DFG and quasi-phase matching, n2 / n4 / n6 phase, Dudley 2006 against the published numbers. The DFG / QPM test found a real bug in the carrier-resolved model: the frame removal's constant phase omega0 (n - n_g) L / c was not carried by the real field, so dispersive DFG followed sinc^2 of a mismatch 1.4 times too large; fixed in `Executor.PropagateField` and the z snapshots. Real-gas density (`densityModel` `virial`) with sourced second virial coefficients; shot-noise defaults documented; the Python coatings helpers take `overrides`; the style baseline is empty and the code map lists the override sources. Open: GPU kernels for the exponential integrator, vector plasma in the carrier-resolved model, UPPE, SFA (design notes in `docs/design/notes/`).
+
+## Session 11: finishing, engine freeze and documentation order  (2026-12-24, `dev/2026-12`, Apple M3)
+
+Closed the open items before 1.0.0. Carrier-resolved propagation: the Yudin-Ivanov ionisation booking is scaled per optical period (a 1e-13
+input change had moved the field by 1.4 %), and the adaptive step is capped at π / D and re-evaluated along the element (a 2 cm fibre was
+2.3e-3 from its converged field at the default tolerance). Luna parity: H2 Q branch line by line and linewidth law, ADK and PPT against
+published values, the SFA cut-off knee, the carrier-resolved shock delay, centred transforms of odd length. Beam radius and M² weighted
+by the spectrum bin by bin, coating absorption across the band, gain SPM wavenumber; NativeAOT, metal-layer population and constrained
+multistart fixes. New `docs/examples/Coatings/` group, ten tutorials on one bench, one order for navigation, examples and gallery, release
+pipeline for a pre-release tag. The engine was frozen at `b0cf624b`; the documentation, examples and gallery were then re-run against it.

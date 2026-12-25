@@ -12,6 +12,10 @@
 // again (thin parabolic lenses keep a Gaussian Gaussian and keep M^2): 1/q^ = n w'/w - i n Lambda / w^2 in reduced form. With beam tracking on,
 // the executor carries it to the later elements (Engine/CarriedBeam.cs).
 //
+// The lensed medium also has an exact ray matrix (the Ermakov equation is the envelope equation of x'' = -K(z) x): the fundamental matrix is
+// integrated on the same Runge-Kutta stages and returned in reduced form in KerrLensExit (MatrixX, MatrixY = [A, B / n, n C, D], and the path of
+// matrices along z), so that the lens of one beam (an element's own) can act on another beam that arrives (GouyStep).
+//
 // Main class: KerrLens (static). Integrate(GaussianBeam, n2, indexN, powerW, lengthM, c, out collapsedAtM, out KerrLensExit exit) returns the
 // beam along z as a SampledBeam. Limits: one power for the whole element (the power at its entry), a Gaussian base beam, no feedback of the
 // lens on the power.
@@ -25,6 +29,28 @@ namespace UltrafastEngine.Physics
     {
         public double RadiusXM, RadiusYM, SlopeX, SlopeY, LambdaXM, LambdaYM, GouyRad;
         public bool Collapsed;
+        /// <summary>Reduced ray matrix [A, B, C, D] of the lensed medium per axis (q^ = q / n; free length L gives [1, L / n, 0, 1]), from the
+        /// entrance to the exit.</summary>
+        public double[] MatrixX, MatrixY;
+        /// <summary>The same matrices at every output sample along z (the first is the identity), used to sum a Gouy phase without a wrap.</summary>
+        public double[][] PathX, PathY;
+
+        /// <summary>The on-axis Gouy phase (rad, the convention of <see cref="Optics.BeamState.GouyRad"/>) that the lensed medium adds to a beam of
+        /// reduced entrance parameters <paramref name="qx"/>, <paramref name="qy"/>: 1/2 arg(A + B / q^) per axis, followed along z.</summary>
+        public double GouyStep(System.Numerics.Complex qx, System.Numerics.Complex qy) => Phase(PathX, qx) + Phase(PathY, qy);
+
+        private static double Phase(double[][] path, System.Numerics.Complex q)
+        {
+            double sum = 0, last = 0;
+            foreach (var m in path)
+            {
+                double a = (m[0] + m[1] / q).Phase, d = a - last;
+                while (d > Math.PI) d -= 2 * Math.PI;
+                while (d <= -Math.PI) d += 2 * Math.PI;
+                sum += d; last = a;
+            }
+            return 0.5 * sum;
+        }
     }
 
     public static class KerrLens
@@ -54,24 +80,44 @@ namespace UltrafastEngine.Physics
             int sub = Math.Max(1, (int)Math.Ceiling(dzOut / (0.02 * Math.Min(b.ZrX, b.ZrY))));
             sub = Math.Min(sub, 200);
             double h = dzOut / sub;
-            void Acc(double x, double y, out double ax, out double ay)
+            double kx = lensFactor * n2 * 2 * powerW / (Math.PI * indexN);   // K_axis = kx / (wx wy w_axis^2)
+            void Acc(double x, double y, out double ax, out double ay, out double qx, out double qy)
             {
                 double i0 = 2 * powerW / (Math.PI * x * y);
                 ax = lamX * lamX / (x * x * x) - lensFactor * n2 * i0 / (indexN * x);
                 ay = lamY * lamY / (y * y * y) - lensFactor * n2 * i0 / (indexN * y);
+                qx = kx / (x * y * x * x); qy = kx / (x * y * y * y);
             }
+            // fundamental matrix of x'' = -K(z) x per axis: (a, c) and (b, d) are two solutions with their slopes
+            double ax1 = 1, cx = 0, bx = 0, dx = 1, ay1 = 1, cy = 0, by = 0, dy = 1;
+            void Ray(ref double u, ref double du, double k1, double k2, double k3, double k4)
+            {
+                double u2 = u + 0.5 * h * du, du2 = du - 0.5 * h * k1 * u;
+                double u3 = u + 0.5 * h * du2, du3 = du - 0.5 * h * k2 * u2;
+                double u4 = u + h * du3, du4 = du - h * k3 * u3;
+                double un = u + h / 6 * (du + 2 * du2 + 2 * du3 + du4);
+                du -= h / 6 * (k1 * u + 2 * k2 * u2 + 2 * k3 * u3 + k4 * u4);
+                u = un;
+            }
+            var pathX = new double[intervals + 1][]; var pathY = new double[intervals + 1][];
+            pathX[0] = new[] { 1.0, 0, 0, 1 }; pathY[0] = new[] { 1.0, 0, 0, 1 };
             bool dead = false;
+            double psi = 0;   // d psi / dz = Lambda / w^2 per axis, on the same stages (the free beam gives atan(z / zR))
             for (int k = 1; k <= intervals; k++)
             {
                 for (int s = 0; s < sub && !dead; s++)
                 {
-                    Acc(wx, wy, out double a1x, out double a1y);
+                    Acc(wx, wy, out double a1x, out double a1y, out double k1x, out double k1y);
                     double x2 = wx + 0.5 * h * vx, y2 = wy + 0.5 * h * vy, vx2 = vx + 0.5 * h * a1x, vy2 = vy + 0.5 * h * a1y;
-                    Acc(x2, y2, out double a2x, out double a2y);
+                    Acc(x2, y2, out double a2x, out double a2y, out double k2x, out double k2y);
                     double x3 = wx + 0.5 * h * vx2, y3 = wy + 0.5 * h * vy2, vx3 = vx + 0.5 * h * a2x, vy3 = vy + 0.5 * h * a2y;
-                    Acc(x3, y3, out double a3x, out double a3y);
+                    Acc(x3, y3, out double a3x, out double a3y, out double k3x, out double k3y);
                     double x4 = wx + h * vx3, y4 = wy + h * vy3, vx4 = vx + h * a3x, vy4 = vy + h * a3y;
-                    Acc(x4, y4, out double a4x, out double a4y);
+                    Acc(x4, y4, out double a4x, out double a4y, out double k4x, out double k4y);
+                    psi += h / 6 * (lamX / (wx * wx) + 2 * lamX / (x2 * x2) + 2 * lamX / (x3 * x3) + lamX / (x4 * x4)
+                                  + lamY / (wy * wy) + 2 * lamY / (y2 * y2) + 2 * lamY / (y3 * y3) + lamY / (y4 * y4));
+                    Ray(ref ax1, ref cx, k1x, k2x, k3x, k4x); Ray(ref bx, ref dx, k1x, k2x, k3x, k4x);
+                    Ray(ref ay1, ref cy, k1y, k2y, k3y, k4y); Ray(ref by, ref dy, k1y, k2y, k3y, k4y);
                     wx += h / 6 * (vx + 2 * vx2 + 2 * vx3 + vx4); wy += h / 6 * (vy + 2 * vy2 + 2 * vy3 + vy4);
                     vx += h / 6 * (a1x + 2 * a2x + 2 * a3x + a4x); vy += h / 6 * (a1y + 2 * a2y + 2 * a3y + a4y);
                     if (!(wx > floorX) || !(wy > floorY))
@@ -82,12 +128,10 @@ namespace UltrafastEngine.Physics
                     }
                 }
                 z[k] = k * dzOut; rx[k] = wx; ry[k] = wy;
+                pathX[k] = new[] { ax1, bx / indexN, indexN * cx, dx }; pathY[k] = new[] { ay1, by / indexN, indexN * cy, dy };
             }
-            // Gouy phase: d psi / dz = Lambda / w^2 per axis (trapezoid on the output samples; the free beam gives atan(z / zR))
-            double psi = 0;
-            for (int k = 1; k <= intervals; k++)
-                psi += 0.5 * dzOut * (lamX / (rx[k - 1] * rx[k - 1]) + lamX / (rx[k] * rx[k]) + lamY / (ry[k - 1] * ry[k - 1]) + lamY / (ry[k] * ry[k]));
-            exit = new KerrLensExit { RadiusXM = wx, RadiusYM = wy, SlopeX = vx, SlopeY = vy, LambdaXM = lamX, LambdaYM = lamY, GouyRad = -0.5 * psi, Collapsed = dead };
+            exit = new KerrLensExit { RadiusXM = wx, RadiusYM = wy, SlopeX = vx, SlopeY = vy, LambdaXM = lamX, LambdaYM = lamY, GouyRad = -0.5 * psi, Collapsed = dead,
+                MatrixX = pathX[intervals], MatrixY = pathY[intervals], PathX = pathX, PathY = pathY };
             return SampledBeam.FromArrays(z, rx, ry);
         }
 

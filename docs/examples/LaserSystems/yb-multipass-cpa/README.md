@@ -1,8 +1,8 @@
 # Yb:YAG multipass CPA amplifier
 
-A 250 fs, 1 µJ seed at 10 kHz is stretched to 431 ps, amplified in 8 passes through a 6 mm Yb:YAG rod pumped with 150 W of cw diode light to 1.46 mJ (gain 2000) and recompressed to 535 fs, at the transform limit (Strehl 0.999) after 1.04 mJ of grating throughput.
+A 250 fs, 1 µJ seed at 10 kHz is stretched to 431 ps, amplified in 8 passes through a 6 mm Yb:YAG rod pumped with 150 W of cw diode light to 1.46 mJ (gain 2000) and recompressed to 535 fs, at the transform limit (Strehl 1.000) after 1.04 mJ of grating throughput.
 
-**The story.** A chirped-pulse-amplification line with a real gain model. The seed is stretched by a grating pair, amplified in 8 passes
+A chirped-pulse-amplification line with a real gain model. The seed is stretched by a grating pair, amplified in 8 passes
 through a 6 mm Yb:YAG rod, pumped from both ends with 150 W of cw diode light at 940 nm, and recompressed by the matching grating
 pair. The amplifier element solves the rate equations for the inversion between pulses (the steady state at 10 kHz), the saturated
 spectral gain per pass with time-ordered extraction, and the heat load of the rod. Checks: the extracted energy follows from the
@@ -12,13 +12,17 @@ stored energy, and the compressor must restore the transform-limited pulse of th
 
 *`ultrafast-plot results` draws this figure (`results/plots/gain.png`).*
 
-**Layout** (`amp.ufs`, `run.json`): a `gratingPair` stretcher, the `amplifier` (`geometry` multipass, `passes` 8, `lengthM` = 6e-3,
+## What it models
+
+In `amp.ufs`, `run.json`: a `gratingPair` stretcher, the `amplifier` (`geometry` multipass, `passes` 8, `lengthM` = 6e-3,
 `slices` 16, `pump` cw 150 W at 940 nm, `radiusM` = 0.5e-3, superGaussian of order 4, double pass), a `gratingPair` compressor.
 Pulse: `sech2`, `centerWavelengthM` = 1.03e-6, `durationFwhmS` = 250e-15, `energyJ` = 1e-6, `repRateHz` = 10e3. Instruments: seed and
 amplified spectrometers, a photodiode after the stretcher, a power meter after the amplifier, an autocorrelator, the ideal
 compressor (`residual`) and an energy meter. The grid is sized automatically (N = 262144, window 5461 ps). About 3 s.
 
-**Run it** in the example folder. The two tabs run the same simulation and print the same key numbers.
+## Run it
+
+Run it in the example folder. The two tabs run the same simulation and print the same key numbers.
 
 === "CLI"
 
@@ -28,7 +32,7 @@ compressor (`residual`) and an energy meter. The grid is sized automatically (N 
     ```
 
     ```
-    energy 0.001044 J (gain x1044), FWHM 534.8 fs (TL 534 fs), peak 1.777E+09 W, B = 0.0665 rad
+    energy 0.001044 J (gain x1044), FWHM 534.9 fs (TL 534 fs), peak 1.777E+09 W, B = 0.0429 rad
     ```
 
 === "Python"
@@ -70,13 +74,13 @@ compressor (`residual`) and an energy meter. The grid is sized automatically (N 
     ```
 
     ```
-    energy 0.001044 J (T = 104,416.88 %), FWHM 534.8 fs (TL 534 fs), peak 1.777E+09 W, B = 0.0665 rad
+    energy 0.001044 J (T = 104,416.88 %), FWHM 534.9 fs (TL 534 fs), peak 1.777E+09 W, B = 0.0429 rad
       amplifier: 1.46 mJ (14.6 W), gain 2035, inversion 0.315, small-signal gain 2.90 per pass, 28 pulses to steady state
       absorbed pump 120 W, extraction 5.4 %, heat 10.5 W, dT = 57 K, f_th = 0.14 m
-      stretched 431 ps, spectrum 4.46 nm -> 2.51 nm, compressed 535 fs (Strehl 0.999)
+      stretched 431 ps, spectrum 4.46 nm -> 2.51 nm, compressed 535 fs (Strehl 1.000)
     ```
 
-**What it shows.**
+## What you get
 
 The amplifier element ([gain reference](../../../reference/gain.md)):
 
@@ -94,8 +98,8 @@ The amplifier element ([gain reference](../../../reference/gain.md)):
 | output after the amplifier | 1.46 mJ (14.6 W), gain 2000 over 8 passes |
 | extraction (of the energy stored above transparency) | 5.4 % |
 | gain narrowing | 4.46 nm → 2.51 nm FWHM |
-| compressed pulse | 535 fs, transform limited (Strehl 0.999) |
-| B-integral | 0.07 rad (well stretched) |
+| compressed pulse | 535 fs, transform-limited (Strehl 1.000) |
+| B-integral | 0.04 rad (well stretched) |
 | thermal lens | 10.5 W of heat, ΔT(0) = 57 K, f_th = 0.14 m |
 
 In the figure, the left panel shows why the amplified
@@ -106,7 +110,9 @@ with the 5.4 % extraction in the table. The build-up panel is a straight line on
 of about 2.9 per pass from 716 nJ to 1.46 mJ over 8 passes. The last panel is the pulse train: the first pulses
 find an unpumped rod, and the output settles at 1.46 mJ after about 15 pulses (the engine runs 28 and reports 14.6 W average power).
 
-**Limits.** The thermal lens is reported and not applied in the 1-D amplifier (the note in `summary.json` says so); the gain is
+## Limits
+
+The thermal lens is reported and not applied in the 1-D amplifier (the note in `summary.json` says so); the gain is
 spatially averaged over the mode area. The doping, lifetime and cross sections of the Yb:YAG catalogue are approximate (the run lists them
 in `unverifiedInputs`), so the absolute gain is good to about 20 %. The "gain x1044" (104,417 %) is the energy out over the seed energy
 after 8 passes of gain. See [thermal lens in a rod](../../Wavefronts/spatial-gain-thermal-lens/README.md) for the spatial model.

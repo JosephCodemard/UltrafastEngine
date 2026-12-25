@@ -18,8 +18,8 @@
 <a href="https://github.com/JosephCodemard/UltrafastEngine/blob/main/LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-green"></a>
 </p>
 <p align="center">
-<img alt="C# tests" src="https://img.shields.io/badge/C%23%20tests-1042%20passing-brightgreen">
-<img alt="Python tests" src="https://img.shields.io/badge/Python%20tests-581%20passing-brightgreen">
+<img alt="C# tests" src="https://img.shields.io/badge/C%23%20tests-2003%20passing-brightgreen">
+<img alt="Python tests" src="https://img.shields.io/badge/Python%20tests-925%20passing-brightgreen">
 <img alt="Component checks" src="https://img.shields.io/badge/component%20checks-1695%2F1695-brightgreen">
 <img alt="Paper replications" src="https://img.shields.io/badge/papers%20replicated-12-blueviolet">
 <img alt=".NET" src="https://img.shields.io/badge/.NET-10%20%7C%20Framework%204.8-512bd4">
@@ -45,7 +45,7 @@ pip install ultrafast-engine
 ```
 
 Python 3.10 or newer. The package runs the engine on the free [.NET 10 runtime](https://dotnet.microsoft.com/download/dotnet/10.0),
-so install that once. The command line, a source build, the C API and the individual plugins are described in
+so install that once. It brings the command-line program and all seven plugins. A source build, the C API and installing selected plugins are described in
 [Install and build](docs/install.md).
 
 ## Quick start
@@ -84,15 +84,15 @@ The documentation is at **<https://josephcodemard.github.io/UltrafastEngine/>**.
 
 | | |
 |---|---|
-| [Getting started](docs/getting-started.md) and the [first tutorial](docs/tutorials/01-first-run.md) | your first simulation, then diagnostics, larger systems and your own measured data |
-| [Examples gallery](docs/examples/README.md) ([figures](docs/gallery.md)) | 67 worked systems, each with its code, its figure and the numbers to expect |
+| [Getting started](docs/getting-started.md) and the [tutorials](docs/tutorials/index.md) | your first simulation, then ten steps on one bench up to your own data, designed mirrors and contrast |
+| [Examples gallery](docs/examples/README.md) ([figures](docs/gallery.md)) | 81 worked systems, each with its code, its figure and the numbers to expect |
 | [Capabilities and limitations](docs/capabilities.md) | what is modelled, how it is validated, and what is not |
 | [Reference](docs/reference/system-file.md) | system file, run spec, every element and instrument, models and results |
-| [Plugins](docs/plugins/index.md) | fitting, gpu, hitran, ao and twin, plus zemax for OpticStudio export: [installing](docs/plugins/installing.md) and [writing your own](docs/reference/plugins.md) |
+| [Plugins](docs/plugins/index.md) | fitting, coatings, gpu, hitran, ao and twin, plus zemax for OpticStudio export: [installing](docs/install.md#plugin-folders-check-install-find) and [writing your own](docs/reference/plugins.md) |
 | [Paper replications](docs/papers/README.md) | twelve published experiments reproduced, with a note on how well each agrees |
-| [Technical report (PDF)](UltrafastEngine.pdf) | 39 pages: the model hierarchy, the physics, validation against published results and benchmarks |
-| [For AI agents](docs/agents.md) | driving the engine from an agent: the MCP server (`ultrafast-mcp`) and [`AGENTS.md`](AGENTS.md) |
-| [Roadmap](ROADMAP.md) and [changelog](CHANGELOG.md) | what 1.0.0 contains, what comes next, and the history of changes |
+| [Technical report (PDF)](UltrafastEngine.pdf) | 45 pages: the model hierarchy, the physics, validation against published results and benchmarks |
+| [For AI agents](docs/contributing/agents.md) | driving the engine from an agent: the MCP server (`ultrafast-mcp`) and [`AGENTS.md`](AGENTS.md) |
+| [Roadmap](docs/roadmap.md) and [changelog](CHANGELOG.md) | what 1.0.0 contains, what comes next, and the history of changes |
 
 <table width="100%">
 <tr><td align="center"><a href="docs/examples/LaserSystems/yb-laser-system/"><img src="docs/examples/LaserSystems/yb-laser-system/hero.png" alt="A complete Yb laser system"></a><br><sub>A complete Yb laser system</sub></td><td align="center"><a href="docs/examples/Nonlinear/filament/"><img src="docs/examples/Nonlinear/filament/hero.png" alt="Filament in air"></a><br><sub>Filament in air</sub></td><td align="center"><a href="docs/examples/LaserSystems/noncollinear-opa/"><img src="docs/examples/LaserSystems/noncollinear-opa/hero.png" alt="Non-collinear OPA"></a><br><sub>Non-collinear OPA</sub></td></tr>
@@ -109,7 +109,7 @@ installed separately and loaded through public interfaces.
 |---|---|
 | **fitting** | `transform` elements, fits to recorded data, a fitted system for new inputs, backward propagation of a measured field |
 | **coatings** | complex reflection and transmission, group delay and dispersion of multilayer coatings; design generators and Monte Carlo tolerances |
-| **gpu** | CUDA and OpenCL back-ends, and Apple Metal on Apple silicon, for 1-D and spatial propagation |
+| **gpu** | CUDA and OpenCL back-ends, and Apple Metal on Apple silicon, for 1-D, spatial and carrier-resolved propagation, crystals and gain (CUDA paths newer than 2026-12-01 are unverified) |
 | **hitran** | gas absorption and dispersion from HITRAN line lists |
 | **ao** | deformable mirrors, spatial light modulators and pulse shapers for adaptive optics |
 | **twin** | a digital-twin project: a fit across conditions, validation and prediction with credible bands |
@@ -119,9 +119,9 @@ See [Plugins](docs/plugins/index.md) and [Capabilities](docs/capabilities.md#plu
 
 ## Validation
 
-* **Component checks:** every component run alone against its analytic answer: [1695 checks](docs/component-tests.md), with plots.
-* **Unit and physics tests:** 1042 C# and 581 Python tests, pinned to analytic results, conservation laws and published values
-  ([testing](docs/testing.md)).
+* **Component checks:** every component run alone against its analytic answer: [1695 checks](docs/contributing/component-tests.md), with plots.
+* **Unit and physics tests:** 2003 C# and 925 Python tests, pinned to analytic results, conservation laws and published values
+  ([testing](docs/contributing/testing.md)).
 * **Cross-code agreement:** fibre propagation with Raman and gain within 0.5 % and difference-frequency generation in PPLN within 0.7 % of
   [pyNLO](https://github.com/pyNLO/PyNLO); diffraction against LightPipes; gas lines against HAPI.
 * **Published experiments:** [twelve papers replicated](docs/papers/README.md), from Michelson–Morley (1887) and Treacy's grating compressor (1969)
@@ -138,13 +138,13 @@ Then run the command line on an example: `artifacts/cli/*/ultrafast run docs/exa
 Other routes (a release install without compiling, the C API, selected plugins): [Install and build](docs/install.md).
 
 The repository layout, the test commands and the developer setup are in [Getting started](docs/getting-started.md) and
-[Testing](docs/testing.md).
+[Testing](docs/contributing/testing.md).
 
 ## Status
 
 UltrafastEngine **1.0.0** is released. File formats are versioned, and older files are migrated on load with a deprecation
 warning. The test suite pins the physics to analytic results and reference codes. The planned work for 1.1.0 is in the
-[roadmap](ROADMAP.md), and the known limitations of 1.0.0 are in [Capabilities and limitations](docs/capabilities.md#known-limitations).
+[roadmap](docs/roadmap.md), and the known limitations of 1.0.0 are in [Capabilities and limitations](docs/capabilities.md#known-limitations).
 
 Contributions are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md).
 

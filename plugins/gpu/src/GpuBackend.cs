@@ -124,6 +124,17 @@ namespace UltrafastEngine.Plugins.Gpu
 
         private static bool IsAuto => ComputeBackends.Current is AutoBackend;
 
+        /// <summary>Why "auto" keeps a 1-D element with a plasma on the CPU (an explicit back-end still runs it on the device).</summary>
+        /// <summary>The number of transverse points from which "auto" runs a spatial plasma with extensions on a device.</summary>
+        internal const int AutoMinScanPoints = 256;
+
+        private const string SequentialScanReason = "a 1-D density history is one sequential scan, 22x slower on a GPU work item than on a CPU core (measured, Apple M3, 32768 samples); name the back-end to run it there";
+
+        /// <summary>Why "auto" keeps a carrier-resolved element with a plasma on the CPU (an explicit back-end runs the fields on the device
+        /// and the plasma on the host). Measured on an Apple M3, single precision, 32768 field points, 1 mm silica with Keldysh: CPU 9.3 s,
+        /// Metal 7.0 s (1.3 times), OpenCL 8.0 s (1.15 times); double precision is not measured on any GPU.</summary>
+        private const string CarrierPlasmaAutoReason = "a carrier-resolved plasma is evaluated on the host, so a device gains little (1.3 times with Metal, 1.15 with OpenCL on an Apple M3 in single precision, 32768 field points) and is not measured in double precision; name the back-end to run it there";
+
         private static int MinPoints(bool spatial)
         {
             int set = ComputeBackends.Settings.GpuMinPoints;
@@ -149,6 +160,7 @@ namespace UltrafastEngine.Plugins.Gpu
             if (p is EnvelopeProblem ep && ep.DeviceSpec() != null) return EnvelopeStepper.MemoryNeeded(ep.DeviceSpec());
             if (p is SpatialEnvelopeProblem sp && sp.DeviceSpec() != null) return SpatialStepper.MemoryNeeded(sp.DeviceSpec());
             if (p is Crystals.Chi2Problem cp && cp.DeviceSpec() != null) return Chi2Stepper.MemoryNeeded(cp.DeviceSpec());
+            if (p is FieldProblem fp && fp.DeviceSpec() != null) return FieldStepper.MemoryNeeded(fp.DeviceSpec());
             return 0;
         }
 
@@ -178,7 +190,8 @@ namespace UltrafastEngine.Plugins.Gpu
             {
                 var spec = ep.DeviceSpec();
                 if (spec == null) return "the element uses " + (ep.DeviceUnsupportedReason ?? "a feature only the CPU implements");
-                if (fp32Only && !EnvelopeStepper.SupportsReduced(spec)) return "the element needs double precision (orientational, user-defined or plasma responses, a cubic Kerr anisotropy, or a grid that is not a power of two), which device #" + dev + " " + info.Name + " does not have";
+                if (IsAuto && spec.Plasma != null) return SequentialScanReason;
+                if (fp32Only && !EnvelopeStepper.SupportsReduced(spec)) return "the element needs double precision (a 1-D plasma, or a grid that is not a power of two), which device #" + dev + " " + info.Name + " does not have";
                 if (spec.N % 2 != 0) return "odd grid size";
                 if (!vendorFft && !GpuFft.BuiltInSupports(spec.N)) return "grid size " + spec.N + " is not a power of two (built-in GPU FFT)";
                 int pts = spec.N * (spec.Scalar ? 1 : 2);
@@ -190,7 +203,9 @@ namespace UltrafastEngine.Plugins.Gpu
             {
                 var spec = sp.DeviceSpec();
                 if (spec == null) return "the spatial element uses a feature only the CPU implements (" + sp.DeviceUnsupportedReason + ")";
-                if (fp32Only && !SpatialStepper.SupportsReduced(spec)) return "the spatial element needs double precision (orientational or user-defined responses, photo-ionisation and plasma, a cubic Kerr anisotropy, or a size that is not a power of two), which device #" + dev + " " + info.Name + " does not have";
+                if (IsAuto && (spec.Plasma != null && spec.Plasma.UsesExtensions || spec.Populations != null) && spec.M < AutoMinScanPoints)
+                    return "the density (or population) histories run one per transverse point (M = " + spec.M + " < " + AutoMinScanPoints + "): a GPU work item runs each history sequentially, so a small grid may not pay (the threshold is a model, not measured on a double-precision GPU); name the back-end to run it there";
+                if (fp32Only && !SpatialStepper.SupportsReduced(spec)) return "the spatial element needs double precision (PPT ionisation, a plasma extension, a population, or a size that is not a power of two), which device #" + dev + " " + info.Name + " does not have";
                 if (!vendorFft && !GpuFft.BuiltInSupports(spec.N)) return "grid size " + spec.N + " is not a power of two (built-in GPU FFT)";
                 if (spec.Cartesian && !vendorFft && (!GpuFft.BuiltInSupports(spec.Nx) || (spec.Ny > 1 && !GpuFft.BuiltInSupports(spec.Ny)))) return "transverse sizes must be powers of two (built-in GPU FFT)";
                 long pts = (long)spec.N * spec.M * (spec.Vector ? 2 : 1);
@@ -202,12 +217,25 @@ namespace UltrafastEngine.Plugins.Gpu
             {
                 var spec = cp.DeviceSpec();
                 if (spec == null) return "the crystal uses " + cp.DeviceUnsupportedReason;
-                if (fp32Only && !Chi2Stepper.SupportsReduced(spec)) return "the crystal needs double precision (photo-ionisation and plasma, or a size that is not a power of two), which device #" + dev + " " + info.Name + " does not have";
+                if (IsAuto && !spec.Spatial && spec.Plasma != null) return SequentialScanReason;
+                if (fp32Only && !Chi2Stepper.SupportsReduced(spec)) return "the crystal needs double precision (photo-ionisation and plasma in a 1-D crystal, or a size that is not a power of two), which device #" + dev + " " + info.Name + " does not have";
                 if (!vendorFft && !GpuFft.BuiltInSupports(spec.N)) return "grid size " + spec.N + " is not a power of two (built-in GPU FFT)";
                 if (spec.Cartesian && (!GpuFft.BuiltInSupports(spec.Nx) || (spec.Ny > 1 && !GpuFft.BuiltInSupports(spec.Ny)))) return "transverse sizes must be powers of two (built-in GPU FFT)";
                 long pts = (long)spec.N * spec.K * spec.M;
                 if (pts < MinPoints(spec.Spatial)) return "small problem (" + pts + " samples < gpuMinPoints " + MinPoints(spec.Spatial) + ")";
                 if (!GpuMemory.Fits(Chi2Stepper.MemoryNeeded(spec), FreeBytes(dev))) return "not enough free device memory (" + GpuMemory.Short(Chi2Stepper.MemoryNeeded(spec), FreeBytes(dev)) + ")";
+                return null;
+            }
+            if (p is FieldProblem fp)
+            {
+                var spec = fp.DeviceSpec();
+                if (spec == null) return "the carrier-resolved element uses " + fp.DeviceUnsupportedReason;
+                if (IsAuto && spec.Host != null) return CarrierPlasmaAutoReason;
+                if (fp32Only && !FieldStepper.SupportsReduced(spec)) return "the carrier-resolved element needs double precision (orientational or user-defined responses, a THz split, or a grid that is not a power of two), which device #" + dev + " " + info.Name + " does not have";
+                if (spec.N % 2 != 0) return "odd grid size";
+                if (!vendorFft && !GpuFft.BuiltInSupports(spec.N)) return "grid size " + spec.N + " is not a power of two (built-in GPU FFT)";
+                if (spec.N < MinPoints(false)) return "small problem (" + spec.N + " samples < gpuMinPoints " + MinPoints(false) + ")";
+                if (!GpuMemory.Fits(FieldStepper.MemoryNeeded(spec), FreeBytes(dev))) return "not enough free device memory (" + GpuMemory.Short(FieldStepper.MemoryNeeded(spec), FreeBytes(dev)) + ")";
                 return null;
             }
             return "this kind of element (" + p.GetType().Name + ") runs on the CPU";
@@ -266,7 +294,7 @@ namespace UltrafastEngine.Plugins.Gpu
             if (!(p is EnvelopeProblem ep) || WhyNot(p) != null || ComputeBackends.Settings.Reduced) return null;   // ensembles run in double only
             if (string.Equals(st.Method, "rk4ip", StringComparison.OrdinalIgnoreCase) || string.Equals(st.Method, "fixed", StringComparison.OrdinalIgnoreCase)) return null;
             var s = ep.DeviceSpec();
-            if (s == null || s.Responses != null || s.Plasma != null || s.CubicAnisotropy != 0 || s.KerrWeight != null) return null;   // the ensemble kernel has no cubic term (WP X3) and no Kerr spectral weight (WP K8a)
+            if (s == null || s.Responses != null || s.Plasma != null || s.CubicAnisotropy != 0 || s.KerrWeight != null || s.AreaWeight != null || s.HasHigherOrderKerr) return null;   // the ensemble kernel has no cubic, higher-order or weighted term
             bool raman = s.RamanKernelFreq != null && s.RamanFraction > 0 && s.N2 != 0;
             var inv = CultureInfo.InvariantCulture;
             return string.Join("|", Name, string.Join(",", SelectDevices(IsAuto)), s.N.ToString(inv), s.Scalar ? "s" : "v", raman ? "R" + Hash(s.RamanKernelFreq) + Hash(s.RamanAnisoFreq) : "-",
@@ -425,6 +453,23 @@ namespace UltrafastEngine.Plugins.Gpu
             if (ms > 0) System.Threading.Thread.Sleep((int)Math.Min(int.MaxValue, Math.Ceiling(ms)));
         }
 
+        /// <summary>Why this element's coefficients cannot be evaluated in single precision at the entry intensity (null when they can): the extra
+        /// time-domain responses in float emulation, at the entry peak, above it (the headroom) and at 1e-6 of it (DeviceResponseCode.SinglePrecisionReason).</summary>
+        private static string SinglePrecisionRangeReason(IPropagationProblem p, Complex[] a0)
+        {
+            if (p is EnvelopeProblem ep)
+            {
+                var s = ep.DeviceSpec();
+                return s?.Responses?.SinglePrecisionReason(s.EntryPeakIntensityWPerM2(a0), s.ResponseOmega0, s.AreaAt(0), s.LengthM, s.Time, s.TArrivalAtStart, false);
+            }
+            if (p is SpatialEnvelopeProblem sp)
+            {
+                var s = sp.DeviceSpec();
+                return s?.Responses?.SinglePrecisionReason(s.EntryPeakIntensityWPerM2(a0), s.ResponseOmega0, 1.0, s.LengthM, s.Time, s.TArrivalAtStart, true);
+            }
+            return null;
+        }
+
         private Complex[] PropagateOne(IPropagationProblem p, Complex[] a0, StepperSettings st, StepStatistics stats, Action<double> progress)
         {
             var why = WhyNot(p);
@@ -443,16 +488,34 @@ namespace UltrafastEngine.Plugins.Gpu
                 bool fp32Only = !ctx.Info.DoublePrecision;
                 stats.Notes.Add("device: " + Name + " #" + dev + " " + ctx.Info.Name + (ctx.VendorFftName != null && !fp32Only ? " (" + ctx.VendorFftName + ")" : " (built-in FFT)")
                     + (fp32Only ? "; single precision only, used because compute.precision is \"single\"" : ""));
+                if (p is ISampledSignals ss && ss.SampledSignals != null)   // as Steppers.PropagateCpu
+                {
+                    foreach (var n in ss.SampledSignals.SamplingNotes) if (!stats.Notes.Contains(n)) stats.Notes.Add(n);
+                    foreach (var w in ss.SampledSignals.SamplingWarnings) if (!stats.Warnings.Contains(w)) stats.Warnings.Add(w);
+                }
+                var range = ComputeBackends.Settings.Reduced ? SinglePrecisionRangeReason(p, a0) : null;
+                if (range != null && fp32Only)
+                {
+                    stats.Notes.RemoveAt(stats.Notes.Count - 1);
+                    onDevice = false;
+                    stats.Notes.Add(Name + ": " + range + ", and device #" + dev + " " + ctx.Info.Name + " has no double precision; ran on the CPU");
+                    return Steppers.PropagateCpu(p, a0, st, stats, progress);
+                }
                 stats.BIntegralPulseAveragedRad = double.NaN;   // the device steppers do not accumulate it: NaN makes the executor estimate it (0 was reported as measured)
                 var set = ComputeBackends.Settings;
                 var prec = set.Single ? DevicePrecision.Single : set.Mixed ? DevicePrecision.Mixed : DevicePrecision.Double;
                 string mode = set.Single ? "single" : "mixed";
+                if (range != null)
+                {
+                    stats.Notes.Add(mode + " precision refused: " + range + "; ran in double");
+                    prec = DevicePrecision.Double;
+                }
                 if (p is EnvelopeProblem ep)
                     using (var stp = new EnvelopeStepper(s, ep.DeviceSpec(), true, prec))
                     {
                         if (prec != DevicePrecision.Double)
                             stats.Notes.Add(stp.Precision == DevicePrecision.Single ? SingleNote : stp.Precision == DevicePrecision.Mixed ? MixedNote
-                                : mode + " precision not available for this element (orientational, user or plasma responses, a cubic Kerr anisotropy, or a grid that is not a power of two); ran in double");
+                                : mode + " precision not available for this element (a 1-D plasma, or a grid that is not a power of two); ran in double");
                         return stp.Propagate(a0, st, stats, progress);
                     }
                 if (p is Crystals.Chi2Problem cp)
@@ -460,7 +523,16 @@ namespace UltrafastEngine.Plugins.Gpu
                     {
                         if (prec != DevicePrecision.Double)
                             stats.Notes.Add(stp.Precision == DevicePrecision.Single ? SingleNote : stp.Precision == DevicePrecision.Mixed ? MixedNote
-                                : mode + " precision not available for this crystal (photo-ionisation and plasma, or a size that is not a power of two); ran in double");
+                                : mode + " precision not available for this crystal (photo-ionisation and plasma in a 1-D crystal, or a size that is not a power of two); ran in double");
+                        return stp.Propagate(a0, st, stats, progress);
+                    }
+                if (p is FieldProblem fp)
+                    using (var stp = new FieldStepper(s, fp.DeviceSpec(), true, prec))
+                    {
+                        if (prec != DevicePrecision.Double)
+                            stats.Notes.Add(stp.Precision == DevicePrecision.Single ? SingleNote : stp.Precision == DevicePrecision.Mixed ? MixedNote
+                                : mode + " precision not available for this carrier-resolved element (orientational or user-defined responses, a THz split, or a grid that is not a power of two); ran in double");
+                        if (fp.DeviceSpec().Host != null) stats.Notes.Add("carrier-resolved plasma: the fields on the device, the plasma on the host");
                         return stp.Propagate(a0, st, stats, progress);
                     }
                 var sp = (SpatialEnvelopeProblem)p;
@@ -468,7 +540,7 @@ namespace UltrafastEngine.Plugins.Gpu
                 {
                     if (prec != DevicePrecision.Double)
                         stats.Notes.Add(stp.Precision == DevicePrecision.Single ? SingleNote : stp.Precision == DevicePrecision.Mixed ? MixedNote
-                            : mode + " precision not available for this spatial element (orientational or user-defined responses, photo-ionisation and plasma, a cubic Kerr anisotropy, or a size that is not a power of two); ran in double");
+                            : mode + " precision not available for this spatial element (PPT ionisation, a plasma extension, a population, or a size that is not a power of two); ran in double");
                     return stp.Propagate(a0, st, stats, progress);
                 }
             }

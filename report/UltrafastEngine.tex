@@ -85,12 +85,12 @@
 \noindent UltrafastEngine \ver{} simulates the propagation of ultrashort laser pulses through complete table-top
 optical systems: stretchers and compressors, amplifiers, multi-pass cells, fibres, crystals, gas paths, mirrors and
 coatings, with virtual instruments that read the result the way a laboratory device would. It is a C\# engine with a
-command-line tool, a C API, a Python package and plugins for fitting, coatings, adaptive optics, HITRAN gas lines,
-digital twins and GPU computing (CUDA, OpenCL and Metal). This report describes what the engine does, how its models are
+command-line tool, a C API, a Python package, a server for software agents and plugins for fitting, coatings, adaptive
+optics, HITRAN gas lines, digital twins, OpticStudio export and GPU computing (CUDA, OpenCL and Metal). This report describes what the engine does, how its models are
 organised from the temporal envelope up to the full spatial field, the equations behind each physical effect, the
 elements, instruments and retrieval methods, the plugins, and the evidence that the numbers are right: analytic and
-published reference values used by the test suite, and the headline results of twelve published papers reproduced with
-the engine. It closes with example figures produced by the repository's own examples and with benchmarks that
+published reference values used by the test suite, and twelve published papers reproduced in full or in part with the
+engine. It states what the engine does not do. It closes with example figures produced by the repository's own examples and with benchmarks that
 state the machine and the date of every measurement.
 \end{abstract}
 \clearpage
@@ -106,7 +106,8 @@ state the machine and the date of every measurement.
 \input{sections/07-validation}
 \input{sections/08-examples}
 \input{sections/09-benchmarks}
-\input{sections/10-summary}
+\input{sections/10-limitations}
+\input{sections/11-summary}
 
 \bibliographystyle{plainnat}
 \bibliography{references}

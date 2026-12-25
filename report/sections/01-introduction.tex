@@ -4,8 +4,10 @@ UltrafastEngine \ver{} propagates an ultrashort pulse through a described optica
 looks like at any point. The pulse is a two-polarisation field resolved in time and frequency. The system is a sequence,
 or a graph with named ports, of elements: dispersive and nonlinear media, plates, mirrors, gratings, prisms, lenses,
 crystals, fibres, gain media, polarisation optics, modulators, filters and instruments. The engine is built for
-table-top, open-air ultrafast optics. It does not trace rays: geometry enters through element parameters or through
-ray-traced data (a group-delay table, for example) that you supply.
+table-top, open-air ultrafast optics, with support for single-mode fibre. It is not a general waveguide,
+multimode-fibre or laser-cavity design tool, and it does not trace rays: geometry enters through element parameters or
+through ray-traced data (a group-delay table, for example) that you supply. Section~\ref{sec:limits} lists what it does
+not do.
 
 Three questions drive the design.
 \begin{itemize}
@@ -22,7 +24,7 @@ Three questions drive the design.
 
 A \emph{system file} (\code{.ufs}) describes the optics and a \emph{run specification} (\code{run.json}) describes one
 experiment on it: pulse, grid, physics switches, solver, probes, instruments, overrides and outputs. Both are JSON with
-comments. The engine offers four front ends over the same core.
+comments. The front ends share one core.
 
 \begin{table}[H]
 \centering\tabsize
@@ -32,15 +34,18 @@ front end & use \\
 \midrule
 \code{ultrafast} command line & run, study, retrieve, schema, reference, devices, crystal and pulse calculators \\
 C API (\code{ultrafast.h}) & embed the engine in C or C++ programs; JSON commands through \code{uf_command} \\
-Python package \code{ultrafast} & typed builders that return the generated TypedDicts (full editor completion), \code{run}, studies, calculators, plotting \\
-plugins & fitting, coatings, adaptive optics (ao), hitran, twin, gpu, zemax; anyone can add elements, instruments, models, retrieval methods, compute back-ends and commands \\
+Python package \code{ultrafast} & typed builders that return the generated TypedDicts (full editor completion), \code{run}, studies, optimisation, calculators, plotting; installed as \code{ultrafast-engine} \\
+other .NET languages & reference the engine libraries \\
+\code{ultrafast-mcp} & a local Model Context Protocol server for AI agents, limited to one workspace folder, with time and memory limits \\
+plugins & fitting, coatings, adaptive optics (\code{ao}), \code{hitran}, \code{twin}, \code{gpu}, \code{zemax}; anyone can add elements, instruments, models, retrieval methods, compute back-ends and commands \\
 \bottomrule
 \end{tabularx}
 \caption{Front ends of UltrafastEngine \ver.}
 \end{table}
 
 The core targets .NET~10 and .NET Framework~4.8 (the latter for the OpticStudio add-in) and has no third-party NuGet
-dependency. \ver{} runs on Apple-silicon macOS, Windows and Linux. Outputs are \code{summary.json}, \code{result.npz} and
+dependency. \ver{} runs on Apple-silicon macOS, Windows and Linux; the platform-independent Python wheel needs the
+.NET~10 runtime. Outputs are \code{summary.json}, \code{result.npz} and
 CSV files. The Python package keeps full autocompletion: builders return the TypedDicts generated from the engine's
 schema.
 
@@ -61,4 +66,5 @@ Section~\ref{sec:physics} gives the physics, equation by equation, with the refe
 against. Section~\ref{sec:elements} lists elements and instruments, Section~\ref{sec:retrieval} the pulse-retrieval
 methods and Section~\ref{sec:plugins} the plugins (coatings, adaptive optics, GPU back-ends and others).
 Section~\ref{sec:validation} collects the validation evidence, including twelve replicated papers.
-Section~\ref{sec:examples} shows figures from the repository's examples and Section~\ref{sec:bench} the benchmarks.
+Section~\ref{sec:examples} shows figures from the repository's examples, Section~\ref{sec:bench} the benchmarks and
+Section~\ref{sec:limits} the limitations.

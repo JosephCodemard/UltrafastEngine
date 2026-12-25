@@ -76,7 +76,7 @@ namespace UltrafastEngine.Instruments
             if (!ctx.Spec.Has("filter")) return ctx.Pulse;
             var spec = ModelSpec.FromJson(ctx.Spec["filter"], ModelSource.RunOverride, "instrument " + o.Name + ".filter");
             var f = ctx.Registry.Create<ISpectralFilter>("filter", spec);
-            if (f is Physics.ExpressionFilter ef) ef.Omega0 = ctx.Pulse.Grid.OmegaCenter;
+            if (f is Physics.ExpressionFilter ef) ef.Omega0 = ctx.Pulse.Grid.CarrierOmega;
             var g = ctx.Pulse.Grid; int n = g.N;
             var T = new double[n]; var ph = new double[n];
             f.Evaluate(g.OmegaAbsolute, T, ph);

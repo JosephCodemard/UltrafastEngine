@@ -90,6 +90,23 @@
       },
       "description": "Overrides (highest priority)"
     },
+    "signals": {
+      "type": "object",
+      "additionalProperties": {
+        "anyOf": [
+          {
+            "type": "number"
+          },
+          {
+            "type": "string"
+          },
+          {
+            "$ref": "#/definitions/obj.signal"
+          }
+        ]
+      },
+      "description": "Named signals of time readable in expressions and model functions, by name: a number, \"@function\", an expression in t, or a signal object (docs/reference/models.md#signals); they replace system-file signals of the same name"
+    },
     "inputBeam": {
       "anyOf": [
         {
@@ -103,7 +120,7 @@
           "properties": {
             "kind": {
               "type": "string",
-              "enum": ["callback", "constant", "expression", "gaussian", "sampled"]
+              "enum": ["callback", "cellMode", "constant", "expression", "gaussian", "sampled"]
             }
           }
         },
@@ -111,7 +128,7 @@
           "type": "array"
         }
       ],
-      "description": "Default beam for nonlinear elements without one A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, sampled)."
+      "description": "Default beam for nonlinear elements without one A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, cellMode, constant, expression, gaussian, sampled)."
     },
     "outputs": {
       "anyOf": [
@@ -253,6 +270,17 @@
           ],
           "description": "Spectral phase about the carrier: gddS2/todS3/fodS4 or gddFs2/todFs3/fodFs4"
         },
+        "secondColour": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/obj.pulseSecondColour"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "description": "A second pulse at a harmonic of the carrier (two-colour input, docs/reference/thz.md#two-colour-input)"
+        },
         "cepRad": {
           "type": "number",
           "description": "Carrier-envelope phase [rad] Default: 0."
@@ -348,6 +376,46 @@
       "additionalProperties": false
     },
     "_any": {},
+    "obj.pulseSecondColour": {
+      "type": "object",
+      "description": "A second colour added to the input pulse: E2 cos(harmonic w0 t + relativePhaseRad) beside E1 cos(w0 t).",
+      "properties": {
+        "harmonic": {
+          "type": "integer",
+          "description": "Harmonic of the carrier Default: 2."
+        },
+        "energyFraction": {
+          "type": "number",
+          "description": "Share of the total energy in the second colour (between 0 and 1)"
+        },
+        "relativePhaseRad": {
+          "type": "number",
+          "description": "Phase of the second colour against twice the fundamental [rad] Default: 0."
+        },
+        "durationFwhmS": {
+          "type": "number",
+          "description": "Intensity FWHM of the second colour [s] Default: the main duration / sqrt(2)."
+        },
+        "delayS": {
+          "type": "number",
+          "description": "Time offset of the second colour against the pulse [s] Default: 0."
+        },
+        "comment": {
+          "description": "Free text."
+        },
+        "description": {
+          "description": "Free text."
+        },
+        "notes": {
+          "description": "Free text."
+        }
+      },
+      "required": ["energyFraction"],
+      "patternProperties": {
+        "^_": {}
+      },
+      "additionalProperties": false
+    },
     "obj.pulseSpectrum": {
       "type": "object",
       "description": "A measured input spectrum.",
@@ -591,6 +659,14 @@
           "type": "boolean",
           "description": "Add air dispersion to air paths quoted relative to air Default: true."
         },
+        "thzSplitHz": {
+          "type": "number",
+          "description": "THz split frequency of carrier-resolved propagation: light below it is recorded as the THz output and removed from the pulse, and the nonlinear drive there uses the index at that frequency (docs/reference/thz.md). 0: off. A split index sets it from its crossover [Hz] Default: 0."
+        },
+        "carryThz": {
+          "type": "boolean",
+          "description": "Carry the THz field made by a carrier-resolved element with a THz split to the later elements (1-D only; docs/reference/thz.md#carrying-the-thz-to-later-elements) Default: false."
+        },
         "strictMaterialsAllow": {
           "type": "array",
           "description": "Catalogue quantities that strictMaterials accepts although they are not verified, by catalogue path (e.g. \"CS2.n2\") as listed in the error and in summary.json unverifiedInputs; matching is case-insensitive and an entry name such as \"CS2\" accepts all its quantities"
@@ -611,6 +687,10 @@
         "losses": {
           "type": "boolean",
           "description": "false removes flat loss terms Default: true."
+        },
+        "angleResolvedCoatings": {
+          "type": "boolean",
+          "description": "Apply the angle dependence of mirror, interface and face coatings to a carried transverse profile, r(omega, k): lateral shift, spatial chirp and filtering at oblique incidence (cartesian grid). false: the coefficient at the central angle everywhere Default: true."
         },
         "beamTracking": {
           "description": "Gaussian beam (q) tracking: \"auto\" (on with a Gaussian inputBeam), \"on\", \"off\" Default: \"auto\"."
@@ -716,7 +796,11 @@
         "equation": {
           "type": "string",
           "enum": ["envelope", "uppe"],
-          "description": "Nonlinear coupling: paraxial envelope, or UPPE (n omega / c k_z per plane wave) Default: envelope."
+          "description": "Nonlinear coupling: paraxial envelope (default; warns when the beam holds energy beyond 0.3 rad), or UPPE (the exact factor n omega / (c k_z) = 1 / cos(angle) on every plane-wave component, forward wave, no clamp, evanescent components not driven) Default: envelope."
+        },
+        "longitudinal": {
+          "type": "boolean",
+          "description": "Include the longitudinal field E_z = -(k_perp . E_perp) / k_z in the Kerr term and project the nonlinear polarisation on the transverse plane of each plane wave (needs equation 'uppe' and model 'cartesian'; electronic Kerr only, no Raman or plasma; CPU only) Default: false."
         },
         "spectralSamples": {
           "type": "integer",
@@ -987,11 +1071,11 @@
       "properties": {
         "target": {
           "type": "string",
-          "description": "material:NAME, element:ID (trailing * wildcard), element:*, type:TYPE or global"
+          "description": "material:NAME, element:ID (trailing * wildcard), element:*, type:TYPE or global; a layer rule: element:ID, type:TYPE or coating:NAME"
         },
         "property": {
           "type": "string",
-          "description": "Property to change (lengthM, n2, index, beam, coating, timeResponse, filter, enabled, ...)"
+          "description": "Property to change (lengthM, n2, index, beam, coating, timeResponse, filter, ionizationRate, recombination, avalanche, plasmaIndex, population, enabled, ...); a layer rule: index, extinction (k) or n2"
         },
         "value": {
           "description": "New value (numbers may carry a unit string: \"2.2E-20 m^2/W\")"
@@ -1001,8 +1085,37 @@
         },
         "mode": {
           "type": "string",
-          "enum": ["replace", "add"],
-          "description": "replace, or add (time responses and filters) Default: replace."
+          "enum": ["replace", "add", "transform"],
+          "description": "replace (the model is the value); add (the model is added: an extra time response, filter or Raman response, or base + model for an index, attenuation, any number of an element, a nested key such as ionization.sigmaK, or a field profile; a population is always added); transform (an expression of base, the engine's own value: index, attenuation, every overridable number (docs/reference/models.md#overridable-properties), indexProfile, absorptionProfile, n2Scale, dopingProfile, ionizationRate, recombination (alias trapping), avalanche, plasmaIndex). Another mode on a property is an error that lists its modes Default: replace."
+        },
+        "layer": {
+          "description": "Makes the rule a layer rule on a stack or quarterWave coating (docs/reference/coatings.md#overriding-layers): the layer(s) to change, by layer name (or H / L / M of a quarterWave design), material name, catalogue alias or index from 0 at the incident side, or an array of them. A key that names no layer is an error listing the valid names (for an element or coating target)"
+        },
+        "face": {
+          "type": "string",
+          "enum": ["front", "back"],
+          "description": "Layer rule: only the coating of this face of the element (faces.front / faces.back, coatingFront / coatingBack) Default: every coating of the element."
+        },
+        "slices": {
+          "type": "integer",
+          "description": "Layer rule with a depth profile (an expression of z_layer): sublayers per layer, each with the profile at its centre; 0 = automatic (64 per quarter-wave of optical thickness at the carrier, 16 to 4096) Default: 0."
+        },
+        "channel": {
+          "type": "string",
+          "description": "property ionizationRate: the plasma channel whose rate the rule changes (a gas: its species, such as N2; a solid: the material name); without it every channel. A name that is not a channel is an error listing the channels"
+        },
+        "quasiStatic": {
+          "type": "boolean",
+          "description": "property ionizationRate, mode replace or add: the rate (in add mode the added part) is a function of the instantaneous field (it reads E or I_inst); in carrier-resolved mode its ionisation power is booked at the field crests (divided by the instantaneous intensity) Default: false."
+        },
+        "energyFrom": {
+          "type": "string",
+          "enum": ["drude", "field"],
+          "description": "property avalanche: where the energy of the avalanche electrons comes from: drude (the inverse-bremsstrahlung absorption the Drude index already books; a warning when the rate times U exceeds it) or field (U per electron the rule adds, taken from the field as an extra absorption at the carrier) Default: drude."
+        },
+        "weight": {
+          "type": "number",
+          "description": "mode add on raman: the share of the added kernel in the sum (positive; each part, the material's own kernel included, enters with its own integral when no weight is given; the sum keeps unit integral)"
         },
         "source": {
           "type": "string",
@@ -1023,6 +1136,96 @@
         }
       },
       "required": ["target", "property"],
+      "patternProperties": {
+        "^_": {}
+      },
+      "additionalProperties": false
+    },
+    "obj.signal": {
+      "type": "object",
+      "description": "One named signal of time (docs/reference/models.md#signals).",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": ["constant", "table", "expression", "callback", "perPass", "byElement"],
+          "description": "What gives the value; without it: expression with expr, table with timesS, callback with name, constant with value, byElement with elements. perPass and byElement are read in index and attenuation overrides only"
+        },
+        "time": {
+          "type": "string",
+          "enum": ["lab", "comoving"],
+          "description": "The clock of a bare name in an expression: lab time t_lab, or the co-moving time t of the pulse frame Default: lab."
+        },
+        "value": {
+          "type": "number",
+          "description": "Constant: the value"
+        },
+        "timesS": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            }
+          ],
+          "description": "Table: the times, strictly increasing [s]"
+        },
+        "values": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            }
+          ],
+          "description": "Table: one value per time (linear interpolation); perPass: one value per pass, the first for pass 0"
+        },
+        "outside": {
+          "type": "string",
+          "enum": ["hold", "zero", "periodic"],
+          "description": "Table: outside the times, the end values, zero, or the table repeated with periodS; perPass: after the last pass, the last value, zero, or the values repeated Default: hold."
+        },
+        "periodS": {
+          "type": "number",
+          "description": "Table with outside periodic: the period [s] Default: the span of timesS."
+        },
+        "expr": {
+          "type": "string",
+          "description": "Expression: the value as an expression of t (s) and params"
+        },
+        "params": {
+          "type": "object",
+          "description": "Expression or callback: named numbers"
+        },
+        "name": {
+          "type": "string",
+          "description": "Callback: the registered model function (C# ModelRegistry.RegisterFunction or ArrayCallback, C uf_register_model_callback, Python Run.function)"
+        },
+        "elements": {
+          "type": "object",
+          "description": "byElement: the value per element id, {\"id\": number} (ids match regardless of case)"
+        },
+        "default": {
+          "type": "number",
+          "description": "byElement: the value of an element that elements does not name Default: 0."
+        },
+        "comment": {
+          "description": "Free text."
+        },
+        "description": {
+          "description": "Free text."
+        },
+        "notes": {
+          "description": "Free text."
+        }
+      },
       "patternProperties": {
         "^_": {}
       },
@@ -1095,6 +1298,11 @@
           "type": "string",
           "enum": ["auto", "managed", "fftw", "accelerate"],
           "description": "CPU FFT provider (process-wide): auto = Accelerate on macOS, FFTW when installed, else managed Default: ULTRAFAST_FFT or auto."
+        },
+        "cpuMath": {
+          "type": "string",
+          "enum": ["auto", "managed", "accelerate"],
+          "description": "CPU maths library for the FFT, the radial transform and vector exp (process-wide): auto = Apple's Accelerate on macOS, else the built-in code; fft overrides its FFT Default: ULTRAFAST_CPU_MATH or auto."
         },
         "device": {
           "type": "integer",
@@ -2262,7 +2470,7 @@
               "properties": {
                 "kind": {
                   "type": "string",
-                  "enum": ["callback", "constant", "expression", "gaussian", "sampled"]
+                  "enum": ["callback", "cellMode", "constant", "expression", "gaussian", "sampled"]
                 }
               }
             },
@@ -2270,7 +2478,7 @@
               "type": "array"
             }
           ],
-          "description": "Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, sampled)."
+          "description": "Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, cellMode, constant, expression, gaussian, sampled)."
         },
         "filter": {
           "anyOf": [
@@ -2374,7 +2582,7 @@
               "properties": {
                 "kind": {
                   "type": "string",
-                  "enum": ["callback", "constant", "expression", "gaussian", "sampled"]
+                  "enum": ["callback", "cellMode", "constant", "expression", "gaussian", "sampled"]
                 }
               }
             },
@@ -2382,7 +2590,7 @@
               "type": "array"
             }
           ],
-          "description": "Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, sampled)."
+          "description": "Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, cellMode, constant, expression, gaussian, sampled)."
         },
         "filter": {
           "anyOf": [
@@ -2763,7 +2971,7 @@
               "properties": {
                 "kind": {
                   "type": "string",
-                  "enum": ["callback", "constant", "expression", "gaussian", "sampled"]
+                  "enum": ["callback", "cellMode", "constant", "expression", "gaussian", "sampled"]
                 }
               }
             },
@@ -2771,7 +2979,7 @@
               "type": "array"
             }
           ],
-          "description": "Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, sampled)."
+          "description": "Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, cellMode, constant, expression, gaussian, sampled)."
         },
         "filter": {
           "anyOf": [
@@ -2887,7 +3095,7 @@
               "properties": {
                 "kind": {
                   "type": "string",
-                  "enum": ["callback", "constant", "expression", "gaussian", "sampled"]
+                  "enum": ["callback", "cellMode", "constant", "expression", "gaussian", "sampled"]
                 }
               }
             },
@@ -2895,7 +3103,7 @@
               "type": "array"
             }
           ],
-          "description": "Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, sampled)."
+          "description": "Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, cellMode, constant, expression, gaussian, sampled)."
         },
         "filter": {
           "anyOf": [
@@ -3015,7 +3223,7 @@
               "properties": {
                 "kind": {
                   "type": "string",
-                  "enum": ["callback", "constant", "expression", "gaussian", "sampled"]
+                  "enum": ["callback", "cellMode", "constant", "expression", "gaussian", "sampled"]
                 }
               }
             },
@@ -3023,7 +3231,7 @@
               "type": "array"
             }
           ],
-          "description": "Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, sampled)."
+          "description": "Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, cellMode, constant, expression, gaussian, sampled)."
         },
         "filter": {
           "anyOf": [
@@ -3127,7 +3335,7 @@
               "properties": {
                 "kind": {
                   "type": "string",
-                  "enum": ["callback", "constant", "expression", "gaussian", "sampled"]
+                  "enum": ["callback", "cellMode", "constant", "expression", "gaussian", "sampled"]
                 }
               }
             },
@@ -3135,7 +3343,7 @@
               "type": "array"
             }
           ],
-          "description": "Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, sampled)."
+          "description": "Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, cellMode, constant, expression, gaussian, sampled)."
         },
         "filter": {
           "anyOf": [
@@ -3333,7 +3541,7 @@
               "properties": {
                 "kind": {
                   "type": "string",
-                  "enum": ["callback", "constant", "expression", "gaussian", "sampled"]
+                  "enum": ["callback", "cellMode", "constant", "expression", "gaussian", "sampled"]
                 }
               }
             },
@@ -3341,7 +3549,7 @@
               "type": "array"
             }
           ],
-          "description": "Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, sampled)."
+          "description": "Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, cellMode, constant, expression, gaussian, sampled)."
         },
         "filter": {
           "anyOf": [
@@ -3457,7 +3665,7 @@
               "properties": {
                 "kind": {
                   "type": "string",
-                  "enum": ["callback", "constant", "expression", "gaussian", "sampled"]
+                  "enum": ["callback", "cellMode", "constant", "expression", "gaussian", "sampled"]
                 }
               }
             },
@@ -3465,7 +3673,7 @@
               "type": "array"
             }
           ],
-          "description": "Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, sampled)."
+          "description": "Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, cellMode, constant, expression, gaussian, sampled)."
         },
         "filter": {
           "anyOf": [
@@ -3613,7 +3821,7 @@
               "properties": {
                 "kind": {
                   "type": "string",
-                  "enum": ["callback", "constant", "expression", "gaussian", "sampled"]
+                  "enum": ["callback", "cellMode", "constant", "expression", "gaussian", "sampled"]
                 }
               }
             },
@@ -3621,7 +3829,7 @@
               "type": "array"
             }
           ],
-          "description": "Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, sampled)."
+          "description": "Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, cellMode, constant, expression, gaussian, sampled)."
         },
         "filter": {
           "anyOf": [
@@ -3747,7 +3955,7 @@
               "properties": {
                 "kind": {
                   "type": "string",
-                  "enum": ["callback", "constant", "expression", "gaussian", "sampled"]
+                  "enum": ["callback", "cellMode", "constant", "expression", "gaussian", "sampled"]
                 }
               }
             },
@@ -3755,7 +3963,7 @@
               "type": "array"
             }
           ],
-          "description": "Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, sampled)."
+          "description": "Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, cellMode, constant, expression, gaussian, sampled)."
         },
         "filter": {
           "anyOf": [
@@ -3871,7 +4079,7 @@
               "properties": {
                 "kind": {
                   "type": "string",
-                  "enum": ["callback", "constant", "expression", "gaussian", "sampled"]
+                  "enum": ["callback", "cellMode", "constant", "expression", "gaussian", "sampled"]
                 }
               }
             },
@@ -3879,7 +4087,7 @@
               "type": "array"
             }
           ],
-          "description": "Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, sampled)."
+          "description": "Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, cellMode, constant, expression, gaussian, sampled)."
         },
         "filter": {
           "anyOf": [
@@ -4000,7 +4208,7 @@
               "properties": {
                 "kind": {
                   "type": "string",
-                  "enum": ["callback", "constant", "expression", "gaussian", "sampled"]
+                  "enum": ["callback", "cellMode", "constant", "expression", "gaussian", "sampled"]
                 }
               }
             },
@@ -4008,7 +4216,7 @@
               "type": "array"
             }
           ],
-          "description": "Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, sampled)."
+          "description": "Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, cellMode, constant, expression, gaussian, sampled)."
         },
         "filter": {
           "anyOf": [
@@ -4133,7 +4341,7 @@
               "properties": {
                 "kind": {
                   "type": "string",
-                  "enum": ["callback", "constant", "expression", "gaussian", "sampled"]
+                  "enum": ["callback", "cellMode", "constant", "expression", "gaussian", "sampled"]
                 }
               }
             },
@@ -4141,7 +4349,7 @@
               "type": "array"
             }
           ],
-          "description": "Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, sampled)."
+          "description": "Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, cellMode, constant, expression, gaussian, sampled)."
         },
         "filter": {
           "anyOf": [
@@ -4253,7 +4461,7 @@
               "properties": {
                 "kind": {
                   "type": "string",
-                  "enum": ["callback", "constant", "expression", "gaussian", "sampled"]
+                  "enum": ["callback", "cellMode", "constant", "expression", "gaussian", "sampled"]
                 }
               }
             },
@@ -4261,7 +4469,7 @@
               "type": "array"
             }
           ],
-          "description": "Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, sampled)."
+          "description": "Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, cellMode, constant, expression, gaussian, sampled)."
         },
         "filter": {
           "anyOf": [
@@ -4365,7 +4573,7 @@
               "properties": {
                 "kind": {
                   "type": "string",
-                  "enum": ["callback", "constant", "expression", "gaussian", "sampled"]
+                  "enum": ["callback", "cellMode", "constant", "expression", "gaussian", "sampled"]
                 }
               }
             },
@@ -4373,7 +4581,7 @@
               "type": "array"
             }
           ],
-          "description": "Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, sampled)."
+          "description": "Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, cellMode, constant, expression, gaussian, sampled)."
         },
         "filter": {
           "anyOf": [
@@ -4489,7 +4697,7 @@
               "properties": {
                 "kind": {
                   "type": "string",
-                  "enum": ["callback", "constant", "expression", "gaussian", "sampled"]
+                  "enum": ["callback", "cellMode", "constant", "expression", "gaussian", "sampled"]
                 }
               }
             },
@@ -4497,7 +4705,7 @@
               "type": "array"
             }
           ],
-          "description": "Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, sampled)."
+          "description": "Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, cellMode, constant, expression, gaussian, sampled)."
         },
         "filter": {
           "anyOf": [
@@ -4546,6 +4754,414 @@
             }
           ],
           "description": "Recorded data to compare this instrument with: a file name (CSV, NPZ, JSON), or an object (file, columns, normalize, sigma, background, rangeX, units, values, weight, resolutionM / resolutionS). docs/reference/measured-data.md"
+        },
+        "comment": {
+          "description": "Free text."
+        },
+        "description": {
+          "description": "Free text."
+        },
+        "notes": {
+          "description": "Free text."
+        }
+      },
+      "patternProperties": {
+        "^_": {}
+      },
+      "additionalProperties": false
+    },
+    "instrument.sfaSpectrum": {
+      "type": "object",
+      "description": "Single-atom high-harmonic spectrum of the pulse in the strong-field approximation (virtual; no phase matching, no back-action). (docs/reference/instruments.md#virtual-instruments)",
+      "properties": {
+        "gas": {
+          "type": "string",
+          "description": "Gas of the catalogue: its ionisation potential (and ADK rate for depletion)"
+        },
+        "ionisationPotentialEv": {
+          "type": "number",
+          "description": "Ionisation potential (overrides the gas) [eV]"
+        },
+        "intensityScaleWPerM2": {
+          "type": "number",
+          "description": "Peak intensity of the pulse at this location, in vacuum (a 1-D run has no beam area) [W/m^2]"
+        },
+        "gate": {
+          "type": "boolean",
+          "description": "sin^2 gate on the excursion time (short trajectories only) Default: true."
+        },
+        "maxDelayCycles": {
+          "type": "number",
+          "description": "Longest excursion time in driver cycles when the gate is off Default: 3."
+        },
+        "depletion": {
+          "type": "boolean",
+          "description": "Ground-state depletion from the ADK rate of the gas Default: false."
+        },
+        "harmonicsMax": {
+          "type": "number",
+          "description": "Highest harmonic order written to the arrays Default: 50."
+        },
+        "samplesPerCycle": {
+          "type": "number",
+          "description": "Time samples per optical cycle of the real field Default: 1024."
+        },
+        "maxSamples": {
+          "type": "integer",
+          "description": "Largest number of real-field samples Default: 2097152."
+        },
+        "kind": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string",
+          "description": "Name in the results (unique; repeated names get _2, _3) Default: kind_at."
+        },
+        "at": {
+          "type": "string",
+          "description": "\"input\", an element id (after that element) or \"end\" Default: \"end\"."
+        },
+        "sampling": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/obj.sampling"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "description": "What part of the beam the instrument sees: near / far field, pinhole, fibre, slit (non-imaging instruments)"
+        },
+        "beam": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": ["callback", "cellMode", "constant", "expression", "gaussian", "sampled"]
+                }
+              }
+            },
+            {
+              "type": "array"
+            }
+          ],
+          "description": "Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, cellMode, constant, expression, gaussian, sampled)."
+        },
+        "filter": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": ["callback", "constant", "expression", "gaussian", "superGaussian", "table"]
+                }
+              }
+            },
+            {
+              "type": "array"
+            }
+          ],
+          "description": "Spectral transmission in front of the instrument (optics, detector spectral response): applied to the field before it is measured A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, superGaussian, table)."
+        },
+        "detector": {
+          "description": "Read-out of the recorded trace / readings: an object (calibration, noise, noise floor, bit depth, saturation, spectral response) or the name of a preset from the run spec's detectors, or {preset: name | file, ...overrides}"
+        },
+        "axis": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/obj.instrumentAxis"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "description": "Where a curve instrument takes its readings: explicit points or from / to / step, bin (pixel) width, Gaussian resolution"
+        },
+        "measured": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/obj.measured"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "description": "Recorded data to compare this instrument with: a file name (CSV, NPZ, JSON), or an object (file, columns, normalize, sigma, background, rangeX, units, values, weight, resolutionM / resolutionS). docs/reference/measured-data.md"
+        },
+        "comment": {
+          "description": "Free text."
+        },
+        "description": {
+          "description": "Free text."
+        },
+        "notes": {
+          "description": "Free text."
+        }
+      },
+      "required": ["intensityScaleWPerM2"],
+      "patternProperties": {
+        "^_": {}
+      },
+      "additionalProperties": false
+    },
+    "obj.singleShotProfile": {
+      "type": "object",
+      "description": "Transverse profile of one beam of the single-shot correlator, centred on the middle of the overlap. (docs/reference/instruments.md#singleshotcorrelator)",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": ["flatTop", "gaussian", "superGaussian"],
+          "description": "flatTop: uniform inside the half-widths; gaussian: exp(-2 (x^2/rx^2 + y^2/ry^2)); superGaussian: exp(-2 (x^2/rx^2 + y^2/ry^2)^order)"
+        },
+        "radiusXM": {
+          "type": "number",
+          "description": "Radius across the overlap (flatTop: half-width, default W/2; gaussian, superGaussian: 1/e^2 radius, required) [m]"
+        },
+        "radiusYM": {
+          "type": "number",
+          "description": "Radius in the height (flatTop: half-height, default H/2; gaussian, superGaussian: 1/e^2 radius, required) [m]"
+        },
+        "order": {
+          "type": "integer",
+          "description": "superGaussian order Default: 4."
+        },
+        "comment": {
+          "description": "Free text."
+        },
+        "description": {
+          "description": "Free text."
+        },
+        "notes": {
+          "description": "Free text."
+        }
+      },
+      "required": ["kind"],
+      "patternProperties": {
+        "^_": {}
+      },
+      "additionalProperties": false
+    },
+    "obj.extraGhost": {
+      "type": "object",
+      "description": "A ghost of one of the two beams from a surface other than the crystal faces. (docs/reference/instruments.md#single-shot-detection)",
+      "properties": {
+        "beam": {
+          "type": "string",
+          "enum": ["pt", "sampling"],
+          "description": "The beam that has the ghost: pt (pulse under test) or sampling"
+        },
+        "delayS": {
+          "type": "number",
+          "description": "Delay of the ghost behind its main pulse [s]"
+        },
+        "intensity": {
+          "type": "number",
+          "description": "Intensity of the ghost relative to its main pulse, in [0, 1)"
+        },
+        "comment": {
+          "description": "Free text."
+        },
+        "description": {
+          "description": "Free text."
+        },
+        "notes": {
+          "description": "Free text."
+        }
+      },
+      "required": ["beam", "delayS", "intensity"],
+      "patternProperties": {
+        "^_": {}
+      },
+      "additionalProperties": false
+    },
+    "obj.scatterKernel": {
+      "type": "object",
+      "description": "Scattered light that follows the signal. (docs/reference/instruments.md#single-shot-detection)",
+      "properties": {
+        "fraction": {
+          "type": "number",
+          "description": "Share of the signal energy scattered, in [0, 1)"
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["gaussian", "lorentzian", "exponential"],
+          "description": "Shape of the kernel"
+        },
+        "widthM": {
+          "type": "number",
+          "description": "gaussian: 1/e^2 half-width; lorentzian: half width at half maximum; exponential: 1/e length [m]"
+        },
+        "comment": {
+          "description": "Free text."
+        },
+        "description": {
+          "description": "Free text."
+        },
+        "notes": {
+          "description": "Free text."
+        }
+      },
+      "required": ["fraction", "kind", "widthM"],
+      "patternProperties": {
+        "^_": {}
+      },
+      "additionalProperties": false
+    },
+    "obj.scatterTable": {
+      "type": "object",
+      "description": "A measured scatter shape: the kernel is linearly interpolated, zero outside its range and scaled to unit area. (docs/reference/instruments.md#single-shot-detection)",
+      "properties": {
+        "fraction": {
+          "type": "number",
+          "description": "Share of the signal energy scattered, in [0, 1)"
+        },
+        "offsetM": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            }
+          ],
+          "description": "Position on the camera relative to the signal point that scatters, strictly increasing [m]"
+        },
+        "level": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            }
+          ],
+          "description": "Shape of the kernel at each offset (not negative)"
+        },
+        "file": {
+          "type": "string",
+          "description": "CSV or NPZ file in place of the arrays, relative to the run file"
+        },
+        "columns": {
+          "type": "object",
+          "description": "Column names in the file: {x, y}"
+        },
+        "comment": {
+          "description": "Free text."
+        },
+        "description": {
+          "description": "Free text."
+        },
+        "notes": {
+          "description": "Free text."
+        }
+      },
+      "required": ["fraction"],
+      "patternProperties": {
+        "^_": {}
+      },
+      "additionalProperties": false
+    },
+    "obj.ghostTable": {
+      "type": "object",
+      "description": "A measured ghost table by beam. (docs/reference/instruments.md#single-shot-detection)",
+      "properties": {
+        "pt": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/obj.ghostTableBeam"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "description": "Ghosts of the pulse under test (post-pulses)"
+        },
+        "sampling": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/obj.ghostTableBeam"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "description": "Ghosts of the sampling pulse (pre-pulses in the trace)"
+        },
+        "comment": {
+          "description": "Free text."
+        },
+        "description": {
+          "description": "Free text."
+        },
+        "notes": {
+          "description": "Free text."
+        }
+      },
+      "patternProperties": {
+        "^_": {}
+      },
+      "additionalProperties": false
+    },
+    "obj.ghostTableBeam": {
+      "type": "object",
+      "description": "The ghosts of one beam: two arrays, or two columns of a data file. (docs/reference/instruments.md#single-shot-detection)",
+      "properties": {
+        "delayS": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            }
+          ],
+          "description": "Delay of each ghost behind its main pulse [s]"
+        },
+        "intensity": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            }
+          ],
+          "description": "Intensity of each ghost relative to its main pulse, in [0, 1)"
+        },
+        "file": {
+          "type": "string",
+          "description": "CSV or NPZ file in place of the arrays, relative to the run file"
+        },
+        "columns": {
+          "type": "object",
+          "description": "Column names in the file: {delay, intensity}"
         },
         "comment": {
           "description": "Free text."
@@ -4647,11 +5263,54 @@
         },
         "beamHeightM": {
           "type": "number",
-          "description": "propagated: height H of the flat-top overlap (the area W x H sets the intensities) [m] Default: beamWidthM."
+          "description": "Height H of the flat-top overlap (propagated: the area W x H sets the intensities; also the reference of the beam profiles) [m] Default: beamWidthM."
         },
         "deffPmPerV": {
           "type": "number",
-          "description": "propagated: effective nonlinear coefficient of the sum-frequency process [pm/V] Default: 2."
+          "description": "propagated: effective nonlinear coefficient of the sum-frequency process [pm/V] Default: 2 (phaseMatchingType none), else from the crystal's d tensor."
+        },
+        "frequencyFactor": {
+          "type": "boolean",
+          "description": "propagated: the (1 + Omega / w) factor of the coupling of every wave Default: true."
+        },
+        "phaseMatchingType": {
+          "type": "string",
+          "enum": ["none", "I", "II", "IIb"],
+          "description": "none: ordinary index for all three waves, phase matched at the carriers; a type: the crystal's mode indices, with the signal's extraordinary index where the type gives it Default: none."
+        },
+        "thetaDeg": {
+          "type": "number",
+          "description": "Crystal cut, polar angle (with phaseMatchingType) [deg] Default: the phase-matching angle at the carriers."
+        },
+        "phiDeg": {
+          "type": "number",
+          "description": "Crystal cut, azimuth (with phaseMatchingType) [deg] Default: the azimuth with the largest d_eff."
+        },
+        "beamProfile": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/obj.singleShotProfile"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "description": "Transverse profile of the pulse under test Default: flat top over W x H."
+        },
+        "samplingBeamProfile": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/obj.singleShotProfile"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "description": "Transverse profile of the sampling pulse Default: flat top over W x H."
+        },
+        "profileRowsY": {
+          "type": "integer",
+          "description": "propagated: rows in y per column when a beam profile is given Default: 8."
         },
         "samplingEnergyJ": {
           "type": "number",
@@ -4684,6 +5343,53 @@
         "ghostDelaySamplingS": {
           "type": "number",
           "description": "Ghost delay of the sampling pulse, instead of 2 n_g L / (c cos a) [s]"
+        },
+        "ghostOrders": {
+          "type": "integer",
+          "description": "Ghost orders k = 1..K of faceReflections: delay k Td, intensity R^(2k) Default: 1."
+        },
+        "extraGhosts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/obj.extraGhost"
+          },
+          "description": "Ghosts of other surfaces (for example a window in one beam)"
+        },
+        "scatterKernel": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/obj.scatterKernel"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "description": "Scattered light that follows the signal: a fraction of it, spread over the detector by a kernel of unit area"
+        },
+        "scatterTable": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/obj.scatterTable"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "description": "Measured scatter shape (in place of scatterKernel): inline offsets and levels, or a data file"
+        },
+        "ghostTable": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/obj.ghostTable"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/obj.extraGhost"
+              }
+            }
+          ],
+          "description": "Measured ghosts (in place of the face reflections and extraGhosts): a list of rows, or {pt, sampling} with arrays or data files"
         },
         "airScatterFraction": {
           "type": "number",
@@ -4721,6 +5427,24 @@
           "type": "number",
           "description": "Centre of the array from the middle of the overlap [m] Default: 0."
         },
+        "fibreCouplingEfficiency": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            }
+          ],
+          "description": "Coupling efficiency of each fibre: a number, or one value per fibre, each in [0, 1] (no default for a device: give the value of yours) Default: 1."
+        },
+        "fibreCrossTalk": {
+          "type": "number",
+          "description": "Share of the light a fibre passes to each neighbour, below 0.5 (no default for a device: give the value of yours) Default: 0."
+        },
         "kind": {
           "type": "string"
         },
@@ -4756,7 +5480,7 @@
               "properties": {
                 "kind": {
                   "type": "string",
-                  "enum": ["callback", "constant", "expression", "gaussian", "sampled"]
+                  "enum": ["callback", "cellMode", "constant", "expression", "gaussian", "sampled"]
                 }
               }
             },
@@ -4764,7 +5488,7 @@
               "type": "array"
             }
           ],
-          "description": "Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, sampled)."
+          "description": "Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, cellMode, constant, expression, gaussian, sampled)."
         },
         "filter": {
           "anyOf": [
@@ -4882,7 +5606,7 @@
               "properties": {
                 "kind": {
                   "type": "string",
-                  "enum": ["callback", "constant", "expression", "gaussian", "sampled"]
+                  "enum": ["callback", "cellMode", "constant", "expression", "gaussian", "sampled"]
                 }
               }
             },
@@ -4890,7 +5614,7 @@
               "type": "array"
             }
           ],
-          "description": "Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, sampled)."
+          "description": "Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, cellMode, constant, expression, gaussian, sampled)."
         },
         "filter": {
           "anyOf": [
@@ -5029,7 +5753,7 @@
               "properties": {
                 "kind": {
                   "type": "string",
-                  "enum": ["callback", "constant", "expression", "gaussian", "sampled"]
+                  "enum": ["callback", "cellMode", "constant", "expression", "gaussian", "sampled"]
                 }
               }
             },
@@ -5037,7 +5761,7 @@
               "type": "array"
             }
           ],
-          "description": "Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, sampled)."
+          "description": "Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, cellMode, constant, expression, gaussian, sampled)."
         },
         "filter": {
           "anyOf": [
@@ -5182,7 +5906,7 @@
               "properties": {
                 "kind": {
                   "type": "string",
-                  "enum": ["callback", "constant", "expression", "gaussian", "sampled"]
+                  "enum": ["callback", "cellMode", "constant", "expression", "gaussian", "sampled"]
                 }
               }
             },
@@ -5190,7 +5914,7 @@
               "type": "array"
             }
           ],
-          "description": "Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, sampled)."
+          "description": "Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, cellMode, constant, expression, gaussian, sampled)."
         },
         "filter": {
           "anyOf": [
@@ -5306,7 +6030,7 @@
               "properties": {
                 "kind": {
                   "type": "string",
-                  "enum": ["callback", "constant", "expression", "gaussian", "sampled"]
+                  "enum": ["callback", "cellMode", "constant", "expression", "gaussian", "sampled"]
                 }
               }
             },
@@ -5314,7 +6038,7 @@
               "type": "array"
             }
           ],
-          "description": "Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, sampled)."
+          "description": "Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, cellMode, constant, expression, gaussian, sampled)."
         },
         "filter": {
           "anyOf": [
@@ -5429,7 +6153,7 @@
               "properties": {
                 "kind": {
                   "type": "string",
-                  "enum": ["callback", "constant", "expression", "gaussian", "sampled"]
+                  "enum": ["callback", "cellMode", "constant", "expression", "gaussian", "sampled"]
                 }
               }
             },
@@ -5437,7 +6161,7 @@
               "type": "array"
             }
           ],
-          "description": "Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, constant, expression, gaussian, sampled)."
+          "description": "Beam model for 1-D locations (cameras, sampling): the instrument images this ideal Gaussian A model: a number, a name / \"@callback\" / expression string, or an object with \"kind\" (callback, cellMode, constant, expression, gaussian, sampled)."
         },
         "filter": {
           "anyOf": [
@@ -5508,7 +6232,7 @@
       "properties": {
         "kind": {
           "type": "string",
-          "enum": ["autocorrelator", "beamProfile", "camera", "compressor", "contrast", "conversion", "crossCorrelator", "delayScan", "dscan", "energyMeter", "farFieldCamera", "fieldProbe", "frog", "nearFieldCamera", "phaseMatchingCurve", "photodiode", "polarimeter", "powerMeter", "pulseSummary", "scope", "sfgFrog", "singleShotCorrelator", "spaceTime", "spectrometer", "thirdOrderCorrelator", "wavefrontSensor", "wigner", "xfrog"],
+          "enum": ["autocorrelator", "beamProfile", "camera", "compressor", "contrast", "conversion", "crossCorrelator", "delayScan", "dscan", "energyMeter", "farFieldCamera", "fieldProbe", "frog", "nearFieldCamera", "phaseMatchingCurve", "photodiode", "polarimeter", "powerMeter", "pulseSummary", "scope", "sfaSpectrum", "sfgFrog", "singleShotCorrelator", "spaceTime", "spectrometer", "thirdOrderCorrelator", "wavefrontSensor", "wigner", "xfrog"],
           "description": "Instrument kind."
         }
       },
@@ -5719,6 +6443,19 @@
           },
           "then": {
             "$ref": "#/definitions/instrument.scope"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "enum": ["sfaSpectrum"]
+              }
+            },
+            "required": ["kind"]
+          },
+          "then": {
+            "$ref": "#/definitions/instrument.sfaSpectrum"
           }
         },
         {

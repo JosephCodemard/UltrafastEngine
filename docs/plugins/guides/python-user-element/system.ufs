@@ -1,0 +1,7 @@
+{
+  "format": "ultrafast-system", "version": 2, "name": "shaper-and-glass",
+  "elements": [
+    { "id": "shaper", "type": "user", "callback": "@shaper", "params": { "gddFs2": -189.6, "transmission": 0.9 } },
+    { "id": "glass", "type": "bulk", "material": "FusedSilica", "lengthM": 0.01 }
+  ]
+}

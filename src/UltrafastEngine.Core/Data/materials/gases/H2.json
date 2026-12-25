@@ -63,6 +63,38 @@
         "pressureBar": 1.0,
         "temperatureK": 293.15
       }
+    },
+    "rotationalLinewidth": {
+      "linewidthBHzPerAmagat": 114e6,
+      "linewidthAHzAmagat": 6.15e6,
+      "source": "rotational Raman linewidth law FWHM = A / rho + B rho (rho in amagat, Hz) as compiled in Luna.jl (src/PhysData.jl, raman_parameters, Brr and Arr, citing Phys. Rev. A 34, 1944 (1986)); read from the Luna source, the primary paper was not re-read; the law is used only when a material asks for dephasingModel \"linewidthLaw\" (the default is the single T2 above)",
+      "status": "unverified",
+      "relativeUncertainty": 0.3,
+      "conditions": {
+        "temperatureK": 293.15
+      }
+    },
+    "vibration": {
+      "vibrationalFrequencyHz": 124.5669e12,
+      "frequencyLineRotationalLevel": 1,
+      "polarizabilityDerivativeM2": 1.3e-20,
+      "reducedMassU": 0.50392,
+      "linewidthAHzAmagat": 309e6,
+      "linewidthATemperatureExponent": 0.92,
+      "linewidthBHzPerAmagat": 51.8e6,
+      "linewidthBLinearHzPerAmagatPerK": 0.152e6,
+      "linewidthBQuadraticHzPerAmagatPerK2": 485.0,
+      "linewidthCHz": 0.0,
+      "referenceTemperatureK": 298.0,
+      "qBranchDeltaBPerCm": -2.97167,
+      "qBranchDeltaDPerCm": -0.00194,
+      "source": "Q branch of H2 (v = 0 -> 1). Linewidth of the Q(1) line of normal H2: FWHM [MHz] = (309 / rho)(T / 298)^0.92 + [51.8 + 0.152 (T - 298) + 4.85e-4 (T - 298)^2] rho (rho in amagat, T in K), Bischel and Dyer, Phys. Rev. A 33, 3113 (1986), as quoted in Table 6 of Chen et al., arXiv:2110.12360 (read 2026-12-24); this replaces the earlier 309 / 52.2 at an assumed 293.15 K with a sqrt(T) A term (Luna.jl src/PhysData.jl). The 257(12) MHz amagat / 76.6(8) MHz/amagat of arXiv 1211.4904 Table 3 belong to the Q(0) line of para-H2, a different line. Q(1) frequency 124.5669 THz and d alpha / dQ = 1.3e-20 m^2 (SI polarisability volume per unit length; Phys. Rev. A 92, 063828 (2015)) and reduced mass m_H / 2 as compiled in Luna.jl (src/PhysData.jl, raman_parameters). The other Q(J) lines are placed with B1 - B0 = -2.97167 /cm and D1 - D0 = -0.00194 /cm from the Bv and Dv formulas of Huber and Herzberg (NIST Chemistry WebBook, H2 diatomic constants, footnotes 120 and 121: Bv = 60.8635 - 3.07638 (v+1/2) + 0.06017 (v+1/2)^2 - 0.00481 (v+1/2)^3, Dv = 0.0471 - 0.00274 (v+1/2) + 0.00040 (v+1/2)^2; read 2026-12-24), which put Q(0), Q(2), Q(3) at +5.94, -11.83, -29.45 /cm from Q(1); each line holds the thermal population of its J (nuclear-spin weights of the rotation data; Q(1) 65.8 % at 298 K). Check: the narrowband steady-state Stokes gain at 532 nm and high density is 2.94 cm/GW (Bischel and Dyer, J. Opt. Soc. Am. B 3, 677 (1986), as quoted by Hosseini et al., arXiv:1612.04264); see GasVibrationalRamanTests",
+      "status": "unverified",
+      "relativeUncertainty": 0.3,
+      "uncertainty": "d alpha / dQ is from a secondary compilation; the anisotropic (gamma') part of the Q-branch scattering is not modelled (for Q(1) about 2 % of the gain with gamma' / alpha' = 0.73, the adjusted value of arXiv:2110.12360 Table 5, not a primary value); every Q(J) line uses the Q(1) linewidth law; the linewidth law was read from a secondary quotation of Bischel and Dyer",
+      "conditions": {
+        "temperatureK": 298.0
+      }
     }
   }
 }

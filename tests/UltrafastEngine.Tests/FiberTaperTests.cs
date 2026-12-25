@@ -107,7 +107,7 @@ namespace UltrafastEngine.Tests
         [Test(Reference = "Marcatili & Schmeltzer (1964) loss integrated along a linear taper", Tolerance = "2e-3 of the exponent")]
         public void RadiusTaper_TransmissionIsTheIntegratedLoss()
         {
-            double a0 = 80e-6, a1 = 40e-6, L = 0.5, w0 = 2 * Math.PI * Cl / Lam;
+            double a0 = 80e-6, a1 = 40e-6, L = 0.5;
             var spec = Spec(Gauss(Lam, 30e-15, 1e-9), O("grid", O("auto", false, "n", 4096, "windowS", 2e-12)));
             var r = Go(Sys(Fiber(L, a0, "vac", O("coreRadiusEndM", a1, "segments", 100), "nonlinear", false), Vacuum()), spec);
             double nu = 1.45, nun = (nu * nu + 1) / (2 * Math.Sqrt(nu * nu - 1)), k = 2 * Math.PI / Lam;

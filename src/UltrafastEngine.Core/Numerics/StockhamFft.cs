@@ -22,6 +22,9 @@ namespace UltrafastEngine.Numerics
 
         [ThreadStatic] private static Complex[] _scratch;
 
+        /// <summary>Set by a caller that already runs transforms of a batch in parallel: no threads per pass on this thread.</summary>
+        [ThreadStatic] internal static bool SerialOnThisThread;
+
         /// <summary>cos and sin of -2 pi k / n for k &lt; n, interleaved (computed directly, not by recurrence).</summary>
         private static double[] Table(int n) => Tables.GetOrAdd(n, len =>
         {
@@ -45,7 +48,7 @@ namespace UltrafastEngine.Numerics
             var y = _scratch;
             if (y == null || y.Length < n) _scratch = y = new Complex[Math.Max(n, 16)];
             Complex[] src = a, dst = y;
-            bool parallel = n >= ParallelThreshold && ParallelismSettings.MaxDegreeOfParallelism > 1;
+            bool parallel = n >= ParallelThreshold && ParallelismSettings.MaxDegreeOfParallelism > 1 && !SerialOnThisThread;
             int len = n, s = 1;
             while (len >= 4)
             {

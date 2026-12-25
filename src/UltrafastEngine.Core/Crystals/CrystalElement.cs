@@ -25,7 +25,7 @@ namespace UltrafastEngine.Crystals
     ///   "interaction": {"process": "opa", "type": "I", "noncollinearDeg": 2.56 | "magic",
     ///                   "qpm": {"periodM": 6.9e-6, "model": "averaged" | "domains", "periodExpr": "6.9e-6 + 1e-4*z"}},
     ///   "mainRole": "signal", "aux": [ {aux beam} ], "output": "signal", "record": ["idler", "pump"],
-    ///   "deffPmPerV": 2.0, "beam": {...}, "transverse": {...}, "seedNoise": false, "chi3": true }
+    ///   "deffPmPerV": 2.0, "beam": {...}, "transverse": {...}, "seedNoise": false, "chi3": true, "fourWaveMixing": true }
     /// </code>
     /// </summary>
     public sealed class CrystalElement : IActiveElement, Engine.IReportsCarrierPhase
@@ -61,6 +61,10 @@ namespace UltrafastEngine.Crystals
         public HashSet<string> Record;
         public double DeffOverride = double.NaN;
         public IBeamModel Beam;
+        /// <summary>True when <see cref="Beam"/> is the compile-time tracked beam (no beam of the element's own): the compiler then moves its start
+        /// behind a tilted or curved front face (Compiler.PatchBeamInside), with the index <see cref="TrackedIndex"/> it was made for.</summary>
+        public bool BeamFromTracking;
+        public double TrackedIndex = 1;
         /// <summary>Index the Gaussian <see cref="Beam"/>'s Rayleigh range was computed with when the user gave no "n" (the x principal index,
         /// known at parse time); <see cref="Run"/> rescales zR to the main field's mode index (WP fix-8a). NaN: the user's n or zR.</summary>
         public double BeamIndexAssumed = double.NaN;
@@ -70,6 +74,8 @@ namespace UltrafastEngine.Crystals
         public bool SeedNoise;
         public int NoiseSeed = 12345;
         public bool Chi3 = true;
+        /// <summary>Four-wave mixing between the fields (the phase-sensitive chi(3) terms, collinear only).</summary>
+        public bool FourWaveMixing = true;
         /// <summary>Photo-ionisation and plasma (Keldysh / MPI, Drude): on, and the optional <c>ionization</c> object (docs/reference/ionization.md).</summary>
         public bool IonizationOn;
         public JsonObject IonizationSpec;
@@ -198,12 +204,33 @@ namespace UltrafastEngine.Crystals
             return new GaussianBeam { W0X = gb.W0X, W0Y = gb.W0Y, ZwX = gb.ZwX, ZwY = gb.ZwY, ZrX = gb.ZrX * f, ZrY = gb.ZrY * f };
         }
 
+        /// <summary>The Kerr-lensed beam carried from an earlier kerrLens element (Engine/CarriedBeam.cs), behind the front face, as this crystal's
+        /// main beam: only when <see cref="Beam"/> is the compile-time tracked one (an element's own "beam" is kept). Null: no carried beam.</summary>
+        private IBeamModel CarriedBeamInside(ActiveContext ctx)
+        {
+            var carried = ctx?.Path?.CarriedBeam;
+            if (carried == null || !BeamFromTracking || ctx.Element == null) return null;
+            var inside = Engine.CarriedBeam.Inside(ctx.Element, carried);
+            if (ctx.Element.BeamInside == null && ctx.Element.BeamIn != null && Beam is GaussianBeam tb)
+            {
+                // flat front face at normal incidence: the carried state is the one at the entrance, outside. A BeamState holds the reduced
+                // q^ = q / n, which a flat face leaves unchanged, so ToModel(TrackedIndex) gives the beam inside; the tracked entrance beam,
+                // converted the same way, must be this crystal's compile-time beam (Compiler: Track.ToModel(TrackingIndex)), or the convention broke
+                var chk = ctx.Element.BeamIn.ToModel(TrackedIndex);
+                double mis = Math.Max(Math.Abs(chk.ZrX / tb.ZrX - 1), Math.Max(Math.Abs(chk.ZrY / tb.ZrY - 1), Math.Max(Math.Abs(chk.ZwX - tb.ZwX) / tb.ZrX, Math.Abs(chk.ZwY - tb.ZwY) / tb.ZrY)));
+                if (!(mis < 1e-9))
+                    throw new InvalidOperationException("element '" + ctx.Element.Id + "': internal inconsistency: the tracked entrance beam converted with the crystal's tracking index (" + TrackedIndex.ToString("G6", CultureInfo.InvariantCulture) + ") does not reproduce its compile-time beam (mismatch " + mis.ToString("G3", CultureInfo.InvariantCulture) + "), so the carried Kerr-lensed beam cannot be converted; please report this.");
+            }
+            ctx.Record?.Notes.Add("beam: the Kerr-lensed beam carried from '" + ctx.Path.CarriedBeamFrom + "' (" + inside.Describe() + " behind the front face), not the compile-time tracked beam");
+            return inside.ToModel(TrackedIndex);
+        }
+
         /// <summary>Run the crystal; <paramref name="delayOverride"/> replaces the aux beams' delay (delay scans).</summary>
         public PulseField Run(ActiveContext ctx, PulseField p, double delayOverride, out Dictionary<string, PulseField> fieldsOut)
         {
             var notes = ctx.Record.Notes;
             var g0 = p.Grid; int n0 = g0.N;
-            double wMain = g0.OmegaCenter;
+            double wMain = g0.CarrierOmega;
             bool spatial = Transverse.IsSpatial;
             // ---------------------------------------------------------------- field carriers and names
             double wAux = Aux.Count > 0 ? Aux[0].CenterOmega() : double.NaN;
@@ -241,10 +268,10 @@ namespace UltrafastEngine.Crystals
             FrequencyGrid GridAt(double w) => FrequencyGrid.Create(n, gMain.DTime, Math.Round(w / dwInt) * dwInt);
             // carriers snapped so that w3 = w1 + w2 exactly
             double s1, s2, s3;
-            if (Process == "shg") { s1 = s2 = gMain.OmegaCenter; s3 = 2 * s1; }
+            if (Process == "shg") { s1 = s2 = gMain.CarrierOmega; s3 = 2 * s1; }
             else
             {
-                double sm = gMain.OmegaCenter;
+                double sm = gMain.CarrierOmega;
                 double[] ws = { w1, w2, w1 + w2 };
                 var snapped = ws.Select(x => Math.Round(x / dwInt) * dwInt).ToArray();
                 snapped[mainWave] = sm;
@@ -262,7 +289,7 @@ namespace UltrafastEngine.Crystals
             double[] wc = { s1, s2, s3 };
             int[] waveOf = K == 2 ? new[] { 0, 2 } : new[] { 0, 1, 2 };
             // beam radii (1-D overlaps; spatial grid sizing)
-            var beam = BeamInMainMode(geo.N[mainWave], wMain);
+            var beam = CarriedBeamInside(ctx) ?? BeamInMainMode(geo.N[mainWave], wMain);
             double wMainBeam = beam != null ? 0.5 * (beam.RadiusX(LengthM / 2) + beam.RadiusY(LengthM / 2)) : double.NaN;
             if (p.Profile != null && double.IsNaN(wMainBeam)) { var (a, b) = p.Profile.SecondMomentRadius(); wMainBeam = Math.Sqrt(a * b); }
             if (double.IsNaN(wMainBeam) && !spatial && OverlapModel == "planewave" && !double.IsNaN(OverlapRadiusM)) wMainBeam = OverlapRadiusM;
@@ -271,7 +298,7 @@ namespace UltrafastEngine.Crystals
             for (int k = 0; k < K; k++)
             {
                 int wv = waveOf[k];
-                var f = new Chi2Field { Name = names[wv], Role = Roles[wv], Omega0 = wc[wv], Grid = Math.Abs(wc[wv] - gMain.OmegaCenter) < 1e-9 * wc[wv] ? gMain : GridAt(wc[wv]) };
+                var f = new Chi2Field { Name = names[wv], Role = Roles[wv], Omega0 = wc[wv], Grid = Math.Abs(wc[wv] - gMain.CarrierOmega) < 1e-9 * wc[wv] ? gMain : GridAt(wc[wv]) };
                 f.AngleRad = geo.AngleToRefRad[wv];
                 f.N0 = geo.N[wv]; f.Ng = tw.GroupIndex(wv, w1, w2);
                 f.Kz = new double[n];
@@ -481,7 +508,7 @@ namespace UltrafastEngine.Crystals
                 double angleRad = tilts ? geo.AngleToRefRad[crossingWave] : 0, sinExt = tilts ? Math.Sin(angleRad) * geo.N[crossingWave] : 0;
                 if (sinExt != 0)
                     for (int m = 0; m < M; m++)
-                        for (int i = 0; i < n; i++) e[m * n + i] *= Complex.FromPolarCoordinates(1, g.OmegaOffset[i] * sinExt * basis.X[m] / C);
+                        for (int i = 0; i < n; i++) e[m * n + i] *= Complex.FromPolarCoordinates(1, g.CarrierOffset[i] * sinExt * basis.X[m] / C);
                 basis.ToK(e, n);
                 // and starts to the side, by what it drifts in half the crystal
                 if (angleRad != 0 && basis is CartesianBasis)
@@ -568,7 +595,17 @@ namespace UltrafastEngine.Crystals
             var state = new Complex[K * M * n];
             for (int k = 0; k < K; k++) Array.Copy(fields[k].Initial, 0, state, k * M * n, M * n);
             double eTot0 = 0; for (int k = 0; k < K; k++) eTot0 += FieldEnergy(fields[k].Initial, fields[k].Grid, basis);
-            var prob = new Chi2Problem(fields, K == 2, gamma, overlap, dk0, LengthM, basis, qpmPhase, domainSign, Chi3 ? N2 : 0, SelfSteepening, vRefInv, Paraxial, maxStep) { Walls = walls, Crossing = crossing };
+            var prob = new Chi2Problem(fields, K == 2, gamma, overlap, dk0, LengthM, basis, qpmPhase, domainSign, Chi3 ? N2 : 0, SelfSteepening, vRefInv, Paraxial, maxStep, FourWaveMixing && !crossed && NoncollinearRad == 0) { Walls = walls, Crossing = crossing };
+            if (Chi3 && N2 != 0 && FourWaveMixing)
+            {
+                if (crossed || NoncollinearRad != 0) notes.Add("chi(3): four-wave mixing between the fields is left out for non-collinear beams (self- and cross-phase modulation are included)");
+                else
+                {
+                    ctx.Record.Values["fwmTerms"] = prob.FourWaveTerms;
+                    ctx.Record.Values["fwmTermsDropped"] = prob.FourWaveDropped;
+                    if (prob.FourWaveTerms > 0) notes.Add(string.Format(CultureInfo.InvariantCulture, "chi(3): {0} four-wave-mixing terms between the fields; {1} more generate light outside the modelled bands and are left out", prob.FourWaveTerms, prob.FourWaveDropped));
+                }
+            }
             bool plasmaOn = IonizationOn;
             if (plasmaOn)
             {
@@ -588,8 +625,15 @@ namespace UltrafastEngine.Crystals
             bool dkCapped = true;
             if (Qpm) { if (QpmPeriodOfZ != null || QpmModel == "domains") dkCapped = false; else { double per = double.IsNaN(QpmPeriodM) ? 2 * Math.PI / Math.Abs(dk0) : QpmPeriodM; dkNet = Math.Abs(dk0 - Math.Sign(dk0 == 0 ? 1 : dk0) * 2 * Math.PI / per); } }
             double mismatchStep = dkCapped && dkNet > 0 ? MaxMismatchPhasePerStepRad / dkNet : double.PositiveInfinity;
+            // four-wave mixing: every kept term is sampled (no threshold on its size), before the check of the step budget below
+            double dkStep = dkCapped ? dkNet : 0;
+            if (prob.FourWaveMaxMismatchPerM > dkStep)
+            {
+                dkStep = prob.FourWaveMaxMismatchPerM;
+                mismatchStep = MaxMismatchPhasePerStepRad / dkStep;
+            }
             if (st.FixedSteps == 0 && mismatchStep < LengthM / Math.Max(1, st.MaxSteps) * 1.0001)
-                notes.Add(string.Format(CultureInfo.InvariantCulture, "phase mismatch dk L = {0:G3} rad needs more than the {1} steps allowed (stepper.maxSteps): the generated field is under-resolved. Raise stepper.maxSteps.", dkNet * LengthM, st.MaxSteps));
+                notes.Add(string.Format(CultureInfo.InvariantCulture, "phase mismatch dk L = {0:G3} rad needs more than the {1} steps allowed (stepper.maxSteps): the generated field is under-resolved. Raise stepper.maxSteps.", dkStep * LengthM, st.MaxSteps));
             var settings = new StepperSettings
             {
                 Method = st.Method, Tolerance = st.Tolerance, MaxNonlinearPhasePerStepRad = st.MaxNonlinearPhasePerStepRad, MaxAreaChangePerStep = st.MaxAreaChangePerStep,
@@ -629,12 +673,12 @@ namespace UltrafastEngine.Crystals
                 string otherRole = fields[mainIdx].Role == "slow" ? "fast" : "slow";
                 var dir = geo.Directions[waveOf[mainIdx]];
                 var lf = new Complex[n];
-                double kc = Crystal.Mode(gMain.OmegaCenter, dir, otherRole).N * gMain.OmegaCenter / C;
+                double kc = Crystal.Mode(gMain.CarrierOmega, dir, otherRole).N * gMain.CarrierOmega / C;
                 for (int i = 0; i < n; i++)
                 {
                     double w = gMain.OmegaAbsolute[i]; if (w <= 0) continue;
                     double k = Crystal.Mode(w, dir, otherRole).N * w / C;
-                    lf[i] = leftover[i] * Complex.FromPolarCoordinates(1, (k - kc - (w - gMain.OmegaCenter) * vRefInv) * LengthM);
+                    lf[i] = leftover[i] * Complex.FromPolarCoordinates(1, (k - kc - (w - gMain.CarrierOmega) * vRefInv) * LengthM);
                 }
                 double ca = Math.Cos(PolarizationAxisRad), sa = Math.Sin(PolarizationAxisRad);
                 var axisOther = otherRole == "slow" ? new JonesVector(ca, sa) : new JonesVector(-sa, ca);
@@ -789,7 +833,9 @@ namespace UltrafastEngine.Crystals
             el.SpectralMargin = c.Num(e, "spectralMargin", 2.5);
             if (!(el.SpectralMargin >= 1.2)) throw new JsonException("crystal '" + e.Id + "': spectralMargin must be >= 1.2");
             el.NoiseSeed = j.GetInt("noiseSeed", 12345);
-            el.Chi3 = j.GetBool("chi3", true) && c.Run.Physics.Nonlinear;
+            bool Flag(string key) { var ov3 = c.Find(e, key); return ov3 != null ? ov3.RawValue.AsBool() : j.GetBool(key, true); }
+            el.Chi3 = Flag("chi3") && c.Run.Physics.Nonlinear;
+            el.FourWaveMixing = Flag("fourWaveMixing");
             el.N2 = j.Has("n2") ? c.Num(e, "n2", crystal.N2) : crystal.N2;
             var ionOv = c.Find(e, "ionization");
             JsonValue ionV = ionOv != null ? ionOv.RawValue : j.Has("ionization") ? j["ionization"] : null;   // element-level only: run-level physics.ionization is for bulk elements
@@ -844,15 +890,18 @@ namespace UltrafastEngine.Crystals
             var pol = it.GetObject("polarizations");
             // beam
             ce.TrackingIndex = CrystalModel.Idx(crystal.Nx, c.Omega0);
+            // faces and their ghost: one isotropic index; the crystal's absorption attenuates the ghost's two extra passes (and gives the faces k)
+            ce.InsideMaterial = new Material { Name = crystal.Name + " (x index)", Index = crystal.Nx, Attenuation = crystal.Absorption };
             var tracked = j.Has("beam") ? null : c.TrackedBeam(ce.TrackingIndex);
-            if (tracked != null) { el.Beam = tracked; ce.Notes.Add("beam: the tracked Gaussian beam (" + tracked.Description + ")"); }
-            var bspec = j.Has("beam") ? ModelSpec.FromJson(j["beam"], ModelSource.SystemData, "element " + e.Id + ".beam") : tracked == null && (c.Run.InputBeam ?? c.System.InputBeam) != null ? ModelSpec.FromJson(c.Run.InputBeam ?? c.System.InputBeam, ModelSource.SystemData, "inputBeam") : null;
+            if (tracked != null) { el.Beam = tracked; el.BeamFromTracking = true; el.TrackedIndex = ce.TrackingIndex; ce.Notes.Add("beam: the tracked Gaussian beam (" + tracked.Description + ")"); }
+            var bspec = j.Has("beam") ? ModelSpec.FromJson(j["beam"], ModelSource.SystemData, "element " + e.Id + ".beam") : tracked == null && c.InputBeam != null ? ModelSpec.FromJson(c.InputBeam, ModelSource.SystemData, "inputBeam") : null;
+            if (bspec != null && Lasers.CellModeBeam.Is(bspec.Json)) bspec = ModelSpec.WithGaussianBeamDefaults(bspec, c.Omega0, null, () => c.InputPeakPowerW);
             if (bspec != null)
             {
                 if (bspec.Kind == "gaussian")
                 {
                     // the defaults go on a copy: the system's JSON is left as written, so a second run of the same description (another
-                    // carrier, another back-end) is parsed the same way (WP fix-8a)
+                    // carrier, another back-end) is parsed the same way (as ModelSpec.WithGaussianBeamDefaults for the other elements)
                     var copy = new JsonObject(); foreach (var kv in bspec.Json) copy.Set(kv.Key, kv.Value);
                     bspec = new ModelSpec(bspec.Kind, copy, bspec.Source, bspec.Origin);
                 }

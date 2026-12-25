@@ -3,7 +3,7 @@
 !!! note "Plugin"
     These features come from the **fitting plugin** (`plugins/fitting`). It ships with the engine and is loaded
     automatically when installed (check with `ultrafast plugins list`; installing plugins is described in
-    [Installing plugins](installing.md)). The core engine works without it.
+    [Installing plugins](../install.md#plugin-folders-check-install-find)). The core engine works without it.
 
 A model of an optical system is only as good as what it knows. The design says the compressor matches the stretcher;
 the lab says the pulse has 800 fs² left over, the amplifier narrowed the spectrum and an etalon added a post-pulse.
@@ -31,7 +31,7 @@ and then reused with other inputs, and they can be undone for backward propagati
 Worked example: [`docs/examples/DigitalTwin/transforms`](../examples/DigitalTwin/transforms/README.md) fits a CPA line's residual
 dispersion, gain narrowing, post-pulse and ASE pedestal from a spectrum, a d-scan, a cross-correlator and a power
 meter. It then applies the fitted line to a new seed and propagates the measured output back to the seed. Example 21
-([`Diagnostics/measured-data`](../examples/Diagnostics/measured-data/README.md)) and [Tutorial 4](../tutorials/04-measured-data.md)
+([`Diagnostics/measured-data`](../examples/Diagnostics/measured-data/README.md)) and [Tutorial 7](../tutorials/07-your-own-data.md)
 fit numbers of an existing system by path.
 
 ## Quick start
@@ -121,7 +121,7 @@ coating to 1e-6 and runs in 0.14 s against 0.23 s for the table (Apple M3, CPU);
 | `coatingTable` | a measured coating: reflectance and / or GDD against wavelength | `knots`: `{wavelengthsNm, reflectance` (power, 0…1) and / or `gddFs2}`; `floor` |
 | `kerr` | the Kerr phase of a thin nonlinear path (the high-index layers of a coating, a thin plate) at the physical intensity P / A: B = k₀ n2 L_eff P_peak / A | `n2LeffM3PerW` or `gammaTable`: `{wavelengthsNm, n2LeffM3PerW}`; `selfSteepening` (default true); `areaM2` or `beamRadiusM` (default: the [beam at the element](#nonlinear-operators)) |
 | `freeCarriers` | free carriers made by K-photon absorption: the Drude index (blue shift), K-photon and inverse-bremsstrahlung absorption | `order` (K), `sigmaK`, `leffM`; `enhancement` (1), `neutralDensityM3`, `effectiveMass` (1), `layerIndex` (1), `recombinationS`, `collisionTimeS`, `avalanche` (false), `absorption` (true), `frequencyResolved` (true); `areaM2` or `beamRadiusM` |
-| `coating` | the Level 1 nonlinear coating: Kerr effect with n2 Leff(ω) computed from a stack (or a table) and free carriers in the layers of one material, then the stack's reflection | `stack` (coatings-plugin stack) or `gammaTable`; `n2M2PerW`; `aoiDeg`; `polarization`; `linear` (true); `carriers` {`material`, `order`, `sigmaK`, ...}; `enhancementTable`; `selfSteepening`; `areaM2` or `beamRadiusM`. See [the coatings plugin](coatings.md#level-1-nonlinear-coating) |
+| `coating` | the nonlinear coating: Kerr effect with n2 Leff(ω) computed from a stack (or a table) and free carriers in the layers of one material (from the time-resolved internal field with a stack, Level 1.5), then the stack's reflection | `stack` (coatings-plugin stack) or `gammaTable`; `n2M2PerW`; `aoiDeg`; `polarization`; `linear` (true); `carriers` {`material`, `order`, `sigmaK`, ..., `model`: `"level1.5"` or `"level1"`}; `enhancementTable`; `selfSteepening`; `areaM2` or `beamRadiusM`. The physics is the core's nonlinear coating (the same as a `mirror` with `coating.nonlinear`, which needs no plugin); this operator is a wrapper that reads these keys. See [the coatings plugin](coatings.md#level-1-nonlinear-coating) |
 | `wavefront` | wavefront error: Zernike terms (Noll index → waves rms) and pointing | `zernike`: `{"4": 0.1, "11": 0.02}`; `radiusM` (default: the beam's 1/e² radius); `wavelengthM` (default: the carrier); `tiltXRad`, `tiltYRad` |
 
 The parameter reference with types and defaults is generated in the [option reference](../reference/options.md)
@@ -186,17 +186,25 @@ with a GDD column and `delay`, but not the implicit phase of `spectralAmplitude`
 ```
 
 **Beam area.** In order of precedence: the operator's `areaM2` (or `beamRadiusM`, area πw²/2), the element's `beam` (any
-[beam model](../reference/models.md#beam), at the element), the effective area (Σ|u|²)² / Σ|u|⁴ of a carried transverse
-profile, the tracked Gaussian beam, `inputBeam`. Without any of them the run stops with an error that names these keys. The
-element note gives the area and its source. Radial and cartesian models use one effective area for the whole beam; the
-intensity per radial sample is not modelled (the 1-D intensity is the peak intensity of a Gaussian beam of that area).
+[beam model](../reference/models.md#beam), at the element), the area of a carried transverse profile, the tracked Gaussian
+beam, `inputBeam`. Without any of them the run stops with an error that names these keys. All of them follow one convention,
+the beam models' one: peak intensity = power / area. For a carried profile the area is ∫|u|² dA / max |u|² (πw²/2 for a
+Gaussian of 1/e² radius w; on a radial grid the peak includes the value on the axis), so the reported B is the on-axis peak B,
+the same as with `beamRadiusM`. The element note gives the area and its source. When the area comes from an exact carried
+profile, `kerr`, `freeCarriers` and `coating` run as a pointwise thin screen: every transverse grid point at its own intensity,
+so the profile gets the Kerr lens and the radial carrier density and stays exact (keys `coatingKerrLensFocalLengthM`,
+`coatingBeamAveragedBRad`, `carrierRadiusM`; [the coating on a transverse profile](coatings.md#the-coating-on-a-transverse-profile)). A transform has no
+media, so `kerr` and `freeCarriers` report the Kerr-lens focal length for a beam that goes on in vacuum or air (n = 1); in a medium of index n it is n
+times longer.
+With an explicit area (`areaM2`, `beamRadiusM`, the element's `beam`) the operators use that one area for the whole beam; a
+`coating` then marks the profile not exact, while `kerr` and `freeCarriers` leave it as it was.
 
 **`kerr`.** The generalised NLSE term over one thin path, without dispersion inside it,
 
 dA/dz = i (s(ω) / (c A)) (G M + M G) A / 2,  G = n2 L_eff(ω) in frequency, M = |A(t)|² in time,  z from 0 to 1,
 
 the Hermitian form of i F⁻¹[ γ(ω) F[ |A|² A ] ] with γ(ω) = s(ω) n2 L_eff(ω) / (c A): the same phase to first order in the variation of
-n2 L_eff over the pulse band, and the energy is conserved for any table (WP K8a). s = ω when `selfSteepening` is true (the shock term, as
+n2 L_eff over the pulse band, and the energy is conserved for any table. s = ω when `selfSteepening` is true (the shock term, as
 the core's bulk elements) and the carrier otherwise. For a coating, `n2LeffM3PerW` is ∫ n2(z) η(z) w(z) dz: the nonlinear index times the
 local intensity enhancement η and the weight w of the reflected wave (about |E|² each), see
 [Level 1 nonlinear coating](coatings.md#level-1-nonlinear-coating), whose `coating` operator computes it from a stack; a Ta₂O₅ estimate is
@@ -227,6 +235,19 @@ plasma terms (as in the core's bulk elements). The element reports `peakCarrierD
 `freeCarrierAbsorbedJ` (energy absorbed per reflection, in the loss budget as `absorption`) and warns (flag `freeCarrierDensity`)
 from 1e26 m⁻³, where dielectric coatings damage with femtosecond pulses. A `kerr` with a number next to a `freeCarriers` shares
 its segment (n2 = n2LeffM3PerW / leffM), so both act at once.
+
+**Long windows and `frequencyResolved`.** With `frequencyResolved` on (the default) and no `collisionTimeS`, the Drude term of an electron born at rest grows as 1 / ω² towards the lowest frequency of the grid, whose size is 1 / window, and the explicit stepper must resolve it although the pulse has no light there. The number of steps then grows in proportion to the window:
+
+| time window | steps and time against `frequencyResolved: false` (measured, 5.6e25 m⁻³, one coating, Level 1) |
+|---|---|
+| 6 ps | 4.2 times (56 steps against 19) |
+| 12 ps | 8.5 times (113 against 19) |
+| 24 ps | 17 times (234 against 19) |
+| 48 ps | 38 times (468 against 19) |
+| 96 ps or more, or a density above about 5e26 m⁻³ | `tolerance not met at minimum step` and a non-finite peak density |
+
+With `collisionTimeS` set the penalty is 1.4 to 1.5 times (the extra transform per step) at every window: 1e-15 s and 1e-14 s give the same step count as `frequencyResolved: false`; 1e-12 s still costs 4 times the steps at 48 ps. The run warns once (element, window, fix) when the key is on, no collision time is set and the window exceeds 10 ps, and again when the density ends non-finite; the numbers are not changed by the warning.
+Fixes, in order of preference: set `collisionTimeS` (for example 1e-15 s; the factor then saturates), shorten the time window, or set `frequencyResolved` to false (Drude at the carrier). This acts in the `freeCarriers` operator and in the Level 1 carriers of a `coating`; the Level 1.5 carriers (the default with a stack) only change a spectral weight and cost the same on and off.
 
 **Speed.** Both run as a short core segment: on the GPU when the run's compute back-end takes it (`compute.backend`, `gpuMinPoints`),
 else on the CPU. The coating's linear transfer (`coatingTable`, `resonance`) stays outside the segment, as an ordinary linear term
@@ -637,6 +658,8 @@ that cheaper without changing the answer.
   start, the constraint rounds of a [shape-metric fit](#shape-metrics-terms-and-constraints) and a Python loop over similar fits reuse each other's work. A hit returns the
   numbers a cold run computes: a warm fit equals the cold fit bit for bit. Least recently used entries are dropped above the size bound.
   Evaluations whose full result is needed (the final report, the Jacobian runs that feed the predictions, fits with shape terms) are always simulated.
+  A fit whose system or run refers to a callback (a model function, a callback model or signal, a user element) does not use the cache: user code
+  may give other values for the same JSON. The note `callback: not cached: ...` says so ([Callbacks and caches](../reference/models.md#callbacks-and-caches)).
   A plugin model that changes its behaviour under the same name inside one process is not noticed: restart, or call `WarmStartCache.Shared.Clear()`.
 
 The device test (`FittingBatchTests.Batch_OnADevice_ConditionsShareLaunches_AndEqualSequential`) ran on PoCL (OpenCL on the CPU); it also runs on CUDA when a CUDA device is present.
@@ -730,7 +753,7 @@ Accessors: `fit_report`, `fitted_system`, `reconstructed_pulse`. Measured data i
 
 ## What is checked
 
-The tests (`FittingConditionsTests`, `FittingDiagnosticsTests`, `FittingShapeTests`, `FittingMemoryTests`, `FittingBatchTests`, the transform tests; rows in [Testing](../testing.md)) pin these against analytic answers:
+The tests (`FittingConditionsTests`, `FittingDiagnosticsTests`, `FittingShapeTests`, `FittingMemoryTests`, `FittingBatchTests`, the transform tests; rows in [Testing](../contributing/testing.md)) pin these against analytic answers:
 a transform's phase equals the same dispersion element; every operator inverts; a fit across conditions recovers shared
 parameters (1e-3) and predicts a held-out condition within the noise, or flags that it cannot; every dependence kind
 matches its formula (1e-12); a 28-evaluation fit keeps fewer than 5 full results alive; the profile interval of a linear problem equals the analytic one (1e-3), a nonquadratic cost gives its exact crossings, a bound cuts the interval and raises the flag; a chirp constrained to a pulse no shorter than 150 fs lands on the analytic GDD with the analytic multiplier, by the penalty method and by the augmented Lagrangian alike (5e-3). Not checked: fits to real
