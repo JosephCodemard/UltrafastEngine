@@ -340,8 +340,8 @@ The last recorded runs, which the README badges follow:
 
 | check | result |
 |---|---|
-| C# tests (`--slow`, net10.0) | 1982 passed, 0 failed, 2 skipped (two HITRAN checks that need ULTRAFAST_HITRAN_BENCH or ULTRAFAST_HITRAN_VALIDATE_DIR); net48 on Mono is run in CI only; the count is the last full run, 1707, plus 275 tests added after it and run filtered or in the not-slow run |
-| Python tests (`python/tests`, with pyNLO) | 918 passed, 0 failed, 11 skipped; the count is the last full run, 882 (878 in the run itself; its 2 failures, an ungrouped builder and a wording lint hit, passed on re-run after the fix), plus 36 tests added after it; the skips include the Windows-only install check and the native-library check. The last run without the pyNLO and LightPipes cross-checks: 869 passed, 15 skipped |
+| C# tests (`--slow`, net10.0) | 2003 passed, 0 failed, 2 skipped (two HITRAN checks that need ULTRAFAST_HITRAN_BENCH or ULTRAFAST_HITRAN_VALIDATE_DIR); one full run on macOS arm64; net48 on Mono is run in CI |
+| Python tests (`python/tests`, with pyNLO) | 925 passed, 0 failed, 14 skipped; one full run with `ULTRAFAST_SLOW=1`; the skips are wheel and release checks that need built artefacts, the Windows-only install check, the native-library checks and the optional `nevergrad` |
 | component checks (`tests/components/`) | 1695 of 1695 |
 | paper replications (`docs/papers/`) | 12 paper folders, each with its `paper.json` and comparison |
 | platforms | macOS arm64 (Apple M3, OpenCL and Metal devices), Windows with an NVIDIA RTX 3060 Ti (CUDA and OpenCL), Linux CI (PoCL) |
