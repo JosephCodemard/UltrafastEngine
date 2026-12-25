@@ -236,8 +236,8 @@ What is open in version 1.0.0, each with what to do about it. The
 
 **Platforms and hardware outside the routine test runs**
 
-* **Platforms.** The test suite runs in CI on Linux. It is also run by hand on macOS arm64 (no macOS runner is available to
-  the repository) and on Windows 11, where the `net48` build runs on the .NET Framework 4.8 and the CUDA and OpenCL tests run on an
+* **Platforms.** The test suite runs in CI on Linux x64 and, for a pull request to `main`, also on Linux arm64 and Windows.
+  It is also run by hand on macOS arm64 (no macOS runner is available to the repository) and on Windows 11, where the `net48` build runs on the .NET Framework 4.8 and the CUDA and OpenCL tests run on an
   NVIDIA RTX 3060 Ti. AMD and Intel OpenCL devices and data-centre NVIDIA cards are not covered. Check a GPU run against the CPU
   (`compute` back-end off) when the device is new to you.
 * **Zemax.** The plugin's ZOS-API calls are tested against a fake OpticStudio. The checks that need a licensed OpticStudio are in

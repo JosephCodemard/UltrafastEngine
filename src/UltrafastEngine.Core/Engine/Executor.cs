@@ -1162,7 +1162,11 @@ namespace UltrafastEngine.Engine
                 double tot = 0; for (int i = 0; i < n; i++) tot += p.Ax[i].Real * p.Ax[i].Real + p.Ax[i].Imaginary * p.Ax[i].Imaginary + p.Ay[i].Real * p.Ay[i].Real + p.Ay[i].Imaginary * p.Ay[i].Imaginary;
                 if (tot > 0 && e2 > 1e-12 * tot) inputNonPositive = e2 / tot * p.TotalEnergyJ();
             }
-            var outS = Steppers.Propagate(prob, state, cr.Run.Stepper, stats, prog);
+            // a response in lab time (t_lab) turns along the element at its own frequencies times n_g / c, whatever the field does, and the
+            // error estimate does not see it: the steps are sized from its quadrature error (Physics/LabModulationStepCap.cs)
+            var outS = Steppers.Propagate(prob, state, prob.WithLabModulationCap(cr.Run.Stepper, MismatchCapEvery), stats, prog);
+            if (prob.LabCapLeastM < Math.Min(cr.Run.Stepper.MaxStepM, seg.LengthM))
+                stats.Notes.Add(string.Format(CultureInfo.InvariantCulture, LabCapNote, prob.LabCapLeastM, prob.LabCapEntranceM));
             var ax = new Complex[n]; var ay = new Complex[n];
             Array.Copy(outS, 0, ax, 0, n);
             if (!scalar) Array.Copy(outS, n, ay, 0, n);
@@ -1354,6 +1358,9 @@ namespace UltrafastEngine.Engine
         /// (int.MaxValue: the entrance field alone).</summary>
         internal static int MismatchCapEvery = 1;
 
+        /// <summary>The note of an element whose steps the lab-time responses limited ({0}: the least cap, {1}: the cap at the entrance, m).</summary>
+        internal const string LabCapNote = "steps of at most {0:G3} m (at the entrance {1:G3} m): the response in lab time turns along the element at its frequencies times n_g / c, which the error estimate does not see, so the steps are sized from its quadrature error";
+
         private static PulseField PropagateField(CompiledRun cr, PulseField p, NonlinearSegment seg, double arrival, double tauEl, string id, StepStatistics stats, ElementRecord rec, Action<double> prog, ZSnapshotSink zs = null, ThzLedger thz = null, ThzAction thzAction = null)
         {
             var g = p.Grid; int n = g.N;
@@ -1435,11 +1442,13 @@ namespace UltrafastEngine.Engine
                 var linear = prob.LinearRate;
                 double tol = stepper.Tolerance;
                 var capper = new Steppers.MismatchCap(linear, j => map.Field.OmegaAbsolute[j % nf], carrierEntry);
-                double Cap(Complex[] state, Complex[] rate, double fraction)
+                double Cap(Complex[] state, Complex[] rate, double z, double fraction)
                 {
                     double norm = 0;
                     for (int j = 0; j < state.Length; j++) norm += state[j].Real * state[j].Real + state[j].Imaginary * state[j].Imaginary;
                     double c = capper.Cap(rate, Math.Sqrt(norm), tol * fraction);
+                    // a response in lab time turns along the element at its own frequencies times n_g / c (Physics/LabModulationStepCap.cs)
+                    if (prob.HasLabModulation) c = Math.Min(c, prob.LabModulationStepCap(state, z, tol * fraction));
                     if (fraction < 1)   // the caps the steps were given (not the acceptance tests)
                     {
                         if (double.IsNaN(capEntrance)) capEntrance = c;
@@ -1451,7 +1460,8 @@ namespace UltrafastEngine.Engine
             }
             var eAll = Steppers.Propagate(prob, e0, stepper, stats, prog);
             if (capLeast < Math.Min(cr.Run.Stepper.MaxStepM, seg.LengthM))
-                rec.Notes.Add(string.Format(CultureInfo.InvariantCulture, "carrier-resolved steps of at most {0:G3} m (at the entrance {1:G3} m): the adaptive stages must sample the phase mismatch of the generated waves (harmonics), or the error estimate misses it", capLeast, capEntrance));
+                rec.Notes.Add(string.Format(CultureInfo.InvariantCulture, "carrier-resolved steps of at most {0:G3} m (at the entrance {1:G3} m): the adaptive stages must sample the phase mismatch of the generated waves (harmonics){2}, or the error estimate misses it", capLeast, capEntrance,
+                    prob.HasLabModulation ? ", and the response in lab time turns along the element at its frequencies times n_g / c (steps sized from its quadrature error)" : ""));
             // the low-frequency (THz) field as it leaves, in the retarded frame of the group delay: a copy before the carrier slip is taken out
             // (the slip is a constant phase of the optical waves, not of a wave generated far below them)
             var eLow = (Complex[])eAll.Clone();

@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **2001 tests** in 221 classes. **1601** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **68** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **2005 tests** in 222 classes. **1605** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **68** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -129,6 +129,7 @@ Every C# test of the engine: **2001 tests** in 221 classes. **1601** of them che
 | [Photo-ionisation and plasma](#ionizationtests) | `IonizationTests` | 18 | 16 |
 | [Kerr lens of the 1-D beam](#kerrlenstests) | `KerrLensTests` | 15 | 15 |
 | [Nonlinear propagation](#kerrspectrumtests) | `KerrSpectrumTests` | 12 | 12 |
+| [Grid, carrier and solver accuracy](#labmodulationsteptests) | `LabModulationStepTests` | 4 | 4 |
 | [Lasers: Haus master equation, absorbers, cavities, apertures, carrier-resolved χ(2)](#lasertests) | `LaserTests` | 12 | 7 |
 | [Overrides: coating layers (index, extinction, n2) in the transfer matrix](#layeroverridetests) | `LayerOverrideTests` | 9 | 5 |
 | [Overrides: time-dependent coating layers, ramps and the nonlinear key](#layerrampreferencetests) | `LayerRampReferenceTests` | 2 | 2 |
@@ -2275,6 +2276,17 @@ Nonlinear propagation.
 | `Run_LineAwayFromTheCarrier_GetsTheN2OfItsOwnFrequency` | a narrow line at a frequency away from the carrier w0, without self-steepening: phi = (w0 / c) L n2(line) I, n2(line) the table value there (element n2 = table value at the carrier); a table that differs from n2 at the carrier warns | 1e-5 (second-order variation of n2 over a 1 ps pulse's band, about 1e-6) |
 | `Spatial_Operator_MatchesThe1D` | identity: every transverse point of the spatial operator is the 1-D operator with area 1 m^2 | 1e-10 (Hankel round trip) |
 | `TwoBand_G2SeriesAndRatio` | Sheik-Bahae, Hagan and Van Stryland, PRL 65, 96 (1990), eq. 6; the series of 2 (1 - 2x)^(3/2) gives G2 64 = 7/8 + (9/8) x + (99/64) x^2 + ... | 1e-10 (series), 1e-7 (series against the closed form), 1e-14 (the model) |
+
+## LabModulationStepTests
+
+Grid, carrier and solver accuracy.
+
+| test | reference | tolerance |
+|---|---|---|
+| `CarrierResolved_LabModulation_SidebandsMatchTheFirstOrderSolution` | first-order solution of a uniform index modulation dn cos(2 pi fm t_lab): sideband energy ((omega + Omega) dn / 2c)^2 (2 sin(dk L/2) / dk)^2 with dk = k(omega + Omega) - k(omega) (fused silica Sellmeier) | 0.5 % (sideband energy) |
+| `Envelope_LabModulation_SidebandsMatchTheFirstOrderSolution` | first-order solution of a uniform index modulation dn cos(2 pi fm t_lab), envelope model (as the carrier-resolved test) | 0.5 % (sideband energy) at tolerance 1e-8 |
+| `SimpsonError_MatchesTheRuleAgainstTheExactMean` | analytic: Simpson's rule on e^(i x s), s in [0, 1], against the exact mean (e^(i x) - 1) / (i x); error x^4 / 2880 for small x | 1e-12 |
+| `StepCap_OfAPureModulation_MeetsTheToleranceOnItsSimpsonError` | analytic: h \|eps(Omega g h)\| k d / sqrt(2) = tolerance for dn = d cos(Omega t) on a Gaussian pulse | the cap's error between 0.8 and 1 x tolerance |
 
 ## LaserTests
 

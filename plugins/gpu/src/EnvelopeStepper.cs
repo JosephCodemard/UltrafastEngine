@@ -187,7 +187,7 @@ namespace UltrafastEngine.Plugins.Gpu
             stats.Method = "erk4(3)-ip (adaptive, tol " + st.Tolerance.ToString("G2", CultureInfo.InvariantCulture) + ")";
             // as Steppers.AdaptiveErk43Ip: the state-dependent cap (StepperSettings.StateStepCap) at z = 0, and on the end state of every
             // StateStepCapEvery-th step; the state and its rate N(a) (the FSAL k5) are read back to the host for it (centred order)
-            double stateCap = st.StateStepCap != null ? st.StateStepCap(a0In, Natural(ReadRate(kN), Rows), Steppers.StepSafety) : double.PositiveInfinity; int sinceCap = 0;
+            double stateCap = st.StateStepCap != null ? st.StateStepCap(a0In, Natural(ReadRate(kN), Rows), 0, Steppers.StepSafety) : double.PositiveInfinity; int sinceCap = 0;
             h = Math.Min(h, stateCap);
             while (z < Lm * (1 - 1e-12))
             {
@@ -223,7 +223,7 @@ namespace UltrafastEngine.Plugins.Gpu
                 bool capCheck = st.StateStepCap != null && sinceCap + 1 >= st.StateStepCapEvery;
                 Complex[] endState = null, endRate = null;
                 if (capCheck) { endState = Natural(ReadState(a4, a4Lo), Rows); endRate = Natural(ReadRate(k5), Rows); }
-                bool capOk = !capCheck || forced || h <= st.StateStepCap(endState, endRate, 1.0);   // the cap holds over the step (as the CPU)
+                bool capOk = !capCheck || forced || h <= st.StateStepCap(endState, endRate, zEnd, 1.0);   // the cap holds over the step (as the CPU)
                 if ((err <= st.Tolerance || forced) && capOk)
                 {
                     stats.Accepted++;
@@ -237,7 +237,7 @@ namespace UltrafastEngine.Plugins.Gpu
                     if (capCheck)
                     {
                         if (onWall && z < Lm * (1 - 1e-12)) endRate = Natural(ReadRate(kN), Rows);   // the rate on the other side of the wall
-                        stateCap = Math.Min(stateCap, st.StateStepCap(endState, endRate, Steppers.StepSafety)); sinceCap = 0;
+                        stateCap = Math.Min(stateCap, st.StateStepCap(endState, endRate, z, Steppers.StepSafety)); sinceCap = 0;
                     }
                     else if (st.StateStepCap != null) sinceCap++;
                     if (forced && err > st.Tolerance && !stats.Notes.Contains("tolerance not met at minimum step")) stats.Notes.Add("tolerance not met at minimum step");
@@ -246,7 +246,7 @@ namespace UltrafastEngine.Plugins.Gpu
                 else stats.Rejected++;
                 double factor = err > 0 ? Steppers.StepSafety * Math.Pow(st.Tolerance / err, 0.25) : 2.0;
                 h *= Math.Min(2.0, Math.Max(0.5, factor));
-                if (!capOk) h = Math.Min(h, st.StateStepCap(endState, endRate, Steppers.StepSafety));   // the retry, as Steppers.AdaptiveErk43Ip
+                if (!capOk) h = Math.Min(h, st.StateStepCap(endState, endRate, zEnd, Steppers.StepSafety));   // the retry, as Steppers.AdaptiveErk43Ip
                 if (guard > st.MaxSteps + 10) break;
             }
             return ReadState(a, aLo);

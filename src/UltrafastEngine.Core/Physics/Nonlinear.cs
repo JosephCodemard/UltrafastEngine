@@ -588,6 +588,81 @@ namespace UltrafastEngine.Physics
 
         public double AreaAt(double z) => _beam.EffectiveArea(Math.Max(0, Math.Min(LengthM, z)));
 
+        private IReadOnlyList<ITimeDomainResponse> _labResponses;
+        /// <summary>True when an extra response depends on lab time: it turns along the element (<see cref="LabModulationStepCap"/>).</summary>
+        public bool HasLabModulation => LabModulation.Enabled && (_labResponses ??= LabModulation.Of(_m.ExtraResponses)).Count > 0 && LengthM > 0 && _tauElement > 0;
+
+        /// <summary>The smallest lab-modulation cap given to the steps by <see cref="WithLabModulationCap"/> (m; infinity: none), and the first.</summary>
+        public double LabCapLeastM { get; private set; } = double.PositiveInfinity;
+        public double LabCapEntranceM { get; private set; } = double.NaN;
+
+        /// <summary><paramref name="st"/> with <see cref="LabModulationStepCap"/> as its state step cap (adaptive method, lab-time responses;
+        /// unchanged otherwise), evaluated every <paramref name="every"/> accepted steps; the caps given are kept in <see cref="LabCapLeastM"/>.</summary>
+        public StepperSettings WithLabModulationCap(StepperSettings st, int every = 1)
+        {
+            if (!HasLabModulation || string.Equals(st.Method, "rk4ip", StringComparison.OrdinalIgnoreCase) || string.Equals(st.Method, "fixed", StringComparison.OrdinalIgnoreCase)) return st;
+            double tol = st.Tolerance;
+            return st.WithStateStepCap((s, r, z, fraction) =>
+            {
+                double c = LabModulationStepCap(s, z, tol * fraction);
+                if (fraction < 1) { if (double.IsNaN(LabCapEntranceM)) LabCapEntranceM = c; LabCapLeastM = Math.Min(LabCapLeastM, c); }
+                return c;
+            }, every);
+        }
+
+        /// <summary>The longest adaptive step whose Simpson error on the lab-time responses at <paramref name="state"/>, position
+        /// <paramref name="z"/>, is within <paramref name="tolerance"/> (Physics/LabModulationStepCap.cs); infinity without such responses.</summary>
+        public double LabModulationStepCap(Complex[] state, double z, double tolerance)
+        {
+            if (!HasLabModulation) return double.PositiveInfinity;
+            return _labCache.Cap(state, z, Prepare, tolerance, LengthM);
+            LabModulation.Prepared Prepare()
+            {
+                int n = _g.N;
+                double aeff = AreaAt(z);
+                var ax = SpectralTransform.FreqToTime(state.Take(n).ToArray());
+                var ay = _scalar ? null : SpectralTransform.FreqToTime(state.Skip(n).Take(n).ToArray());
+                var ix = new double[n]; var iy = new double[n]; var it = new double[n]; var tl = new double[n];
+                double tArr = _tArrival0 + _tauElement * (z / LengthM);
+                for (int i = 0; i < n; i++)
+                {
+                    ix[i] = (ax[i].Real * ax[i].Real + ax[i].Imaginary * ax[i].Imaginary) / aeff;
+                    if (ay != null) iy[i] = (ay[i].Real * ay[i].Real + ay[i].Imaginary * ay[i].Imaginary) / aeff;
+                    it[i] = ix[i] + iy[i];
+                    tl[i] = _g.Time[i] + tArr;
+                }
+                // the responses at this state with the lab time shifted by s (s): how they read further along the step (z + s / g)
+                Complex[] Dn(double sh)
+                {
+                    var tls = new double[n];
+                    for (int i = 0; i < n; i++) tls[i] = tl[i] + sh;
+                    var ctx = new ResponseContext
+                    {
+                        T = _g.Time, TArrival = tArr + sh, TLab = tls, Z = z + sh * LengthM / _tauElement, ElementLength = LengthM, Intensity = it, IntensityX = ix, IntensityY = iy,
+                        InstantIntensity = it, Field = null, Omega0 = _g.ReportOmega, CarrierResolved = false, EffectiveAreaM2 = aeff, ElementId = _id, Signals = _signals
+                    };
+                    var d = new Complex[n]; var re = new double[n]; var im = new double[n];
+                    foreach (var r in _labResponses)
+                    {
+                        Array.Clear(re, 0, n); Array.Clear(im, 0, n);
+                        r.Evaluate(ctx, re, im);
+                        for (int i = 0; i < n; i++) d[i] += new Complex(re[i], im[i]);
+                    }
+                    return d;
+                }
+                // the drive is i k0 S(omega) F[dn A] with S = omega / omega0 (self-steepening) or 1, or i (omega / c) F[dn A] for a time-varying
+                // index: at most max(omega, omega0) / c per bin, times the area weight; none at omega <= 0 (the positive-frequency projection)
+                var w = new double[n];
+                for (int i = 0; i < n; i++)
+                {
+                    double om = _g.OmegaAbsolute[i];
+                    w[i] = om > 0 ? Math.Max(om, _g.ReportOmega) / PhysicalConstants.SpeedOfLightMPerS * (_areaW != null ? _areaW[i] * _areaW[i] : 1) : 0;
+                }
+                return new LabModulation.Prepared(Dn, ay != null ? new[] { ax, ay } : new[] { ax }, w, _g.DTime, _tauElement / LengthM);
+            }
+        }
+        private readonly LabModulation.Cache _labCache = new LabModulation.Cache();
+
         /// <summary>Per-thread work arrays of the fast path (the problem object may be shared by parallel runs).</summary>
         private sealed class Work
         {
@@ -1335,6 +1410,74 @@ namespace UltrafastEngine.Physics
 
         public double AreaAt(double z) => _beam.EffectiveArea(Math.Max(0, Math.Min(LengthM, z)));
 
+        private IReadOnlyList<ITimeDomainResponse> _labResponses;
+        /// <summary>True when an extra response depends on lab time: it turns along the element (<see cref="LabModulationStepCap"/>).</summary>
+        public bool HasLabModulation => LabModulation.Enabled && (_labResponses ??= LabModulation.Of(_m.ExtraResponses)).Count > 0 && LengthM > 0 && _tauElement > 0;
+
+        /// <summary>The longest adaptive step whose Simpson error on the lab-time responses at <paramref name="state"/>, position
+        /// <paramref name="z"/>, is within <paramref name="tolerance"/> (Physics/LabModulationStepCap.cs); infinity without such responses. The extra responses are scalar (x) in
+        /// this representation (the vector form refuses them), so only the x field is read.</summary>
+        public double LabModulationStepCap(Complex[] state, double z, double tolerance)
+        {
+            if (!HasLabModulation) return double.PositiveInfinity;
+            return _labCache.Cap(state, z, Prepare, tolerance, LengthM);
+            LabModulation.Prepared Prepare()
+            {
+                var g = _map.Field;
+                int nf = g.N;
+                double aeff = AreaAt(z);
+                var an = new Complex[nf];
+                an[nf / 2] = state[nf / 2];
+                for (int j = nf / 2 + 1; j < nf; j++) an[j] = 2.0 * state[j];
+                if (_areaW != null) for (int j = nf / 2; j < nf; j++) an[j] *= _areaW[j];
+                var a = SpectralTransform.FreqToTime(an);
+                var e = new double[nf]; var ienv = new double[nf]; var iinst = new double[nf]; var tl = new double[nf];
+                double tArr = _tArrival0 + _tauElement * (z / LengthM);
+                for (int i = 0; i < nf; i++)
+                {
+                    e[i] = a[i].Real;
+                    ienv[i] = (a[i].Real * a[i].Real + a[i].Imaginary * a[i].Imaginary) / (2 * aeff);
+                    iinst[i] = e[i] * e[i] / aeff;
+                    tl[i] = g.Time[i] + tArr;
+                }
+                // the responses at this state with the lab time shifted by s (s): how they read further along the step (z + s / g)
+                Complex[] Dn(double sh)
+                {
+                    var tls = new double[nf];
+                    for (int i = 0; i < nf; i++) tls[i] = tl[i] + sh;
+                    var ctx = new ResponseContext
+                    {
+                        T = g.Time, TArrival = tArr + sh, TLab = tls, Z = z + sh * LengthM / _tauElement, ElementLength = LengthM, Intensity = ienv, IntensityX = ienv, IntensityY = new double[nf],
+                        InstantIntensity = iinst, Field = e, Omega0 = _map.Envelope.ReportOmega, CarrierResolved = true, EffectiveAreaM2 = aeff, ElementId = _id, N0 = N0, Signals = _signals
+                    };
+                    var d = new Complex[nf]; var re = new double[nf]; var im = new double[nf];
+                    foreach (var r in _labResponses)
+                    {
+                        Array.Clear(re, 0, nf); Array.Clear(im, 0, nf);
+                        r.Evaluate(ctx, re, im);
+                        for (int i = 0; i < nf; i++) d[i] += new Complex(re[i], im[i]);
+                    }
+                    return d;
+                }
+                // the drive i (omega / c) F[dn e] on the propagated (positive) bins up to the dealiasing limit, times the area weight and the THz
+                // factor n0 / n; a user shock time makes it w0 (1 + tau (w - w0)), at most omega / c above omega0 (the larger of the two is taken)
+                double wCut = _dealias ? (2.0 / 3.0) * g.OmegaAbsolute[nf - 1] : double.PositiveInfinity, w0 = _map.Envelope.ReportOmega;
+                var w = new double[nf];
+                var ec = new Complex[nf];
+                for (int i = 0; i < nf; i++) ec[i] = e[i];
+                for (int j = nf / 2 + 1; j < nf; j++)
+                {
+                    double om = g.OmegaAbsolute[j];
+                    if (om > wCut) continue;
+                    double ws = Math.Max(om, w0);
+                    if (_m.EnableSelfSteepening && !double.IsNaN(_m.ShockTimeS)) ws = Math.Max(ws, Math.Abs(w0 * EnvelopeProblem.SteepeningFactor(om, w0, _m.ShockTimeS)));
+                    w[j] = ws / PhysicalConstants.SpeedOfLightMPerS * (_areaW != null ? _areaW[j] * _areaW[j] : 1) * (_low != null && _low[j] > 0 ? _low[j] : 1);
+                }
+                return new LabModulation.Prepared(Dn, new[] { ec }, w, g.DTime, _tauElement / LengthM);
+            }
+        }
+        private readonly LabModulation.Cache _labCache = new LabModulation.Cache();
+
         /// <summary>Why <see cref="DeviceSpec"/> returns null (null when it does not).</summary>
         public string DeviceUnsupportedReason
         {
@@ -1764,12 +1907,13 @@ namespace UltrafastEngine.Physics
         /// that followed it up and down made the step sequence depend on rounding (the CPU and the GPU steppers of a 0.5 mm plate with n6
         /// parted by 1.4 % in step size after 40 steps; with the cap held at its smallest value they agree to 1e-12). Used for the
         /// carrier-resolved mismatch cap (<see cref="Steppers.MismatchStepCap"/>), whose driven bands widen as the field broadens.</summary>
-        public Func<Complex[], Complex[], double, double> StateStepCap { get; private set; }
+        public Func<Complex[], Complex[], double, double, double> StateStepCap { get; private set; }
         /// <summary>Accepted steps between two evaluations of <see cref="StateStepCap"/>.</summary>
         public int StateStepCapEvery { get; private set; } = 1;
 
-        /// <summary>A copy that re-evaluates <paramref name="cap"/> on the state every <paramref name="every"/> accepted steps (adaptive method).</summary>
-        public StepperSettings WithStateStepCap(Func<Complex[], Complex[], double, double> cap, int every)
+        /// <summary>A copy that re-evaluates <paramref name="cap"/>(state, rate, z, fraction) on the state every <paramref name="every"/> accepted
+        /// steps (adaptive method); z (m) is the position of the state in the element.</summary>
+        public StepperSettings WithStateStepCap(Func<Complex[], Complex[], double, double, double> cap, int every)
         {
             var c = (StepperSettings)MemberwiseClone();
             c.StateStepCap = cap; c.StateStepCapEvery = Math.Max(1, every);
@@ -2046,7 +2190,7 @@ namespace UltrafastEngine.Physics
             int guard = 0;
             double lastReport = 0;
             var snapZ = stats.OnSnapshot != null ? stats.SnapshotZ : null; int snapIdx = 0;
-            double stateCap = st.StateStepCap != null ? st.StateStepCap(a, kN, StepSafety) : double.PositiveInfinity; int sinceCap = 0;   // StepperSettings.StateStepCap
+            double stateCap = st.StateStepCap != null ? st.StateStepCap(a, kN, 0, StepSafety) : double.PositiveInfinity; int sinceCap = 0;   // StepperSettings.StateStepCap
             h = Math.Min(h, stateCap);
             while (z < L * (1 - 1e-12))
             {
@@ -2100,7 +2244,7 @@ namespace UltrafastEngine.Physics
                 // entrance field) drives further bands (the fifth) that the start state cannot show, so the cap is also read on the
                 // end state and its rate (a4, k5 = N(a4)), and a step longer than it is rejected (StepperSettings.StateStepCap)
                 bool capCheck = st.StateStepCap != null && sinceCap + 1 >= st.StateStepCapEvery;
-                bool capOk = !capCheck || forced || h <= st.StateStepCap(a4, k5, 1.0);
+                bool capOk = !capCheck || forced || h <= st.StateStepCap(a4, k5, zEnd, 1.0);
                 if ((err <= st.Tolerance || forced) && capOk)
                 {
                     stats.Accepted++;
@@ -2111,7 +2255,7 @@ namespace UltrafastEngine.Physics
                     z += h; pk = pk5; rk = rk5;
                     { var t = a; a = a4; a4 = t; t = kN; kN = k5; k5 = t; }   // a <- a4, kN <- k5 (buffers swapped, not copied)
                     if (onWall && z < L * (1 - 1e-12)) { pk = p.Nonlinear(a, z + 1e-9 * h, kN); rk = MeanToPeak(p); } // the other side of the wall
-                    if (capCheck) { stateCap = Math.Min(stateCap, st.StateStepCap(a, kN, StepSafety)); sinceCap = 0; } else if (st.StateStepCap != null) sinceCap++;   // kN = N(a) at z (FSAL)
+                    if (capCheck) { stateCap = Math.Min(stateCap, st.StateStepCap(a, kN, z, StepSafety)); sinceCap = 0; } else if (st.StateStepCap != null) sinceCap++;   // kN = N(a) at z (FSAL)
                     if (forced && err > st.Tolerance && !stats.Notes.Contains("tolerance not met at minimum step")) stats.Notes.Add("tolerance not met at minimum step");
                     while (snapZ != null && snapIdx < snapZ.Length && z >= snapZ[snapIdx] - 1e-9 * L)
                     {
@@ -2123,7 +2267,7 @@ namespace UltrafastEngine.Physics
                 else stats.Rejected++;
                 double factor = err > 0 ? StepSafety * Math.Pow(st.Tolerance / err, 0.25) : 2.0;
                 h *= Math.Min(2.0, Math.Max(0.5, factor));
-                if (!capOk) h = Math.Min(h, st.StateStepCap(a4, k5, StepSafety));   // the retry: at most the cap of the rejected step's end
+                if (!capOk) h = Math.Min(h, st.StateStepCap(a4, k5, zEnd, StepSafety));   // the retry: at most the cap of the rejected step's end
                 if (guard > st.MaxSteps + 10) break;
             }
             return a;

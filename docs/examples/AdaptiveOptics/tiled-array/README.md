@@ -35,11 +35,11 @@ Run it in the example folder. The CLI tab runs the example's script (which also 
     61 tiles (4 rings): peak 61.0 x one tile (N = 61)
     energy in the central lobe 0.17, in the first grating lobes 0.59
     delay mismatch of the 30 fs tiles: axis fluence over the aligned value (engine, formula)
-      rms  0 fs   1.000   1.000
-      rms 10 fs   0.879   0.883
-      rms 25 fs   0.708   0.712
-      rms 40 fs   0.481   0.472
-      rms 60 fs   0.535   0.532
+      rms  0 fs   1.00   1.00
+      rms 10 fs   0.88   0.88
+      rms 25 fs   0.71   0.71
+      rms 40 fs   0.48   0.47
+      rms 60 fs   0.54   0.53
     SPGD locking of the 7 pistons: axis fluence 0.04 -> 1.00 of the in-phase value in 120 iterations (360 engine runs)
     checks passed
     ```
@@ -127,7 +127,7 @@ Run it in the example folder. The CLI tab runs the example's script (which also 
         print("energy in the central lobe %.2f, in the first grating lobes %.2f" % (r["metrics"]["central_lobe_fraction"], r["metrics"]["grating_lobe_fraction"]))
         print("delay mismatch of the 30 fs tiles: axis fluence over the aligned value (engine, formula)")
         for d in r["delay"]:
-            print("  rms %2.0f fs   %.3f   %.3f" % (d["rms_fs"], d["engine"], d["formula"]))
+            print("  rms %2.0f fs   %.2f   %.2f" % (d["rms_fs"], d["engine"], d["formula"]))
         k = r["lock"]
         print("SPGD locking of the 7 pistons: axis fluence %.2f -> %.2f of the in-phase value in %d iterations (%d engine runs)"
               % (k["start"], k["result"].history[-1], len(k["result"].history), k["result"].evaluations))
@@ -148,11 +148,11 @@ Run it in the example folder. The CLI tab runs the example's script (which also 
     61 tiles (4 rings): peak 61.0 x one tile (N = 61)
     energy in the central lobe 0.17, in the first grating lobes 0.59
     delay mismatch of the 30 fs tiles: axis fluence over the aligned value (engine, formula)
-      rms  0 fs   1.000   1.000
-      rms 10 fs   0.879   0.883
-      rms 25 fs   0.708   0.712
-      rms 40 fs   0.481   0.472
-      rms 60 fs   0.535   0.532
+      rms  0 fs   1.00   1.00
+      rms 10 fs   0.88   0.88
+      rms 25 fs   0.71   0.71
+      rms 40 fs   0.48   0.47
+      rms 60 fs   0.54   0.53
     SPGD locking of the 7 pistons: axis fluence 0.04 -> 1.00 of the in-phase value in 120 iterations (360 engine runs)
     checks passed
     ```
@@ -164,8 +164,11 @@ Run it in the example folder. The CLI tab runs the example's script (which also 
 * Pistons of 0.5 rad rms cost 0.785 of the peak against `|Σ exp(iφ)|²/N² = 0.787` for the same draw.
 * A delay mismatch moves the envelope of each tile: for a 30 fs pulse an rms mismatch of 25 fs costs 30 % of the on-axis fluence, and
   the engine follows the Gaussian-overlap formula `(1/N²) Σ exp(-ln2 (τ_k - τ_l)²/τ_p²)` to 2 %. For the 7 random delays drawn
-  at 60 fs rms the value rises again (0.535): it is a sample of seven, not an average. Timing, not just phase, matters for
-  few-cycle pulses.
+  at 60 fs rms the value rises again (0.54): it is a sample of seven, not an average. Timing, not just phase, matters for
+  few-cycle pulses. The ratios are printed to two decimals because that is their accuracy: the pulse is carried by 16 spectral
+  samples, and 15, 17 or 32 samples move the 10 fs and 25 fs ratios by up to 1e-2 (0.8787 and 0.7078 with 16, 0.8797 and 0.7065
+  with 32). The same run gives 0.8787 and 0.7078 on macOS and 0.878 and 0.707 on the Linux CI, a spread of a few 1e-4, which
+  is far below that.
 * SPGD (default scale-free step, shake 0.2 rad) takes the pinhole signal from 0.04 to the in-phase value in about 60 iterations. The loop runs on 128 x 128 cells with a lens of
   f = 1 m. **Finding:** at f = 0.5 m the lens phase of a tile 3 mm off the axis changes by 3.7 rad per cell on
   128 cells, more than π, so the lens is under-sampled, and the seven identical tiles reach the axis with fluences that differ by a factor of 56 (one tile alone: 1, 1, 0.08, 4.6, 0.08, 1, 1

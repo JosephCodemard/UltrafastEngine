@@ -1092,6 +1092,12 @@ namespace UltrafastEngine.Transverse
             var plasma = Engine.Executor.PersistingPlasma(Medium);
             if (Medium != null && (Physics.PopulationResponse.Persisting(Medium) || plasma != null)) stats.AcceptedZ = new List<double> { 0.0 };
             plasma?.Persistence.BeginPass(plasma, basis, g.Time, ctx.ArrivalS, g.ReportOmega);
+            if (Medium != null && LengthM > 0 && tauEl > 0 && Physics.LabModulation.Of(Medium.ExtraResponses).Count > 0 && double.IsInfinity(ctx.Run.Run.Stepper.MaxStepM))
+            {
+                // the 1-D models size their steps from the quadrature error of a lab-time response (Physics/LabModulationStepCap.cs); this one does not
+                string msg = string.Format(CultureInfo.InvariantCulture, "a response in lab time (t_lab) turns along this element at its frequencies times n_g / c = {0:G3} s/m, which the error estimate does not see, and the transverse model does not size its steps from it; set stepper.maxStepM to a small fraction of 1 / (f n_g / c) for a modulation at frequency f (check by halving it)", tauEl / LengthM);
+                if (!ctx.Record.TermWarnings.Contains(msg)) { ctx.Record.TermWarnings.Add(msg); ctx.Record.Notes.Add(msg); }
+            }
             var outS = LengthM > 0 ? Steppers.Propagate(prob, state, ctx.Run.Run.Stepper, stats, ctx.Progress) : state;
             if (Medium != null) foreach (var pop in Physics.PopulationResponse.In(Medium)) pop.Freeze(stats.AcceptedZ);
             plasma?.Persistence.Freeze(stats.AcceptedZ);

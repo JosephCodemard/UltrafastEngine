@@ -17,8 +17,11 @@ namespace UltrafastEngine.Physics
     /// <code>{"kind":"expression", "expr":"n2x*I + dn0*sin(2*pi*t_lab/T)", "exprIm":"0",
     ///  "params":{"n2x":1e-20,"dn0":1e-5,"T":2.7e-15}, "carrierResolved": true}</code>
     /// </summary>
-    public sealed class ExpressionTimeResponse : ITimeDomainResponse, IDeviceTimeResponse, IResponseMemory, ISignalReader
+    public sealed class ExpressionTimeResponse : ITimeDomainResponse, IDeviceTimeResponse, IResponseMemory, ISignalReader, ILabTimeResponse
     {
+        /// <summary>True when an expression reads t_lab or t_arrival (a bare lab signal reads t_lab): the response turns along the element.</summary>
+        public bool DependsOnLabTime => ReadsLab(_re) || ReadsLab(_im);
+        private static bool ReadsLab(CompiledExpression e) => e != null && (e.UsedVariables.Contains("t_lab") || e.UsedVariables.Contains("t_arrival"));
         /// <summary>The run's signals the expressions resolve (empty when none are declared).</summary>
         public SignalSet Signals { get; }
         /// <summary>Declared memory of the response (key <c>memoryS</c>, s; NaN if not given): the grid planner makes the window hold it.</summary>

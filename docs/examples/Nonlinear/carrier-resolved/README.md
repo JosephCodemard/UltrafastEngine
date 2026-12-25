@@ -19,7 +19,7 @@ check is physical: a sinusoidal index modulation at frequency f_m puts sidebands
 In `fast-index.ufs`, `run.json`: one `bulk` element of fused silica (with `n2` = 2.6e-20 m²/W), `lengthM` = 0.2e-3, a constant beam
 of `radiusM` = 200e-6, and a `timeResponse` expression `dn cos(2 pi fm t_lab) exp(-(t_lab / tau)^2)` with `dn` = 2e-3, `fm` = 60e12 and
 `tau` = 400e-15. Pulse: Gaussian, `centerWavelengthM` = 800e-9, `durationFwhmS` = 60e-15, `energyJ` = 1e-7. Physics: `fieldMode` auto,
-`fieldHarmonic` 3. Grid: `minSpanFraction` 0.5. Instrument: a spectrometer (`resolutionM` = 0.5e-9, in dB). About 1 s.
+`fieldHarmonic` 3. Grid: `minSpanFraction` 0.5. Instrument: a spectrometer (`resolutionM` = 0.5e-9, in dB). About 3 s.
 
 ## Run it
 
@@ -28,11 +28,11 @@ Run it in the example folder. The two tabs run the same simulation and print the
 === "CLI"
 
     ```bash
-    ultrafast run fast-index.ufs run.json -o results     # about 1 s
+    ultrafast run fast-index.ufs run.json -o results     # about 3 s
     ```
 
     ```
-    energy 1E-07 J (T = 100.02 %), FWHM 59.88 fs (TL 59.4 fs), peak 1.571E+06 W, B = 2.36 rad
+    energy 1E-07 J (T = 100.00 %), FWHM 59.88 fs (TL 59.39 fs), peak 1.571E+06 W, B = 2.36 rad
     ```
 
 === "Python"
@@ -67,7 +67,7 @@ Run it in the example folder. The two tabs run the same simulation and print the
     ```
 
     ```
-    energy 1E-07 J (T = 100.02 %), FWHM 59.88 fs (TL 59.4 fs), peak 1.571E+06 W, B = 2.36 rad
+    energy 1E-07 J (T = 100.00 %), FWHM 59.88 fs (TL 59.39 fs), peak 1.571E+06 W, B = 2.36 rad
       solver: carrier-resolved field (8192 points, x8)
       blue sideband: 689 nm, -45 dB
       red sideband: 952 nm, -50 dB
@@ -77,12 +77,15 @@ Run it in the example folder. The two tabs run the same simulation and print the
 
 * **Representation.** `elements[0].solver.representation` is "carrier-resolved field (8192 points, x8)": the nonlinear polarisation is
   computed from e(t) itself, so third-harmonic generation and self-steepening come out automatically. The energy generated outside the
-  envelope band is reported as `harmonics (out of band)` (1e-15 J here, 1e-8 of the input).
+  envelope band is reported as `harmonics (out of band)` (2e-18 J here, 2e-11 of the input).
 * **Sidebands.** The spectrometer (in dB) shows the sidebands at ±60 THz around the carrier, at 689 nm and 952 nm, about 45 and 50 dB
   below the peak: the predicted 689.6 nm and 952.5 nm, within the 0.5 nm resolution and the width of the 60 fs pulse spectrum.
-* **Pulse.** The pulse stays 59.9 fs long (transform limit 59.4 fs) with B = 2.36 rad. The energy is conserved to the accuracy of the step control: T = 100.02 % at the
-  default `tolerance`, 100.00 % at `tolerance` 1e-9. A
-  time-varying index can exchange energy with the field; here the converged net exchange is below 1e-6 of the input.
+* **Pulse.** The pulse stays 59.9 fs long (transform limit 59.4 fs) with B = 2.36 rad. A time-varying index can exchange energy
+  with the field; here the converged net exchange is 5e-7 of the input, and at the default `tolerance` the output energy is
+  1.6e-6 from the input.
+* **Steps.** The modulation is fixed in the lab, so in the frame of the pulse it turns along the plate at 2π f_m n_g / c
+  = 1.8e6 rad/m (a period of 3.4 µm). The step control sizes the steps from the error of that turning (452 steps of at most
+  0.44 µm; the element's notes say so). See [Steppers](../../../reference/nonlinear.md#steppers).
 * **Window.** `fieldHarmonic` sets how far the real-field grid extends (3 = up to the third harmonic); `grid.minSpanFraction` widens the
   envelope grid so the sidebands stay in band when the result is mapped back.
 

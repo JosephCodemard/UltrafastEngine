@@ -2,6 +2,11 @@
 
 ## 1.0.0 (2026-12-04)
 
+**Lab-time responses: the step is sized from their quadrature error; docs check on Linux**
+- Fixed: a time response that reads lab time (`t_lab`, `t_arrival`, an index or attenuation rule that reads `t_lab`) turns along an element at its own frequencies times n_g / c, and the adaptive step's error estimate does not see that at any step size (for a drive that depends on z and not on the state the embedded difference is zero). The step is now sized from the Simpson error of the turning response, in the envelope and carrier-resolved models, on the CPU and the GPU steppers and in fibre amplifier segments (`Physics/LabModulationStepCap.cs`). A 0.1 mm silica plate modulated at 60 THz had sidebands 37 dB too strong at the default tolerance; they now agree with the first-order solution to 0.2 %. The carrier-resolved example conserves energy to 1.6e-6 at the default tolerance (100.02 % before) and takes 452 steps instead of 131. The transverse models do not apply the cap; they warn and ask for `stepper.maxStepM`.
+- Docs check: a snippet marked `<!-- snippet hitran -->` needs the HITRAN line files; `build/example_check.py` skips its page, and the snippet tests skip it, when they are absent (tutorial 10 on CI). Tutorial 8 shows its Metal comparison lines as device-dependent output. The tiled-array example quotes its delay-mismatch ratios to the precision that macOS and Linux share.
+- Tests: `LabModulationStepTests` (4); `test_readme_snippets.test_snippet_hitran_option`.
+
 **Tutorials and documentation order**
 - Docs: the capabilities page lists vibrational Raman, high harmonics, optimisation and the interfaces, and states the run time of carrier-resolved runs and the H₂ Raman gain; the test table of the testing page is one table again, without repeated rows; examples and gallery re-run against the frozen engine.
 - Docs: all example and paper figures redrawn with 1.0.0; the Schulte multipass-cell replication numbers updated (air now carries its rotational Raman response, 0.45 rad of the 17.9 rad B-integral; bandwidth 14.3 nm at 375 W against 13.5 nm in the paper).

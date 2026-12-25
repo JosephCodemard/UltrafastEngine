@@ -109,6 +109,17 @@ namespace UltrafastEngine.Models
     }
 
     /// <summary>
+    /// A time-domain response that says whether it may depend on lab time (t_lab, t_arrival). In the frame of the pulse t_lab = T + t_arrival(z)
+    /// with d t_arrival / dz = n_g / c, so such a response turns along the element at its own frequencies times n_g / c, whatever the field does;
+    /// the adaptive steps must sample that turning (Physics/LabModulationStepCap.cs). A response that does not implement it is taken to depend
+    /// on the field and co-moving time only (a callback that reads <see cref="ResponseContext.TLab"/> should implement it).
+    /// </summary>
+    public interface ILabTimeResponse
+    {
+        bool DependsOnLabTime { get; }
+    }
+
+    /// <summary>
     /// A time-domain response that states its memory: how long (s) the index change it makes lasts after the light that drives it. The
     /// grid planner makes the window hold it (docs/concepts.md#grids). A response computed point by point from I(t) and F(t) needs none;
     /// one that convolves the intensity with a kernel on the periodic window (a callback using an FFT) wraps around unless the window

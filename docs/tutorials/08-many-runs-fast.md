@@ -148,10 +148,17 @@ The grid is the same for every point, so the points are comparable. It is also w
       3.5 bar   41.09   28.12   21.28   16.88   14.24
     total B-integral of the cell at 2 bar, 200 uJ: 9.13 rad; at 3.5 bar, 300 uJ: 23.20 rad
     peak power at 2 bar, 200 uJ: 3.68 GW
+    ```
+
+    The last three lines depend on the device. On the Apple M3 of this page (Metal, single precision) they read:
+
+    ```text
     energy CPU 0.0001946689558 J, Metal 0.0001946689557 J, difference 1.24E-13 J
     output spectrum: L1 difference 9.6E-07
     elapsed: CPU 0.49 s, Metal 5.35 s
     ```
+
+    On a machine without a Metal device the second run falls back to the CPU (its notes say why), so both differences print 0.
 
     The scan returns arrays of shape (5, 5), one value per point. The Python track prints the same compressed widths as the study file: the 1.5 bar, 200 µJ point is 43.22 fs in the table and 4.32166189E-14 s in `study.csv`.
 

@@ -123,7 +123,7 @@ Both tabs run the same bench with the same run spec. The Python tab builds the r
 
 === "Python"
 
-    <!-- snippet -->
+    <!-- snippet hitran -->
     ```python
     """Tutorial 10, Python track: the bench-10 air and window, the contrast trace, the pedestal decomposition, and a humidity scan.
 

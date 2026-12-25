@@ -638,7 +638,7 @@ namespace UltrafastEngine.Gain
                     var prob = new EnvelopeProblem(g, seg.Medium, seg.Beam, dzP, pslX, aslX, pslY, aslY, scalar, ctx.ArrivalS + tauEl * m * frac, tauEl * frac, Id);
                     var state = new Complex[prob.Length];
                     Array.Copy(ax, 0, state, 0, n); if (!scalar) Array.Copy(ay, 0, state, n, n);
-                    var outS = Steppers.Propagate(prob, state, ctx.Run.Run.Stepper, stats, null);
+                    var outS = Steppers.Propagate(prob, state, prob.WithLabModulationCap(ctx.Run.Run.Stepper), stats, null);   // a lab-time response: Physics/LabModulationStepCap.cs
                     var nx = new Complex[n]; var ny = scalar ? (Complex[])ay.Clone() : new Complex[n];
                     Array.Copy(outS, 0, nx, 0, n); if (!scalar) Array.Copy(outS, n, ny, 0, n);
                     ax = nx; ay = ny;

@@ -18,6 +18,7 @@
 //     void Evaluate(ResponseContext c, double[] dnRe, double[] dnIm)        Delta n(t) at the carrier c.Omega0; pure, thread-safe; reads the
 //                                                                          callback signals sampled once per element (c.Signals)
 //     bool Absorbs                                                         the attenuation varies in time (energy change booked as absorption)
+//     bool DependsOnLabTime                                                a rule reads t_lab: it turns along the element (LabModulationStepCap.cs)
 //
 // The propagators apply Delta n(t) with the weight omega / c at each frequency omega of the light (IDispersiveResponse with a flat factor),
 // in every element whatever its self-steepening setting: i (omega / c) F[Delta n A]. This is the phase omega Delta n L / c of an index
@@ -39,8 +40,10 @@ using UltrafastEngine.Numerics;
 namespace UltrafastEngine.Physics
 {
     /// <summary>The time-dependent part of an index or attenuation override, as a time-domain response (see the file header).</summary>
-    public sealed class TimeVaryingIndexResponse : IDispersiveResponse, ISignalReader
+    public sealed class TimeVaryingIndexResponse : IDispersiveResponse, ISignalReader, ILabTimeResponse
     {
+        /// <summary>True when the index or attenuation rule may read lab time (t_lab, or a model function declared time dependent).</summary>
+        public bool DependsOnLabTime => (_index is ModifiedIndex mi && mi.UsesLabTime) || (_attenuation is ModifiedIndex ai && ai.UsesLabTime) || (_attenuation is ModifiedAttenuation ma && ma.UsesLabTime);
         private const double C = PhysicalConstants.SpeedOfLightMPerS;
         private readonly ModifierContext _ctx;
         private readonly IRefractiveIndex _index;      // ModifiedIndex bound to _ctx, or null when the index does not vary in time

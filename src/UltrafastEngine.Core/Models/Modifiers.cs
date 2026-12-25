@@ -19,7 +19,7 @@
 //                                                        (index: n_engine, k_engine; attenuation: alpha_engine)
 //     void Apply(double[] omega, double[] values, double[] k, ModifierContext ctx = null)   in place: n (or alpha) and k = base on entry,
 //                                                        modified on return; "exprIm" sets (transform) or adds to (add) k; k may be null
-//     bool HasImaginary, UsesTime, IsContextual; OverrideRule Rule; string Description
+//     bool HasImaginary, UsesTime, UsesLabTime, IsContextual; OverrideRule Rule; string Description
 //   class ModifiedIndex : IRefractiveIndex
 //     static IRefractiveIndex Wrap(IRefractiveIndex b, IReadOnlyList<ValueModifier> mods, IAttenuation baseAttenuation = null)
 //     IRefractiveIndex WithContext(ModifierContext ctx)  the same wrapper evaluated for one element (and pass, and times)
@@ -141,6 +141,10 @@ namespace UltrafastEngine.Models
         /// <summary>True when the value depends on time: an expression reads t or t_lab (a bare signal of time reads t_lab), or a model
         /// function is declared with "timeDependent": true. The element then gets a time-varying index response.</summary>
         public bool UsesTime => Uses("t") || Uses("t_lab") || _fnTimeDependent;
+        /// <summary>True when the value may depend on lab time: an expression reads t_lab (a bare lab signal reads it), or a model function
+        /// is declared time dependent (it receives t_lab). Such a value turns along an element at d t_lab / dz = n_g / c (the step control
+        /// samples it: Physics/LabModulationStepCap.cs).</summary>
+        public bool UsesLabTime => Uses("t_lab") || _fnTimeDependent;
         /// <summary>True when the value depends on the element it is for: time, pass, a perPass or byElement signal, or a model function
         /// (which receives the element id and the pass).</summary>
         public bool IsContextual => UsesTime || Uses("pass") || _fn != null || ReadsContextualSignal(_expr) || ReadsContextualSignal(_exprIm);
@@ -310,6 +314,8 @@ namespace UltrafastEngine.Models
         public bool IsContextual => Modifiers.Any(m => m.IsContextual);
         /// <summary>True when a modifier depends on time.</summary>
         public bool UsesTime => Modifiers.Any(m => m.UsesTime);
+        /// <summary>True when a modifier may depend on lab time (<see cref="ValueModifier.UsesLabTime"/>).</summary>
+        public bool UsesLabTime => Modifiers.Any(m => m.UsesLabTime);
         private bool _frameOnly;
 
         protected ModifiedIndex(IRefractiveIndex b, IReadOnlyList<ValueModifier> mods, IAttenuation baseAttenuation, bool changesAttenuation)
@@ -412,6 +418,8 @@ namespace UltrafastEngine.Models
         public bool IsContextual => Modifiers.Any(m => m.IsContextual) || (Base is ModifiedIndex mi && mi.IsContextual) || (Base is ModifiedAttenuation ma && ma.IsContextual);
         /// <summary>True when a modifier or the base depends on time.</summary>
         public bool UsesTime => Modifiers.Any(m => m.UsesTime) || (Base is ModifiedIndex mi && mi.UsesTime) || (Base is ModifiedAttenuation ma && ma.UsesTime);
+        /// <summary>True when a modifier or the base may depend on lab time (<see cref="ValueModifier.UsesLabTime"/>).</summary>
+        public bool UsesLabTime => Modifiers.Any(m => m.UsesLabTime) || (Base is ModifiedIndex mi && mi.UsesLabTime) || (Base is ModifiedAttenuation ma && ma.UsesLabTime);
 
         protected ModifiedAttenuation(IAttenuation b, IReadOnlyList<ValueModifier> mods) { Base = b; Modifiers = mods; }
 

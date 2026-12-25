@@ -14,7 +14,9 @@ For every docs/examples/<Group>/<name>/README.md, docs/tutorials/NN-*.md, docs/g
    marked "optional", "once" or "manual" (needs a person: a licence, a GUI, hardware), and ``cd docs/examples/...`` lines are skipped, as are PYNLO_SRC lines until
    python/tools/get_pynlo.py has fetched pyNLO; the examples listed in MANUAL are not run. The README's snippets (```python blocks
    after a line ``<!-- snippet -->``, the Python tab; build/readme_snippets.py) run after them, as programs in the example's folder
-   at the page's own fidelity, so the output quoted in the Python tab is checked too.
+   at the page's own fidelity, so the output quoted in the Python tab is checked too. A page with a ``<!-- snippet hitran -->`` block
+   is skipped, with the reason, when the HITRAN line files are not found (they are not in the repository: tutorial 10, step 0);
+   docs/assets/hitran is used as ULTRAFAST_HITRAN_DIR when it holds them and the variable is not set, as tutorial 10 does.
 2. **Quoted output.** Every line with numbers in the README's plain ``` blocks (the "expected output"; use ```text for
    other plain text) must reappear in the commands' output: the same text with each number equal to the quoted one within
    the precision it is quoted to (half a unit in the last digit, at least --rtol relative; a value quoted as "x +- s" may
@@ -296,6 +298,11 @@ def main():
     os.makedirs(scratch, exist_ok=True)
     other = baseline_cli(args.against, scratch) if args.against else None
     env = dict(os.environ, ULTRAFAST_STRICT_OPTIONS="1")
+    # tutorial 10 points ULTRAFAST_HITRAN_DIR at the subset it fetches into docs/assets/hitran (its own export line runs in a shell of its own)
+    assets_hitran = os.path.join(ROOT, "docs", "assets", "hitran")
+    if not env.get("ULTRAFAST_HITRAN_DIR") and any(os.path.isfile(os.path.join(assets_hitran, "H2O" + e)) for e in (".par", ".csv")):
+        env["ULTRAFAST_HITRAN_DIR"] = assets_hitran
+        os.environ["ULTRAFAST_HITRAN_DIR"] = assets_hitran
     # (name, folder the commands run in, the Markdown page): the examples, then the tutorials (in the folder their "Files:"
     # line names, else docs/tutorials/files)
     # examples live in docs/examples/<Group>/<name>/README.md; a group's own README (docs/examples/<Group>/README.md) is not an example
@@ -333,6 +340,13 @@ def main():
             report.append({"example": name, "skipped": MANUAL[name]})
             continue
         readme = open(page, encoding="utf-8").read()
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import readme_snippets
+        if any(sn.hitran for sn in readme_snippets.find_snippets(readme)) and readme_snippets.hitran_data_dir(d) is None:
+            why = "needs the HITRAN line files (H2O, CO2), which are not in the repository: tutorial 10, step 0"
+            print("-- %-30s skipped (%s)" % (name, why))
+            report.append({"example": name, "skipped": why})
+            continue
         cmds = commands(readme)
         snips = snippet_commands(readme, name, scratch)
         entry = {"example": name, "commands": [], "quoted": [], "diffs": []}

@@ -262,7 +262,9 @@ two content tabs that run the same simulation and print the same key numbers. Mo
   exists), `uf.System.load` for the example's own `.ufs`. It prints the same key numbers in the CLI's format (`.4G`; B-integral `.3G`;
   transmission `.2f} %`) and its output block quotes them.
 * **The snippet marker:** the line `<!-- snippet -->` directly before the ```` ```python ```` fence, at the same indentation (four spaces
-  inside a tab); `<!-- snippet slow -->` for a snippet that takes more than about a minute at quick fidelity. The comment does not show on
+  inside a tab); `<!-- snippet slow -->` for a snippet that takes more than about a minute at quick fidelity, `<!-- snippet hitran -->`
+  for one that needs the HITRAN line files (the tests skip it, and `build/example_check.py` skips its page, where they are absent);
+  options combine. Output that depends on the machine (a GPU comparison) goes in a ```` ```text ```` block, which is not checked. The comment does not show on
   the site. `python/tests/test_readme_snippets.py` runs every marked block at quick fidelity with `ULTRAFAST_STRICT_OPTIONS=1` (slow ones
   with `ULTRAFAST_SLOW=1`); `build/example_check.py` runs them at full fidelity and checks the quoted output; `build/example_lint.py`
   requires the tabs and a snippet when `example.json` has `"python": true`. A ```` ```python ```` block without the marker is not run (a

@@ -504,6 +504,23 @@ energy conserved at high conversion. The model is scalar, so there is no birefri
   the steps themselves alias, and a cap that followed it up and down made the step sequence depend on rounding. The smallest
   cap and the entrance value are reported in the element's notes. The CPU and GPU steppers apply the
   cap at the same steps (the GPU reads the state and its rate back for it).
+
+  A time response that reads lab time (`t_lab` or `t_arrival` in an expression, an index or attenuation rule that reads
+  `t_lab`, a model function declared time dependent) limits the step in the envelope and the carrier-resolved models alike.
+  In the frame of the pulse t_lab = t + t_arrival(z), and t_arrival grows by n_g / c per metre, so a component of the
+  response at frequency Ω turns along the element at Ω n_g / c, whatever the field does: a 60 THz modulation in fused silica
+  turns at 1.8 × 10⁶ rad/m, a period of 3.4 µm. The error estimate does not see this at any step size. For a drive that
+  depends on z and not on the state, the last two stages are equal and the embedded difference is zero, while the step
+  integrates the drive with Simpson's rule. The step is therefore sized from that rule's error: the response, evaluated on
+  the state, is split by frequency, each part errs by ε(Ω n_g h / c) |N| h with ε(x) = (1 + 4e^(ix/2) + e^(ix))/6 − (e^(ix) − 1)/(ix)
+  (about x⁴/2880 for a small x), and the cap is the longest step whose summed error is at most `tolerance` × ‖a‖. Only the
+  response where the pulse has power counts. The cap is read on the end state of every step, as the mismatch cap, and the
+  element's notes give the smallest value. Without it a 0.1 mm silica plate modulated at 60 THz (2 × 10⁻⁴) took 12 steps
+  at the default tolerance and its sidebands came out 37 dB too strong; with it, 143 steps, and both sidebands are within
+  0.2 % of the first-order solution ((ω dn / 2c)² (2 sin(Δk L / 2) / Δk)², Δk = k(ω + Ω) − k(ω)). The envelope model had the
+  same hole: a 2 mm plate modulated at 20 THz was 11 % off at `tolerance` 1e-8, and is 0.02 % off with the cap. A callback
+  response that reads `TLab` is not recognised; declare it through an expression, or set `maxStepM`. The transverse
+  (radial and cartesian) models do not apply this cap: they warn and ask for `maxStepM`.
 * **`rk4ip`**: the classic fixed-step RK4IP (Hult, J. Lightwave Technol. 25, 3770 (2007)). The step count comes from the
   estimated B-integral (at most `maxPhasePerStepRad`, default 0.01 rad, per step) and the beam-size variation, or from
   `steps`.
