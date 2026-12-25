@@ -235,7 +235,11 @@ namespace UltrafastEngine.Tests
                 foreach (string name in new[] { "managed", "auto" })
                 {
                     var sw = Stopwatch.StartNew();
-                    var r = Propagate(kind, n, tr, O("cpuMath", name));
+                    // fixed steps: the libraries round differently (another FFT on some machines), and an adaptive step path then differs
+                    // within its tolerance (a 1e-13 change of the input energy moves the 1-D field by 4e-7), which is not the libraries' difference
+                    var (sys, run) = GpuSelfTest.ProblemJson(kind, n, tr, O("cpuMath", name));
+                    if (kind == "scalar") run.Set("stepper", O("method", "rk4ip"));   // the 219-step case; the 12-step ones keep their path
+                    var r = Simulation.Run(Systems.SystemDescription.FromJson(sys), Specs.RunSpec.FromJson(run));
                     Console.WriteLine("    " + label + ", cpuMath " + name + ": " + sw.Elapsed.TotalSeconds.ToString("F2") + " s, " + r.Records[0].Steps.Accepted + " steps");
                     if (first == null) first = r.Output.Ax; else Assert.Less(RelErr(r.Output.Ax, first), 1e-10, label + ": same field");
                 }
