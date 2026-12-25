@@ -1347,32 +1347,12 @@ namespace UltrafastEngine.Engine
         private static bool HoldsSecondHarmonic(FrequencyGrid g) =>
             g.SecondBandFromRad > 0 && g.OmegaAbsolute[g.N - 1] > g.SecondBandFromRad && Math.Abs(g.OmegaCenter / g.DOmega - Math.Round(g.OmegaCenter / g.DOmega)) < 1e-6;
 
-        /// <summary>Accepted steps between two evaluations of the carrier-resolved mismatch cap along an element (four FFTs of the field
-        /// grid per evaluation, against about twenty per step). Internal and settable for the tests only (int.MaxValue: the entrance field alone).</summary>
-        internal static int MismatchCapEvery = 4;
-
-        /// <summary>True when the medium drives the field through a cubic (or higher) term: Kerr, Raman, the rotational response,
-        /// or a time-domain response other than chi(2) (plasma, user responses), for which e^3 is the estimate of the generated bands.</summary>
-        internal static bool CubicDrive(NonlinearMedium m) =>
-            (m.N2 != 0 && !m.ReplaceKerr) || m.Rotational != null || m.ExtraResponses.Any(r => !(r is Chi2Response));
-
-        /// <summary>The spectrum of the drive (e^3 with a cubic term, + e^2 with chi(2)) of a carrier-resolved state (centred order, x then y
-        /// in the vector form), for <see cref="Steppers.MismatchStepCap"/>: only its relative size per bin matters.</summary>
-        internal static Complex[] EntranceDrive(Complex[] state, int nf, bool vector, bool cubic, bool chi2)
-        {
-            var drive = new Complex[state.Length];
-            for (int c = 0; c < (vector ? 2 : 1); c++)
-            {
-                var e = SpectralTransform.FreqToTime(state.Skip(c * nf).Take(nf).ToArray());
-                var cube = cubic ? new Complex[nf] : null; var sq = chi2 ? new Complex[nf] : null;
-                for (int i = 0; i < nf; i++) { double x = e[i].Real; if (cube != null) cube[i] = x * x * x; if (sq != null) sq[i] = x * x; }
-                var f3 = cube != null ? SpectralTransform.TimeToFreq(cube) : null; var f2 = sq != null ? SpectralTransform.TimeToFreq(sq) : null;
-                double m3 = f3 != null ? f3.Max(v => v.Magnitude) : 0, m2 = f2 != null ? f2.Max(v => v.Magnitude) : 0;
-                // each drive relative to its own peak, so that their units do not matter
-                for (int j = 0; j < nf; j++) drive[c * nf + j] = (m3 > 0 ? f3[j].Magnitude / m3 : 0) + (m2 > 0 ? f2[j].Magnitude / m2 : 0);
-            }
-            return drive;
-        }
+        /// <summary>Steps between two evaluations of the carrier-resolved mismatch cap along an element. Every step: the cap reads the
+        /// state and the stepper's own rate N(a) (no operator evaluation, no transform), and a cap that lags the field lets the steps alias
+        /// a band that has just grown (the 150 kW fibre of CarrierStepTests during fission: 1.1e-5 from its converged field with the cap
+        /// of 3 steps before, 3.5e-6 with the current one, in the same number of steps). Internal and settable for the tests only
+        /// (int.MaxValue: the entrance field alone).</summary>
+        internal static int MismatchCapEvery = 1;
 
         private static PulseField PropagateField(CompiledRun cr, PulseField p, NonlinearSegment seg, double arrival, double tauEl, string id, StepStatistics stats, ElementRecord rec, Action<double> prog, ZSnapshotSink zs = null, ThzLedger thz = null, ThzAction thzAction = null)
         {
@@ -1444,25 +1424,30 @@ namespace UltrafastEngine.Engine
             var stepper = cr.Run.Stepper;
             // the step control measures its error against the whole field, so it does not see the weak THz wave: with a split, at least 100 steps
             if ((seg.ThzSplitRad > 0 || thzIn != null) && seg.LengthM > 0) stepper = stepper.WithMaxStep(seg.LengthM / 100);
-            // the adaptive stages must sample the phase mismatch of the waves the field drives (Steppers.MismatchStepCap). The drive spectrum
-            // (e^3 with a cubic term, e^2 with chi(2)) is estimated from the state, not from the responses (so that none is evaluated twice),
-            // and re-estimated along the element (StepperSettings.StateStepCap): a spectrum that broadens inside the element widens the
-            // generated bands, and a cap from the entrance field alone let the steps alias their mismatch further along
+            // the adaptive stages must sample the phase mismatch of the waves the field drives (Steppers.MismatchStepCap): every entry whose
+            // unsampled drive could put more than the tolerance into a step, judged from the state and its rate N(a) (the stepper's own, so
+            // that no response is evaluated twice), and re-evaluated along the element (StepperSettings.StateStepCap): a spectrum that
+            // broadens inside the element widens the generated bands, and a cap from the entrance field alone let the steps alias their mismatch further along
             double capEntrance = double.NaN, capLeast = double.PositiveInfinity;
             if (!string.Equals(stepper.Method, "rk4ip", StringComparison.OrdinalIgnoreCase) && !string.Equals(stepper.Method, "fixed", StringComparison.OrdinalIgnoreCase) && seg.LengthM > 0)
             {
-                bool chi2 = seg.Medium.ExtraResponses.Any(r => r is Chi2Response);
-                bool cubic = CubicDrive(seg.Medium);
                 int carrierEntry = map.FieldIndex(g.CarrierIndex);
                 var linear = prob.LinearRate;
-                double Cap(Complex[] state)
+                double tol = stepper.Tolerance;
+                var capper = new Steppers.MismatchCap(linear, j => map.Field.OmegaAbsolute[j % nf], carrierEntry);
+                double Cap(Complex[] state, Complex[] rate, double fraction)
                 {
-                    double c = Steppers.MismatchStepCap(linear, EntranceDrive(state, nf, vector, cubic, chi2), j => map.Field.OmegaAbsolute[j % nf], carrierEntry, stepper.Tolerance);
-                    if (double.IsNaN(capEntrance)) capEntrance = c;
-                    capLeast = Math.Min(capLeast, c);
+                    double norm = 0;
+                    for (int j = 0; j < state.Length; j++) norm += state[j].Real * state[j].Real + state[j].Imaginary * state[j].Imaginary;
+                    double c = capper.Cap(rate, Math.Sqrt(norm), tol * fraction);
+                    if (fraction < 1)   // the caps the steps were given (not the acceptance tests)
+                    {
+                        if (double.IsNaN(capEntrance)) capEntrance = c;
+                        capLeast = Math.Min(capLeast, c);
+                    }
                     return c;
                 }
-                if (cubic || chi2) stepper = stepper.WithStateStepCap(Cap, MismatchCapEvery);
+                stepper = stepper.WithStateStepCap(Cap, MismatchCapEvery);
             }
             var eAll = Steppers.Propagate(prob, e0, stepper, stats, prog);
             if (capLeast < Math.Min(cr.Run.Stepper.MaxStepM, seg.LengthM))

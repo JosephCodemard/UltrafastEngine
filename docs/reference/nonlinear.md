@@ -484,21 +484,26 @@ energy conserved at high conversion. The model is scalar, so there is no birefri
   (2013)). The fourth-order RK4IP solution and an embedded third-order one share all stages (first-same-as-last), and
   their relative difference controls the step (`tolerance`, the local relative error per step, default 1e-6), so steps
   grow where little happens (mid-pass, weak fields) and shrink near foci. `maxPhasePerStepRad` sets the initial step.
-  In carrier-resolved elements the step is also capped at π / D, where D is the largest phase mismatch (1/m) of a
-  frequency bin that the field's drive reaches to at least `tolerance` of its peak; the mismatch is measured against a
-  wave that moves with the carrier's phase. The drive is estimated from the field itself: e³ when the medium has a cubic
-  term (Kerr, Raman, a plasma or another response), e² with χ(2) (a χ(2) medium with n2 = 0 drives no third-harmonic
-  band). The cap is taken at the entrance and again every 4 accepted steps along the element, because a spectrum that
-  broadens inside the element widens the generated bands (and lights weaker ones, such as the fifth harmonic, once the
-  third grows). The stages sit at 0, h/2 and h: a step on which the mismatch turns by a multiple of 4π looks constant to
-  them, and the error estimate misses the step's error. Without the cap a 2 cm fibre (20 kW, 60 fs at 1550 nm;
-  third-harmonic mismatch 2 × 10⁵ /m) settled on such steps and ended 2 × 10⁻³ away from its converged field at the
-  default tolerance (274 steps and 385 rejected); with the cap from the entrance field alone the error was 2.3 × 10⁻⁶ in
-  1772 steps, and re-evaluated along the fibre it is 2.2 × 10⁻⁷ (the reference's own accuracy) in 12174 steps. At
-  150 kW the same fibre broadens 20 times; the cap falls from 1.1 × 10⁻⁵ m at the entrance to 5.1 × 10⁻⁷ m, and the
-  run is 7 × 10⁻⁶ from the converged field in 29170 steps (from the entrance field alone: 1.9 × 10⁻³ in 2606 steps).
-  The smallest cap and the entrance value are reported in the element's notes. The CPU and GPU steppers evaluate the cap
-  at the same steps (the GPU reads the field back for it).
+  In carrier-resolved elements the step is also capped so that its stages sample the phase mismatch of the waves the field
+  drives. The drive of a frequency bin j turns at its mismatch D_j (1/m), measured against a wave that moves with the
+  carrier's phase. The stages sit at 0, h/2 and h: a step on which a mismatch turns by a multiple of 4π looks constant to
+  them, and the error estimate misses that bin's error. A bin is sampled when D_j h ≤ π. A bin that is not sampled can put at
+  most (1 + 2/π) |N_j| h into a step (N_j its nonlinear rate), so the cap is the longest step for which the bins it leaves
+  unsampled err by at most `tolerance` × ‖a‖ together. This is the same local error the step accepts from its own
+  truncation. The rate is the operator's own N(a), the one the stepper already has, so every response counts (Kerr,
+  Raman, χ(2), a plasma, user responses) and bins the operator does not drive count for nothing. The cap is read on the end state of
+  every step, and a step longer than it is rejected: a wave born inside a step (the third harmonic of the entrance field)
+  drives further bands (the fifth) that the state at the start cannot show. Without the cap a 2 cm fibre (20 kW, 60 fs at
+  1550 nm; third-harmonic mismatch 2 × 10⁵ /m) settled on aliased steps and ended 2 × 10⁻³ away from its converged field at
+  the default tolerance (274 steps and 385 rejected). With the cap it is 4.6 × 10⁻⁶ away in 1514 steps (1.9 × 10⁻⁷ at
+  `tolerance` 1e-7). At 150 kW the same fibre broadens 20 times and the cap falls from 1.2 × 10⁻⁵ m to 8 × 10⁻⁷ m:
+  4.5 × 10⁻⁷ in 17159 steps (with the cap from the entrance field alone, 2 × 10⁻³). A weakly broadening 0.5 mm silica plate
+  (B = 0.77 rad) takes 1349 steps and is 4 × 10⁻⁸ from its converged field. A weak wave far out, such as the seventh
+  harmonic at 112 nm (D = 5 × 10⁹ /m, 5 × 10⁻¹² of the field), adds far less than the tolerance in a step and is not
+  sampled. The cap does not grow back within an element: it reads the content of the bins the steps leave unsampled, which
+  the steps themselves alias, and a cap that followed it up and down made the step sequence depend on rounding. The smallest
+  cap and the entrance value are reported in the element's notes. The CPU and GPU steppers apply the
+  cap at the same steps (the GPU reads the state and its rate back for it).
 * **`rk4ip`**: the classic fixed-step RK4IP (Hult, J. Lightwave Technol. 25, 3770 (2007)). The step count comes from the
   estimated B-integral (at most `maxPhasePerStepRad`, default 0.01 rad, per step) and the beam-size variation, or from
   `steps`.

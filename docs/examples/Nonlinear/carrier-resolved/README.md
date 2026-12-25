@@ -32,7 +32,7 @@ Run it in the example folder. The two tabs run the same simulation and print the
     ```
 
     ```
-    energy 1E-07 J (T = 100.01 %), FWHM 59.88 fs (TL 59.38 fs), peak 1.571E+06 W, B = 2.36 rad
+    energy 1E-07 J (T = 100.02 %), FWHM 59.88 fs (TL 59.4 fs), peak 1.571E+06 W, B = 2.36 rad
     ```
 
 === "Python"
@@ -67,7 +67,7 @@ Run it in the example folder. The two tabs run the same simulation and print the
     ```
 
     ```
-    energy 1E-07 J (T = 100.01 %), FWHM 59.88 fs (TL 59.38 fs), peak 1.571E+06 W, B = 2.36 rad
+    energy 1E-07 J (T = 100.02 %), FWHM 59.88 fs (TL 59.4 fs), peak 1.571E+06 W, B = 2.36 rad
       solver: carrier-resolved field (8192 points, x8)
       blue sideband: 689 nm, -45 dB
       red sideband: 952 nm, -50 dB
@@ -80,7 +80,7 @@ Run it in the example folder. The two tabs run the same simulation and print the
   envelope band is reported as `harmonics (out of band)` (1e-15 J here, 1e-8 of the input).
 * **Sidebands.** The spectrometer (in dB) shows the sidebands at ±60 THz around the carrier, at 689 nm and 952 nm, about 45 and 50 dB
   below the peak: the predicted 689.6 nm and 952.5 nm, within the 0.5 nm resolution and the width of the 60 fs pulse spectrum.
-* **Pulse.** The pulse stays 59.9 fs long (transform limit 59.4 fs) with B = 2.36 rad. The energy is conserved to the accuracy of the step control: T = 100.01 % at the
+* **Pulse.** The pulse stays 59.9 fs long (transform limit 59.4 fs) with B = 2.36 rad. The energy is conserved to the accuracy of the step control: T = 100.02 % at the
   default `tolerance`, 100.00 % at `tolerance` 1e-9. A
   time-varying index can exchange energy with the field; here the converged net exchange is below 1e-6 of the input.
 * **Window.** `fieldHarmonic` sets how far the real-field grid extends (3 = up to the third harmonic); `grid.minSpanFraction` widens the

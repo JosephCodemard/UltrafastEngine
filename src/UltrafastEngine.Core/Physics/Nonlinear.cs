@@ -1755,16 +1755,21 @@ namespace UltrafastEngine.Physics
             return c;
         }
 
-        /// <summary>Adaptive method: an optional cap on the step that depends on the state (centred engine order, the solution at the
-        /// start of a step). The adaptive steppers (CPU and device) evaluate it at z = 0 and again after every
-        /// <see cref="StateStepCapEvery"/> accepted steps, and keep every step at or below its last value. Used for the carrier-resolved
-        /// mismatch cap (<see cref="Steppers.MismatchStepCap"/>), whose drive spectrum widens as the field broadens along the element.</summary>
-        public Func<Complex[], double> StateStepCap { get; private set; }
+        /// <summary>Adaptive method: an optional cap on the step that depends on the state and its nonlinear rate N(a) (both in centred
+        /// engine order; the rate is the stepper's own FSAL value, so nothing is evaluated twice) and on the fraction of its budget to use
+        /// (1: the largest admissible step). The adaptive steppers (CPU and device) take it at z = 0 with <see cref="Steppers.StepSafety"/>
+        /// and, on every <see cref="StateStepCapEvery"/>-th step, read it on the end state of the step: a step longer than the full cap
+        /// there is rejected and retried at the safety fraction of it, an accepted one lowers the cap of the next steps. The cap does not
+        /// grow back within the element: it reads the content of bins the steps leave unsampled, which the steps themselves alias, so a cap
+        /// that followed it up and down made the step sequence depend on rounding (the CPU and the GPU steppers of a 0.5 mm plate with n6
+        /// parted by 1.4 % in step size after 40 steps; with the cap held at its smallest value they agree to 1e-12). Used for the
+        /// carrier-resolved mismatch cap (<see cref="Steppers.MismatchStepCap"/>), whose driven bands widen as the field broadens.</summary>
+        public Func<Complex[], Complex[], double, double> StateStepCap { get; private set; }
         /// <summary>Accepted steps between two evaluations of <see cref="StateStepCap"/>.</summary>
-        public int StateStepCapEvery { get; private set; } = 4;
+        public int StateStepCapEvery { get; private set; } = 1;
 
         /// <summary>A copy that re-evaluates <paramref name="cap"/> on the state every <paramref name="every"/> accepted steps (adaptive method).</summary>
-        public StepperSettings WithStateStepCap(Func<Complex[], double> cap, int every)
+        public StepperSettings WithStateStepCap(Func<Complex[], Complex[], double, double> cap, int every)
         {
             var c = (StepperSettings)MemberwiseClone();
             c.StateStepCap = cap; c.StateStepCapEvery = Math.Max(1, every);
@@ -1782,28 +1787,88 @@ namespace UltrafastEngine.Physics
         /// <summary>Note of a fixed-step run over a rate with breakpoints (QPM domain walls): the steps do not land on them.</summary>
         public const string FixedStepsIgnoreBreakpoints = "fixed steps do not land on the breakpoints of this element (QPM domain walls): steps that straddle a wall integrate a discontinuous rate (a 1 mm PPLN SHG crystal at 0.5 domain per step is 1 % off in energy); use the adaptive stepper";
 
+        /// <summary>Safety factor of the adaptive step control: a new step aims at this fraction of what the acceptance test allows (the
+        /// error estimate against the tolerance, the state cap against its full budget), so that a smoothly varying field is not rejected
+        /// step after step.</summary>
+        public const double StepSafety = 0.9;
+
         /// <summary>
-        /// The largest adaptive step whose stages still sample every phase mismatch the nonlinear term drives (carrier-resolved fields).
+        /// The largest adaptive step whose stages sample every phase mismatch the nonlinear term drives strongly enough to matter at the
+        /// step tolerance (carrier-resolved fields).
         /// In the interaction picture the drive of state entry j turns at its mismatch D_j = |Im L_j - (omega_j / omega_c) Im L_c| (the linear
         /// rate of the entry against that of a wave moving with the carrier's phase: harmonics and other mixing products of waves near the
         /// carrier carry the latter). The ERK4(3)-IP stages sit at 0, h/2 and h, so where D_j h / 2 reaches a multiple of 2 pi they see the turning
         /// drive as constant, and the embedded error estimate misses the step's error: a carrier-resolved fibre (third harmonic D = 2e5 rad/m)
         /// accepted steps of 7.1e-5 m with an estimate of 6e-8 that were 30 % shorter than steps the estimate rejected, and ended 2e-3 away
-        /// from its converged field at a tolerance of 1e-6. This returns pi / max D_j over the entries whose drive is at least
-        /// <paramref name="tolerance"/> of the largest (four stage samples per turn, half the stage Nyquist limit); infinity when none turns.
+        /// from its converged field at a tolerance of 1e-6. An entry is sampled when D_j h &lt;= pi (four stage samples per turn, half the
+        /// stage Nyquist limit).
+        ///
+        /// Which entries must be sampled is judged by the error an unsampled one can put into the step, not by whether it is driven at all.
+        /// The stage combination of a step is h times a weighted mean of the stage rates (weights 1/6, 1/3, 1/3, 1/6, all positive), so its
+        /// increment of entry j is at most |N_j| h; the true increment, the integral of N_j e^(i D_j z) over the step, is at most
+        /// 2 |N_j| / D_j &lt; (2 / pi) |N_j| h once D_j h &gt; pi. An unsampled entry therefore errs by at most (1 + 2 / pi) |N_j| h, and the
+        /// embedded estimate does not see it. The step accepts a local error of <paramref name="tolerance"/> x ||a|| (relative 2-norm over
+        /// the state, as the error estimate), so the unsampled entries are harmless when (1 + 2 / pi) h ||N_unsampled|| &lt;= tolerance ||a||,
+        /// the same local error the step accepts from its own truncation. This returns the largest h for which that holds, with
+        /// unsampled = {j : D_j h &gt; pi}; infinity when nothing turns. A weak wave generated far out (the seventh harmonic of a silica plate,
+        /// 112 nm, D = 5e9 rad/m, at 5e-12 of the field) is then not sampled, because what it could add in a step is far below the tolerance,
+        /// while the third harmonic of a fibre (|N_3| h / ||a|| about 5e-4) is. The rate is the operator's own N(a), so bins the problem
+        /// does not drive (the negative-frequency half of a real field, bands above the dealiasing limit) carry no weight. A criterion on
+        /// the drive alone (every bin driven above tolerance x its peak) followed the weakest lit band: 491779 steps for 0.5 mm of silica
+        /// with n4, where this criterion takes 1442 and ends 3e-8 from the converged field.
         /// </summary>
+        /// <param name="nonlinearRate">N(a) at the state, per entry (the stepper's FSAL rate).</param>
+        /// <param name="stateNorm">||a||, the 2-norm of the state.</param>
         /// <param name="omegaOfEntry">Absolute angular frequency of state entry j (rad/s).</param>
         /// <param name="carrierEntry">The state entry of the carrier.</param>
-        public static double MismatchStepCap(Complex[] linearRate, Complex[] nonlinearRate, Func<int, double> omegaOfEntry, int carrierEntry, double tolerance)
+        public static double MismatchStepCap(Complex[] linearRate, Complex[] nonlinearRate, double stateNorm, Func<int, double> omegaOfEntry, int carrierEntry, double tolerance)
+            => new MismatchCap(linearRate, omegaOfEntry, carrierEntry).Cap(nonlinearRate, stateNorm, tolerance);
+
+        /// <summary><see cref="MismatchStepCap"/> for one element: the mismatches D_j depend on the linear rate only, so they are sorted
+        /// once here, and each evaluation is one pass over the entries (largest mismatch first, stopping where no larger step can follow).</summary>
+        public sealed class MismatchCap
         {
-            double max = 0;
-            for (int j = 0; j < nonlinearRate.Length; j++) max = Math.Max(max, nonlinearRate[j].Magnitude);
-            double wc = omegaOfEntry(carrierEntry), imC = linearRate[carrierEntry].Imaginary;
-            if (!(max > 0) || !(wc > 0)) return double.PositiveInfinity;
-            double floor = tolerance * max, worst = 0;
-            for (int j = 0; j < nonlinearRate.Length; j++)
-                if (nonlinearRate[j].Magnitude >= floor) worst = Math.Max(worst, Math.Abs(linearRate[j].Imaginary - omegaOfEntry(j) / wc * imC));
-            return worst > 0 ? Math.PI / worst : double.PositiveInfinity;
+            private readonly int[] _entry;      // entries with D > 0, largest D first
+            private readonly double[] _d;
+
+            public MismatchCap(Complex[] linearRate, Func<int, double> omegaOfEntry, int carrierEntry)
+            {
+                double wc = omegaOfEntry(carrierEntry), imC = linearRate[carrierEntry].Imaginary;
+                var d = new List<double>(); var e = new List<int>();
+                if (wc > 0)
+                    for (int j = 0; j < linearRate.Length; j++)
+                    {
+                        double dj = Math.Abs(linearRate[j].Imaginary - omegaOfEntry(j) / wc * imC);
+                        if (dj > 0) { d.Add(-dj); e.Add(j); }   // negated: ascending sort = largest mismatch first
+                    }
+                _d = d.ToArray(); _entry = e.ToArray();
+                Array.Sort(_d, _entry);
+                for (int k = 0; k < _d.Length; k++) _d[k] = -_d[k];
+            }
+
+            /// <summary>The cap for the rate N(a) of a state of 2-norm <paramref name="stateNorm"/> at the step tolerance.</summary>
+            public double Cap(Complex[] nonlinearRate, double stateNorm, double tolerance)
+            {
+                if (!(stateNorm > 0)) return double.PositiveInfinity;
+                // with the unsampled entries those of the largest mismatches so far (their ||N|| = sqrt(s)), h may reach pi / D of the
+                // next driven one and the error bound; every such h is admissible and every admissible h is one of them, so the cap is the
+                // largest. The error bound only falls as entries join, so once it is below the best step none that follows can be longer.
+                double budget = tolerance * stateNorm / (1 + 2 / Math.PI), s = 0, best = 0;
+                bool driven = false;
+                for (int k = 0; k < _d.Length; k++)
+                {
+                    var r = nonlinearRate[_entry[k]];
+                    double m2 = r.Real * r.Real + r.Imaginary * r.Imaginary;
+                    if (!(m2 > 0)) continue;   // not driven (the negative-frequency half of a real field): no weight
+                    driven = true;
+                    double byError = s > 0 ? budget / Math.Sqrt(s) : double.PositiveInfinity;
+                    if (byError <= best) return best;
+                    best = Math.Max(best, Math.Min(Math.PI / _d[k], byError));
+                    s += m2;
+                }
+                if (!driven) return double.PositiveInfinity;
+                return Math.Max(best, budget / Math.Sqrt(s));
+            }
         }
 
         private static double StaticLimit(IPropagationProblem p, StepperSettings st)
@@ -1981,7 +2046,7 @@ namespace UltrafastEngine.Physics
             int guard = 0;
             double lastReport = 0;
             var snapZ = stats.OnSnapshot != null ? stats.SnapshotZ : null; int snapIdx = 0;
-            double stateCap = st.StateStepCap != null ? st.StateStepCap(a) : double.PositiveInfinity; int sinceCap = 0;   // StepperSettings.StateStepCap
+            double stateCap = st.StateStepCap != null ? st.StateStepCap(a, kN, StepSafety) : double.PositiveInfinity; int sinceCap = 0;   // StepperSettings.StateStepCap
             h = Math.Min(h, stateCap);
             while (z < L * (1 - 1e-12))
             {
@@ -2031,7 +2096,12 @@ namespace UltrafastEngine.Physics
                 double den = Norm(a4);
                 double err = den > 0 ? Math.Sqrt(num) / den : 0.0;
                 bool forced = h <= st.MinStepM * 1.0000001 || guard > st.MaxSteps;
-                if (err <= st.Tolerance || forced)
+                // the state cap holds over the step, not only at its start: a wave born inside the step (the third harmonic of the
+                // entrance field) drives further bands (the fifth) that the start state cannot show, so the cap is also read on the
+                // end state and its rate (a4, k5 = N(a4)), and a step longer than it is rejected (StepperSettings.StateStepCap)
+                bool capCheck = st.StateStepCap != null && sinceCap + 1 >= st.StateStepCapEvery;
+                bool capOk = !capCheck || forced || h <= st.StateStepCap(a4, k5, 1.0);
+                if ((err <= st.Tolerance || forced) && capOk)
                 {
                     stats.Accepted++;
                     stats.BIntegralRad += BIntegralStep(pk, pkM, pk5, h);
@@ -2041,7 +2111,7 @@ namespace UltrafastEngine.Physics
                     z += h; pk = pk5; rk = rk5;
                     { var t = a; a = a4; a4 = t; t = kN; kN = k5; k5 = t; }   // a <- a4, kN <- k5 (buffers swapped, not copied)
                     if (onWall && z < L * (1 - 1e-12)) { pk = p.Nonlinear(a, z + 1e-9 * h, kN); rk = MeanToPeak(p); } // the other side of the wall
-                    if (st.StateStepCap != null && ++sinceCap >= st.StateStepCapEvery && z < L * (1 - 1e-12)) { stateCap = st.StateStepCap(a); sinceCap = 0; }
+                    if (capCheck) { stateCap = Math.Min(stateCap, st.StateStepCap(a, kN, StepSafety)); sinceCap = 0; } else if (st.StateStepCap != null) sinceCap++;   // kN = N(a) at z (FSAL)
                     if (forced && err > st.Tolerance && !stats.Notes.Contains("tolerance not met at minimum step")) stats.Notes.Add("tolerance not met at minimum step");
                     while (snapZ != null && snapIdx < snapZ.Length && z >= snapZ[snapIdx] - 1e-9 * L)
                     {
@@ -2051,8 +2121,9 @@ namespace UltrafastEngine.Physics
                     if (progress != null && (z / L - lastReport >= 0.005 || z >= L * (1 - 1e-12))) { lastReport = z / L; progress(Math.Min(1.0, z / L)); }
                 }
                 else stats.Rejected++;
-                double factor = err > 0 ? 0.9 * Math.Pow(st.Tolerance / err, 0.25) : 2.0;
+                double factor = err > 0 ? StepSafety * Math.Pow(st.Tolerance / err, 0.25) : 2.0;
                 h *= Math.Min(2.0, Math.Max(0.5, factor));
+                if (!capOk) h = Math.Min(h, st.StateStepCap(a4, k5, StepSafety));   // the retry: at most the cap of the rejected step's end
                 if (guard > st.MaxSteps + 10) break;
             }
             return a;

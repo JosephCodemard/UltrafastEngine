@@ -537,8 +537,8 @@ Grid, carrier and solver accuracy.
 |---|---|---|
 | `CarrierResolvedFibre_AtTheDefaultTolerance_IsConverged` | self-convergence: the default tolerance (1e-6) against fixed RK4IP with 3200 steps (2.2e-7 from the tolerance-1e-12 run); the error estimate controls the error (before the cap: 2.3e-3) | 1e-5 (spectral L2) |
 | `CarrierResolvedFibre_ThatBroadensStrongly_IsConverged` (slow) | self-convergence: the default tolerance (1e-6) against fixed RK4IP with 16000 steps (about 1e-6 from converged) on a fibre whose spectrum broadens 20 times; the cap from the entrance field alone was 1.9e-3 away | 1e-5 (spectral L2) |
-| `Chi2OnlyMedium_DrivesNoCubicBand` | definition: a medium without a cubic term (chi(2) only, n2 = 0) drives e^2 only, so the cap sees no third-harmonic band | exact |
-| `MismatchStepCap_IsPiOverTheLargestDrivenMismatch` | definition: pi / max \|Im L_j - (omega_j / omega_c) Im L_c\| over the bins whose drive is at least the tolerance of the largest | 1e-15 |
+| `CarrierResolvedPlate_ThatBroadensWeakly_TakesFewSteps` | self-convergence: the default tolerance (1e-6) against fixed RK4IP with 2000 steps (7e-9 from 4000); step count against the measured 1349 (the drive-floor criterion took 96732) | 1e-6 (spectral L2); 4000 steps |
+| `MismatchStepCap_SamplesTheBandsWhoseAliasedDriveExceedsTheTolerance` | definition (Steppers.MismatchStepCap): the largest h whose unsampled entries (D_j h > pi) err by at most (1 + 2/pi) h \|\|N_unsampled\|\| <= tolerance \|\|a\|\| | 1e-15 |
 
 ## CarrierXpwTests
 

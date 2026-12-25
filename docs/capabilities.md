@@ -265,9 +265,9 @@ What is open in version 1.0.0, each with what to do about it. The
   physical size (the engine notes it on the element when 3 omega0 is in the band). Leave self-steepening on when harmonics matter ([Nonlinear](reference/nonlinear.md)).
 * **Spatial model at zero frequency.** The spatial (transverse) model keeps its drive off omega <= 0 as the 1-D model does, and raises the `zeroFrequency` flag when a spectrum reaches there (about one optical
   cycle, strong broadening). The GPU spatial kernel applies the same mask (tested against the CPU with 5 fs pulses and a plasma): for such pulses also compare with `physics.fieldMode: "carrier"` ([Nonlinear](reference/nonlinear.md)).
-* **Carrier-resolved run time.** The adaptive step is capped at π / D, where D is the largest phase mismatch that the field drives, and the cap
-  follows the spectrum along the element. A pulse that broadens strongly takes many steps (a 2 cm fibre at 20 kW: 12174 steps), and a looser
-  `tolerance` does not remove the cap. Use the envelope model when harmonics and the real field do not matter ([Nonlinear](reference/nonlinear.md#carrier-resolved-field-model)).
+* **Carrier-resolved run time.** The adaptive step must sample the phase mismatch of every generated wave that could change the result at the
+  requested `tolerance`, and the cap follows the spectrum along the element. A carrier-resolved run takes many more steps than the envelope model
+  (a 2 cm fibre at 20 kW: 1514 steps against 14; a 0.5 mm silica plate: 1349). Use the envelope model when harmonics and the real field do not matter ([Nonlinear](reference/nonlinear.md#carrier-resolved-field-model)).
 * **H₂ vibrational Raman gain.** The narrowband Q(1) Stokes gain at 532 nm and high density is 3.40 cm/GW, 15.5 % above Bischel and Dyer's
   measured 2.94 cm/GW. The catalogue values come from secondary sources; give ∂α/∂Q explicitly to match a measured gain ([Gases](reference/gases.md)).
 * **Carrier-resolved ionisation.** Electrons born at the field crests keep an excess of drift energy of about 110 / S² (S samples per cycle; 25 % at 21 samples). The run warns below 33 samples per cycle for argon-like cases; at lower field or higher ionisation potential the 10 % point lies at more samples and no warning is given. Raise `physics.fieldHarmonic` to 12 or more where the plasma's energy loss matters ([Ionisation](reference/ionization.md)).
