@@ -30,6 +30,7 @@ namespace UltrafastEngine.Physics
         {
             const double H = 0.4, A1 = 2.0 / 3.0, A2 = 0.4, A3 = 2.0 / 7.0;
             const int NMAX = 6;
+            if (double.IsNaN(x)) return x;   // Math.Sign throws on NaN; the caller reports a rate that is not finite
             double xx = Math.Abs(x);
             if (xx < 0.2) { double x2 = x * x; return x * (1 - A1 * x2 * (1 - A2 * x2 * (1 - A3 * x2))); }
             var c = new double[NMAX];

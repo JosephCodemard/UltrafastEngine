@@ -73,6 +73,9 @@ namespace UltrafastEngine.Tests
         [Test(Category = "plugins", Reference = "a flat power transmission T leaves T times the input energy", Tolerance = "1e-9")]
         public void Scaffold_BuildsLoadsAndAttenuates()
         {
+#if !NET
+            Assert.Skip("the scaffold builds a .NET 10 plugin against a .NET 10 engine; a net48 plugin needs UltrafastEngineNet48Dir (the scaffold's README)");
+#endif
             // a unique name: the engine keeps one assembly per simple name and one plugin per id in a process
             var name = "scaffold-" + Guid.NewGuid().ToString("N").Substring(0, 8);
             var tmp = TempFolder();
