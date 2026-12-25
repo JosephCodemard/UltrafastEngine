@@ -295,7 +295,7 @@ namespace UltrafastEngine.Physics
                     {
                     bool inf = double.IsInfinity(v);
                     // a field that has blown up shows as an infinite or a NaN intensity, depending on the runtime
-                    bool blown = double.IsNaN(I[i]) || double.IsInfinity(I[i]) || (inf && I[i] > 1e20);
+                    bool blown = !(I[i] <= 1e20);   // above any physical pulse, infinite or NaN
                     throw new ModelException(_origin + ": the rate is not finite (" + v.ToString(CultureInfo.InvariantCulture) + (inf || blown ? ", it overflowed" : "") + ") at sample " + i + " (t = " + (ctx.T != null && i < ctx.T.Length ? ctx.T[i].ToString("G4", CultureInfo.InvariantCulture) : "?") + " s, intensity there I = "
                         + I[i].ToString("G4", CultureInfo.InvariantCulture) + " W/m^2). An ionisation rate must be a finite number >= 0 in 1/s. "
                         + (blown ? "An intensity this far above any physical pulse means the field has already blown up numerically: the rate is so fast that it empties the ground state and the field in one step, and the blow-up fed back into the rate. Check the units of the rate (it is in 1/s, not 1/fs or 1/(m^3 s)), lower it, use a smaller propagation step, or set ionization.integrator \"rk4\" (or \"exponential\") so the density cannot overshoot within a step."
