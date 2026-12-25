@@ -187,7 +187,7 @@ package needs the compiled engine):
 | `ultrafast/`; `ultrafast/bin/hosted/` (managed engine, no plugin compiled in); `ultrafast/bin/cli/` (framework-dependent `ultrafast.dll` for the `ultrafast` console script); for each of the seven plugins `ultrafast_plugins/<id>/` (`plugin.json`, `README.md`, `lib/net10.0/*.dll`; no net48, no `.pdb` / `.xml`, never a ZOS-API file), its Python module at top level (`ultrafast_coatings/` ...) when it has one, and the entry point `[ultrafast.plugins] <id> = ultrafast_plugins.<id>` | numpy, clr_loader, matplotlib |
 
 The plugin extras (`[coatings]`, `[plugins]` ...) are empty and kept for older instructions; `all` adds SciencePlots and Pillow.
-`ultrafast_plugins` is a namespace package (no `__init__.py`). There are no `ultrafast-engine-<id>` distributions (decision PC10).
+`ultrafast_plugins` is a namespace package (no `__init__.py`). There are no `ultrafast-engine-<id>` distributions.
 The NativeAOT platform wheels (`python-native`) stay release assets: pip users need the .NET 10 runtime.
 **Check the wheel locally** (fresh virtual environments, no checkout on the path):
 `python build/package.py --python --plugins all --platform portable --no-archive --out dist`, then
