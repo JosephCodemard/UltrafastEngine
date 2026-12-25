@@ -3,7 +3,7 @@
 All timings come from the repository's speed page, which names the machine, the date and the script or test that
 produced each one. They show the order of magnitude, not a promise: they depend on the machine, the load and the problem.
 Where a bench was repeated, timings varied by a factor of two to three between repeats (the CPU figures most), and each
-GPU figure is one measurement. \code{ultrafast devices --benchmark} times your own devices.
+GPU figure is one measurement. \texttt{ultrafast devices -{}-benchmark} times your own devices.
 
 \paragraph{Machines.}
 \emph{Apple M3}: 8 cores, 16\,GB, macOS, .NET~10, Accelerate FFT.
@@ -13,7 +13,8 @@ GPU figure is one measurement. \code{ultrafast devices --benchmark} times your o
 
 \subsection{CPU: FFT providers and scaling}
 
-The CPU FFT is one process-wide provider: Apple Accelerate on macOS, FFTW on Windows and Linux when installed, and a
+On macOS the CPU takes its heavier maths from Apple's Accelerate by default (FFT, the radial transform through BLAS, the
+2-D transform). The CPU FFT is one process-wide provider: Apple Accelerate on macOS, FFTW on Windows and Linux when installed, and a
 managed implementation everywhere (radix-4 Stockham for powers of two, mixed radix and Bluestein otherwise) that is the
 only provider of the .NET Framework build. A native provider is used only after it reproduced the managed FFT on test
 vectors to a relative error below $10^{-12}$. Element-wise kernels use 128-bit SIMD (SSE2 on x64, NEON on ARM64).
@@ -34,6 +35,24 @@ $N$ & one run & $N$ & \code{parallel} 1 & \code{parallel} 4 & \code{parallel} 8 
 \end{tabular}
 \caption{Left: one run of the fibre (median of 5, first excluded). Right: whole-study time of a 200-point scan of the fibre length. Apple M3, 2026-11-18.}
 \label{tab:cpu}
+\end{table}
+
+Table~\ref{tab:accel} shows what the CPU maths library and the later transform changes gained on spatial problems.
+
+\begin{table}[H]
+\centering\footnotesize\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}lrr@{}}
+\toprule
+problem & before & now \\
+\midrule
+radial, 160 points $\times$ 2048, Kerr + Raman, 12 steps & 2.3--3.1\,s & 0.5--0.8\,s \\
+cartesian $64\times64\times1024$, vector, 12 steps & 29--43\,s & 17--18\,s \\
+cartesian $128\times128\times128$, vector, 12 steps & 12--14\,s & 11--12\,s \\
+supercontinuum example, $N=16384$ & 6.1--6.9\,s & 5.2--5.7\,s \\
+\bottomrule
+\end{tabular}
+\caption{CPU maths, Apple M3, 2026-12-23, double precision, with other work on the machine (single runs vary by up to 20\,\%).}
+\label{tab:accel}
 \end{table}
 
 \subsection{Parameter studies against a loop}
@@ -105,6 +124,12 @@ vector, $N=65536$ & 5.0\,s & 1.05\,s ($\times4.7$) & 0.50\,s ($\times9.9$) \\
 \label{tab:gpum3}
 \end{table}
 
+On the same Apple M3 a carrier-resolved 1\,mm silica plate (32768 field points, 471 steps) takes 5.6\,s on the CPU in
+double precision, 1.3\,s with OpenCL and 1.06\,s with Metal in single precision; with ionisation only the fields go to
+the device and the gain falls to 1.15--1.3 times. Single-precision OpenCL against the CPU in double on that machine gave
+2.7 against 23\,s for a radial plasma plate and 10 against 205\,s for a cartesian one. Carrier-resolved and spatial
+plasma paths were not timed on CUDA hardware.
+
 \subsection{Device ensembles for parameter studies}
 
 With a GPU back-end the points of a study run as one ensemble: every one-dimensional element of every point is integrated
@@ -116,7 +141,7 @@ and 1.9 to 3.0 times at $N=16384$. On this consumer card it matches a fully load
 
 \begin{table}[H]
 \centering\footnotesize\setlength{\tabcolsep}{3.5pt}
-\begin{tabular}{@{}lrrp{3.1cm}p{2.6cm}@{}}
+\begin{tabular}{@{}lrr>{\raggedright\arraybackslash}p{3.1cm}>{\raggedright\arraybackslash}p{2.6cm}@{}}
 \toprule
 case & CPU, par.\ 4 & CPU, par.\ 20 & GPU stream per point (CUDA / OpenCL) & GPU ensemble (CUDA / OpenCL) \\
 \midrule

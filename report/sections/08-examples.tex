@@ -1,6 +1,8 @@
 \section{Example gallery}\label{sec:examples}
 
-Every figure in this section is the overview figure (\code{hero.png}) of one of the repository's examples, redrawn by the example's own script from a fresh run; none is taken from a paper. Each example runs from the command line or from Python, and the numbers in its caption are the ones its README quotes and the continuous-integration job checks.
+The repository holds 81 worked examples, grouped from the simplest to the most advanced, and ten tutorials on one bench
+(a Yb post-compression stage at 1030\,nm), from a first run through the B-integral, the instruments, a multipass cell,
+fitting to recordings, scans, a coated mirror and contrast with delayed light. Every figure in this section is the overview figure (\code{hero.png}) of one of the repository's examples, redrawn by the example's own script from a fresh run; none is taken from a paper. Each example runs from the command line or from Python, and the numbers in its caption are the ones its README quotes and the continuous-integration job checks.
 
 \subsection{Getting started and fibres}
 
@@ -27,7 +29,7 @@ Every figure in this section is the overview figure (\code{hero.png}) of one of 
 \begin{figure}[H]
 \centering
 \includegraphics[width=0.8\textwidth]{figures/carrier-resolved.jpg}
-\caption{Carrier-resolved propagation (\code{Nonlinear/carrier-resolved}). A 60\,THz lab-time index modulation in 0.2\,mm of fused silica puts sidebands about 46\,dB below the peak near 691 and 951\,nm, at $f_0\pm f_m$.}
+\caption{Carrier-resolved propagation (\code{Nonlinear/carrier-resolved}). A 60\,fs, 0.1\,\textmu J pulse at 800\,nm crosses 0.2\,mm of fused silica with a 60\,THz lab-time index modulation; the sidebands at $f_0\pm f_m$ lie about 45 and 50\,dB below the peak near 689 and 952\,nm ($B=2.36$\,rad).}
 \end{figure}
 
 \begin{figure}[H]
@@ -45,7 +47,7 @@ Every figure in this section is the overview figure (\code{hero.png}) of one of 
 \begin{figure}[H]
 \centering
 \includegraphics[width=0.8\textwidth]{figures/ppln-dfg.jpg}
-\caption{Mid-infrared difference-frequency generation (\code{Nonlinear/ppln-dfg}). 1064\,nm pump and 1550\,nm signal generate 212\,nJ at 3.39\,\textmu m in 5\,mm of MgO:PPLN with 68\,\% pump depletion; checked against pyNLO to about 0.1\,\%.}
+\caption{Mid-infrared difference-frequency generation (\code{Nonlinear/ppln-dfg}). 1064\,nm pump and 1550\,nm signal generate 212\,nJ at 3.39\,\textmu m in 5\,mm of MgO:PPLN with 67\,\% pump depletion; checked against pyNLO to about 0.1\,\%.}
 \end{figure}
 
 \subsection{Laser systems and diagnostics}
@@ -59,7 +61,7 @@ Every figure in this section is the overview figure (\code{hero.png}) of one of 
 \begin{figure}[H]
 \centering
 \includegraphics[width=0.8\textwidth]{figures/yb-system.jpg}
-\caption{A complete Yb CPA laser system (\code{LaserSystems/yb-laser-system}). A SESAM Yb:YAG oscillator (1.08\,W, 871\,fs), a grating stretcher, an 8-pass amplifier at 10\,kHz and a compressor deliver 198\,\textmu J in 1.08\,ps, at the transform limit of the amplified spectrum (Strehl 0.99997).}
+\caption{A complete Yb CPA laser system (\code{LaserSystems/yb-laser-system}). A SESAM Yb:YAG oscillator (1.08\,W, 886\,fs), a grating stretcher, an 8-pass amplifier at 10\,kHz and a compressor deliver 198\,\textmu J in 1.09\,ps, at the transform limit of the amplified spectrum (Strehl 0.99946).}
 \end{figure}
 
 \begin{figure}[H]
@@ -94,7 +96,28 @@ Every figure in this section is the overview figure (\code{hero.png}) of one of 
 \caption{Cavities and coherence (\code{Branched/cavity-and-coherence}). A Fox--Li iteration finds the eigenmode of an apertured lens guide (radius 0.3877\,mm against 0.3876\,mm analytic), and a Gaussian--Schell beam of $M^2=2.5$ is 1.9 times larger than a coherent one after a Rayleigh range.}
 \end{figure}
 
-\subsection{Coatings and adaptive optics}
+\subsection{Coatings and adaptive optics}\label{sec:coatex}
+
+Table~\ref{tab:coatex} lists six of the coating examples, each checked against a closed form or an independent
+calculation.
+
+\begin{table}[H]
+\centering\tabsize
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{4.2cm}X@{}}
+\toprule
+example (\code{Coatings}) & result \\
+\midrule
+\code{bragg-ar} & a 25-layer mirror reflects $R=0.999721$; a MgF$_2$ quarter wave takes a BK7 face from 4.09 to 1.25\,\%, both equal to the closed forms \\
+\code{gires-tournois} & a group-delay swing of 164.8\,fs equal to the Airy formula to 0.1\,\% (with the penetration into the reflectors); four bounces stretch 200 to 307\,fs \\
+\code{monte-carlo-tolerance} & 2\,\% thickness errors give $R=1.820\pm0.094$\,\% at 800\,nm, equal to quadrature; the delta method fails at a quarter wave and near a resonance \\
+\code{nonlinear-mirror-mpc} & ten nonlinear bounces give $B=1.451$\,mrad; the three levels agree to 0.1\,\% at 300\,fs and 5\,\% at 30\,fs \\
+\code{coating-in-ner} & the coatings add 0.578$^\circ$ of ellipse rotation to the 5.1$^\circ$ of a silica plate \\
+\code{thermal-mirror} & 500\,W on a mirror absorbing $1.4\times10^{-4}$ heats it by 20.8\,K and bends it to 93.6\,m radius, as the half-space formulas give \\
+\bottomrule
+\end{tabularx}
+\caption{Coating examples.}
+\label{tab:coatex}
+\end{table}
 
 \begin{figure}[H]
 \centering

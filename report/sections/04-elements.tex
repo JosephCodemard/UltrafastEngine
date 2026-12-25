@@ -4,7 +4,7 @@ Every element type is declared once in the engine's schema, together with its ke
 reference, the JSON schemas and the Python types are generated from that declaration. Table~\ref{tab:elements} lists the
 element types of \ver.
 
-\begin{table}[H]
+\begin{table}[htbp]
 \centering\tabsize
 \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{3.6cm}X@{}}
 \toprule
@@ -17,6 +17,8 @@ element & what it models \\
 \code{gratingPair}, \code{prism} & Treacy grating pair (negative separation is a stretcher); prism with angular dispersion of the tracked beam \\
 \code{chirpedMirror} & GDD, TOD, FOD per bounce, optional GDD ripple \\
 \code{lens}, \code{aperture}, \code{mask}, \code{wavefront} & thin chromatic lens; hard or soft aperture; axicon, zone plate, vortex, slit, file masks; Zernike or random wavefront error \\
+\code{bidirectional} & forward and backward waves in one medium (Section~\ref{sec:backward}) \\
+\code{measuredField} & replaces the beam by a field built from a measured spectrum and spectral phase \\
 \code{filter}, \code{custom}, \code{ndFilter} & any spectral filter model; neutral-density filter with substrate and ghosts \\
 \code{waveplate}, \code{polarizer}, \code{rotator}, \code{thinFilmPolarizer}, \code{faradayRotator} & Jones-calculus polarisation optics: multi-order and zero-order waveplates, thin-film polarisers, non-reciprocal rotation \\
 \code{beamSplitter}, \code{polarizingSplitter}, \code{dichroic}, \code{leakMirror}, \code{delay} & splitting, recombination and delay in branched systems \\
@@ -35,7 +37,8 @@ element & what it models \\
 
 \paragraph{Customisation.} Every physical ingredient is a \emph{model}: data, an expression or a function in C\#, Python
 or C. A model can be replaced per material, per element or globally from the run specification, without editing the
-system file. User elements and user time responses receive the field. The FFT provider and the compute back-end are
+system file. Ionisation, recombination, avalanche and plasma-index laws and rate equations can be user functions too.
+User elements and user time responses receive the field. The FFT provider and the compute back-end are
 replaceable. Built-in material values carry a status in the catalogue; nonlinear coefficients, Raman times, gain cross
 sections and ionisation parameters are literature values with typical spreads of 10--30\,\% that the user can override.
 
@@ -46,7 +49,7 @@ modify the pulse. Every instrument is a device model: its parameters (resolution
 are declared with units and defaults, and every output carries a record of the value that was used. \ver{} has 24
 instrument kinds (Table~\ref{tab:instruments}); several of the same kind may sit anywhere.
 
-\begin{table}[H]
+\begin{table}[htbp]
 \centering\tabsize
 \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{3.9cm}X@{}}
 \toprule
@@ -64,7 +67,7 @@ instrument & reports \\
 \code{pulseSummary}, \code{compressor} & every scalar pulse metric; the GDD and TOD that maximise peak power, Strehl \\
 \code{conversion}, \code{phaseMatchingCurve}, \code{delayScan} & energy and photon bookkeeping of a crystal; $\mathrm{sinc}^2(\Delta kL/2)$ curves; output energy against aux-beam delay \\
 \code{beamProfile}, \code{camera}, \code{wavefrontSensor} & fluence against radius or in 2-D, second-moment radius, $M^2$; imaging and sensor model, Strehl ratio; wavefront and Zernike coefficients \\
-\code{wigner}, \code{fieldProbe}, \code{spaceTime} & virtual instruments \\
+\code{wigner}, \code{fieldProbe}, \code{spaceTime}, \code{sfaSpectrum} & virtual instruments, including the single-atom high-harmonic spectrum \\
 \bottomrule
 \end{tabularx}
 \caption{Instrument kinds. Every instrument can be compared with a recording (CSV, NPZ or JSON).}
@@ -72,12 +75,18 @@ instrument & reports \\
 \end{table}
 
 A detector model (presets, noise, dynamic range) belongs to every instrument. Mixed-precision GPU runs are refused when
-an instrument asks for more than 70\,dB of dynamic range (Section~\ref{sec:gpu}). Parameter studies (grid, random,
-Latin hypercube and Sobol scans), Nelder--Mead optimisation and local and Sobol sensitivities run with a frozen grid and a
-cached unchanged prefix of the system.
+an instrument asks for more than 70\,dB of dynamic range (Section~\ref{sec:gpu}).
+
+\subsection{Studies and optimisation}
+
+Parameter studies (grid, random, Latin hypercube and Sobol scans), local and Sobol sensitivities and optimisation run with
+a frozen grid and a cached unchanged prefix of the system. One optimiser library holds seven solvers (Nelder--Mead,
+L-BFGS-B, Levenberg--Marquardt, CMA-ES, differential evolution, multistart and Bayesian) with merit functions and
+constraints, used by studies, by the fitting plugin and from Python (\code{ultrafast.optimize}).
 
 \subsection{Calculators}
 
 Pure-Python calculators return first design numbers without a run: phase matching (\code{ultrafast crystal}),
 time--bandwidth product, transform limit and chirp (\code{ultrafast pulse}), Gaussian-beam and mode matching, nonlinear
-estimates such as the B-integral against air and the critical power, and the NER-filter closed form.
+estimates such as the B-integral against air and the critical power, and the NER-filter closed form. The
+\code{cellMode} command finds the Kerr-matched mode of a multipass cell (at the peak power of the pulse).

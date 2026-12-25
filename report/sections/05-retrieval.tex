@@ -31,5 +31,8 @@ traces on the retrieval grid and lies below about $5\times10^{-3}$ on clean data
 \citep{kane1993}), checked to 2\,\%. PCGPA recovers a chirped pulse from SD and PG traces within 3\,\% in duration and 6\,\%
 in GDD (ePIE 5\,\% and 8\,\%, median of three seeds), with the sign right. A double-FROG test with six starts gives the right
 time direction for both pulses, 6\,\% in GDD and 5\,\% in duration, in the spirit of Kida et al.\ \citep{kida2014}.
+When a multi-trace run does not converge, \code{multiFrog} also tries reversed time directions and keeps the best.
+A reference SHG trace plus one XFROG trace can still end in a wrong-direction minimum from the default start: widen
+\code{initialPhaseSpreadRad}, run several seeds or add the SHG-FROG of the test pulse.
 D-scan retrieval recovers phase to 5\,\% and the retrieved field is reused as a run input. Gerchberg--Saxton on a known phase
 gives the far field within 1\,\% and the phase rms within 0.1\,rad.

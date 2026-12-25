@@ -2,8 +2,8 @@
 
 `UltrafastEngine.pdf` (repository root) is a LaTeX report of about 40 pages: what the engine does, the model levels, the
 physics with its equations, elements, instruments, retrieval, the plugins (coatings, adaptive optics, GPU back-ends and
-others), the validation evidence (analytic and published references, twelve replicated papers), example figures and
-benchmarks. The source is in this folder.
+others), the validation evidence (analytic and published references, twelve replicated papers), example figures,
+benchmarks and limitations. The source is in this folder.
 
 ## Build
 
@@ -22,7 +22,7 @@ script adds to `PATH`); the document uses only packages of a basic TeX Live (no 
 | file | content |
 |---|---|
 | `UltrafastEngine.tex` | preamble, title, abstract, the list of sections |
-| `sections/01-introduction.tex` ... `10-summary.tex` | one file per section |
+| `sections/01-introduction.tex` ... `11-summary.tex` | one file per section |
 | `references.bib` | the published results the tests and the replication folders use |
 | `figures/*.jpg` | the example overview figures (`docs/examples/*/*/hero.png`), downsampled |
 | `make_figures.py` | rebuilds `figures/` from the examples (needs Pillow); the files are committed, so the build does not |

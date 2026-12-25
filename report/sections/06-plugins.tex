@@ -12,7 +12,7 @@ change what can be modelled or how fast are described below.
 plugin & purpose \\
 \midrule
 fitting & \code{transform} elements (fittable spectral phase and amplitude, energy, polarisation, replicas, phase noise, ASE pedestals, wavefront errors, with passivity, causality and smoothness constraints); fits to recorded instrument data with Levenberg--Marquardt, CMA-ES or MCMC, priors, instrument-response parameters, an influence map and provenance; backward propagation of a measured field to the input \\
-coatings & linear analysis of dielectric multilayers, design generators, tolerances, reverse engineering of measured mirrors, the nonlinear coating operator and two validation levels \\
+coatings & linear analysis of dielectric multilayers, design generators, tolerances, reverse engineering of measured mirrors, thermal effect of a mirror and two validation levels of the nonlinear coating \\
 ao & deformable mirror, SLM, spectral shaper and AOPDF elements; holography, wavefront-control and sensorless algorithms; closed-loop pulse shaping \\
 gpu & CUDA, OpenCL and Metal compute back-ends \\
 hitran & gas absorption and dispersion from HITRAN line lists (Voigt lines, partition sums) in air gaps and in the environment air, checked against HAPI for H$_2$O, CO$_2$ and O$_2$ \\
@@ -42,10 +42,15 @@ mirror gives 17 accepted stacks of 34 to 38 layers; their layers differ from the
 hidden $\gamma_c$ lies within 0.8 standard deviations of the ensemble mean at every wavelength from 840 to 1000\,nm
 (relative spread 7 to 26\,\%).
 
-\paragraph{Nonlinear coating in a propagation.} The Level~1 \code{coating} operator of a \code{transform} element
-applies the nonlinear phase of a mirror bounce, from the standing wave of the carrier in the high-index layers
-($\gamma_c(\lambda)$), together with free carriers, so a multi-pass cell with chirped mirrors includes the coating's own
-Kerr effect. The per-mirror report gives the B-integral of the bounce next to the rest of the pass and the damage margin.
+\paragraph{Nonlinear coating in a propagation.} A mirror or coated face can carry its own nonlinearity in the core
+engine; the fitting plugin's \code{coating} operator does the same in a \code{transform} element. The Kerr phase comes
+from the standing wave of the carrier in the high-index layers ($\gamma_c(\lambda)$, Level~1); free carriers come from
+the time-resolved internal field (Level~1.5, within 1.4\,\% of the FDTD's density and 5\,\% of its blue shift from
+30\,fs up on three test mirrors). Film laws ($n_4$, delayed Raman, multiphoton and Keldysh absorption), second harmonic
+of films and interfaces, thermal heating and bulge of a mirror, and layer indices that change in time are available.
+The Level~1 Kerr phase assumes that the stack answers at once: it is within 10\,\% of the FDTD only while the stack's
+largest group delay is below half the pulse duration (1.85 times the FDTD's $B$ for 30\,fs on a double-chirped mirror).
+The per-mirror report gives the B-integral of the bounce next to the rest of the pass and the damage margin.
 For a 60-layer double-chirped mirror, 40\,\textmu J and 300\,fs on a beam of 0.7\,mm, the B per bounce is 0.011\,rad, a quarter
 of the B of the 1.3\,m of air next to it.
 
@@ -79,6 +84,8 @@ at 50$^\circ$ and 62$^\circ$; the Gires--Tournois group delay, GDD and reflectio
 \citep{kuhl1986} to $10^{-6}$, $10^{-5}$ and $10^{-10}$; $R+T+A=1$ to $10^{-13}$; the Level~1 weight against a brute-force
 sliced transfer matrix to $2\times10^{-4}$; and a thick layer on a perfect conductor against $B=6k_0n_2IL$ to $10^{-6}$. The
 FDTD reflection converges at second order and agrees with the transfer matrix to $10^{-3}$ at 192 cells per wavelength.
+
+Six worked coating examples are listed with the other examples (Section~\ref{sec:coatex}).
 
 \subsection{Adaptive optics, beam shaping and pulse shaping}
 
@@ -118,12 +125,17 @@ self-test).
 
 A back-end receives a whole nonlinear segment (linear operator, nonlinear operator, length and stepper settings) and
 returns the field at its end, so the field stays on the device for all steps and the host reads back a few hundred
-numbers per step. The device runs one-dimensional envelope propagation (Kerr, Raman, self-steepening, vector fields, rotational
-Raman of gases, expression and two-photon responses compiled into kernels), radial and cartesian spatial envelope
-propagation with the paraxial or UPPE coupling, $\chi^{(2)}$ crystals in the one-dimensional and spatial models,
-ionisation, and the rate equations of gain media. Callbacks, position-dependent properties and carrier-resolved fields stay
-on the CPU, and a note says so. With \code{backend=auto} an element goes to the device only when it has at least 8192
-complex samples (1-D) or 32768 (spatial), since each step costs 50 to 150 kernel launches of a few microseconds.
+numbers per step. The device runs one-dimensional envelope propagation (Kerr and higher-order Kerr, $n_2$ across the
+spectrum, fibre effective area, Raman, self-steepening, vector fields, rotational Raman of gases, expression and
+two-photon responses compiled into kernels), radial and cartesian spatial envelope propagation with the paraxial or UPPE
+coupling and the plasma extensions, carrier-resolved fields (one component), $\chi^{(2)}$ crystals with ionisation and
+four-wave mixing, ionisation, and the rate-equation and full-model passes of gain media. Response callbacks, user plasma
+rules, position-dependent index or absorption, the longitudinal field, the bidirectional element, pointwise thin screens,
+vector carrier-resolved fields, Yudin--Ivanov ionisation and one-dimensional populations stay on the CPU, and a note
+says so. With \code{backend=auto} an element goes to the device only when it is large enough (8192 complex samples in
+1-D, 32768 spatial), since each step costs 50 to 150 kernel launches of a few microseconds; a 1-D element with a plasma
+stays on the CPU. Device paths added after 2026-12-01 are checked on PoCL (a CPU OpenCL device) and, in single
+precision, on an Apple GPU; they are not verified on CUDA hardware.
 
 Three precision settings exist. In double precision (the default) the result equals the CPU to rounding. With
 \code{mixed}, the nonlinear operator including its FFTs runs in single precision while the state, the linear step and the
@@ -131,7 +143,7 @@ Runge--Kutta combinations stay double. With \code{single}, the state is kept as 
 numbers, the linear propagator carries a correction of its rounded norm, and the step error uses the exact embedded
 difference, which lets devices without double precision (Apple GPUs) run envelope and $\chi^{(2)}$ elements. Both reduced
 modes warn with the expected error and are refused when an instrument asks for more than 70\,dB of dynamic range. Parameter
-studies run their points as one device ensemble, and \code{compute.devices} splits an ensemble over several devices with a
+studies (in double precision) run their points as one device ensemble, and \code{compute.devices} splits an ensemble over several devices with a
 result that equals the one-device result bit for bit. Optional limits on threads, host memory, device memory and the
 fraction of time the device may be busy are available for shared workstations. Section~\ref{sec:bench} gives measured
 accuracy and speed.
@@ -143,6 +155,6 @@ amplitude, energy, polarisation, replicas and phase noise; a fit to the instrume
 (simulated, inferred, believed) with an influence map; and a fitted system file for new inputs. Fits batch the conditions
 of one evaluation and the points of a Jacobian into shared device launches, and a content-keyed cache answers repeated
 evaluations. The twin plugin builds on it: a multi-condition fit, validation against held-out conditions, credible
-bands, a planner for the next measurement and drift tracking. The hitran plugin gives line-by-line air with ring-down
+bands, a planner for the next measurement and drift tracking; the agent server exposes it as tools. The hitran plugin gives line-by-line air with ring-down
 carried by \code{grid.tail}; real H$_2$O and CO$_2$ lines (202\,412) on a 2\,ns grid take 0.66\,s on 8 threads for one line
 sum (Apple M3, 2026-11-30).

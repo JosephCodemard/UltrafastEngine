@@ -4,10 +4,11 @@ UltrafastEngine \ver{} models an ultrashort pulse through a complete table-top s
 question needs. The temporal envelope is the default and the cheapest; Gaussian beam tracking, full transverse fields and
 the unidirectional pulse-propagation equation are chosen per element without changing the system file. The physics
 (generalised nonlinear Schr\"odinger equation with vector Kerr and tensor Raman response, carrier-resolved fields,
-$\chi^{(2)}$ mixing, ionisation and plasma, saturable gain, diffraction and self-focusing) rests on stated equations, and
+$\chi^{(2)}$ mixing, ionisation and plasma, gas Raman response, saturable gain, diffraction and self-focusing, backward
+waves and THz in restricted forms) rests on stated equations, and
 each piece is tested against an analytic result, a published value or another code. Energy is accounted for exactly. Twelve
-published papers are reproduced with the engine, with every difference traced to an unstated input, a printed number or a
-model limit. Instruments, retrieval, coatings, adaptive optics, fitting and digital twins turn the model into a tool for
+published papers are reproduced in full or in part, with the differences recorded and, where possible, traced to an
+unstated input, a printed number or a model limit. Section~\ref{sec:limits} says where the models stop. Instruments, retrieval, coatings, adaptive optics, fitting and digital twins turn the model into a tool for
 laboratory work, and GPU back-ends for CUDA, OpenCL and Metal speed up large grids and parameter studies on the machines
 for which timings are recorded in Section~\ref{sec:bench}.
 

@@ -1,0 +1,38 @@
+\section{Limitations}\label{sec:limits}
+
+The list below is the short form of the documentation's capabilities page, which says for each item what to do about it.
+
+\paragraph{Layout and geometry.} There is no ray tracing: prism pairs and Martinez stretchers need traced group delay.
+Light travels one way everywhere except in the \code{bidirectional} element, which has no Raman, plasma, $\chi^{(2)}$,
+self-steepening, second polarisation or spatial model. Where beams meet in a branched system, the mode overlap assumes
+simple Gaussian beams at one plane. Fibres are single-mode, and no fibre database is included.
+
+\paragraph{Beams.} One-dimensional elements do not change the beam shape: self-focusing above the critical power and
+aberrations need a transverse model. The tracked beam stays Gaussian with simple astigmatism. Curved faces on the
+transverse field are thin sag screens, whose spherical aberration differs from Seidel theory (by factors of 2.14 and 0.556
+for the two bendings of a plano-convex lens); crystal and gain grids get no face screens. Stress birefringence of a gain
+rod is a beam average, and amplifier spontaneous emission is one-dimensional.
+
+\paragraph{Physics.} THz is one-dimensional, carried as a plane wave, and built-in THz data cover GaP only. The
+carrier-resolved model is scalar except in cubic crystals and plasmas, takes many more steps than the envelope model, and
+its Raman index ignores the $2\omega_0$ part of the field squared. With \code{selfSteepening} off it gives a third harmonic
+of a third of the physical size. Electrons born at field crests keep excess drift energy when the field is sampled
+coarsely; raise \code{physics.fieldHarmonic} to 12 or more where the plasma's energy loss matters. Stimulated Brillouin
+scattering, a separate Stokes band and cross-beam energy transfer are not modelled. The exact UPPE option is
+forward-only and not yet checked against a published focused-Kerr reference at high numerical aperture.
+
+\paragraph{Data.} Nonlinear coefficients, Raman times, gain cross sections and ionisation parameters are literature values
+with typical spreads of 10--30\,\%; override them for quantitative work. The CS$_2$ and BaF$_2$ nonlinear values are not
+checked against original sources, and the gas vibrational Raman data are secondary.
+
+\paragraph{Numerics.} Reduced GPU precision is refused above 70\,dB of dynamic range. Domain-resolved quasi-phase matching
+at the default tolerance is about $4\times10^{-4}$ from the converged field. The transverse profile of a spatial element
+is stored at 48 frequencies by default: converge it before quoting a part in a thousand. The memory estimate is a planning
+figure; the peak of a large spatial run can be several times higher. Chaotic cases with a large B-integral differ in the
+last digits between machines.
+
+\paragraph{Hardware and software.} The test suite runs in continuous integration on Linux and Windows and by hand on macOS
+and Windows with an NVIDIA RTX 3060~Ti; AMD and Intel OpenCL devices and data-centre NVIDIA cards are not covered, and GPU
+paths added after 2026-12-01 are not verified on CUDA hardware. The Zemax plugin is tested against a simulated ZOS-API
+only; the checks that need a licensed OpticStudio, including the sign of the optical path difference, are listed in the
+plugin's hardware checklist.
