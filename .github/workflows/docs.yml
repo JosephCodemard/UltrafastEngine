@@ -20,6 +20,10 @@ on:
         description: "Publish the current branch as version 'dev' to gh-pages (creates the branch the first time; does not move 'latest')"
         type: boolean
         default: false
+      publish_version:
+        description: "Publish the current branch as this final version (e.g. 1.0.0), alias 'latest', without a tag (the maintainer's decision; a later tag replaces it)"
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -45,7 +49,7 @@ jobs:
 
   publish:
     name: Publish this version (mike)
-    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.publish_dev)
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && (inputs.publish_dev || inputs.publish_version != ''))
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -66,11 +70,16 @@ jobs:
       - name: Install MkDocs and mike
         run: pip install mkdocs pymdown-extensions mike
       - name: Publish
+        env:
+          PUBLISH_VERSION: ${{ inputs.publish_version }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          v="${GITHUB_REF_NAME#v}"
-          if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
+          v="${PUBLISH_VERSION:-${GITHUB_REF_NAME#v}}"
+          if [[ -n "$PUBLISH_VERSION" && ! "$PUBLISH_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::publish_version must be a final version X.Y.Z, not $PUBLISH_VERSION"; exit 1
+          fi
+          if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" && -z "$PUBLISH_VERSION" ]]; then
             mike deploy --push dev
             # The site root needs a redirect page: until a release has set 'latest' as the default, the default is 'dev'.
             git fetch origin gh-pages
