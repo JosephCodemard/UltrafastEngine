@@ -623,7 +623,7 @@
 (for example <a href="../../tutorials/10-air-delayed-light-contrast/">tutorial 10</a>). <strong>The data files are not in the
 repository.</strong> HITRAN is distributed under its own <a href="https://hitran.org/terms-of-use/">terms of use</a>; this project never
 redistributes it. You download the lines yourself, once:</p>
-<pre class="highlight"><code class="language-bash">pip install hitran-api                          # or: pip install "ultrafast-engine[hitran]"
+<pre class="highlight"><code class="language-bash">pip install hitran-api                          # the HITRAN API is not a dependency of ultrafast-engine
 python3 docs/assets/hitran/fetch_subset.py      # needs a network connection</code></pre>
 <p>The script uses the downloader of the hitran plugin (<code>ultrafast_hitran.download</code>) and writes these files here. They are
 ignored by git (<code>docs/assets/hitran/*.csv</code>, and the HAPI cache <code>hapi_db/</code>).</p>
@@ -679,7 +679,7 @@ starts):</p>
   Built with <a href="https://www.mkdocs.org/">MkDocs</a> using a <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a> provided by <a href="https://readthedocs.org">Read the Docs</a>.
 </footer>
   <p class="uf-build" style="text-align: center; margin: 1em 0 0; font-size: 85%; opacity: 0.75;">
-    Built from commit <a href="https://github.com/JosephCodemard/UltrafastEngine/commit/4b72c360a0f1c5df97a487fd774b5d1642d1e4c6"><code>4b72c36</code></a> (2026-12-25 09:26 UTC); site built 2026-12-25 09:45 UTC.
+    Built from commit <a href="https://github.com/JosephCodemard/UltrafastEngine/commit/1be47157df6cbc55145687de54bac63df463e422"><code>1be4715</code></a> (2026-12-25 12:51 UTC); site built 2026-12-25 12:52 UTC.
   </p>
   <p style="text-align: center; margin: 1.6em 0 0.4em;">
     <a href="https://github.com/JosephCodemard/UltrafastEngine"><img src="../../img/logo/ultrafast-logo-long.svg" alt="UltrafastEngine" height="40"></a>

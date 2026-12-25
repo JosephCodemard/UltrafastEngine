@@ -1895,18 +1895,18 @@ Framework 4.8/Mono). In Visual Studio set it as start-up project and press Ctrl+
 <td>exact</td>
 </tr>
 <tr>
-<td>plugins by pip extras (<code>test_packaging_extras.py</code>, 16)</td>
-<td>every plugin has an extra pinning <code>ultrafast-engine-&lt;id&gt;==</code> the version, <code>plugins</code> / <code>all</code> hold all seven, an alpha <code>UF_WHEEL_VERSION</code> rewrites the pins; the hosted engine compiles no plugin in; a plugin wheel's layout (<code>ultrafast_plugins/&lt;id&gt;</code>, net10.0 only, no <code>.pdb</code> / <code>.xml</code>, top-level module, entry point), its Requires-Dist (never the core; twin pins fitting), no ZOS-API file; wheel-plugin discovery through entry points, the engine plugin path, top-level import, the version warning; the <code>ultrafast</code> command with a stand-in <code>dotnet</code> and without one; <code>install.py</code> asks pip for the extra of every selected plugin</td>
+<td>plugins of the pip wheel (<code>test_packaging_extras.py</code>, 15)</td>
+<td>the older extra names are kept, are empty and name no other engine distribution; an alpha <code>UF_WHEEL_VERSION</code> changes the version only; the hosted engine compiles no plugin in; the plugin layout in the wheel (<code>ultrafast_plugins/&lt;id&gt;</code>, net10.0 only, no <code>.pdb</code> / <code>.xml</code>, top-level module), no ZOS-API file; wheel-plugin discovery through entry points, the engine plugin path, top-level import; the <code>ultrafast</code> command with a stand-in <code>dotnet</code> and without one; <code>install.py</code> asks pip for the extra of every selected plugin</td>
 <td>exact</td>
 </tr>
 <tr>
-<td>installed wheels (<code>test_packaging_wheels.py</code>, 4, opt-in: <code>UF_WHEEL_DIR</code>)</td>
-<td>fresh virtual environments from the built wheels: <code>[]</code>, <code>[coatings]</code>, <code>[twin]</code>, <code>[coatings,hitran]</code> install exactly those plugin wheels; Python and <code>ultrafast plugins list</code> see exactly them; the core runs a system and names <code>ultrafast-engine[fitting]</code> for a <code>transform</code>; a 15-pair quarter-wave stack reflects R &gt; 0.99 at its design wavelength; <code>ultrafast command coatings.material</code></td>
+<td>installed wheel (<code>test_packaging_wheels.py</code>, 3, opt-in: <code>UF_WHEEL_DIR</code>)</td>
+<td>the one wheel holds all seven plugins, their entry points and no ZOS-API file; in fresh virtual environments, <code>[]</code> and <code>[coatings,hitran]</code> install only <code>ultrafast-engine</code>; Python and <code>ultrafast plugins list</code> see each plugin once; a system runs; a 15-pair quarter-wave stack reflects R &gt; 0.99 at its design wavelength; <code>ultrafast command coatings.material</code></td>
 <td>exact</td>
 </tr>
 <tr>
 <td>installers end to end (<code>test_packaging_installers.py</code>, 3, opt-in: <code>UF_WHEEL_DIR</code>)</td>
-<td><code>install.py --find-links &lt;wheels&gt; --plugins coating</code> installs the core and the coatings wheel and nothing else; <code>ultrafast command coatings.bragg</code> / <code>coatings.response</code> answer the quarter-wave closed form R (15 pairs of explicit indices 2.1 / 1.45 on 1.52, 800 nm); <code>test_coatings_plugin.py</code> passes against the installed packages (<code>ULTRAFAST_TEST_INSTALLED=1</code>: no checkout on the path); <code>--all-plugins</code> installs all seven, an unknown plugin and an empty wheel folder are errors, the core alone names the missing extra; a real release folder (<code>package.py --components cli python plugins.coatings</code>, <code>release_components.py checksums</code>) installs with <code>install.sh</code> (program and plugin folder) and <code>install.py --include python --plugins coatings</code></td>
+<td><code>install.py --find-links &lt;wheels&gt; --plugins coating</code> installs the wheel; <code>ultrafast command coatings.bragg</code> / <code>coatings.response</code> answer the quarter-wave closed form R (15 pairs of explicit indices 2.1 / 1.45 on 1.52, 800 nm); <code>test_coatings_plugin.py</code> passes against the installed packages (<code>ULTRAFAST_TEST_INSTALLED=1</code>: no checkout on the path); without plugin names every plugin is there, an unknown plugin and an empty wheel folder are errors; a real release folder (<code>package.py --components cli python plugins.coatings</code>, <code>release_components.py checksums</code>) installs with <code>install.sh</code> (program and plugin folder) and <code>install.py --include python --plugins coatings</code></td>
 <td>1e-9 on R</td>
 </tr>
 <tr>
@@ -2164,7 +2164,7 @@ Prefer small grids (N &lt;= 4096) and mark anything over ~10 s as <code>[Test(Sl
   Built with <a href="https://www.mkdocs.org/">MkDocs</a> using a <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a> provided by <a href="https://readthedocs.org">Read the Docs</a>.
 </footer>
   <p class="uf-build" style="text-align: center; margin: 1em 0 0; font-size: 85%; opacity: 0.75;">
-    Built from commit <a href="https://github.com/JosephCodemard/UltrafastEngine/commit/4b72c360a0f1c5df97a487fd774b5d1642d1e4c6"><code>4b72c36</code></a> (2026-12-25 09:26 UTC); site built 2026-12-25 09:45 UTC.
+    Built from commit <a href="https://github.com/JosephCodemard/UltrafastEngine/commit/1be47157df6cbc55145687de54bac63df463e422"><code>1be4715</code></a> (2026-12-25 12:51 UTC); site built 2026-12-25 12:52 UTC.
   </p>
   <p style="text-align: center; margin: 1.6em 0 0.4em;">
     <a href="https://github.com/JosephCodemard/UltrafastEngine"><img src="../../img/logo/ultrafast-logo-long.svg" alt="UltrafastEngine" height="40"></a>

@@ -1146,7 +1146,7 @@ dictionaries).</p>
 <h3 id="class-plugininfo">class <code>PluginInfo</code><a class="headerlink" href="#class-plugininfo" title="Permanent link">&para;</a></h3>
 <p>An installed plugin folder (from its <code>plugin.json</code>).</p>
 <h3 id="wheel_plugin_folders-listpath"><code>wheel_plugin_folders() -&gt; List[Path]</code><a class="headerlink" href="#wheel_plugin_folders-listpath" title="Permanent link">&para;</a></h3>
-<p>Plugin folders installed by pip (plugin wheels), in a stable order: the entry points of group <code>ultrafast.plugins</code> (located without importing anything), then <code>&lt;sys.path entry&gt;/ultrafast_plugins/&lt;id&gt;/</code>.</p>
+<p>Plugin folders installed by pip (inside the wheel), in a stable order: the entry points of group <code>ultrafast.plugins</code> (located without importing anything), then <code>&lt;sys.path entry&gt;/ultrafast_plugins/&lt;id&gt;/</code>.</p>
 <h3 id="engine_plugin_pathenv-optionaldictstr-str-none-optionalstr"><code>engine_plugin_path(env: Optional[Dict[str, str]] = None) -&gt; Optional[str]</code><a class="headerlink" href="#engine_plugin_pathenv-optionaldictstr-str-none-optionalstr" title="Permanent link">&para;</a></h3>
 <p><code>ULTRAFAST_PLUGIN_PATH</code> for the C# engine: the parent folders of :func:<code>wheel_plugin_folders</code> put before the value already in <code>env</code> (default <code>os.environ</code>), duplicates removed. None when there is nothing to add.</p>
 <h3 id="search_paths-listpath"><code>search_paths() -&gt; List[Path]</code><a class="headerlink" href="#search_paths-listpath" title="Permanent link">&para;</a></h3>
@@ -1432,7 +1432,7 @@ dictionaries).</p>
   Built with <a href="https://www.mkdocs.org/">MkDocs</a> using a <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a> provided by <a href="https://readthedocs.org">Read the Docs</a>.
 </footer>
   <p class="uf-build" style="text-align: center; margin: 1em 0 0; font-size: 85%; opacity: 0.75;">
-    Built from commit <a href="https://github.com/JosephCodemard/UltrafastEngine/commit/4b72c360a0f1c5df97a487fd774b5d1642d1e4c6"><code>4b72c36</code></a> (2026-12-25 09:26 UTC); site built 2026-12-25 09:45 UTC.
+    Built from commit <a href="https://github.com/JosephCodemard/UltrafastEngine/commit/1be47157df6cbc55145687de54bac63df463e422"><code>1be4715</code></a> (2026-12-25 12:51 UTC); site built 2026-12-25 12:52 UTC.
   </p>
   <p style="text-align: center; margin: 1.6em 0 0.4em;">
     <a href="https://github.com/JosephCodemard/UltrafastEngine"><img src="../../img/logo/ultrafast-logo-long.svg" alt="UltrafastEngine" height="40"></a>

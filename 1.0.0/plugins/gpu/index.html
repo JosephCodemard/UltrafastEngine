@@ -645,8 +645,7 @@
 </tr>
 </tbody>
 </table>
-<p>Install it with <code>pip install "ultrafast-engine[gpu]"</code>. The names <code>[cuda]</code>, <code>[opencl]</code> and <code>[metal]</code> install the same plugin with all three
-back-ends. The CPU needs no extra: on a Mac the engine already uses Apple Accelerate.</p>
+<p>It comes with <code>pip install ultrafast-engine</code> (the older names <code>[gpu]</code>, <code>[cuda]</code>, <code>[opencl]</code> and <code>[metal]</code> are still accepted and add nothing). The CPU needs no extra: on a Mac the engine already uses Apple Accelerate.</p>
 <p>Nothing is linked at build time: the plugin loads on every machine and reports what it found. Without a GPU the
 back-ends say why they are unavailable and every run stays on the CPU. Results on the device agree with the CPU to
 rounding (the same schemes and arithmetic; ~1e-15 relative in the self-test).</p>
@@ -1322,7 +1321,7 @@ OCL_ICD_VENDORS=~/.icd dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/Ul
   Built with <a href="https://www.mkdocs.org/">MkDocs</a> using a <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a> provided by <a href="https://readthedocs.org">Read the Docs</a>.
 </footer>
   <p class="uf-build" style="text-align: center; margin: 1em 0 0; font-size: 85%; opacity: 0.75;">
-    Built from commit <a href="https://github.com/JosephCodemard/UltrafastEngine/commit/4b72c360a0f1c5df97a487fd774b5d1642d1e4c6"><code>4b72c36</code></a> (2026-12-25 09:26 UTC); site built 2026-12-25 09:45 UTC.
+    Built from commit <a href="https://github.com/JosephCodemard/UltrafastEngine/commit/1be47157df6cbc55145687de54bac63df463e422"><code>1be4715</code></a> (2026-12-25 12:51 UTC); site built 2026-12-25 12:52 UTC.
   </p>
   <p style="text-align: center; margin: 1.6em 0 0.4em;">
     <a href="https://github.com/JosephCodemard/UltrafastEngine"><img src="../../img/logo/ultrafast-logo-long.svg" alt="UltrafastEngine" height="40"></a>
