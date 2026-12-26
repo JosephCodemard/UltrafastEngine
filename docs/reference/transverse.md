@@ -403,10 +403,19 @@ in the example, 9 samples) and the correlation length of the seed; the box (4 be
 ### Collapse to 1-D, and what the 1-D quantities mean
 
 The pulse's 1-D spectrum after a spatial element is the spectrum **integrated over the beam** (exact energy) with
-the phase of the area-weighted field. So `output_power_w`, spectra and instruments describe the whole beam, as a
-power meter or a spectrometer with a large integrating aperture would see it; spatially varying chirp or
-spectra show up as a reduced temporal Strehl, not in the 1-D phase. The true peak fluence is
-`elements[i].peakFluenceOutJPerM2` / the `beamProfile` instrument.
+the phase of the area-weighted field. Energy and spectra therefore describe the whole beam, as a power meter or a
+spectrometer with a large integrating aperture would see it.
+
+**Quantities against time do not.** `output_power_w`, pulse widths, autocorrelations, FROG traces and compression
+results after a spatial element are those of one pulse with that spectrum and that single phase. They are not the sum of
+the intensity over the beam. The two agree while the pulse has nearly the same shape everywhere in the beam. They differ
+when the chirp or spectrum varies across the beam: after a 4 mm fused-silica plate at B = 3 rad and -1000 fs^2, the
+single pulse is 203 fs wide and the integral over the beam 124 fs. The `spaceTime` key `beamIntegratedFwhmS` is the
+width of the single pulse, despite its name.
+
+For the beam-integrated power against time, take the `spaceTime` instrument's `intensity_w_m2` (position by time) and
+integrate it over the beam area (radial: weight 2 pi r). `onAxisFwhmS` and `fwhm_s` are local values and are not
+affected. The true peak fluence is `elements[i].peakFluenceOutJPerM2` / the `beamProfile` instrument.
 
 ### The Kerr lens in numbers
 
