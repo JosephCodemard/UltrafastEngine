@@ -22,8 +22,8 @@
     {"key": "ordersReached", "value": "separations up to 32 mm, order about 125,000 for Cd green", "where": "p. 107", "status": "read"}
   ],
   "assumptions": [
-    "Lossless mirrors of power reflectance R, joined by an engine loop (ringDown); the paper's silver absorbs, so its I0 is below the incident intensity. Not modelled.",
+    "Lossless mirrors of power reflectance R, joined by an engine loop (ringDown); a second case has silver films (engine bulk constants, vacuum on both sides, thickness chosen so that R = 0.8 at Cd green; the paper gives none).",
     "Each spectral line is strictly monochromatic and the lines are mutually incoherent: one cw run per line, intensities added.",
-    "Normal incidence (Delta = 2 e), one plate spacing; fringes in convergent light (rings), white-light superposition fringes and standard films are not simulated."
+    "Normal incidence (Delta = 2 e), one plate spacing; fringes in convergent light (rings), white-light superposition fringes and standard films are not simulated (a ring-down loop in a transverse run is refused)."
   ]
 }

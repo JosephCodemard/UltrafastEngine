@@ -633,26 +633,38 @@ figures and a handful of numbers. The PDF and its figures are not in the reposit
   times 30 (mixing of divergent rays), and the blue only appears for rays at theta &gt;= theta_0 (a crescent in the far field).
   Photon ratios (red photons per blue photon): quartz 5e12 collimated, 6e10 focused; KDP 3e9 and 1e6. The authors say these depend on the laser's coherence.</li>
 </ul>
-<h2 id="what-was-run-runpy-fast-tier-about-4-min-full-tier-about-8-min">What was run (<code>run.py</code>, fast tier about 4 min, full tier about 8 min)<a class="headerlink" href="#what-was-run-runpy-fast-tier-about-4-min-full-tier-about-8-min" title="Permanent link">&para;</a></h2>
+<h2 id="what-was-run-runpy-fast-tier-about-5-min-full-tier-about-10-min">What was run (<code>run.py</code>, fast tier about 5 min, full tier about 10 min)<a class="headerlink" href="#what-was-run-runpy-fast-tier-about-5-min-full-tier-about-10-min" title="Permanent link">&para;</a></h2>
 <ol>
 <li><strong>Quartz.</strong> A user crystal with Ghosh (1999) quartz indices (the same as the engine's <code>Quartz</code> material), SHG o o -&gt; o at 694.3 nm (ruby wavelength assumed),
    thickness scanned from 0 to 60 um; then the 0.782 mm plate at rotations 0-40 degrees, modelled as the path d / cos(theta_r).
-   The stepper tolerance is the default (1e-6).</li>
+   The envelope of the rotation curve also uses the plate's tilted end faces (<code>faces: {tiltDeg}</code>, s polarisation) and the larger beam
+   area inside the plate after refraction. The stepper tolerance is the default (1e-6).</li>
 <li><strong>KDP.</strong> Phase-matching calculator and <code>crystal</code> element at the matched angle: theta_0, phi_0, the phi dependence, the angular width of 1.5 mm.</li>
 <li><strong>Focusing.</strong> 1.5 mm KDP in the cartesian transverse model (walk-off included), collimated (w0 300 um) and focused (w0 20 um), angle scan.
-   The beam sizes are assumptions. The paper gives none.</li>
+   The beam sizes are assumptions. The paper gives none. The full tier also images the far field of the focused blue light.</li>
 </ol>
 <p><img alt="Quartz fringes against thickness" src="figures/quartz-fringes.png" /></p>
 <p>Engine SHG against plate thickness divided by L^2 (blue) lies on sin^2(dk L / 2) (dashed). The dotted lines are 13.9 um apart, the paper's spacing.</p>
 <p><img alt="Quartz plate rotation" src="figures/quartz-rotation.png" /></p>
 <p>Blue light against tilt for the 0.782 mm plate. Blue: engine with path d / cos(theta_r) and the normal-incidence mismatch. Dashed: the exact oblique formula
 dk_z = (4 pi / lambda)(sqrt(n_2w^2 - sin^2 theta) - sqrt(n_w^2 - sin^2 theta)). The paper's curve (Fig. 1) is not redrawn. It shows about the same
-pattern of fringes getting closer together, but its envelope also has Fresnel and geometry factors that the engine does not have.</p>
+pattern of fringes getting closer together.</p>
+<p><img alt="Quartz envelope" src="figures/quartz-envelope.png" /></p>
+<p>The same plate with tilted faces. The engine's Fresnel loss agrees with the s-polarised transmission at both faces,
+T_w^2 T_2w, to 0.01 % at 20 degrees and 0.2 % at 40 degrees. With the beam area grown by refraction the blue light at 40 degrees is
+0.74 of that at normal incidence for equal fringe phase. The area is our input (the engine takes the plane-wave radius as given).
+The fringe phase is still that of the path d / cos(theta_r). The paper's envelope is not compared quantitatively (only its figure
+shows it).</p>
 <p><img alt="KDP angles" src="figures/kdp-angles.png" /></p>
 <p>Left: SH against azimuth at the matched theta. The dots are the engine, the line is sin^2(2 phi); all 19 points lie on it. Right: the angle tuning of
 a 1.5 mm plate (plane wave, 0.25 degree wide); the band is the paper's theta_0 = 52 +- 2 degrees.</p>
 <p><img alt="Focused against collimated" src="figures/kdp-focus.png" /></p>
 <p>Conversion against detuning of theta, each curve normalised to its peak.</p>
+<p><img alt="Far field" src="figures/kdp-far-field.png" /></p>
+<p>Far field of the focused blue light at detunings of -0.2, 0 and +0.2 degrees. The phase-matched direction shows as a stripe that
+moves with the detuning (centroid +3.8, +0.4 and -3.0 mrad in the walk-off plane). The stripe is straight: it bends by less than
+0.001 mrad. The paper's crescent (Fig. 3) needs the curvature of the index surface across the other plane, which the engine does
+not include.</p>
 <h3 id="paper-against-ours">Paper against ours<a class="headerlink" href="#paper-against-ours" title="Permanent link">&para;</a></h3>
 <table>
 <thead>
@@ -687,6 +699,12 @@ a 1.5 mm plate (plane wave, 0.25 degree wide); the band is the paper's theta_0 =
 <td>not counted (read off Fig. 1)</td>
 <td>6 maxima, path model and exact oblique formula agree on the count; total phase differs 2 %</td>
 <td>consistent</td>
+</tr>
+<tr>
+<td>tilted plate, envelope</td>
+<td>Fig. 1 (read off)</td>
+<td>Fresnel loss of the engine's tilted faces = T_w^2 T_2w to 0.2 %; with the beam area, 0.74 at 40 degrees against 0 degrees</td>
+<td>not compared (figure only)</td>
 </tr>
 <tr>
 <td>KDP theta_0</td>
@@ -744,11 +762,12 @@ drive any second-order polarisation (d33 = 0), so "z" here probably is not the o
 15 times narrower (225 times smaller in area): the 1/area law holds to a factor 0.54, the rest being lost to the beam's angular spread (0.64 degrees for a 20 um waist, more than the 0.27 degree
 acceptance). The paper's extra factor 30 from "mixing of divergent rays" does not appear; this is not a contradiction, because
 the 1962 beams were multimode, uncollimated ruby-laser beams. The engine has no model of the second-order index surface curvature, only the walk-off term, and the
-far-field crescent (Fig. 3) is not extracted.</p>
+far-field pattern is a straight stripe, not the crescent of Fig. 3.</p>
 <h2 id="what-is-missing">What is missing<a class="headerlink" href="#what-is-missing" title="Permanent link">&para;</a></h2>
 <ul>
-<li>Fresnel factors and refraction at a tilted face (engine has normal incidence), so the envelope of Fig. 1 is not reproduced, only the fringe positions.</li>
-<li>The far-field blue pattern of Fig. 3 (the crescent bounded at theta_0), and the paper's photon-ratio table.</li>
+<li>Phase matching along the refracted direction in the tilted plate (the crystal keeps its normal-incidence mismatch; the path length
+  is set by hand).</li>
+<li>The crescent of Fig. 3 (bounded at theta_0; needs the index-surface curvature), and the paper's photon-ratio table.</li>
 </ul>
 <h2 id="how-well-the-science-matched">How well the science matched<a class="headerlink" href="#how-well-the-science-matched" title="Permanent link">&para;</a></h2>
 <table>
@@ -779,9 +798,9 @@ far-field crescent (Fig. 3) is not extracted.</p>
 <tr>
 <td>fringes of the tilted plate</td>
 <td>read off Fig. 1</td>
-<td>6 maxima over 0-40 degrees; path model and exact oblique formula agree</td>
+<td>6 maxima over 0-40 degrees; path model and exact oblique formula agree; Fresnel envelope from tilted faces</td>
 <td>partly</td>
-<td>engine has normal incidence only (engine limitation: no oblique incidence, no Fresnel factors), so only the fringe positions</td>
+<td>the crystal does not phase-match along the refracted direction (the path is set by hand); the paper gives the envelope only as a figure</td>
 </tr>
 <tr>
 <td>KDP phase-matching angle</td>
@@ -828,14 +847,14 @@ far-field crescent (Fig. 3) is not extracted.</p>
 <tr>
 <td>far-field crescent, photon-ratio table</td>
 <td>p. 22, Fig. 3</td>
-<td>not extracted</td>
-<td>not compared</td>
-<td>needs a far-field detector on the cartesian run</td>
+<td>straight stripe that moves with detuning; table not computed</td>
+<td>does not (crescent)</td>
+<td>engine limitation: no index-surface curvature in the cartesian chi(2) model; no beam data for the table</td>
 </tr>
 </tbody>
 </table>
 <p>Overall: the dispersion physics (the fringe period and the sin^2 law) is reproduced to 1.4 % and the KDP angles and azimuth law are reproduced; two engine defects that this replication exposed (an erratic effective nonlinearity in the KDP element and the stepper's accuracy in a thick, strongly mismatched crystal) are fixed in the engine, and the workarounds are gone. The focusing part is only qualitative because the paper gives no beam data. To close the gap one needs the
-paper's beam geometry and coherence, oblique incidence with Fresnel factors, and a far-field detector for the crescent.</p>
+paper's beam geometry and coherence, phase matching along the refracted direction and the index-surface curvature for the crescent.</p>
               
 
             </div>
@@ -855,7 +874,7 @@ paper's beam geometry and coherence, oblique incidence with Fresnel factors, and
   Built with <a href="https://www.mkdocs.org/">MkDocs</a> using a <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a> provided by <a href="https://readthedocs.org">Read the Docs</a>.
 </footer>
   <p class="uf-build" style="text-align: center; margin: 1em 0 0; font-size: 85%; opacity: 0.75;">
-    Built from commit <a href="https://github.com/JosephCodemard/UltrafastEngine/commit/1be47157df6cbc55145687de54bac63df463e422"><code>1be4715</code></a> (2026-12-25 12:51 UTC); site built 2026-12-25 12:52 UTC.
+    Built from commit <a href="https://github.com/JosephCodemard/UltrafastEngine/commit/5458505f6cb4bfa208f300ab226faa8bec834b8e"><code>5458505</code></a> (2026-12-26 17:56 UTC); site built 2026-12-26 19:09 UTC.
   </p>
   <p style="text-align: center; margin: 1.6em 0 0.4em;">
     <a href="https://github.com/JosephCodemard/UltrafastEngine"><img src="../../img/logo/ultrafast-logo-long.svg" alt="UltrafastEngine" height="40"></a>

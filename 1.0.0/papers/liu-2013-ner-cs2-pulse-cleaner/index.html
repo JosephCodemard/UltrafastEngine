@@ -687,7 +687,7 @@ Experiment-like case (808 nm, 70 fs, 2 mm CS2): transmissivity against intensity
 <tr>
 <td>transmissivity at optimum</td>
 <td>30 % measured (optics losses)</td>
-<td>0.66 (not comparable)</td>
+<td>0.66 (beam centre); Gaussian beam: 0.30 at 320 GW/cm2</td>
 </tr>
 <tr>
 <td>cleaned width, no dispersion</td>
@@ -726,21 +726,70 @@ The same experiment with the built-in CS2 (orange) and with the instantaneous us
 (electronic n2 = 3e-19). With the delayed part the transmissivity is higher at every intensity (0.32 against 0.27 at 150 GW/cm2, 0.72 against 0.63 at 320), the
 maximum 0.85 exceeds the 0.71 limit of Eq. (1) (likely because the delayed index flattens the rotation across the pulse; not separated), and the optimum moves up to about 560 GW/cm2. This is a
 sensitivity result with unverified response values, not a statement about the paper's cell; the width problem below is not cured (171 fs).</p>
+<h2 id="a-beam-instead-of-a-plane-wave">A beam instead of a plane wave<a class="headerlink" href="#a-beam-instead-of-a-plane-wave" title="Permanent link">&para;</a></h2>
+<p>The paper's 6 mJ, 70 fs and 320 GW/cm2 fix the area of a Gaussian beam: 0.25 cm2, a 1/e^2 radius of 4 mm (the Gaussian shape is our
+assumption). <code>run.py</code> runs the cell in the radial model with that beam and both polarisations. Over 2 mm the beam neither diffracts nor
+focuses noticeably, so the result must equal the average of 1-D runs over the beam; it does (transmissivity 0.298 against 0.300, a
+hard check).</p>
+<table>
+<thead>
+<tr>
+<th>at 320 GW/cm2</th>
+<th>paper</th>
+<th>1-D (beam centre)</th>
+<th>Gaussian beam</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>transmissivity, instantaneous Kerr</td>
+<td>30 % measured</td>
+<td>0.63</td>
+<td>0.30</td>
+</tr>
+<tr>
+<td>transmissivity, built-in CS2</td>
+<td></td>
+<td>0.72</td>
+<td>0.35</td>
+</tr>
+<tr>
+<td>cleaned FWHM, instantaneous Kerr</td>
+<td>about 60 fs</td>
+<td>158 fs</td>
+<td>119 fs</td>
+</tr>
+<tr>
+<td>cleaned FWHM, built-in CS2</td>
+<td></td>
+<td>171 fs</td>
+<td>129 fs</td>
+</tr>
+</tbody>
+</table>
+<p>The beam accounts for the factor of two in transmissivity: the wings rotate the ellipse less than the centre. The agreement with 30 %
+should not be read as exact, because the paper's figure includes losses in its optics, which it does not quantify, and does not give the
+beam shape. The pulse is narrower than in 1-D but still twice the paper's 60 fs. With the beam, the transmissivity keeps rising to 0.45
+near 600 GW/cm2.</p>
+<p>The widths in this table are from the power summed over the beam (the average of 1-D runs). The output power of the radial run
+(<code>output_power_x_w</code> + <code>output_power_y_w</code>) is also integrated over the beam, after the output's wavefront curvature is removed; it
+reads 117 fs at 320 GW/cm2 against 119 fs for the average of 1-D runs, which has no diffraction.</p>
 <h2 id="what-does-not-reproduce">What does not reproduce<a class="headerlink" href="#what-does-not-reproduce" title="Permanent link">&para;</a></h2>
 <ul>
 <li><strong>Cleaned pulse width.</strong> With CS2's own dispersion the engine's cleaned pulse is 158 fs (input 70 fs), not ~60 fs. Debugging: the
-  engine agrees with an independent numpy split-step to 1e-3 (peak) and exactly (width); with the cell shortened to 10 um at the same
+  Gaussian beam gives 119 fs. In 1-D the engine agrees with an independent numpy split-step to 1e-3 (peak) and exactly (width); with the cell shortened to 10 um at the same
   B the width is 70 fs and the narrowing 0.89 matches the paper's trend. So it is the 1-D physics with 436 fs2 of GDD (from the
-  Kedenburg formula, not cross-checked) and B = 15 rad, which Eq. (1) neglects. Open: the real focused beam, the quartz cell, and the
+  Kedenburg formula, not cross-checked) and B = 15 rad, which Eq. (1) neglects. Open: the real beam shape, the quartz cell, and the
   paper's pulse chirp are not modelled. Not an engine bug.</li>
 <li><strong>Intensity optimum</strong> is 23 % above 320 GW/cm2, inside the paper's n2 uncertainty (+-20 %), and depends on the unstated beam
-  definition. The 30 % measured transmission includes optics losses and is not compared.</li>
+  definition. The 30 % measured transmission includes optics losses; the Gaussian-beam value (0.30) is compared as a soft check.</li>
 <li><strong>Delayed response.</strong> <code>anisotropicFraction</code> acts on the delayed response: <code>T</code> of the chain changes with it (b = 0 / 1 / 1.5: 0.073 / 0.416 / 0.543,
   hard check), and the built-in CS2 uses it. Its response values are not checked against a source.</li>
-<li>The experiment has P/Pcr ~ 4e5 (6 mJ, 70 fs); self-focusing is outside a 1-D model. The implied beam area at 320 GW/cm2 is 0.25 cm2.</li>
+<li>The experiment has P/Pcr ~ 4e5 (6 mJ, 70 fs). A smooth 4 mm beam does not collapse in 2 mm of CS2, but small-scale filamentation of a
+  real beam is not modelled (the radial model is axisymmetric).</li>
 </ul>
 <h2 id="run">Run<a class="headerlink" href="#run" title="Permanent link">&para;</a></h2>
-<p><code>python run.py --tier fast</code> (~3.5 min: the built-in CS2 sweep uses a 32768-point grid) or <code>--tier full --figures</code>; <code>python3 build/paper_check.py liu-2013-ner-cs2-pulse-cleaner</code>: 14 checks, 13 pass, 1 soft-fail (the cleaned width).</p>
+<p><code>python run.py --tier fast</code> (~3.5 min: the built-in CS2 sweep uses a 32768-point grid) or <code>--tier full --figures</code> (~5 min); <code>python3 build/paper_check.py liu-2013-ner-cs2-pulse-cleaner</code>: 16 checks, 15 pass, 1 soft-fail (the cleaned width).</p>
 <h2 id="how-well-the-science-matched">How well the science matched<a class="headerlink" href="#how-well-the-science-matched" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -796,25 +845,25 @@ sensitivity result with unverified response values, not a statement about the pa
 <td>paper does not say which plane/definition of intensity (assumption); n2 uncertainty; instantaneous Kerr only</td>
 </tr>
 <tr>
-<td>transmissivity at optimum</td>
+<td>transmissivity at 320 GW/cm2</td>
 <td>30 % measured</td>
-<td>0.66</td>
-<td>not comparable</td>
-<td>optics losses, polariser, beam profile not given (assumption)</td>
+<td>Gaussian beam 0.30 (beam centre 0.63)</td>
+<td>agrees</td>
+<td>Gaussian shape assumed; optics losses not given</td>
 </tr>
 <tr>
 <td>cleaned pulse width</td>
 <td>about 60 fs from 70</td>
-<td>62 fs without dispersion (0.89 x); 158 fs with CS2's GDD (171 fs with built-in CS2)</td>
+<td>62 fs without dispersion (0.89 x); with CS2's GDD 158 fs at the centre, 119 fs for the Gaussian beam</td>
 <td>does not</td>
-<td>paper does not state chirp, cell material/length details or beam; 1-D engine (engine limitation: focused beam, B = 15 rad with 436 fs2 of GDD not modelled spatially); Kedenburg GDD not cross-checked</td>
+<td>chirp, cell windows and beam shape not given; Kedenburg GDD not cross-checked</td>
 </tr>
 <tr>
-<td>contrast 3 orders, 60 fs, spectrum and beam profile (Fig. 5-6)</td>
+<td>contrast 3 orders, spectrum and beam profile (Fig. 5-6)</td>
 <td>measured</td>
 <td>not comparable / not compared</td>
 <td>not compared (figure only)</td>
-<td>needs scatter, ER and plate data; the spatial part needs the radial model with the unknown beam</td>
+<td>needs scatter, ER and plate data</td>
 </tr>
 <tr>
 <td>delayed orientational response of CS2</td>
@@ -825,10 +874,10 @@ sensitivity result with unverified response values, not a statement about the pa
 </tr>
 </tbody>
 </table>
-<p>Overall: the paper's theory (Eq. 1, Eq. 2, the angle and phase optimum, the contrast gain) is reproduced quantitatively once the convention is derived, and the optimum angle
-and order of the optimum intensity of the experiment follow. The experimental pulse width (60 fs) and the 30 % transmission do not, and the data to test them (chirp,
-beam profile, optics losses, which intensity) are not in the paper; the single hard mismatch is the width, where the 1-D plane-wave model with CS2 dispersion
-gives 158 fs. Closing it needs the real focused-beam geometry (radial model with the measured beam), verified CS2 GDD and response, and the input chirp.</p>
+<p>Overall: the paper's theory (Eq. 1, Eq. 2, the angle and phase optimum, the contrast gain) is reproduced quantitatively once the
+convention is derived, the optimum angle and the order of the optimum intensity of the experiment follow, and a Gaussian beam gives the
+measured 30 % transmission. The 60 fs pulse width does not follow (119 fs); testing it needs the measured beam, a verified CS2
+dispersion and response, and the input chirp.</p>
               
 
             </div>
@@ -848,7 +897,7 @@ gives 158 fs. Closing it needs the real focused-beam geometry (radial model with
   Built with <a href="https://www.mkdocs.org/">MkDocs</a> using a <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a> provided by <a href="https://readthedocs.org">Read the Docs</a>.
 </footer>
   <p class="uf-build" style="text-align: center; margin: 1em 0 0; font-size: 85%; opacity: 0.75;">
-    Built from commit <a href="https://github.com/JosephCodemard/UltrafastEngine/commit/1be47157df6cbc55145687de54bac63df463e422"><code>1be4715</code></a> (2026-12-25 12:51 UTC); site built 2026-12-25 12:52 UTC.
+    Built from commit <a href="https://github.com/JosephCodemard/UltrafastEngine/commit/5458505f6cb4bfa208f300ab226faa8bec834b8e"><code>5458505</code></a> (2026-12-26 17:56 UTC); site built 2026-12-26 19:09 UTC.
   </p>
   <p style="text-align: center; margin: 1.6em 0 0.4em;">
     <a href="https://github.com/JosephCodemard/UltrafastEngine"><img src="../../img/logo/ultrafast-logo-long.svg" alt="UltrafastEngine" height="40"></a>

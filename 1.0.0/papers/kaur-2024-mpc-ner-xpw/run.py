@@ -183,6 +183,23 @@ def xpw_perp(r, beta_deg):
     return float(q / (p + q))
 
 
+def xpw_radial(npass, cut, beta_deg, w, energy, radial=True):
+    """XPW share and energy transmission with the input along x and the crystals turned by -beta, so the cross-polarised wave is the
+    y component. radial=True: the radial (Hankel) model, which averages over the Gaussian beam (no free space between the plates).
+    The y share of the output power is exact in the radial model; a projection of the 1-D fields onto other axes is not, because x and
+    y have different beam shapes."""
+    s = xpw_system(npass, cut, w=w)
+    for e in s["elements"]:
+        if e["type"] == "bulk":
+            e["kerrAzimuthDeg"] = -float(beta_deg)
+    sp = xpw_spec(0.0, energy)
+    if radial:
+        sp["physics"]["transverse"] = {"model": "radial", "points": 64, "spectralSamples": 96}
+    r = uf.run(s, sp)
+    px, py = np.asarray(r["output_power_x_w"]).sum(), np.asarray(r["output_power_y_w"]).sum()
+    return float(py / (px + py)), r.summary["totals"]["energyTransmission"]
+
+
 def xpw_energy_for_b(b_target, w=100e-6, length=1e-3, tau=100e-15):
     """Pulse energy for which one `length` of BaF2 in a beam of radius w has B = k0 n2 I0 L = b_target (low-conversion regime)."""
     n2 = float(uf.command({"command": "materials.show", "name": "BaF2"})["n2"])
@@ -373,6 +390,21 @@ def main():
     numbers["zeroRef"] = 0.0
     xpw_plots_data.update(dict(betas=betas, low=low, passes=passes, xp=xp))
 
+    # radial XPW: the average over a Gaussian beam. At low conversion the share goes as I^2, and the energy-weighted average of I^2 over
+    # a Gaussian beam is 1/3 of the axial value, which is what the 1-D model computes.
+    e_low = 1e-6
+    numbers["xpwRadialOver1D_lowB"] = (xpw_radial(1, [0, 1, 1], 25.5, 1.41e-3, e_low)[0]
+                                       / xpw_radial(1, [0, 1, 1], 25.5, 1.41e-3, e_low, radial=False)[0])
+    if not fast:
+        rp = [1, 2, 4, 8, 12, 16]
+        for wname, w in (("w840", 840e-6), ("w1410", 1.41e-3), ("w2500", 2.5e-3)):
+            curve = [xpw_radial(n, [0, 1, 1], 25.5, w, E_IN) for n in rp]
+            f001, _ = xpw_radial(16, [0, 0, 1], 22.5, w, E_IN)
+            numbers["xpwRadial_%s_011_internal16" % wname] = curve[-1][0]
+            numbers["xpwRadial_%s_011_overall16" % wname] = curve[-1][0] * curve[-1][1]
+            numbers["xpwRadial_%s_001_internal16" % wname] = f001
+            xpw_plots_data.setdefault("radial", {})[wname] = (rp, [c[0] for c in curve])
+
     # Argon n2 and critical power the engine uses
     numbers["arN2_1bar_m2W"] = float(uf.command({"command": "materials.show", "name": "Ar"})["n2"])
     numbers["paperCeiling"] = 0.75
@@ -434,6 +466,8 @@ def plots(p, b_axis, ana, pr_axis, scans, pr_c, sc, chk, nb, sc29=None, pr_e=Non
             if cn != "011":
                 continue
             ax[1].plot(xd["passes"], [100 * v for v in yi], "o-", ms=3, label="internal, [011], plate beam radius %s" % {"w840": "0.84 mm", "w1410": "1.41 mm", "w2500": "2.5 mm"}[wn])
+        for (wn, (rp, y)), c in zip(xd.get("radial", {}).items(), (BLUE, ORANGE, AQUA)):
+            ax[1].plot(rp, [100 * v for v in y], "s--", ms=3, color=c, label="radial beam average, %s" % {"w840": "0.84 mm", "w1410": "1.41 mm", "w2500": "2.5 mm"}[wn])
         ax[1].plot([16], [65], "D", color=REF, ms=8, label="paper: 65 % internal, 16 passes (p. 8)")
         ax[1].plot([16], [57], "s", color=REF, ms=8, label="paper: 57 % internal (measured, p. 8)")
         ax[1].set_xlabel("passes through the two BaF2 plates")

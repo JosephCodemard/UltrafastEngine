@@ -632,7 +632,7 @@
 <div class="tabbed-block">
 <pre class="highlight"><code class="language-bash">ultrafast run lens-radial-b.ufs run.json -o results
 python lens_radial_b.py                               # B(r) of the flat and convex plates; hero.png</code></pre>
-<pre class="highlight"><code>  energy 0.01 J (T = 100.00 %), FWHM 104.4 fs (TL 40.31 fs), peak 8.965E+10 W, B = 4.06 rad</code></pre>
+<pre class="highlight"><code>  energy 0.01 J (T = 100.00 %), FWHM 99.89 fs (TL 40.31 fs), peak 9.39E+10 W, B = 4.06 rad</code></pre>
 </div>
 <div class="tabbed-block">
 <p><!-- snippet -->
@@ -703,7 +703,7 @@ assert np.max(np.abs(b_flat / (b_axis * gauss) - 1)) &lt; 1.5e-2, "flat plate: B
 assert np.max(np.abs(b_curved / b_flat / t_over_d - 1)) &lt; 5e-3, "B(r) / B_flat(r) = t(r) / d"
 assert abs(b_spatial / b_1d - 1) &lt; 5e-3 and abs(b_curved[0] / b_1d - 1) &lt; 1.5e-2, "on-axis B: spatial = 1-D"
 print("checks passed")</code></pre></p>
-<pre class="highlight"><code>energy 0.01 J (T = 100.00 %), FWHM 104.4 fs (TL 40.31 fs), peak 8.965E+10 W, B = 4.06 rad
+<pre class="highlight"><code>energy 0.01 J (T = 100.00 %), FWHM 99.89 fs (TL 40.31 fs), peak 9.39E+10 W, B = 4.06 rad
 B on the axis: closed form 4.0537 rad; flat plate, spatial summary 4.0534; convex plate: 1-D model 4.0564, spatial summary 4.0561, pinhole spectrum 4.0218
 r (mm)  t/d     B flat   B convex  B convex / B flat   closed form B(r)
  0.00   1.0000  4.0218   4.0218    1.0000              4.0564
@@ -741,7 +741,7 @@ checks passed</code></pre>
   Built with <a href="https://www.mkdocs.org/">MkDocs</a> using a <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a> provided by <a href="https://readthedocs.org">Read the Docs</a>.
 </footer>
   <p class="uf-build" style="text-align: center; margin: 1em 0 0; font-size: 85%; opacity: 0.75;">
-    Built from commit <a href="https://github.com/JosephCodemard/UltrafastEngine/commit/1be47157df6cbc55145687de54bac63df463e422"><code>1be4715</code></a> (2026-12-25 12:51 UTC); site built 2026-12-25 12:52 UTC.
+    Built from commit <a href="https://github.com/JosephCodemard/UltrafastEngine/commit/5458505f6cb4bfa208f300ab226faa8bec834b8e"><code>5458505</code></a> (2026-12-26 17:56 UTC); site built 2026-12-26 19:09 UTC.
   </p>
   <p style="text-align: center; margin: 1.6em 0 0.4em;">
     <a href="https://github.com/JosephCodemard/UltrafastEngine"><img src="../../../img/logo/ultrafast-logo-long.svg" alt="UltrafastEngine" height="40"></a>

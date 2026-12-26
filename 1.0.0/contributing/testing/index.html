@@ -715,6 +715,11 @@ Framework 4.8/Mono). In Visual Studio set it as start-up project and press Ctrl+
 <td>1e-12; 2e-3; 1e-3 (reached 3.4e-4); 1e-3 (reached 3e-6)</td>
 </tr>
 <tr>
+<td>beam-integrated readings (<code>BeamIntegratedTests</code>, 11)</td>
+<td>GDD growing as r^2 across a Gaussian beam: power = sum of the chirped Gaussian pulses, autocorrelation = sum of the point autocorrelations (sqrt 2 tau each), FROG marginal, finite-acceptance and interferometric (8:1) autocorrelations, d-scan width; a spherical wavefront and a tilt are removed as by collimation and steering; a separable profile reads the 1-D field bit for bit; temporal Strehl &lt;= 1, energy, modes = points; light off the profile's carrier keeps the 1-D field; a continuous wave reads the 1-D field; a weak far-off floor does not widen the trace window; radial SPM plate (B about 3) after a compressor against the integral of the <code>spaceTime</code> map</td>
+<td>1e-9 ... 2 %</td>
+</tr>
+<tr>
 <td>tilted faces (<code>FaceTiltTests</code>, 14; <code>python/tests/test_faces.py</code>, 3 more)</td>
 <td><code>tiltDeg</code> / <code>"brewster"</code>, <code>wedgeDeg</code>, prism faces: a Brewster slab transmits p fully and s as the Born &amp; Wolf product per frequency; a Brewster plate's tracked beam advances by Kogelnik's L / n³ (x) and L / n (y) for a bulk piece with Brewster faces and for a plate at Brewster's angle; the Brewster slab's ghost is s only (r_s⁴) with the plate delay 2 n_g d cos θ / c; a wedge deviates by a − arcsin(n sin a) (also tilted: t_B − arcsin(n sin(θ_int + wedge))); a thin wedge's angular dispersion a d(n_g / n_air) / dλ; a prism through faces equals the prism before faces (bare and ideal faces) and reports the classical deviation; an AR-coated prism transmits the transfer-matrix product of its two faces at their angles, s and p; the carrier phase and delay an amplifier reports include its faces (arg t and d arg t / dω per crossing); an amplifier's dispersive faces enter the time window (one pass = the faces on a zero-length bulk piece, three passes = 3 x); the tracked beam's x tilt after a wedge equals the reported deviation (towards the thick end) and two opposite wedges cancel; negative tilts and wedges mirror the positive case (deviation odd, transmitted field the same); a Brewster back face behind a 10° front face transmits p fully at the carrier and the Born &amp; Wolf product per frequency; zero tilt is normal incidence bit for bit; errors naming the keys; Python <code>face(tilt_deg=)</code>, <code>faces(tilt_deg=)</code>, <code>bulk(wedge_deg=)</code>, <code>prism(faces=)</code>, a wedge's deviation and Brewster faces through the engine</td>
 <td>1e-12 (deviation 1e-9, angular dispersion 1e-6, amplifier phase 1e-10, delay 1e-6) / exact</td>
@@ -1915,6 +1920,21 @@ Framework 4.8/Mono). In Visual Studio set it as start-up project and press Ctrl+
 <td>exact</td>
 </tr>
 <tr>
+<td>native wheel plugins and wheels from sources (<code>test_packaging_extras.py</code>, +2)</td>
+<td>the NativeAOT wheel lists the five compiled-in plugins, holds their Python modules and no assembly; a wheel build of a source tree without engine stops with the fix, an editable install does not</td>
+<td>exact</td>
+</tr>
+<tr>
+<td>release notes and installer descriptions (<code>test_release.py</code>, +2)</td>
+<td>the "Which file do I need?" table matches every release file and is the same in <code>docs/install.md</code>; <code>--list</code> descriptions are those of <code>plugin.json</code></td>
+<td>exact</td>
+</tr>
+<tr>
+<td><code>install.bat</code> on Windows (<code>test_install_scripts.py</code>, +1, Windows only)</td>
+<td>install of the program and one plugin from a release folder, <code>--version</code> in pre-release form, <code>--list</code>, uninstall</td>
+<td>exact</td>
+</tr>
+<tr>
 <td>cross-code</td>
 <td>N ~ 2.4 higher-order soliton with TOD and self-steepening vs <strong>pyNLO</strong>: bulk medium and <code>fiber</code> element, no Raman, Blow-Wood Raman, Lin-Agrawal Raman (pyNLO's weights), flat gain</td>
 <td>&lt; 0.3 % (gain 0.5 %)</td>
@@ -2106,11 +2126,11 @@ that did not attach cannot pass as 100 %.</p>
 <tbody>
 <tr>
 <td>C# tests (<code>--slow</code>, net10.0)</td>
-<td>2003 passed, 0 failed, 2 skipped (two HITRAN checks that need ULTRAFAST_HITRAN_BENCH or ULTRAFAST_HITRAN_VALIDATE_DIR); one full run on macOS arm64; net48 on Mono is run in CI</td>
+<td>2017 passed, 0 failed, 2 skipped (two HITRAN checks that need ULTRAFAST_HITRAN_BENCH or ULTRAFAST_HITRAN_VALIDATE_DIR); one full run on macOS arm64; net48 on Mono is run in CI</td>
 </tr>
 <tr>
 <td>Python tests (<code>python/tests</code>, with pyNLO)</td>
-<td>925 passed, 0 failed, 14 skipped; one full run with <code>ULTRAFAST_SLOW=1</code>; the skips are wheel and release checks that need built artefacts, the Windows-only install check, the native-library checks and the optional <code>nevergrad</code></td>
+<td>927 passed, 0 failed, 14 skipped; one full run with <code>ULTRAFAST_SLOW=1</code>; the skips are wheel and release checks that need built artefacts, the Windows-only install check, the native-library checks and the optional <code>nevergrad</code></td>
 </tr>
 <tr>
 <td>component checks (<code>tests/components/</code>)</td>
@@ -2164,7 +2184,7 @@ Prefer small grids (N &lt;= 4096) and mark anything over ~10 s as <code>[Test(Sl
   Built with <a href="https://www.mkdocs.org/">MkDocs</a> using a <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a> provided by <a href="https://readthedocs.org">Read the Docs</a>.
 </footer>
   <p class="uf-build" style="text-align: center; margin: 1em 0 0; font-size: 85%; opacity: 0.75;">
-    Built from commit <a href="https://github.com/JosephCodemard/UltrafastEngine/commit/1be47157df6cbc55145687de54bac63df463e422"><code>1be4715</code></a> (2026-12-25 12:51 UTC); site built 2026-12-25 12:52 UTC.
+    Built from commit <a href="https://github.com/JosephCodemard/UltrafastEngine/commit/5458505f6cb4bfa208f300ab226faa8bec834b8e"><code>5458505</code></a> (2026-12-26 17:56 UTC); site built 2026-12-26 19:09 UTC.
   </p>
   <p style="text-align: center; margin: 1.6em 0 0.4em;">
     <a href="https://github.com/JosephCodemard/UltrafastEngine"><img src="../../img/logo/ultrafast-logo-long.svg" alt="UltrafastEngine" height="40"></a>

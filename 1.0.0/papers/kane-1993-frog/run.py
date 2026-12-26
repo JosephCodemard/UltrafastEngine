@@ -3,8 +3,8 @@
     python run.py --tier fast|full [--figures]
 
 The engine supplies the pulses (chirped Gaussian, Kerr-broadened pulse, a pulse built from a spectrum) and its own FROG
-instrument (`shg`, `pg`); the engine has no self-diffraction (SD) FROG, so the SD trace |FT[E^2(t) E*(t-tau)]|^2 of the
-paper's geometry is computed here from the engine's complex field. Physics sign convention of the engine:
+instrument (`shg`, `pg`, `sd`, the last being the paper's self-diffraction geometry) with PCGPA and ePIE retrieval. The SD
+trace |FT[E^2(t) E*(t-tau)]|^2 is also computed here from the engine's complex field, as an independent cross-check. Physics sign convention of the engine:
 A(t) exp(-i w0 t), instantaneous frequency w(t) = -d arg(A)/dt, transform kernel exp(+i W t) (docs/concepts.md).
 """
 import os

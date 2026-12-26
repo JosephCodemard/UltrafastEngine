@@ -118,6 +118,22 @@
    "expected": 29.44,
    "tolerance": 0.3,
    "source": "calculator output (engine) vs independent formula"
+  },
+  {
+   "id": "tilted quartz faces, 20 deg: SH with faces over without = T_s(w)^2 T_s(2w)",
+   "kind": "number",
+   "key": "tiltFresnel_engine_over_analytic_20deg",
+   "expected": 1.0,
+   "tolerance": 0.005,
+   "source": "Fresnel s transmission of both faces"
+  },
+  {
+   "id": "tilted quartz faces, 40 deg: SH with faces over without = T_s(w)^2 T_s(2w)",
+   "kind": "number",
+   "key": "tiltFresnel_engine_over_analytic_40deg",
+   "expected": 1.0,
+   "tolerance": 0.005,
+   "source": "Fresnel s transmission of both faces"
   }
  ]
 }

@@ -1167,10 +1167,47 @@ use a short time window and the <a href="../../plugins/gpu/">GPU plugin</a> (<co
 in the example, 9 samples) and the correlation length of the seed; the box (4 beam radii) must hold the beam. <a href="../../examples/Nonlinear/small-scale-self-focusing/">Example 29</a>.</p>
 <h3 id="collapse-to-1-d-and-what-the-1-d-quantities-mean">Collapse to 1-D, and what the 1-D quantities mean<a class="headerlink" href="#collapse-to-1-d-and-what-the-1-d-quantities-mean" title="Permanent link">&para;</a></h3>
 <p>The pulse's 1-D spectrum after a spatial element is the spectrum <strong>integrated over the beam</strong> (exact energy) with
-the phase of the area-weighted field. So <code>output_power_w</code>, spectra and instruments describe the whole beam, as a
-power meter or a spectrometer with a large integrating aperture would see it; spatially varying chirp or
-spectra show up as a reduced temporal Strehl, not in the 1-D phase. The true peak fluence is
-<code>elements[i].peakFluenceOutJPerM2</code> / the <code>beamProfile</code> instrument.</p>
+the phase of the area-weighted field. Energy and spectra therefore describe the whole beam, as a power meter or a
+spectrometer with a large integrating aperture would see it.</p>
+<p><strong>Quantities against time are integrated over the beam.</strong> The field after a spatial element is
+E(r, t) = IFFT_w[A(w) P(r, w)], with A the 1-D spectrum and P the carried profile. A detector that takes the whole beam reads
+P(t) = sum_m w_m |E_m(t)|^2 (w_m the area of point m). This is what the engine reports:</p>
+<ul>
+<li><code>output_power_w</code>, the probes and z snapshots, pulse widths, peak power, temporal Strehl ratio and lobe metrics;</li>
+<li>the <code>scope</code>, <code>contrast</code>, <code>autocorrelator</code>, <code>frog</code> / <code>xfrog</code>, <code>dscan</code> and <code>compressor</code> instruments, <code>spaceTime.beamIntegratedFwhmS</code>,
+  the pedestal decomposition, and the studies and optimisations that use these numbers.</li>
+</ul>
+<p>A nonlinear diagnostic is taken with both arms of the same beam profile, so its signal is summed over the points: an intensity
+autocorrelation is sum_m w_m int I_m(t) I_m(t - tau) dt, and FROG and d-scan traces are the sum of the traces of the points.
+Autocorrelators use up to 256 points (interferometric: 64), FROG and d-scan up to 128; above that every k-th point is taken and
+a note says so.</p>
+<p>A real measurement collimates and steers the beam first. The engine does the same: it fits the wavefront curvature (and, on a
+cartesian grid, the tilt) at the profile's main stored frequency and removes that achromatic delay. Curvature that changes with
+frequency (a lens, a Kerr lens) and space-time coupling (a chirp or spectrum that varies across the beam) stay. The
+<code>spaceTime</code> map I(r, t) is not collimated: it shows the pulse front as it is.</p>
+<p>The difference from the 1-D field can be large. After a 4 mm fused-silica plate at B = 3 rad and -1000 fs^2, the 1-D field is
+203 fs wide and the beam 124 fs. The readings are the same as before, bit for bit, when the profile does not change with
+frequency.</p>
+<p><strong>Weak floor on a logarithmic scale.</strong> The profile is stored at <code>spectralSamples</code> frequencies and interpolated between them.
+The interpolation leaves a weak floor spread over the time window, which shows on a logarithmic power or contrast trace and in
+<code>edgeEnergyFraction</code>. In the <a href="../../examples/Nonlinear/spatial-kerr/">spatial Kerr example</a> it holds about 4e-7 of the
+energy with 48 samples and 7e-14 with 192. Raise <code>spectralSamples</code> before reading contrast after a spatial element; a continuous
+wave reads its 1-D field.</p>
+<p>Not integrated over the beam:</p>
+<ul>
+<li>The <code>crossCorrelator</code>, <code>singleShotCorrelator</code>, <code>sfaSpectrum</code>, <code>fieldProbe</code> and <code>wigner</code> instruments, and the exported
+  field (<code>output_ax_re</code> and the others), need one field. They read the 1-D field; the instruments add a note when the beam has
+  space-time coupling.</li>
+<li>Light at another carrier than the profile's (a harmonic): when more than 5 % of the energy lies outside the profile's
+  frequencies, the readings use the 1-D field, and the instruments say so.</li>
+<li>A profile that no longer describes the spectrum is not used: after a fibre (its own mode), after a 1-D crystal, or once 1-D
+  elements since the spatial one have added more than 1 rad of B-integral. The element's notes and the instruments say so.
+  Linear 1-D elements (mirrors, a compressor, filters) and weakly nonlinear ones (a window) keep the beam reading.</li>
+<li>1-D propagation, the B-integral, <code>peakIntensityWPerM2</code> and the damage threshold of 1-D surfaces, <code>criticalPowerRatio</code>, the
+  fibre's soliton numbers and the Kerr lens of 1-D elements use the 1-D field.</li>
+</ul>
+<p><code>onAxisFwhmS</code> and <code>fwhm_s</code> of <code>spaceTime</code> are local values. The true peak fluence is <code>elements[i].peakFluenceOutJPerM2</code> / the
+<code>beamProfile</code> instrument.</p>
 <h3 id="the-kerr-lens-in-numbers">The Kerr lens in numbers<a class="headerlink" href="#the-kerr-lens-in-numbers" title="Permanent link">&para;</a></h3>
 <p>For a collimated Gaussian beam of power P in a Kerr medium the second-moment radius obeys the virial law
 w²(z) = w0² [1 + (1 − P/P_G)(z/zR)²] exactly (paraxial cubic NLS), with P_G = λ²/(2π n0 n2) (1.06 times Marburger's
@@ -1375,7 +1412,7 @@ applied on the host before and after the device propagation and the thickness sc
   Built with <a href="https://www.mkdocs.org/">MkDocs</a> using a <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a> provided by <a href="https://readthedocs.org">Read the Docs</a>.
 </footer>
   <p class="uf-build" style="text-align: center; margin: 1em 0 0; font-size: 85%; opacity: 0.75;">
-    Built from commit <a href="https://github.com/JosephCodemard/UltrafastEngine/commit/1be47157df6cbc55145687de54bac63df463e422"><code>1be4715</code></a> (2026-12-25 12:51 UTC); site built 2026-12-25 12:52 UTC.
+    Built from commit <a href="https://github.com/JosephCodemard/UltrafastEngine/commit/5458505f6cb4bfa208f300ab226faa8bec834b8e"><code>5458505</code></a> (2026-12-26 17:56 UTC); site built 2026-12-26 19:09 UTC.
   </p>
   <p style="text-align: center; margin: 1.6em 0 0.4em;">
     <a href="https://github.com/JosephCodemard/UltrafastEngine"><img src="../../img/logo/ultrafast-logo-long.svg" alt="UltrafastEngine" height="40"></a>

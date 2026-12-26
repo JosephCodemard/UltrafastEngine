@@ -710,13 +710,13 @@ numpy cross-check, which alone takes 19 s / 80 s).</p>
 <tr>
 <td>XFROG G error, right ref vs time-reversed ref</td>
 <td>0.4-0.5 % vs 0.9-1.0 % (pp. 3007-3008)</td>
-<td>engine: 0.26 % vs 0.54 % (ratio 2.06; paper ratio 1.8-2.5); numpy 0.27 % vs 0.53 % (2.0); absolute values depend on the assumed noise</td>
+<td>engine: 0.26 % vs 0.54 % (ratio 2.05; paper ratio 1.8-2.5); numpy 0.27 % vs 0.53 % (2.0); absolute values depend on the assumed noise</td>
 <td>agrees (ratio)</td>
 </tr>
 <tr>
 <td>test pulse FWHM, reversed reference vs right</td>
 <td>34 fs vs 58 fs (p. 3008)</td>
-<td>engine: 51.0 fs vs 57.5 fs; the reversed reference gives negative GDD (-280 to -330 fs^2) in 6 of 6 fits; numpy 48-52</td>
+<td>engine: 50.7 fs vs 57.3 fs; the reversed reference gives negative GDD (-280 to -330 fs^2) in 6 of 6 fits; numpy 48-52</td>
 <td>direction agrees (shorter, opposite chirp), magnitude does not</td>
 </tr>
 <tr>
@@ -740,7 +740,7 @@ numpy cross-check, which alone takes 19 s / 80 s).</p>
 <tr>
 <td>double FROG: reproducibility of the test FWHM (std over starts)</td>
 <td>"no notable difference" (p. 3008)</td>
-<td>engine: 1.9 fs (double) vs 2.7 fs (conventional, both directions together); numpy 2.5 vs 3.75 fs</td>
+<td>engine: 1.9 fs (double) vs 2.7 fs (conventional, both directions together); numpy 3.5 vs 4.1 fs</td>
 <td>consistent (the spread is at the noise level either way)</td>
 </tr>
 <tr>
@@ -831,14 +831,14 @@ two-trace and double FROG retrievals give only the right group; the numpy double
 <tr>
 <td>XFROG G with right vs reversed reference</td>
 <td>0.4-0.5 % vs 0.9-1.0 %</td>
-<td>0.26 % vs 0.54 %, ratio 2.06 (paper 1.8-2.5)</td>
+<td>0.26 % vs 0.54 %, ratio 2.05 (paper 1.8-2.5)</td>
 <td>agrees (ratio)</td>
 <td>A: noise level assumed, so absolute G differs</td>
 </tr>
 <tr>
 <td>test FWHM with the reversed reference</td>
 <td>34 fs (right: 58 fs)</td>
-<td>51 fs (57.5 fs)</td>
+<td>51 fs (57.3 fs)</td>
 <td>partly (direction yes, size no)</td>
 <td>A: pulse shapes and chirps (the paper's are not Gaussian)</td>
 </tr>
@@ -880,7 +880,7 @@ two-trace and double FROG retrievals give only the right group; the numpy double
 </tbody>
 </table>
 <p><strong>Overall.</strong> With the new <code>xfrog</code> instrument and <code>multiFrog</code> retrieval the engine reproduces the paper's central claim: the double FROG removes the
-SHG time-direction ambiguity in every start (16 of 16 here, 6 of 6 as in the paper), the XFROG error doubles with the reversed reference (ratio 2.06
+SHG time-direction ambiguity in every start (16 of 16 here, 6 of 6 as in the paper), the XFROG error doubles with the reversed reference (ratio 2.05
 against 1.8-2.5), and the conventional route is a coin flip. Partly reproduced: the size of the pulse-shape error with a reversed reference (51 vs 34 fs),
 because our pulses are Gaussians with assumed chirps; the behaviour of the two-trace subset (ours is always right with the direction check, not random). Not reproduced: the substrate
 GDD, which the engine gets right for 3 mm of fused silica, so the paper's number needs a different glass path. To close the gap one would need the
@@ -904,7 +904,7 @@ paper's retrieved pulses (Figs. 4-5) as inputs, its algorithm's start and step r
   Built with <a href="https://www.mkdocs.org/">MkDocs</a> using a <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a> provided by <a href="https://readthedocs.org">Read the Docs</a>.
 </footer>
   <p class="uf-build" style="text-align: center; margin: 1em 0 0; font-size: 85%; opacity: 0.75;">
-    Built from commit <a href="https://github.com/JosephCodemard/UltrafastEngine/commit/1be47157df6cbc55145687de54bac63df463e422"><code>1be4715</code></a> (2026-12-25 12:51 UTC); site built 2026-12-25 12:52 UTC.
+    Built from commit <a href="https://github.com/JosephCodemard/UltrafastEngine/commit/5458505f6cb4bfa208f300ab226faa8bec834b8e"><code>5458505</code></a> (2026-12-26 17:56 UTC); site built 2026-12-26 19:09 UTC.
   </p>
   <p style="text-align: center; margin: 1.6em 0 0.4em;">
     <a href="https://github.com/JosephCodemard/UltrafastEngine"><img src="../../img/logo/ultrafast-logo-long.svg" alt="UltrafastEngine" height="40"></a>

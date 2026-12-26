@@ -7,7 +7,7 @@
     <meta http-equiv="X-UA-Compatible" content="IE=edge" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><link rel="canonical" href="https://josephcodemard.github.io/UltrafastEngine/1.0.0/install/" />
       <link rel="shortcut icon" href="../img/favicon.ico" />
-  <meta name="description" content="Install or build UltrafastEngine: the Python package from PyPI (pip install ultrafast-engine), a release install, a source build, the C API and the plugins (GPU, Zemax, HITRAN)." />
+  <meta name="description" content="Install UltrafastEngine: pip install ultrafast-engine (Python), install.sh / install.bat (the ultrafast program, no Python or .NET), or setup.sh / setup.bat (build from source)." />
 
   <title>Install and build - UltrafastEngine</title>
 
@@ -33,7 +33,7 @@
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="UltrafastEngine" />
   <meta property="og:title" content="Install and build - UltrafastEngine" />
-  <meta property="og:description" content="Install or build UltrafastEngine: the Python package from PyPI (pip install ultrafast-engine), a release install, a source build, the C API and the plugins (GPU, Zemax, HITRAN)." />
+  <meta property="og:description" content="Install UltrafastEngine: pip install ultrafast-engine (Python), install.sh / install.bat (the ultrafast program, no Python or .NET), or setup.sh / setup.bat (build from source)." />
   <meta property="og:url" content="https://josephcodemard.github.io/UltrafastEngine/1.0.0/install/" />
   <meta property="og:image" content="https://josephcodemard.github.io/UltrafastEngine/1.0.0img/logo/social-preview.png" />
   <meta property="og:image:width" content="1200" />
@@ -42,7 +42,7 @@
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:image" content="https://josephcodemard.github.io/UltrafastEngine/1.0.0img/logo/social-preview.png" />
   <meta name="twitter:title" content="Install and build - UltrafastEngine" />
-  <meta name="twitter:description" content="Install or build UltrafastEngine: the Python package from PyPI (pip install ultrafast-engine), a release install, a source build, the C API and the plugins (GPU, Zemax, HITRAN)." />
+  <meta name="twitter:description" content="Install UltrafastEngine: pip install ultrafast-engine (Python), install.sh / install.bat (the ultrafast program, no Python or .NET), or setup.sh / setup.bat (build from source)." />
 
 </head>
 
@@ -618,210 +618,337 @@
   <div class="uf-banner"><a href="../index.html"><img src="../img/logo/ultrafast-logo-long.svg" alt="UltrafastEngine"></a></div>
   
                 <h1 id="install-and-build">Install and build<a class="headerlink" href="#install-and-build" title="Permanent link">&para;</a></h1>
-<p>Pick the row that matches what you want, then follow the link for the details. Every command is run from a terminal; on
-Windows use <code>install.bat</code> and <code>setup.bat</code> where the table says <code>install.sh</code> and <code>./setup.sh</code>, and read <a href="#windows">Windows</a>.</p>
+<p>There are three routes. Most people want the first.</p>
 <table>
 <thead>
 <tr>
-<th>I want ...</th>
-<th>Do this</th>
-<th>Needs</th>
+<th></th>
+<th><a href="#route-1-pip">1. pip</a></th>
+<th><a href="#install-with-the-scripts">2. <code>install.sh</code> / <code>install.bat</code></a></th>
+<th><a href="#build-from-source">3. <code>setup.sh</code> / <code>setup.bat</code></a></th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>the <strong>Python package</strong> (core, no plugin)</td>
-<td><code>pip install ultrafast-engine</code> (<a href="#install-from-pypi">PyPI</a>)</td>
-<td>Python 3.10+, the .NET 10 runtime</td>
+<td>you get</td>
+<td>the Python package and the <code>ultrafast</code> command</td>
+<td>the <code>ultrafast</code> program</td>
+<td>a build of the source for this computer</td>
 </tr>
 <tr>
-<td>the Python package with <strong>some plugins</strong></td>
-<td><code>pip install "ultrafast-engine[coatings,hitran]"</code></td>
-<td>the same</td>
+<td>what it does</td>
+<td>installs from PyPI</td>
+<td><strong>downloads prebuilt</strong> files of a release</td>
+<td><strong>compiles</strong> a checkout of the repository</td>
 </tr>
 <tr>
-<td>the Python package with every plugin</td>
-<td><code>pip install "ultrafast-engine[plugins]"</code></td>
-<td>the same</td>
+<td>you need</td>
+<td>Python 3.10+ and the .NET 10 runtime</td>
+<td>nothing else</td>
+<td>.NET 10 SDK, Python 3.10+, git</td>
 </tr>
 <tr>
-<td>the Python package as an isolated tool</td>
-<td><code>pipx install "ultrafast-engine[coatings]"</code> (<a href="#pipx">pipx</a>)</td>
-<td>the same + pipx</td>
-</tr>
-<tr>
-<td>the <strong><code>ultrafast</code> program</strong> and chosen plugins, no compiling, no Python, no .NET</td>
-<td><code>sh install.sh --plugins coatings hitran</code> (<a href="#install-with-the-scripts">scripts</a>; Windows <code>install.bat --plugins coatings hitran</code>)</td>
-<td>internet</td>
-</tr>
-<tr>
-<td>only the <strong>coatings</strong> plugin, with its Python module</td>
-<td><code>pip install "ultrafast-engine[coatings]"</code>; from a release: <code>python install.py --include python --plugins coatings</code> (<a href="#install-a-release-no-compiling">release install</a>)</td>
-<td>the same as the package</td>
-</tr>
-<tr>
-<td>every plugin of a release</td>
-<td><code>sh install.sh --all</code></td>
-<td>the same</td>
-</tr>
-<tr>
-<td>to see which plugins a release has</td>
-<td><code>sh install.sh --list</code></td>
-<td>the same</td>
-</tr>
-<tr>
-<td>the program, the Python package, schemas, docs and examples from a release</td>
-<td><code>python install.py --preset full</code> (<a href="#install-a-release-no-compiling">release install</a>)</td>
-<td>Python 3.9+, internet</td>
-</tr>
-<tr>
-<td>to <strong>build from source</strong> and run the CLI</td>
-<td><code>./setup.sh --cli</code> (<a href="#build-from-source">source</a>)</td>
-<td>.NET 10 SDK, Python 3.10+</td>
-</tr>
-<tr>
-<td>the Python package from source</td>
-<td><code>./setup.sh --python --venv .venv</code></td>
-<td>the same</td>
-</tr>
-<tr>
-<td>only <strong>some plugins</strong> from source</td>
-<td><code>./setup.sh --cli --python --plugins fitting hitran</code> (<a href="#plugins">plugins</a>)</td>
-<td>the same</td>
-</tr>
-<tr>
-<td>the <strong>C / C++ library</strong></td>
-<td><code>./setup.sh --cpp</code></td>
-<td>the same + a C toolchain (clang, gcc or MSVC)</td>
-</tr>
-<tr>
-<td>the <strong>GPU</strong> back-end</td>
-<td>the <code>gpu</code> plugin plus a driver (<a href="#graphics-cards-the-gpu-plugin">graphics cards</a>)</td>
-<td>NVIDIA, AMD, Intel or Apple GPU</td>
-</tr>
-<tr>
-<td><strong>OpticStudio</strong> export</td>
-<td>the <code>zemax</code> plugin (<a href="../plugins/zemax/">Zemax plugin</a>)</td>
-<td>OpticStudio, .NET Framework 4.8</td>
-</tr>
-<tr>
-<td>to <strong>develop</strong> the engine</td>
-<td><a href="#developing-the-engine">Developing</a></td>
-<td>the same as source</td>
-</tr>
-<tr>
-<td><strong>release packages</strong> for other computers</td>
-<td><code>./build.sh</code> (<a href="../contributing/releasing/">Releasing</a>)</td>
-<td>the same as source</td>
+<td>plugins</td>
+<td>all seven</td>
+<td>the ones you name</td>
+<td>all, or the ones you name</td>
 </tr>
 </tbody>
 </table>
-<p>Plugin ids are <code>ao</code>, <code>coatings</code>, <code>fitting</code>, <code>gpu</code>, <code>hitran</code>, <code>twin</code> and <code>zemax</code>; <code>twin</code> also installs <code>fitting</code>. Check what your
-machine has with <code>./setup.sh --doctor</code>.</p>
+<p>The <code>build/build.sh</code> / <code>build\build.bat</code> scripts are a fourth thing, for maintainers only: they package releases for other computers
+(<a href="../contributing/releasing/">Releasing</a>).</p>
+<p><strong>No .NET runtime?</strong> Route 2 needs none: the program carries its own. In Python, use the NativeAOT wheel
+(<a href="#without-the-net-runtime">without the .NET runtime</a>). Route 1 needs the <a href="https://dotnet.microsoft.com/download/dotnet/10.0">.NET 10 runtime</a>.</p>
+<h2 id="route-1-pip">Route 1: pip<a class="headerlink" href="#route-1-pip" title="Permanent link">&para;</a></h2>
+<pre class="highlight"><code class="language-bash">python -m venv .venv &amp;&amp; . .venv/bin/activate          # Windows: py -3 -m venv .venv, then .venv\Scripts\activate
+pip install ultrafast-engine                          # the engine, all seven plugins, NumPy, clr_loader, Matplotlib
+python -c "import ultrafast as uf; print(uf.version()); print([p.id for p in uf.plugins.installed()])"
+ultrafast plugins list                                # the command-line program, with the same plugins</code></pre>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>update</td>
+<td><code>pip install -U ultrafast-engine</code></td>
+</tr>
+<tr>
+<td>uninstall</td>
+<td><code>pip uninstall ultrafast-engine</code></td>
+</tr>
+<tr>
+<td>PATH</td>
+<td><code>ultrafast</code>, <code>ultrafast-agent</code>, <code>ultrafast-mcp</code> and <code>ultrafast-plot</code> go into the <code>bin</code> folder of the environment (Windows: <code>Scripts</code>), which is on the path while it is active</td>
+</tr>
+<tr>
+<td>plugins</td>
+<td>all seven are in the one wheel; there is nothing to pick. <code>ULTRAFAST_NO_PLUGINS=1</code> runs without them</td>
+</tr>
+<tr>
+<td>extras</td>
+<td><code>"ultrafast-engine[paper]"</code> (SciencePlots), <code>[animate]</code> (Pillow), <code>[all]</code> (both), <code>[test]</code> (pytest)</td>
+</tr>
+</tbody>
+</table>
+<p>The import name is <code>ultrafast</code>. PyPI holds one platform-independent wheel: the managed engine, which runs on the .NET 10 runtime
+(found through <code>DOTNET_ROOT</code>, the <code>PATH</code> or the default install folder). The older extra names (<code>[coatings]</code>, <code>[gpu]</code>, <code>[plugins]</code> and
+so on) are accepted and add nothing. There is no source distribution.</p>
+<p>Do not install from the git URL (<code>pip install "ultrafast-engine @ git+https://..."</code>): a clone holds no built engine, and the install
+stops with a message that says so.</p>
+<h3 id="pipx-and-uv">pipx and uv<a class="headerlink" href="#pipx-and-uv" title="Permanent link">&para;</a></h3>
+<p>Each gives the package its own environment and puts the four commands on your path.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>pipx</th>
+<th>uv</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>install</td>
+<td><code>pipx install ultrafast-engine</code></td>
+<td><code>uv tool install ultrafast-engine</code></td>
+</tr>
+<tr>
+<td>update</td>
+<td><code>pipx upgrade ultrafast-engine</code></td>
+<td><code>uv tool upgrade ultrafast-engine</code></td>
+</tr>
+<tr>
+<td>uninstall</td>
+<td><code>pipx uninstall ultrafast-engine</code></td>
+<td><code>uv tool uninstall ultrafast-engine</code></td>
+</tr>
+<tr>
+<td>if the command is not found</td>
+<td><code>pipx ensurepath</code>, then a new terminal</td>
+<td><code>uv tool update-shell</code>, then a new terminal</td>
+</tr>
+</tbody>
+</table>
+<p>Install and uninstall of both were tested on macOS (Apple silicon) with a wheel built from this repository, not from PyPI. They have not
+been tested on Linux or Windows.</p>
+<h2 id="install-with-the-scripts">Install with the scripts<a class="headerlink" href="#install-with-the-scripts" title="Permanent link">&para;</a></h2>
+<p><code>install.sh</code> (macOS and Linux, arm64 and x64) and <code>install.bat</code> (Windows, x64 and arm64) download the <code>ultrafast</code> program and the
+plugins you choose from a release. They need no Python and no .NET.</p>
+<pre class="highlight"><code class="language-bash">curl -fsSL https://github.com/JosephCodemard/UltrafastEngine/releases/latest/download/install.sh | sh -s -- --plugins coatings hitran
+sh install.sh --list                                  # plugins of the release, and which are installed
+sh install.sh --all --prefix "$HOME/uf"               # every plugin, into another folder
+sh install.sh --version 1.0.0 --plugins fitting       # a given release
+sh install.sh --base-url ./release-1.0.0 --plugins coatings    # offline: a folder holding the release files</code></pre>
+<p>On Windows, download <code>install.bat</code> from the <a href="https://github.com/JosephCodemard/UltrafastEngine/releases">releases page</a> and run it
+with the same options:</p>
+<pre class="highlight"><code class="language-bat">install.bat --plugins coatings hitran</code></pre>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>macOS and Linux</th>
+<th>Windows</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>install folder (<code>--prefix</code>)</td>
+<td><code>~/.ultrafast/engine</code></td>
+<td><code>%LOCALAPPDATA%\UltrafastEngine</code></td>
+</tr>
+<tr>
+<td>PATH</td>
+<td>links <code>~/.local/bin/ultrafast</code> to the program; it does not edit your shell profile and says so when <code>~/.local/bin</code> is not on the path</td>
+<td>adds <code>&lt;prefix&gt;\bin</code> to your user PATH; open a new terminal</td>
+</tr>
+<tr>
+<td>leave PATH alone</td>
+<td><code>--no-path</code></td>
+<td><code>--no-path</code></td>
+</tr>
+<tr>
+<td>update</td>
+<td>run it again with the same <code>--plugins</code> (or <code>--all</code>): the program and the plugins you name are replaced, others stay as they were</td>
+<td>the same</td>
+</tr>
+<tr>
+<td>uninstall</td>
+<td><code>sh install.sh --uninstall</code>; one plugin: add <code>--plugins hitran</code></td>
+<td><code>install.bat --uninstall</code></td>
+</tr>
+</tbody>
+</table>
+<p>Without <code>--plugins</code> or <code>--all</code> only the program is installed. <code>twin</code> also installs <code>fitting</code>. The program is <code>&lt;prefix&gt;/bin/ultrafast</code>
+and the plugins are in <code>&lt;prefix&gt;/bin/plugins/&lt;id&gt;</code>. Each archive is checked against <code>SHA256SUMS</code> before anything is written, and an
+archive with an absolute path, <code>..</code>, a link or a ZOS-API file is refused. Every installed file is listed in
+<code>&lt;prefix&gt;/.ultrafast-install.txt</code>; <code>--uninstall</code> removes those files and keeps one you changed unless you add <code>-y</code>. <code>--version</code> also
+takes the pre-release form of a tag (<code>1.0.0rc1</code>). There is no build for Alpine Linux (musl): build from source.</p>
+<h2 id="build-from-source">Build from source<a class="headerlink" href="#build-from-source" title="Permanent link">&para;</a></h2>
+<p>You need git, the <strong>.NET 10 SDK</strong> (<code>dotnet --version</code> starts with <code>10.</code>) and <strong>Python 3.10+</strong>.</p>
+<pre class="highlight"><code class="language-bash">git clone https://github.com/JosephCodemard/UltrafastEngine.git &amp;&amp; cd UltrafastEngine
+./setup.sh --cli --python --venv .venv --check        # Windows: setup.bat --cli --python --venv .venv --check</code></pre>
+<p><code>setup.sh</code> and <code>setup.bat</code> run <code>build/setup.py</code>, which builds what you name:</p>
+<table>
+<thead>
+<tr>
+<th>option</th>
+<th>builds</th>
+<th>result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--cli</code> (default)</td>
+<td>the <code>ultrafast</code> program (needs the .NET 10 runtime) and the chosen plugins</td>
+<td><code>artifacts/cli/&lt;platform&gt;/</code></td>
+</tr>
+<tr>
+<td><code>--python</code></td>
+<td>the engine for Python, then <code>pip install -e python</code></td>
+<td><code>python/src/ultrafast/bin/</code></td>
+</tr>
+<tr>
+<td><code>--python-engine native</code></td>
+<td>the NativeAOT engine instead: no .NET at run time, needs a C toolchain</td>
+<td><code>python/src/ultrafast/bin/native/</code></td>
+</tr>
+<tr>
+<td><code>--cpp</code></td>
+<td>the C API library (C toolchain)</td>
+<td><code>artifacts/native/&lt;platform&gt;/</code></td>
+</tr>
+<tr>
+<td><code>--plugins A B</code></td>
+<td>only these plugins and the ones they require; <code>all</code> (default) or <code>none</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>--plugin-only A</code></td>
+<td>rebuild one plugin and refresh it in the builds you already made</td>
+<td></td>
+</tr>
+<tr>
+<td><code>--venv DIR</code></td>
+<td>create or use a virtual environment</td>
+<td></td>
+</tr>
+<tr>
+<td><code>--check</code></td>
+<td>smoke test: the program runs, <code>import ultrafast</code> works, plugins are listed</td>
+<td></td>
+</tr>
+<tr>
+<td><code>--doctor</code></td>
+<td>nothing: lists the tools found on this computer and the platform name</td>
+<td></td>
+</tr>
+<tr>
+<td><code>--net48</code>, <code>--clean-native</code>, <code>--dry-run</code></td>
+<td>plugins for .NET Framework 4.8 too; delete an old NativeAOT library; print the commands only</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>update</td>
+<td><code>git pull</code>, then the same <code>setup</code> command</td>
+</tr>
+<tr>
+<td>PATH</td>
+<td>nothing is changed. Add the program yourself: <code>export PATH="$PWD/artifacts/cli/osx-arm64:$PATH"</code> (PowerShell: <code>$env:Path = "$PWD\artifacts\cli\win-x64;$env:Path"</code>)</td>
+</tr>
+<tr>
+<td>uninstall</td>
+<td><code>pip uninstall ultrafast-engine</code> in the environment, then delete the checkout</td>
+</tr>
+</tbody>
+</table>
 <div class="admonition tip">
 <p class="admonition-title">For AI agents</p>
 <ol>
 <li><code>python3 build/setup.py --doctor</code> shows which tools are missing; install the .NET 10 SDK first if it is.</li>
-<li><code>python3 build/setup.py --cli --python --venv .venv --check</code> builds everything and smoke-tests it (about a minute).</li>
+<li><code>python3 build/setup.py --cli --python --venv .venv --check</code> builds everything and smoke-tests it.</li>
 <li>Run <code>.venv/bin/python docs/examples/GettingStarted/quickstart/quickstart.py</code> (Windows: <code>.venv\Scripts\python.exe</code>).</li>
 <li>If <code>import ultrafast</code> runs an old engine, a stale NativeAOT library shadows the new build: rerun with <code>--clean-native</code>.</li>
 <li>Never touch <code>ZOSAPI*.dll</code>. Do not publish anywhere.</li>
 </ol>
 </div>
-<h2 id="install-from-pypi">Install from PyPI<a class="headerlink" href="#install-from-pypi" title="Permanent link">&para;</a></h2>
-<p><code>pip install ultrafast-engine</code> installs the engine <strong>and all seven plugins</strong>: they are in the one wheel.</p>
-<pre class="highlight"><code class="language-bash">python -m venv .venv &amp;&amp; . .venv/bin/activate          # Windows: .venv\Scripts\activate
-pip install ultrafast-engine                          # the managed engine and plugins (needs the .NET 10 runtime, https://dotnet.microsoft.com/download), NumPy, Matplotlib
-pip install "ultrafast-engine[paper,animate]"         # optional extras: paper (SciencePlots), animate (Pillow), all (both), test (pytest)
-python -c "import ultrafast as uf; print(uf.version()); print([p.id for p in uf.plugins.installed()])"
-ultrafast plugins list                                 # the command-line program, with the same plugins
-ultrafast-mcp --help                                   # the MCP server for agents (docs/contributing/agents.md)</code></pre>
+<h2 id="which-file-do-i-need">Which file do I need?<a class="headerlink" href="#which-file-do-i-need" title="Permanent link">&para;</a></h2>
+<p>The files of a <a href="https://github.com/JosephCodemard/UltrafastEngine/releases">release</a>:</p>
 <table>
 <thead>
 <tr>
-<th>plugin</th>
-<th>adds</th>
-<th>needs</th>
+<th>file</th>
+<th>what it is</th>
+<th>who needs it</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>fitting</code></td>
-<td><code>transform</code> elements, <code>fit</code>, <code>backward</code>; Python <code>ultrafast_fitting</code></td>
-<td></td>
+<td><code>install.sh</code>, <code>install.bat</code>, <code>install.py</code></td>
+<td>the installers: <strong>start here</strong>. They download and check the other files</td>
+<td>everyone who installs from this page</td>
 </tr>
 <tr>
-<td><code>coatings</code></td>
-<td>the <code>coatings.*</code> commands (<code>ultrafast command coatings.response</code>); Python <code>ultrafast_coatings</code></td>
-<td></td>
+<td><code>cli-*</code></td>
+<td>the <code>ultrafast</code> program, one per platform, no .NET needed</td>
+<td>command-line users</td>
 </tr>
 <tr>
-<td><code>hitran</code></td>
-<td>the air index model <code>"kind": "hitran"</code>; Python <code>ultrafast_hitran</code></td>
-<td><code>pip install hitran-api</code> to download line lists (never shipped)</td>
+<td><code>plugins.*</code></td>
+<td>one plugin each, for the program</td>
+<td>installed by <code>install.sh --plugins</code>, or by hand</td>
 </tr>
 <tr>
-<td><code>ao</code></td>
-<td><code>deformableMirror</code>, <code>slm</code>, <code>spectralShaper</code>, <code>aopdf</code>; Python <code>ultrafast_ao</code></td>
-<td></td>
+<td><code>python-*</code> (not <code>python-native-*</code>)</td>
+<td>the Python wheel, the one on PyPI; needs the .NET 10 runtime</td>
+<td>Python users (<code>pip install ultrafast-engine</code> is easier)</td>
 </tr>
 <tr>
-<td><code>twin</code></td>
-<td><code>ultrafast twin</code>; Python <code>ultrafast_twin</code></td>
-<td></td>
+<td><code>python-native-*</code></td>
+<td>the Python wheel with the engine compiled to native code, one per platform, no .NET needed</td>
+<td>Python users without .NET</td>
 </tr>
 <tr>
-<td><code>gpu</code></td>
-<td>the <code>cuda</code>, <code>opencl</code> and <code>metal</code> compute back-ends</td>
-<td>a GPU driver (<a href="#graphics-cards-the-gpu-plugin">graphics cards</a>)</td>
+<td><code>cpp-*</code>, <code>csharp-*</code></td>
+<td>the C / C++ library (per platform), the C# assemblies</td>
+<td>developers who embed the engine</td>
 </tr>
 <tr>
-<td><code>zemax</code></td>
-<td><code>zemax-build</code>, <code>zemax-replay</code>, <code>zemax-demo</code> (no OpticStudio extension)</td>
-<td>OpticStudio for real exports; the ZOS-API is never shipped</td>
+<td><code>examples.*</code>, <code>docs-*</code>, <code>schemas-*</code></td>
+<td>examples by group, documentation, JSON schemas</td>
+<td>optional</td>
+</tr>
+<tr>
+<td><code>papers-*</code>, <code>media-*</code>, <code>tests-*</code>, <code>component-tests-*</code>, <code>source-*</code></td>
+<td>paper replications, figures and animations, test suites, the source tree</td>
+<td>optional</td>
+</tr>
+<tr>
+<td><code>manifest.json</code>, <code>components.tsv</code>, <code>SHA256SUMS</code></td>
+<td>file lists and checksums, read by the installers</td>
+<td>nobody by hand</td>
 </tr>
 </tbody>
 </table>
-<div class="admonition note">
-<p class="admonition-title">Apple Accelerate and Intel MKL need no extra</p>
-<p>There is no <code>[accelerate]</code> or <code>[mkl]</code> extra. <strong>Apple Accelerate is used by default</strong> on macOS (it is part of the system;
-.NET 10 engine): for the CPU FFT, the radial (Hankel) transform and the 2-D transform of cartesian grids. A 1-D FFT of 65536
-points or more uses the engine's own multi-threaded FFT, which is faster there. On Windows and Linux the engine uses FFTW when it finds it, else its built-in FFT. <strong>Intel MKL is not yet
-used automatically:</strong> set <code>ULTRAFAST_FFTW_LIBRARY=mkl_rt</code> to use it for the FFT. Version 1.1.0 will use MKL by default when it
-is installed. <code>ultrafast devices</code> shows the FFT and the CPU maths library in use (<a href="../reference/speed/#what-runs-where">speed</a>).</p>
-</div>
-<p>There is nothing to add or remove: you cannot pick plugins with pip. The older extra names (<code>[coatings]</code>, <code>[hitran]</code>, <code>[gpu]</code>,
-<code>[cuda]</code>, <code>[plugins]</code> and so on) are still accepted and add nothing. <code>ULTRAFAST_NO_PLUGINS=1</code> runs the bare core. To install only
-some plugins, use <a href="#install-with-the-scripts"><code>install.sh</code></a>, <a href="#install-a-release-no-compiling"><code>install.py</code></a> or a <a href="#build-from-source">source build</a>.</p>
-<p>The package name on PyPI is <strong><code>ultrafast-engine</code></strong>; the module you import is <code>ultrafast</code>. The wheels are platform-independent: the wheel holds
-the managed engine, which needs the .NET 10 runtime (<code>clr_loader</code>, which starts it, is a default dependency; <code>[hosted]</code> and <code>[plot]</code> are kept for
-older instructions), and the command-line program <code>ultrafast</code>, which runs with the same runtime (<code>dotnet</code> from <code>DOTNET_ROOT</code>, the <code>PATH</code> or the
-default install folder). The plugins are folders in the wheel (<code>ultrafast_plugins/&lt;id&gt;</code>), not compiled into the engine. The NativeAOT engine, which needs no .NET, is not on PyPI: it is the release asset
-<code>python-native</code>, or build it with <code>./setup.sh --python --python-engine native</code>. There is no source distribution: the package needs the compiled engine.
-Plugins that need a vendor library (CUDA, OpenCL) load it from your computer. The OpticStudio extension is never in a wheel.</p>
-<h3 id="pipx">pipx<a class="headerlink" href="#pipx" title="Permanent link">&para;</a></h3>
-<p>With pipx the package gets its own environment and <code>ultrafast</code>, <code>ultrafast-agent</code>, <code>ultrafast-mcp</code> and <code>ultrafast-plot</code> are put on your path.
-The plugins come with the package:</p>
-<pre class="highlight"><code class="language-bash">pipx install ultrafast-engine                                   # the engine and every plugin
-pipx upgrade ultrafast-engine
-pipx uninstall ultrafast-engine</code></pre>
-<p>These commands were tested on macOS (Apple silicon, Python 3.12, pipx 1.22) with wheels built from this repository and
-installed from a folder (<code>--pip-args="--no-index --find-links &lt;folder&gt;"</code>, the folder also holding the dependencies), not from PyPI. They have
-not been tested on Linux or Windows. If both pip (or pipx) and <a href="#install-with-the-scripts"><code>install.sh</code></a> put an <code>ultrafast</code> on your path, the
-first one on the <code>PATH</code> runs: <code>ultrafast plugins paths</code> shows which.</p>
-<h2 id="install-a-release-no-compiling">Install a release (no compiling)<a class="headerlink" href="#install-a-release-no-compiling" title="Permanent link">&para;</a></h2>
-<p><code>install.py</code> uses only the Python standard library. Download it from the <a href="https://github.com/JosephCodemard/UltrafastEngine/releases">releases page</a>
-(or from the repository) and choose parts:</p>
-<pre class="highlight"><code class="language-bash">python install.py --list                         # components, their sizes, what is installed
-python install.py --preset cli                   # just the `ultrafast` program
-python install.py --preset cli-plugins           # the program and every plugin
-python install.py --preset python                # the Python package (needs the .NET 10 runtime)
-python install.py --preset python-native         # the Python package with the NativeAOT engine (no .NET needed, no plugin folders)
+<h2 id="release-parts-with-installpy">Release parts with <code>install.py</code><a class="headerlink" href="#release-parts-with-installpy" title="Permanent link">&para;</a></h2>
+<p><code>install.py</code> (Python 3.9+, standard library only) installs any part of a release, not only the program.</p>
+<pre class="highlight"><code class="language-bash">python install.py --list                         # components, sizes, what is installed
 python install.py --preset full                  # program, plugins, Python package, schemas, docs, examples
-python install.py --include cli plugins.fitting python examples.GettingStarted --dest ~/uf   # pick exactly
-python install.py --include python --plugins coatings hitran     # the program with two plugins, and the Python package (its wheel holds every plugin)
-python install.py --find-links ./wheels --plugins coatings       # no release: pip install the wheel (every plugin) from a folder (python build/package.py --python)
-python install.py --uninstall --include examples                                             # remove part (or all)</code></pre>
+python install.py --include cli plugins.fitting examples.GettingStarted --dest ~/uf    # pick exactly
+python install.py --base-url ./release-1.0.0 --preset cli-plugins                      # offline, from a folder
+python install.py --uninstall --include examples                                       # remove part, or all</code></pre>
 <table>
 <thead>
 <tr>
@@ -856,221 +983,87 @@ python install.py --uninstall --include examples                                
 </tr>
 </tbody>
 </table>
-<p>A preset is shorthand for <code>--include</code>; you can combine them. A second run adds to the same folder, <code>--version X</code> upgrades it, and
-<code>--uninstall</code> removes exactly the files it wrote. The full component list and the release layout are in <a href="../contributing/releasing/">Releasing</a>.
-The Python wheel is installed from the downloaded file, never from PyPI (its dependencies, <code>numpy</code>, are).</p>
-<h2 id="install-with-the-scripts">Install with the scripts<a class="headerlink" href="#install-with-the-scripts" title="Permanent link">&para;</a></h2>
-<p><code>install.sh</code> (macOS and Linux, arm64 and x64) and <code>install.bat</code> (Windows, x64 and arm64) install the <code>ultrafast</code> program and the plugins
-you choose from a release. They need no Python and no .NET. Each archive is checked against <code>SHA256SUMS</code> before anything is written; a
-mismatch stops the installation. An archive that holds an absolute path, <code>..</code>, a link or a ZOS-API file is refused.</p>
-<pre class="highlight"><code class="language-bash">curl -fsSL https://github.com/JosephCodemard/UltrafastEngine/releases/latest/download/install.sh | sh -s -- --plugins coatings hitran
-sh install.sh --list                                  # plugins of the release, and which are installed
-sh install.sh --all --prefix "$HOME/uf"               # every plugin, into another folder
-sh install.sh --version 1.0.0 --plugins fitting       # a given release; a second run adds, a new version upgrades
-sh install.sh --base-url ./release-1.0.0 --plugins coatings    # offline: a folder holding components.tsv, SHA256SUMS and the archives
-sh install.sh --uninstall --plugins hitran            # remove one plugin; without --plugins, everything the script installed</code></pre>
-<pre class="highlight"><code class="language-bat">install.bat --plugins coatings hitran
-install.bat --uninstall</code></pre>
-<p>The default prefix is <code>~/.ultrafast/engine</code> (Windows: <code>%LOCALAPPDATA%\UltrafastEngine</code>). The program is <code>&lt;prefix&gt;/bin/ultrafast</code>, the plugins are in
-<code>&lt;prefix&gt;/bin/plugins/&lt;id&gt;</code>, and <code>~/.local/bin/ultrafast</code> links to the program (Windows: <code>&lt;prefix&gt;\bin</code> is added to your user PATH);
-<code>--no-path</code> skips this. <code>--version</code> takes the release version or the pre-release form of its tag (<code>--version 1.0.0rc1</code> installs the release
-of tag <code>v1.0.0rc1</code>, whose files carry <code>1.0.0</code>). Every installed file is listed in <code>&lt;prefix&gt;/.ultrafast-install.txt</code>, which <code>--uninstall</code> reads; a file you changed
-is kept unless you add <code>-y</code>. On a Mac running a shell under Rosetta the script picks the arm64 build. pip packages are never touched.</p>
-<h2 id="build-from-source">Build from source<a class="headerlink" href="#build-from-source" title="Permanent link">&para;</a></h2>
-<p>You need the <strong>.NET 10 SDK</strong> (<code>dotnet --version</code> starts with <code>10.</code>) and <strong>Python 3.10+</strong>. On Windows, Visual Studio 2026 with the
-<em>.NET desktop development</em> workload also works (see <a href="../getting-started/#visual-studio-windows">Getting started</a> and <a href="#windows">Windows</a>).</p>
-<pre class="highlight"><code class="language-bash">git clone https://github.com/JosephCodemard/UltrafastEngine.git &amp;&amp; cd UltrafastEngine
-./setup.sh --cli --python --venv .venv --check</code></pre>
-<p><code>build/setup.py</code> (run by <code>setup.sh</code> / <code>setup.bat</code>) is the one entry point. It builds what you name, nothing else:</p>
-<table>
-<thead>
-<tr>
-<th>option</th>
-<th>builds</th>
-<th>result</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>--cli</code> (default)</td>
-<td>the <code>ultrafast</code> program and the chosen plugins</td>
-<td><code>artifacts/cli/&lt;platform&gt;/ultrafast</code></td>
-</tr>
-<tr>
-<td><code>--python</code></td>
-<td>the engine for Python, then <code>pip install -e python</code></td>
-<td><code>python/src/ultrafast/bin/</code></td>
-</tr>
-<tr>
-<td><code>--python-engine native</code></td>
-<td>the NativeAOT engine instead (no .NET at run time; <code>gpu</code>, <code>hitran</code>, <code>ao</code>, <code>fitting</code> are compiled in)</td>
-<td><code>python/src/ultrafast/bin/native/</code></td>
-</tr>
-<tr>
-<td><code>--cpp</code></td>
-<td>the C API library</td>
-<td><code>artifacts/native/&lt;platform&gt;/</code>, header <code>src/UltrafastEngine.Native/include/ultrafast.h</code></td>
-</tr>
-<tr>
-<td><code>--plugins A B</code></td>
-<td>only these plugins, plus the ones they require (<code>twin</code> needs <code>fitting</code>); <code>all</code> (default) or <code>none</code></td>
-<td>in the CLI / Python build</td>
-</tr>
-<tr>
-<td><code>--plugin-only A</code></td>
-<td>rebuild one plugin and refresh it in the builds you already made</td>
-<td></td>
-</tr>
-<tr>
-<td><code>--venv DIR</code></td>
-<td>create / use a virtual environment for the Python package</td>
-<td></td>
-</tr>
-<tr>
-<td><code>--check</code></td>
-<td>smoke test: the CLI runs, <code>import ultrafast</code> works, plugins are listed</td>
-<td></td>
-</tr>
-<tr>
-<td><code>--net48</code></td>
-<td>also build the plugins for .NET Framework 4.8 (OpticStudio; Mono is needed on macOS / Linux)</td>
-<td></td>
-</tr>
-<tr>
-<td><code>--clean-native</code></td>
-<td>delete an older NativeAOT library that would shadow the hosted Python engine</td>
-<td></td>
-</tr>
-<tr>
-<td><code>--dry-run</code></td>
-<td>print the commands only</td>
-<td></td>
-</tr>
-</tbody>
-</table>
-<p>Add the CLI to your path: <code>export PATH="$PWD/artifacts/cli/osx-arm64:$PATH"</code> (use your platform name; <code>--doctor</code> prints it).</p>
-<h3 id="plugins">Plugins<a class="headerlink" href="#plugins" title="Permanent link">&para;</a></h3>
-<p>A plugin is a folder (<code>plugin.json</code>, assemblies, optional Python module). Building one lays it out in <code>artifacts/plugins/&lt;id&gt;/</code>;
-nothing is registered globally.</p>
-<pre class="highlight"><code class="language-bash">./setup.sh --cli --plugins fitting hitran            # a CLI with these two only
-./setup.sh --plugin-only gpu                         # rebuild one plugin and refresh it in artifacts/cli and the Python build
-dotnet build plugins/fitting/src/UltrafastEngine.Plugins.Fitting.csproj -c Release -f net10.0   # the same by hand
-ultrafast plugins install artifacts/plugins/fitting  # copy into your user plugin folder (~/.ultrafast/plugins)</code></pre>
-<p>How the engine finds plugins is described under <a href="#installing-plugins-into-your-user-folder">Installing plugins into your user folder</a> below;
-how to write one: <a href="../reference/plugins/">Plugin API</a>. Two details that surprise people:</p>
+<p>Files go to <code>--dest</code> (default <code>./UltrafastEngine</code>); the PATH is not changed. A second run adds to the same folder, <code>--version X</code>
+upgrades it, and <code>--uninstall</code> removes the files it wrote and the pip package it installed. The Python wheel is installed from the
+downloaded file; its dependencies (<code>numpy</code> and so on) come from your package index, so an offline install needs them already.
+<code>--find-links ./wheels</code> installs a wheel from a folder without a release.</p>
+<h2 id="without-the-net-runtime">Without the .NET runtime<a class="headerlink" href="#without-the-net-runtime" title="Permanent link">&para;</a></h2>
 <ul>
-<li>In a source checkout the Python package also scans <code>artifacts/plugins/</code>, so <code>uf.plugins.installed()</code> lists every plugin you ever built;
-  the engine itself loads those in <code>bin/hosted/plugins/</code> (hosted) or the ones compiled in (NativeAOT: <code>gpu</code>, <code>hitran</code>, <code>ao</code>, <code>fitting</code>).</li>
-<li>The <strong>zemax</strong> plugin never contains the ZOS-API: its OpticStudio extension compiles against your own OpticStudio installation
-  (<a href="../plugins/zemax/">Zemax plugin</a>).</li>
+<li><strong>Command line:</strong> <a href="#install-with-the-scripts">route 2</a>.</li>
+<li><strong>Python:</strong> the NativeAOT wheel, release file <code>python-native-&lt;version&gt;-&lt;platform&gt;.tar.gz</code>, for the platforms listed on the release. It
+  is not on PyPI. Remove an installed <code>ultrafast-engine</code> first, then <code>python install.py --preset python-native</code>, or unpack the file and
+  <code>pip install python/ultrafast_engine-*.whl</code>.</li>
+<li><strong>From source:</strong> <code>./setup.sh --python --python-engine native</code>.</li>
+<li><strong>C and C++:</strong> <code>--preset cpp</code>, or <code>./setup.sh --cpp</code>.</li>
 </ul>
-<h3 id="graphics-cards-the-gpu-plugin">Graphics cards (the gpu plugin)<a class="headerlink" href="#graphics-cards-the-gpu-plugin" title="Permanent link">&para;</a></h3>
-<p>The <strong>gpu</strong> plugin loads the vendor's driver library from your computer (CUDA on NVIDIA, OpenCL on AMD, Intel and Apple, Metal on Apple); it contains none.
-<code>ultrafast devices</code> lists what it found. A device with double precision (NVIDIA, most AMD GPUs, some Intel GPUs) runs every GPU-capable element.
-Integrated GPUs without double precision (many Intel and AMD iGPUs) and Apple silicon (M1 and later) are listed as
-<code>single precision only</code>: they are used only when the run asks for <code>"compute": {"backend": "opencl", "precision": "single"}</code>
-(on a Mac also <code>"backend": "metal"</code>, which reaches the same GPU through Metal and needs nothing installed), and the element note says so. A double-precision run never lands on them, also under <code>"backend": "auto"</code>, and <code>auto</code> names the reason when
-it keeps the element on the CPU. Details: <a href="../plugins/gpu/#macos">GPU plugin</a>.</p>
-<h3 id="python-hosted-or-native-engine">Python: hosted or native engine<a class="headerlink" href="#python-hosted-or-native-engine" title="Permanent link">&para;</a></h3>
-<p>The Python package loads the engine as a native library. Two builds exist:</p>
-<table>
-<thead>
-<tr>
-<th></th>
-<th>hosted (default)</th>
-<th>native (<code>--python-engine native</code>)</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>needs at run time</td>
-<td>the .NET 10 runtime and <code>clr_loader</code></td>
-<td>nothing</td>
-</tr>
-<tr>
-<td>plugins</td>
-<td>as folders (the pip wheel holds all seven); none compiled in</td>
-<td><code>gpu</code>, <code>hitran</code>, <code>ao</code>, <code>fitting</code>, <code>coatings</code> compiled in, no others</td>
-</tr>
-<tr>
-<td>build</td>
-<td>any OS, fast</td>
-<td>a C toolchain, slower</td>
-</tr>
-<tr>
-<td>use it for</td>
-<td>development, the pip wheel</td>
-<td>the C API, <code>python-native</code></td>
-</tr>
-</tbody>
-</table>
-<p><code>import ultrafast</code> tries <code>bin/native</code> first. If you switch from native to hosted, an old <code>bin/native</code> library keeps winning;
-<code>setup.py</code> warns and <code>--clean-native</code> removes it (or set <code>ULTRAFAST_LIBRARY</code> to the library you want).
-Python-side details: <a href="../reference/python/">Python</a>.</p>
-<h3 id="pip">Pip<a class="headerlink" href="#pip" title="Permanent link">&para;</a></h3>
-<p>The pip-installable wheel is a release artefact: <code>./build.sh --python --plugins all</code> writes <code>dist/.../python/</code> with
-<code>ultrafast_engine-&lt;version&gt;-py3-none-any.whl</code>, which holds every plugin; install it from that folder with
-<code>pip install --find-links dist/.../python ultrafast-engine</code>. Maintainers publish it to PyPI with the release workflow (<a href="../contributing/releasing/">Releasing</a>).</p>
+<p>The NativeAOT engine cannot load plugin folders. The <code>gpu</code>, <code>hitran</code>, <code>ao</code>, <code>coatings</code> and <code>fitting</code> plugins are compiled into it, and
+the wheel holds their Python modules. It has no <code>twin</code> or <code>zemax</code>, and no <code>ultrafast</code> command.</p>
 <h2 id="plugin-folders-check-install-find">Plugin folders: check, install, find<a class="headerlink" href="#plugin-folders-check-install-find" title="Permanent link">&para;</a></h2>
-<p>Plugins are folders. Each one holds a <code>plugin.json</code> manifest, the assemblies for .NET 10 and .NET Framework 4.8, and
-optionally a Python module and tools. The engine finds them at start-up in a few known places. Nothing is
-registered globally and nothing is copied into the engine itself, so installing or removing a plugin is copying or deleting a folder.</p>
-<p><strong>If you built from source, the plugins are already there</strong> (all of them, or the ones you named). Every build of the CLI, the test runner and
-the Python package builds the plugins and copies their folders next to the engine:</p>
 <table>
 <thead>
 <tr>
-<th>you use</th>
-<th>plugins are in</th>
+<th>plugin</th>
+<th>adds</th>
+<th>needs</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>the CLI (<code>dotnet build UltrafastEngine.sln -c Release</code>)</td>
-<td><code>src/UltrafastEngine.Cli/bin/Release/net10.0/plugins/</code></td>
+<td><code>fitting</code></td>
+<td><code>transform</code> elements, <code>fit</code>, <code>backward</code>; Python <code>ultrafast_fitting</code></td>
+<td></td>
 </tr>
 <tr>
-<td>Python (<code>python python/tools/build_engine.py</code>)</td>
-<td><code>python/src/ultrafast/bin/hosted/plugins/</code></td>
+<td><code>coatings</code></td>
+<td>the <code>coatings.*</code> commands (<code>ultrafast command coatings.response</code>); Python <code>ultrafast_coatings</code></td>
+<td></td>
 </tr>
 <tr>
-<td>a release install (<code>install.sh</code>, <code>install.bat</code>)</td>
-<td><code>&lt;prefix&gt;/bin/plugins/&lt;id&gt;/</code></td>
+<td><code>hitran</code></td>
+<td>the air index model <code>"kind": "hitran"</code>; Python <code>ultrafast_hitran</code></td>
+<td><code>pip install hitran-api</code> to download line lists (never shipped)</td>
 </tr>
 <tr>
-<td>any source build</td>
-<td><code>artifacts/plugins/&lt;id&gt;/</code>: the installable layout, ready to copy elsewhere</td>
+<td><code>ao</code></td>
+<td><code>deformableMirror</code>, <code>slm</code>, <code>spectralShaper</code>, <code>aopdf</code>; Python <code>ultrafast_ao</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>twin</code></td>
+<td><code>ultrafast twin</code>; Python <code>ultrafast_twin</code></td>
+<td><code>fitting</code></td>
+</tr>
+<tr>
+<td><code>gpu</code></td>
+<td>the <code>cuda</code>, <code>opencl</code> and <code>metal</code> compute back-ends</td>
+<td>a GPU driver (<a href="#graphics-cards-the-gpu-plugin">graphics cards</a>)</td>
+</tr>
+<tr>
+<td><code>zemax</code></td>
+<td><code>zemax-build</code>, <code>zemax-replay</code>, <code>zemax-demo</code> (not the OpticStudio extension)</td>
+<td>OpticStudio for real exports; the ZOS-API is never shipped</td>
 </tr>
 </tbody>
 </table>
-<p>Check:</p>
-<p><pre class="highlight"><code class="language-bash">ultrafast plugins list</code></pre>
-<pre class="highlight"><code>fitting    1.0.0       Fittable "transform" elements, fits to recorded data with replaceable estimators ("fit") and backward propagation ("backward").
-           .../net10.0/plugins/fitting
-gpu        1.0.0       Runs nonlinear propagation (1-D envelope and radial / cartesian spatial) on NVIDIA GPUs through CUDA and on any double-precision OpenCL device ...
-           .../net10.0/plugins/gpu
-hitran     1.0.0       Line-by-line Voigt absorption and Kramers-Kronig-consistent dispersion of H2O, CO2 and O2 from HITRAN line lists ...
-           .../net10.0/plugins/hitran
-zemax      1.0.0       Exports OpticStudio systems to .ufs files and ships the OpticStudio extension program.
-           .../net10.0/plugins/zemax</code></pre></p>
+<p>A plugin is a folder holding <code>plugin.json</code>, the assemblies, and optionally a Python module. Installing or removing one is copying or
+deleting a folder.</p>
+<pre class="highlight"><code class="language-bash">ultrafast plugins list                                   # what is loaded, and from where
+ultrafast plugins paths                                  # where plugins are looked for</code></pre>
 <pre class="highlight"><code class="language-python">import ultrafast as uf
-[p.id for p in uf.plugins.installed()]        # ['fitting', 'gpu', 'hitran', 'zemax']
-fx = uf.plugins.module("fitting")             # the plugin's Python module (builders, figures), or None</code></pre>
-<h3 id="installing-plugins-into-your-user-folder">Installing plugins into your user folder<a class="headerlink" href="#installing-plugins-into-your-user-folder" title="Permanent link">&para;</a></h3>
-<p>To make a plugin available to every engine on the machine (another CLI build, a Python environment, an
-OpticStudio extension), install it into the user plugin folder:</p>
-<pre class="highlight"><code class="language-bash">ultrafast plugins install artifacts/plugins/fitting      # a plugin folder
-ultrafast plugins install my-plugin-1.0.zip              # or a zip of one
-ultrafast plugins paths                                  # where plugins are looked for
-ultrafast plugins remove my-plugin</code></pre>
-<p><code>install</code> copies the folder to <code>~/.ultrafast/plugins/&lt;id&gt;</code>. Set <code>ULTRAFAST_HOME</code> to put it elsewhere, in which case
-the folder is <code>$ULTRAFAST_HOME/plugins</code>. Installing a newer version of a plugin replaces the older copy.</p>
-<p><strong>Without copying:</strong> point <code>ULTRAFAST_PLUGIN_PATH</code> at one or more folders that contain plugin folders. Separate
-them with <code>:</code> on macOS and Linux, <code>;</code> on Windows. This is the convenient way to work on a plugin you are writing:</p>
-<pre class="highlight"><code class="language-bash">export ULTRAFAST_PLUGIN_PATH=$HOME/src/my-plugins/artifacts/plugins</code></pre>
+[p.id for p in uf.plugins.installed()]
+fx = uf.plugins.module("fitting")             # the plugin's Python module, or None</code></pre>
+<h3 id="one-plugin-on-its-own">One plugin on its own<a class="headerlink" href="#one-plugin-on-its-own" title="Permanent link">&para;</a></h3>
+<p><code>ultrafast plugins install</code> copies a plugin <strong>folder</strong> or a <strong><code>.zip</code></strong> of one into the user folder <code>~/.ultrafast/plugins</code>
+(<code>$ULTRAFAST_HOME/plugins</code> when set), where every .NET engine of that user finds it. It does not read <code>.tar.gz</code>: unpack a release file
+first.</p>
+<pre class="highlight"><code class="language-bash">mkdir coatings &amp;&amp; tar -xzf plugins.coatings-1.0.0.tar.gz -C coatings
+ultrafast plugins install coatings/bin/plugins/coatings
+ultrafast plugins remove coatings</code></pre>
+<p>For <code>twin</code>, install <code>fitting</code> too. For a plugin you are writing, set <code>ULTRAFAST_PLUGIN_PATH</code> to the folder that holds the plugin folders
+instead of copying (separator <code>:</code>, on Windows <code>;</code>). To distribute your own, zip the folder that <code>dotnet build</code> lays out in
+<code>artifacts/plugins/&lt;id&gt;</code> (<a href="../reference/plugins/">Plugin system</a>).</p>
 <h3 id="where-plugins-are-found">Where plugins are found<a class="headerlink" href="#where-plugins-are-found" title="Permanent link">&para;</a></h3>
-<p>The search order is below. The first folder that provides a plugin id wins, so a plugin on <code>ULTRAFAST_PLUGIN_PATH</code>
-overrides the copy that ships with the engine.</p>
+<p>The first folder that provides a plugin id wins.</p>
 <table>
 <thead>
 <tr>
@@ -1085,15 +1078,15 @@ overrides the copy that ships with the engine.</p>
 </tr>
 <tr>
 <td>2</td>
-<td>the plugins of the pip wheel (<code>site-packages/ultrafast_plugins/&lt;id&gt;</code>, found through the entry points <code>ultrafast.plugins</code>); the Python package puts their folder first on <code>ULTRAFAST_PLUGIN_PATH</code> before the engine starts, and so does the <code>ultrafast</code> command of the pip package</td>
+<td>the plugins of the pip wheel (<code>site-packages/ultrafast_plugins/&lt;id&gt;</code>); the Python package and its <code>ultrafast</code> command put them first on <code>ULTRAFAST_PLUGIN_PATH</code> before the engine starts</td>
 </tr>
 <tr>
 <td>3</td>
-<td><code>plugins/</code> next to the engine assembly (the CLI's folder; <code>ultrafast/bin/hosted/plugins</code> in a source build of the Python package)</td>
+<td><code>plugins/</code> next to the engine assembly (the program's folder; <code>ultrafast/bin/hosted/plugins</code> in a source build)</td>
 </tr>
 <tr>
 <td>4</td>
-<td><code>artifacts/plugins</code> of a source checkout (the Python package used from the checkout)</td>
+<td><code>artifacts/plugins</code> of a source checkout (listed by the Python package only)</td>
 </tr>
 <tr>
 <td>5</td>
@@ -1101,14 +1094,6 @@ overrides the copy that ships with the engine.</p>
 </tr>
 </tbody>
 </table>
-<p><code>ULTRAFAST_NO_PLUGINS=1</code> runs the bare core, which is useful to check that a problem is not caused by a plugin.</p>
-<h3 id="plugins-in-python">Plugins in Python<a class="headerlink" href="#plugins-in-python" title="Permanent link">&para;</a></h3>
-<p>The Python package imports the Python module of every loaded plugin that declares one (<code>"python": {"module": ...}</code>
-in <code>plugin.json</code>), from the plugin's <code>python/</code> folder, or, for a plugin of the pip wheel, from site-packages (there <code>import ultrafast_coatings</code>
-works directly). Its figures join <code>ultrafast-plot</code> and its builders become
-available:</p>
-<pre class="highlight"><code class="language-python">fx = uf.plugins.module("fitting")     # also importable as `import ultrafast_fitting` once the engine has loaded it</code></pre>
-<p>The plugin's Python module needs nothing beyond the <code>ultrafast</code> package (NumPy, and matplotlib for figures).</p>
 <h3 id="plugin-troubleshooting">Plugin troubleshooting<a class="headerlink" href="#plugin-troubleshooting" title="Permanent link">&para;</a></h3>
 <table>
 <thead>
@@ -1119,113 +1104,60 @@ available:</p>
 </thead>
 <tbody>
 <tr>
-<td><code>ultrafast plugins list</code> shows the plugin with an error <code>needs engine X or newer</code></td>
-<td>the plugin was built for a newer engine: update the engine or use a matching plugin version</td>
+<td><code>ultrafast plugins list</code> shows <code>needs engine X or newer</code></td>
+<td>update the engine, or use a matching plugin version</td>
 </tr>
 <tr>
 <td><code>no assembly for net48</code> (or <code>net10.0</code>)</td>
-<td>the plugin was built for one framework only: the CLI and Python run on .NET 10, the OpticStudio extension on .NET Framework 4.8; build the plugin for both (<code>&lt;TargetFrameworks&gt;net10.0;net48&lt;/TargetFrameworks&gt;</code>)</td>
+<td>the plugin was built for one framework only: the program and Python use .NET 10, the OpticStudio extension .NET Framework 4.8</td>
 </tr>
 <tr>
 <td><code>plugin id 'x' does not match plugin.json id 'y'</code></td>
-<td><code>IPlugin.Id</code> and the manifest disagree: make them equal</td>
+<td>make <code>IPlugin.Id</code> and the manifest equal</td>
 </tr>
 <tr>
-<td>a run spec with <code>"fit"</code> or <code>"backward"</code> stops with "needs the fitting plugin"</td>
-<td>the fitting plugin is not found: run <code>ultrafast plugins paths</code> and check that one of those folders contains <code>fitting/plugin.json</code></td>
+<td><code>"fit"</code> or <code>"backward"</code> stops with "needs the fitting plugin"</td>
+<td>run <code>ultrafast plugins paths</code> and check that one of those folders holds <code>fitting/plugin.json</code></td>
 </tr>
 <tr>
 <td>plugins do not load in the C library</td>
-<td>NativeAOT builds cannot load assemblies at run time: register plugins in code (<code>PluginManager.Register(new FittingPlugin())</code>) and compile them in</td>
+<td>NativeAOT cannot load assemblies: register them in code and compile them in</td>
 </tr>
 <tr>
-<td>a plugin crashes on load</td>
-<td>it is listed with its error and otherwise ignored; the engine keeps running</td>
+<td><code>uf.plugins.installed()</code> lists plugins you did not build</td>
+<td>the checkout's <code>artifacts/plugins</code> is scanned; delete the folders you do not want</td>
 </tr>
 </tbody>
 </table>
-<h3 id="distributing-your-own-plugin">Distributing your own plugin<a class="headerlink" href="#distributing-your-own-plugin" title="Permanent link">&para;</a></h3>
-<p>Lay it out as described in <a href="../reference/plugins/#plugin-folder-layout">Plugin system</a>: <code>plugin.json</code>, <code>lib/net10.0</code>
-and <code>lib/net48</code>, optional <code>python/</code> and a <code>README.md</code>. If you import <code>build/Plugin.targets</code> (as the first-party
-plugins do), <code>dotnet build</code> produces this layout in <code>artifacts/plugins/&lt;id&gt;</code>. Zip that folder and users install it
-with <code>ultrafast plugins install your-plugin.zip</code>. Writing a plugin (elements, instruments, models, run modes,
-transform operators, estimators, commands) is covered in <a href="../reference/plugins/">Plugin system</a> and
-<a href="../reference/extending/">Extending</a>.</p>
+<h2 id="graphics-cards-the-gpu-plugin">Graphics cards (the gpu plugin)<a class="headerlink" href="#graphics-cards-the-gpu-plugin" title="Permanent link">&para;</a></h2>
+<p>The <code>gpu</code> plugin loads the vendor's driver library from your computer (CUDA on NVIDIA; OpenCL on AMD, Intel and Apple; Metal on Apple).
+<code>ultrafast devices</code> lists what it found. A device with double precision runs every GPU-capable element. Devices without it (many
+integrated GPUs, Apple silicon) are used only when the run asks for <code>"compute": {"backend": "opencl", "precision": "single"}</code> (on a Mac
+also <code>"metal"</code>). Details: <a href="../plugins/gpu/">GPU plugin</a>.</p>
+<p>On a Mac, Apple Accelerate is used for the CPU without any extra package. On Windows and Linux the engine uses FFTW when it finds it,
+else its own FFT; for Intel MKL set <code>ULTRAFAST_FFTW_LIBRARY=mkl_rt</code> (<a href="../reference/speed/#what-runs-where">speed</a>).</p>
 <h2 id="windows">Windows<a class="headerlink" href="#windows" title="Permanent link">&para;</a></h2>
-<p>The engine runs on Windows x64 and arm64 (the scripts detect which); the CI runs the C# and Python tests on a hosted Windows runner.
-Everything above applies. This section lists what differs. Every command is for PowerShell or the Command Prompt.</p>
+<p>The commands above work on Windows x64 and arm64. What differs:</p>
 <ul>
-<li><strong>Python package:</strong> <code>py -3 -m venv .venv</code>, then <code>.venv\Scripts\activate</code>, then <code>pip install ultrafast-engine</code>. If PowerShell refuses to run
-  <code>activate</code>, call <code>.venv\Scripts\python.exe</code> directly or allow scripts for the session: <code>Set-ExecutionPolicy -Scope Process RemoteSigned</code>.
-  Where a Windows x64 wheel is published, pip takes it instead of the platform-independent one: it carries the NativeAOT engine, needs no .NET and cannot load
-  plugin folders (gpu, hitran, ao and fitting are compiled in).</li>
-<li><strong>Release scripts:</strong> <code>install.bat --plugins coatings hitran</code>, <code>install.bat --all</code>, <code>install.bat --list</code>, <code>install.bat --uninstall</code> (same flags as <code>install.sh</code>;
-  <a href="#install-with-the-scripts">scripts</a>). <code>install.py</code> works too: <code>python install.py --preset cli-plugins</code>.</li>
-<li><strong>Source build:</strong> <code>setup.bat</code> finds <code>py -3</code> or <code>python</code> and runs <code>build\setup.py</code>:</li>
+<li>If PowerShell refuses to run <code>activate</code>, call <code>.venv\Scripts\python.exe</code> directly, or allow scripts for the session:
+  <code>Set-ExecutionPolicy -Scope Process RemoteSigned</code>.</li>
+<li><code>setup.bat</code> finds <code>py -3</code> or <code>python</code>. Visual Studio 2026 with the <strong>.NET desktop development</strong> workload also builds the solution
+  (<a href="../getting-started/#visual-studio-windows">Getting started</a>); Visual Studio 2022 does not support .NET 10 projects.</li>
+<li>Quote paths with spaces. Keep a checkout near the drive root if a build fails with a path-too-long error.</li>
+<li><strong>GPU:</strong> the display driver provides OpenCL. For <code>cuda</code>, install the CUDA toolkit 12.x or 13.x (only NVRTC is needed), or
+  <code>pip install nvidia-cuda-nvrtc-cu12 nvidia-cufft-cu12</code> and set <code>ULTRAFAST_CUDA_LIB_DIR</code> to the two <code>bin</code> folders, separated by <code>;</code>.
+  Then run <code>ultrafast devices --selftest</code> (<a href="../plugins/gpu/#windows-nvidia">GPU plugin</a>).</li>
+<li><strong>OpticStudio:</strong> the extension needs .NET Framework 4.8 and your OpticStudio installation (<a href="../plugins/zemax/">Zemax plugin</a>).</li>
 </ul>
-<pre class="highlight"><code class="language-powershell">git clone https://github.com/JosephCodemard/UltrafastEngine.git
-cd UltrafastEngine
-setup.bat --doctor                              # what is missing
-setup.bat --cli --python --venv .venv --check   # about a minute
-.venv\Scripts\python.exe docs\examples\GettingStarted\quickstart\quickstart.py</code></pre>
-<p>The CLI lands in <code>artifacts\cli\win-x64\ultrafast.exe</code>. Add it to the path of the session with
-  <code>$env:Path = "$PWD\artifacts\cli\win-x64;$env:Path"</code> (<code>--doctor</code> prints the platform name).
-* <strong>Visual Studio:</strong> Visual Studio 2026 (the first version that supports .NET 10) with the <strong>.NET desktop development</strong> workload also builds the solution
-  (<a href="../getting-started/#visual-studio-windows">Getting started</a>). Visual Studio 2022 does not officially support .NET 10 projects; use the command line.
-* <strong>Limits:</strong> paths with spaces need quotes. Windows stops at 260 characters unless long paths are enabled (<code>LongPathsEnabled</code>); keep the checkout near the drive root if a build
-  fails with a path-too-long error. The hosted Windows runner has no GPU and no OpticStudio, so those parts run only on machines that have them.</p>
 <h3 id="nativeaot-and-the-visual-c-tools">NativeAOT and the Visual C++ tools<a class="headerlink" href="#nativeaot-and-the-visual-c-tools" title="Permanent link">&para;</a></h3>
-<p><code>--python-engine native</code> (the engine without a .NET runtime), <code>--cpp</code> (the C API) and <code>build\package.py</code> publish a NativeAOT library. The publish needs the Microsoft C++ linker:</p>
-<ol>
-<li>Install Visual Studio 2026 or the <strong>Build Tools for Visual Studio</strong> with the workload <strong>Desktop development with C++</strong> (the MSVC compiler, the Windows SDK).</li>
-<li>Run <code>setup.bat --cpp</code> (or <code>setup.bat --python --python-engine native</code>).</li>
-</ol>
-<p>The publish looks for the linker through <strong><code>vswhere.exe</code></strong>, the locator that the Visual Studio Installer places in
-<code>%ProgramFiles(x86)%\Microsoft Visual Studio\Installer</code>. It does not have to be on your <code>PATH</code>: <code>python python\tools\build_engine.py --aot</code>, <code>setup.py</code> and <code>package.py</code> search the PATH first,
-then <code>%ProgramFiles(x86)%</code> and <code>%ProgramFiles%</code>, and put the folder on the <code>PATH</code> of the publish process only (<code>build_engine.find_vswhere</code>, <code>env_with_vswhere</code>).</p>
-<table>
-<thead>
-<tr>
-<th>symptom</th>
-<th>fix</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>the publish says it cannot find the Visual C++ tools or <code>vswhere</code></td>
-<td>install the C++ workload; check that <code>"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64</code> prints a path</td>
-</tr>
-<tr>
-<td>Visual Studio is installed in a non-standard place</td>
-<td>run the build from a <strong>Developer PowerShell for VS</strong>, where <code>vswhere</code> and the linker are on the path</td>
-</tr>
-<tr>
-<td>the first publish downloads packages</td>
-<td>the runtime packs and the ILCompiler come from nuget.org once; a firewall that blocks it makes the publish fail</td>
-</tr>
-<tr>
-<td><code>import ultrafast</code> runs an old engine after a rebuild</td>
-<td>a stale NativeAOT library shadows the managed one: <code>setup.bat --python --clean-native</code></td>
-</tr>
-</tbody>
-</table>
-<h3 id="gpu-on-windows">GPU on Windows<a class="headerlink" href="#gpu-on-windows" title="Permanent link">&para;</a></h3>
-<p>Install the display driver (it provides <code>nvcuda.dll</code> and <code>OpenCL.dll</code>; the <code>opencl</code> back-end then works). For <code>cuda</code>, install the CUDA toolkit 12.x or 13.x (only NVRTC is needed);
-the plugin searches <code>CUDA_PATH\bin</code> and <code>C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA\*\bin</code>. Without the toolkit:
-<code>pip install nvidia-cuda-nvrtc-cu12 nvidia-cufft-cu12</code> and set <code>ULTRAFAST_CUDA_LIB_DIR</code> to the wheel folders <code>nvidia\cuda_nvrtc\bin</code> and <code>nvidia\cufft\bin</code>, separated by <code>;</code>.
-Then run <code>ultrafast devices --selftest</code>. Details: <a href="../plugins/gpu/#windows-nvidia">GPU plugin</a>.</p>
-<h3 id="zemax-opticstudio-on-windows">Zemax OpticStudio on Windows<a class="headerlink" href="#zemax-opticstudio-on-windows" title="Permanent link">&para;</a></h3>
-<p>The binding <code>UltrafastEngine.Zemax.exe</code> runs on Windows with .NET Framework 4.8 (x64) and OpticStudio installed. The ZOS-API libraries come from your OpticStudio installation:
-they are not part of the repository or of any package. <a href="../plugins/zemax/">Zemax plugin</a> lists the steps (<code>install-extension</code>, <code>zemax-demo</code>).</p>
-<h3 id="check-the-installation">Check the installation<a class="headerlink" href="#check-the-installation" title="Permanent link">&para;</a></h3>
-<pre class="highlight"><code class="language-powershell">ultrafast --version
-ultrafast plugins list
-ultrafast run docs\examples\GettingStarted\spm-plate\plate.ufs docs\examples\GettingStarted\spm-plate\run.json -o results</code></pre>
+<p><code>--python-engine native</code>, <code>--cpp</code> and <code>build\package.py</code> need the Microsoft C++ linker: install Visual Studio or the <strong>Build Tools for
+Visual Studio</strong> with <strong>Desktop development with C++</strong>. The build finds it with <code>vswhere.exe</code> in
+<code>%ProgramFiles(x86)%\Microsoft Visual Studio\Installer</code>, which need not be on your <code>PATH</code>. If it is installed elsewhere, build from a
+<strong>Developer PowerShell for VS</strong>. The first build downloads packages from nuget.org.</p>
 <h2 id="developing-the-engine">Developing the engine<a class="headerlink" href="#developing-the-engine" title="Permanent link">&para;</a></h2>
 <pre class="highlight"><code class="language-bash">./setup.sh --cli --python --venv .venv --dev         # builds, installs pytest too
-dotnet build UltrafastEngine.sln -c Release          # everything incl. all plugins (net10.0 + net48; ~1 min)
-dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll PulseCalculator   # filter by class / method
-python3 python/tools/build_engine.py                 # after ANY C# or plugin-Python change, before Python tests
+dotnet build UltrafastEngine.sln -c Release          # everything, all plugins (net10.0 and net48)
+python3 python/tools/build_engine.py                 # after any C# or plugin Python change, before Python tests
 .venv/bin/python -m pytest -q python/tests
 python3 -m mkdocs build --strict</code></pre>
 <p>More: <a href="../contributing/testing/">Testing</a>, <a href="../contributing/releasing/">Releasing</a>, <code>CONTRIBUTING.md</code>.</p>
@@ -1239,40 +1171,40 @@ python3 -m mkdocs build --strict</code></pre>
 </thead>
 <tbody>
 <tr>
+<td><code>ultrafast: the command-line program needs the .NET 10 runtime</code></td>
+<td>install it, set <code>DOTNET_ROOT</code>, or use the program of <code>install.sh</code></td>
+</tr>
+<tr>
+<td><code>the source tree holds no built engine</code> (pip)</td>
+<td>install from PyPI, or clone and run <code>./setup.sh --python</code></td>
+</tr>
+<tr>
 <td><code>.NET 10 SDK is required</code></td>
-<td>install it from dotnet.microsoft.com; <code>global.json</code> pins 10.0.x</td>
+<td>install it; <code>global.json</code> pins 10.0.x</td>
 </tr>
 <tr>
-<td><code>import ultrafast</code> fails to find a library</td>
-<td>no engine is built: <code>./setup.sh --python</code>; or set <code>ULTRAFAST_LIBRARY</code></td>
+<td><code>import ultrafast</code> finds no library</td>
+<td>build it (<code>./setup.sh --python</code>) or set <code>ULTRAFAST_LIBRARY</code></td>
 </tr>
 <tr>
-<td>Python runs an old engine (<code>uf.version()</code> is not the repository version), or a function is missing, or <code>dlsym ... symbol not found</code></td>
-<td>a stale NativeAOT library <code>python/src/ultrafast/bin/native</code> is loaded before your new build: <code>./setup.sh --python --clean-native</code></td>
+<td>Python runs an old engine, or <code>symbol not found</code></td>
+<td>an old NativeAOT library in <code>python/src/ultrafast/bin/native</code> loads first: <code>./setup.sh --python --clean-native</code></td>
 </tr>
 <tr>
-<td>pip install: <code>the &lt;id&gt; plugin is not installed</code></td>
-<td>unset <code>ULTRAFAST_NO_PLUGINS</code>; if the NativeAOT wheel or an old <code>bin/native</code> library is in use, it cannot load plugin folders: <code>pip install -U ultrafast-engine</code></td>
+<td>two <code>ultrafast</code> programs installed</td>
+<td>the first on the <code>PATH</code> runs; <code>ultrafast plugins paths</code> shows which</td>
 </tr>
 <tr>
-<td>pip install: <code>ultrafast: the command-line program needs the .NET 10 runtime</code></td>
-<td>install the runtime from dotnet.microsoft.com, or set <code>DOTNET_ROOT</code>; or use the self-contained CLI of <code>install.sh</code></td>
-</tr>
-<tr>
-<td><code>uf.plugins.installed()</code> lists plugins you did not build</td>
-<td>the checkout's <code>artifacts/plugins</code> is scanned; delete the folders you do not want</td>
-</tr>
-<tr>
-<td>net48 build errors on macOS / Linux</td>
-<td>install Mono, or skip net48 (the default for <code>setup.py</code>)</td>
+<td><code>the &lt;id&gt; plugin is not installed</code></td>
+<td>unset <code>ULTRAFAST_NO_PLUGINS</code>; with a NativeAOT library only the compiled-in plugins exist</td>
 </tr>
 <tr>
 <td>NativeAOT publish fails</td>
-<td>install a C toolchain (Xcode command line tools, <code>build-essential</code>, MSVC)</td>
+<td>install a C toolchain (Xcode command line tools, <code>build-essential</code>, or MSVC)</td>
 </tr>
 <tr>
-<td>Windows: NativeAOT publish says it cannot find the Visual C++ tools / <code>vswhere</code></td>
-<td>install Visual Studio or the Build Tools with the <em>Desktop development with C++</em> workload. <code>vswhere.exe</code> does not need to be on the PATH: <code>build_engine.py --aot</code>, <code>setup.py</code> and <code>package.py</code> look for it in <code>%ProgramFiles(x86)%\Microsoft Visual Studio\Installer</code>. Otherwise use a Developer PowerShell</td>
+<td>net48 build errors on macOS or Linux</td>
+<td>install Mono, or leave out <code>--net48</code></td>
 </tr>
 </tbody>
 </table>
@@ -1295,7 +1227,7 @@ python3 -m mkdocs build --strict</code></pre>
   Built with <a href="https://www.mkdocs.org/">MkDocs</a> using a <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a> provided by <a href="https://readthedocs.org">Read the Docs</a>.
 </footer>
   <p class="uf-build" style="text-align: center; margin: 1em 0 0; font-size: 85%; opacity: 0.75;">
-    Built from commit <a href="https://github.com/JosephCodemard/UltrafastEngine/commit/1be47157df6cbc55145687de54bac63df463e422"><code>1be4715</code></a> (2026-12-25 12:51 UTC); site built 2026-12-25 12:52 UTC.
+    Built from commit <a href="https://github.com/JosephCodemard/UltrafastEngine/commit/5458505f6cb4bfa208f300ab226faa8bec834b8e"><code>5458505</code></a> (2026-12-26 17:56 UTC); site built 2026-12-26 19:09 UTC.
   </p>
   <p style="text-align: center; margin: 1.6em 0 0.4em;">
     <a href="https://github.com/JosephCodemard/UltrafastEngine"><img src="../img/logo/ultrafast-logo-long.svg" alt="UltrafastEngine" height="40"></a>

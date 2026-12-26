@@ -635,14 +635,13 @@ separate when their rings are 1/5 of a ring spacing apart (p. 99).</p>
 <li><strong>Simulable:</strong> the etalon as a branched system (two <code>beamSplitter</code> mirrors, two <code>gap</code>s, a <code>ringDown</code> loop; the engine's own
   <code>FabryPerot_LoopGivesTheAiryFunction</code> test and <a href="../../examples/Branched/interferometers/">example 32</a> use the same graph), driven by a single-frequency
   source. Lines are mutually incoherent, so each is run separately and the transmitted intensities add.</li>
-<li><strong>Not simulable here (and not attempted):</strong> rings in convergent light (Delta = 2 e cos i; this needs a spatial model),
-  the silver's absorption (the mirrors here are lossless, so I0 = 1), the white-light superposition fringes of two plates, the standard
-  films and the long-length measurements, the plate-parallelism adjustment and every instrument detail.</li>
-<li>Note: the engine moves a cw source's wavelength to a sample of its frequency grid. With the default window that is up to 3e-7
-  relative, which is not negligible for lines 1e-6 apart. <code>run.py</code> sets a 1 microsecond window (shift below 1e-9).
-  Re-checked with pulses built at the requested carrier: a cw source is a single grid line, so it still
-  sits on the nearest bin (measured: fringe spacing 2.8e-7 off the requested wavelength at the default window, 6e-10 with the 1 us
-  window, also with <code>snapCarrier: false</code>). The workaround stays; it is an engine limitation of cw sources, harmless once known.</li>
+<li><strong>Silver absorption:</strong> each mirror can be a silver film (a <code>stack</code> coating on the <code>beamSplitter</code>), so the peak falls below
+  the incident intensity.</li>
+<li><strong>Not simulated:</strong> rings in convergent light (Delta = 2 e cos i). This needs a transverse model, and the engine refuses a
+  <code>ringDown</code> loop in a transverse run ("the loop has no delay around it", also with gaps or vacuum pieces in the loop). Also not
+  simulated: the white-light superposition fringes of two plates, the standard films and long-length measurements, and every
+  instrument detail.</li>
+<li>The engine builds a cw line at the requested wavelength, so no special time window is needed.</li>
 </ul>
 <p>Run: <code>python run.py --tier fast</code> (about one minute, a few thousand cw runs); mirrors R = 0.8 (and 0.9 for the bright-part remark).
 The fringe spacing of each line is measured from the positions of two peaks 2 mm and 4 mm of path difference apart (about 4000
@@ -666,6 +665,11 @@ orders), refined by a parabola; the period of coincidence follows from the two m
 <td>I_max (no absorption)</td>
 <td>I0 (p. 91)</td>
 <td>0.9999997 of the incident</td>
+</tr>
+<tr>
+<td>I_max with silver films, R = 0.8</td>
+<td>"below I0": absorption by the silver (p. 92)</td>
+<td>0.380 of the incident (films 35.0 nm, T = 0.123, absorbed 0.077 per film); (T / (1 - R))^2 = 0.380, equal to 1e-6</td>
 </tr>
 <tr>
 <td>I_max / I_min</td>
@@ -705,12 +709,12 @@ orders), refined by a parabola; the period of coincidence follows from the two m
 <tr>
 <td>ring offset when lines are 1e-5 apart, e = 5 mm</td>
 <td>1/5 of the spacing at p = 20,000 (p. 99)</td>
-<td>0.2000 of the spacing at p = 19,999</td>
+<td>0.2000 of the spacing at p = 20,000</td>
 </tr>
 <tr>
 <td>the same at e = 5 cm (eps/lambda = 1e-6)</td>
 <td>1/5 at p = 200,000 (p. 99)</td>
-<td>0.2000 at p = 199,861 (the engine's eps/lambda is 1.0007e-6)</td>
+<td>0.2000 at p = 200,000</td>
 </tr>
 <tr>
 <td>two lines at that separation</td>
@@ -720,7 +724,7 @@ orders), refined by a parabola; the period of coincidence follows from the two m
 </tbody>
 </table>
 <p>The coincidence periods reproduce to the paper's printed digits: they are fixed by the wavelengths, and the engine's etalon peaks
-sit exactly lambda apart (to 1e-9). The agreement of the two-line comparison therefore tests that the etalon's fringe lattice is
+sit exactly lambda apart (to 1e-15). The agreement of the two-line comparison therefore tests that the etalon's fringe lattice is
 exact over thousands of orders and that two incoherent systems add correctly. The Airy rows test the engine's loop against the
 paper's formula. No disagreement was found.</p>
 <p>One reading check: the coincidences seen directly in the engine's two scans (figure, left) are found from the product of the two
@@ -734,15 +738,20 @@ period, so the position of a coincidence is only defined to about that).</p>
 multiples of the period 4.759901 Cd-green waves; dotted: discordances at half-integer multiples. The systems separate, then re-join.
 Right: two lines 1e-5 apart, at the order p = lambda/(5 eps) (e = 5 mm): their fringes are 1/5 of a spacing apart and the sum
 shows two peaks, the paper's criterion for "just resolved". Black: the sum of two Airy functions.</p>
+<h2 id="the-silver">The silver<a class="headerlink" href="#the-silver" title="Permanent link">&para;</a></h2>
+<p><img alt="silver" src="figures/silver-fringe.png" /></p>
+<p>The paper says the reflecting power of silver is limited by its absorption (p. 92). Each mirror here is a free-standing film of
+the engine's bulk silver (the constants of Rakic et al. 1998). The thickness is chosen so that one film reflects 0.8 at Cd green,
+the paper's f; the paper gives no thickness, and the glass plate is left out. The fringe keeps its width (I_max / I_min = 81.0),
+its peak falls from 1 to 0.380 = (T / (1 - R))^2, and the phase of the metal reflection moves it by -0.23 of a fringe.
+The fringe spacing in path difference, which the coincidence method uses, is set by the wavelength.</p>
 <h2 id="what-does-not-reproduce-what-is-left">What does not reproduce / what is left<a class="headerlink" href="#what-does-not-reproduce-what-is-left" title="Permanent link">&para;</a></h2>
 <ul>
-<li>Nothing disagrees. The silver absorption, rings in convergent light, white-light superposition fringes and the length
-  measurements (pp. 108-115) are not simulated.</li>
+<li>Nothing disagrees. Rings in convergent light (see above), white-light superposition fringes and the length measurements
+  (pp. 108-115) are not simulated.</li>
 </ul>
 <h2 id="how-well-the-science-matched">How well the science matched<a class="headerlink" href="#how-well-the-science-matched" title="Permanent link">&para;</a></h2>
-<p>All 19 checks pass with the same numbers as the table above. The carrier-snapping workaround (1 microsecond window) is still needed:
-the engine builds pulses at the requested carrier, but a cw source is one grid line and still sits on the nearest bin
-(<code>snapCarrier: false</code> does not change it). A transverse (cartesian) Fabry-Perot ring check was not attempted.</p>
+<p>All 22 checks pass with the same numbers as the tables above.</p>
 <table>
 <thead>
 <tr>
@@ -785,23 +794,23 @@ the engine builds pulses at the requested carrier, but a cw source is one grid l
 <tr>
 <td>resolving power, 1/5 spacing</td>
 <td>p = 20,000 at e = 5 mm; 200,000 at 5 cm</td>
-<td>19,999; 199,861</td>
+<td>20,000; 200,000</td>
 <td>agrees</td>
-<td>the 5 cm case differs by 7e-4 because the engine's eps/lambda is 1.0007e-6 (cw frequency snap of the second line)</td>
+<td></td>
 </tr>
 <tr>
 <td>silver absorption, I_max &lt; I0</td>
 <td>discussed (p. 92)</td>
-<td>lossless, I_max = I0</td>
-<td>not tested</td>
-<td>engine limitation: mirrors are lossless in this graph (a <code>beamSplitter</code> with loss could be tried)</td>
+<td>silver films, R = 0.8: I_max = 0.380 I0</td>
+<td>agrees (qualitative)</td>
+<td>the paper gives no thickness or transmission: thickness chosen for R = 0.8 (assumption)</td>
 </tr>
 <tr>
 <td>rings in convergent light, Delta = 2 e cos i</td>
 <td>the paper's main observation</td>
 <td>not simulated</td>
 <td>not tested</td>
-<td>engine limitation here: needs a transverse model; a cartesian-grid etalon was not tried</td>
+<td>engine limitation: a <code>ringDown</code> loop in a transverse run is refused</td>
 </tr>
 <tr>
 <td>standard-film and long-length measurements (pp. 108-115)</td>
@@ -813,9 +822,8 @@ the engine builds pulses at the requested carrier, but a cw source is one grid l
 </tbody>
 </table>
 <p><strong>Overall judgement.</strong> The engine reproduces the paper's spectral content completely: the Airy lineshape, the geometry of coincidences and the resolving-power
-criterion are matched to the printed digits. What is not covered is everything about the real apparatus: silver absorption, rings with angle, plate defects
-and the metrology of lengths. Closing the gap needs lossy mirrors in the etalon graph and a transverse (cartesian-grid) Fabry-Perot with a tilted or
-converging beam.</p>
+criterion are matched to the printed digits, and silver films lower the peak as the lossy Airy function says. What is not covered: rings with angle, plate
+defects and the metrology of lengths. The rings need a transverse run of a loop, which the engine does not yet allow.</p>
               
 
             </div>
@@ -835,7 +843,7 @@ converging beam.</p>
   Built with <a href="https://www.mkdocs.org/">MkDocs</a> using a <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a> provided by <a href="https://readthedocs.org">Read the Docs</a>.
 </footer>
   <p class="uf-build" style="text-align: center; margin: 1em 0 0; font-size: 85%; opacity: 0.75;">
-    Built from commit <a href="https://github.com/JosephCodemard/UltrafastEngine/commit/1be47157df6cbc55145687de54bac63df463e422"><code>1be4715</code></a> (2026-12-25 12:51 UTC); site built 2026-12-25 12:52 UTC.
+    Built from commit <a href="https://github.com/JosephCodemard/UltrafastEngine/commit/5458505f6cb4bfa208f300ab226faa8bec834b8e"><code>5458505</code></a> (2026-12-26 17:56 UTC); site built 2026-12-26 19:09 UTC.
   </p>
   <p style="text-align: center; margin: 1.6em 0 0.4em;">
     <a href="https://github.com/JosephCodemard/UltrafastEngine"><img src="../../img/logo/ultrafast-logo-long.svg" alt="UltrafastEngine" height="40"></a>

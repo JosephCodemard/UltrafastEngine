@@ -7,7 +7,7 @@
     <meta http-equiv="X-UA-Compatible" content="IE=edge" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><link rel="canonical" href="https://josephcodemard.github.io/UltrafastEngine/1.0.0/examples/Diagnostics/measured-data/" />
       <link rel="shortcut icon" href="../../../img/favicon.ico" />
-  <meta name="description" content="Measured data: compare, calibrate, predict A few-cycle line is compared with four recordings (rms errors 0.9 to 4.7 % with our first guesses), its three un..." />
+  <meta name="description" content="Measured data: compare, calibrate, predict A few-cycle line is compared with four recordings (rms errors 0.9 to 5.5 % with our first guesses), its three un..." />
 
   <title>Measured data - UltrafastEngine</title>
 
@@ -33,7 +33,7 @@
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="UltrafastEngine" />
   <meta property="og:title" content="Measured data - UltrafastEngine" />
-  <meta property="og:description" content="Measured data: compare, calibrate, predict A few-cycle line is compared with four recordings (rms errors 0.9 to 4.7 % with our first guesses), its three un..." />
+  <meta property="og:description" content="Measured data: compare, calibrate, predict A few-cycle line is compared with four recordings (rms errors 0.9 to 5.5 % with our first guesses), its three un..." />
   <meta property="og:url" content="https://josephcodemard.github.io/UltrafastEngine/1.0.0/examples/Diagnostics/measured-data/" />
   <meta property="og:image" content="https://josephcodemard.github.io/UltrafastEngine/1.0.0img/logo/social-preview.png" />
   <meta property="og:image:width" content="1200" />
@@ -42,7 +42,7 @@
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:image" content="https://josephcodemard.github.io/UltrafastEngine/1.0.0img/logo/social-preview.png" />
   <meta name="twitter:title" content="Measured data - UltrafastEngine" />
-  <meta name="twitter:description" content="Measured data: compare, calibrate, predict A few-cycle line is compared with four recordings (rms errors 0.9 to 4.7 % with our first guesses), its three un..." />
+  <meta name="twitter:description" content="Measured data: compare, calibrate, predict A few-cycle line is compared with four recordings (rms errors 0.9 to 5.5 % with our first guesses), its three un..." />
 
 </head>
 
@@ -619,7 +619,7 @@
   <div class="uf-banner"><a href="../../../index.html"><img src="../../../img/logo/ultrafast-logo-long.svg" alt="UltrafastEngine"></a></div>
   
                 <h1 id="measured-data-compare-calibrate-predict">Measured data: compare, calibrate, predict<a class="headerlink" href="#measured-data-compare-calibrate-predict" title="Permanent link">&para;</a></h1>
-<p>A few-cycle line is compared with four recordings (rms errors 0.9 to 4.7 % with our first guesses), its three uncertain numbers are fitted to all of them at once (chi² 9346 to 1611; chirp 464 ± 9 fs² against a true 450 fs²), and the fit predicts what instruments with no data would read, with error bars.</p>
+<p>A few-cycle line is compared with four recordings (rms errors 0.9 to 5.5 % with our first guesses), its three uncertain numbers are fitted to all of them at once (chi² 12620 to 1606; chirp 460 ± 7 fs² against a true 450 fs²), and the fit predicts what instruments with no data would read, with error bars.</p>
 <p>You have a few-cycle line in the lab and some recorded diagnostics. This example shows how to:</p>
 <p><img alt="21 -- Measured data: compare, calibrate, predict" src="hero.png" /></p>
 <p><em>The overview figure of this example's run (<code>python make_figures.py</code> redraws it; the file is <code>hero.png</code>).</em></p>
@@ -632,27 +632,27 @@
 weak Kerr lens, radial grid), then recompressed by a compressor modelled as pure GDD. Three numbers are uncertain:
 the input chirp, the pulse energy and the compressor GDD. Our first guesses are 300 fs², 120 nJ and −300 fs².</p>
 <h2 id="what-it-models">What it models<a class="headerlink" href="#what-it-models" title="Permanent link">&para;</a></h2>
-<p>In <code>line.ufs</code>, <code>run-compare.json</code>, <code>run-fit.json</code>: a 25 fs, 800 nm pulse (first guesses: 300 fs² of chirp, 120 nJ), a 3 ps grid, the plate and a compressor of -300 fs² (first guess); four instruments with recorded data in <code>data/</code>. The compare run takes under a second; the fit takes about 10 s (25 runs).</p>
+<p>In <code>line.ufs</code>, <code>run-compare.json</code>, <code>run-fit.json</code>: a 25 fs, 800 nm pulse (first guesses: 300 fs² of chirp, 120 nJ), a 3 ps grid, the plate and a compressor of -300 fs² (first guess); four instruments with recorded data in <code>data/</code>. The compare run takes under a second; the fit takes about 15 s (41 runs).</p>
 <h2 id="run-it">Run it<a class="headerlink" href="#run-it" title="Permanent link">&para;</a></h2>
 <p>Run it in the example folder. The two tabs run the same compare and fit; the Python tab also prints the predictions of section 3.</p>
 <div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">CLI</label><label for="__tabbed_1_2">Python</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <pre class="highlight"><code class="language-bash">ultrafast run line.ufs run-compare.json -o results-compare     # model vs data, under a second
-ultrafast run line.ufs run-fit.json     -o results-fit         # calibration, about 10 s (25 runs)
+ultrafast run line.ufs run-fit.json     -o results-fit         # calibration, about 15 s (41 runs)
 ultrafast-plot results-fit                                     # plots/measurements.png and plots/fit.png</code></pre>
-<pre class="highlight"><code>  energy 1.2E-07 J (T = 99.96 %), FWHM 27.18 fs (TL 22.78 fs), peak 3.992E+06 W, B = 1.07 rad
+<pre class="highlight"><code>  energy 1.2E-07 J (T = 99.96 %), FWHM 25.96 fs (TL 22.78 fs), peak 4.179E+06 W, B = 1.07 rad
   measured data:
     fibre_spectrum         spectrometer   chi^2 37.38      (401 points)  rms error 0.92 %
-    ac_out                 autocorrelator chi^2 262.7      (201 points)  rms error 2.29 %
-    dscan_out              dscan          chi^2 9017       (3751 points)  rms error 4.65 %
+    ac_out                 autocorrelator chi^2 100.4      (201 points)  rms error 1.41 %
+    dscan_out              dscan          chi^2 1.245E+04  (3751 points)  rms error 5.47 %
     power_out              energyMeter    chi^2 31.27      (1 points)
       energyJ: measured 1.441E-07 +- 4.3E-09, simulated 1.2E-07 (-5.6 sigma)
-  energy 1.429E-07 J (T = 99.98 %), FWHM 25.18 fs (TL 23.74 fs), peak 5.369E+06 W, B = 0.967 rad
-  fit: chi^2 9346 -&gt; 1611 (4354 points, reduced 0.37), 5 iterations, 25 runs
-  input chirp                               463.968 +- 9.01         (start 300)
-  input energy                          1.42969E-07 +- 3.74E-09     (start 1.2E-07)
-  compressor GDD                           -533.69 +- 8.13         (start -300)</code></pre>
+  energy 1.414E-07 J (T = 99.98 %), FWHM 24.93 fs (TL 23.73 fs), peak 5.376E+06 W, B = 0.961 rad
+  fit: chi^2 1.262E+04 -&gt; 1606 (4354 points, reduced 0.369), 7 iterations, 41 runs
+  input chirp                               459.73 +- 7.06          (start 300)
+  input energy                          1.41409E-07 +- 3.45E-09     (start 1.2E-07)
+  compressor GDD                           -529.837 +- 5.88        (start -300)</code></pre>
 </div>
 <div class="tabbed-block">
 <p><!-- snippet -->
@@ -698,7 +698,7 @@ for c in res.comparisons:
           f"    {c['instrument']:&lt;22} chi^2 {c['chi2']:.4G}   measured {c['values']['energyJ']['measured']:.4G} J, simulated {c['values']['energyJ']['simulated']:.4G} J "
           f"({c['values']['energyJ']['deviation'] / c['values']['energyJ']['sigma']:.1f} sigma)")
 
-# 2. calibrate: the three uncertain numbers, fitted to all the recordings at once (about 10 s)
+# 2. calibrate: the three uncertain numbers, fitted to all the recordings at once (about 15 s)
 fit = {"parameters": [
     {"name": "input chirp", "path": "pulse/chirp/gddFs2", "min": -500, "max": 1500, "unit": "fs^2"},
     {"name": "input energy", "path": "pulse/energyJ", "min": 50e-9, "max": 300e-9, "unit": "J"},
@@ -716,22 +716,22 @@ for key, scale, unit in (("after_plate.fwhmS", 1e15, "fs"), ("after_plate.spectr
                          ("frog_input.delayMarginalFwhmS", 1e15, "fs"), ("residual.compressorGddS2", 1e30, "fs^2"),
                          ("residual.compressedFwhmS", 1e15, "fs"), ("compressor.fwhmS", 1e15, "fs")):
     print(f"  {key:&lt;30} {p[key]['value'] * scale:.4G} +- {p[key]['sigma'] * scale:.2G} {unit}")</code></pre></p>
-<pre class="highlight"><code>  energy 1.2E-07 J (T = 99.96 %), FWHM 27.18 fs (TL 22.78 fs), peak 3.992E+06 W, B = 1.07 rad
+<pre class="highlight"><code>  energy 1.2E-07 J (T = 99.96 %), FWHM 25.96 fs (TL 22.78 fs), peak 4.179E+06 W, B = 1.07 rad
     fibre_spectrum         chi^2 37.38     rms error 0.92 %
-    ac_out                 chi^2 262.7     rms error 2.29 %
-    dscan_out              chi^2 9017      rms error 4.65 %
+    ac_out                 chi^2 100.4     rms error 1.41 %
+    dscan_out              chi^2 1.245E+04 rms error 5.47 %
     power_out              chi^2 31.27   measured 1.441E-07 J, simulated 1.2E-07 J (-5.6 sigma)
-  fit: chi^2 9346 -&gt; 1611 (reduced 0.37), 5 iterations
-  input chirp      464 +- 9.01
-  input energy     1.43E-07 +- 3.74E-09
-  compressor GDD   -533.7 +- 8.13
-  after_plate.fwhmS              84.46 +- 1.1 fs
-  after_plate.spectralFwhmM      47.01 +- 0.19 nm
-  plate.bIntegralRad             0.9673 +- 0.02 rad
-  frog_input.delayMarginalFwhmS  80.91 +- 1.3 fs
-  residual.compressorGddS2       -86.3 +- 1.4 fs^2
-  residual.compressedFwhmS       23.77 +- 0.024 fs
-  compressor.fwhmS               25.18 +- 0.064 fs</code></pre>
+  fit: chi^2 1.262E+04 -&gt; 1606 (reduced 0.37), 7 iterations
+  input chirp      459.7 +- 7.06
+  input energy     1.414E-07 +- 3.45E-09
+  compressor GDD   -529.8 +- 5.88
+  after_plate.fwhmS              79.77 +- 0.75 fs
+  after_plate.spectralFwhmM      46.95 +- 0.2 nm
+  plate.bIntegralRad             0.9615 +- 0.021 rad
+  frog_input.delayMarginalFwhmS  80.31 +- 0.98 fs
+  residual.compressorGddS2       -69.75 +- 1.5 fs^2
+  residual.compressedFwhmS       23.96 +- 0.018 fs
+  compressor.fwhmS               24.93 +- 0.047 fs</code></pre>
 </div>
 </div>
 </div>
@@ -786,8 +786,8 @@ In real life these files come from your lab. Here <code>make_data.py</code> gene
 its peak, with the data scaled onto it by least squares). The run reports a χ² and an rms error per instrument:</p>
 <pre class="highlight"><code>  measured data:
     fibre_spectrum         spectrometer   chi^2 37.38      (401 points)  rms error 0.92 %
-    ac_out                 autocorrelator chi^2 262.7      (201 points)  rms error 2.29 %
-    dscan_out              dscan          chi^2 9017       (3751 points)  rms error 4.65 %
+    ac_out                 autocorrelator chi^2 100.4      (201 points)  rms error 1.41 %
+    dscan_out              dscan          chi^2 1.245E+04  (3751 points)  rms error 5.47 %
     power_out              energyMeter    chi^2 31.27      (1 points)
       energyJ: measured 1.441E-07 +- 4.3E-09, simulated 1.2E-07 (-5.6 sigma)</code></pre>
 <p>The first guesses are off: the d-scan and the power meter disagree with the model. <code>measurements.png</code> shows
@@ -806,15 +806,15 @@ file:</p>
 }</code></pre>
 <p>The fit (Levenberg–Marquardt) minimises the total χ² over every measured instrument:</p>
 <pre class="highlight"><code>fit: calibrate parameters against the measured instruments ...
-  fit: chi^2 9346 -&gt; 1611 (4354 points, reduced 0.37), 5 iterations, 25 runs
-  input chirp                               463.968 +- 9.01         (start 300)
-  input energy                          1.42969E-07 +- 3.74E-09     (start 1.2E-07)
-  compressor GDD                           -533.69 +- 8.13         (start -300)
+  fit: chi^2 1.262E+04 -&gt; 1606 (4354 points, reduced 0.369), 7 iterations, 41 runs
+  input chirp                               459.73 +- 7.06          (start 300)
+  input energy                          1.41409E-07 +- 3.45E-09     (start 1.2E-07)
+  compressor GDD                           -529.837 +- 5.88        (start -300)
   fibre_spectrum                     rms error 0.92 % -&gt; 0.76 %
-  ac_out                             rms error 2.28 % -&gt; 0.92 %
-  dscan_out                          rms error 4.65 % -&gt; 1.92 %
-  power_out                          chi^2 31.3 -&gt; 0.0758
-  WARNING: Fit: parameters input chirp and compressor GDD are strongly correlated (-0.989): ...</code></pre>
+  ac_out                             rms error 1.40 % -&gt; 0.92 %
+  dscan_out                          rms error 5.47 % -&gt; 1.92 %
+  power_out                          chi^2 31.3 -&gt; 0.405
+  WARNING: Fit: parameters input chirp and compressor GDD are strongly correlated (-0.964): ...</code></pre>
 <table>
 <thead>
 <tr>
@@ -829,40 +829,40 @@ file:</p>
 <tr>
 <td>input chirp</td>
 <td>300 fs²</td>
-<td>464 ± 9 fs²</td>
+<td>460 ± 7 fs²</td>
 <td>450 fs²</td>
-<td>1.6σ</td>
+<td>1.4σ</td>
 </tr>
 <tr>
 <td>input energy</td>
 <td>120 nJ</td>
-<td>143.0 ± 3.7 nJ</td>
+<td>141.4 ± 3.5 nJ</td>
 <td>140 nJ</td>
-<td>0.8σ</td>
+<td>0.4σ</td>
 </tr>
 <tr>
 <td>compressor GDD</td>
 <td>−300 fs²</td>
-<td>−534 ± 8 fs²</td>
+<td>−530 ± 6 fs²</td>
 <td>−520 fs²</td>
 <td>1.7σ</td>
 </tr>
 <tr>
 <td>net GDD (chirp + compressor)</td>
 <td>0</td>
-<td>−69.7 fs²</td>
+<td>−70.1 fs²</td>
 <td>−70 fs²</td>
 <td></td>
 </tr>
 </tbody>
 </table>
-<p>All three are recovered within 2σ (the net GDD, the best-determined combination, to 0.3 fs²), and the residuals left after the fit are at the noise level of the data. The reduced χ² of 0.37 means the stated σ (3 %) is larger than the actual noise (about 2 %), so the error bars are conservative.</p>
+<p>All three are recovered within 2σ (the net GDD, the best-determined combination, to 0.1 fs²), and the residuals left after the fit are at the noise level of the data. The reduced χ² of 0.37 means the stated σ (3 %) is larger than the actual noise (about 2 %), so the error bars are conservative.</p>
 <p><strong>Why the correlation warning?</strong> The autocorrelator and the d-scan sit after the compressor, so they mostly measure
 the <em>net</em> GDD. That is fixed to about ±1.5 fs². Only the spectrum after the plate distinguishes the input chirp from
 the compressor, through how much SPM the chirped pulse makes in the plate, and that is a weaker handle. The fit
-therefore says: the sum is well known, the split less so (±9 fs²). To pin down the split, add an instrument before
+therefore says: the sum is well known, the split less so (±7 fs²). To pin down the split, add an instrument before
 the compressor, such as an autocorrelator or FROG at <code>plate</code>.</p>
-<p>The energy is correlated with the chirp (+0.85) for a similar reason: more energy and more chirp can produce the
+<p>The energy is correlated with the chirp (+0.80) for a similar reason: more energy and more chirp can produce the
 same SPM. The power meter breaks that tie.</p>
 <p><code>fit.png</code> shows the fitted values, the cost per iteration, the correlation matrix and χ² per instrument before and
 after. <code>fit.json</code> holds everything, including the covariance.</p>
@@ -880,38 +880,38 @@ covariance (<code>fit.json → predictions</code>). This includes instruments th
 <tbody>
 <tr>
 <td>pulse after the plate, FWHM (<code>after_plate.fwhmS</code>)</td>
-<td>84.5 ± 1.1 fs</td>
-<td>82.9 fs</td>
+<td>79.8 ± 0.8 fs</td>
+<td>78.8 fs</td>
 </tr>
 <tr>
 <td>spectrum after the plate, FWHM (<code>after_plate.spectralFwhmM</code>)</td>
-<td>47.01 ± 0.19 nm</td>
+<td>46.95 ± 0.20 nm</td>
 <td>46.98 nm</td>
 </tr>
 <tr>
 <td>B-integral in the plate (<code>plate.bIntegralRad</code>)</td>
-<td>0.967 ± 0.020 rad</td>
+<td>0.962 ± 0.021 rad</td>
 <td>0.966 rad</td>
 </tr>
 <tr>
 <td>input FROG delay marginal, FWHM (<code>frog_input.delayMarginalFwhmS</code>)</td>
-<td>80.9 ± 1.3 fs</td>
+<td>80.3 ± 1.0 fs</td>
 <td>79.0 fs</td>
 </tr>
 <tr>
 <td>GDD still to remove at the end (<code>residual.compressorGddS2</code>)</td>
-<td>−86.3 ± 1.4 fs²</td>
-<td>−85.7 fs²</td>
+<td>−69.8 ± 1.5 fs²</td>
+<td>−69.2 fs²</td>
 </tr>
 <tr>
 <td>best compressed FWHM (<code>residual.compressedFwhmS</code>)</td>
-<td>23.77 ± 0.02 fs</td>
-<td>23.75 fs</td>
+<td>23.96 ± 0.02 fs</td>
+<td>24.00 fs</td>
 </tr>
 <tr>
 <td>output FWHM (<code>compressor.fwhmS</code>)</td>
-<td>25.18 ± 0.06 fs</td>
-<td>25.12 fs</td>
+<td>24.93 ± 0.05 fs</td>
+<td>24.91 fs</td>
 </tr>
 <tr>
 <td>fibre coupling (<code>fibre_spectrum.samplingTransmission</code>)</td>
@@ -920,7 +920,7 @@ covariance (<code>fit.json → predictions</code>). This includes instruments th
 </tr>
 </tbody>
 </table>
-<p>The error bars are 1σ from the linearised parameter covariance. Every prediction is within 1.6σ of the true value; the best compressed FWHM is so tightly constrained (±0.02 fs) that its 0.02 fs difference is about 1σ.</p>
+<p>The error bars are 1σ from the linearised parameter covariance. Every prediction but one is within 1.4σ of the true value; the best compressed FWHM is so tightly constrained (±0.018 fs) that its 0.04 fs difference is 2.5σ.</p>
 <p>The plots show these as ±1σ bands on the simulated curves (<code>&lt;instrument&gt;_simulated_sigma</code> in <code>result.npz</code>).</p>
 <h2 id="what-you-get">What you get<a class="headerlink" href="#what-you-get" title="Permanent link">&para;</a></h2>
 <p>The three steps above, with the numbers of one run. Things to try:</p>
@@ -957,7 +957,7 @@ covariance (<code>fit.json → predictions</code>). This includes instruments th
   Built with <a href="https://www.mkdocs.org/">MkDocs</a> using a <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a> provided by <a href="https://readthedocs.org">Read the Docs</a>.
 </footer>
   <p class="uf-build" style="text-align: center; margin: 1em 0 0; font-size: 85%; opacity: 0.75;">
-    Built from commit <a href="https://github.com/JosephCodemard/UltrafastEngine/commit/1be47157df6cbc55145687de54bac63df463e422"><code>1be4715</code></a> (2026-12-25 12:51 UTC); site built 2026-12-25 12:52 UTC.
+    Built from commit <a href="https://github.com/JosephCodemard/UltrafastEngine/commit/5458505f6cb4bfa208f300ab226faa8bec834b8e"><code>5458505</code></a> (2026-12-26 17:56 UTC); site built 2026-12-26 19:09 UTC.
   </p>
   <p style="text-align: center; margin: 1.6em 0 0.4em;">
     <a href="https://github.com/JosephCodemard/UltrafastEngine"><img src="../../../img/logo/ultrafast-logo-long.svg" alt="UltrafastEngine" height="40"></a>

@@ -117,6 +117,8 @@
    "expected": 0,
    "tolerance": 0.01,
    "source": "engine summary"
-  }
+  },
+  {"id": "radial model = Gaussian-beam average of the 1-D runs (energy transmissivity at 320 GW/cm2)", "kind": "number", "key": "radialOverAverageT", "expected": 1.0, "tolerance": 0.01, "source": "analytic (no diffraction over 2 mm)"},
+  {"id": "transmissivity of a Gaussian beam at 320 GW/cm2", "kind": "number", "key": "radialTAt320", "expected": 0.30, "tolerance": 0.08, "hard": false, "source": "p. 1839: 30 % measured; includes optics losses, beam shape not given"}
  ]
 }

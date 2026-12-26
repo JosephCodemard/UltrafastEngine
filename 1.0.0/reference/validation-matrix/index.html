@@ -7,7 +7,7 @@
     <meta http-equiv="X-UA-Compatible" content="IE=edge" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><link rel="canonical" href="https://josephcodemard.github.io/UltrafastEngine/1.0.0/reference/validation-matrix/" />
       <link rel="shortcut icon" href="../../img/favicon.ico" />
-  <meta name="description" content="Validation matrix Every C# test of the engine: 2005 tests in 222 classes. 1605 of them check the engine against something outside it -- an analytic result,..." />
+  <meta name="description" content="Validation matrix Every C# test of the engine: 2019 tests in 223 classes. 1619 of them check the engine against something outside it -- an analytic result,..." />
 
   <title>Validation matrix - UltrafastEngine</title>
 
@@ -33,7 +33,7 @@
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="UltrafastEngine" />
   <meta property="og:title" content="Validation matrix - UltrafastEngine" />
-  <meta property="og:description" content="Validation matrix Every C# test of the engine: 2005 tests in 222 classes. 1605 of them check the engine against something outside it -- an analytic result,..." />
+  <meta property="og:description" content="Validation matrix Every C# test of the engine: 2019 tests in 223 classes. 1619 of them check the engine against something outside it -- an analytic result,..." />
   <meta property="og:url" content="https://josephcodemard.github.io/UltrafastEngine/1.0.0/reference/validation-matrix/" />
   <meta property="og:image" content="https://josephcodemard.github.io/UltrafastEngine/1.0.0img/logo/social-preview.png" />
   <meta property="og:image:width" content="1200" />
@@ -42,7 +42,7 @@
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:image" content="https://josephcodemard.github.io/UltrafastEngine/1.0.0img/logo/social-preview.png" />
   <meta name="twitter:title" content="Validation matrix - UltrafastEngine" />
-  <meta name="twitter:description" content="Validation matrix Every C# test of the engine: 2005 tests in 222 classes. 1605 of them check the engine against something outside it -- an analytic result,..." />
+  <meta name="twitter:description" content="Validation matrix Every C# test of the engine: 2019 tests in 223 classes. 1619 of them check the engine against something outside it -- an analytic result,..." />
 
 </head>
 
@@ -621,7 +621,7 @@
                 <h1 id="validation-matrix">Validation matrix<a class="headerlink" href="#validation-matrix" title="Permanent link">&para;</a></h1>
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-<p>Every C# test of the engine: <strong>2005 tests</strong> in 222 classes. <strong>1605</strong> of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the <em>reference</em> column with the agreement required. <strong>68</strong> are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is <a href="../../contributing/testing/">Testing and validation</a>; a test declares its reference with <code>[Test(Reference = "...", Tolerance = "...")]</code>.</p>
+<p>Every C# test of the engine: <strong>2019 tests</strong> in 223 classes. <strong>1619</strong> of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the <em>reference</em> column with the agreement required. <strong>68</strong> are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is <a href="../../contributing/testing/">Testing and validation</a>; a test declares its reference with <code>[Test(Reference = "...", Tolerance = "...")]</code>.</p>
 <table>
 <thead>
 <tr>
@@ -661,6 +661,12 @@
 <td><code>BayesianOptimisationTests</code></td>
 <td>4</td>
 <td>4</td>
+</tr>
+<tr>
+<td><a href="#beamintegratedtests">Beam-integrated time-domain readings</a></td>
+<td><code>BeamIntegratedTests</code></td>
+<td>14</td>
+<td>14</td>
 </tr>
 <tr>
 <td><a href="#beamsourcetests">Beam sources and masks: Hermite-Gauss, Laguerre-Gauss, Bessel, Airy, measured near fields, axicon, zone plate, vortex, slits</a></td>
@@ -2288,6 +2294,89 @@
 <td><code>GaussianProcess_InterpolatesAndExpectedImprovementIsAnalytic</code></td>
 <td>Gaussian process: interpolates smooth data; Cholesky reproduces the matrix; expected improvement at mean = best, sd = 1 is the normal density at 0</td>
 <td>1e-9 ... 1e-3</td>
+</tr>
+</tbody>
+</table>
+<h2 id="beamintegratedtests">BeamIntegratedTests<a class="headerlink" href="#beamintegratedtests" title="Permanent link">&para;</a></h2>
+<p>Beam-integrated time-domain readings.</p>
+<table>
+<thead>
+<tr>
+<th>test</th>
+<th>reference</th>
+<th>tolerance</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Autocorrelator_GddVaryingAcrossTheBeam_IsTheSumOfThePointTraces</code></td>
+<td>intensity autocorrelation of the same beam: every point a Gaussian of FWHM sqrt2 tau_m, weight w_m g_m^4 / tau_m</td>
+<td>0.5 % of the peak (linear resampling onto the trace grid)</td>
+</tr>
+<tr>
+<td><code>BeamPower_AfterRadialSpm_ConvergesWithTheSpectralSamples</code></td>
+<td>convergence in the number of stored frequencies: the radial SPM slab at -1000 fs^2 reads the same FWHM with 48 and 192 samples</td>
+<td>1 %</td>
+</tr>
+<tr>
+<td><code>BeamPower_GddVaryingAcrossTheBeam_IsTheSumOfTheChirpedPulses</code></td>
+<td>GDD phi2(r) across the beam on a Gaussian pulse: P(t) = sum_m w_m g_m^2 P0 (tau0 / tau_m) exp(-4 ln2 t^2 / tau_m^2)</td>
+<td>1e-3 of the peak (the profile is stored at 401 frequencies; the phase error between them is below 1e-4 rad)</td>
+</tr>
+<tr>
+<td><code>BeamPower_SeparableProfile_IsTheCollapsedPowerBitForBit</code></td>
+<td>a profile that does not change with frequency is separable: E(r, t) = g(r) A(t)</td>
+<td>bit for bit</td>
+</tr>
+<tr>
+<td><code>BeamPower_SpectrumOutsideTheProfile_UsesTheCollapsedField</code></td>
+<td>light at a carrier the profile does not cover (another harmonic): the profile says nothing there, so the reading stays on the collapsed field and says so</td>
+<td>bit for bit</td>
+</tr>
+<tr>
+<td><code>BeamPower_SphericalWavefront_IsRemoved</code></td>
+<td>a spherical wavefront, phase omega r^2 / 2 c R with R = 0.5 m and w = 2 mm, delays the point r by r^2 / 2 c R (13 fs at r = w): collimation removes it</td>
+<td>1e-9 (the removal is exact for this phase)</td>
+</tr>
+<tr>
+<td><code>BeamPower_StrehlEnergyAndModes_AreConsistent</code></td>
+<td>identities: the temporal Strehl ratio is at most 1 (triangle inequality), int P dt is the pulse energy, and the modes carry the power of the points</td>
+<td>1e-6</td>
+</tr>
+<tr>
+<td><code>BeamPower_TiltedWavefront_IsRemoved</code></td>
+<td>a wavefront tilt of 2 mrad on a w = 1.5 mm beam delays x = w by 10 fs: steering removes it</td>
+<td>1e-9</td>
+</tr>
+<tr>
+<td><code>Compressor_AfterRadialSpm_AgreesWithTheIntegralOverTheBeam</code></td>
+<td>4 mm of fused silica, 12 uJ, 180 fs, w0 = 100 um (B about 3): the FWHM after a GDD is that of the direct integral of spaceTime's intensity over the beam, not that of the collapsed field</td>
+<td>2 % (the map is not collimated: the exit Kerr lens is about 3 fs)</td>
+</tr>
+<tr>
+<td><code>ContinuousWave_ReadsTheCollapsedField</code></td>
+<td>one frequency bin: E(r, t) = A exp(-i w t) P(r, w), so sum_m w_m |E_m|^2 = |A|^2 whatever the profile does between frequencies</td>
+<td>exact (the collapsed field is read)</td>
+</tr>
+<tr>
+<td><code>OtherDiagnostics_GddVaryingAcrossTheBeam_SumOverTheBeam</code></td>
+<td>the same beam on every other diagnostic: the SHG-FROG delay marginal and the autocorrelation with a very wide SHG acceptance are the intensity autocorrelation; the fringe-resolved autocorrelation keeps 8:1 (every point has it); the d-scan FWHM at zero GDD is that of the beam-integrated power</td>
+<td>1 % to 2 % (trace grids of 256 to 512 points)</td>
+</tr>
+<tr>
+<td><code>StaleProfile_AfterStrongOneDimensionalSpm</code></td>
+<td>1-D elements after a spatial one: weak ones keep the beam reading, more than 1 rad of B-integral does not</td>
+<td>exact</td>
+</tr>
+<tr>
+<td><code>StaleProfile_ReadsTheCollapsedFieldAndSaysSo</code></td>
+<td>a profile made before an element that reshapes the spectrum independently of it is not used: the collapsed field is read, with a note</td>
+<td>exact</td>
+</tr>
+<tr>
+<td><code>TraceWindow_WeakFloorFarFromThePulse_IsNotWidened</code></td>
+<td>a beam with 1e-6 of its energy 3 ps late (a floor such as the sampled profile leaves): the resampling window of the traces stays that of the pulse</td>
+<td>exact (the same window and number of points)</td>
 </tr>
 </tbody>
 </table>
@@ -14896,7 +14985,7 @@
   Built with <a href="https://www.mkdocs.org/">MkDocs</a> using a <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a> provided by <a href="https://readthedocs.org">Read the Docs</a>.
 </footer>
   <p class="uf-build" style="text-align: center; margin: 1em 0 0; font-size: 85%; opacity: 0.75;">
-    Built from commit <a href="https://github.com/JosephCodemard/UltrafastEngine/commit/1be47157df6cbc55145687de54bac63df463e422"><code>1be4715</code></a> (2026-12-25 12:51 UTC); site built 2026-12-25 12:52 UTC.
+    Built from commit <a href="https://github.com/JosephCodemard/UltrafastEngine/commit/5458505f6cb4bfa208f300ab226faa8bec834b8e"><code>5458505</code></a> (2026-12-26 17:56 UTC); site built 2026-12-26 19:09 UTC.
   </p>
   <p style="text-align: center; margin: 1.6em 0 0.4em;">
     <a href="https://github.com/JosephCodemard/UltrafastEngine"><img src="../../img/logo/ultrafast-logo-long.svg" alt="UltrafastEngine" height="40"></a>

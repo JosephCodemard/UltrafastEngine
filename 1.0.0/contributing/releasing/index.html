@@ -620,14 +620,14 @@
                 <h1 id="releasing-compiled-packages-release-assets-and-the-installer">Releasing: compiled packages, release assets and the installer<a class="headerlink" href="#releasing-compiled-packages-release-assets-and-the-installer" title="Permanent link">&para;</a></h1>
 <p>Building for <strong>this</strong> machine from source is a different job: see <a href="../../install/">Install and build</a> (<code>setup.sh</code>). This page is for
 maintainers who package releases for other computers, and for <code>install.py</code>.</p>
-<p><code>build.sh</code> (macOS / Linux) and <code>build.bat</code> (Windows) compile UltrafastEngine and lay out release folders you can
+<p><code>build/build.sh</code> (macOS / Linux) and <code>build/build.bat</code> (Windows) compile UltrafastEngine and lay out release folders you can
 copy to another computer: the programs and libraries you choose, the plugins you choose, no source code. Both call
 <code>build/package.py</code>.</p>
-<pre class="highlight"><code class="language-bash">./build.sh                                               # CLI for this machine, all plugins
-./build.sh --cli --python --cpp --csharp --plugins fitting zemax gpu hitran --platform osx-arm64 win-x64 linux-x64
-./build.sh --all --plugins none --platform host          # everything, core only
-./build.sh --list                                        # platforms, plugins, what this machine can build</code></pre>
-<pre class="highlight"><code class="language-bat">build.bat --cli --python --plugins transform zemax --platform win64 x86 --zos-api-dir "C:\Program Files\Ansys Zemax OpticStudio 2025 R1"</code></pre>
+<pre class="highlight"><code class="language-bash">./build/build.sh                                               # CLI for this machine, all plugins
+./build/build.sh --cli --python --cpp --csharp --plugins fitting zemax gpu hitran --platform osx-arm64 win-x64 linux-x64
+./build/build.sh --all --plugins none --platform host          # everything, core only
+./build/build.sh --list                                        # platforms, plugins, what this machine can build</code></pre>
+<pre class="highlight"><code class="language-bat">build\build.bat --cli --python --plugins transform zemax --platform win64 x86 --zos-api-dir "C:\Program Files\Ansys Zemax OpticStudio 2025 R1"</code></pre>
 <p>Requirements: the .NET 10 SDK and Python 3.9+ (only the standard library; the wheel is written directly). The
 first build for a platform other than this machine's downloads that platform's .NET runtime pack from nuget.org.</p>
 <h2 id="a-release-is-the-whole-repository-in-pieces-you-can-take-separately">A release is the whole repository, in pieces you can take separately<a class="headerlink" href="#a-release-is-the-whole-repository-in-pieces-you-can-take-separately" title="Permanent link">&para;</a></h2>
@@ -786,9 +786,9 @@ and writes <code>&lt;dest&gt;/.ultrafast-install.json</code> with every file, it
 </ul>
 <h3 id="building-the-assets">Building the assets<a class="headerlink" href="#building-the-assets" title="Permanent link">&para;</a></h3>
 <p><code>build/package.py</code> takes the same names; the old flags are aliases (<code>--cli</code> = <code>--components cli</code>, also <code>--python --cpp --csharp --zemax --examples --docs</code>).</p>
-<pre class="highlight"><code class="language-bash">./build.sh --components cli python plugins schemas docs examples tests papers --platform linux-x64 osx-arm64 win-x64
-./build.sh --components cpp python-native --platform osx-arm64      # NativeAOT: on the target OS (a maintainer's Mac for macOS)
-./build.sh --components all media source --exclude papers --dry-run # the plan only
+<pre class="highlight"><code class="language-bash">./build/build.sh --components cli python plugins schemas docs examples tests papers --platform linux-x64 osx-arm64 win-x64
+./build/build.sh --components cpp python-native --platform osx-arm64      # NativeAOT: on the target OS (a maintainer's Mac for macOS)
+./build/build.sh --components all media source --exclude papers --dry-run # the plan only
 python build/release_components.py merge dist/release-1.0.0/manifest.json dist/a/manifest.json dist/b/manifest.json   # manifests of several jobs
 python build/release_components.py check-zosapi dist/release-1.0.0   # fails if any archive or wheel holds a ZOSAPI file
 python build/release_components.py add-assets dist/release-1.0.0 install.sh install.bat   # copy the installer scripts in (a ZOSAPI name is refused)
@@ -961,7 +961,7 @@ NativeAOT components for macOS are not built by the workflow: build them on a Ma
    A version cannot be uploaded twice: if an upload is wrong, fix forward with the next version (the next alpha or <code>1.0.1</code> on PyPI, the next <code>rcN</code> on TestPyPI).</li>
 <li><strong>macOS native assets, from a Mac</strong> (NativeAOT does not cross-compile between operating systems):
    <pre class="highlight"><code class="language-bash">git checkout v1.0.0                                                       # the tagged commit: the same install.py as the workflow's
-./build.sh --components cpp python-native --platform osx-arm64            # on an Intel Mac also osx-x64
+./build/build.sh --components cpp python-native --platform osx-arm64            # on an Intel Mac also osx-x64
 mkdir -p /tmp/uf-parts/web &amp;&amp; gh release download v1.0.0 --dir /tmp/uf-parts/web      # the draft's assets (needs gh auth)
 mkdir -p /tmp/uf-parts/mac &amp;&amp; cp -R dist/release-1.0.0 /tmp/uf-parts/mac/
 python build/release_components.py full /tmp/uf-parts /tmp/uf-release --installers install.sh install.bat   # merges both, ZOS-API gate, new index
@@ -973,8 +973,8 @@ gh release upload v1.0.0 /tmp/uf-release/cpp-1.0.0-osx-arm64.tar.gz /tmp/uf-rele
    for an alpha), <code>pipx install ultrafast-engine</code>, and <code>install.py</code> from the release (<code>python install.py --preset cli-plugins</code>). Run
    <code>ultrafast plugins list</code>, the quickstart and one example with <code>ULTRAFAST_STRICT_OPTIONS=1</code>. The release attaches <code>install.sh</code>, <code>install.bat</code>, <code>components.tsv</code> and <code>SHA256SUMS</code> (written by
    <code>build/make_release_index.py</code>); check the scripts described in <a href="../../install/#install-with-the-scripts">Install and build</a> on a Mac and on Windows:
-   <code>sh install.sh --list</code>, <code>sh install.sh --plugins coatings</code>, <code>ultrafast command coatings.bragg</code> (the workflow job <code>installer-smoke</code> runs them on Linux).</li>
-<li><strong>Publish the GitHub release.</strong> The release created by the workflow is a draft with the changelog's top section as its notes, already
+   <code>sh install.sh --list</code>, <code>sh install.sh --plugins coatings</code>, <code>ultrafast command coatings.bragg</code> (the workflow jobs <code>installer-smoke</code> and <code>installer-smoke-windows</code> run them on Linux and Windows).</li>
+<li><strong>Publish the GitHub release.</strong> The release created by the workflow is a draft whose notes are the table <a href="../../install/#which-file-do-i-need">Which file do I need?</a> followed by the changelog's top section, already
    marked as a pre-release for an alpha or rc tag: read its notes and asset list, then publish it.
    Then check the version selector on the site and that <code>latest</code> points to the tag (labelled <code>1.0.0</code> for <code>v1.0.0</code> and for an alpha <code>v1.0.0aN</code>).</li>
 </ol>
@@ -1066,7 +1066,7 @@ executable bits):</p>
 </tr>
 <tr>
 <td><code>--python-engine hosted\|native</code></td>
-<td>hosted (default): one wheel for every OS, holding the selected plugins, needs the .NET runtime. native: NativeAOT library in a platform wheel, nothing else needed, <strong>no plugins</strong></td>
+<td>hosted (default): one wheel for every OS, holding the selected plugins, needs the .NET runtime. native: NativeAOT library in a platform wheel, nothing else needed, only the <code>gpu</code>, <code>hitran</code>, <code>ao</code>, <code>coatings</code> and <code>fitting</code> plugins (compiled in)</td>
 </tr>
 <tr>
 <td><code>--zos-api-dir DIR</code></td>
@@ -1160,7 +1160,7 @@ cmake -S dist/UltrafastEngine-*/cpp/example -B /tmp/c -DULTRAFAST_DIR=$PWD/dist/
   Built with <a href="https://www.mkdocs.org/">MkDocs</a> using a <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a> provided by <a href="https://readthedocs.org">Read the Docs</a>.
 </footer>
   <p class="uf-build" style="text-align: center; margin: 1em 0 0; font-size: 85%; opacity: 0.75;">
-    Built from commit <a href="https://github.com/JosephCodemard/UltrafastEngine/commit/1be47157df6cbc55145687de54bac63df463e422"><code>1be4715</code></a> (2026-12-25 12:51 UTC); site built 2026-12-25 12:52 UTC.
+    Built from commit <a href="https://github.com/JosephCodemard/UltrafastEngine/commit/5458505f6cb4bfa208f300ab226faa8bec834b8e"><code>5458505</code></a> (2026-12-26 17:56 UTC); site built 2026-12-26 19:09 UTC.
   </p>
   <p style="text-align: center; margin: 1.6em 0 0.4em;">
     <a href="https://github.com/JosephCodemard/UltrafastEngine"><img src="../../img/logo/ultrafast-logo-long.svg" alt="UltrafastEngine" height="40"></a>

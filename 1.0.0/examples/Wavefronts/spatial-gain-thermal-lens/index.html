@@ -645,8 +645,8 @@ Instruments: near-field cameras in the rod and 0.4 m behind it, a wavefront sens
 <pre class="highlight"><code class="language-bash">ultrafast run rod.ufs run.json -o results-60W
 ultrafast run rod.ufs run-lowpump.json -o results-5W     # same system, 5 W pump (a run-spec override)
 ultrafast-plot results-60W                               # optional: figures from results-60W/</code></pre>
-<pre class="highlight"><code>energy 0.0001416 J (T = 141.59 %), FWHM 2043 fs (TL 1924 fs), peak 6.565E+07 W, B = 0.223 rad
-energy 9.24E-05 J (T = 92.40 %), FWHM 1987 fs (TL 1945 fs), peak 4.361E+07 W, B = 0.173 rad</code></pre>
+<pre class="highlight"><code>energy 0.0001416 J (T = 141.59 %), FWHM 2003 fs (TL 1924 fs), peak 6.642E+07 W, B = 0.223 rad
+energy 9.24E-05 J (T = 92.40 %), FWHM 1999 fs (TL 1945 fs), peak 4.341E+07 W, B = 0.173 rad</code></pre>
 </div>
 <div class="tabbed-block">
 <p><!-- snippet -->
@@ -681,10 +681,10 @@ for label, spec in specs.items():
     print(f"  wavefront R = {res.instrument('wfs_rod')['radiusOfCurvatureM']:.2f} m, beam radius {rod['beam']['radiusXM'] * 1e6:.0f} um "
           f"in the rod / {free['beam']['radiusXM'] * 1e6:.0f} um after 0.4 m, M2 = {rod['beam']['m2']:.3f}, "
           f"Strehl {res.instrument('ff_rod')['strehlRatio']:.2f}")</code></pre></p>
-<pre class="highlight"><code>60 W: energy 0.0001416 J (T = 141.59 %), FWHM 2043 fs (TL 1924 fs), peak 6.565E+07 W, B = 0.223 rad
+<pre class="highlight"><code>60 W: energy 0.0001416 J (T = 141.59 %), FWHM 2003 fs (TL 1924 fs), peak 6.642E+07 W, B = 0.223 rad
   absorbed pump 44.3 W, heat 3.87 W, inversion 0.20, energy gain 1.42, thermal lens f = 0.54 m
   wavefront R = -0.51 m, beam radius 471 um in the rod / 319 um after 0.4 m, M2 = 1.036, Strehl 0.41
-5 W: energy 9.24E-05 J (T = 92.40 %), FWHM 1987 fs (TL 1945 fs), peak 4.361E+07 W, B = 0.173 rad
+5 W: energy 9.24E-05 J (T = 92.40 %), FWHM 1999 fs (TL 1945 fs), peak 4.341E+07 W, B = 0.173 rad
   absorbed pump 4.1 W, heat 0.35 W, inversion 0.02, energy gain 0.92, thermal lens f = 5.93 m
   wavefront R = -3.69 m, beam radius 497 um in the rod / 524 um after 0.4 m, M2 = 1.003, Strehl 0.99</code></pre>
 </div>
@@ -768,7 +768,7 @@ mechanism with a prescribed profile.</p>
   Built with <a href="https://www.mkdocs.org/">MkDocs</a> using a <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a> provided by <a href="https://readthedocs.org">Read the Docs</a>.
 </footer>
   <p class="uf-build" style="text-align: center; margin: 1em 0 0; font-size: 85%; opacity: 0.75;">
-    Built from commit <a href="https://github.com/JosephCodemard/UltrafastEngine/commit/1be47157df6cbc55145687de54bac63df463e422"><code>1be4715</code></a> (2026-12-25 12:51 UTC); site built 2026-12-25 12:52 UTC.
+    Built from commit <a href="https://github.com/JosephCodemard/UltrafastEngine/commit/5458505f6cb4bfa208f300ab226faa8bec834b8e"><code>5458505</code></a> (2026-12-26 17:56 UTC); site built 2026-12-26 19:09 UTC.
   </p>
   <p style="text-align: center; margin: 1.6em 0 0.4em;">
     <a href="https://github.com/JosephCodemard/UltrafastEngine"><img src="../../../img/logo/ultrafast-logo-long.svg" alt="UltrafastEngine" height="40"></a>

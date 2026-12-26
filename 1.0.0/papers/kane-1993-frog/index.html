@@ -700,7 +700,7 @@ quoted with its location. "Ours" is from the full tier.</p>
 <tr>
 <td>SHG-FROG trace symmetric in delay</td>
 <td>yes (Eq. B2)</td>
-<td>asymmetry 0 (numpy), 3e-16 (engine)</td>
+<td>asymmetry 7e-16 (numpy), 4e-16 (engine)</td>
 <td>agrees</td>
 </tr>
 <tr>
@@ -718,13 +718,13 @@ quoted with its location. "Ours" is from the full tier.</p>
 <tr>
 <td>PG-FROG retrieval</td>
 <td>no such ambiguity</td>
-<td>GDD = +6240 fs^2 (true +6247), G = 6e-5</td>
+<td>GDD = +6247 fs^2 (true +6247), G = 7e-6</td>
 <td>agrees</td>
 </tr>
 <tr>
 <td>SD-FROG retrieval (engine, kind <code>sd-frog</code>)</td>
 <td>no ambiguity (SD FROG, the paper's gate)</td>
-<td>PCGPA: GDD +6152 fs^2 (default seed; 6238-6245 for the other five), FWHM 199.3 fs, G = 1.1e-3; ePIE: +6302 fs^2, 200.3 fs, G = 1.3e-3; all 6 seeds of both give the positive sign (GDD from a fit over the part of the spectrum above 5 % of the peak, the same threshold as the engine's own test <code>GddOf</code>; with no threshold the ePIE phase in the spectral wings gives GDD from 2600 to 5500 fs^2, an artefact of the fit)</td>
+<td>PCGPA: GDD +6247 fs^2 (6246-6247 over six seeds), FWHM 200.6 fs, G = 3.4e-4; ePIE: +6220 fs^2 (6071-6310 over six seeds), 194.4 fs, G = 1.6e-3; all 6 seeds of both give the positive sign (GDD from a fit over the part of the spectrum above 5 % of the peak, the same threshold as the engine's own test <code>GddOf</code>; with no threshold the ePIE phase in the spectral wings gives GDD from 4200 to 6100 fs^2, an artefact of the fit)</td>
 <td>agrees</td>
 </tr>
 <tr>
@@ -832,7 +832,7 @@ its spectrum with and without the fitted phase (right).</p>
 <li><strong>Retrieval kind.</strong> <code>uf.retrieve("pcgpa", dict)</code> without <code>kind</code> runs an SHG retrieval, so the kind must be given for a PG or SD
   trace; the engine stops with an error that asks for it.</li>
 <li><strong>Engine features.</strong> The SD gate and <code>sd-frog</code> retrieval are engine features; the numpy SD trace is kept only as a cross-check.
-  The PG retrieval is GDD +6240.2 fs^2, G = 6e-5 (0.1 % from the true +6247 fs^2). The input pulse is built at the requested carrier;
+  The PG retrieval is GDD +6246.5 fs^2, G = 7e-6 (0.01 % from the true +6247 fs^2). The input pulse is built at the requested carrier;
   this changes no value here because every quantity is an envelope quantity.</li>
 </ul>
 <h2 id="how-well-the-science-matched">How well the science matched<a class="headerlink" href="#how-well-the-science-matched" title="Permanent link">&para;</a></h2>
@@ -873,7 +873,7 @@ L = engine limitation (named), B = engine bug (named), U = value only in a figur
 <tr>
 <td>SD / PG retrieval with no ambiguity</td>
 <td>text on SD, PG</td>
-<td>sign right in all seeds; GDD within 1.5 % for all 6 PCGPA seeds (5 within 0.2 %), within 4.2 % for all 6 ePIE seeds</td>
+<td>sign right in all seeds; GDD within 0.02 % for all 6 PCGPA seeds, within 2.9 % for all 6 ePIE seeds</td>
 <td>agrees</td>
 <td>none needed (a spectral-wing phase fit gives noisy GDD for ePIE: our metric, not an engine fault)</td>
 </tr>
@@ -930,7 +930,7 @@ folder. To close the gap one would need the measured SD trace (or the numbers be
   Built with <a href="https://www.mkdocs.org/">MkDocs</a> using a <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a> provided by <a href="https://readthedocs.org">Read the Docs</a>.
 </footer>
   <p class="uf-build" style="text-align: center; margin: 1em 0 0; font-size: 85%; opacity: 0.75;">
-    Built from commit <a href="https://github.com/JosephCodemard/UltrafastEngine/commit/1be47157df6cbc55145687de54bac63df463e422"><code>1be4715</code></a> (2026-12-25 12:51 UTC); site built 2026-12-25 12:52 UTC.
+    Built from commit <a href="https://github.com/JosephCodemard/UltrafastEngine/commit/5458505f6cb4bfa208f300ab226faa8bec834b8e"><code>5458505</code></a> (2026-12-26 17:56 UTC); site built 2026-12-26 19:09 UTC.
   </p>
   <p style="text-align: center; margin: 1.6em 0 0.4em;">
     <a href="https://github.com/JosephCodemard/UltrafastEngine"><img src="../../img/logo/ultrafast-logo-long.svg" alt="UltrafastEngine" height="40"></a>

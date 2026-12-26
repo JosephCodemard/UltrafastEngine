@@ -648,7 +648,7 @@ space-time map, spectrometers and autocorrelators with a <code>sampling</code> b
 <pre class="highlight"><code class="language-bash">ultrafast run kerr.ufs run.json -o results-run                  # about 3 s
 ultrafast run kerr.ufs run-linear.json -o results-run-linear    # same, at 1 nJ (no Kerr effect)
 python plot.py                                                  # optional: spatial-kerr.png</code></pre>
-<pre class="highlight"><code>energy 4E-06 J (T = 100.00 %), FWHM 313.1 fs (TL 199.1 fs), peak 1.226E+07 W, B = 1.55 rad
+<pre class="highlight"><code>energy 4E-06 J (T = 100.00 %), FWHM 301.4 fs (TL 199.1 fs), peak 1.249E+07 W, B = 1.55 rad
 energy 1E-09 J (T = 100.00 %), FWHM 300 fs (TL 300 fs), peak 3131 W, B = 0.00031 rad</code></pre>
 </div>
 <div class="tabbed-block">
@@ -710,14 +710,14 @@ for label, name, energy, folder in (("4 uJ", "spatial-kerr", 4e-6, "results-run"
         for n in ("ac_whole", "ac_nf_axis", "ac_nf_slit"):
             v = res.instrument(n)
             print(f"  {n}: {100 * v.get('samplingTransmission', 1):.1f} % transmitted, AC FWHM {v['acFwhmS'] * 1e15:.0f} fs")</code></pre></p>
-<pre class="highlight"><code>energy 4E-06 J (T = 100.00 %), FWHM 313.1 fs (TL 199.1 fs), peak 1.226E+07 W, B = 1.55 rad
+<pre class="highlight"><code>energy 4E-06 J (T = 100.00 %), FWHM 301.4 fs (TL 199.1 fs), peak 1.249E+07 W, B = 1.55 rad
   4 uJ: beam radius after each element (um) 97.4, 97.9, 113.1, 138.2, 168.9; M2 1.11
   4 uJ: wavefront R = -70 mm, 0.0083 waves rms beyond defocus; far-field half-angle 3.80 mrad; FWHM on axis / at r = w 235 / 327 fs
   spec_whole: 100.00 % transmitted, spectral FWHM 5.34 nm, rms 2.72 nm
   spec_nf_axis: 6.38 % transmitted, spectral FWHM 6.17 nm, rms 3.64 nm
   spec_nf_wing: 0.55 % transmitted, spectral FWHM 5.09 nm, rms 2.16 nm
   spec_ff_fibre: 0.28 % transmitted, spectral FWHM 5.19 nm, rms 2.34 nm
-  ac_whole: 100.0 % transmitted, AC FWHM 416 fs
+  ac_whole: 100.0 % transmitted, AC FWHM 405 fs
   ac_nf_axis: 6.4 % transmitted, AC FWHM 365 fs
   ac_nf_slit: 18.0 % transmitted, AC FWHM 409 fs
 energy 1E-09 J (T = 100.00 %), FWHM 300 fs (TL 300 fs), peak 3131 W, B = 0.00031 rad
@@ -822,7 +822,7 @@ where. The run adds spectrometers and autocorrelators with a <code>"sampling"</c
 <td>whole beam (default)</td>
 <td>100 %</td>
 <td>5.34 / 2.72 nm</td>
-<td>416 fs</td>
+<td>405 fs</td>
 </tr>
 <tr>
 <td><code>spec_nf_axis</code>, <code>ac_nf_axis</code></td>
@@ -887,7 +887,7 @@ warning points to. Related: <a href="../small-scale-self-focusing/">Small-scale 
   Built with <a href="https://www.mkdocs.org/">MkDocs</a> using a <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a> provided by <a href="https://readthedocs.org">Read the Docs</a>.
 </footer>
   <p class="uf-build" style="text-align: center; margin: 1em 0 0; font-size: 85%; opacity: 0.75;">
-    Built from commit <a href="https://github.com/JosephCodemard/UltrafastEngine/commit/1be47157df6cbc55145687de54bac63df463e422"><code>1be4715</code></a> (2026-12-25 12:51 UTC); site built 2026-12-25 12:52 UTC.
+    Built from commit <a href="https://github.com/JosephCodemard/UltrafastEngine/commit/5458505f6cb4bfa208f300ab226faa8bec834b8e"><code>5458505</code></a> (2026-12-26 17:56 UTC); site built 2026-12-26 19:09 UTC.
   </p>
   <p style="text-align: center; margin: 1.6em 0 0.4em;">
     <a href="https://github.com/JosephCodemard/UltrafastEngine"><img src="../../../img/logo/ultrafast-logo-long.svg" alt="UltrafastEngine" height="40"></a>

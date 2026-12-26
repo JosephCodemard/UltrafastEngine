@@ -637,14 +637,14 @@ formula or numbers drawn on the same axes, a short commentary and a comparison t
 <td>Kane &amp; Trebino, IEEE JQE 29, 571 (1993)</td>
 <td>FROG: SD / PG / SHG traces</td>
 <td>reproduced with the engine's self-diffraction gate and retrieval</td>
-<td>chirp-rate slopes 4/3 (SD) and 2/3 (PG): 1.3333, 0.6667; SD retrieval sign right on 6 of 6 seeds (GDD within 4.2 % of +6247 fs²); SHG trace symmetric: 1e-15</td>
+<td>chirp-rate slopes 4/3 (SD) and 2/3 (PG): 1.3333, 0.6667; SD retrieval sign right on 6 of 6 seeds (GDD within 2.9 % of +6247 fs²); SHG trace symmetric: 1e-15</td>
 </tr>
 <tr>
 <td><a href="kida-2014-double-frog/">kida-2014-double-frog</a></td>
 <td>Kida et al., Opt. Express 22, 2014</td>
 <td>double FROG: removing the time-direction ambiguity</td>
 <td>partly reproduced (engine XFROG and multi-trace retrieval; the two-trace case differs: no twin)</td>
-<td>double FROG finds the right time direction in 16 of 16 starts (paper 6 of 6; partly by construction); XFROG error ratio wrong vs right reference 2.06 (paper 1.8-2.5); two-trace retrieval is right in 16 of 16 starts through the direction check (paper: twin at random); substrate GDD 18.2 vs 25.6 fs² (paper's path unspecified)</td>
+<td>double FROG finds the right time direction in 16 of 16 starts (paper 6 of 6; partly by construction); XFROG error ratio wrong vs right reference 2.05 (paper 1.8-2.5); two-trace retrieval is right in 16 of 16 starts through the direction check (paper: twin at random); substrate GDD 18.2 vs 25.6 fs² (paper's path unspecified)</td>
 </tr>
 <tr>
 <td><a href="michelson-1887-ether-null/">michelson-1887-ether-null</a></td>
@@ -658,14 +658,14 @@ formula or numbers drawn on the same axes, a short commentary and a comparison t
 <td>Perot &amp; Fabry, Astrophys. J. 9, 87 (1899)</td>
 <td>Fabry-Perot etalon fringes</td>
 <td>reproduced</td>
-<td>Airy coefficient 80: 80; coincidence period 311.9 / 14.56515 / 4.759901: 311.914 / 14.56515 / 4.759902</td>
+<td>Airy coefficient 80: 80; coincidence period 311.9 / 14.56515 / 4.759901: 311.914 / 14.56515 / 4.759902; absorbing silver films modelled (35 nm for R = 0.8: transmission maximum 0.38, fringes shifted by 0.24 of a fringe)</td>
 </tr>
 <tr>
 <td><a href="treacy-1969-grating-pulse-compression/">treacy-1969-grating-pulse-compression</a></td>
 <td>Treacy, IEEE JQE 5, 454 (1969)</td>
 <td>grating-pair compressor</td>
 <td>engine matches the paper's equations; four printed numbers do not</td>
-<td>GDD, delay vs eqs. 7, 8: 1e-5; delay 0.58 ps/cm printed, eq. 5a and engine 0.610; optimum 10 cm printed, 9.51 cm; eq. 17 (TOD) 1.76x the exact value; angular dispersion per 100 Å 1.31e-2 vs ~2e-2 rad (scan reading)</td>
+<td>GDD, delay vs eqs. 7, 8: 1e-5; delay 0.58 ps/cm printed, eq. 5a and engine 0.610; optimum 10 cm printed, 9.51 cm; eq. 17 (TOD) 1.76x the exact value; angular dispersion per 100 Å 1.31e-2 vs ~2e-2 rad (scan reading); tracked spatial chirp 0.718 mm per 100 Å, equal to the analytic value</td>
 </tr>
 <tr>
 <td><a href="shimizu-1967-cs2-broadening/">shimizu-1967-cs2-broadening</a></td>
@@ -679,35 +679,35 @@ formula or numbers drawn on the same axes, a short commentary and a comparison t
 <td>Liu et al., 2013</td>
 <td>NER pulse cleaner in CS2</td>
 <td>reproduced for the model; cleaned width not</td>
-<td>Eq. (1) maximum transmissivity 0.667 (paper ~0.66); contrast gain 3.9 vs 3.7 orders; optimum angle 32.5°; width 158 vs ~60 fs (CS2 GDD in the 1-D model); built-in CS2 gives 171 fs and a higher optimum (response values unverified)</td>
+<td>Eq. (1) maximum transmissivity 0.667 (paper ~0.66); contrast gain 3.9 vs 3.7 orders; optimum angle 32.5°; a Gaussian beam gives 0.30 transmission (measured 30 %); width 158 (beam centre) or 119 fs (beam) vs ~60 fs; built-in CS2 gives a higher optimum (response values unverified)</td>
 </tr>
 <tr>
 <td><a href="schulte-2016-mpc-fused-silica/">schulte-2016-mpc-fused-silica</a></td>
 <td>Schulte et al., Opt. Lett. 41, 4511 (2016)</td>
 <td>multipass cell (MPC), fused-silica plate</td>
 <td>reproduced (cell geometry assumed; launch beam from <code>cellMode</code>)</td>
-<td>bandwidth 13.7 / 14.3 / 17.1 nm vs 13.4 / 13.5 / 16.1 nm; autocorrelation 205 vs 200 fs; main peak 78 vs ~75 %; the 514 mm air-gap reading is unstable (49 nm, B = 117 rad)</td>
+<td>bandwidth 13.7 / 14.4 / 17.2 nm vs 13.4 / 13.5 / 16.1 nm; autocorrelation 203 vs 200 fs; main peak 78 vs ~75 %; with the meniscus substrates modelled, 12.1-17.4 nm over both mirror-distance readings, both stable (the earlier 514 mm instability came from lumping the substrate lens)</td>
 </tr>
 <tr>
 <td><a href="kaur-2024-mpc-ner-xpw/">kaur-2024-mpc-ner-xpw</a></td>
 <td>Kaur et al., J. Phys. Photonics 6, 015001 (2024)</td>
-<td>NER in a multipass cell (MPC), XPW not modelled</td>
+<td>NER and XPW in a multipass cell (MPC)</td>
 <td>partly reproduced (NER ceilings and XPW angle law; cell and B of the optimum do not match)</td>
-<td>efficiency ceiling 57 / 68 % vs 58 / 69 %; pressure and B of the optimum differ (paper ~350 mbar, B ≈ 6); XPW angle law with built-in BaF2 (peak at 25.5° from [100] in a [011] cut = 64.5° from [01-1]); XPW efficiency 26-53 % vs 57-65 % depending on the assumed beam radius</td>
+<td>efficiency ceiling 57 / 68 % vs 58 / 69 %; pressure and B of the optimum differ (paper ~350 mbar, B ≈ 6); XPW angle law with built-in BaF2 (peak at 25.5° from [100] in a [011] cut = 64.5° from [01-1]); XPW efficiency (radial beam average) 24-47 % vs 57-65 % depending on the assumed beam radius</td>
 </tr>
 <tr>
 <td><a href="ma-2018-single-shot-cross-correlator/">ma-2018-single-shot-cross-correlator</a></td>
 <td>Ma et al., 2018</td>
 <td>single-shot cross-correlator for contrast</td>
-<td>instrument window and resolution reproduced; crystal physics and artefacts not simulated</td>
-<td>window 32.4 / 37.6 ps/cm and resolution 0.53 / 0.79 / 1.05 ps (1 / 1.5 / 2 mm) equal eqs. 1-2 to 1e-6; BK7 ghost spacing 11.63 ps; replica II 3.7e-6 vs 2.7e-6, replicas I and III 0.5 and 0.95 decades above the paper (plate angle and coating unspecified)</td>
+<td>instrument window, resolution and artefacts reproduced with the engine's single-shot correlator; the 3.3 um sampling pulse and the PMT electronics not modelled</td>
+<td>window 32.4 / 37.6 ps/cm and resolution 0.53 / 0.79 / 1.05 ps (1 / 1.5 / 2 mm) equal eqs. 1-2 to 1e-6; BK7 ghost spacing 11.63 ps; replica II 3.7e-6 vs 2.7e-6, replicas I and III 0.5 and 0.95 decades above the paper (plate angle and coating unspecified); air-scatter floor 1e-6 lets a 1e-7 pre-pulse read 1.1e-6 until a stripe filter is added</td>
 </tr>
 <tr>
 <td><a href="maker-1962-dispersion-focusing-harmonics/">maker-1962-dispersion-focusing-harmonics</a></td>
 <td>Maker et al., Phys. Rev. Lett. 8, 21 (1962)</td>
 <td>Maker fringes, focused SHG</td>
 <td>partly reproduced</td>
-<td>quartz fringe 13.71 vs 13.9 µm; KDP θ0 50.55° vs 52 ± 2°; d_eff follows sin 2φ at all 19 azimuths (ratio to the textbook form 1.0238 = sin(θ+ρ)/sinθ); focusing gain 0.54 of the 1/area law vs the paper's ×30</td>
+<td>quartz fringe 13.71 vs 13.9 µm; KDP θ0 50.55° vs 52 ± 2°; d_eff follows sin 2φ at all 19 azimuths (ratio to the textbook form 1.0238 = sin(θ+ρ)/sinθ); focusing gain 0.54 of the 1/area law vs the paper's ×30; tilted-face Fresnel loss to 0.2 %; far-field stripe moves with detuning but no crescent</td>
 </tr>
 <tr>
 <td><a href="dubietis-1992-chirped-pulse-parametric-amplification/">dubietis-1992-chirped-pulse-parametric-amplification</a></td>
@@ -762,7 +762,7 @@ their location; never copy a paper's text, figures or PDF.</p>
   Built with <a href="https://www.mkdocs.org/">MkDocs</a> using a <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a> provided by <a href="https://readthedocs.org">Read the Docs</a>.
 </footer>
   <p class="uf-build" style="text-align: center; margin: 1em 0 0; font-size: 85%; opacity: 0.75;">
-    Built from commit <a href="https://github.com/JosephCodemard/UltrafastEngine/commit/1be47157df6cbc55145687de54bac63df463e422"><code>1be4715</code></a> (2026-12-25 12:51 UTC); site built 2026-12-25 12:52 UTC.
+    Built from commit <a href="https://github.com/JosephCodemard/UltrafastEngine/commit/5458505f6cb4bfa208f300ab226faa8bec834b8e"><code>5458505</code></a> (2026-12-26 17:56 UTC); site built 2026-12-26 19:09 UTC.
   </p>
   <p style="text-align: center; margin: 1.6em 0 0.4em;">
     <a href="https://github.com/JosephCodemard/UltrafastEngine"><img src="../img/logo/ultrafast-logo-long.svg" alt="UltrafastEngine" height="40"></a>

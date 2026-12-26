@@ -653,17 +653,17 @@ confirms the sign convention end to end. Grid: 16384 points, 60 ps window (3.7 f
 <tr>
 <td>group delay at b = 10 cm, eq. (7)</td>
 <td>tau_0 = b (1 + cos theta)/c</td>
-<td>engine 603.271 ps; eq. (7) 603.264 ps (1e-5)</td>
+<td>engine and eq. (7) 603.26 ps (2e-16)</td>
 </tr>
 <tr>
 <td>GDD at b = 10 cm, eq. (8)</td>
 <td>-1/mu</td>
-<td>engine -3.6364e5 fs^2; eq. (8) -3.6367e5 fs^2 (8e-5)</td>
+<td>engine and eq. (8) -3.6364e5 fs^2 (6e-15)</td>
 </tr>
 <tr>
 <td>TOD at b = 10 cm, exact phase</td>
 <td>not given</td>
-<td>engine 9.935e-40 s^3; numerical derivative of eq. (4)/(7) 9.936e-40 (1.3e-4)</td>
+<td>engine and the numerical derivative of eq. (4)/(7) 9.935e-40 s^3 (8e-8)</td>
 </tr>
 <tr>
 <td>TOD, <strong>eq. (17) as printed</strong></td>
@@ -695,16 +695,26 @@ confirms the sign convention end to end. Grid: 16384 points, 60 ps window (3.7 f
 <td>about 2e-2 rad (read from a figure)</td>
 <td>1.313e-2 rad: the engine's own report (<code>trackedAngularDispersionXRadPerM</code> of a single grating) equals 1/(d cos theta_d) x 100 A to 1e-15</td>
 </tr>
+<tr>
+<td>spatial chirp after one pass, b = 10 cm, per 100 A</td>
+<td>not given</td>
+<td>0.718 mm (<code>trackedSpatialChirpXMPerM</code>), equal to G cos(gamma) / (d cos^3 theta_d)</td>
+</tr>
+<tr>
+<td>the pair built from two single <code>grating</code> elements and a 10 cm vacuum gap</td>
+<td>eqs. (7), (8)</td>
+<td>GDD equal to eq. (8) to 2e-8; TOD to 3.5e-4</td>
+</tr>
 </tbody>
 </table>
 <h2 id="disagreements-and-where-they-come-from-none-is-in-the-engine">Disagreements, and where they come from (none is in the engine)<a class="headerlink" href="#disagreements-and-where-they-come-from-none-is-in-the-engine" title="Permanent link">&para;</a></h2>
 <ol>
 <li><strong>Printed example, 0.58 ps/cm.</strong> Equation (5a), evaluated with the paper's own numbers, gives 0.610 ps/cm, and the engine agrees with the
-   equation to 1e-4. The printed value is 5 % lower, and the 10 cm for a 5.8 ps pulse follows from 0.58 (5.8 ps / 0.58 ps/cm), whereas the
+   equation to 1e-15. The printed value is 5 % lower, and the 10 cm for a 5.8 ps pulse follows from 0.58 (5.8 ps / 0.58 ps/cm), whereas the
    formula gives 9.5 cm. A rounding or a different wavelength spacing in the paper's arithmetic; the engine follows the equation. No tuning was done.</li>
 <li>
 <p><strong>Equation (17).</strong> The coefficient of the cubic phase, as printed, is 1.76 times the exact derivative of the paper's own group delay (eq. 4/7, at
-   fixed perpendicular separation G, so b varies with wavelength). The engine (9.935e-40 s^3) agrees with the numerical derivative to 1.3e-4.
+   fixed perpendicular separation G, so b varies with wavelength). The engine (9.935e-40 s^3) agrees with the numerical derivative to 8e-8.
    Differentiating eq. (5b) once more by hand gives, with the dependence of b on wavelength kept,</p>
 <p>phi''' = 3 |phi''| / omega_0 x (1 + (lambda/d) sin gamma - sin^2 gamma) / cos^2 theta_d</p>
 </li>
@@ -728,8 +738,12 @@ as printed.</p>
 <h2 id="what-does-not-reproduce-what-is-left">What does not reproduce / what is left<a class="headerlink" href="#what-does-not-reproduce-what-is-left" title="Permanent link">&para;</a></h2>
 <ul>
 <li>The two printed numbers (0.58 ps/cm, 10 cm) and the eq. (17) coefficient differ from the paper's own formulas, as above; the engine follows the formulas.</li>
-<li>Not simulated: finite resolving power and grating size (p. 457), efficiency, beam walk-off between the gratings (spatial chirp; the engine's
-  <code>gratingPair</code> with <code>passes: 1</code> leaves it, see <code>docs/reference/components.md</code>), and the paper's Table I Fresnel analogy beyond the Gaussian case.</li>
+<li>The spatial chirp of the single pass is reported, not fed into the pulse: <code>gratingPair</code> with <code>passes: 1</code> leaves it in the beam (see
+  <code>docs/reference/components.md</code>). The paper's resolving-power remark (p. 457) is that a monochromatic wave spreads 200 times less
+  than the colours do; with 1.31e-2 rad per 100 A that holds for a Gaussian radius of about 5.1 mm (arithmetic).</li>
+<li>Not simulated: finite grating size and resolving power (p. 457), efficiency, and the paper's Table I Fresnel analogy beyond the
+  Gaussian case. The engine can clip a carried profile (two <code>grating</code> elements with <code>spatioTemporal: "profile"</code> and an <code>aperture</code>),
+  but at this dispersion (13.7 rad of tilt per grid point on a 1024-point, 80 mm grid) the grid needed was too large to run here.</li>
 <li>The sign of Treacy's convention (exp(-i omega t)) was not compared symbol by symbol; the physical statement (positive chirp is compressed, negative
   lengthened) was tested instead.</li>
 </ul>
@@ -749,14 +763,14 @@ as printed.</p>
 <tr>
 <td>group delay tau_0 (eq. 7)</td>
 <td>b (1 + cos theta)/c</td>
-<td>603.271 ps vs 603.264 ps</td>
+<td>603.26 ps both</td>
 <td>agrees</td>
-<td>(engine reproduces the formula to 1e-5)</td>
+<td>(to 2e-16)</td>
 </tr>
 <tr>
 <td>chirp rate / GDD (eq. 8)</td>
 <td>-1/mu</td>
-<td>-3.6364e5 vs -3.6367e5 fs^2</td>
+<td>-3.6364e5 fs^2 both</td>
 <td>agrees</td>
 <td></td>
 </tr>
@@ -784,7 +798,7 @@ as printed.</p>
 <tr>
 <td>cubic phase, eq. (17)</td>
 <td>sigma = (2 omega_0 mu)^-1 (1 + (lambda/d) sin gamma + sin^2 gamma)</td>
-<td>printed form is 1.76 x the exact derivative; engine matches the derivative to 1.3e-4</td>
+<td>printed form is 1.76 x the exact derivative; engine matches the derivative to 8e-8</td>
 <td>does not (printed form)</td>
 <td>paper erratum / internal inconsistency, or a reading of the sign and of a possible 1/cos^2 theta_d factor at 4x magnification. Reading the sign as minus would still leave a 1.2 x gap, so a pure misread is unlikely. Not an engine issue</td>
 </tr>
@@ -803,18 +817,25 @@ as printed.</p>
 <td>not an engine bug (report verified exact); a reading of the exponent, or the paper's loose figure</td>
 </tr>
 <tr>
-<td>resolving power, grating size, spatial chirp (p. 457)</td>
-<td>discussed</td>
+<td>spatial chirp of one pass</td>
+<td>not given</td>
+<td>0.718 mm per 100 A at b = 10 cm</td>
+<td>agrees with geometry</td>
+<td></td>
+</tr>
+<tr>
+<td>resolving power, grating size (p. 457)</td>
+<td>neglecting it "is not serious"</td>
 <td>not simulated</td>
 <td>not tested</td>
-<td>engine limitation: <code>gratingPair</code> with passes 1 is the exact temporal phase only; finite aperture and beam walk-off are not modelled</td>
+<td>not attempted: a clipped-profile run needs a finer transverse grid than 1024 points over 80 mm</td>
 </tr>
 </tbody>
 </table>
 <p><strong>Overall judgement.</strong> The engine reproduces every quantity that can be computed from the paper's equations (group delay, GDD, TOD, optimum
-separation, compression against separation) to 1e-4 or better, and exposes three places where the printed paper is inconsistent with its own formulas
+separation) to 1e-7 or better and the compression curve to 2e-4, and exposes three places where the printed paper is inconsistent with its own formulas
 (0.58 ps/cm, 10 cm, eq. 17) plus one number (angular dispersion) it cannot reproduce. None of them is an engine fault as far as we can tell. To close
-the gap: the original journal copy or an erratum list (to settle eq. 17 and p. 457), and a model of finite grating width and spatial chirp for the
+the gap: the original journal copy or an erratum list (to settle eq. 17 and p. 457), and a clipped-profile run of the finite gratings for the
 resolving-power discussion.</p>
               
 
@@ -835,7 +856,7 @@ resolving-power discussion.</p>
   Built with <a href="https://www.mkdocs.org/">MkDocs</a> using a <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a> provided by <a href="https://readthedocs.org">Read the Docs</a>.
 </footer>
   <p class="uf-build" style="text-align: center; margin: 1em 0 0; font-size: 85%; opacity: 0.75;">
-    Built from commit <a href="https://github.com/JosephCodemard/UltrafastEngine/commit/1be47157df6cbc55145687de54bac63df463e422"><code>1be4715</code></a> (2026-12-25 12:51 UTC); site built 2026-12-25 12:52 UTC.
+    Built from commit <a href="https://github.com/JosephCodemard/UltrafastEngine/commit/5458505f6cb4bfa208f300ab226faa8bec834b8e"><code>5458505</code></a> (2026-12-26 17:56 UTC); site built 2026-12-26 19:09 UTC.
   </p>
   <p style="text-align: center; margin: 1.6em 0 0.4em;">
     <a href="https://github.com/JosephCodemard/UltrafastEngine"><img src="../../img/logo/ultrafast-logo-long.svg" alt="UltrafastEngine" height="40"></a>

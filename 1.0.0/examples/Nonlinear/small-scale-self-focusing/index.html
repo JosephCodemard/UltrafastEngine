@@ -639,7 +639,7 @@ About 1 minute on a laptop CPU.</p>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <pre class="highlight"><code class="language-bash">ultrafast run plate.ufs run.json -o results            # about 1 minute on a laptop CPU</code></pre>
-<pre class="highlight"><code>energy 0.00013 J (T = 100.00 %), FWHM 381.6 fs (TL 111 fs), peak 3.263E+08 W, B = 4.27 rad</code></pre>
+<pre class="highlight"><code>energy 0.00013 J (T = 100.00 %), FWHM 307.4 fs (TL 111 fs), peak 4E+08 W, B = 4.27 rad</code></pre>
 </div>
 <div class="tabbed-block">
 <p><!-- snippet -->
@@ -662,7 +662,7 @@ print(f"energy {out['energyJ']:.4G} J (T = {100 * tot['energyTransmission']:.2f}
 v = res.elements()[0]["values"]
 print(f"  P/Pcr {v['peakPowerOverCritical']:.1f}, fluence contrast {v['fluenceContrastIn']:.4f} -&gt; {v['fluenceContrastOut']:.4f}, "
       f"small-scale gain {v['smallScaleGain']:.2f}")</code></pre></p>
-<pre class="highlight"><code>energy 0.00013 J (T = 100.00 %), FWHM 381.6 fs (TL 111 fs), peak 3.263E+08 W, B = 4.27 rad
+<pre class="highlight"><code>energy 0.00013 J (T = 100.00 %), FWHM 307.4 fs (TL 111 fs), peak 4E+08 W, B = 4.27 rad
   P/Pcr 96.5, fluence contrast 0.0148 -&gt; 0.0465, small-scale gain 3.13</code></pre>
 </div>
 </div>
@@ -735,7 +735,7 @@ points over 1.2 mm give 9.4 µm steps, 9 samples per period) and the correlation
   Built with <a href="https://www.mkdocs.org/">MkDocs</a> using a <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a> provided by <a href="https://readthedocs.org">Read the Docs</a>.
 </footer>
   <p class="uf-build" style="text-align: center; margin: 1em 0 0; font-size: 85%; opacity: 0.75;">
-    Built from commit <a href="https://github.com/JosephCodemard/UltrafastEngine/commit/1be47157df6cbc55145687de54bac63df463e422"><code>1be4715</code></a> (2026-12-25 12:51 UTC); site built 2026-12-25 12:52 UTC.
+    Built from commit <a href="https://github.com/JosephCodemard/UltrafastEngine/commit/5458505f6cb4bfa208f300ab226faa8bec834b8e"><code>5458505</code></a> (2026-12-26 17:56 UTC); site built 2026-12-26 19:09 UTC.
   </p>
   <p style="text-align: center; margin: 1.6em 0 0.4em;">
     <a href="https://github.com/JosephCodemard/UltrafastEngine"><img src="../../../img/logo/ultrafast-logo-long.svg" alt="UltrafastEngine" height="40"></a>
