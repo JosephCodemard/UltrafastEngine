@@ -3,8 +3,8 @@
 This page lists what version 1.0.0 contains and what comes next. What the engine can do is in
 [Capabilities and limitations](capabilities.md); the physics it reproduces is shown in the [paper replications](papers/README.md) and the
 [examples](examples/README.md); the history of every change is in the [changelog](https://github.com/JosephCodemard/UltrafastEngine/blob/main/CHANGELOG.md).
-Fitting, coatings, Zemax, hitran, GPU, adaptive optics and the digital twin are *plugins*: installed separately, loaded through public
-interfaces, and never required by the core. Dates are not promised; order is.
+Fitting, coatings, Zemax, hitran, GPU, adaptive optics and the digital twin are *plugins*: loaded through public interfaces and never
+required by the core (`pip` installs them all; the release installers only the ones you name). Dates are not promised; order is.
 
 ## Version 1.0.0 (current)
 

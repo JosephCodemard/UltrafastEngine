@@ -178,8 +178,7 @@ namespace UltrafastEngine.Plugins.Fitting
                     return !double.IsNaN(AtNm) || HasBand ? GddAt(o, d) : d.GddAtCarrierS2 * 1e30;
                 }
             }
-            var ax = o.TemporalAx(); var ay = o.TemporalAy(); var inten = new double[ax.Length];
-            for (int i = 0; i < inten.Length; i++) inten[i] = ax[i].Real * ax[i].Real + ax[i].Imaginary * ax[i].Imaginary + ay[i].Real * ay[i].Real + ay[i].Imaginary * ay[i].Imaginary;
+            var inten = PulseMetrics.BeamPower(o);   // as the summary reads it: integrated over the beam
             if (Kind == "peakPowerW") return inten.Max();
             var lobes = LobeMetrics.Of(inten, o.Grid.DTime, Level);
             return Kind == "fwhmS" ? lobes.FwhmS : Kind == "mainLobeFraction" ? lobes.MainLobeFraction : lobes.SatelliteCount;

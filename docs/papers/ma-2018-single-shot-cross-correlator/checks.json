@@ -277,6 +277,39 @@
    "expected": 1.0,
    "tolerance": 0.001,
    "source": "engine self-check: integral of the signal over delay = product of the pulse energies"
+  },
+  {
+   "id": "crystal-face ghost of the pulse under test (L = 1.5 mm), ps",
+   "kind": "number",
+   "key": "ghostDelayPt_ps",
+   "expected": 15,
+   "tolerance": 4,
+   "hard": false,
+   "source": "p. 7, Fig. 6a: spikes at about +-15 ps; the crystal length of that figure is not given"
+  },
+  {
+   "id": "scatter floor hides a 1e-7 pre-pulse",
+   "kind": "number",
+   "key": "prePulse1e-7_scatter",
+   "expected": 1.1e-06,
+   "tolerance": 1e-07,
+   "source": "floor 1e-6 (input) plus the pre-pulse 1e-7: additive model"
+  },
+  {
+   "id": "the stripe filter recovers the 1e-7 pre-pulse",
+   "kind": "number",
+   "key": "prePulse1e-7_stripe",
+   "expected": 1e-07,
+   "tolerance": 5e-09,
+   "source": "injected pre-pulse; p. 6 recommends attenuating the peak by at least 1e4"
+  },
+  {
+   "id": "fibre sampling step = window / 100",
+   "kind": "number",
+   "key": "fibreStep_over_window_over_100",
+   "expected": 1,
+   "tolerance": 0.001,
+   "source": "p. 5: delta tau = window / N"
   }
  ]
 }

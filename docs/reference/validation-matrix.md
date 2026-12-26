@@ -2,7 +2,7 @@
 
 <!-- Generated from the test attributes: dotnet tests/UltrafastEngine.Tests/bin/Release/net10.0/UltrafastEngine.Tests.dll --matrix docs/reference/validation-matrix.md -- do not edit. -->
 
-Every C# test of the engine: **2005 tests** in 222 classes. **1605** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **68** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
+Every C# test of the engine: **2019 tests** in 223 classes. **1619** of them check the engine against something outside it -- an analytic result, a published value or another code -- named in the *reference* column with the agreement required. **68** are cross-checks between two parts of the engine (a reference starting with "cross-"): they catch inconsistency, not a shared error. The others test behaviour and bookkeeping. The narrative overview is [Testing and validation](../contributing/testing.md); a test declares its reference with `[Test(Reference = "...", Tolerance = "...")]`.
 
 | area | class | tests | with an external reference |
 |---|---|---|---|
@@ -11,6 +11,7 @@ Every C# test of the engine: **2005 tests** in 222 classes. **1605** of them che
 | [Inter-pulse ASE (both directions, spectrally resolved) and the stress-birefringence pattern](#asestresstests) | `AseStressTests` | 9 | 9 |
 | [Nonlinear envelope propagation](#bintegralquadraturetests) | `BIntegralQuadratureTests` | 6 | 6 |
 | [Fitting plugin: Bayesian optimisation](#bayesianoptimisationtests) | `BayesianOptimisationTests` | 4 | 4 |
+| [Beam-integrated time-domain readings](#beamintegratedtests) | `BeamIntegratedTests` | 14 | 14 |
 | [Beam sources and masks: Hermite-Gauss, Laguerre-Gauss, Bessel, Airy, measured near fields, axicon, zone plate, vortex, slits](#beamsourcetests) | `BeamSourceTests` | 17 | 16 |
 | [Gaussian beam tracking: thermal lenses and spatio-temporal couplings](#beamtrackingtests) | `BeamTrackingTests` | 17 | 16 |
 | [Coatings](#berremantests) | `BerremanTests` | 4 | 4 |
@@ -315,6 +316,27 @@ Fitting plugin: Bayesian optimisation.
 | `Bayesian_IsDeterministicAndStaysInTheBounds` | same seed, same evaluations; points stay inside the bounds | -- |
 | `Bayesian_IsRegisteredAndToleratesUnboundedParametersAndFailures` | registered as "bayesian"; unbounded parameters search inside +-10 scale; a failed simulation does not stop the search | -- |
 | `GaussianProcess_InterpolatesAndExpectedImprovementIsAnalytic` | Gaussian process: interpolates smooth data; Cholesky reproduces the matrix; expected improvement at mean = best, sd = 1 is the normal density at 0 | 1e-9 ... 1e-3 |
+
+## BeamIntegratedTests
+
+Beam-integrated time-domain readings.
+
+| test | reference | tolerance |
+|---|---|---|
+| `Autocorrelator_GddVaryingAcrossTheBeam_IsTheSumOfThePointTraces` | intensity autocorrelation of the same beam: every point a Gaussian of FWHM sqrt2 tau_m, weight w_m g_m^4 / tau_m | 0.5 % of the peak (linear resampling onto the trace grid) |
+| `BeamPower_AfterRadialSpm_ConvergesWithTheSpectralSamples` | convergence in the number of stored frequencies: the radial SPM slab at -1000 fs^2 reads the same FWHM with 48 and 192 samples | 1 % |
+| `BeamPower_GddVaryingAcrossTheBeam_IsTheSumOfTheChirpedPulses` | GDD phi2(r) across the beam on a Gaussian pulse: P(t) = sum_m w_m g_m^2 P0 (tau0 / tau_m) exp(-4 ln2 t^2 / tau_m^2) | 1e-3 of the peak (the profile is stored at 401 frequencies; the phase error between them is below 1e-4 rad) |
+| `BeamPower_SeparableProfile_IsTheCollapsedPowerBitForBit` | a profile that does not change with frequency is separable: E(r, t) = g(r) A(t) | bit for bit |
+| `BeamPower_SpectrumOutsideTheProfile_UsesTheCollapsedField` | light at a carrier the profile does not cover (another harmonic): the profile says nothing there, so the reading stays on the collapsed field and says so | bit for bit |
+| `BeamPower_SphericalWavefront_IsRemoved` | a spherical wavefront, phase omega r^2 / 2 c R with R = 0.5 m and w = 2 mm, delays the point r by r^2 / 2 c R (13 fs at r = w): collimation removes it | 1e-9 (the removal is exact for this phase) |
+| `BeamPower_StrehlEnergyAndModes_AreConsistent` | identities: the temporal Strehl ratio is at most 1 (triangle inequality), int P dt is the pulse energy, and the modes carry the power of the points | 1e-6 |
+| `BeamPower_TiltedWavefront_IsRemoved` | a wavefront tilt of 2 mrad on a w = 1.5 mm beam delays x = w by 10 fs: steering removes it | 1e-9 |
+| `Compressor_AfterRadialSpm_AgreesWithTheIntegralOverTheBeam` | 4 mm of fused silica, 12 uJ, 180 fs, w0 = 100 um (B about 3): the FWHM after a GDD is that of the direct integral of spaceTime's intensity over the beam, not that of the collapsed field | 2 % (the map is not collimated: the exit Kerr lens is about 3 fs) |
+| `ContinuousWave_ReadsTheCollapsedField` | one frequency bin: E(r, t) = A exp(-i w t) P(r, w), so sum_m w_m \|E_m\|^2 = \|A\|^2 whatever the profile does between frequencies | exact (the collapsed field is read) |
+| `OtherDiagnostics_GddVaryingAcrossTheBeam_SumOverTheBeam` | the same beam on every other diagnostic: the SHG-FROG delay marginal and the autocorrelation with a very wide SHG acceptance are the intensity autocorrelation; the fringe-resolved autocorrelation keeps 8:1 (every point has it); the d-scan FWHM at zero GDD is that of the beam-integrated power | 1 % to 2 % (trace grids of 256 to 512 points) |
+| `StaleProfile_AfterStrongOneDimensionalSpm` | 1-D elements after a spatial one: weak ones keep the beam reading, more than 1 rad of B-integral does not | exact |
+| `StaleProfile_ReadsTheCollapsedFieldAndSaysSo` | a profile made before an element that reshapes the spectrum independently of it is not used: the collapsed field is read, with a note | exact |
+| `TraceWindow_WeakFloorFarFromThePulse_IsNotWidened` | a beam with 1e-6 of its energy 3 ps late (a floor such as the sampled profile leaves): the resampling window of the traces stays that of the pulse | exact (the same window and number of points) |
 
 ## BeamSourceTests
 

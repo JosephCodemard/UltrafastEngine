@@ -35,7 +35,7 @@ There are 24 kinds. Every key, with its unit and default, is in the [option refe
 | `singleShotCorrelator` | delay trace from one camera frame ([below](#singleshotcorrelator)) | `crossingAngleDeg`, `beamWidthM`, `crystalLengthM` |
 | `polarimeter` | Stokes `s1`, `s2`, `s3` (integrated and vs wavelength), `degreeOfPolarization`, `azimuthDeg`, `ellipticityAngleDeg` | `extinctionRatio` |
 | `pulseSummary` | every scalar pulse metric of [Results](results.md#pulse-metrics-input-output-and-per-element-pulse), including the [main-lobe](results.md#main-lobe-of-a-multi-peaked-pulse) fields | none |
-| `compressor` | the GDD/TOD that maximises peak power, compressed FWHM, `compressedMainLobeFwhmS`, `compressedMainLobeEnergyFraction`, Strehl | `optimizeTod` |
+| `compressor` | the GDD/TOD that maximises peak power, compressed FWHM, `compressedMainLobeFwhmS`, `compressedMainLobeEnergyFraction`, Strehl. If the time step is near the compressed width, raise `grid.minPointsPerFwhm` | `optimizeTod` |
 | `conversion` | energy and photon number of the main output and every by-product, aux energy in, efficiencies, by-product centroids | `at`: an active element |
 | `phaseMatchingCurve` | low-conversion sinc²(ΔkL/2) and Δk vs the scan variable, peak, FWHM ([Crystals](crystals.md)) | `at`: a crystal; `scan` (`angle`, `wavelength`, `temperature`, `period`) |
 | `delayScan` | re-runs the crystal on the pulse that entered it for each aux delay: output energy vs delay, optimum | `at`: a crystal with aux beams; `fromS`, `toS` |

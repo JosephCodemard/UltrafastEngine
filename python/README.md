@@ -36,7 +36,7 @@ pip install ultrafast-engine
 ```
 
 Python 3.10 or newer. The package runs the engine on the free [.NET 10 runtime](https://dotnet.microsoft.com/download/dotnet/10.0),
-so install that once. Where a release has a NativeAOT wheel for your platform (Windows x64 first), pip takes that wheel instead: it needs no .NET, but cannot load plugin folders. Check the install:
+so install that once. A NativeAOT wheel, which needs no .NET but cannot load plugin folders, is a file of the GitHub release, not of PyPI. Check the install:
 
 ```bash
 python -c "import ultrafast as uf; print(uf.version()); print(uf.devices()['devices'])"

@@ -43,7 +43,7 @@ python3 python/tools/build_engine.py        # after ANY C# or plugin-Python chan
 ./setup.sh --cli --python --venv .venv --check   # first-time source build for a user (build/setup.py --help; docs/install.md)
 cd python && PYNLO_SRC=$PWD/third_party/pynlo/src ULTRAFAST_SLOW=1 python3 -m pytest -q tests   # (get pyNLO: python3 tools/get_pynlo.py)
 python3 -m mkdocs build --strict            # docs: 0 warnings required
-./build.sh --help                           # release packages (docs/contributing/releasing.md)
+./build/build.sh --help                     # release packages (docs/contributing/releasing.md)
 ```
 
 Slash commands do the multi-step jobs: `/test`, `/regen`, `/verify`, `/physics-change`, `/new-option`,

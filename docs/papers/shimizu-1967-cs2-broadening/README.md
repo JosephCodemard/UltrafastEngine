@@ -74,7 +74,8 @@ window does not enter (fixed 120 / 480 ps here). `run.py` records both numbers (
 * **Response memory.** A delayed response is a circular convolution: with tau = 18 ps in a 120 ps window the spectrum is wrong
   (total variation 0.48) unless the window is long enough. The planner adds the response memory (690 ps window, 2.3e-4 from the model), and a
   too-short fixed window warns; both are hard checks in `run.py`.
-* Not modelled: the filament (1-D only; P/Pcr = 56 here), the ruby laser's mode structure, Raman scattering.
+* Not run: the filament (the runs are 1-D; P/Pcr = 56 here; the engine has a radial model, but the paper gives no beam size), the ruby
+  laser's mode structure (not given) and Raman scattering.
 
 ## How well the science matched
 | quantity | paper | ours | verdict | most likely reason |
@@ -91,7 +92,7 @@ window does not enter (fixed 120 / 480 ps here). `run.py` records both numbers (
 | duration = 1/(average period) = 6 ps | p. 1099 | 3.3 ps from 10 cm^-1 | does not | paper internal inconsistency (the formula is not a simple inverse) |
 | broadening up to 5 % of the carrier | p. 1098 | 0.85 % at B = 120 rad | partly | B is free (assumption) |
 | dispersion negligible | implicit | 0.2-38 % change of the spectrum | does not (for ps pulses at B = 120) | paper's approximation; engine includes dispersion |
-| filament (self-focused) propagation | p. 1098 | not modelled (1-D; P/Pcr = 56) | engine limitation | 1-D run; a radial model exists but pulse and beam sizes are unknown |
+| filament (self-focused) propagation | p. 1098 | not modelled (1-D run; P/Pcr = 56) | not tested | paper does not give pulse or beam sizes (assumption); the engine has a radial model |
 
 Overall: the physics the paper actually proves (the lowest-order relaxing-index phase modulation, its limits for tau = 0 and large tau, the red
 asymmetry and the stationary-phase fringe formula) is reproduced, and the engine equals the paper's model to 6e-4. The paper's experimental numbers

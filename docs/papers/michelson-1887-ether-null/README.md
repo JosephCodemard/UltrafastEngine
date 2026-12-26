@@ -47,7 +47,7 @@ Gaussian pulse for the white-light case). At each azimuth the readout scans arm 
 | velocity bound from 0.02 / 0.01 fringe | < 1/4, < 1/6 of v_orbit (p. 341) | 0.224, 0.158 (from the engine's 0.4-fringe scale) |
 | no ether, table turns | no displacement | 0 (built in) |
 | narrow-line fringes | (1 - cos)/2 with period lambda | error 1.4e-9 |
-| white-light fringes | only near zero path (p. 339) | follow the Gaussian visibility envelope to 2.3e-5 (the reference phase uses the carrier the pulse is built at, `outputGrid.reportOmega0`; with the grid's lattice carrier it would read 3.6e-4); coherence length (V = 1/e) about 1.07 um for 150 nm |
+| white-light fringes | only near zero path (p. 339) | follow the Gaussian visibility envelope to 2.4e-5 (the reference phase uses the carrier the pulse is built at, `outputGrid.reportOmega0`; with the grid's lattice carrier it would read 3.6e-4); coherence length (V = 1/e) about 1.07 um for 150 nm |
 
 Most rows are **circular by construction**: the engine is given the paper's path difference and returns it as a fringe shift.
 What they test is the engine's interferometer: fringe period, fringe phase against delay at a 22 m arm length (phase of
@@ -76,7 +76,7 @@ uses to find the central fringe. Dashed: the analytic envelope.
 ## How well the science matched
 
 All ten checks pass. The white-light envelope error depends on the carrier used for the reference phase: the pulse is built at the
-requested carrier and `run.py` reads it from `reportOmega0` (2.3e-5; 3.6e-4 with the grid's lattice carrier). This changes how the
+requested carrier and `run.py` reads it from `reportOmega0` (2.4e-5; 3.6e-4 with the grid's lattice carrier). This changes how the
 test reads the carrier, not the physics.
 
 | quantity | paper | ours | verdict | most likely reason |

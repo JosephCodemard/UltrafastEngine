@@ -7,7 +7,7 @@ asset writer. Standard library only.
     manifest(version, assets, defs)          -> dict                    what install.py reads (manifest.json)
     merge(manifests)                         -> dict                    the manifests of several build jobs -> one
     forbidden(name)                          -> bool                    True for Ansys ZOS-API assemblies (never packaged)
-    release_notes(changelog, link, limit)    -> str                     GitHub release body: the top CHANGELOG section, cut to the size limit
+    release_notes(changelog, link, limit)    -> str                     GitHub release body: WHICH_FILE, then the top CHANGELOG section, cut to the limit
 
 Component names: ``cli`` ``python`` ``python-native`` ``cpp`` ``csharp`` ``zemax`` (built, per platform or platform-independent),
 ``plugins.<id>``, ``schemas``, ``docs``, ``examples.<Group>`` + ``examples.shared``, ``media``, ``tests``, ``component-tests``,
@@ -50,6 +50,13 @@ def example_groups(repo: Path) -> list[str]:
     return sorted(p.name for p in root.iterdir() if p.is_dir() and not p.name.startswith(("_", ".")) and p.name != "__pycache__")
 
 
+def plugin_description(repo: Path, pid: str) -> str:
+    """The one-line description of ``plugins/<id>/plugin.json``, which ``--list`` of the installers shows."""
+    mf = repo / "plugins" / pid / "plugin.json"
+    text = json.loads(mf.read_text(encoding="utf-8")).get("description") if mf.is_file() else None
+    return " ".join(str(text or "plugin " + pid).split())
+
+
 def definitions(repo: Path, plugin_ids: list[str]) -> dict:
     """Every component: ``kind`` (``built`` or ``source``), ``perPlatform``, ``requires``, ``description``, ``default`` (what ``install.py``
     installs without --include is nothing: ``default`` only marks the usual starting set in ``--list``), ``inAll`` (False: media),
@@ -58,7 +65,7 @@ def definitions(repo: Path, plugin_ids: list[str]) -> dict:
         "cli": dict(kind="built", perPlatform=True, description="the ultrafast command-line program (self-contained)"),
         "python": dict(kind="built", perPlatform=False, description="Python package (hosted engine wheel; needs the .NET 10 runtime)",
                        pip=dict(folder="python", distribution="ultrafast-engine", spec="ultrafast-engine[hosted]")),
-        "python-native": dict(kind="built", perPlatform=True, description="Python package with the NativeAOT engine (no plugins)",
+        "python-native": dict(kind="built", perPlatform=True, description="Python package with the NativeAOT engine (plugins gpu, hitran, ao, coatings and fitting compiled in)",
                               conflicts=["python"], provides=["python"], inAll=False,
                               pip=dict(folder="python", distribution="ultrafast-engine", spec="ultrafast-engine")),
         "cpp": dict(kind="built", perPlatform=True, description="C API: header, native library, CMake example"),
@@ -81,7 +88,7 @@ def definitions(repo: Path, plugin_ids: list[str]) -> dict:
         d["examples." + g] = dict(kind="source", description="examples: " + g, requires=["examples.shared", "python"],
                                   sourcePaths=["docs/examples/" + g], subpath="docs/examples/%s/{rest}" % g)
     for pid in plugin_ids:
-        d["plugins." + pid] = dict(kind="built", perPlatform=False, description="plugin " + pid, requires=["cli"] + (["plugins.fitting"] if pid == "twin" else []))
+        d["plugins." + pid] = dict(kind="built", perPlatform=False, description=plugin_description(repo, pid), requires=["cli"] + (["plugins.fitting"] if pid == "twin" else []))
     d["python"]["default"] = d["cli"]["default"] = True
     for v in d.values():
         v.setdefault("requires", [])
@@ -311,8 +318,23 @@ def checksums(release: Path) -> tuple[int, int]:
 GITHUB_RELEASE_BODY_LIMIT = 125000   # characters of a GitHub release body; counted here as UTF-8 bytes (never fewer than the characters)
 
 
+# The release files, by name; docs/install.md holds the same table (test_release.py compares them).
+WHICH_FILE = """| file | what it is | who needs it |
+|---|---|---|
+| `install.sh`, `install.bat`, `install.py` | the installers: **start here**. They download and check the other files | everyone who installs from this page |
+| `cli-*` | the `ultrafast` program, one per platform, no .NET needed | command-line users |
+| `plugins.*` | one plugin each, for the program | installed by `install.sh --plugins`, or by hand |
+| `python-*` (not `python-native-*`) | the Python wheel, the one on PyPI; needs the .NET 10 runtime | Python users (`pip install ultrafast-engine` is easier) |
+| `python-native-*` | the Python wheel with the engine compiled to native code, one per platform, no .NET needed | Python users without .NET |
+| `cpp-*`, `csharp-*` | the C / C++ library (per platform), the C# assemblies | developers who embed the engine |
+| `examples.*`, `docs-*`, `schemas-*` | examples by group, documentation, JSON schemas | optional |
+| `papers-*`, `media-*`, `tests-*`, `component-tests-*`, `source-*` | paper replications, figures and animations, test suites, the source tree | optional |
+| `manifest.json`, `components.tsv`, `SHA256SUMS` | file lists and checksums, read by the installers | nobody by hand |
+"""
+
+
 def release_notes(changelog: str, link: str = "", limit: int = GITHUB_RELEASE_BODY_LIMIT) -> str:
-    """The body of a GitHub release: the top section of CHANGELOG.md (from its first ``## `` heading to the next ``## `` or ``# `` heading,
+    """The body of a GitHub release: the "Which file do I need?" table (``WHICH_FILE``), then the top section of CHANGELOG.md (from its first ``## `` heading to the next ``## `` or ``# `` heading,
     the heading itself left out because the release has a title). Longer than ``limit`` (UTF-8 bytes): cut before the last ``### `` heading or bold
     paragraph title, or else after the last line, that fits with a closing note pointing at ``link`` (the full changelog)."""
     lines = changelog.splitlines()
@@ -322,10 +344,11 @@ def release_notes(changelog: str, link: str = "", limit: int = GITHUB_RELEASE_BO
     end = next((i for i in range(start + 1, len(lines)) if lines[i].startswith("## ") or lines[i].startswith("# ")), len(lines))
     body = "\n".join(lines[start + 1:end]).strip("\n") + "\n"
     size = lambda t: len(t.encode("utf-8"))
-    if size(body) <= limit:
-        return body
+    head = "## Which file do I need?\n\n" + WHICH_FILE + "\n## What changed\n\n"
+    if size(head + body) <= limit:
+        return head + body
     note = "\n\n---\n\nThe notes are cut here (a GitHub release holds at most %d characters). The full list of changes: %s\n" % (limit, link or "CHANGELOG.md")
-    room = limit - size(note)
+    room = limit - size(head) - size(note)
     if room <= 0:
         raise SystemExit("release notes: the limit %d leaves no room for the text" % limit)
     kept = body.encode("utf-8")[:room].decode("utf-8", "ignore")
@@ -334,7 +357,7 @@ def release_notes(changelog: str, link: str = "", limit: int = GITHUB_RELEASE_BO
         cut = kept.rfind("\n")
     if cut <= 0:
         cut = len(kept)
-    return kept[:cut].rstrip("\n") + note
+    return head + kept[:cut].rstrip("\n") + note
 
 
 def full(parts: Path, out: Path, installers: list[Path] | None = None) -> dict:

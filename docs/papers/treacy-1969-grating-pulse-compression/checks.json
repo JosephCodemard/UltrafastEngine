@@ -31,6 +31,9 @@
     {"id": "duration against b: engine vs exact-phase reference, largest relative error", "kind": "number", "key": "widthMaxRelError_vs_exactPhase", "expected": 0, "tolerance": 0.005,
      "source": "reference in run.py"},
     {"id": "compression shortens the pulse", "kind": "ordering", "a": "minWidth_engine_fs", "b": "input_fwhm_fs", "margin": 5000, "source": "pp. 454-457"},
-    {"id": "opposite chirp is lengthened, not compressed", "kind": "ordering", "a": "input_fwhm_ps", "b": "oppositeChirpWidth_ps", "margin": 0, "source": "sign of the group delay: longer wavelengths delayed more (Fig. 1, p. 454)"}
+    {"id": "opposite chirp is lengthened, not compressed", "kind": "ordering", "a": "input_fwhm_ps", "b": "oppositeChirpWidth_ps", "margin": 0, "source": "sign of the group delay: longer wavelengths delayed more (Fig. 1, p. 454)"},
+    {"id": "spatial chirp of one pass: engine / geometry", "kind": "number", "key": "spatialChirp_engineOverFormula", "expected": 1, "tolerance": 1e-6, "source": "G cos(gamma) / (d cos^3 theta_d)"},
+    {"id": "two single gratings and a gap: GDD against eq. (8), relative error", "kind": "number", "key": "twoGratings_gddRelError_vs_eq8", "expected": 0, "tolerance": 1e-6, "source": "eq. (8)"},
+    {"id": "two single gratings and a gap: TOD against the exact derivative, relative error", "kind": "number", "key": "twoGratings_todRelError_vs_numerical", "expected": 0, "tolerance": 1e-3, "source": "derivative of eq. (4)"}
   ]
 }

@@ -24,7 +24,7 @@ Run it in the example folder. The CLI tab runs the system once; the Python tab r
     ```
 
     ```
-      energy 8.2E-05 J (T = 100.00 %), FWHM 98.79 fs (TL 94.38 fs), peak 7.779E+08 W, B = 0.299 rad
+      energy 8.2E-05 J (T = 100.00 %), FWHM 100 fs (TL 94.38 fs), peak 7.703E+08 W, B = 0.299 rad
     ```
 
 === "Python"
@@ -92,7 +92,7 @@ Run it in the example folder. The CLI tab runs the system once; the Python tab r
     ```
 
     ```
-    energy 8.2E-05 J (T = 100.00 %), FWHM 98.79 fs (TL 94.38 fs), peak 7.779E+08 W, B = 0.299 rad
+    energy 8.2E-05 J (T = 100.00 %), FWHM 100 fs (TL 94.38 fs), peak 7.703E+08 W, B = 0.299 rad
     B0: engine 0.29916 rad, closed form 0.29916; beam-averaged B 0.14958 rad (B0 / 2 = 0.14958)
     Kerr-lens focal length: engine 1.27444 m, k w^2 / (4 B0) = 1.27444 m
     radius after 0.763 m: free 0.70713 mm, coating 0.67288 mm, thin lens 4 sqrt(2) f 0.67077 mm, thin lens f 0.53883 mm

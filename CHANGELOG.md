@@ -2,6 +2,25 @@
 
 ## 1.0.0 (2026-12-25)
 
+**Time-domain readings after a spatial element are integrated over the beam**
+- Fixed: after a radial or cartesian element, power against time, widths, peak power, autocorrelations, FROG and d-scan traces, the ideal compressor, `spaceTime.beamIntegratedFwhmS` and the study metrics used one area-weighted phase. They now sum the intensity over the beam, after removing the wavefront curvature and tilt as collimation and steering do ([what is integrated, and what is not](docs/reference/transverse.md#collapse-to-1-d-and-what-the-1-d-quantities-mean)). Energy, spectra and propagation are unchanged, and so is every run whose profile does not change with frequency. Example: a 4 mm fused-silica plate at B = 3 rad and -1000 fs^2 reads 124 fs (before: 203 fs).
+- Added: `PulseMetrics.BeamPower` (C#); a note on the instruments that read the 1-D field where the beam has space-time coupling.
+- Tests: `BeamIntegratedTests` (11).
+
+**Paper replications brought up to date with the engine**
+- Docs: all twelve replications re-run; numbers and figures updated, and statements that the engine cannot do something it can are removed.
+- Added to the replications: radial (beam-averaged) XPW (Kaur); tilted faces and the focused far field (Maker); the single-shot correlator's ghosts, scatter floor and fibres (Ma); absorbing silver films (Perot); spatial chirp and two separate gratings (Treacy); meniscus mirror substrates, which remove the instability of the lumped model (Schulte); gain bandwidth (Dubietis); a Gaussian beam in the CS2 cell (Liu).
+
+**Installation: fixes and one guide with three routes**
+- Fixed: the NativeAOT wheel (`python-native`) listed no plugin and held none of their Python modules; `uf.plugins.installed()` now lists `gpu`, `hitran`, `ao`, `coatings` and `fitting`, and `uf.plugins.module` returns their modules.
+- Fixed: `pip install` from the git URL produced a package without an engine; a wheel build from sources alone now stops and says how to install. `pip install -e` is unchanged.
+- Fixed: `install.bat` copied no file (the root of `for /r` was a delayed-expansion variable) and refused `--version` with a pre-release form (the test ran in a pipe); it now uses the `tar` and `curl` of Windows.
+- Changed: `install.sh --list` and `install.bat --list` show the descriptions of the `plugin.json` files; both accept the plugin alias `metal`.
+- Changed: `build.sh` and `build.bat` (release packaging, for maintainers) are in `build/`.
+- Docs: the installation page is rewritten around pip, `install.sh` / `install.bat` and `setup.sh` / `setup.bat`; a "Which file do I need?" table there and at the top of the release notes.
+- CI: the release workflow runs `install.bat` on Windows, and the uploads to PyPI wait for it.
+- Tests: `test_packaging_extras.py` (native wheel plugins; refusal of a wheel without engine), `test_release.py` (file table, plugin descriptions), `test_install_scripts.py` (Windows install and uninstall).
+
 **One PyPI distribution**
 - Changed: `pip install ultrafast-engine` installs the engine and all seven plugins (fitting, coatings, hitran, ao, twin, gpu, zemax) from one wheel; there are no `ultrafast-engine-<id>` distributions. The extra names (`[coatings]`, `[plugins]` ...) are still accepted and add nothing. Source builds (`--plugins`) and the release installers still select plugins; `ULTRAFAST_NO_PLUGINS=1` runs the bare core.
 

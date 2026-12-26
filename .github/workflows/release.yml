@@ -5,7 +5,7 @@
 # Jobs: `managed` builds everything that is pure .NET or plain files (the CLI for every platform is cross-published here, so macOS needs
 # no macOS runner), `native` builds the NativeAOT components (C API, native wheel) on each OS they must be built on, `publish` merges the
 # manifests, checks that no archive holds a ZOS-API file, installs a selection into a temporary folder, removes it again and uploads.
-# macOS NativeAOT (cpp, python-native for osx-*) is built on a maintainer's Mac (./build.sh --components cpp python-native ...) and uploaded
+# macOS NativeAOT (cpp, python-native for osx-*) is built on a maintainer's Mac (./build/build.sh --components cpp python-native ...) and uploaded
 # with `gh release upload`, because the macOS runner is not available to this repository (see ci.yml).
 #
 # PyPI (docs/contributing/releasing.md): `version` checks that the tag, pyproject.toml, the engine and the plugins carry one version
@@ -13,7 +13,7 @@
 # trusted publishing (GitHub OIDC; no token is stored anywhere): a tag v<X.Y.Z>rc<N> goes to TestPyPI (job `testpypi`); a tag v<X.Y.Z> and an alpha tag v<X.Y.Z>a<N> (wheel X.Y.ZaN, a pre-release that pip installs only with --pre) go to PyPI (job `pypi`).
 # Both jobs run in a GitHub environment (`testpypi`, `pypi`) whose rules the repository sets (allowed tags `v*`; optionally required reviewers: with reviewers the upload job waits until a maintainer approves it in the GitHub Actions UI, without them a tag publishes at once).
 # A release tag must point at a commit on main (job `version` refuses anything else); try a build from a branch with workflow_dispatch, which publishes nothing.
-# The upload jobs also wait for `installer-smoke` (the installers of the release folder on Linux x64 and arm64): nothing reaches an index that
+# The upload jobs also wait for `installer-smoke` and `installer-smoke-windows` (the installers of the release folder on Linux x64 and arm64, and install.bat on Windows): nothing reaches an index that
 # the installers cannot install.
 # The GitHub release is created as a draft with the top section of CHANGELOG.md as its notes (cut to GitHub's 125000-character limit, with a
 # link to the full file: build/release_components.py release-notes) and marked as a pre-release for alpha and rc tags (is_prerelease); a
@@ -315,9 +315,73 @@ jobs:
           "$RUNNER_TEMP/venv/bin/python" -c "import ultrafast, ultrafast_coatings; print([p.id for p in ultrafast.plugins.installed()])"
           "$RUNNER_TEMP/venv/bin/ultrafast" plugins list | grep -q coatings
 
+  installer-smoke-windows:
+    name: Installer smoke test (Windows) (install.bat --list, core only, core and coatings, PATH, uninstall)
+    needs: [publish]
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7          # only for the example; the installer comes from the release folder
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-folder
+          path: release
+      - name: install.bat --list reads components.tsv and SHA256SUMS of the release folder
+        shell: cmd
+        run: |
+          call release\install.bat --base-url release --list --prefix "%RUNNER_TEMP%\none" > list.txt || exit /b 1
+          type list.txt
+          findstr /b coatings list.txt || exit /b 1
+      - name: Core only (the program, no plugin), an example, uninstall leaves nothing
+        shell: cmd
+        run: |
+          call release\install.bat --base-url release --prefix "%RUNNER_TEMP%\core" --no-path || exit /b 1
+          "%RUNNER_TEMP%\core\bin\ultrafast.exe" --version || exit /b 1
+          "%RUNNER_TEMP%\core\bin\ultrafast.exe" plugins list > plugins.txt || exit /b 1
+          findstr coatings plugins.txt && exit /b 1
+          set ULTRAFAST_STRICT_OPTIONS=1
+          "%RUNNER_TEMP%\core\bin\ultrafast.exe" run docs\examples\GettingStarted\spm-plate\plate.ufs docs\examples\GettingStarted\spm-plate\run.json -o "%RUNNER_TEMP%\r" || exit /b 1
+          call release\install.bat --uninstall --prefix "%RUNNER_TEMP%\core" || exit /b 1
+          if exist "%RUNNER_TEMP%\core" exit /b 1
+          exit /b 0
+      - name: Core and coatings (version given as a pre-release of the release, PATH added), then a second run
+        shell: cmd
+        run: |
+          for /f "tokens=3" %%v in ('findstr /b /c:"# ultrafast " release\components.tsv') do set "REL=%%v"
+          call release\install.bat --base-url release --prefix "%RUNNER_TEMP%\co" --version %REL%a1 --plugins coatings || exit /b 1
+          powershell -NoProfile -Command "if (([Environment]::GetEnvironmentVariable('Path','User') -split ';') -notcontains ($env:RUNNER_TEMP + '\co\bin')) { exit 1 }" || exit /b 1
+          call release\install.bat --base-url release --prefix "%RUNNER_TEMP%\co" --plugins coatings || exit /b 1
+          "%RUNNER_TEMP%\co\bin\ultrafast.exe" plugins list > plugins.txt || exit /b 1
+          findstr coatings plugins.txt || exit /b 1
+      - name: A Bragg mirror against the quarter-wave closed form (Macleod, Thin-Film Optical Filters, 2.2)
+        shell: python
+        run: |
+          import json, os, subprocess
+          exe = os.path.join(os.environ["RUNNER_TEMP"], "co", "bin", "ultrafast.exe")
+          def command(name, request):
+              with open("request.json", "w") as f:
+                  json.dump(request, f)
+              return json.loads(subprocess.run([exe, "command", name, "request.json"], capture_output=True, text=True, check=True).stdout)
+          design = command("coatings.bragg", {"pairs": 15, "lambda0M": 8e-7, "H": 2.1, "L": 1.45, "incident": 1.0, "substrate": 1.52})
+          R = command("coatings.response", {"stack": design["stack"], "wavelengthsM": [8e-7], "pol": "s"})["s"]["reflectance"][0]
+          Y = (2.1 / 1.45) ** 30 * 2.1 ** 2 / 1.52
+          Rm = ((1.0 - Y) / (1.0 + Y)) ** 2
+          print("R =", R, "closed form", Rm)
+          assert abs(R - Rm) < 1e-9, (R, Rm)
+      - name: Uninstall removes the files and the PATH entry
+        shell: cmd
+        run: |
+          call release\install.bat --uninstall --prefix "%RUNNER_TEMP%\co" || exit /b 1
+          if exist "%RUNNER_TEMP%\co\bin" exit /b 1
+          powershell -NoProfile -Command "if (([Environment]::GetEnvironmentVariable('Path','User') -split ';') -contains ($env:RUNNER_TEMP + '\co\bin')) { exit 1 }" || exit /b 1
+          exit /b 0
+
   testpypi:
     name: Upload to TestPyPI (release-candidate tags; protected environment testpypi)
-    needs: [version, publish, installer-smoke]
+    needs: [version, publish, installer-smoke, installer-smoke-windows]
     if: startsWith(github.ref, 'refs/tags/v') && needs.version.outputs.is_rc == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -340,7 +404,7 @@ jobs:
 
   pypi:
     name: Upload to PyPI (final and alpha tags; protected environment pypi)
-    needs: [version, publish, installer-smoke]
+    needs: [version, publish, installer-smoke, installer-smoke-windows]
     if: startsWith(github.ref, 'refs/tags/v') && needs.version.outputs.is_rc == 'false'
     runs-on: ubuntu-24.04
     timeout-minutes: 15

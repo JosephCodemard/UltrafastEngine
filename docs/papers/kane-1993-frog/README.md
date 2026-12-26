@@ -40,11 +40,11 @@ quoted with its location. "Ours" is from the full tier.
 | chirp lengthens the pulse by | factor ~2 (p. 575) | 2.000 (100 fs -> 200.07 fs, by construction) | consistent |
 | SD trace: mean frequency slope / chirp rate | 4/3 (App. C: w = 3/4 a t) | 1.33333 (engine `frog` sd: 1.33333; numpy cross-check 1.33333) | agrees |
 | PG trace: slope / chirp rate | 2/3 (App. C: w = 3/2 a t) | 0.66667 (numpy); 0.66667 (engine `frog` pg) | agrees |
-| SHG-FROG trace symmetric in delay | yes (Eq. B2) | asymmetry 0 (numpy), 3e-16 (engine) | agrees |
+| SHG-FROG trace symmetric in delay | yes (Eq. B2) | asymmetry 7e-16 (numpy), 4e-16 (engine) | agrees |
 | SHG-FROG trace of a pulse and of its time-reversed twin (GDD +/-6247 fs^2) | identical (App. B) | engine `frog` shg: max difference 1e-15; the PG traces differ by 0.45 of the peak | agrees |
 | SHG-FROG retrieval: direction of time | ambiguous (App. B) | PCGPA on the engine's SHG trace returns GDD = +6247 and -6247 fs^2 for different seeds (12 seeds) | agrees |
-| PG-FROG retrieval | no such ambiguity | GDD = +6240 fs^2 (true +6247), G = 6e-5 | agrees |
-| SD-FROG retrieval (engine, kind `sd-frog`) | no ambiguity (SD FROG, the paper's gate) | PCGPA: GDD +6152 fs^2 (default seed; 6238-6245 for the other five), FWHM 199.3 fs, G = 1.1e-3; ePIE: +6302 fs^2, 200.3 fs, G = 1.3e-3; all 6 seeds of both give the positive sign (GDD from a fit over the part of the spectrum above 5 % of the peak, the same threshold as the engine's own test `GddOf`; with no threshold the ePIE phase in the spectral wings gives GDD from 2600 to 5500 fs^2, an artefact of the fit) | agrees |
+| PG-FROG retrieval | no such ambiguity | GDD = +6247 fs^2 (true +6247), G = 7e-6 | agrees |
+| SD-FROG retrieval (engine, kind `sd-frog`) | no ambiguity (SD FROG, the paper's gate) | PCGPA: GDD +6247 fs^2 (6246-6247 over six seeds), FWHM 200.6 fs, G = 3.4e-4; ePIE: +6220 fs^2 (6071-6310 over six seeds), 194.4 fs, G = 1.6e-3; all 6 seeds of both give the positive sign (GDD from a fit over the part of the spectrum above 5 % of the peak, the same threshold as the engine's own test `GddOf`; with no threshold the ePIE phase in the spectral wings gives GDD from 4200 to 6100 fs^2, an artefact of the fit) | agrees |
 | the same SD trace retrieved with the wrong kind (`pg-frog`) | (not in the paper) | G = 1.2e-2, ten times the SD fit | the kind matters |
 | integral of the SD trace over frequency = third-order autocorrelation (p. 575) | identity | difference < 1e-15 (numpy); engine SD delay marginal FWHM 245.2 fs vs sqrt(3/2) x 200 fs = 244.9 | agrees |
 | third-order autocorrelation FWHM of the 200 fs pulse | not given in the text (Fig. 9) | 245.0 fs = sqrt(3/2) x 200 fs (analytic 244.95); engine PG marginal 245.2 fs | analytic check |
@@ -110,7 +110,7 @@ its spectrum with and without the fitted phase (right).
 * **Retrieval kind.** `uf.retrieve("pcgpa", dict)` without `kind` runs an SHG retrieval, so the kind must be given for a PG or SD
   trace; the engine stops with an error that asks for it.
 * **Engine features.** The SD gate and `sd-frog` retrieval are engine features; the numpy SD trace is kept only as a cross-check.
-  The PG retrieval is GDD +6240.2 fs^2, G = 6e-5 (0.1 % from the true +6247 fs^2). The input pulse is built at the requested carrier;
+  The PG retrieval is GDD +6246.5 fs^2, G = 7e-6 (0.01 % from the true +6247 fs^2). The input pulse is built at the requested carrier;
   this changes no value here because every quantity is an envelope quantity.
 
 ## How well the science matched
@@ -123,7 +123,7 @@ L = engine limitation (named), B = engine bug (named), U = value only in a figur
 | SD trace tilt (chirp rate x 4/3) | App. C: 4/3 | 1.3333 (engine and numpy) | agrees | none needed |
 | PG trace tilt (chirp rate x 2/3) | App. C: 2/3 | 0.6667 | agrees | none needed |
 | SHG trace symmetric; direction of time ambiguous | App. B | asymmetry 4e-16; both signs of GDD in 12 seeds | agrees | none needed |
-| SD / PG retrieval with no ambiguity | text on SD, PG | sign right in all seeds; GDD within 1.5 % for all 6 PCGPA seeds (5 within 0.2 %), within 4.2 % for all 6 ePIE seeds | agrees | none needed (a spectral-wing phase fit gives noisy GDD for ePIE: our metric, not an engine fault) |
+| SD / PG retrieval with no ambiguity | text on SD, PG | sign right in all seeds; GDD within 0.02 % for all 6 PCGPA seeds, within 2.9 % for all 6 ePIE seeds | agrees | none needed (a spectral-wing phase fit gives noisy GDD for ePIE: our metric, not an engine fault) |
 | SD centroid law 2w(tau/3) - w(-2tau/3) for nonlinear chirp | "not-too-pathological pulses" | 28 % rms miss at B = 1 and 8; the intensity-weighted law matches to 0.5-0.9 % | partly | A: the paper does not define Q (read as peak SPM phase, U); the law is an approximation, not an error |
 | "negligible spectral broadening" in 3 mm BK-7 at 25 GW/cm^2 | p. 574, no number | B = 0.255 rad, rms width +8 %, FWHM +13 % | partly | A: no definition of "negligible" and library n2 used; U: observed spectra not seen |
 | fitted pulse (Eqs. 5-7): 200 fs, chirp factor about 2, spectrum narrower without the phase | p. 575 and Fig. 10 text | 204.3 fs, 2.07, 1.94 | agrees | the first printed coefficient is garbled in the source, so the fit is approximate (U) |

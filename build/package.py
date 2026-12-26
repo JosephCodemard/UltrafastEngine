@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Compile and package UltrafastEngine release folders (no source code), for one or more platforms.
 
-    ./build.sh                                             # CLI for this machine, all plugins
-    ./build.sh --cli --python --cpp --csharp --plugins fitting zemax --platform win-x64 linux-x64 osx-arm64
-    build.bat  --all --plugins none --platform win64 x86
-    ./build.sh --list                                      # what can be built here
+    ./build/build.sh                                       # CLI for this machine, all plugins
+    ./build/build.sh --cli --python --cpp --csharp --plugins fitting zemax --platform win-x64 linux-x64 osx-arm64
+    build\\build.bat  --all --plugins none --platform win64 x86
+    ./build/build.sh --list                                # what can be built here
 
 Each platform gives ``dist/UltrafastEngine-<version>-<platform>/`` (and a .zip / .tar.gz of it):
 
@@ -371,7 +371,7 @@ class Builder:
                 dst.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(self._hosted_wheel, dst / self._hosted_wheel.name)
         else:
-            left = [p for p in self.a.plugins if p not in ("gpu", "hitran", "ao", "fitting", "coatings")]
+            left = [p for p in self.a.plugins if p not in COMPILED_IN]
             if left:
                 Log.warn("the native (NativeAOT) Python engine cannot load plugins at run time: %s are left out of the wheel (gpu, hitran, ao, fitting and coatings are compiled in); use --python-engine hosted to ship them" % ", ".join(left))
             w = self._wheel("native", rid)
@@ -417,12 +417,19 @@ class Builder:
                         name = p.name if os_of(rid) == "win" or p.name.startswith("lib") else "lib" + p.name
                         shutil.copy2(p, binp / "native" / name)
         entry_points = {}
-        if engine == "hosted" and self.a.plugins:
-            self.build_plugins()
+        # hosted: every selected plugin; native: those compiled into the library, as plugin.json + Python module only (the NativeAOT
+        # engine cannot load assemblies, and installed()/module() must still list and import them)
+        ids = [p for p in self.a.plugins if engine == "hosted" or p in COMPILED_IN]
+        if ids:
+            if engine == "hosted":
+                self.build_plugins()
             if not Log.dry:
-                for pid in self.a.plugins:
-                    stage_plugin(pid, stage)
-                entry_points = {"ultrafast.plugins": {pid: "ultrafast_plugins." + pid for pid in self.a.plugins}}
+                for pid in ids:
+                    if engine == "hosted":
+                        stage_plugin(pid, stage)
+                    else:
+                        stage_plugin(pid, stage, src=REPO / "plugins" / pid, assemblies=False)
+                entry_points = {"ultrafast.plugins": {pid: "ultrafast_plugins." + pid for pid in ids}}
         if Log.dry:
             return None
         return build_wheel(stage, self.cache / ("wheel-" + engine + ("-" + rid if rid else "")), "any" if engine == "hosted" else wheel_platform(rid),
@@ -621,7 +628,7 @@ def build_wheel(stage: Path, out: Path, plat: str, meta=None, readme=None, entry
 
 
 # ---------------------------------------------------------------------------------------------------- plugins of the wheel
-def stage_plugin(pid: str, stage: Path, src: Path | None = None) -> None:
+def stage_plugin(pid: str, stage: Path, src: Path | None = None, assemblies: bool = True) -> None:
     """Lay the built plugin folder ``src`` (default ``artifacts/plugins/<id>``, written by build/Plugin.targets) into the
     wheel folder ``stage``. Layout (docs/contributing/releasing.md):
 
@@ -629,8 +636,9 @@ def stage_plugin(pid: str, stage: Path, src: Path | None = None) -> None:
         <python module>/...                                                 (top level, from <src>/python; if any)
 
     The wheel names each in the entry point [ultrafast.plugins] <id> = ultrafast_plugins.<id>. net10.0 only (net48 is for
-    OpticStudio / .NET Framework hosts: the plugins.<id> release asset), no .pdb / .xml, never a ZOS-API file. The plugins
-    need no third-party package beyond the wheel's own dependencies (hitran-api, to download line lists, is the user's)."""
+    OpticStudio / .NET Framework hosts: the plugins.<id> release asset), no .pdb / .xml, never a ZOS-API file.
+    ``assemblies=False`` leaves ``lib/`` out: for the NativeAOT wheel, whose library has the plugin compiled in (``src`` is then
+    the source folder ``plugins/<id>``). The plugins need no third-party package beyond the wheel's own dependencies (hitran-api, to download line lists, is the user's)."""
     src = Path(src) if src else REPO / "artifacts" / "plugins" / pid
     man = json.loads((src / "plugin.json").read_text(encoding="utf-8"))
     if man.get("id") != pid:
@@ -640,10 +648,11 @@ def stage_plugin(pid: str, stage: Path, src: Path | None = None) -> None:
     for n in ("plugin.json", "README.md"):
         if (src / n).is_file():
             shutil.copy2(src / n, dst / n)
-    lib = src / "lib" / "net10.0"
-    if not lib.is_dir():
-        raise SystemExit("plugin %s has no lib/net10.0 in %s: build it first (dotnet build %s)" % (pid, src, PLUGINS.get(pid, ("?",))[0]))
-    copy_tree(lib, dst / "lib" / "net10.0", symbols=False, exclude=("*.xml",))
+    if assemblies:
+        lib = src / "lib" / "net10.0"
+        if not lib.is_dir():
+            raise SystemExit("plugin %s has no lib/net10.0 in %s: build it first (dotnet build %s)" % (pid, src, PLUGINS.get(pid, ("?",))[0]))
+        copy_tree(lib, dst / "lib" / "net10.0", symbols=False, exclude=("*.xml",))
     module = (man.get("python") or {}).get("module")
     if module:
         pysrc = src / "python" / module
@@ -794,7 +803,7 @@ ultrafast plugins list
   The wheel holds the engine and the plugins (`ultrafast_plugins/<id>/`), none compiled in. Includes the `ultrafast` command
   (framework-dependent).
 * **native** wheel (this platform only, release asset python-native): the NativeAOT engine, no .NET needed; the gpu, hitran, ao,
-  coatings and fitting plugins are compiled in, no others; no `ultrafast` command, no plugin Python modules.
+  coatings and fitting plugins are compiled in (with their Python modules), no others; no `ultrafast` command.
 
 Docs: docs/install.md (with --docs in the package, or in the repository).
 """

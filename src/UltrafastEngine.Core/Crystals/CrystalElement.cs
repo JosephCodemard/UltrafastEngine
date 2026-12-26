@@ -465,7 +465,7 @@ namespace UltrafastEngine.Crystals
                     double wa = fields[inA].RadiusM, wb = fields[inB].RadiusM, fwhmX = 2 * Math.Sqrt(Math.Log(2) / (2 * (1 / (wa * wa) + 1 / (wb * wb))));
                     double smear = fwhmX * Math.Abs(SinIn(inA) - SinIn(inB)) / C;
                     ctx.Record.Values["geometricSmearingS"] = smear;
-                    if (smear > 0.3 * PulseMetrics.Summarize(p).FwhmS)
+                    if (smear > 0.3 * PulseMetrics.Fwhm(p.Grid.Time, PulseMetrics.TemporalPower(p)))
                         ctx.Result.Warnings.Add(string.Format(CultureInfo.InvariantCulture, "Element '{0}': crossing beams have a geometric smearing of {1:G3} fs, which the 1-D model does not include; use \"transverse\": {{\"model\": \"cartesian\"}} or a smaller angle.", Id, smear * 1e15));
                 }
                 // lab directions of every wave leaving the crystal; each port's path carries its own

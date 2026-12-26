@@ -22,7 +22,7 @@
   ],
   "assumptions": [
     "Chirped test pulse: Gaussian, 100 fs transform limit, GDD chosen to give exactly 200 fs (6247 fs^2); 620 nm.",
-    "The engine has no self-diffraction FROG: the SD trace is computed in run.py from the engine's complex field (|FT[E^2(t) E*(t-tau)]|^2).",
+    "The SD trace is taken from the engine's `frog` instrument (type `sd`); a numpy trace from the engine's complex field (|FT[E^2(t) E*(t-tau)]|^2) is kept as a cross-check.",
     "Strong/weak SPM pulses: unchirped 100 fs Gaussian through a dispersion-free Kerr element, peak SPM phase B = 1 and 8 rad (Q read as B).",
     "BK-7 window: constant beam area chosen so the peak intensity is 25 GW/cm^2 for 6 uJ in a 200 fs pulse; engine n2 of N-BK7 = 3.4e-20 m^2/W."
   ]

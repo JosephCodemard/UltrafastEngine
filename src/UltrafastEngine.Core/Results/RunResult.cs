@@ -51,6 +51,9 @@ namespace UltrafastEngine.Results
         public List<ProbeSnapshot> Snapshots { get; } = new List<ProbeSnapshot>();
         /// <summary>Full pulses kept at "input", "end", and every element id (references, not copies).</summary>
         public Dictionary<string, PulseField> At { get; } = new Dictionary<string, PulseField>(StringComparer.OrdinalIgnoreCase);
+        /// <summary>Element ids whose stored pulse lost its transverse profile (outputs.keepProfiles "used"), and each element's last summary, read before that.</summary>
+        internal HashSet<string> ProfileDropped { get; } = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        internal Dictionary<string, PulseSummary> LastOut { get; } = new Dictionary<string, PulseSummary>(StringComparer.OrdinalIgnoreCase);
         /// <summary>The delayed-light ledger of the run (null without grid.tail) and the tail alone (on the long grid) at the
         /// probes, instrument locations and "end".</summary>
         public Engine.TailLedger TailLedger { get; set; }
@@ -259,15 +262,15 @@ namespace UltrafastEngine.Results
             void PulseArrays(string prefix, PulseField p)
             {
                 var g = p.Grid;
-                var pt = PulseMetrics.TemporalPower(p);
+                var pt = PulseMetrics.BeamPower(p);
                 var sp = p.SpectralIntensity();
                 var (tl, th) = max > 0 ? PulseMetrics.SupportRange(pt, 1e-9) : (0, g.N - 1);
                 var (sl, sh) = max > 0 ? PulseMetrics.SupportRange(sp, 1e-9) : (0, g.N - 1);
                 list.Add(A(prefix + "_time_s", Executor.Crop(g.Time, tl, th, max), "s", "co-moving time"));
-                list.Add(A(prefix + "_power_w", Executor.CropMax(pt, tl, th, max), "W", "temporal power |Ax|^2+|Ay|^2"));
-                var ax = p.TemporalAx(); var ay = p.TemporalAy();
-                list.Add(A(prefix + "_power_x_w", Executor.Crop(ax.Select(c => c.Real * c.Real + c.Imaginary * c.Imaginary).ToArray(), tl, th, max), "W", "x-polarised power"));
-                list.Add(A(prefix + "_power_y_w", Executor.Crop(ay.Select(c => c.Real * c.Real + c.Imaginary * c.Imaginary).ToArray(), tl, th, max), "W", "y-polarised power"));
+                list.Add(A(prefix + "_power_w", Executor.CropMax(pt, tl, th, max), "W", "temporal power |Ax|^2+|Ay|^2, integrated over the beam"));
+                var (px, py) = PulseMetrics.BeamPowerXy(p);
+                list.Add(A(prefix + "_power_x_w", Executor.Crop(px, tl, th, max), "W", "x-polarised power"));
+                list.Add(A(prefix + "_power_y_w", Executor.Crop(py, tl, th, max), "W", "y-polarised power"));
                 list.Add(A(prefix + "_omega_rad_s", Executor.Crop(g.OmegaAbsolute, sl, sh, max), "rad/s", "absolute angular frequency"));
                 var wl = g.WavelengthAxisM();
                 list.Add(A(prefix + "_wavelength_m", Executor.Crop(wl, sl, sh, max), "m", "wavelength of each spectral sample"));
@@ -375,7 +378,7 @@ namespace UltrafastEngine.Results
                 WriteTraceCsv(Path.Combine(directory, "spectrum.csv"), "wavelength_m", new[] { "input_spectrum", "output_spectrum" },
                     Input.Grid.WavelengthAxisM(), Input.SpectralIntensity(), Output.SpectralIntensity(), Input.SpectralPhaseUnwrappedX(), Output.SpectralPhaseUnwrappedX());
                 WriteTraceCsv(Path.Combine(directory, "temporal.csv"), "time_s", new[] { "input_power_w", "output_power_w" },
-                    Input.Grid.Time, PulseMetrics.TemporalPower(Input), PulseMetrics.TemporalPower(Output), null, null);
+                    Input.Grid.Time, PulseMetrics.BeamPower(Input), PulseMetrics.BeamPower(Output), null, null);
             }
             else
             {
@@ -385,9 +388,9 @@ namespace UltrafastEngine.Results
                 WriteTraceCsv(Path.Combine(directory, "spectrum.csv"), "wavelength_m", new[] { "output_spectrum" },
                     Output.Grid.WavelengthAxisM(), Output.SpectralIntensity(), null, Output.SpectralPhaseUnwrappedX(), null);
                 WriteTraceCsv(Path.Combine(directory, "temporal_input.csv"), "time_s", new[] { "input_power_w" },
-                    Input.Grid.Time, PulseMetrics.TemporalPower(Input), null, null, null);
+                    Input.Grid.Time, PulseMetrics.BeamPower(Input), null, null, null);
                 WriteTraceCsv(Path.Combine(directory, "temporal.csv"), "time_s", new[] { "output_power_w" },
-                    Output.Grid.Time, PulseMetrics.TemporalPower(Output), null, null, null);
+                    Output.Grid.Time, PulseMetrics.BeamPower(Output), null, null, null);
             }
             foreach (var i in Instruments) i.WriteCsv(directory);
         }

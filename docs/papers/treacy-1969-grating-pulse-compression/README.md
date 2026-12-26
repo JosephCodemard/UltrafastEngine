@@ -33,23 +33,25 @@ confirms the sign convention end to end. Grid: 16384 points, 60 ps window (3.7 f
 
 | quantity | paper | ours |
 |---|---|---|
-| group delay at b = 10 cm, eq. (7) | tau_0 = b (1 + cos theta)/c | engine 603.271 ps; eq. (7) 603.264 ps (1e-5) |
-| GDD at b = 10 cm, eq. (8) | -1/mu | engine -3.6364e5 fs^2; eq. (8) -3.6367e5 fs^2 (8e-5) |
-| TOD at b = 10 cm, exact phase | not given | engine 9.935e-40 s^3; numerical derivative of eq. (4)/(7) 9.936e-40 (1.3e-4) |
+| group delay at b = 10 cm, eq. (7) | tau_0 = b (1 + cos theta)/c | engine and eq. (7) 603.26 ps (2e-16) |
+| GDD at b = 10 cm, eq. (8) | -1/mu | engine and eq. (8) -3.6364e5 fs^2 (6e-15) |
+| TOD at b = 10 cm, exact phase | not given | engine and the numerical derivative of eq. (4)/(7) 9.935e-40 s^3 (8e-8) |
 | TOD, **eq. (17) as printed** | sigma = (2 omega_0 mu)^-1 (1 + (lambda/d) sin gamma + sin^2 gamma) | **1.751e-39 s^3, 1.76 times the exact value** (see below) |
 | delay per cm for 100 A, eq. (5a) | 0.58 ps/cm (p. 456) | **0.610 ps/cm** from the engine and from eq. (5a) itself (+5 %) |
 | compression optimum | b = 10 cm (p. 456) | **9.51 cm** (engine scan; the chirp divided by eq. (8)'s rate: 9.51 cm) |
 | minimum duration | "compressed to its minimum length" | 182.5 fs (165.4 fs transform limit; 1.10 times, from the cubic phase) |
 | pulse before, after | 5.8 ps, minimum | 5.80 ps, 182.5 fs: factor 32 |
 | angular dispersion per 100 A (p. 457) | about 2e-2 rad (read from a figure) | 1.313e-2 rad: the engine's own report (`trackedAngularDispersionXRadPerM` of a single grating) equals 1/(d cos theta_d) x 100 A to 1e-15 |
+| spatial chirp after one pass, b = 10 cm, per 100 A | not given | 0.718 mm (`trackedSpatialChirpXMPerM`), equal to G cos(gamma) / (d cos^3 theta_d) |
+| the pair built from two single `grating` elements and a 10 cm vacuum gap | eqs. (7), (8) | GDD equal to eq. (8) to 2e-8; TOD to 3.5e-4 |
 
 ## Disagreements, and where they come from (none is in the engine)
 
 1. **Printed example, 0.58 ps/cm.** Equation (5a), evaluated with the paper's own numbers, gives 0.610 ps/cm, and the engine agrees with the
-   equation to 1e-4. The printed value is 5 % lower, and the 10 cm for a 5.8 ps pulse follows from 0.58 (5.8 ps / 0.58 ps/cm), whereas the
+   equation to 1e-15. The printed value is 5 % lower, and the 10 cm for a 5.8 ps pulse follows from 0.58 (5.8 ps / 0.58 ps/cm), whereas the
    formula gives 9.5 cm. A rounding or a different wavelength spacing in the paper's arithmetic; the engine follows the equation. No tuning was done.
 2. **Equation (17).** The coefficient of the cubic phase, as printed, is 1.76 times the exact derivative of the paper's own group delay (eq. 4/7, at
-   fixed perpendicular separation G, so b varies with wavelength). The engine (9.935e-40 s^3) agrees with the numerical derivative to 1.3e-4.
+   fixed perpendicular separation G, so b varies with wavelength). The engine (9.935e-40 s^3) agrees with the numerical derivative to 8e-8.
    Differentiating eq. (5b) once more by hand gives, with the dependence of b on wavelength kept,
 
        phi''' = 3 |phi''| / omega_0 x (1 + (lambda/d) sin gamma - sin^2 gamma) / cos^2 theta_d
@@ -79,8 +81,12 @@ as printed.
 ## What does not reproduce / what is left
 
 * The two printed numbers (0.58 ps/cm, 10 cm) and the eq. (17) coefficient differ from the paper's own formulas, as above; the engine follows the formulas.
-* Not simulated: finite resolving power and grating size (p. 457), efficiency, beam walk-off between the gratings (spatial chirp; the engine's
-  `gratingPair` with `passes: 1` leaves it, see `docs/reference/components.md`), and the paper's Table I Fresnel analogy beyond the Gaussian case.
+* The spatial chirp of the single pass is reported, not fed into the pulse: `gratingPair` with `passes: 1` leaves it in the beam (see
+  `docs/reference/components.md`). The paper's resolving-power remark (p. 457) is that a monochromatic wave spreads 200 times less
+  than the colours do; with 1.31e-2 rad per 100 A that holds for a Gaussian radius of about 5.1 mm (arithmetic).
+* Not simulated: finite grating size and resolving power (p. 457), efficiency, and the paper's Table I Fresnel analogy beyond the
+  Gaussian case. The engine can clip a carried profile (two `grating` elements with `spatioTemporal: "profile"` and an `aperture`),
+  but at this dispersion (13.7 rad of tilt per grid point on a 1024-point, 80 mm grid) the grid needed was too large to run here.
 * The sign of Treacy's convention (exp(-i omega t)) was not compared symbol by symbol; the physical statement (positive chirp is compressed, negative
   lengthened) was tested instead.
 
@@ -90,18 +96,19 @@ Every number above is computed with the engine's exact grating phase. The printe
 
 | quantity | paper | ours | verdict | most likely reason |
 |---|---|---|---|---|
-| group delay tau_0 (eq. 7) | b (1 + cos theta)/c | 603.271 ps vs 603.264 ps | agrees | (engine reproduces the formula to 1e-5) |
-| chirp rate / GDD (eq. 8) | -1/mu | -3.6364e5 vs -3.6367e5 fs^2 | agrees | |
+| group delay tau_0 (eq. 7) | b (1 + cos theta)/c | 603.26 ps both | agrees | (to 2e-16) |
+| chirp rate / GDD (eq. 8) | -1/mu | -3.6364e5 fs^2 both | agrees | |
 | compression of a linearly swept pulse, sign | positive chirp compressed | 5.8 ps -> 182.5 fs; opposite chirp 11.9 ps | agrees | |
 | delay per cm for 100 A (p. 456) | 0.58 ps/cm | 0.610 (engine and eq. 5a) | partly (5 % off) | paper erratum / internal inconsistency: the paper's own eq. (5a) gives 0.610. Could also be a misread digit (the source is a scan) |
 | optimum separation (p. 456) | 10 cm | 9.51 cm | partly | follows from the 0.58 above (5.8 ps / 0.58); same cause |
-| cubic phase, eq. (17) | sigma = (2 omega_0 mu)^-1 (1 + (lambda/d) sin gamma + sin^2 gamma) | printed form is 1.76 x the exact derivative; engine matches the derivative to 1.3e-4 | does not (printed form) | paper erratum / internal inconsistency, or a reading of the sign and of a possible 1/cos^2 theta_d factor at 4x magnification. Reading the sign as minus would still leave a 1.2 x gap, so a pure misread is unlikely. Not an engine issue |
+| cubic phase, eq. (17) | sigma = (2 omega_0 mu)^-1 (1 + (lambda/d) sin gamma + sin^2 gamma) | printed form is 1.76 x the exact derivative; engine matches the derivative to 8e-8 | does not (printed form) | paper erratum / internal inconsistency, or a reading of the sign and of a possible 1/cos^2 theta_d factor at 4x magnification. Reading the sign as minus would still leave a 1.2 x gap, so a pure misread is unlikely. Not an engine issue |
 | minimum duration with the cubic term | not quoted | 182.5 fs (1.10 x transform limit) | not comparable | paper does not specify inputs (our 10 nm bandwidth is an assumption for the "100 A band") |
 | angular dispersion per 100 A (p. 457) | about 2e-2 rad | 1.313e-2 rad (engine report = grating equation) | does not (x1.5) | not an engine bug (report verified exact); a reading of the exponent, or the paper's loose figure |
-| resolving power, grating size, spatial chirp (p. 457) | discussed | not simulated | not tested | engine limitation: `gratingPair` with passes 1 is the exact temporal phase only; finite aperture and beam walk-off are not modelled |
+| spatial chirp of one pass | not given | 0.718 mm per 100 A at b = 10 cm | agrees with geometry | |
+| resolving power, grating size (p. 457) | neglecting it "is not serious" | not simulated | not tested | not attempted: a clipped-profile run needs a finer transverse grid than 1024 points over 80 mm |
 
 **Overall judgement.** The engine reproduces every quantity that can be computed from the paper's equations (group delay, GDD, TOD, optimum
-separation, compression against separation) to 1e-4 or better, and exposes three places where the printed paper is inconsistent with its own formulas
+separation) to 1e-7 or better and the compression curve to 2e-4, and exposes three places where the printed paper is inconsistent with its own formulas
 (0.58 ps/cm, 10 cm, eq. 17) plus one number (angular dispersion) it cannot reproduce. None of them is an engine fault as far as we can tell. To close
-the gap: the original journal copy or an erratum list (to settle eq. 17 and p. 457), and a model of finite grating width and spatial chirp for the
+the gap: the original journal copy or an erratum list (to settle eq. 17 and p. 457), and a clipped-profile run of the finite gratings for the
 resolving-power discussion.

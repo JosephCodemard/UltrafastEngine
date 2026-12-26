@@ -593,13 +593,35 @@ def test_install_py_finds_the_release_of_a_prerelease_tag():
 def test_release_notes_are_the_top_changelog_section_cut_to_the_github_limit():
     log = "# Changelog\n\n## 1.0.0 (2026-12-04)\n\n**First**\n- a\n- b\n\n**Second**\n- " + "x" * 300 + "\n\n# History\n\n## 0.9\n- old\n"
     short = rc.release_notes(log, "L")
-    assert short.startswith("**First**") and "**Second**" in short and "old" not in short and "## " not in short
-    cut = rc.release_notes(log, "https://example.org/CHANGELOG.md", limit=230)
-    assert len(cut.encode("utf-8")) <= 230 and "**Second**" not in cut and cut.startswith("**First**\n- a\n- b")
+    head, _, changes = short.partition("## What changed\n\n")
+    assert head.startswith("## Which file do I need?\n") and rc.WHICH_FILE in head
+    assert changes.startswith("**First**") and "**Second**" in changes and "old" not in changes and "## " not in changes
+    limit = len((head + "## What changed\n\n").encode("utf-8")) + 230
+    cut = rc.release_notes(log, "https://example.org/CHANGELOG.md", limit=limit)
+    assert len(cut.encode("utf-8")) <= limit and "**Second**" not in cut and "## What changed\n\n**First**\n- a\n- b" in cut
     assert cut.rstrip().endswith("https://example.org/CHANGELOG.md") and "notes are cut here" in cut
     # the real changelog: within GitHub's 125000 characters, every character counted as at least one byte
     real = rc.release_notes((REPO / "CHANGELOG.md").read_text(encoding="utf-8"), "L")
     assert len(real.encode("utf-8")) <= rc.GITHUB_RELEASE_BODY_LIMIT and len(real) > 1000
+
+
+def test_which_file_table_names_every_component_and_matches_the_install_guide():
+    """The table at the top of the release notes covers every release file, and docs/install.md holds the same table."""
+    import fnmatch
+    patterns = re.findall(r"`([^`]+)`", "\n".join(l.split("|")[1] for l in rc.WHICH_FILE.splitlines()[2:]))
+    defs = rc.definitions(REPO, list(inst.PLUGIN_IDS))
+    files = [rc.asset_name(n, "1.0.0", "linux-x64" if d.get("perPlatform") else "any") for n, d in defs.items() if n != "zemax"]
+    files += ["install.sh", "install.bat", "install.py", "manifest.json", "components.tsv", "SHA256SUMS"]
+    missing = [f for f in files if not any(fnmatch.fnmatch(f, p) for p in patterns)]
+    assert not missing, missing
+    assert rc.WHICH_FILE in (REPO / "docs" / "install.md").read_text(encoding="utf-8")
+
+
+def test_plugin_components_carry_the_plugin_json_description():
+    defs = rc.definitions(REPO, list(inst.PLUGIN_IDS))
+    for pid in inst.PLUGIN_IDS:
+        text = json.loads((REPO / "plugins" / pid / "plugin.json").read_text(encoding="utf-8"))["description"]
+        assert defs["plugins." + pid]["description"] == " ".join(text.split()) and "!" not in text and "\t" not in text
 
 
 def test_release_workflow_marks_prereleases_gives_notes_and_gates_uploads_on_the_installers():
@@ -616,4 +638,6 @@ def test_release_workflow_marks_prereleases_gives_notes_and_gates_uploads_on_the
         uploads = [s for s in jobs[j]["steps"] if "gh-action-pypi-publish" in str(s.get("uses", ""))]
         assert len(uploads) == 1 and uploads[0]["with"]["packages-dir"] == "dist", j
     for j in ("pypi", "testpypi"):
-        assert "installer-smoke" in jobs[j]["needs"], j
+        assert {"installer-smoke", "installer-smoke-windows"} <= set(jobs[j]["needs"]), j
+    windows = jobs["installer-smoke-windows"]
+    assert windows["runs-on"].startswith("windows") and any("install.bat" in str(s.get("run", "")) for s in windows["steps"])

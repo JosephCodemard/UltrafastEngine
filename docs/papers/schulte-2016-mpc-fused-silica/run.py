@@ -63,6 +63,55 @@ def helper_mode(p_peak_w, air_len=D_MIRROR):
     return r
 
 
+N_FS = 1.4500          # fused silica at 1030 nm
+
+
+def meniscus_mode(air_len):
+    """(w0, zWaist from the start of the air gap) of the empty meniscus cell, from ray matrices of one bounce (reduced-angle form):
+    air, concave entrance face, 13 mm glass, mirror seen in glass, 13 mm glass, exit face."""
+    def lens(power):
+        return np.array([[1.0, 0.0], [-power, 1.0]])
+
+    def drift(length):
+        return np.array([[1.0, length], [0.0, 1.0]])
+
+    face = (N_FS - 1.0) / -R_EFF                                    # both faces are diverging
+    t = np.eye(2)
+    for m in (drift(air_len), lens(face), drift(L_GLASS / N_FS), lens(2 * N_FS / R_EFF), drift(L_GLASS / N_FS), lens(face)):
+        t = m @ t
+    (a, bb), (c, d) = t
+    q = next(x for x in np.roots([c, d - a, -bb]) if x.imag > 0)
+    return math.sqrt(LAM * q.imag / math.pi), float(-q.real)
+
+
+def meniscus_system(air_len, nb=NBOUNCE, m2=None, thermal_radius=None, spectral_samples=192):
+    """The cell with the substrates as the paper describes them: concave (AR) face and convex (HR) face both of radius 350 mm, the glass
+    against the mirror. One bounce is air, 13 mm of glass, mirror, 13 mm of glass."""
+    co = {"hr": {"kind": "gdd", "R": T_TOTAL ** (1.0 / NBOUNCE), "gddS2": GDD_MIRROR}}
+    tr = {"model": "radial", "points": 96, "radiusM": 2e-3, "spectralSamples": spectral_samples}
+    w0, zw = meniscus_mode(air_len)
+    heat = {}
+    if thermal_radius:       # dn/dT = 1e-5 /K (assumed) times the paper's 20 K at 500 W, scaled to 375 W out
+        heat = {"indexProfile": {"kind": "gaussian", "amplitude": 1e-5 * 20 * 375 / T_TOTAL / 500, "radiusM": thermal_radius}}
+    els = []
+    for k in range(nb):
+        a = {"id": "air%02d" % k, "type": "bulk", "material": "Air", "lengthM": air_len, "transverse": tr}
+        if k == 0:
+            a["beam"] = {"kind": "gaussian", "w0M": w0, "zWaistM": zw}
+            if m2:
+                a["beam"]["m2"] = m2
+        glass = {"type": "bulk", "material": "FusedSilica", "lengthM": L_GLASS, "transverse": tr, **heat}
+        els.append(a)
+        els.append({"id": "gl%02d" % k, **glass, "faces": {"front": {"radiusOfCurvatureM": -R_EFF, "fresnel": False}, "back": {"fresnel": False}}})
+        els.append({"id": "m%02d" % k, "type": "mirror", "radiusOfCurvatureM": R_EFF, "coating": "hr", "before": "FusedSilica"})
+        els.append({"id": "gx%02d" % k, **glass, "faces": {"front": {"fresnel": False}, "back": {"radiusOfCurvatureM": R_EFF, "fresnel": False}}})
+    return b.system("schulte-meniscus", els, coatings=co)
+
+
+def meniscus_radii(r, prefix=("gl", "gx")):
+    return np.array([e["beam"]["radiusXM"] for e in r.summary["elements"] if e["id"].startswith(prefix)])
+
+
 def mean_peak_power(r):
     """Mean over the 36 bounces of the peak power entering each air gap (the engine reports it per element)."""
     pp = [e["pulse"]["peakPowerW"] for e in r.summary["elements"] if e["id"].startswith("air")]
@@ -239,6 +288,22 @@ def analyse(r, label, with_compression=False):
     return out
 
 
+def compress_beam(start, e_j):
+    """The same compression with each point of the beam kept separate: the engine's compressor finds the GDD, then a dispersion element
+    applies it and the autocorrelator reads the whole beam. The default time step (about 70 fs) is too coarse for a 150 fs pulse, so
+    this run asks for a finer one."""
+    s = spec(e_j)
+    s["grid"]["minPointsPerFwhm"] = 96
+    s["instruments"] = [{"kind": "compressor", "name": "c", "at": "end", "optimizeTod": False}]
+    cell = system(start=start)
+    c = uf.run(cell, s).summary["instruments"][0]["values"]
+    cell["elements"].append({"id": "compressor", "type": "dispersion", "gddS2": c["compressorGddS2"]})
+    s["instruments"] = [{"kind": "autocorrelator", "name": "ac", "at": "end"}]
+    ac = uf.run(cell, s).summary["instruments"][0]["values"]
+    return {"gddOptBeamFs2": c["compressorGddS2"] * 1e30, "compressedBeamFwhmFs": c["compressedFwhmS"] * 1e15,
+            "acBeamFwhmFs": ac["acFwhmS"] * 1e15, "mainPeakBeamFraction": c["compressedMainLobeEnergyFraction"]}
+
+
 def main():
     p = Paper(__file__)
     nums = {"mirrorRadiusUm_bareCell": W_MIRROR * 1e6, "waistUm_bareCell": W_WAIST * 1e6}
@@ -258,6 +323,9 @@ def main():
         m = hm["mode"]
         r = uf.run(system(start=(m["waistRadiusM"], m["waistDistanceFromLaunchM"])), spec(e))
         res[pw] = analyse(r, pw, with_compression=(pw == 375.0))
+        if pw == 375.0:
+            for key, value in compress_beam((m["waistRadiusM"], m["waistDistanceFromLaunchM"]), e).items():
+                nums[key + "_375W"] = value
         rad_curves[pw] = (glass_radii(r0), glass_radii(r))
         nums["inputEnergyUj_%sW" % k] = e * 1e6
         nums["bwOuterNm_%sW" % k] = res[pw]["bwOuterNm"]
@@ -306,6 +374,28 @@ def main():
     rl = uf.run(system(nb=6, start=(hm0["waistRadiusM"], hm0["waistDistanceFromLaunchM"])), spec(1e-9))
     rad0 = glass_radii(rl) * 1e6
     nums["helperLinearRadiusUm"], nums["helperLinearSpreadUm"] = float(rad0.mean()), float(rad0.max() - rad0.min())
+    # meniscus substrates: nothing inferred beyond the paper's radii, thickness and mirror distance
+    linear = uf.run(meniscus_system(D_MIRROR, nb=8), spec(1e-9))
+    nums["meniscus_linearRadiusSpreadUm"] = float(np.ptp(meniscus_radii(linear, "gl")) * 1e6)
+    meniscus = {}
+    cases = [("", D_MIRROR, pw, {}) for pw in powers]
+    if not p.fast:
+        cases += [("514", D_MIRROR - 2 * L_GLASS, pw, {}) for pw in powers]
+        cases += [("M2", D_MIRROR, 375.0, {"m2": 1.11}), ("Thermal", D_MIRROR, 375.0, {"thermal_radius": 5e-3}),
+                  ("Spectral96", D_MIRROR, 375.0, {"spectral_samples": 96})]
+    for tag, gap, pw, kw in cases:
+        s = spec(energy_in(pw))
+        s["instruments"] = [b.instrument("beamProfile", at="gx%02d" % (NBOUNCE - 1), name="bp")]
+        r = uf.run(meniscus_system(gap, **kw), s)
+        a = analyse(r, "meniscus")
+        key = "meniscus%s_%%s_%dW" % (tag, pw)
+        nums[key % "bwOuterNm"], nums[key % "tlFs"], nums[key % "bTotalOverPi"] = a["bwOuterNm"], a["tlFs"], a["bTotalRad"] / math.pi
+        nums[key % "radiusMinUm"], nums[key % "radiusMaxUm"] = meniscus_radii(r).min() * 1e6, meniscus_radii(r).max() * 1e6
+        nums[key % "outputM2"] = next(i for i in r.summary["instruments"] if i["name"] == "bp")["values"]["m2"]
+        if not tag:
+            meniscus[pw] = a
+    nums["meniscus_mode"] = list(meniscus_mode(D_MIRROR))
+
     sens = {}
     if not p.fast:
         # carrier snapping: the default grid moves the carrier onto the frequency lattice (README: this explains the shift against the earlier README numbers)
@@ -357,6 +447,7 @@ def main():
         nums["radiusCurves"] = {"bounce": list(range(1, NBOUNCE + 1)), "trial375": list(rad_curves[375.0][0] * 1e6), "helper375": list(rad_curves[375.0][1] * 1e6)}
 
     p.write_numbers({k: v for k, v in nums.items()})
+    nums["meniscus_curve"] = {"x": powers, "y": [meniscus[pw]["bwOuterNm"] for pw in powers]}
     plots(p, res, a1, nums, sens)
 
 
@@ -399,6 +490,7 @@ def plots(p, res, a1, nums, sens):
         sw = nums["sweep"]
         ax.plot(sw["x"], sw["y"], "o-", color=BLUE, label="engine, outer-peak bandwidth")
         ax.plot(nums["sweepFwhm"]["x"], nums["sweepFwhm"]["y"], "s--", color=AQUA, label="engine, FWHM")
+        ax.plot(nums["meniscus_curve"]["x"], nums["meniscus_curve"]["y"], "^-", color=ORANGE, label="engine, meniscus substrates, outer peaks")
         ax.plot([354, 446], [13.4, 16.1], "D", color=REF, ms=8, label="paper: 13.4 nm, 16.1 nm (p. 3)")
         ax.set_xlabel("MPC output power (W)")
         ax.set_ylabel("spectral bandwidth (nm)")

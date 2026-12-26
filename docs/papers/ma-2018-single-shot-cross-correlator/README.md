@@ -27,10 +27,15 @@ crystal, the sum-frequency signal at position x measures the PT at delay tau(x):
 | plate replicas in the sampling arm (Fig. 4c) | yes: `crossCorrelator` with `gateArm` (plate with `ghosts`, compiled at the second-harmonic wavelength) |
 | dynamic-range floor, `resolutionS` | yes: `crossCorrelator` (`dynamicRangeDb`, `resolutionS`) |
 | PPLN windows (QPM, 800 nm + 3.3 um assumed) | only through eq. (1) with the phase-matching calculator: the instrument's sampling pulse is the second harmonic or the pulse itself, so a 3.3 um sampling pulse cannot be set |
-| **not simulated by `singleShotCorrelator`** | the envelope of the signal across the overlap (beam propagation in the crystal, with efficiency, depletion and walk-off along the depth, is `model: "propagated"`, not run here); air scattering of the bright signal (1e-8 to 1e-6, paper p. 6); the stripe filter; reflections between the crystal faces (spikes at +-2 n L / c); the fibre array, delay-staggered fibres and the PMT. The engine's spatial `sfg` crystal on a Cartesian grid does reproduce the mapping at 20 degrees (slow test `SpatialSfgOfTwoCrossedBeams_PutsAReplicaAtTheInstrumentsPosition`), but a 40 degree, centimetre-wide, 50 ps case was not attempted |
+| crystal-face ghosts, stripe filter, air scatter, fibre array (Sec. 3.3, 3.2) | yes: `faceReflections`, `stripeWidthM` / `stripeTransmission` / `stripeCorrection`, `airScatterFraction` / `scatterKernel`, `fibreCount` / `fibrePitchM` / `fibreCoreM` |
+| the envelope across the overlap (efficiency, depletion, walk-off along the depth) | `model: "propagated"`; not run here (it did not finish in 10 minutes for this wide, long-window case) |
+| reflections of the correlation signal inside the crystal (second kind of spike, p. 7); the PMT electronics | not in the instrument |
 
-Eqs. (1) and (2) are therefore tested with the instrument, not only analytically; the physics of the instrument's artefacts (the paper's second
-half) is not.
+Eqs. (1) and (2) are therefore tested with the instrument, not only analytically. The paper's artefacts and their cures are run with the
+instrument's detection keys. Those keys are parametric models: the scatter level and the filter are inputs, so these runs show the
+effect the paper describes, they do not predict the scatter level. The engine's spatial `sfg` crystal on a Cartesian grid reproduces the
+mapping at 20 degrees (slow test `SpatialSfgOfTwoCrossedBeams_PutsAReplicaAtTheInstrumentsPosition`); a 40 degree, centimetre-wide, 50 ps
+case was not attempted.
 
 ## Setup (`run.py`)
 
@@ -71,6 +76,15 @@ the second-harmonic gate carries the pre-pulse at e^2 = 1e-6 and the main pulse 
 statement of the paper). Right: resolution against crystal length: eq. (2) (phase indices, crosses, matching the instrument to 1e-6) and the
 instrument with group indices (orange), which is 18 % larger.
 
+![Artefacts](figures/single-shot-artefacts.png)
+
+Section 5 of `run.py` (800 nm, 34 degrees, L = 1.5 mm, W = 16 mm, the last two assumed). Air scatter at the paper's upper level (1e-6 of
+the peak, an input) hides a pre-pulse of 1e-7 at -20 ps: the trace there reads 1.1e-6. With the paper's stripe filter (1e-4, 2 mm,
+divided out again) the floor falls by 9900 and the pre-pulse reads 1.001e-7. The same model gives crystal-face ghosts at 18.3 ps (pulse
+under test) and 18.2 ps (sampling pulse, a pre-pulse in the trace) with intensities 3.8e-3 and 4.4e-3, comparable as the paper says
+(p. 6-7, spikes at about 15 ps; a 1.23 mm crystal would give 15 ps). A 100-fibre array across the beam steps by 0.52 ps, the window
+divided by 100 (p. 5: delta tau = window / N).
+
 ## Comparison table
 
 | quantity | paper (location) | ours | verdict |
@@ -87,7 +101,9 @@ instrument with group indices (orange), which is 18 % larger.
 | replica III | about 8e-10 read off; "about 1e-9" (p. 6) | 7.2e-9 (R^6 = 7.3e-9); 4.7e-9 at 50 fs | **about 0.9 decade above the paper** |
 | pre-pulse at -20 ps (1e-3), -35 ps (1e-4) | time-to-space mapping, x = T / slope (Fig. 1) | instrument: position error 3e-5 pixel, level / injected 1.0000 | engine self-consistency (analytic by construction) |
 | dynamic range | 1e10, 3e10 (pp. 1, 6) | detector specification; engine floor set to 105 dB and read back (-60.0, -89.9, -103.8 dB for 1e-6, 1e-9, 1e-11: the last is floor plus 1e-11, not resolved) | not a test of the paper (circular) |
-| channels, fibre delay 1-1.5 m, 1 ns PMT | p. 5 | not modelled; dt = dl n / c is 4.8-7.3 ns for n = 1.45 (core index assumed) | arithmetic only |
+| channels, fibre delay 1-1.5 m, 1 ns PMT | p. 5 | 100 fibres: sampling step 0.52 ps; serial delay dt = dl n / c = 4.8-7.3 ns for n = 1.45 (core index assumed), PMT not modelled | sampling as stated; the delays are arithmetic |
+| crystal-face spikes | about +-15 ps (p. 6-7) | 18.3 / 18.2 ps for L = 1.5 mm; 1.23 mm gives 15 ps | consistent; L of that figure not given |
+| air scatter 1e-8 to 1e-6, stripe filter 1e-4 over 2 mm | p. 6 | floor 1e-6 (input) hides a 1e-7 pre-pulse; the filter lowers it 9900 times and recovers it | behaves as the paper describes (parametric model) |
 
 ## What agrees
 
@@ -104,13 +120,12 @@ at 400 nm is 122 fs^2/mm): a real effect of a plate in the sampling arm, not an 
   evidence against the engine. Not tuned. Replica III in the paper also sits among background fluctuations of 1e-9, so the read-off is uncertain.
 * **`crossCorrelator` with `resolutionS`.** The engine normalises the trace, the floor and the reported contrast to the
   resolution-limited peak: trace -60.0 dB, floor -105.0 dB, report -60.0 dB. The two checks are hard.
-* **The dynamic range itself is a detector specification** (fibre array and PMT), not simulated: the 105 dB floor is an input, so reading it back is circular.
+* **The dynamic range itself is a detector specification** (fibre array and PMT), not predicted: the 105 dB floor is an input, so reading it back is circular.
 
 ## What is left
 
-* Not simulated by `singleShotCorrelator`: the envelope across the overlap (crystal propagation exists as `model: "propagated"`, not run here), air scatter
-  of the signal, the stripe filter, crystal-face reflections of the signal (the 15 ps spikes), the fibre array and PMT. These are the paper's artefact
-  discussion (Sec. 5) and its dynamic-range claims; none is compared here.
+* Not run: the envelope across the overlap (`model: "propagated"`, too slow for this case here). Not in the instrument: reflections of the
+  correlation signal inside the crystal (the second kind of spike, p. 7) and the PMT electronics. The scatter level is an input.
 * The PT wavelength of the PPLN case, the beam width W, the crystal length of Fig. 6a and the plate geometry of Fig. 4c (not stated in the paper).
 * Fig. 6b angle pairs (20, 44) and (4, 78) deg: wavelengths not stated, so not evaluated.
 * A sampling pulse of a different wavelength than the second harmonic (the PPLN case) in `singleShotCorrelator`.
@@ -133,12 +148,12 @@ Reasons: A = the paper does not specify inputs (assumption); E = erratum or inte
 | replica II | about 2.7e-6 | 3.7e-6 | agrees (0.14 decade) | none |
 | replica III | about 8e-10 / "about 1e-9" | 7.2e-9 | does not (0.9 decade) | A as for I, and U: the read-off sits among 1e-9 background fluctuations |
 | pre-pulse position and height (time to space) | Fig. 1 principle | exact to 1e-5 pixel / 1e-9 | agrees | engine self-consistency (analytic by construction), not a test of the paper |
-| dynamic range 1e10 / 3e10 | detector specification | input of the model | not tested | L: fibre array, PMT, air scatter, stripe filter not simulated |
-| air scatter 1e-8 to 1e-6; crystal-face spikes at 15 ps | measured / Fig. 6a | spike delay implies L = 1.33 mm only | not tested | L: no beam propagation in the crystal, no scatter, no face reflections in `singleShotCorrelator` |
+| dynamic range 1e10 / 3e10 | detector specification | input of the model | not tested | the engine has no PMT noise model tied to the paper's detector; floor and filter are inputs |
+| air scatter 1e-8 to 1e-6, stripe filter | p. 6 | floor, filter and recovery as described | agrees (qualitative) | scatter level and filter are inputs |
+| crystal-face spikes at 15 ps | Fig. 6a | 18.3 ps at L = 1.5 mm | consistent | A: L of that figure not given |
 
 **Overall.** The geometry of the instrument (eqs. 1 and 2, the position-to-delay mapping, the area law) and the replica ladder of a plate in the
-gate arm are now reproduced with engine instruments, the former to 1e-6 against the analytic formulas. The two replica levels that disagree with the
-paper come from a plate whose angle and coating the paper does not state; Fresnel for bare BK7 is what the engine gives. The paper's second
-half (dynamic range, scatter, reflections, the fibre-array read-out) is about the instrument's artefacts and electronics and is not simulated. To
-close the gap one would need a spatial model of the crossing beams in the crystal (efficiency, depletion, walk-off, face reflections) and the plate
-and attenuator data of the experiment.
+gate arm are reproduced with engine instruments, the former to 1e-6 against the analytic formulas. The two replica levels that disagree with the
+paper come from a plate whose angle and coating the paper does not state; Fresnel for bare BK7 is what the engine gives. The paper's artefacts
+(scatter and the stripe filter, crystal-face ghosts, the fibre read-out) behave as described with the instrument's detection keys, with the
+levels as inputs. To close the gap one would need the plate and attenuator data of the experiment and a propagated spatial run of the crossing beams.

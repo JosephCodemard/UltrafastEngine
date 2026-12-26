@@ -18,8 +18,8 @@
 <a href="https://github.com/JosephCodemard/UltrafastEngine/blob/main/LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-green"></a>
 </p>
 <p align="center">
-<img alt="C# tests" src="https://img.shields.io/badge/C%23%20tests-2003%20passing-brightgreen">
-<img alt="Python tests" src="https://img.shields.io/badge/Python%20tests-925%20passing-brightgreen">
+<img alt="C# tests" src="https://img.shields.io/badge/C%23%20tests-2017%20passing-brightgreen">
+<img alt="Python tests" src="https://img.shields.io/badge/Python%20tests-927%20passing-brightgreen">
 <img alt="Component checks" src="https://img.shields.io/badge/component%20checks-1695%2F1695-brightgreen">
 <img alt="Paper replications" src="https://img.shields.io/badge/papers%20replicated-12-blueviolet">
 <img alt=".NET" src="https://img.shields.io/badge/.NET-10%20%7C%20Framework%204.8-512bd4">
@@ -103,7 +103,7 @@ The documentation is at **<https://josephcodemard.github.io/UltrafastEngine/>**.
 ## Plugins
 
 The core engine runs on its own. Plugins add the features that need outside software or that not every user needs. They are
-installed separately and loaded through public interfaces.
+loaded through public interfaces; `pip install ultrafast-engine` brings all seven, the release installers only the ones you name.
 
 | plugin | adds |
 |---|---|

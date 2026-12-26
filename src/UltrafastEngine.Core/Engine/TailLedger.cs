@@ -94,7 +94,7 @@ namespace UltrafastEngine.Engine
             var ux = Embed(main.Ax);
             var uy = IsZero(main.Ay) ? new Complex[Long.N] : Embed(main.Ay);
             for (int i = 0; i < ux.Length; i++) { ux[i] += tx[i]; uy[i] += ty[i]; }
-            return new PulseField(Long, ux, uy, main.RepRateHz);
+            return new PulseField(Long, ux, uy, main.RepRateHz) { Profile = main.Profile };
         }
 
         /// <summary>

@@ -51,6 +51,7 @@ engine's own fibre output (green). The paper's 170 mm and 70 fs are marked.
 | pump intensity for G = 2e4 in 8 mm | not given | 2.1 GW/cm^2 (inferred, G = exp(2 Gamma L)/4) | inferred only |
 | pump energy for 100 uJ signal (seed 5 nJ) | not given (3 mJ of second harmonic made) | 0.75 mJ (fast tier) to 0.86 mJ (full tier) at a 0.3 mm spot: 250-290 GW/cm^2 peak | inferred; see below |
 | shorter pump narrows the amplified spectrum | argued (p. 437) | 63 cm^-1 at 2.8 ps, 113 at 8 ps, 132 at 15 ps | agrees in sign |
+| gain bandwidth of the 8 mm BBO at the inferred pump intensity | "up to 400 cm^-1" (p. 439) | 412 cm^-1 crossed at 2 degrees inside the crystal; 1379 cm^-1 at 2 degrees outside (1.2 inside); 1166 cm^-1 collinear | agrees only for the inside reading |
 | grating separation | 170 mm (p. 439) | 202 mm perpendicular (213 mm slant) | **disagrees by 19 %** |
 | compressed duration | 70 fs (Fig. 3a) | 129 fs (amplified), 114 fs (ideal seed), 98 fs (fibre output) | **disagrees** |
 
@@ -83,6 +84,16 @@ At this level of saturation the 1-D Gaussian-overlap model is not reliable: the 
 45 uJ of signal and 274 uJ only 30 uJ), as the strongly depleted pump and signal back-convert; the crystals documentation says high conversion
 needs a transverse model. The output pulse in this regime is distorted (duration 1.6 ps, shifted centroid), so the bandwidth and compression
 numbers use the lower-gain stage (gain 6.9 with the 2 degree crossing, pump depletion 4.7 %; see "Gain and the crossing angle"). A transverse (cartesian, non-collinear) run at 100 uJ is the next step and was not done.
+## Gain bandwidth
+
+![gain spectrum](figures/gain-spectrum.png)
+
+The phase-matching calculator's small-signal gain spectrum (`pump_intensity_w_per_m2`) of the 8 mm crystal at 2.1 GW/cm^2, the
+intensity inferred above for a gain of 2e4. Widths are full width at half maximum of the gain above 1. At 2 degrees inside the
+crystal the width is 412 cm^-1, which matches the paper's "up to 400 cm^-1". The paper does not say whether its "about 2 degrees"
+is inside or outside, and the other readings give 1166 to 1379 cm^-1, so the match depends on that reading. The amplified 155 cm^-1
+seed fits inside all three.
+
 ## Gain and the crossing angle
 
 The unsaturated stage (pump 1.25 uJ, ln-gain exponent 2.5) gives **gain 6.9** with the 2 degree crossing, pump depletion 4.7 %, an amplified
@@ -99,7 +110,6 @@ assumptions; none of the paper-versus-ours verdicts changes.
 * Transverse OPA at saturation; idler compression; beam ellipticity of the single-pass compressor.
 * Resolve whether the 2 degrees are inside or outside the crystal and the real beam sizes (the gain depends on them, see above).
 * A fibre model that reproduces 155 cm^-1 (polarisation, mode area) and the real fibre's TOD, which would decide the compressed duration.
-* The gain bandwidth "up to 400 cm^-1": not compared (the calculator's gain spectrum needs a pump intensity input; not run).
 
 ## How well the science matched
 | quantity | paper | ours | verdict | most likely reason |
@@ -107,13 +117,13 @@ assumptions; none of the paper-versus-ours verdicts changes.
 | transform limit of 155 cm^-1 sech^2; time-bandwidth product; AC deconvolution; compression ratio; peak power | 67 fs, 0.325, 70 fs, 24, 0.9 GW | 67.8 fs, 0.3253, 71.3 fs, 24.3, 0.93 GW | agrees | arithmetic of the paper's own numbers |
 | GDD of a 30 cm^-1/ps chirp | about 5 ps | 1.77e5 fs^2, consistent | agrees | |
 | fibre output duration | about 5 ps | 5.3 ps | agrees | |
-| fibre output width / sweep rate | 155 cm^-1, 30 cm^-1/ps | 264, 50 | does not | paper does not specify polarisation state, mode area or the operating point (assumption: scalar 50 um^2 fibre); possibly engine limitation (scalar model of a non-PM fibre) |
+| fibre output width / sweep rate | 155 cm^-1, 30 cm^-1/ps | 264, 50 | does not | paper does not specify polarisation state, mode area or the operating point (assumption: scalar 50 um^2 fibre); the fibre model used here is scalar |
 | pump intensity for G = 2e4 | not given | 2.1 GW/cm^2 (inferred) | assumption | |
-| pump energy for 100 uJ | not given | 0.75-0.86 mJ, 250-290 GW/cm^2 | assumption | beam sizes and crossing not specified; the 1-D Gaussian-overlap model at deep saturation is not reliable (engine limitation: needs a transverse run, not done) |
+| pump energy for 100 uJ | not given | 0.75-0.86 mJ, 250-290 GW/cm^2 | assumption | beam sizes and crossing not specified; the 1-D Gaussian-overlap model at deep saturation is not reliable (needs a transverse run, not done; beam sizes unknown) |
 | shorter pump narrows the spectrum | argued | 63 / 113 / 132 cm^-1 for 2.8 / 8 / 15 ps | agrees (sign) | |
 | grating separation | 170 mm | 202 mm | does not | paper does not specify the grating angle or the folded geometry (assumption: Littrow, perpendicular distance); chirp rate "about 30" |
 | compressed duration | 70 fs | 129 fs (amplified), 98 fs (fibre output) | does not | third-order dispersion: depends on the real fibre chirp shape (paper does not give it); engine fibre differs (see above); OPA adds 15 fs |
-| gain bandwidth up to 400 cm^-1 | p. 439 | not compared | not compared | calculator needs a pump-intensity input; not run |
+| gain bandwidth up to 400 cm^-1 | p. 439 | 412 cm^-1 (2 degrees inside) | agrees (depends on the reading) | A: inside or outside angle not stated |
 
 Overall: every number that is arithmetic of the paper's own statements is reproduced, the chirp, the stretching in the fibre (duration) and the CPA principle of a matched
 pump (a shorter pump narrows the spectrum) as well. What fails is what depends on the unreported hardware: the fibre spectrum (264 against 155 cm^-1), the compressor distance

@@ -153,10 +153,7 @@ namespace UltrafastEngine.Engine
         {
             if (!r.At.TryGetValue(at, out var p)) throw new JsonException("analysis.pedestalDecomposition: no pulse recorded at \"" + at + "\" (at: end, or an element id that is probed).");
             if (r.TailLedger != null && r.TailAt.TryGetValue(at, out var tf) && ReferenceEquals(p.Grid, r.TailLedger.Main)) p = r.TailLedger.Composite(p, tf);
-            var ax = p.TemporalAx(); var ay = p.TemporalAy(); int n = p.Grid.N;
-            var pw = new double[n];
-            for (int i = 0; i < n; i++) pw[i] = ax[i].Real * ax[i].Real + ax[i].Imaginary * ax[i].Imaginary + ay[i].Real * ay[i].Real + ay[i].Imaginary * ay[i].Imaginary;
-            return new Trace { Power = pw, Time = p.Grid.Time, Dt = p.Grid.DTime };
+            return new Trace { Power = PulseMetrics.BeamPower(p), Time = p.Grid.Time, Dt = p.Grid.DTime };   // |Ax|^2 + |Ay|^2 over the beam
         }
 
         public static RunResult Run(SystemDescription system, RunSpec run, ModelRegistry registry, ProgressCallback progress, CancellationToken cancel)

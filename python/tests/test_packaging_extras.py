@@ -9,6 +9,8 @@ import importlib.util
 import json
 import os
 import re
+import shutil
+import subprocess
 import sys
 import warnings
 import zipfile
@@ -215,3 +217,44 @@ def test_install_py_asks_pip_for_the_extra_of_every_selected_plugin():
     assert inst._pip_spec("ultrafast-engine[hosted]", plan) == "ultrafast-engine[hosted,coatings,hitran]"
     assert inst._pip_spec("ultrafast-engine", {"python": {}}) == "ultrafast-engine"
     assert inst._pip_spec("ultrafast-examples", plan) == "ultrafast-examples"
+
+
+def test_the_native_wheel_lists_and_ships_the_python_modules_of_the_compiled_in_plugins(tmp_path, monkeypatch):
+    """The NativeAOT engine holds five plugins compiled in: the wheel carries their plugin.json and Python modules, no assembly."""
+    lib = tmp_path / "aot"
+    lib.mkdir()
+    (lib / "libultrafast.dylib").write_bytes(b"fake")
+    b = package.Builder(package.parse(["--python", "--python-engine", "native", "--platform", "osx-arm64", "--out", str(tmp_path / "out")]))
+    monkeypatch.setattr(b, "aot", lambda rid: lib)
+    with zipfile.ZipFile(b._wheel("native", "osx-arm64")) as z:
+        names = z.namelist()
+        entry_points = _meta(z, "entry_points.txt")
+    listed = {n.split("/")[1] for n in names if n.startswith("ultrafast_plugins/") and n.endswith("/plugin.json")}
+    assert listed == set(package.COMPILED_IN)
+    assert all("%s = ultrafast_plugins.%s" % (p, p) in entry_points for p in package.COMPILED_IN)
+    for module in ("ultrafast_ao", "ultrafast_coatings", "ultrafast_fitting", "ultrafast_hitran"):
+        assert module + "/__init__.py" in names
+    assert not any(n.startswith("ultrafast_twin/") or n.endswith(".dll") for n in names)
+
+
+def test_a_wheel_of_a_source_tree_without_engine_is_refused_and_an_editable_install_is_not(tmp_path):
+    """``pip install "... @ git+...#subdirectory=python"`` builds from sources alone: it must fail with the fix, not install."""
+    pytest.importorskip("setuptools", "77")
+    tree = tmp_path / "python"
+    shutil.copytree(REPO / "python", tree, ignore=shutil.ignore_patterns("bin", "tests", "third_party", "tools", "__pycache__", "*.egg-info", "build"))
+
+    def build(hook):
+        out = tmp_path / hook
+        out.mkdir()
+        code = "import sys; from setuptools import build_meta as b; b.%s(sys.argv[1])" % hook
+        return subprocess.run([sys.executable, "-c", code, str(out)], cwd=tree, capture_output=True, text=True)
+
+    r = build("build_wheel")
+    assert r.returncode != 0 and "no built engine" in r.stderr and "pip install ultrafast-engine" in r.stderr
+    r = build("build_editable")
+    assert r.returncode == 0, r.stderr[-2000:]
+    (tree / "src" / "ultrafast" / "bin" / "hosted").mkdir(parents=True)
+    (tree / "src" / "ultrafast" / "bin" / "hosted" / "UltrafastEngine.Native.dll").write_bytes(b"x")
+    r = subprocess.run([sys.executable, "-c", "import sys; from setuptools import build_meta as b; b.build_wheel(sys.argv[1])", str(tmp_path / "build_wheel")],
+                       cwd=tree, capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr[-2000:]

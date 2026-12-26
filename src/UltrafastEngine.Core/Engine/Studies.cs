@@ -615,7 +615,10 @@ namespace UltrafastEngine.Engine
                 case "pulse":
                 {
                     if (!r.At.TryGetValue(loc, out var p)) throw new JsonException("output " + spec + ": no pulse at " + loc);
-                    return Member(PulseMetrics.Summarize(p), key, spec);
+                    // a profile may have been dropped from a stored pulse (outputs.keepProfiles "used"): the element record read it before that
+                    PulseSummary made = null;
+                    if (p.Profile == null && r.ProfileDropped.Contains(loc)) r.LastOut.TryGetValue(loc, out made);
+                    return Member(made ?? PulseMetrics.Summarize(p), key, spec);
                 }
                 case "record":
                 {

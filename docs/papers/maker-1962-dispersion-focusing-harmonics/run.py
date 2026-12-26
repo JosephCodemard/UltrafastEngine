@@ -6,12 +6,15 @@
 
 (1) Quartz (p. 21, Fig. 1): the spacing of the intensity maxima against thickness = 2 pi / dk, dk = k_SH - 2 k_F, from the engine's
     SHG in a user quartz crystal (ordinary-wave indices of Ghosh 1999, the same as the engine's Quartz material), against the
-    paper's 13.9 um (theory) and 14 um (experiment). A tilted plate is modelled by the path d / cos(theta_r) (the engine has no
-    oblique incidence); the exact oblique formula dk_z = (4 pi / lambda)(sqrt(n_b^2 - s^2) - sqrt(n_r^2 - s^2)) is shown next to it.
+    paper's 13.9 um (theory) and 14 um (experiment). A tilted plate is modelled by the path d / cos(theta_r); the exact oblique
+    formula dk_z = (4 pi / lambda)(sqrt(n_b^2 - s^2) - sqrt(n_r^2 - s^2)) is shown next to it. The envelope of Fig. 1 uses the
+    crystal's tilted end faces (`faces: {tiltDeg}`, s polarisation: Fresnel transmission in and out) and a beam area enlarged by
+    refraction, cos(theta_r) / cos(theta), given to the engine as the plane-wave radius.
 (2) KDP (Fig. 2): phase-matching angle theta_0 = 52 +- 2 deg, phi_0 = 45 deg, deff ~ sin 2 phi, angular width.
     (The engine's d_eff with an explicit cut follows sin 2 phi; an earlier erratic behaviour is fixed.)
 (3) Focusing (p. 22): conversion of a focused vs a collimated beam in 1.5 mm KDP (cartesian model, walk-off included).
     The beam sizes are ASSUMPTIONS (the paper gives none): the 'ratio of photon numbers' is compared with the 1/area law only.
+    The full tier also images the far field of the focused SH (the paper's Fig. 3 shows a crescent).
 """
 import math, os, sys
 import numpy as np
@@ -68,6 +71,33 @@ def quartz(L):
     # (delta k L = 370 rad) is resolved; before, tolerance 1e-11 was needed (old repro_2.py, deleted)
     r = uf.run(b.system("q", [el], materials={"quartz": QUARTZ}), b.run_spec(b.pulse(LAM, 5e-12, energy=1e-6)))
     return vals(r)
+
+
+def quartz_tilted(theta_deg, faces):
+    """SH energy / input energy of the tilted plate, s polarisation (y; the plane of incidence is x-z)."""
+    ct = math.sqrt(1 - (math.sin(math.radians(theta_deg)) / no_q(LAM)) ** 2)
+    kw = dict(faces={"tiltDeg": float(theta_deg)}) if faces else {}
+    el = b.crystal("q", "quartz", D_PLATE / ct, process="shg", type="0", cut={"thetaDeg": 90, "phiDeg": 0},
+                   overlap={"model": "planeWave", "radiusM": 1e-3 * math.sqrt(ct / math.cos(math.radians(theta_deg)))}, chi3=False,
+                   deff_pm_per_v=0.3, **kw)
+    r = uf.run(b.system("q", [el], materials={"quartz": QUARTZ}), b.run_spec(b.pulse(LAM, 5e-12, energy=1e-6, polarization="y")))
+    return r.summary["totals"]["energyTransmission"]
+
+
+def fresnel_s(n, theta_deg):
+    ci, ct = math.cos(math.radians(theta_deg)), math.sqrt(1 - (math.sin(math.radians(theta_deg)) / n) ** 2)
+    return 4 * n * ci * ct / (ci + n * ct) ** 2
+
+
+def far_field(det, pts=128, hw=150e-6, w0=20e-6):
+    """Far-field SH image (angles, rad) of the focused KDP case, x in the walk-off plane."""
+    el = b.crystal("k", "KDP", 1.5e-3, process="shg", type="I", cut={"detuneDeg": det}, beam={"kind": "gaussian", "w0M": w0},
+                   transverse={"model": "cartesian", "points": pts, "halfWidthM": hw}, chi3=False)
+    cam = b.instrument("camera", name="ff", imaging={"plane": "far", "focalLengthM": 0.1}, sensor={"pixels": 256, "pixelSizeM": 20e-6},
+                       bandM=[340e-9, 355e-9])
+    r = uf.run(b.system("k", [el]), b.run_spec(b.pulse(LAM, 5e-12, energy=1e-10), instruments=[cam]))
+    img = np.asarray(r["ff_fluence_j_m2"])
+    return img, np.asarray(r["ff_x_m"]) / 0.1, np.asarray(r["ff_y_m"]) / 0.1
 
 
 def maxima(x, y):
@@ -151,8 +181,21 @@ def main():
     ax.legend(fontsize=8, loc="upper right")
     p.save(fig, "quartz-rotation")
 
+    # envelope of Fig. 1: tilted faces (Fresnel, s) and the refracted beam area
+    env = np.array([quartz_tilted(float(t), True) for t in th])
+    for t in (20, 40):
+        got = quartz_tilted(t, True) / quartz_tilted(t, False)
+        out["tiltFresnel_engine_over_analytic_%ddeg" % t] = got / (fresnel_s(nr, t) ** 2 * fresnel_s(nb, t))
+    out["tiltEnvelope_fresnelArea_40deg_over_0deg"] = float(fresnel_s(nr, 40) ** 2 * fresnel_s(nb, 40) / (fresnel_s(nr, 0) ** 2 * fresnel_s(nb, 0))
+                                                          * math.cos(math.radians(40)) / math.sqrt(1 - (math.sin(math.radians(40)) / nr) ** 2))
+    fig, ax = p.figure(width_in=6.6, height_in=3.8)
+    ax.plot(th, env / env.max(), color=BLUE, lw=1.4, label="engine, tilted faces (s polarisation), path d / cos$\\theta_r$")
+    ax.set(xlabel="plate rotation from normal incidence (deg)", ylabel="blue energy (norm.)", title="Fresnel losses and beam area in the envelope")
+    ax.legend(fontsize=8, loc="upper right")
+    p.save(fig, "quartz-envelope")
+
     # ---------------------------------------------------------------- (2) KDP
-    r = uf.crystal.phase_match("KDP", "shg", fundamental=LAM, type="I")["best"]
+    r = uf.crystal.phase_match("KDP", "shg", fundamental_m=LAM, type="I")["best"]
     th0, ph0 = r["thetaDeg"], r["phiDeg"]
     out["kdpTheta0_deg"], out["kdpPhi0_deg"] = th0, ph0
     out["paperTheta0_deg"], out["paperPhi0_deg"] = 52.0, 45.0
@@ -225,6 +268,22 @@ def main():
     ax.legend(fontsize=8)
     p.save(fig, "kdp-focus")
     out["dscan_deg"] = dscan; out["collimated"] = c; out["focused"] = f
+
+    if not p.fast:          # far field of the focused SH (Fig. 3 of the paper), about 2 minutes
+        fig, axs = p.figure(ncols=3, width_in=9.6, height_in=3.3, sharey=True)
+        curv = 0.0
+        for ax, det in zip(axs, (-0.2, 0.0, 0.2)):
+            img, x, y = far_field(det)
+            rows = np.where(img.sum(axis=0) > 0.05 * img.sum(axis=0).max())[0]
+            cx = np.array([(x * img[:, k]).sum() / img[:, k].sum() for k in rows])
+            out["farFieldCentroid_mrad_det%+.1f" % det] = float((x * img.sum(axis=1)).sum() / img.sum() * 1e3)
+            curv = max(curv, float(cx.max() - cx.min()) * 1e3)
+            ax.pcolormesh(x * 1e3, y * 1e3, (img / img.max()).T, cmap="Blues", shading="auto")
+            ax.set(title="detuning %+.1f deg" % det, xlabel="angle, walk-off plane (mrad)", xlim=(-10, 10), ylim=(-10, 10))
+            ax.grid(False)
+        axs[0].set_ylabel("angle, other plane (mrad)")
+        out["farFieldStripeBend_mrad"] = curv
+        p.save(fig, "kdp-far-field")
     p.write_numbers(out)
 
 
