@@ -352,8 +352,7 @@ jobs:
         run: |
           for /f "tokens=3" %%v in ('findstr /b /c:"# ultrafast " release\components.tsv') do set "REL=%%v"
           call release\install.bat --base-url release --prefix "%RUNNER_TEMP%\co" --version %REL%a1 --plugins coatings || exit /b 1
-          powershell -NoProfile -Command "[Environment]::GetEnvironmentVariable('Path','User')" > path.txt
-          findstr /l /c:"%RUNNER_TEMP%\co\bin" path.txt || exit /b 1
+          powershell -NoProfile -Command "if (([Environment]::GetEnvironmentVariable('Path','User') -split ';') -notcontains ($env:RUNNER_TEMP + '\co\bin')) { exit 1 }" || exit /b 1
           call release\install.bat --base-url release --prefix "%RUNNER_TEMP%\co" --plugins coatings || exit /b 1
           "%RUNNER_TEMP%\co\bin\ultrafast.exe" plugins list > plugins.txt || exit /b 1
           findstr coatings plugins.txt || exit /b 1
@@ -377,8 +376,7 @@ jobs:
         run: |
           call release\install.bat --uninstall --prefix "%RUNNER_TEMP%\co" || exit /b 1
           if exist "%RUNNER_TEMP%\co\bin" exit /b 1
-          powershell -NoProfile -Command "[Environment]::GetEnvironmentVariable('Path','User')" > path.txt
-          findstr /l /c:"%RUNNER_TEMP%\co\bin" path.txt && exit /b 1
+          powershell -NoProfile -Command "if (([Environment]::GetEnvironmentVariable('Path','User') -split ';') -contains ($env:RUNNER_TEMP + '\co\bin')) { exit 1 }" || exit /b 1
           exit /b 0
 
   testpypi:
