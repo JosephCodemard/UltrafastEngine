@@ -290,6 +290,8 @@ namespace UltrafastEngine.Engine
         {
             var at = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "end" };
             foreach (var i in cr.Run.Instruments) { string a = i.GetString("at", "end").Replace(':', '#'); at.Add(a); at.Add(a.Split('#')[0]); }   // a port location id#port reads its element too
+            var pedestal = cr.Run.Raw?.GetObject("analysis")?.GetObject("pedestalDecomposition");
+            if (pedestal != null) at.Add(pedestal.GetString("at", "end"));
             var keep = new HashSet<string>(at, StringComparer.OrdinalIgnoreCase);
             var on = cr.Elements.Where(x => x.Enabled).ToList();
             if (cr.Graph?.IsBranched == true)
@@ -302,6 +304,9 @@ namespace UltrafastEngine.Engine
             if (on.Count > 0) keep.Add(on[on.Count - 1].Id);
             return keep;
         }
+
+        /// <summary>B-integral added by 1-D elements above which a carried profile no longer describes the pulse's spectrum (readings only).</summary>
+        private const double StaleProfileBRad = 1.0;
 
         /// <summary>Run one element on one pulse, record it, and advance <paramref name="path"/>. A sequential system calls this
         /// for each element in turn.</summary>
@@ -698,6 +703,22 @@ namespace UltrafastEngine.Engine
                 rec.Notes.Add((el.LengthM > 0 ? "1-D element with length" : "1-D element with curved faces") + ": the transverse profile carried from '" + q.Profile.Origin + "' will be rescaled (not propagated) at the next spatial element, from the tracked beam, which includes the faces");
             }
 
+            // readings integrate the beam from the carried profile: not after a 1-D element that reshapes the spectrum independently of it
+            if (pulse.Profile != null && pulse.Profile.Stale == null && pulse.Profile.Origin != el.Id && !(el.Active?.TransverseAware ?? false))
+            {
+                double b = pulse.Profile.BOutsideRad + Math.Abs(rec.BIntegralRad);
+                string why = el.Type.IndexOf("fiber", StringComparison.OrdinalIgnoreCase) >= 0 ? "the fibre '" + el.Id + "' (its own mode)"
+                    : el.Active is Crystals.CrystalElement ? "the 1-D crystal '" + el.Id + "'"
+                    : b > StaleProfileBRad ? "1-D elements that added more than " + StaleProfileBRad.ToString(CultureInfo.InvariantCulture) + " rad of B-integral, up to '" + el.Id + "'" : null;
+                if (why != null || b != pulse.Profile.BOutsideRad)
+                {
+                    var q = pulse.WithSpectrum(pulse.Ax, pulse.Ay);
+                    q.Profile = pulse.Profile.Clone(); q.Profile.BOutsideRad = b; q.Profile.Stale = why;
+                    pulse = q;
+                    if (why != null) rec.Notes.Add("time-domain readings from here use the collapsed field, not the beam: the transverse profile was made before " + why);
+                }
+            }
+
             bool carrierChanged = Math.Abs(pulse.Grid.CarrierOmega - omegaIn) > 1e-3 * omegaIn;
             arrival += own.GroupDelayS;
             path.Add(own);
@@ -749,11 +770,12 @@ namespace UltrafastEngine.Engine
                 double wx = el.Surface.BeamRadiusXM, wy = double.IsNaN(el.Surface.BeamRadiusYM) ? wx : el.Surface.BeamRadiusYM;
                 double eSurf = Math.Max(rec.EnergyInJ, rec.EnergyOutJ);
                 rec.PeakFluenceJPerM2 = 2 * eSurf / (Math.PI * wx * wy);
-                rec.PeakIntensityWPerM2 = 2 * Math.Max(rec.Out.PeakPowerW, 0) / (Math.PI * wx * wy);
+                rec.PeakIntensityWPerM2 = 2 * Math.Max(PulseMetrics.TemporalPower(pulse).Max(), 0) / (Math.PI * wx * wy);
             }
             if (el.Surface?.Lidt != null && !double.IsNaN(rec.PeakFluenceJPerM2))
             {
-                rec.LidtFluenceJPerM2 = el.Surface.Lidt.FluenceAt(double.IsNaN(rec.Out.FwhmS) ? 1e-12 : rec.Out.FwhmS);
+                double tau = PulseMetrics.Fwhm(pulse.Grid.Time, PulseMetrics.TemporalPower(pulse));
+                rec.LidtFluenceJPerM2 = el.Surface.Lidt.FluenceAt(double.IsNaN(tau) ? 1e-12 : tau);
                 rec.LidtMargin = rec.LidtFluenceJPerM2 / rec.PeakFluenceJPerM2;
                 if (rec.LidtMargin < 1) res.Flag("lidt", el.Id, rec.LidtMargin, 1, string.Format(CultureInfo.InvariantCulture, "Element '{0}': peak fluence {1:G3} J/cm^2 exceeds the scaled LIDT {2:G3} J/cm^2.", el.Id, rec.PeakFluenceJPerM2 * 1e-4, rec.LidtFluenceJPerM2 * 1e-4));
             }
@@ -768,6 +790,7 @@ namespace UltrafastEngine.Engine
             res.Records.Add(rec);
             if (el.Probe) res.Snapshots.Add(Snapshot(el.Id, pulse, snapPoints));
             res.At[el.Id] = pulse;
+            res.LastOut[el.Id] = rec.Out;
             if (st.KeepProfiles != null)
             {
                 // drop the earlier elements' profiles nothing reads (a copy of the pulse without it replaces the stored one); one still shared
@@ -778,6 +801,7 @@ namespace UltrafastEngine.Engine
                     if (!res.At.TryGetValue(id, out var prev) || prev.Profile == null) { st.Pending.RemoveAt(k); continue; }
                     if (ReferenceEquals(prev.Profile, pulse.Profile)) continue;
                     res.At[id] = new PulseField(prev.Grid, prev.Ax, prev.Ay, prev.RepRateHz);
+                    res.ProfileDropped.Add(id);
                     st.Pending.RemoveAt(k);
                 }
                 if (!st.KeepProfiles.Contains(el.Id)) st.Pending.Add(el.Id);
@@ -1542,7 +1566,7 @@ namespace UltrafastEngine.Engine
         internal static ProbeSnapshot Snapshot(string id, PulseField p, int maxPoints)
         {
             var g = p.Grid;
-            var pt = PulseMetrics.TemporalPower(p);
+            var pt = PulseMetrics.BeamPower(p);
             var sp = p.SpectralIntensity();
             var (tl, th) = PulseMetrics.SupportRange(pt, 1e-6);
             var (sl, sh) = PulseMetrics.SupportRange(sp, 1e-6);

@@ -26,6 +26,7 @@ namespace UltrafastEngine.Instruments
         public void Measure(InstrumentContext ctx, InstrumentOutput o)
         {
             int pts = Math.Max(32, Math.Min(1024, ctx.Spec.GetInt("points", 256)));
+            Tools.NoteCollapsedField(ctx.Pulse, o);
             // a grid resolving the whole pulse (chirped pulses need many samples); W is evaluated only on <= pts
             // time rows and then reduced to <= 2 pts frequency columns over the spectral support
             var cp = Tools.Compact(ctx.Pulse, ctx.Spec.GetInt("maxN", 65536), out var note); if (note != null) o.Notes.Add(note);
@@ -101,6 +102,7 @@ namespace UltrafastEngine.Instruments
         public void Measure(InstrumentContext ctx, InstrumentOutput o)
         {
             var p = ctx.Pulse;
+            Tools.NoteCollapsedField(p, o);
             var cp = Tools.Compact(p, ctx.Spec.GetInt("maxN", 8192), out var note); if (note != null) o.Notes.Add(note);
             var g = cp.Grid; int n = g.N;
             var a = cp.TemporalAx();
@@ -256,7 +258,7 @@ namespace UltrafastEngine.Instruments
             Tools.Put(o, "spatialChirpM", lc[iw] - lc[i0]);
             Tools.Put(o, "onAxisFwhmS", fw[i0]);
             Tools.Put(o, "fwhmAtRadiusS", fw[iw]);
-            Tools.Put(o, "beamIntegratedFwhmS", PulseMetrics.Fwhm(g.Time, PulseMetrics.TemporalPower(cp)));
+            Tools.Put(o, "beamIntegratedFwhmS", PulseMetrics.Fwhm(g.Time, PulseMetrics.BeamPower(cp)));
             Tools.Put(o, "peakIntensityWPerM2", It.Max());
             Tools.Put(o, "referenceRadiusM", w);
             o.Values.Set("virtual", true);

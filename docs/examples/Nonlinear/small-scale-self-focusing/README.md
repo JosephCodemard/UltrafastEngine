@@ -31,7 +31,7 @@ Run it in the example folder. The two tabs run the same simulation and print the
     ```
 
     ```
-    energy 0.00013 J (T = 100.00 %), FWHM 381.6 fs (TL 111 fs), peak 3.263E+08 W, B = 4.27 rad
+    energy 0.00013 J (T = 100.00 %), FWHM 307.4 fs (TL 111 fs), peak 4E+08 W, B = 4.27 rad
     ```
 
 === "Python"
@@ -60,7 +60,7 @@ Run it in the example folder. The two tabs run the same simulation and print the
     ```
 
     ```
-    energy 0.00013 J (T = 100.00 %), FWHM 381.6 fs (TL 111 fs), peak 3.263E+08 W, B = 4.27 rad
+    energy 0.00013 J (T = 100.00 %), FWHM 307.4 fs (TL 111 fs), peak 4E+08 W, B = 4.27 rad
       P/Pcr 96.5, fluence contrast 0.0148 -> 0.0465, small-scale gain 3.13
     ```
 

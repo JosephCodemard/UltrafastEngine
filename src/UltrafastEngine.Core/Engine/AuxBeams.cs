@@ -91,10 +91,12 @@ namespace UltrafastEngine.Engine
         /// <summary>Transform-limited duration estimate (s), for grid sizing.</summary>
         public double DurationEstimateS()
         {
-            if (Supplied != null) return PulseMetrics.Summarize(Supplied).FwhmS;
+            // the duration of the field the engine propagates (it sets delays), not a reading over the beam
+            double Duration(PulseField q) => PulseMetrics.Fwhm(q.Grid.Time, PulseMetrics.TemporalPower(q));
+            if (Supplied != null) return Duration(Supplied);
             if (Pulse != null) { double d = Pulse.ResolveDurationS(); return double.IsNaN(d) ? 1e-12 : d; }
             var s = LoadSaved();
-            return PulseMetrics.Summarize(s).FwhmS;
+            return Duration(s);
         }
 
         /// <summary>Approximate temporal extent including chirp (s), for grid sizing.</summary>

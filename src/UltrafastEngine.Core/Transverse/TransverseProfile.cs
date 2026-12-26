@@ -141,6 +141,10 @@ namespace UltrafastEngine.Transverse
         /// <summary>True while the profile has only been transported physically (spatial elements, lenses,
         /// curved mirrors, zero-length surfaces) since it was created.</summary>
         public bool Exact { get; set; } = true;
+        /// <summary>Why the profile no longer describes the pulse's spectrum (null = it does): readings then take the collapsed field.</summary>
+        public string Stale { get; set; }
+        /// <summary>B-integral (rad) added by 1-D elements since the profile was made.</summary>
+        public double BOutsideRad { get; set; }
         public string Origin { get; set; }
         /// <summary>Pulse energy carried by each frequency sample's spectral band (relative weights for beam metrics);
         /// null = equal weights.</summary>
@@ -154,7 +158,7 @@ namespace UltrafastEngine.Transverse
             Basis = basis; Omega = omega; Data = data; Origin = origin;
         }
 
-        public TransverseProfile Clone() => new TransverseProfile(Basis, (double[])Omega.Clone(), (Complex[])Data.Clone(), Origin) { Exact = Exact, SampleWeights = (double[])SampleWeights?.Clone(), DataY = (Complex[])DataY?.Clone() };
+        public TransverseProfile Clone() => new TransverseProfile(Basis, (double[])Omega.Clone(), (Complex[])Data.Clone(), Origin) { Exact = Exact, Stale = Stale, BOutsideRad = BOutsideRad, SampleWeights = (double[])SampleWeights?.Clone(), DataY = (Complex[])DataY?.Clone() };
 
         /// <summary>Profile at each absolute frequency (interpolated between the stored frequencies by magnitude and phase, <see cref="Interpolate"/>;
         /// held constant outside), layout [m * n + i].</summary>

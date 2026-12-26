@@ -63,6 +63,7 @@ namespace UltrafastEngine.Instruments
         public void Measure(InstrumentContext ctx, InstrumentOutput o)
         {
             var spec = ctx.Spec; var p = ctx.Pulse; var g = p.Grid;
+            Tools.NoteCollapsedField(p, o);
             double intensity = spec.GetDouble("intensityScaleWPerM2", double.NaN);
             if (!(intensity > 0)) throw new ArgumentException("sfaSpectrum: give intensityScaleWPerM2 > 0 (W/m^2), the peak intensity of the pulse at this location; a 1-D run has no beam area to derive it from.");
             string gas = spec.GetString("gas", null); GasData gd = gas != null ? GasData.Get(gas) : null;

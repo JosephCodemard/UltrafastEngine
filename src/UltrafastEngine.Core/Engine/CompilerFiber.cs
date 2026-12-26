@@ -287,8 +287,8 @@ namespace UltrafastEngine.Engine
         /// pulse entering the fibre (sech^2 convention T0 = FWHM / 1.763).</summary>
         private static void FiberMetrics(PulseField pulse, double gamma, Func<double, double> beta2At, double[] betas, double wRef, double L, ElementRecord rec)
         {
-            var s = PulseMetrics.Summarize(pulse);
-            double w0 = pulse.Grid.ReportOmega, b2 = beta2At(w0), p0 = s.PeakPowerW, t0 = s.FwhmS / 1.763;
+            var power = PulseMetrics.TemporalPower(pulse);   // the 1-D field the fibre propagates, not a beam reading
+            double w0 = pulse.Grid.ReportOmega, b2 = beta2At(w0), p0 = power.Max(), t0 = PulseMetrics.Fwhm(pulse.Grid.Time, power) / 1.763;
             if (double.IsNaN(b2) || !(t0 > 0) || !(p0 > 0)) return;
             double ld = t0 * t0 / Math.Abs(b2), lnl = 1 / (gamma * p0), N = Math.Sqrt(ld / lnl);
             rec.Values["beta2S2PerM"] = b2; rec.Values["dispersionLengthM"] = ld; rec.Values["nonlinearLengthM"] = lnl; rec.Values["solitonNumber"] = N;

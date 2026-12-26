@@ -148,9 +148,9 @@ Every instrument kind is used once along one beam line: a 30 fs, 50 nJ pulse at 
 
 ### [Measured data: compare, calibrate, predict](examples/Diagnostics/measured-data/README.md)
 
-A few-cycle line is compared with four recordings (rms errors 0.9 to 4.7 % with our first guesses), its three uncertain numbers are fitted to all of them at once (chi² 9346 to 1611; chirp 464 ± 9 fs² against a true 450 fs²), and the fit predicts what instruments with no data would read, with error bars.
+A few-cycle line is compared with four recordings (rms errors 0.9 to 5.5 % with our first guesses), its three uncertain numbers are fitted to all of them at once (chi² 12620 to 1606; chirp 460 ± 7 fs² against a true 450 fs²), and the fit predicts what instruments with no data would read, with error bars.
 
-![Figure of the example 'Measured data: compare, calibrate, predict': A few-cycle line is compared with four recordings (rms errors 0.9 to 4.7 % with our first guesses), its three uncertain numbers are fitted to all of...](examples/Diagnostics/measured-data/hero.png)
+![Figure of the example 'Measured data: compare, calibrate, predict': A few-cycle line is compared with four recordings (rms errors 0.9 to 5.5 % with our first guesses), its three uncertain numbers are fitted to all of...](examples/Diagnostics/measured-data/hero.png)
 
 ## Fibres
 

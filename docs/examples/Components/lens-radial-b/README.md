@@ -24,7 +24,7 @@ Run it in the example folder. The CLI tab runs the convex plate once and prints 
     ```
 
     ```
-      energy 0.01 J (T = 100.00 %), FWHM 104.4 fs (TL 40.31 fs), peak 8.965E+10 W, B = 4.06 rad
+      energy 0.01 J (T = 100.00 %), FWHM 99.89 fs (TL 40.31 fs), peak 9.39E+10 W, B = 4.06 rad
     ```
 
 === "Python"
@@ -101,7 +101,7 @@ Run it in the example folder. The CLI tab runs the convex plate once and prints 
     ```
 
     ```
-    energy 0.01 J (T = 100.00 %), FWHM 104.4 fs (TL 40.31 fs), peak 8.965E+10 W, B = 4.06 rad
+    energy 0.01 J (T = 100.00 %), FWHM 99.89 fs (TL 40.31 fs), peak 9.39E+10 W, B = 4.06 rad
     B on the axis: closed form 4.0537 rad; flat plate, spatial summary 4.0534; convex plate: 1-D model 4.0564, spatial summary 4.0561, pinhole spectrum 4.0218
     r (mm)  t/d     B flat   B convex  B convex / B flat   closed form B(r)
      0.00   1.0000  4.0218   4.0218    1.0000              4.0564

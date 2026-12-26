@@ -40,7 +40,7 @@ Run it in the example folder. The two tabs run the same two simulations and prin
     ```
 
     ```
-    energy 4E-06 J (T = 100.00 %), FWHM 313.1 fs (TL 199.1 fs), peak 1.226E+07 W, B = 1.55 rad
+    energy 4E-06 J (T = 100.00 %), FWHM 301.4 fs (TL 199.1 fs), peak 1.249E+07 W, B = 1.55 rad
     energy 1E-09 J (T = 100.00 %), FWHM 300 fs (TL 300 fs), peak 3131 W, B = 0.00031 rad
     ```
 
@@ -108,14 +108,14 @@ Run it in the example folder. The two tabs run the same two simulations and prin
     ```
 
     ```
-    energy 4E-06 J (T = 100.00 %), FWHM 313.1 fs (TL 199.1 fs), peak 1.226E+07 W, B = 1.55 rad
+    energy 4E-06 J (T = 100.00 %), FWHM 301.4 fs (TL 199.1 fs), peak 1.249E+07 W, B = 1.55 rad
       4 uJ: beam radius after each element (um) 97.4, 97.9, 113.1, 138.2, 168.9; M2 1.11
       4 uJ: wavefront R = -70 mm, 0.0083 waves rms beyond defocus; far-field half-angle 3.80 mrad; FWHM on axis / at r = w 235 / 327 fs
       spec_whole: 100.00 % transmitted, spectral FWHM 5.34 nm, rms 2.72 nm
       spec_nf_axis: 6.38 % transmitted, spectral FWHM 6.17 nm, rms 3.64 nm
       spec_nf_wing: 0.55 % transmitted, spectral FWHM 5.09 nm, rms 2.16 nm
       spec_ff_fibre: 0.28 % transmitted, spectral FWHM 5.19 nm, rms 2.34 nm
-      ac_whole: 100.0 % transmitted, AC FWHM 416 fs
+      ac_whole: 100.0 % transmitted, AC FWHM 405 fs
       ac_nf_axis: 6.4 % transmitted, AC FWHM 365 fs
       ac_nf_slit: 18.0 % transmitted, AC FWHM 409 fs
     energy 1E-09 J (T = 100.00 %), FWHM 300 fs (TL 300 fs), peak 3131 W, B = 0.00031 rad
@@ -159,7 +159,7 @@ where. The run adds spectrometers and autocorrelators with a `"sampling"` block 
 
 | instrument (after the plate) | sampling | transmitted | spectral FWHM / rms width | AC FWHM |
 |---|---|---|---|---|
-| `spec_whole`, `ac_whole` | whole beam (default) | 100 % | 5.34 / 2.72 nm | 416 fs |
+| `spec_whole`, `ac_whole` | whole beam (default) | 100 % | 5.34 / 2.72 nm | 405 fs |
 | `spec_nf_axis`, `ac_nf_axis` | near field, pinhole r = 15 µm on axis | 6.4 % | 6.17 / 3.64 nm | 365 fs |
 | `spec_nf_wing` | near field, pinhole r = 15 µm at x = 100 µm | 0.55 % | 5.09 / 2.16 nm | |
 | `spec_ff_fibre` | far field (f = 0.2 m), fibre r = 25 µm, NA 0.22 | 0.28 % | 5.19 / 2.34 nm | |

@@ -159,6 +159,11 @@ namespace UltrafastEngine.Instruments
             var pt = PulseMetrics.TemporalPower(p);
             var sp = p.SpectralIntensity();
             var (tl, th) = PulseMetrics.SupportRange(pt, 1e-7, 4);
+            // readings are integrated over the beam, the field kept here is the collapsed one: the window holds both. The beam
+            // power counts down to 1e-4 of its peak: below that the sampled profile leaves a weak floor across the whole grid
+            var pb = p.Profile == null ? pt : PulseMetrics.BeamPower(p);
+            var (bl, bh) = PulseMetrics.SupportRange(pb, p.Profile == null ? 1e-7 : 1e-4, 4);
+            tl = Math.Min(tl, bl); th = Math.Max(th, bh);
             var (sl, sh) = PulseMetrics.SupportRange(sp, 1e-7, 4);
             double t0 = 0.5 * (g.Time[tl] + g.Time[th]);
             double span = Math.Max((g.Time[th] - g.Time[tl]) * padFactor, 32 * g.DTime);
@@ -168,7 +173,8 @@ namespace UltrafastEngine.Instruments
             if (g.CarrierShifted) dwSpan = Math.Max(dwSpan, Math.Max(Math.Abs(g.OmegaAbsolute[sl] - wc), Math.Abs(g.OmegaAbsolute[sh] - wc)) / 0.8);
             double dt = Math.Min(g.DTime * Math.Max(1, Math.Floor(2 * Math.PI / (1.6 * dwSpan) / g.DTime)), 2 * Math.PI / (1.6 * dwSpan));
             dt = Math.Max(dt, g.DTime);
-            double fw = PulseMetrics.Fwhm(g.Time, pt);
+            double fw = PulseMetrics.Fwhm(g.Time, pb), fwCollapsed = p.Profile == null ? fw : PulseMetrics.Fwhm(g.Time, pt);
+            if (fwCollapsed < fw) fw = fwCollapsed;
             if (!double.IsNaN(fw) && fw / 40 > g.DTime) dt = Math.Min(dt, fw / 40); // keep traces resolved in time
             else if (!double.IsNaN(fw)) dt = g.DTime;
             int n = GridPow2(span / dt);
@@ -191,7 +197,22 @@ namespace UltrafastEngine.Instruments
             }
             double scale = Math.Sqrt(p.TotalEnergyJ() / Math.Max(1e-300, nx.Concat(ny).Sum(c => c.Magnitude * c.Magnitude) * dt));
             for (int i = 0; i < n; i++) { nx[i] *= scale; ny[i] *= scale; }
-            return new PulseField(ng, SpectralTransform.TimeToFreq(nx), SpectralTransform.TimeToFreq(ny), p.RepRateHz);
+            return new PulseField(ng, SpectralTransform.TimeToFreq(nx), SpectralTransform.TimeToFreq(ny), p.RepRateHz) { Profile = p.Profile };
+        }
+
+        /// <summary>For a reading that needs one field: says that it is the collapsed one when the beam has space-time coupling.</summary>
+        public static void NoteCollapsedField(PulseField p, InstrumentOutput o)
+        {
+            if (Transverse.BeamIntegrated.For(p, out var note) != null) o.Notes.Add("reads the beam's collapsed field, not integrated over the beam: space-time coupling is present");
+            else if (note != null) o.Notes.Add(note);
+        }
+
+        /// <summary>The beam of the pulse for a reading integrated over it (null: read the collapsed field), with its note.</summary>
+        public static Transverse.BeamIntegrated Beam(PulseField p, InstrumentOutput o)
+        {
+            var beam = Transverse.BeamIntegrated.For(p, out var note);
+            if (note != null) o.Notes.Add(note);
+            return beam;
         }
 
         public static int GridPow2(double v) { int p = 16; while (p < v && p < (1 << 24)) p <<= 1; return p; }
@@ -375,7 +396,8 @@ namespace UltrafastEngine.Instruments
             var p = ctx.Pulse; var g = p.Grid; var s = ctx.Spec;
             double rise = s.Has("bandwidthHz") ? 0.35 / s.GetDouble("bandwidthHz", 1e9) : s.GetDouble("riseTimeS", 0);
             double fwhm = rise / 1.0 * (2 * Math.Sqrt(2 * Math.Log(2))) / 2.563; // Gaussian: 10-90 % rise = 2.563 sigma
-            var pt = PulseMetrics.TemporalPower(p);
+            Tools.Beam(p, o);
+            var pt = PulseMetrics.BeamPower(p);
             var y = Tools.GaussianSmooth(pt, g.DTime, fwhm);
             var (lo, hi) = PulseMetrics.SupportRange(y, 1e-6, 8);
             int pts = s.GetInt("points", 4096);
@@ -400,18 +422,34 @@ namespace UltrafastEngine.Instruments
             var p = Tools.Compact(ctx.Pulse, s.GetInt("maxN", 1 << 16), out var note, 2.2);
             if (note != null) o.Notes.Add(note);
             var g = p.Grid; int n = g.N;
-            var pt = PulseMetrics.TemporalPower(p);
+            bool interferometric = type.StartsWith("interf") || type == "iac" || type == "frac";
+            var beam = Tools.Beam(p, o);
+            // a nonlinear signal is summed over the points of the beam; a beam without space-time coupling is one point
+            var points = beam?.Points(p, interferometric ? 64 : 256);
+            if (points?.Note != null) o.Notes.Add(points.Note);
+            int count = points?.Count ?? 1;
+            void Point(int k, Complex[] x, Complex[] y)
+            {
+                if (points == null) { Array.Copy(p.Ax, x, n); if (y != null) Array.Copy(p.Ay, y, n); }
+                else points.Spectrum(k, 2, x, y);
+            }
+            var pt = PulseMetrics.BeamPower(p);
             double accM = s.GetDouble("shgAcceptanceFwhmM", 0), resS = s.GetDouble("resolutionS", 0);
-            if (!type.StartsWith("interf") && type != "iac" && type != "frac" && accM > 0)
+            if (!interferometric && accM > 0)
             {
                 // finite SHG bandwidth: integrate the SHG-FROG signal over the crystal's acceptance window
                 int m = Math.Min(Tools.GridPow2(Math.Max(64, s.GetInt("acceptancePoints", 512))), 1024);
-                var ax = p.TemporalAx();
                 double win = g.N * g.DTime, dtm = win / m;
                 var gm = FrequencyGrid.Create(m, dtm, g.OmegaCenter).WithShiftOf(g);
-                var e = new Complex[m];
-                for (int i = 0; i < m; i++) { double f = (gm.Time[i] - g.Time[0]) / g.DTime; int k = (int)Math.Floor(f); double u = f - k; if (k >= 0 && k < n - 1) e[i] = ax[k] * (1 - u) + ax[k + 1] * u; }
-                var tr = Frog.Trace(e, "shg", m);
+                var e = new Complex[m]; var sx = new Complex[n]; double[] tr = null;
+                for (int q = 0; q < count; q++)
+                {
+                    Point(q, sx, null);
+                    var ax = new PulseField(g, sx, new Complex[n]).TemporalAx();
+                    for (int i = 0; i < m; i++) { double f = (gm.Time[i] - g.Time[0]) / g.DTime; int k = (int)Math.Floor(f); double u = f - k; e[i] = k >= 0 && k < n - 1 ? ax[k] * (1 - u) + ax[k + 1] * u : Complex.Zero; }
+                    var one = Frog.Trace(e, "shg", m);
+                    if (tr == null) tr = one; else for (int i = 0; i < tr.Length; i++) tr[i] += one[i];
+                }
                 var omg = gm.OmegaOffset.Select(x => x + 2 * g.OmegaCenter).ToArray();
                 Frog.ApplySpectralResponse(tr, m, m, omg, s, true, o, "spectralResolutionM");
                 var ac = new double[m];
@@ -426,13 +464,24 @@ namespace UltrafastEngine.Instruments
                 Tools.Put(o, "pulseFwhmSech2S", fw / 1.5427);
                 if (resS > 0) Tools.Put(o, "resolutionS", resS);
             }
-            else if (!type.StartsWith("interf") && type != "iac" && type != "frac")
+            else if (!interferometric)
             {
-                // G2(tau) = int I(t) I(t - tau) dt via FFT (circular; the compact grid is padded)
-                var c = new Complex[n]; for (int i = 0; i < n; i++) c[i] = pt[i];
-                var f = SpectralTransform.TimeToFreq(c);
-                for (int i = 0; i < n; i++) f[i] = f[i] * Complex.Conjugate(f[i]);
-                var ac = SpectralTransform.FreqToTime(f).Select(z => z.Real).ToArray();
+                // G2(tau) = sum over the beam of int I(t) I(t - tau) dt via FFT (circular; the compact grid is padded)
+                var sum = new Complex[n]; var sx = new Complex[n]; var sy = new Complex[n];
+                for (int q = 0; q < count; q++)
+                {
+                    var c = new Complex[n];
+                    if (points == null) for (int i = 0; i < n; i++) c[i] = pt[i];
+                    else
+                    {
+                        Point(q, sx, sy);
+                        var local = PulseMetrics.TemporalPower(new PulseField(g, sx, sy));
+                        for (int i = 0; i < n; i++) c[i] = local[i];
+                    }
+                    var f = SpectralTransform.TimeToFreq(c);
+                    for (int i = 0; i < n; i++) sum[i] += f[i] * Complex.Conjugate(f[i]);
+                }
+                var ac = SpectralTransform.FreqToTime(sum).Select(z => z.Real).ToArray();
                 if (resS > 0) { ac = Tools.GaussianSmooth(ac, g.DTime, resS); Tools.Put(o, "resolutionS", resS); }   // delay resolution of the scan
                 double mx = ac.Max(); for (int i = 0; i < n; i++) ac[i] /= mx;
                 var (lo, hi) = PulseMetrics.SupportRange(ac, 1e-6, 8);
@@ -445,8 +494,7 @@ namespace UltrafastEngine.Instruments
             }
             else
             {
-                // IAC(tau) = int |(E(t) + E(t - tau))^2|^2 dt with the carrier; tau sampled at lambda0/(16c)
-                var ax = p.TemporalAx();
+                // IAC(tau) = int |(E(t) + E(t - tau))^2|^2 dt with the carrier, summed over the beam; tau sampled at lambda0/(16c)
                 double w0 = g.OmegaCenter;
                 var I = pt; double fwI = PulseMetrics.Fwhm(g.Time, I);
                 double range = s.GetDouble("rangeS", 3 * (double.IsNaN(fwI) ? 100e-15 : fwI));
@@ -464,25 +512,30 @@ namespace UltrafastEngine.Instruments
                     double st = 2 * range / (m - 1);
                     if (st > dtau * 1.0001) o.Notes.Add("interferometric autocorrelation: \"points\" = " + cap + " gives a delay step of " + (st * 1e15).ToString("G3", CultureInfo.InvariantCulture) + " fs, coarser than lambda0/(16c) = " + (dtau * 1e15).ToString("G3", CultureInfo.InvariantCulture) + " fs: the fringes are under-sampled and peakToBackground is biased low");
                 }
-                var y = new double[m];
-                for (int k = 0; k < m; k++)
+                var y = new double[m]; var sx = new Complex[n]; double bg = 0;
+                for (int q = 0; q < count; q++)
                 {
-                    double sh = tau[k] / g.DTime; int si = (int)Math.Floor(sh); double u = sh - si;
-                    var ph = Complex.FromPolarCoordinates(1, w0 * tau[k]);
-                    double acc = 0;
-                    for (int i = 0; i < n; i++)
+                    Point(q, sx, null);
+                    var ax = new PulseField(g, sx, new Complex[n]).TemporalAx();
+                    System.Threading.Tasks.Parallel.For(0, m, new System.Threading.Tasks.ParallelOptions { MaxDegreeOfParallelism = Numerics.ParallelismSettings.MaxDegreeOfParallelism }, k =>
                     {
-                        int j = i - si; Complex d = Complex.Zero;
-                        if (j - 1 >= 0 && j < n) d = ax[j] * (1 - u) + ax[j - 1] * u;
-                        var e = ax[i] + d * ph;
-                        var e2 = e * e;
-                        acc += e2.Real * e2.Real + e2.Imaginary * e2.Imaginary;
-                    }
-                    y[k] = acc;
+                        double sh = tau[k] / g.DTime; int si = (int)Math.Floor(sh); double u = sh - si;
+                        var ph = Complex.FromPolarCoordinates(1, w0 * tau[k]);
+                        double acc = 0;
+                        for (int i = 0; i < n; i++)
+                        {
+                            int j = i - si; Complex d = Complex.Zero;
+                            if (j - 1 >= 0 && j < n) d = ax[j] * (1 - u) + ax[j - 1] * u;
+                            var e = ax[i] + d * ph;
+                            var e2 = e * e;
+                            acc += e2.Real * e2.Real + e2.Imaginary * e2.Imaginary;
+                        }
+                        y[k] += acc;
+                    });
+                    // background = the signal of fully separated pulses, 2 sum |a|^4 (exact; the edge sample of the scan would carry the
+                    // smoothing of the linear envelope interpolation and any residual overlap)
+                    for (int i = 0; i < n; i++) { double a2 = ax[i].Real * ax[i].Real + ax[i].Imaginary * ax[i].Imaginary; bg += 2 * a2 * a2; }
                 }
-                // background = the signal of fully separated pulses, 2 sum |a|^4 (exact; the edge sample of the scan would carry the
-                // smoothing of the linear envelope interpolation and any residual overlap)
-                double bg = 0; for (int i = 0; i < n; i++) { double q = ax[i].Real * ax[i].Real + ax[i].Imaginary * ax[i].Imaginary; bg += 2 * q * q; }
                 double mxv = y.Max();
                 for (int k = 0; k < m; k++) y[k] /= Math.Max(1e-300, bg);
                 o.Add("delay_s", tau, "s", "delay"); o.Add("signal", y, "norm. to background", "interferometric autocorrelation (8:1 peak:background for a clean pulse)");
@@ -512,16 +565,21 @@ namespace UltrafastEngine.Instruments
             var p = Tools.Compact(ctx.Pulse, 1 << 14, out var note, 2.0);
             if (note != null) o.Notes.Add(note);
             // resample to an m-point grid spanning the compact window
-            var g0 = p.Grid; var a0 = p.TemporalAx(); var b0 = p.TemporalAy();
+            var g0 = p.Grid; var a0 = p.TemporalAx();
             double win = g0.N * g0.DTime;
             double dt = win / m;
             var g = FrequencyGrid.Create(m, dt, g0.OmegaCenter).WithShiftOf(g0);
-            var e = new Complex[m];
-            for (int i = 0; i < m; i++)
+            // x polarisation (FROG uses one polarisation), resampled onto the trace grid
+            Complex[] Resample(Complex[] a)
             {
-                double f = (g.Time[i] - g0.Time[0]) / g0.DTime; int k = (int)Math.Floor(f); double u = f - k;
-                if (k < 0 || k >= g0.N - 1) continue;
-                e[i] = (a0[k] * (1 - u) + a0[k + 1] * u) + (b0[k] * (1 - u) + b0[k + 1] * u) * 0; // x polarisation (FROG uses one polarisation)
+                var r = new Complex[m];
+                for (int i = 0; i < m; i++)
+                {
+                    double f = (g.Time[i] - g0.Time[0]) / g0.DTime; int k = (int)Math.Floor(f); double u = f - k;
+                    if (k < 0 || k >= g0.N - 1) continue;
+                    r[i] = a[k] * (1 - u) + a[k + 1] * u;
+                }
+                return r;
             }
             Complex[] refField = null; double wRef = 0;
             if (xf)
@@ -533,7 +591,18 @@ namespace UltrafastEngine.Instruments
                 var rg = FrequencyGrid.Create(m, dt, wRef);
                 refField = rs.Build(rg, false).TemporalAx();
             }
-            var trace = Trace(e, type, m, refField);
+            var beam = Tools.Beam(p, o);
+            var points = beam?.Points(p, 128);
+            if (points?.Note != null) o.Notes.Add(points.Note);
+            double[] trace = null;
+            var spectrum = new Complex[g0.N];
+            for (int q = 0; q < (points?.Count ?? 1); q++)
+            {
+                // the signal is of second order in E (SHG), third (PG, SD) or first (XFROG: the reference is known)
+                if (points != null) points.Spectrum(q, type == "shg" ? 2 : type == "x" ? 1 : 3, spectrum, null);
+                var one = Trace(Resample(points == null ? a0 : new PulseField(g0, spectrum, new Complex[g0.N]).TemporalAx()), type, m, refField);
+                if (trace == null) trace = one; else for (int i = 0; i < trace.Length; i++) trace[i] += one[i];
+            }
             var delays = g.Time.ToArray();
             double wc = type == "shg" ? 2 * g.OmegaCenter : type == "x" ? g.OmegaCenter + wRef : g.OmegaCenter;
             var omg = g.OmegaOffset.Select(x => x + wc).ToArray();
@@ -660,6 +729,11 @@ namespace UltrafastEngine.Instruments
             }
             else for (int i = 0; i < n; i++) phiUnit[i] = 0.5 * g.CarrierOffset[i] * g.CarrierOffset[i];
             var x = Tools.Linspace(range[0], range[1], steps);
+            // the power comes from the modes of the beam and the SHG trace from its points; without space-time coupling both are the one field
+            var beam = Tools.Beam(p, o);
+            var points = beam?.Points(p, 128);
+            if (points?.Note != null) o.Notes.Add(points.Note);
+            var modes = beam?.Modes(p).X ?? new[] { p.Ax };
             // SHG spectral window around 2 w0
             var (sl, sh) = PulseMetrics.SupportRange(p.SpectralIntensity(), 1e-6, 4);
             int cols = Math.Min(256, n);
@@ -669,36 +743,53 @@ namespace UltrafastEngine.Instruments
             // batches of scan steps: spectra with the scan phase -> pulses (one batched transform) -> their squares -> SHG spectra (a second one);
             // both run on the device when there is one (BatchTransforms)
             int per = Math.Min(steps, BatchTransforms.RowsPerCall(n));
+            var spectrum = new Complex[n];
             for (int k0 = 0; k0 < steps; k0 += per)
             {
                 int nr = Math.Min(per, steps - k0);
-                var a = new Complex[nr * n];
-                for (int r = 0; r < nr; r++)
-                    for (int i = 0; i < n; i++) a[r * n + i] = p.Ax[i] * Complex.FromPolarCoordinates(1, phiUnit[i] * x[k0 + r]);
-                BatchTransforms.FreqToTimeRows(a, nr, n);
-                var sq = new Complex[nr * n];
-                for (int r = 0; r < nr; r++)
+                Complex[] Scanned(Complex[] source)
                 {
-                    var pw = new double[n];
-                    for (int i = 0; i < n; i++) { var c = a[r * n + i]; pw[i] = c.Real * c.Real + c.Imaginary * c.Imaginary; sq[r * n + i] = c * c; }
-                    fwhm[k0 + r] = PulseMetrics.Fwhm(g.Time, pw);
+                    var a = new Complex[nr * n];
+                    for (int r = 0; r < nr; r++)
+                        for (int i = 0; i < n; i++) a[r * n + i] = source[i] * Complex.FromPolarCoordinates(1, phiUnit[i] * x[k0 + r]);
+                    BatchTransforms.FreqToTimeRows(a, nr, n);
+                    return a;
                 }
-                BatchTransforms.TimeToFreqRows(sq, nr, n);
+                var power = new double[nr * n];
+                if (points != null)
+                    foreach (var mode in modes)
+                    {
+                        var a = Scanned(mode);
+                        for (int i = 0; i < a.Length; i++) power[i] += a[i].Real * a[i].Real + a[i].Imaginary * a[i].Imaginary;
+                    }
+                for (int q = 0; q < (points?.Count ?? 1); q++)
+                {
+                    if (points != null) points.Spectrum(q, 2, spectrum, null);
+                    var a = Scanned(points == null ? p.Ax : spectrum);
+                    var sq = new Complex[nr * n];
+                    for (int i = 0; i < a.Length; i++)
+                    {
+                        var c = a[i];
+                        if (points == null) power[i] = c.Real * c.Real + c.Imaginary * c.Imaginary;
+                        sq[i] = c * c;
+                    }
+                    BatchTransforms.TimeToFreqRows(sq, nr, n);
+                    for (int r = 0; r < nr; r++)
+                        for (int c = 0; c < cols; c++)
+                        {
+                            var z = sq[r * n + n / 2 - cols / 2 + c];
+                            trace[(k0 + r) * cols + c] += z.Real * z.Real + z.Imaginary * z.Imaginary;
+                        }
+                }
+                var row = new double[n];
                 for (int r = 0; r < nr; r++)
                 {
-                    int k = k0 + r;
-                    double tot = 0;
-                    for (int c = 0; c < cols; c++)
-                    {
-                        int idx = n / 2 - cols / 2 + c;
-                        var z = sq[r * n + idx];
-                        double v = z.Real * z.Real + z.Imaginary * z.Imaginary;
-                        trace[k * cols + c] = v; tot += v;
-                        if (k == 0) shgOmega[c] = 2 * g.OmegaCenter + g.OmegaOffset[idx];
-                    }
-                    peak[k] = tot;
+                    Array.Copy(power, r * n, row, 0, n);
+                    fwhm[k0 + r] = PulseMetrics.Fwhm(g.Time, row);
+                    for (int c = 0; c < cols; c++) peak[k0 + r] += trace[(k0 + r) * cols + c];
                 }
             }
+            for (int c = 0; c < cols; c++) shgOmega[c] = 2 * g.OmegaCenter + g.OmegaOffset[n / 2 - cols / 2 + c];
             ApplyResponse(trace, steps, cols, shgOmega, s, o, peak);
             double mx = trace.Max(); if (mx > 0) for (int i = 0; i < trace.Length; i++) trace[i] /= mx;
             o.Add(glass ? "insertion_m" : "gdd_s2", x, glass ? "m" : "s^2", "scan axis (rows)");
@@ -731,7 +822,9 @@ namespace UltrafastEngine.Instruments
         public void Measure(InstrumentContext ctx, InstrumentOutput o)
         {
             var p = ctx.Pulse; var g = p.Grid; var s = ctx.Spec;
-            var pt = PulseMetrics.TemporalPower(p);
+            Tools.Beam(p, o);
+            if (Transverse.BeamIntegrated.For(p, out _) != null) o.Notes.Add("the reading is integrated over the beam from the transverse profile, which is stored at a limited number of frequencies (transverse.spectralSamples): that sets a floor on the contrast (about 4e-7 of the energy at 48), raise it to see a lower pedestal");
+            var pt = PulseMetrics.BeamPower(p);
             double res = s.GetDouble("resolutionS", 0);
             var y = Tools.GaussianSmooth(pt, g.DTime, res);
             double mx = y.Max(); int ip = Array.IndexOf(y, mx);
@@ -827,8 +920,20 @@ namespace UltrafastEngine.Instruments
             var g = p.Grid; int n = g.N;
             var (gdd0, tod0) = PulseMetrics.FitSpectralPhase(p);
             if (double.IsNaN(gdd0)) gdd0 = 0; if (double.IsNaN(tod0)) tod0 = 0;
+            // a phase of the compressor is the same everywhere on the beam: it acts on the modes of the beam as on the field
+            var beam = Tools.Beam(p, o);
+            var modes = beam?.Modes(p);
             Func<double, double, double> peakAt = (gdd, tod) =>
             {
+                if (modes != null)
+                {
+                    var turn = new Complex[n];
+                    for (int i = 0; i < n; i++) { double d = g.OmegaOffset[i]; turn[i] = Complex.FromPolarCoordinates(1, -(gdd * d * d / 2 + tod * d * d * d / 6)); }
+                    var power = new double[n];
+                    foreach (var set in new[] { modes.Value.X, modes.Value.Y })
+                        PulseMetrics.AddPower(power, set.Select(c => c.Select((v, i) => v * turn[i]).ToArray()).ToArray());
+                    return power.Max();
+                }
                 var a = new Complex[n]; var b = new Complex[n];
                 for (int i = 0; i < n; i++)
                 {
@@ -892,13 +997,13 @@ namespace UltrafastEngine.Instruments
                 var ph = Complex.FromPolarCoordinates(1, -(gddBest * d * d / 2 + todBest * d * d * d / 6));
                 aa[i] = full.Ax[i] * ph; bb[i] = full.Ay[i] * ph;
             }
-            var comp = new PulseField(fg, aa, bb, full.RepRateHz);
+            var comp = new PulseField(fg, aa, bb, full.RepRateHz) { Profile = full.Profile };
             var sm = PulseMetrics.Summarize(comp);
             Tools.Put(o, "compressorGddS2", -gddBest); Tools.Put(o, "compressorTodS3", -todBest);
             Tools.Put(o, "compressedFwhmS", sm.FwhmS); Tools.Put(o, "compressedPeakPowerW", sm.PeakPowerW);
             Tools.Put(o, "compressedMainLobeFwhmS", sm.MainLobeFwhmS); Tools.Put(o, "compressedMainLobeEnergyFraction", sm.MainLobeEnergyFraction);
             Tools.Put(o, "transformLimitFwhmS", sm.TransformLimitFwhmS); Tools.Put(o, "temporalStrehl", sm.TemporalStrehl);
-            var pt = PulseMetrics.TemporalPower(comp);
+            var pt = PulseMetrics.BeamPower(comp);
             var (lo2, hi2) = PulseMetrics.SupportRange(pt, 1e-6, 8);
             int pts = ctx.Spec.GetInt("points", 4096);
             o.Add("time_s", Engine.Executor.Crop(fg.Time, lo2, hi2, pts), "s", "time");

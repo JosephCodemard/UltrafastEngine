@@ -127,6 +127,7 @@ namespace UltrafastEngine.Instruments
         public void Measure(InstrumentContext ctx, InstrumentOutput o)
         {
             var p = ctx.Pulse; var s = ctx.Spec; var g = p.Grid; int n = g.N;
+            Tools.NoteCollapsedField(p, o);
             double dt = g.DTime;
             string sampKind = s.GetString("samplingPulse", "secondHarmonic");
             if (sampKind != "secondHarmonic" && sampKind != "fundamental") throw new InvalidOperationException("singleShotCorrelator: samplingPulse is \"secondHarmonic\" or \"fundamental\".");

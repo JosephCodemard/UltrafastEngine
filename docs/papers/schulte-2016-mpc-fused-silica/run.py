@@ -288,6 +288,22 @@ def analyse(r, label, with_compression=False):
     return out
 
 
+def compress_beam(start, e_j):
+    """The same compression with each point of the beam kept separate: the engine's compressor finds the GDD, then a dispersion element
+    applies it and the autocorrelator reads the whole beam. The default time step (about 70 fs) is too coarse for a 150 fs pulse, so
+    this run asks for a finer one."""
+    s = spec(e_j)
+    s["grid"]["minPointsPerFwhm"] = 96
+    s["instruments"] = [{"kind": "compressor", "name": "c", "at": "end", "optimizeTod": False}]
+    cell = system(start=start)
+    c = uf.run(cell, s).summary["instruments"][0]["values"]
+    cell["elements"].append({"id": "compressor", "type": "dispersion", "gddS2": c["compressorGddS2"]})
+    s["instruments"] = [{"kind": "autocorrelator", "name": "ac", "at": "end"}]
+    ac = uf.run(cell, s).summary["instruments"][0]["values"]
+    return {"gddOptBeamFs2": c["compressorGddS2"] * 1e30, "compressedBeamFwhmFs": c["compressedFwhmS"] * 1e15,
+            "acBeamFwhmFs": ac["acFwhmS"] * 1e15, "mainPeakBeamFraction": c["compressedMainLobeEnergyFraction"]}
+
+
 def main():
     p = Paper(__file__)
     nums = {"mirrorRadiusUm_bareCell": W_MIRROR * 1e6, "waistUm_bareCell": W_WAIST * 1e6}
@@ -307,6 +323,9 @@ def main():
         m = hm["mode"]
         r = uf.run(system(start=(m["waistRadiusM"], m["waistDistanceFromLaunchM"])), spec(e))
         res[pw] = analyse(r, pw, with_compression=(pw == 375.0))
+        if pw == 375.0:
+            for key, value in compress_beam((m["waistRadiusM"], m["waistDistanceFromLaunchM"]), e).items():
+                nums[key + "_375W"] = value
         rad_curves[pw] = (glass_radii(r0), glass_radii(r))
         nums["inputEnergyUj_%sW" % k] = e * 1e6
         nums["bwOuterNm_%sW" % k] = res[pw]["bwOuterNm"]

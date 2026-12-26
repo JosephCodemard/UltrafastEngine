@@ -76,9 +76,9 @@ should not be read as exact, because the paper's figure includes losses in its o
 beam shape. The pulse is narrower than in 1-D but still twice the paper's 60 fs. With the beam, the transmissivity keeps rising to 0.45
 near 600 GW/cm2.
 
-The widths in this table are from the power summed over the beam (the average of 1-D runs). The 1-D pulse that a radial run reports
-(`output_power_w`) has the spectrum summed over the beam but one spectral phase, so for a gate whose shape varies across the beam it
-is narrower (72 fs here) and is not used.
+The widths in this table are from the power summed over the beam (the average of 1-D runs). The output power of the radial run
+(`output_power_x_w` + `output_power_y_w`) is also integrated over the beam, after the output's wavefront curvature is removed; it
+reads 117 fs at 320 GW/cm2 against 119 fs for the average of 1-D runs, which has no diffraction.
 
 ## What does not reproduce
 * **Cleaned pulse width.** With CS2's own dispersion the engine's cleaned pulse is 158 fs (input 70 fs), not ~60 fs. Debugging: the

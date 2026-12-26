@@ -150,6 +150,43 @@ namespace UltrafastEngine.Results
             return r;
         }
 
+        /// <summary>Temporal power integrated over the beam, sum_m w_m |E_m(t)|^2: what a detector that takes the whole collimated beam reads
+        /// (<see cref="Transverse.BeamIntegrated"/>). <see cref="TemporalPower"/> (the collapsed field) when there is no transverse profile or it
+        /// does not change with frequency.</summary>
+        public static double[] BeamPower(PulseField p)
+        {
+            var beam = Transverse.BeamIntegrated.For(p, out _);
+            if (beam == null) return TemporalPower(p);
+            var (x, y) = beam.Modes(p);
+            var r = new double[p.Grid.N];
+            AddPower(r, x); AddPower(r, y);
+            return r;
+        }
+
+        /// <summary><see cref="BeamPower"/> of the x and y polarisations separately.</summary>
+        public static (double[] X, double[] Y) BeamPowerXy(PulseField p)
+        {
+            var beam = Transverse.BeamIntegrated.For(p, out _);
+            var x = new double[p.Grid.N]; var y = new double[p.Grid.N];
+            if (beam == null)
+            {
+                var ax = p.TemporalAx(); var ay = p.TemporalAy();
+                for (int i = 0; i < x.Length; i++) { x[i] = ax[i].Real * ax[i].Real + ax[i].Imaginary * ax[i].Imaginary; y[i] = ay[i].Real * ay[i].Real + ay[i].Imaginary * ay[i].Imaginary; }
+            }
+            else { var (mx, my) = beam.Modes(p); AddPower(x, mx); AddPower(y, my); }
+            return (x, y);
+        }
+
+        /// <summary>Adds |c(t)|^2 of each spectrum to <paramref name="power"/>.</summary>
+        internal static void AddPower(double[] power, Complex[][] spectra)
+        {
+            foreach (var c in spectra)
+            {
+                var t = SpectralTransform.FreqToTime(c);
+                for (int i = 0; i < power.Length; i++) power[i] += t[i].Real * t[i].Real + t[i].Imaginary * t[i].Imaginary;
+            }
+        }
+
         /// <summary>Transform-limited temporal power (same spectrum, flat phase, both polarisations incoherently).</summary>
         public static double[] TransformLimitedPower(PulseField p)
         {
@@ -238,7 +275,7 @@ namespace UltrafastEngine.Results
         {
             var g = p.Grid;
             var s = new PulseSummary { EnergyJ = p.TotalEnergyJ() };
-            var pt = TemporalPower(p);
+            var pt = BeamPower(p);   // time-domain readings are integrated over the beam; the transform limit is that of the spectrum
             s.PeakPowerW = pt.Max();
             s.FwhmS = Fwhm(g.Time, pt);
             (s.PeakCount, s.FwhmEnergyFraction) = HalfMaximumStructure(pt);

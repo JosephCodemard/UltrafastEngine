@@ -150,7 +150,7 @@ W_BEAM = 4.0e-3      # 1/e^2 radius: 0.94 E / (tau I0) = 0.25 cm2 = pi w^2 / 2 f
 
 def radial(ch, alpha, b):
     """The chain with the CS2 cell in the radial model and a Gaussian beam of peak intensity set by b. Returns the energy
-    transmissivity and the FWHM of the output 1-D pulse (integrated spectrum, area-weighted phase)."""
+    transmissivity and the FWHM of the output power integrated over the beam."""
     s = system(alpha, ch.lam, ch.length, builtin=ch.builtin)
     cell = s["elements"][1]
     cell["beam"] = {"kind": "gaussian", "w0M": W_BEAM, "zWaistM": 0.0}

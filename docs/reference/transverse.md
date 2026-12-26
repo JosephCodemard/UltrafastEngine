@@ -406,16 +406,49 @@ The pulse's 1-D spectrum after a spatial element is the spectrum **integrated ov
 the phase of the area-weighted field. Energy and spectra therefore describe the whole beam, as a power meter or a
 spectrometer with a large integrating aperture would see it.
 
-**Quantities against time do not.** `output_power_w`, pulse widths, autocorrelations, FROG traces and compression
-results after a spatial element are those of one pulse with that spectrum and that single phase. They are not the sum of
-the intensity over the beam. The two agree while the pulse has nearly the same shape everywhere in the beam. They differ
-when the chirp or spectrum varies across the beam: after a 4 mm fused-silica plate at B = 3 rad and -1000 fs^2, the
-single pulse is 203 fs wide and the integral over the beam 124 fs. The `spaceTime` key `beamIntegratedFwhmS` is the
-width of the single pulse, despite its name.
+**Quantities against time are integrated over the beam.** The field after a spatial element is
+E(r, t) = IFFT_w[A(w) P(r, w)], with A the 1-D spectrum and P the carried profile. A detector that takes the whole beam reads
+P(t) = sum_m w_m |E_m(t)|^2 (w_m the area of point m). This is what the engine reports:
 
-For the beam-integrated power against time, take the `spaceTime` instrument's `intensity_w_m2` (position by time) and
-integrate it over the beam area (radial: weight 2 pi r). `onAxisFwhmS` and `fwhm_s` are local values and are not
-affected. The true peak fluence is `elements[i].peakFluenceOutJPerM2` / the `beamProfile` instrument.
+* `output_power_w`, the probes and z snapshots, pulse widths, peak power, temporal Strehl ratio and lobe metrics;
+* the `scope`, `contrast`, `autocorrelator`, `frog` / `xfrog`, `dscan` and `compressor` instruments, `spaceTime.beamIntegratedFwhmS`,
+  the pedestal decomposition, and the studies and optimisations that use these numbers.
+
+A nonlinear diagnostic is taken with both arms of the same beam profile, so its signal is summed over the points: an intensity
+autocorrelation is sum_m w_m int I_m(t) I_m(t - tau) dt, and FROG and d-scan traces are the sum of the traces of the points.
+Autocorrelators use up to 256 points (interferometric: 64), FROG and d-scan up to 128; above that every k-th point is taken and
+a note says so.
+
+A real measurement collimates and steers the beam first. The engine does the same: it fits the wavefront curvature (and, on a
+cartesian grid, the tilt) at the profile's main stored frequency and removes that achromatic delay. Curvature that changes with
+frequency (a lens, a Kerr lens) and space-time coupling (a chirp or spectrum that varies across the beam) stay. The
+`spaceTime` map I(r, t) is not collimated: it shows the pulse front as it is.
+
+The difference from the 1-D field can be large. After a 4 mm fused-silica plate at B = 3 rad and -1000 fs^2, the 1-D field is
+203 fs wide and the beam 124 fs. The readings are the same as before, bit for bit, when the profile does not change with
+frequency.
+
+**Weak floor on a logarithmic scale.** The profile is stored at `spectralSamples` frequencies and interpolated between them.
+The interpolation leaves a weak floor spread over the time window, which shows on a logarithmic power or contrast trace and in
+`edgeEnergyFraction`. In the [spatial Kerr example](../examples/Nonlinear/spatial-kerr/README.md) it holds about 4e-7 of the
+energy with 48 samples and 7e-14 with 192. Raise `spectralSamples` before reading contrast after a spatial element; a continuous
+wave reads its 1-D field.
+
+Not integrated over the beam:
+
+* The `crossCorrelator`, `singleShotCorrelator`, `sfaSpectrum`, `fieldProbe` and `wigner` instruments, and the exported
+  field (`output_ax_re` and the others), need one field. They read the 1-D field; the instruments add a note when the beam has
+  space-time coupling.
+* Light at another carrier than the profile's (a harmonic): when more than 5 % of the energy lies outside the profile's
+  frequencies, the readings use the 1-D field, and the instruments say so.
+* A profile that no longer describes the spectrum is not used: after a fibre (its own mode), after a 1-D crystal, or once 1-D
+  elements since the spatial one have added more than 1 rad of B-integral. The element's notes and the instruments say so.
+  Linear 1-D elements (mirrors, a compressor, filters) and weakly nonlinear ones (a window) keep the beam reading.
+* 1-D propagation, the B-integral, `peakIntensityWPerM2` and the damage threshold of 1-D surfaces, `criticalPowerRatio`, the
+  fibre's soliton numbers and the Kerr lens of 1-D elements use the 1-D field.
+
+`onAxisFwhmS` and `fwhm_s` of `spaceTime` are local values. The true peak fluence is `elements[i].peakFluenceOutJPerM2` / the
+`beamProfile` instrument.
 
 ### The Kerr lens in numbers
 

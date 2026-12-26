@@ -1,6 +1,6 @@
 # Measured data: compare, calibrate, predict
 
-A few-cycle line is compared with four recordings (rms errors 0.9 to 4.7 % with our first guesses), its three uncertain numbers are fitted to all of them at once (chi² 9346 to 1611; chirp 464 ± 9 fs² against a true 450 fs²), and the fit predicts what instruments with no data would read, with error bars.
+A few-cycle line is compared with four recordings (rms errors 0.9 to 5.5 % with our first guesses), its three uncertain numbers are fitted to all of them at once (chi² 12620 to 1606; chirp 460 ± 7 fs² against a true 450 fs²), and the fit predicts what instruments with no data would read, with error bars.
 
 You have a few-cycle line in the lab and some recorded diagnostics. This example shows how to:
 
@@ -18,7 +18,7 @@ the input chirp, the pulse energy and the compressor GDD. Our first guesses are 
 
 ## What it models
 
-In `line.ufs`, `run-compare.json`, `run-fit.json`: a 25 fs, 800 nm pulse (first guesses: 300 fs² of chirp, 120 nJ), a 3 ps grid, the plate and a compressor of -300 fs² (first guess); four instruments with recorded data in `data/`. The compare run takes under a second; the fit takes about 10 s (25 runs).
+In `line.ufs`, `run-compare.json`, `run-fit.json`: a 25 fs, 800 nm pulse (first guesses: 300 fs² of chirp, 120 nJ), a 3 ps grid, the plate and a compressor of -300 fs² (first guess); four instruments with recorded data in `data/`. The compare run takes under a second; the fit takes about 15 s (41 runs).
 
 ## Run it
 
@@ -28,23 +28,23 @@ Run it in the example folder. The two tabs run the same compare and fit; the Pyt
 
     ```bash
     ultrafast run line.ufs run-compare.json -o results-compare     # model vs data, under a second
-    ultrafast run line.ufs run-fit.json     -o results-fit         # calibration, about 10 s (25 runs)
+    ultrafast run line.ufs run-fit.json     -o results-fit         # calibration, about 15 s (41 runs)
     ultrafast-plot results-fit                                     # plots/measurements.png and plots/fit.png
     ```
 
     ```
-      energy 1.2E-07 J (T = 99.96 %), FWHM 27.18 fs (TL 22.78 fs), peak 3.992E+06 W, B = 1.07 rad
+      energy 1.2E-07 J (T = 99.96 %), FWHM 25.96 fs (TL 22.78 fs), peak 4.179E+06 W, B = 1.07 rad
       measured data:
         fibre_spectrum         spectrometer   chi^2 37.38      (401 points)  rms error 0.92 %
-        ac_out                 autocorrelator chi^2 262.7      (201 points)  rms error 2.29 %
-        dscan_out              dscan          chi^2 9017       (3751 points)  rms error 4.65 %
+        ac_out                 autocorrelator chi^2 100.4      (201 points)  rms error 1.41 %
+        dscan_out              dscan          chi^2 1.245E+04  (3751 points)  rms error 5.47 %
         power_out              energyMeter    chi^2 31.27      (1 points)
           energyJ: measured 1.441E-07 +- 4.3E-09, simulated 1.2E-07 (-5.6 sigma)
-      energy 1.429E-07 J (T = 99.98 %), FWHM 25.18 fs (TL 23.74 fs), peak 5.369E+06 W, B = 0.967 rad
-      fit: chi^2 9346 -> 1611 (4354 points, reduced 0.37), 5 iterations, 25 runs
-      input chirp                               463.968 +- 9.01         (start 300)
-      input energy                          1.42969E-07 +- 3.74E-09     (start 1.2E-07)
-      compressor GDD                           -533.69 +- 8.13         (start -300)
+      energy 1.414E-07 J (T = 99.98 %), FWHM 24.93 fs (TL 23.73 fs), peak 5.376E+06 W, B = 0.961 rad
+      fit: chi^2 1.262E+04 -> 1606 (4354 points, reduced 0.369), 7 iterations, 41 runs
+      input chirp                               459.73 +- 7.06          (start 300)
+      input energy                          1.41409E-07 +- 3.45E-09     (start 1.2E-07)
+      compressor GDD                           -529.837 +- 5.88        (start -300)
     ```
 
 === "Python"
@@ -93,7 +93,7 @@ Run it in the example folder. The two tabs run the same compare and fit; the Pyt
               f"    {c['instrument']:<22} chi^2 {c['chi2']:.4G}   measured {c['values']['energyJ']['measured']:.4G} J, simulated {c['values']['energyJ']['simulated']:.4G} J "
               f"({c['values']['energyJ']['deviation'] / c['values']['energyJ']['sigma']:.1f} sigma)")
 
-    # 2. calibrate: the three uncertain numbers, fitted to all the recordings at once (about 10 s)
+    # 2. calibrate: the three uncertain numbers, fitted to all the recordings at once (about 15 s)
     fit = {"parameters": [
         {"name": "input chirp", "path": "pulse/chirp/gddFs2", "min": -500, "max": 1500, "unit": "fs^2"},
         {"name": "input energy", "path": "pulse/energyJ", "min": 50e-9, "max": 300e-9, "unit": "J"},
@@ -114,22 +114,22 @@ Run it in the example folder. The two tabs run the same compare and fit; the Pyt
     ```
 
     ```
-      energy 1.2E-07 J (T = 99.96 %), FWHM 27.18 fs (TL 22.78 fs), peak 3.992E+06 W, B = 1.07 rad
+      energy 1.2E-07 J (T = 99.96 %), FWHM 25.96 fs (TL 22.78 fs), peak 4.179E+06 W, B = 1.07 rad
         fibre_spectrum         chi^2 37.38     rms error 0.92 %
-        ac_out                 chi^2 262.7     rms error 2.29 %
-        dscan_out              chi^2 9017      rms error 4.65 %
+        ac_out                 chi^2 100.4     rms error 1.41 %
+        dscan_out              chi^2 1.245E+04 rms error 5.47 %
         power_out              chi^2 31.27   measured 1.441E-07 J, simulated 1.2E-07 J (-5.6 sigma)
-      fit: chi^2 9346 -> 1611 (reduced 0.37), 5 iterations
-      input chirp      464 +- 9.01
-      input energy     1.43E-07 +- 3.74E-09
-      compressor GDD   -533.7 +- 8.13
-      after_plate.fwhmS              84.46 +- 1.1 fs
-      after_plate.spectralFwhmM      47.01 +- 0.19 nm
-      plate.bIntegralRad             0.9673 +- 0.02 rad
-      frog_input.delayMarginalFwhmS  80.91 +- 1.3 fs
-      residual.compressorGddS2       -86.3 +- 1.4 fs^2
-      residual.compressedFwhmS       23.77 +- 0.024 fs
-      compressor.fwhmS               25.18 +- 0.064 fs
+      fit: chi^2 1.262E+04 -> 1606 (reduced 0.37), 7 iterations
+      input chirp      459.7 +- 7.06
+      input energy     1.414E-07 +- 3.45E-09
+      compressor GDD   -529.8 +- 5.88
+      after_plate.fwhmS              79.77 +- 0.75 fs
+      after_plate.spectralFwhmM      46.95 +- 0.2 nm
+      plate.bIntegralRad             0.9615 +- 0.021 rad
+      frog_input.delayMarginalFwhmS  80.31 +- 0.98 fs
+      residual.compressorGddS2       -69.75 +- 1.5 fs^2
+      residual.compressedFwhmS       23.96 +- 0.018 fs
+      compressor.fwhmS               24.93 +- 0.047 fs
     ```
 
 ### The recorded data (`data/`)
@@ -168,8 +168,8 @@ its peak, with the data scaled onto it by least squares). The run reports a χ²
 ```
   measured data:
     fibre_spectrum         spectrometer   chi^2 37.38      (401 points)  rms error 0.92 %
-    ac_out                 autocorrelator chi^2 262.7      (201 points)  rms error 2.29 %
-    dscan_out              dscan          chi^2 9017       (3751 points)  rms error 4.65 %
+    ac_out                 autocorrelator chi^2 100.4      (201 points)  rms error 1.41 %
+    dscan_out              dscan          chi^2 1.245E+04  (3751 points)  rms error 5.47 %
     power_out              energyMeter    chi^2 31.27      (1 points)
       energyJ: measured 1.441E-07 +- 4.3E-09, simulated 1.2E-07 (-5.6 sigma)
 ```
@@ -198,33 +198,33 @@ The fit (Levenberg–Marquardt) minimises the total χ² over every measured ins
 
 ```
 fit: calibrate parameters against the measured instruments ...
-  fit: chi^2 9346 -> 1611 (4354 points, reduced 0.37), 5 iterations, 25 runs
-  input chirp                               463.968 +- 9.01         (start 300)
-  input energy                          1.42969E-07 +- 3.74E-09     (start 1.2E-07)
-  compressor GDD                           -533.69 +- 8.13         (start -300)
+  fit: chi^2 1.262E+04 -> 1606 (4354 points, reduced 0.369), 7 iterations, 41 runs
+  input chirp                               459.73 +- 7.06          (start 300)
+  input energy                          1.41409E-07 +- 3.45E-09     (start 1.2E-07)
+  compressor GDD                           -529.837 +- 5.88        (start -300)
   fibre_spectrum                     rms error 0.92 % -> 0.76 %
-  ac_out                             rms error 2.28 % -> 0.92 %
-  dscan_out                          rms error 4.65 % -> 1.92 %
-  power_out                          chi^2 31.3 -> 0.0758
-  WARNING: Fit: parameters input chirp and compressor GDD are strongly correlated (-0.989): ...
+  ac_out                             rms error 1.40 % -> 0.92 %
+  dscan_out                          rms error 5.47 % -> 1.92 %
+  power_out                          chi^2 31.3 -> 0.405
+  WARNING: Fit: parameters input chirp and compressor GDD are strongly correlated (-0.964): ...
 ```
 
 | parameter | first guess | fitted (±1σ) | true | deviation |
 |---|---|---|---|---|
-| input chirp | 300 fs² | 464 ± 9 fs² | 450 fs² | 1.6σ |
-| input energy | 120 nJ | 143.0 ± 3.7 nJ | 140 nJ | 0.8σ |
-| compressor GDD | −300 fs² | −534 ± 8 fs² | −520 fs² | 1.7σ |
-| net GDD (chirp + compressor) | 0 | −69.7 fs² | −70 fs² | |
+| input chirp | 300 fs² | 460 ± 7 fs² | 450 fs² | 1.4σ |
+| input energy | 120 nJ | 141.4 ± 3.5 nJ | 140 nJ | 0.4σ |
+| compressor GDD | −300 fs² | −530 ± 6 fs² | −520 fs² | 1.7σ |
+| net GDD (chirp + compressor) | 0 | −70.1 fs² | −70 fs² | |
 
-All three are recovered within 2σ (the net GDD, the best-determined combination, to 0.3 fs²), and the residuals left after the fit are at the noise level of the data. The reduced χ² of 0.37 means the stated σ (3 %) is larger than the actual noise (about 2 %), so the error bars are conservative.
+All three are recovered within 2σ (the net GDD, the best-determined combination, to 0.1 fs²), and the residuals left after the fit are at the noise level of the data. The reduced χ² of 0.37 means the stated σ (3 %) is larger than the actual noise (about 2 %), so the error bars are conservative.
 
 **Why the correlation warning?** The autocorrelator and the d-scan sit after the compressor, so they mostly measure
 the *net* GDD. That is fixed to about ±1.5 fs². Only the spectrum after the plate distinguishes the input chirp from
 the compressor, through how much SPM the chirped pulse makes in the plate, and that is a weaker handle. The fit
-therefore says: the sum is well known, the split less so (±9 fs²). To pin down the split, add an instrument before
+therefore says: the sum is well known, the split less so (±7 fs²). To pin down the split, add an instrument before
 the compressor, such as an autocorrelator or FROG at `plate`.
 
-The energy is correlated with the chirp (+0.85) for a similar reason: more energy and more chirp can produce the
+The energy is correlated with the chirp (+0.80) for a similar reason: more energy and more chirp can produce the
 same SPM. The power meter breaks that tie.
 
 `fit.png` shows the fitted values, the cost per iteration, the correlation matrix and χ² per instrument before and
@@ -237,16 +237,16 @@ covariance (`fit.json → predictions`). This includes instruments that have no 
 
 | prediction | value ± σ | true |
 |---|---|---|
-| pulse after the plate, FWHM (`after_plate.fwhmS`) | 84.5 ± 1.1 fs | 82.9 fs |
-| spectrum after the plate, FWHM (`after_plate.spectralFwhmM`) | 47.01 ± 0.19 nm | 46.98 nm |
-| B-integral in the plate (`plate.bIntegralRad`) | 0.967 ± 0.020 rad | 0.966 rad |
-| input FROG delay marginal, FWHM (`frog_input.delayMarginalFwhmS`) | 80.9 ± 1.3 fs | 79.0 fs |
-| GDD still to remove at the end (`residual.compressorGddS2`) | −86.3 ± 1.4 fs² | −85.7 fs² |
-| best compressed FWHM (`residual.compressedFwhmS`) | 23.77 ± 0.02 fs | 23.75 fs |
-| output FWHM (`compressor.fwhmS`) | 25.18 ± 0.06 fs | 25.12 fs |
+| pulse after the plate, FWHM (`after_plate.fwhmS`) | 79.8 ± 0.8 fs | 78.8 fs |
+| spectrum after the plate, FWHM (`after_plate.spectralFwhmM`) | 46.95 ± 0.20 nm | 46.98 nm |
+| B-integral in the plate (`plate.bIntegralRad`) | 0.962 ± 0.021 rad | 0.966 rad |
+| input FROG delay marginal, FWHM (`frog_input.delayMarginalFwhmS`) | 80.3 ± 1.0 fs | 79.0 fs |
+| GDD still to remove at the end (`residual.compressorGddS2`) | −69.8 ± 1.5 fs² | −69.2 fs² |
+| best compressed FWHM (`residual.compressedFwhmS`) | 23.96 ± 0.02 fs | 24.00 fs |
+| output FWHM (`compressor.fwhmS`) | 24.93 ± 0.05 fs | 24.91 fs |
 | fibre coupling (`fibre_spectrum.samplingTransmission`) | 0.296 % | |
 
-The error bars are 1σ from the linearised parameter covariance. Every prediction is within 1.6σ of the true value; the best compressed FWHM is so tightly constrained (±0.02 fs) that its 0.02 fs difference is about 1σ.
+The error bars are 1σ from the linearised parameter covariance. Every prediction but one is within 1.4σ of the true value; the best compressed FWHM is so tightly constrained (±0.018 fs) that its 0.04 fs difference is 2.5σ.
 
 The plots show these as ±1σ bands on the simulated curves (`<instrument>_simulated_sigma` in `result.npz`).
 

@@ -81,6 +81,22 @@
    "source": "p. 4: < 170 fs inferred"
   },
   {
+   "id": "beam-integrated compressed duration below 170 fs",
+   "kind": "ordering",
+   "a": "compressedBeamFwhmFs_375W",
+   "b": "limit170",
+   "source": "p. 4: < 170 fs inferred"
+  },
+  {
+   "id": "beam-integrated autocorrelation FWHM",
+   "kind": "number",
+   "key": "acBeamFwhmFs_375W",
+   "expected": 200,
+   "tolerance": 0.1,
+   "relative": true,
+   "source": "p. 4: 200 fs measured"
+  },
+  {
    "id": "autocorrelation FWHM",
    "kind": "number",
    "key": "acFwhmFs_375W",

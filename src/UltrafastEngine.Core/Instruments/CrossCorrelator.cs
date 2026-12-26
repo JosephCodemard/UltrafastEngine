@@ -26,6 +26,7 @@ namespace UltrafastEngine.Instruments
         public void Measure(InstrumentContext ctx, InstrumentOutput o)
         {
             var p = ctx.Pulse; var s = ctx.Spec; var g = p.Grid; int n = g.N;
+            Tools.NoteCollapsedField(p, o);
             // ---- the field the device accepts (input polariser)
             var ax = p.TemporalAx(); var ay = p.TemporalAy();
             var axGate = ax; var ayGate = ay;   // the gate is made from the unfiltered field

@@ -79,7 +79,7 @@ namespace UltrafastEngine.Engine
             for (int k = 0; k < _n; k++)
             {
                 var p = output.WithSpectrum(_ax[k], y ? _ay[k] ?? new Complex[gn] : new Complex[gn]);
-                Array.Copy(PulseMetrics.TemporalPower(p), 0, pw, k * gn, gn);
+                Array.Copy(PulseMetrics.BeamPower(p), 0, pw, k * gn, gn);
             }
             rec.AddArray("zsnap_power_w", pw, "W", "temporal power at each z", _n, gn);
             _ax.Clear(); _ay.Clear();

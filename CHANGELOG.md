@@ -2,8 +2,10 @@
 
 ## 1.0.0 (2026-12-25)
 
-**Known limit: time-domain results after a spatial element**
-- Documented: after a radial or cartesian element, power against time, widths, autocorrelations and compression use one area-weighted phase and are not the integral over the beam; `spaceTime.beamIntegratedFwhmS` likewise. Energy and spectra are exact. [Transverse](docs/reference/transverse.md) gives the way to integrate over the beam.
+**Time-domain readings after a spatial element are integrated over the beam**
+- Fixed: after a radial or cartesian element, power against time, widths, peak power, autocorrelations, FROG and d-scan traces, the ideal compressor, `spaceTime.beamIntegratedFwhmS` and the study metrics used one area-weighted phase. They now sum the intensity over the beam, after removing the wavefront curvature and tilt as collimation and steering do ([what is integrated, and what is not](docs/reference/transverse.md#collapse-to-1-d-and-what-the-1-d-quantities-mean)). Energy, spectra and propagation are unchanged, and so is every run whose profile does not change with frequency. Example: a 4 mm fused-silica plate at B = 3 rad and -1000 fs^2 reads 124 fs (before: 203 fs).
+- Added: `PulseMetrics.BeamPower` (C#); a note on the instruments that read the 1-D field where the beam has space-time coupling.
+- Tests: `BeamIntegratedTests` (11).
 
 **Paper replications brought up to date with the engine**
 - Docs: all twelve replications re-run; numbers and figures updated, and statements that the engine cannot do something it can are removed.

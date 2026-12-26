@@ -40,7 +40,7 @@ medium as a Python function, then a medium that is not axisymmetric.
     ```
 
     ```
-      energy 5.001E-06 J (T = 100.02 %), FWHM 196.2 fs (TL 176.3 fs), peak 2.392E+07 W, B = 0.418 rad
+      energy 5.001E-06 J (T = 100.02 %), FWHM 200.6 fs (TL 176.3 fs), peak 2.344E+07 W, B = 0.418 rad
     ```
 
 === "Python"
