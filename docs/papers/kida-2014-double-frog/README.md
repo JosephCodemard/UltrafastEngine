@@ -48,12 +48,12 @@ numpy cross-check, which alone takes 19 s / 80 s).
 |---|---|---|---|
 | engine SHG-FROG + PCGPA: time direction | two groups, twins (p. 3007) | GDD = +195 and -195 fs^2 across 12 seeds | agrees |
 | conventional (SHG then XFROG): wrong-direction retrievals | random (p. 3007) | engine: 5 of 16 wrong (69 % right); numpy: 10 of 16 wrong (37.5 % right) | agrees with "random" within the statistics of 16 starts (the two implementations differ by chance level) |
-| XFROG G error, right ref vs time-reversed ref | 0.4-0.5 % vs 0.9-1.0 % (pp. 3007-3008) | engine: 0.26 % vs 0.54 % (ratio 2.06; paper ratio 1.8-2.5); numpy 0.27 % vs 0.53 % (2.0); absolute values depend on the assumed noise | agrees (ratio) |
-| test pulse FWHM, reversed reference vs right | 34 fs vs 58 fs (p. 3008) | engine: 51.0 fs vs 57.5 fs; the reversed reference gives negative GDD (-280 to -330 fs^2) in 6 of 6 fits; numpy 48-52 | direction agrees (shorter, opposite chirp), magnitude does not |
+| XFROG G error, right ref vs time-reversed ref | 0.4-0.5 % vs 0.9-1.0 % (pp. 3007-3008) | engine: 0.26 % vs 0.54 % (ratio 2.05; paper ratio 1.8-2.5); numpy 0.27 % vs 0.53 % (2.0); absolute values depend on the assumed noise | agrees (ratio) |
+| test pulse FWHM, reversed reference vs right | 34 fs vs 58 fs (p. 3008) | engine: 50.7 fs vs 57.3 fs; the reversed reference gives negative GDD (-280 to -330 fs^2) in 6 of 6 fits; numpy 48-52 | direction agrees (shorter, opposite chirp), magnitude does not |
 | "SHG(ref) + XFROG only" | no improvement, twin appears randomly (p. 3009) | engine `retrieve_multi` with two traces: 16 of 16 right (the direction check reverses the pulses of a run that has not converged); noise-free: 6 of 6 right, G = 2e-4 (see `repro_2.py`); numpy: 37.5 % right | **disagrees: the engine does not show the twin** |
 | double FROG: wrong-direction retrievals | none in six (p. 3008) | **engine `multiFrog`: 0 of 16** (16 of 16 right, both pulses; test GDD within 3.8 %); noise-free G = 2e-4. The numpy version of Fig. 6: 3 of 16 wrong (81 % right) | **agrees with the engine; the numpy algorithm does not reproduce it** |
 | double FROG: G errors | constant over retrievals: SHG 0.5 %, XFROG 0.4 % | engine trace errors of the three traces are the same for the 16 starts to 3 digits in the right-direction group (XFROG 0.18-0.2 %, last trace of the fit; not the paper's metric) | consistent |
-| double FROG: reproducibility of the test FWHM (std over starts) | "no notable difference" (p. 3008) | engine: 1.9 fs (double) vs 2.7 fs (conventional, both directions together); numpy 2.5 vs 3.75 fs | consistent (the spread is at the noise level either way) |
+| double FROG: reproducibility of the test FWHM (std over starts) | "no notable difference" (p. 3008) | engine: 1.9 fs (double) vs 2.7 fs (conventional, both directions together); numpy 3.5 vs 4.1 fs | consistent (the spread is at the noise level either way) |
 | dichroic substrate GDD (test pulse) | 25.6 fs^2 (p. 3009) | **18.2 fs^2** for 3 mm (`repro_1.py`) | **disagrees** (see below) |
 | BBO 5 um at 33.2 deg: sinc^2(dk L/2) for SHG 800 / SHG 1200 / SFG | thin crystal chosen for broad phase matching (p. 3007, qualitative) | 0.97 / 0.90 / 0.90 (type I; its exact phase-matching angles 29.2 / 21.2 / 24.3 deg) | consistent |
 
@@ -116,8 +116,8 @@ Reasons: A = the paper does not specify inputs (assumption); E = erratum or inte
 |---|---|---|---|---|
 | SHG-FROG alone: time direction random | p. 3007 | both signs of GDD (12 seeds) | agrees | none |
 | conventional (SHG then XFROG): random direction | p. 3007 | 69 % (engine), 37.5 % (numpy) of 16 | agrees | statistics of 16 starts |
-| XFROG G with right vs reversed reference | 0.4-0.5 % vs 0.9-1.0 % | 0.26 % vs 0.54 %, ratio 2.06 (paper 1.8-2.5) | agrees (ratio) | A: noise level assumed, so absolute G differs |
-| test FWHM with the reversed reference | 34 fs (right: 58 fs) | 51 fs (57.5 fs) | partly (direction yes, size no) | A: pulse shapes and chirps (the paper's are not Gaussian) |
+| XFROG G with right vs reversed reference | 0.4-0.5 % vs 0.9-1.0 % | 0.26 % vs 0.54 %, ratio 2.05 (paper 1.8-2.5) | agrees (ratio) | A: noise level assumed, so absolute G differs |
+| test FWHM with the reversed reference | 34 fs (right: 58 fs) | 51 fs (57.3 fs) | partly (direction yes, size no) | A: pulse shapes and chirps (the paper's are not Gaussian) |
 | double FROG: no wrong-direction result in 6 | p. 3008 | engine 16 of 16 right; numpy Fig.-6 clone 13 of 16 | agrees (engine) | numpy algorithm details (start, step order) not given in the paper (A) |
 | ref SHG + XFROG only: twin appears randomly | p. 3009 | 100 % right, noise-free 100 % | no | the engine's direction check (`twinCheck`) removes the twin; `repro_2.py` |
 | double FROG G errors constant and equal across retrievals | 0.5 / 0.4 % | trace errors equal across starts to 3 digits | agrees | metric differs |
@@ -125,7 +125,7 @@ Reasons: A = the paper does not specify inputs (assumption); E = erratum or inte
 | BBO 5 um phase matching at 33.2 deg | qualitative | sinc^2 0.90-0.97 | agrees | none; type I assumed (A) |
 
 **Overall.** With the new `xfrog` instrument and `multiFrog` retrieval the engine reproduces the paper's central claim: the double FROG removes the
-SHG time-direction ambiguity in every start (16 of 16 here, 6 of 6 as in the paper), the XFROG error doubles with the reversed reference (ratio 2.06
+SHG time-direction ambiguity in every start (16 of 16 here, 6 of 6 as in the paper), the XFROG error doubles with the reversed reference (ratio 2.05
 against 1.8-2.5), and the conventional route is a coin flip. Partly reproduced: the size of the pulse-shape error with a reversed reference (51 vs 34 fs),
 because our pulses are Gaussians with assumed chirps; the behaviour of the two-trace subset (ours is always right with the direction check, not random). Not reproduced: the substrate
 GDD, which the engine gets right for 3 mm of fused silica, so the paper's number needs a different glass path. To close the gap one would need the

@@ -134,6 +134,10 @@
    "expected": 0,
    "tolerance": 1.0,
    "source": "cellMode empty-cell mode, radial propagation of a 1 nJ pulse: spread of the glass beam radius over 6 bounces (um)"
-  }
+  },
+  {"id": "meniscus substrates, bandwidth at 354 W out (nm)", "kind": "number", "key": "meniscus_bwOuterNm_354W", "expected": 13.4, "tolerance": 1.0, "hard": false, "source": "p. 3"},
+  {"id": "meniscus substrates, bandwidth at 375 W out (nm)", "kind": "number", "key": "meniscus_bwOuterNm_375W", "expected": 13.5, "tolerance": 1.0, "hard": false, "source": "p. 4"},
+  {"id": "meniscus substrates, bandwidth at 446 W out (nm)", "kind": "number", "key": "meniscus_bwOuterNm_446W", "expected": 16.1, "tolerance": 1.0, "hard": false, "source": "p. 3"},
+  {"id": "meniscus cell, linear: the empty-cell mode keeps its radius at every bounce (spread, um)", "kind": "number", "key": "meniscus_linearRadiusSpreadUm", "expected": 0.0, "tolerance": 2.0, "source": "analytic (ray matrices)"}
  ]
 }

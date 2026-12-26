@@ -31,7 +31,8 @@ pulse entering each gap (rule fixed in advance; first bounce 42.7 MW, mean 36.9 
 * The effective mirror curvature 350 mm is inferred: a symmetric two-mirror cell with 540 mm distance and R = 350 mm has a
   459 um mode on the mirrors, the 460 um of the paper (with the 26 mm of glass in the empty cell the helper gives 477 um).
 * The bandwidth uses the paper's definition (half maximum on the outer slopes of the outer peaks), not the FWHM.
-* Compression is a pure GDD (the paper's dispersive mirrors); the optimum is searched, not set.
+* Compression is a pure GDD (the paper's dispersive mirrors); the optimum is searched, not set. It acts on the 1-D pulse of the run (spectrum
+  summed over the beam, one spectral phase), not on each radius of the beam separately.
 * The carrier is the requested 1030 nm (`grid.snapCarrier: false`); the engine default snaps it onto the frequency lattice (see the launch comparison below).
 
 ![Spectra and compressed pulse](figures/spectra-compression.png)
@@ -81,6 +82,32 @@ Trial launch (the empty-cell mode) against the Kerr-matched launch used in the c
 The engine's default carrier snapping (`snapCarrier` true) puts a lattice bin on the requested carrier and gives the same bandwidth, TL and B
 (to 0.5 %) as `snapCarrier: false` on the trial launch. This cell has no aperture, and the adaptive stepper runs at tolerance 1e-6.
 
+## Meniscus substrates
+
+The paper's mirrors are concave-convex: the glass carries a concave AR face and a convex HR face, both of radius 350 mm. This run
+models that directly (`faces.front.radiusOfCurvatureM`, a mirror seen inside glass, 13 mm on the way in and 13 mm on the way out), so
+no effective mirror curvature is inferred and there is no air gap between glass and mirror. The launch beam is the mode of the empty
+cell from ray matrices; a 1 nJ run keeps its radius at every bounce (spread 0.13 um). Both readings of the 540 mm mirror distance are
+run.
+
+| quantity | paper | 540 mm of air | 514 mm of air (glass inside the 540 mm) | lumped model (above) |
+|---|---|---|---|---|
+| bandwidth 354 / 375 / 446 W (nm) | 13.4 / 13.5 / 16.1 | 12.1 / 12.9 / 15.0 | 14.1 / 14.8 / 17.4 | 13.7 / 14.3 / 17.1 |
+| TL 354 / 446 W (fs) | 160 / 140 | 168 / 144 | 150 / 126 | 153 / 129 |
+| B at 354 / 446 W | about 5 pi at maximum | 4.6 pi / 5.7 pi | 5.8 pi / 7.9 pi | 5.4 pi / 6.8 pi |
+| beam radius in the glass (um) | 460 without Kerr | 461-550 | 423-565 | 443-569 |
+| output M2 354 / 446 W (input 1.0) | 1.14 x 1.12 at 354 W (input 1.17 x 1.05); worse above 400 W | 1.02 / 1.03 | 1.07 / 1.25 | not computed |
+
+The paper's bandwidths lie between the two readings (within 10 %). Nothing was fitted. In the 514 mm reading M2 grows above 354 W,
+the trend the paper reports; in the 540 mm reading it does not.
+
+Sensitivities at 375 W, 540 mm: an input radius enlarged for M2 = 1.11 changes the bandwidth from 12.9 to 12.8 nm (this scales the
+Gaussian; it is not a multimode beam). 96 instead of 192 stored spectral samples changes it by 0.1 nm. A thermal lens changes it
+strongly: with dn/dT = 1e-5 /K (assumed), the paper's 20 K at 500 W scaled to 375 W, and a Gaussian temperature profile of 5 mm radius
+(assumed) in every glass pass, the bandwidth drops to 9.7 nm and the beam grows to 1.2 mm. The launch beam was not matched again for
+this case, as the experimenters did. The width and depth of the real temperature profile are not given, so this shows only that
+thermal lensing matters, as the paper says.
+
 ## Kerr-matched mode against what the radial model needed
 
 * **Mapping check (linear).** Launching the radial model with the helper's empty-cell mode at 1 nJ keeps the glass radius at 476.8 um on every bounce (spread 0.13 um): waist, waist
@@ -95,14 +122,15 @@ The engine's default carrier snapping (`snapCarrier` true) puts a lattice bin on
   grows to 1.11 mm with B = 117 rad and a 49 nm bandwidth (and with the empty-cell mode launch: 1.04 mm, 120 rad). Starting at a symmetric-plate helper mode the radius follows the helper for
   about 7 bounces, then grows (12-bounce run: 455 -> 715 um, for the helper mode at P = 0, 0.5 and 1 times the mean peak power alike). So the divergence is not a launch mismatch: the cell is near
   the edge of its stability range, and a fixed point of the thin-lens map is no guarantee of a stable run (the helper does not analyse the stability of the nonlinear map; its model is the pulse peak only).
-  It stays a statement about our simplified geometry and not about the paper's cell.
+  It is a statement about the lumped geometry only: with the meniscus substrates modelled (next section) the 514 mm reading is stable.
 
 ## Caveats and sensitivities (full tier)
 
 * **The agreement depends on geometry the paper does not give.** With the glass in addition to the 540 mm air gap the beam in the
   glass stays between 447 and 553 um over 36 bounces. When the 26 mm of glass sit inside the 540 mm (air gap 514 mm) the cell is unstable in the radial
   model (see above). The 540 mm reading was tried first and the 514 mm reading second; neither was adjusted. The real cell has a meniscus
-  substrate lens and was mode-matched at 375 W; we do not model that, so the stable window is a property of our simplified geometry, not a check of the paper's.
+  substrate lens and was mode-matched at 375 W. The meniscus run below models the lens, and with it both mirror-distance readings are
+  stable, so the instability belongs to the lumped model and not to the paper's cell.
 * **1-D on-axis model**: 29 nm at 375 W against 14 nm in the beam-integrated radial model. The spectrometer saw the whole beam;
   an on-axis plane-wave model is not a valid comparison for these bandwidths.
 * **Mirror GDD +-100 fs2** (the paper's stated spread): -300 fs2 gives 13.8 nm, -500 fs2 gives 15.2 nm at 375 W.
@@ -118,11 +146,15 @@ The engine's default carrier snapping (`snapCarrier` true) puts a lattice bin on
 
 ## What does not reproduce / what is left
 
-Nothing in the table disagrees beyond its tolerance. Not modelled, and not checked: M2 and mode overlap versus power, thermal lensing
-(20 K in the substrates), the coupling prisms, the measured spectral shapes (in the figures, not used), a re-optimised mode match at
-each power, and the AR/HR split of the 9 % loss (taken as even per bounce).
+The meniscus run gives 12.1 and 15.0 nm at 354 and 446 W, 1.3 and 1.1 nm below the paper (soft checks, outside 1 nm). Not modelled,
+and not checked: mode overlap against power, a measured thermal profile, the coupling prisms, the measured spectral shapes (in the
+figures, not used), a re-optimised mode match at each power, a partially coherent input, and the AR/HR split of the 9 % loss (taken
+as even per bounce).
 
 ## How well the science matched
+
+The compressed duration and autocorrelation are read from the pulse after a radial cell, which carries one area-weighted
+phase and is not the integral over the beam ([what the 1-D quantities mean](../../reference/transverse.md#collapse-to-1-d-and-what-the-1-d-quantities-mean)).
 
 | quantity | paper | ours | verdict | most likely reason |
 |---|---|---|---|---|
@@ -136,12 +168,13 @@ each power, and the AR/HR split of the 9 % loss (taken as even per bounce).
 | B-integral at 446 W | ~5 pi | 6.8 pi | partly | the paper estimates B from measured beam radii (no Kerr-lens or M2 model, no spectrum-integrated number): assumption; ours is the sum of the on-axis peak B in the radial model |
 | peak power over critical | > 1 | 10 | agrees | -- |
 | Kerr-matched mode | 460 um without Kerr (p. 2) | 459 um (air-only) / 477 um (with 26 mm of glass) empty; 540 / 465 um matched | agrees | the mapping of the real meniscus substrate to R = 350 mm is an assumption (the paper's curvature digits are garbled in the source) |
-| stability window of the cell | works (experiment) | 540 mm air gap stable; 514 mm air gap unstable | not comparable | engine limitation (our substrate lens is lumped into a thin mirror; no meniscus lens, no M2); the paper does not give the glass position |
+| stability window of the cell | works (experiment) | meniscus substrates: both readings stable (lumped mirror: 514 mm unstable) | agrees | |
+| output M2 | 1.14 x 1.12 at 354 W, worse above 400 W | 1.02-1.03 (540 mm), 1.07-1.25 (514 mm) from a perfect input | partly | the input beam's real shape, the thermal lens and the glass position are not known |
 
 **Overall judgement.** The engine reproduces the headline numbers of this paper (bandwidth at three powers within 1 nm, compression to ~150 fs, B and peak power) with a cell
 geometry that is inferred, not given. The result does not depend on the launch beam: the Kerr-matched mode and the trial value give the same spectra to 0.2 nm, so the model's weak points are the geometry
-(radius of curvature, where the glass sits, no meniscus lens) and the measured spectral shape, not the solver. To close the remaining gap one needs the actual substrate/mirror prescription,
-the measured input spectrum and the compressor's GDD curve, and a stability analysis of the Kerr-matched mode for the 514 mm reading.
+(where the glass sits), the thermal lens and the measured spectral shape, not the solver. To close the remaining gap one needs the mirror
+spacing as built, the substrate temperature profile, the measured input spectrum and the compressor's GDD curve.
 
 ## Run
 

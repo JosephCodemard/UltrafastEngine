@@ -6,15 +6,17 @@
 
 What is reproduced (the paper is a review; most headline numbers are detector specifications and are NOT checks):
 
-1. Time-to-space geometry (eqs. (1), (2), pp. 3-4). The engine has no single-shot (crossing-beam + camera / fibre array) cross-correlator
-   instrument, so the window T/W = (n_T sin a + n_S sin b)/c and the resolution dtau = L/c (n_T cos a - n_S cos b) are evaluated
-   here from the engine's own non-collinear phase-matching calculator (indices, internal angles a, b of the two inputs to the
-   sum wave): BBO type-I SFG 800 + 400 nm and 1053 + 526.5 nm, and PPLN first-order QPM (period 6 um, 800 nm + 3.3 um).
-2. Fig. 4c (p. 5): replicas of the sampling pulse from a 1.1 mm BK7 plate. A Branched engine system: beam splitter -> PT arm
-   (delay) and sampling arm (SHG in BBO, then the BK7 plate with ghosts) -> SFG in BBO (collinear 1-D model); the PT delay is
-   scanned with `study` (energy of the sum wave). Spacing 2 n_g d / c and levels R^(2k) are checked against the engine.
+1. Time-to-space geometry (eqs. (1), (2), pp. 3-4): the window T/W = (n_T sin a + n_S sin b)/c and the resolution
+   dtau = L/c (n_T cos a - n_S cos b) from the engine's non-collinear phase-matching calculator (indices, internal angles a, b of the
+   two inputs to the sum wave): BBO type-I SFG 800 + 400 nm and 1053 + 526.5 nm, and PPLN first-order QPM (period 6 um, 800 nm +
+   3.3 um; the instrument's sampling pulse is the pulse or its second harmonic, so the PPLN case is analytic only).
+2. Fig. 4c (p. 5): replicas of the sampling pulse from a 1.1 mm BK7 plate: the third-order `crossCorrelator` with the plate (three
+   ghost orders) in its `gateArm`, so it acts on the second-harmonic gate only. Spacing 2 n_g d / c and levels R^(2k).
 3. The engine's third-order `crossCorrelator` instrument with a 1 ps delay resolution and a 105 dB floor (the 3e10 dynamic range,
    p. 6): pre-pulses of 1e-6, 1e-9 and 1e-11 are read from the trace (the last is below the floor).
+4. The `singleShotCorrelator` instrument: window, resolution and time-to-space mapping.
+5. The paper's artefacts and their cures (Sec. 3.3) with the instrument's detection keys: crystal-face ghosts
+   (`faceReflections`), air scatter (`airScatterFraction`), the 1e-4, 2 mm stripe filter and a 100-fibre array.
 """
 import math
 import os
@@ -252,6 +254,45 @@ N["ss_curve_signal_db"] = {"x": x * 1e3, "y": 10 * np.log10(np.maximum(ideal / i
 # (c) area conservation (engine self-check of the instrument)
 N["ss_area_over_expected"] = v_p["areaMeasuredWSquaredS"] / v_p["areaExpectedWSquaredS"]
 N["ss_window_coverage"] = v_p["windowCoverage"]
+
+# ---------------------------------------------------------------------------------------------- 5. detection artefacts (Sec. 3.3)
+W_D, ANG_D, L_D = 0.016, 34, 1.5e-3                # beam width (assumption, about the 50 ps window of p. 9), angle, crystal length
+def det(pre=None, **kw):
+    r, v = ss_run(800e-9, ANG_D, W_D, L_D, pre=pre, fw=50e-15, points=4096, **kw)
+    x_, s_ = np.asarray(r["ss_x_m"]), np.asarray(r["ss_signal"])
+    return r, v, x_, s_ / s_.max()
+
+# (a) crystal faces: ghosts of the two pulses (paper p. 7: spikes at about +-15 ps)
+_, vg_, _, _ = det(faceReflections=True)
+N["ghostDelayPt_ps"] = vg_["ghostDelayPtS"] * 1e12
+N["ghostDelaySampling_ps"] = vg_["ghostDelaySamplingS"] * 1e12
+N["ghostIntensityPt"], N["ghostIntensitySampling"] = vg_["ghostIntensityPt"], vg_["ghostIntensitySampling"]
+N["ghostLengthFor15ps_mm"] = L_D * 15e-12 / vg_["ghostDelayPtS"] * 1e3
+# (b) air scatter at the paper's upper level, 1e-6 of the peak (p. 6); the scattered fraction is chosen to give that floor
+_, v0_, _, _ = det(airScatterFraction=1e-4)
+FRAC = 1e-4 * 1e-6 / v0_["scatterFloorRelative"]
+N["scatterFraction_forFloor1e-6"] = FRAC
+WEAK = [(-20e-12, 1e-7)]                            # a pre-pulse ten times below the scatter floor
+STRIPE = dict(stripeWidthM=2e-3, stripeTransmission=1e-4, stripeCorrection=True)   # the paper's filter (p. 6)
+traces = {}
+for tag, kw in (("clean", {}), ("scatter", dict(airScatterFraction=FRAC)), ("stripe", dict(airScatterFraction=FRAC, **STRIPE))):
+    _, v_, x_, s_ = det(pre=WEAK, **kw)
+    sl_ = v_["delayPerPositionSPerM"]
+    N["prePulse1e-7_%s" % tag] = float(s_[np.abs(x_ - WEAK[0][0] / sl_) < 3e-4].max())
+    N["level_m10ps_%s" % tag] = float(s_[np.abs(x_ + 10e-12 / sl_) < 3e-4].max())
+    traces[tag] = (x_ * sl_ * 1e12, s_)
+N["stripeFloorGain"] = N["level_m10ps_scatter"] / N["level_m10ps_stripe"]
+# (c) the fibre array: 100 channels (p. 5); pitch = width / 100 and a core of half the pitch are assumptions
+_, vf_, _, _ = det(fibreCount=100, fibrePitchM=W_D / 100, fibreCoreM=W_D / 200)
+N["fibreStep_ps"] = vf_["fibrePitchDelayS"] * 1e12
+N["fibreStep_over_window_over_100"] = vf_["fibrePitchDelayS"] / (vf_["windowS"] / 100)
+
+fig, ax = p.figure(width_in=7.6, height_in=4.2)
+for tag, col, lab in (("scatter", ORANGE, "air scatter, floor 1e-6"), ("stripe", AQUA, "with the 1e-4 stripe filter (divided out)"), ("clean", BLUE, "no scatter")):
+    ax.semilogy(traces[tag][0], np.maximum(traces[tag][1], 1e-16), color=col, lw=1.1, label=lab)
+ax.semilogy([-20], [1e-7], "D", color=REF, label="injected pre-pulse, 1e-7")
+ax.set(xlabel="delay (position x slope) (ps)", ylabel="signal / main peak", ylim=(1e-12, 3)); ax.legend(fontsize=8, loc="upper right")
+p.save(fig, "single-shot-artefacts")
 
 # ---------------------------------------------------------------------------------------------- figures
 fig, axs = p.figure(ncols=2, width_in=10.5, height_in=4.0)

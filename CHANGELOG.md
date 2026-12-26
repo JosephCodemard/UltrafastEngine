@@ -2,6 +2,13 @@
 
 ## 1.0.0 (2026-12-25)
 
+**Known limit: time-domain results after a spatial element**
+- Documented: after a radial or cartesian element, power against time, widths, autocorrelations and compression use one area-weighted phase and are not the integral over the beam; `spaceTime.beamIntegratedFwhmS` likewise. Energy and spectra are exact. [Transverse](docs/reference/transverse.md) gives the way to integrate over the beam.
+
+**Paper replications brought up to date with the engine**
+- Docs: all twelve replications re-run; numbers and figures updated, and statements that the engine cannot do something it can are removed.
+- Added to the replications: radial (beam-averaged) XPW (Kaur); tilted faces and the focused far field (Maker); the single-shot correlator's ghosts, scatter floor and fibres (Ma); absorbing silver films (Perot); spatial chirp and two separate gratings (Treacy); meniscus mirror substrates, which remove the instability of the lumped model (Schulte); gain bandwidth (Dubietis); a Gaussian beam in the CS2 cell (Liu).
+
 **Installation: fixes and one guide with three routes**
 - Fixed: the NativeAOT wheel (`python-native`) listed no plugin and held none of their Python modules; `uf.plugins.installed()` now lists `gpu`, `hitran`, `ao`, `coatings` and `fitting`, and `uf.plugins.module` returns their modules.
 - Fixed: `pip install` from the git URL produced a package without an engine; a wheel build from sources alone now stops and says how to install. `pip install -e` is unchanged.

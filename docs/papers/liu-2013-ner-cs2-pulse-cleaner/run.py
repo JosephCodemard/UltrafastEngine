@@ -12,7 +12,8 @@ CS2 (now a built-in material, used in section 4 of main()).  The paper's Eq. (1)
     refractiveindex.info (CC0): n^2 = 1 + 1.50387 l^2 / (l^2 - 0.03049), l in um.  NOT from either paper.
   * n2 = 3e-19 m^2/W: the value the paper quotes (p. 1838, "n2 = (3 +- 0.6) 1e-19 m^2/W", citing Ganeev 2004), used as an
     instantaneous (electronic-like) Kerr effect, which is what the paper's Eq. (1) assumes.  No delayed response (see README).
-1-D plane wave: the spatial model (self-focusing, P/Pcr ~ 1e5 in the experiment) is not part of the paper's Eq. (1) either.
+Sections 1-4 are 1-D plane wave, as the paper's Eq. (1) is. Section 5 runs the experiment case in the radial model with a Gaussian beam
+whose peak intensity follows from the paper's 6 mJ, 70 fs and 320 GW/cm2 (radius 4 mm).
 
 Conventions: B = the B-integral of LINEAR light at the same peak intensity (summary bIntegralRad, k0 n2 I0 L).
 The paper never defines phi_SPM for elliptical light; the mapping to B is derived below and checked, not fitted.
@@ -142,6 +143,36 @@ def split_step_check(ch, b, steps=400):
     ps = np.abs(a) ** 2
     return {"peak": float(abs(ps.max() - pe.max()) / pe.max()), "fwhm": float(abs(fwhm(t, ps) - fwhm(t, pe)) / fwhm(t, pe)),
             "fwhmEngineFs": fwhm(t, pe) * 1e15, "fwhmSplitStepFs": fwhm(t, ps) * 1e15}
+
+
+W_BEAM = 4.0e-3      # 1/e^2 radius: 0.94 E / (tau I0) = 0.25 cm2 = pi w^2 / 2 for 6 mJ, 70 fs, 320 GW/cm2
+
+
+def radial(ch, alpha, b):
+    """The chain with the CS2 cell in the radial model and a Gaussian beam of peak intensity set by b. Returns the energy
+    transmissivity and the FWHM of the output 1-D pulse (integrated spectrum, area-weighted phase)."""
+    s = system(alpha, ch.lam, ch.length, builtin=ch.builtin)
+    cell = s["elements"][1]
+    cell["beam"] = {"kind": "gaussian", "w0M": W_BEAM, "zWaistM": 0.0}
+    cell["transverse"] = {"model": "radial", "points": 48}
+    r = uf.run(s, spec(ch.lam, ch.tau, b / ch.b_per_j * (W_BEAM / 100e-6) ** 2, ch.n, ch.window))
+    t = np.asarray(r["output_time_s"])
+    p = np.asarray(r["output_power_x_w"]) + np.asarray(r["output_power_y_w"])
+    return r.summary["totals"]["energyTransmission"], fwhm(t, p)
+
+
+def beam_average(ch, alpha, b, nodes=24):
+    """The same beam without diffraction, built from 1-D runs: at each radius the pulse sees u = I(r)/I0 times the peak intensity,
+    and a Gaussian beam's area element goes as du/u. Returns the energy transmissivity and the FWHM of the power integrated over
+    the beam."""
+    u, w = np.polynomial.legendre.leggauss(nodes)
+    u, w = (u + 1) / 2, w / 2
+    power_t, trans = 0.0, 0.0
+    for ui, wi in zip(u, w):
+        t, pin, pout = ch.run(alpha, b * ui)
+        power_t = power_t + wi * pout / pin.max()
+        trans += wi * pout.sum() / pin.sum()
+    return float(trans), fwhm(t, power_t)
 
 
 def anisotropic_fraction_check():
@@ -332,6 +363,21 @@ def main():
     num["builtinGridWarningsAtTopIntensity"] = float(sum("Grid" in w for w in rg.summary["warnings"]))
     # anisotropicFraction acts on a delayed response of kind 'expression', and 1.5 (purely orientational) is accepted (fixed)
     num.update(anisotropic_fraction_check())
+    # ---------------- 5. a Gaussian beam: radial model, checked against the average of 1-D runs over the beam
+    num["radialTAt320"], w_rad = radial(ex, 12.5, b320)
+    num["radialFieldWidthAt320Fs"] = w_rad * 1e15
+    num["averageTAt320"], w_av = beam_average(ex, 12.5, b320)
+    num["averageWidthAt320Fs"] = w_av * 1e15
+    num["radialOverAverageT"] = num["radialTAt320"] / num["averageTAt320"]
+    if not p.fast:
+        rad_t = [radial(ex, 12.5, k_n2 * g * 1e13)[0] for g in ints_b]
+        num["radialSweepPeakIntensityGWcm2"] = peak_x(ints_b, rad_t)
+        num["radialSweepPeakT"] = float(max(rad_t))
+        num["radialBuiltinTAt320"], _ = radial(bi, 12.5, b320)
+        t_av, w_av = beam_average(bi, 12.5, b320)
+        num["averageBuiltinTAt320"], num["averageBuiltinWidthAt320Fs"] = t_av, w_av * 1e15
+        num["curveRadialSweep"] = {"x": ints_b, "y": np.array(rad_t)}
+
     num["curveBuiltinSweep"] = {"x": ints_b, "y": tb_bi}
     num["curveEng"] = {"x": alphas, "y": eng[:, int(np.argmin(np.abs(bs - 4 * math.pi)))]}
     num["curveSweep"] = {"x": ints, "y": s0}
@@ -341,7 +387,10 @@ def main():
     fig, ax = p.figure(2, 1, 9.6, 3.9)
     ax[0].plot(ints_b, tb_us, color=BLUE, label="user CS2: instantaneous n2 = 3e-19 (paper's Eq. 1 model)")
     ax[0].plot(ints_b, tb_bi, color=ORANGE, label="built-in CS2: + delayed orientational part")
+    if "curveRadialSweep" in num:
+        ax[0].plot(ints_b, num["curveRadialSweep"]["y"], color=AQUA, label="user CS2, Gaussian beam (radial model)")
     ax[0].axvline(320, color=REF, ls="--", lw=1)
+    ax[0].plot([320], [0.30], "s", color=REF, label="paper: 30 % measured")
     ax[0].set_xlabel("peak intensity of linear light (GW/cm2), electronic n2 = 3e-19")
     ax[0].set_ylabel("energy transmissivity (engine)")
     ax[0].legend(fontsize=7, loc="lower right")

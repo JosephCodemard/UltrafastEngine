@@ -14,7 +14,7 @@ rotated and transmitted. Reported: internal efficiency (energy after / before th
 69 % at 420 mbar for eps 0.18, with 5.8 fs nearly transform-limited pulses after compression and a contrast gain of at least 3
 orders. The second half of the paper uses cross-polarised wave generation (XPW) in two 600 um BaF2 plates (65 % internal).
 
-## What we model, and what we cannot
+## What we model
 
 * **NER: modelled.** `run.py`: 1 mJ, 30 fs Gaussian, 12 passes of 3 m argon with 1 % loss per mirror; QWP1 as the ideal input
   ellipse (eps = tan alpha), QWP2 the inverse plate, polariser crossed with the input; efficiency computed from the engine's output
@@ -27,9 +27,10 @@ orders. The second half of the paper uses cross-polarised wave generation (XPW) 
   given peak power and gas pressure (docs/reference/components.md, "Multi-pass cell mode"). `run.py` uses it for the stated mirrors
   (R = 1.5 m) with a mirror distance of 2.9 m (our reading of "about 3 m", see below) and the 31 GW peak power of the first pass.
 * **XPW: modelled with the engine's cubic Kerr tensor.** Built-in `BaF2` (Li 1980 index; n2 = 2.0e-20 m2/W and the anisotropy
-  sigma = -1.2 are literature values, not verified here), `kerrCutAxis` and `kerrAzimuthDeg` on the element. 1-D plane wave only (the engine
-  rejects the cubic term in a radial model): two 600 um plates per pass, constant beam radius, 4 % loss per pass. No free-space diffraction,
-  no Kerr lens, no average over the beam profile: this is the efficiency of the beam centre.
+  sigma = -1.2 are literature values, not verified here), `kerrCutAxis` and `kerrAzimuthDeg` on the element. Two 600 um plates per pass,
+  4 % loss per pass. Run twice: in 1-D (the efficiency of the beam centre) and in the radial model (`physics.transverse`), which
+  holds both polarisations and averages over a Gaussian beam of the same radius, with each plate's Kerr lens. Neither has free space
+  between the plates, because the paper does not give the geometry.
 
 ![NER efficiency](figures/efficiency.png)
 
@@ -57,8 +58,8 @@ The NER numbers are from the 1-D plane-wave run (argon, 800 nm).
 | Kerr-matched mode at 350 mbar, 31 GW | the experiment worked there | none exists above 0.2 of the peak power (argon P_cr = 29 GW at 350 mbar); a mode exists at full power only up to ~60 mbar |
 | BaF2 P / P_cr | ~5e3 (p. 7) | 9.6e3 with the built-in n2 = 2.0e-20 (literature value); 5e3 would need n2 = 3.8e-20 |
 | XPW optimum input angle | 64.5 deg "to the optical axes", holographic cut (p. 8) | tensor, [011] cut: 25.5 deg from [100] = 64.5 deg from [01-1] (engine peak 25.5 deg); [001] cut: 22.5 deg |
-| XPW internal efficiency, 16 passes | 65 % (simulated), 57 % measured (p. 8) | depends on the beam radius at the plates, which is not given consistently: 26 % at 0.84 mm (stated waist 330 um, plates 1 m away), 52 % at 1.41 mm, 53 % at 2.5 mm; best pass count 1-4 for the smaller beams, up to 66 % |
-| XPW overall efficiency | 28 % measured, 34 % (p. 8, 10) | 14 % / 27 % / 28 % for the same three beams |
+| XPW internal efficiency, 16 passes | 65 % (simulated), 57 % measured (p. 8) | radial beam average: 45 % at 0.84 mm (stated waist 330 um, plates 1 m away), 47 % at 1.41 mm, 24 % at 2.5 mm; 1-D beam centre: 26 / 52 / 53 % |
+| XPW overall efficiency | 28 % measured, 34 % (p. 8, 10) | radial: 24 / 24 / 13 % for the same three beams (1-D: 14 / 27 / 28 %) |
 
 ## XPW and the 64.5 deg angle
 
@@ -78,16 +79,30 @@ axis, and it does not name the cut index. The engine's tensor gives, at low conv
 
 *Left: XPW energy fraction against the input angle for the two cuts at low conversion (B = 0.05 per mm), normalised; dotted: tensor
 optimum; grey: the paper's 64.5 deg. Right: internal XPW efficiency (XPW energy / output energy) against the number of passes through two
-600 um BaF2 plates, [011] cut at 25.5 deg, three assumed beam radii at the plates; paper's 65 % (simulated) and 57 % (measured) at 16 passes.*
+600 um BaF2 plates, [011] cut at 25.5 deg, three assumed beam radii at the plates, 1-D (solid) and radial beam average (dashed); paper's
+65 % (simulated) and 57 % (measured) at 16 passes.*
 
-**Efficiency against passes.** The plates sit in a strong B regime (5.9 rad per pass at 0.84 mm radius, 2.3 rad at 1.41 mm, 0.8 rad at 2.5 mm; 31 GW
+**Averaged over the beam.** The radial model gives, after 16 passes in the [011] cut:
+
+| plate beam radius | 1-D (beam centre) | radial (beam average) | radial, [001] cut |
+|---|---|---|---|
+| 0.84 mm | 26 % | 45 % | 26 % |
+| 1.41 mm | 52 % | 47 % | 28 % |
+| 2.5 mm | 53 % | 24 % | 19 % |
+
+At low conversion the radial share is exactly 1/3 of the 1-D share, as the Gaussian average of I^2 requires (a hard check). At strong
+B the wings of the beam convert while the centre has converted back, so the average depends less on the radius: 45-47 % for the two
+smaller radii, below the paper's 65 % (simulated) and 57 % (measured). Nothing was fitted. The frequency sampling of the radial
+profile (96 frequencies) leaves warnings at these B values; doubling it moves the numbers by up to 0.012. In a radial run the reported
+x and y outputs each carry their own energy exactly, but their beam shapes differ, so `run.py` turns the crystals and reads the y
+share instead of projecting the fields onto a turned axis.
+
+**Efficiency against passes.** The following describes the 1-D runs. The plates sit in a strong B regime (5.9 rad per pass at 0.84 mm radius, 2.3 rad at 1.41 mm, 0.8 rad at 2.5 mm; 31 GW
 peak power). At the large B the conversion saturates and goes back into the fundamental, so the curves oscillate with the pass number.
 Only the largest radius gives a monotonic rise to about the paper's 16-pass value. The beam radius at the plates cannot be derived from the paper:
 a 330 um waist and plates 1 m away give 0.84 mm (B too large), "4 mm on the end mirrors" does not fit R = 1.5 m (1.2 mm radius at 1.5 m
-from a 330 um waist). The three radii are a sensitivity scan, **not** a fit: nothing was chosen to match 65 %. The result that survives: the
-[011] cut beats the [001] cut at every beam size we tried (internal 52 % against 9 % after 16 passes at 1.41 mm), as the paper's use of the
-holographic cut implies. A plane-wave centre-of-beam model overestimates the conversion of a Gaussian beam; the paper's 65 % is a spatial
-simulation.
+from a 330 um waist). The three radii are a sensitivity scan, **not** a fit: nothing was chosen to match 65 %. The result that survives: the [011] cut beats the [001] cut at every beam size we tried (radial: 47 % against 28 % after 16 passes at
+1.41 mm), as the paper's use of the holographic cut implies.
 
 ## Kerr-matched cell mode
 
@@ -113,7 +128,8 @@ show: with the stated mirrors and a 3 m cell, the beam that the paper describes 
 the NER peaks depends on a Kerr-matched mode the paper does not specify. Feeding the 2.9 m cell's empty-mode caustic (and the Kerr-matched mode where
 it exists) into the NER pass puts the efficiency maximum at 60-80 mbar (62 % at 80 mbar), 4-6 times below the paper's 350 mbar, in the same
 direction as the 450 um caustic (100 mbar), while the constant 1.45 mm beam gives 1.55 bar. The paper lies between the two kinds of reading; none lands on 350 mbar.
-No radial run was made for the NER stage (the vector NER + radial model is not set up here).
+No radial run was made for the NER stage: the waveplate and polariser behind it would have to act on the whole beam profile, and the
+1-D output fields of a radial run cannot be projected onto other axes (see XPW).
 
 ## What does not reproduce
 
@@ -134,8 +150,8 @@ No radial run was made for the NER stage (the vector NER + radial model is not s
   the 450 um caustic 3.7 fs, the 2.9 m cell 2.4 fs. Again the geometry decides.
 * **Contrast.** With the quoted leak of 5e-3 (read as a power leak) the improvement is limited to ~160 (2.2 orders), less than
   the reported >= 3 orders. The reading of "5e-3" (power or field, polariser quality of the rotated beam) is not stated.
-* **XPW efficiency 65 % at 16 passes** is reproduced only for a plate beam radius the paper does not give (see above); with the geometry it states
-  (0.84 mm) we get 26 %.
+* **XPW efficiency 65 % at 16 passes** is not reached: the radial average gives 45 % at the stated geometry (0.84 mm) and 47 % at
+  1.41 mm. The beam radius at the plates, the spacing of the plates and the values of n2 and sigma are not given or not verified.
 
 ## How well the science matched
 
@@ -151,20 +167,20 @@ No radial run was made for the NER stage (the vector NER + radial model is not s
 | 2.9 mm beam on the mirrors | 2.9 mm | 2.87 mm (d = 2.9 m) | agrees | assumption d = 2.9 m (the paper says "about 3 m") |
 | waist 450 um | 450 um | 262 um | does not | paper erratum / internal inconsistency (confocal limit 437 um); not a Kerr-matched value either |
 | XPW optimum angle 64.5 deg | 64.5 deg | 64.5 deg from [01-1] in the [011] cut | agrees | reading: holographic cut = [011]-type, angle measured from [01-1]; the paper names no axis |
-| XPW internal efficiency, 16 passes | 65 % (57 % measured) | 26 % (0.84 mm), 52-53 % (1.4-2.5 mm) | partly | assumption (beam radius on the plates not given consistently) and engine limitation: 1-D plane wave, no spatial average, no Kerr lens, cubic term refused in the radial model |
+| XPW internal efficiency, 16 passes | 65 % (57 % measured) | radial 45 % (0.84 mm), 47 % (1.41 mm), 24 % (2.5 mm) | partly | assumption (beam radius and plate spacing not given; n2 and sigma not verified) |
 | BaF2 P / P_cr | 5e3 | 9.6e3 | does not | BaF2 n2 not verified (2.0e-20; paper implies 3.8e-20) |
 
 **Overall judgement.** The engine reproduces the polarisation physics of NER (the ceilings, the ellipse rotation law to 0.4 %, the Jones chain) and the
 XPW tensor law (both cuts, the 64.5 deg reading), and it shows quantitatively why the paper's cell is under-specified (no waist of 450 um, no Kerr-matched mode at
 350 mbar with a 31 GW pulse). It does not reproduce where the paper's NER peaks (350 mbar, B = 6 rad), the 5.8 fs compressed pulse, the 3-orders contrast gain or the 65 % XPW
 efficiency, because those depend on the beam inside the cell, which the paper does not give and which the paper's own simulation provides only as a figure. To close the gap one needs the paper's measured
-caustic (Fig. 7) or spectra as input, a time-resolved Kerr-matched mode (not only the peak), a radial vector model with the cubic term (the engine refuses it today) and
+caustic (Fig. 7) or spectra as input, a time-resolved Kerr-matched mode (not only the peak), the plate spacing and
 the paper's n2 and sigma for BaF2.
 
 ## What is left
 
-The measured spectrum as input; Fig. 3 spectra and Fig. 7 caustics (figures, not used); a radial NER run with the matched mode; XPW with a spatial beam and a
-Kerr lens per plate; the output compressor; the polariser as a thin-film stack; the right reference for the 64.5 deg convention (Ref. [46] is a CEP paper; likely Canova et al., Appl. Phys. Lett. 92, 231102 (2008), not checked) and of the BaF2 n2 and sigma.
+The measured spectrum as input; Fig. 3 spectra and Fig. 7 caustics (figures, not used); a radial NER run with the matched mode (not run); XPW with free space
+between the plates; the output compressor; the polariser as a thin-film stack; the right reference for the 64.5 deg convention (Ref. [46] is a CEP paper; likely Canova et al., Appl. Phys. Lett. 92, 231102 (2008), not checked) and of the BaF2 n2 and sigma.
 
 ## Files and run
 

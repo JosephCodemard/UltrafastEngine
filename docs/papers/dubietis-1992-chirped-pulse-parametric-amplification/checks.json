@@ -16,6 +16,8 @@
     {"id": "compressed duration vs the paper's 70 fs (OPA output, fs)", "kind": "number", "key": "compressed_min_fs", "expected": 70.0, "tolerance": 15.0, "hard": false, "source": "p. 439; ours is 130 fs: uncompensated grating TOD (3.6e-40 s^3) on the 155 cm^-1 sweep, see README"},
     {"id": "compression at the matched separation beats the paper's 170 mm with our chirp", "kind": "ordering", "a": "linearSeed_min_fs", "b": "compressed_at_170mm_fs", "margin": 100, "source": "Treacy: the separation must match the GDD of the chirp"},
     {"id": "a pump shorter than the signal narrows the amplified spectrum", "kind": "ordering", "a": "narrowing_2p8ps_pump_cm", "b": "spectrum_8ps_pump_cm", "margin": 10, "source": "p. 437-438: the matching argument"},
-    {"id": "an 8 ps pump amplifies less bandwidth than a 15 ps one at equal gain exponent", "kind": "ordering", "a": "spectrum_8ps_pump_cm", "b": "spectrum_15ps_pump_cm", "margin": 5, "hard": false, "source": "consequence of the same argument"}
-  ]
+    {"id": "an 8 ps pump amplifies less bandwidth than a 15 ps one at equal gain exponent", "kind": "ordering", "a": "spectrum_8ps_pump_cm", "b": "spectrum_15ps_pump_cm", "margin": 5, "hard": false, "source": "consequence of the same argument"},
+  {"id": "gain bandwidth, 8 mm BBO crossed at 2 deg inside (cm^-1)", "kind": "number", "key": "gainBandwidth_inside2deg_cm", "expected": 400, "tolerance": 100, "hard": false,
+   "source": "p. 439: 'up to 400 cm^-1'; inside or outside angle not stated"}
+ ]
 }

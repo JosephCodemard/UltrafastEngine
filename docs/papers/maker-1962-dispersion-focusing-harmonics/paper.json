@@ -23,7 +23,7 @@
     "The laser is a ruby laser (p. 21): 694.3 nm is assumed (the text gives no wavelength).",
     "Which polarisation geometry makes the quartz harmonic is not clear from the text (it says the red is polarised parallel to the z axis while the plate is rotated about z). The ordinary-wave interaction (o o -> o, d11) is simulated: its fringe spacing, 13.7 um, is the one that matches 13.9 um; the extraordinary combination gives 13.25 um.",
     "Quartz indices: Ghosh (1999), the same as the engine's Quartz material (the indices the 1961 authors used are not given). d_eff is set to a nominal 0.3 pm/V; only shapes are compared.",
-    "The plate is modelled as a plane-parallel slab at normal incidence with path length d / cos(theta_r); Fresnel factors at the tilted faces are not in the engine.",
+    "The tilted plate is a slab of path length d / cos(theta_r) with the normal-incidence phase mismatch; the envelope run adds tilted faces (s polarisation) and a beam area enlarged by cos(theta_r) / cos(theta).",
     "KDP data: the engine's built-in KDP (Zernike 1964); a 5 ps pulse stands in for the nanosecond-scale ruby pulse (quasi-cw).",
     "Beam sizes of the focused and collimated beams are not given: collimated w0 = 300 um and focused w0 = 20 um are assumptions. The paper's photon ratios are laser-dependent and are not compared."
   ]

@@ -20,6 +20,11 @@ would be compressed to its minimum length if the slant separation b were set at 
 (FWHM of the intensity spectrum, ASSUMPTION for '100 A band'), i.e. a 165 fs transform limit, carries the group-delay dispersion that
 makes it 5.8 ps long; b is scanned and the output duration measured. The Fresnel-integral analogue of eq. (14) for a Gaussian is the
 closed form  T(b) = T0 sqrt(1 + (4 ln2 (phi_in - |phi''(b)|) / T0^2)^2).
+
+Spatial chirp (p. 457 discusses the colours' spread): behind one pass the colours leave side by side. With a Gaussian `inputBeam`
+the engine reports dx/dlambda of the tracked beam; the geometry gives G cos(gamma) / (d cos^3 theta_d). The same pair is also built
+from two single `grating` elements with a gap of length b (the second at the first's diffraction angle, signed, opposite order),
+whose dispersion the engine then derives from the tracked angular dispersion alone; it must reproduce eqs. (7)-(8).
 """
 import math
 import os
@@ -168,6 +173,24 @@ def main():
                 dict(b.run_spec(b.pulse(LAM, 1e-12, energy=1e-9)), inputBeam={"kind": "gaussian", "w0M": 1e-3, "zWaistM": 0.0}))
     out["angularDispersion_engineReport_radPer100A"] = abs(gp.summary["elements"][0]["values"]["trackedAngularDispersionXRadPerM"]) * dlam
     out["angularDispersion_engineOverFormula"] = out["angularDispersion_engineReport_radPer100A"] / out["angularDispersion_radPer100A"]
+
+    # ---- 2b. spatial chirp, and the pair built from two single gratings
+    beam = {"kind": "gaussian", "w0M": 5e-3, "zWaistM": 0.0}
+    short = dict(b.run_spec(b.pulse(LAM, 1e-12, energy=1e-9)), inputBeam=beam)
+    one = uf.run(b.system("pair", [b.grating_pair("gp", LINES_PER_MM, GAMMA_DEG, pr.g_of_b(B_PAPER), order=-1, passes=1)]), short)
+    g_perp = pr.g_of_b(B_PAPER)
+    chirp = g_perp * math.cos(GAMMA) / (D * math.cos(pr.td) ** 3)                           # dx/dlambda, m per m
+    out["spatialChirp_engine_mmPer100A"] = abs(one.summary["elements"][0]["values"]["trackedSpatialChirpXMPerM"]) * 100e-10 * 1e3
+    out["spatialChirp_analytic_mmPer100A"] = chirp * 100e-10 * 1e3
+    out["spatialChirp_engineOverFormula"] = out["spatialChirp_engine_mmPer100A"] / out["spatialChirp_analytic_mmPer100A"]
+    two = uf.run(b.system("twoGratings", [b.grating("g1", LINES_PER_MM, GAMMA_DEG, order=-1), b.gap("sp", B_PAPER, medium="Vacuum"),
+                                          b.grating("g2", LINES_PER_MM, -math.degrees(pr.td), order=1)]), short)
+    tot = two.summary["totals"]
+    out["twoGratings_gdd_s2"] = tot["systemGddS2"]
+    out["twoGratings_gddRelError_vs_eq8"] = tot["systemGddS2"] / out["gdd_eq8_s2"] - 1
+    out["twoGratings_todRelError_vs_numerical"] = tot["systemTodS3"] / out["tod_numericalDerivative_s3"] - 1
+    # p. 457: a monochromatic wave spreads 200 times less than the colours do; the Gaussian radius for which that holds
+    out["beamRadiusForDispersionOverDiffraction200_mm"] = 200 * lam_c / (math.pi * out["angularDispersion_radPer100A"]) * 1e3
 
     # ---- 3. compression scan
     tl = 0.4413 * LAM ** 2 / (C0 * SPEC_FWHM_M)

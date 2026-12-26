@@ -169,6 +169,32 @@ def main():
     # ------------------------------------------------------------------ gain bandwidth (calculator)
     gb = float(rp["acceptance"].get("fundamentalFwhmM", float("nan"))) if isinstance(rp.get("acceptance"), dict) else float("nan")
     out["calc_acceptance_fundamentalFwhm_m_1p0mm_note"] = gb
+    # small-signal gain spectrum of the 8 mm crystal at the pump intensity inferred for G = 2e4: collinear, 2 degrees inside, and 2 degrees
+    # outside the crystal (about 1.2 inside). Paper: 'up to 400 cm^-1' (p. 439).
+    spectra = {}
+    for tag, angle in (("collinear", None), ("inside2deg", 2.0), ("outside2deg", math.degrees(math.asin(math.sin(math.radians(2.0)) / no_s)))):
+        kw = {} if angle is None else {"noncollinear": angle}
+        g = uf.crystal.phase_match("BBO", "opa", pump_m=LP, signal_m=LS, type="I", length_m=L_BBO,
+                                   pump_intensity_w_per_m2=i_need, **kw)["best"]["gainSpectrum"]
+        k = 1e-2 / np.asarray(g["signalWavelengthM"])
+        order = np.argsort(k)
+        k, gain = k[order], np.asarray(g["gain"])[order]
+        above = (gain - 1) > (gain.max() - 1) / 2
+        lo = hi = int(gain.argmax())
+        while lo > 0 and above[lo - 1]:
+            lo -= 1
+        while hi < len(k) - 1 and above[hi + 1]:
+            hi += 1
+        out["gainBandwidth_%s_cm" % tag] = float(k[hi] - k[lo])
+        out["gainPeak_%s" % tag] = float(gain.max())
+        spectra[tag] = (k, gain)
+    fig, ax = p.figure(width_in=6.4, height_in=3.8)
+    for (tag, label), c in zip((("collinear", "collinear"), ("outside2deg", "2 deg outside (1.2 inside)"), ("inside2deg", "2 deg inside")), (REF2, ORANGE, BLUE)):
+        k, gain = spectra[tag]
+        ax.plot(k - 1e-2 / LS, gain / gain.max(), color=c, label="%s, FWHM %.0f cm$^{-1}$" % (label, out["gainBandwidth_%s_cm" % tag]))
+    ax.set(xlabel="signal wavenumber from 1.055 um (cm$^{-1}$)", ylabel="small-signal gain (norm.)", xlim=(-1200, 1200))
+    ax.legend(fontsize=8, loc="upper right")
+    p.save(fig, "gain-spectrum")
 
     # ------------------------------------------------------------------ D: compressor
     lit = math.degrees(math.asin(LS / (2 * D_G)))

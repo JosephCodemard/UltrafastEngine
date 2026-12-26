@@ -22,6 +22,10 @@
     {"id": "two lines at e = 5 cm: fringes 1/5 of a spacing apart", "kind": "number", "key": "peakOffsetOverSpacing_e5cm", "expected": 0.2, "tolerance": 0.002, "source": "p. 99"},
     {"id": "order at e = 5 cm, 0.5 um (p = 200,000)", "kind": "number", "key": "orderP_e5cm", "expected": 200000, "tolerance": 0.001, "relative": true, "source": "p. 99 (the engine's order for eps/lambda = 1e-6)"},
     {"id": "order at e = 5 mm (p = 20,000)", "kind": "number", "key": "orderP_e5mm", "expected": 20000, "tolerance": 0.001, "relative": true, "source": "p. 99"},
-    {"id": "the two Airy functions add (incoherent lines), largest error", "kind": "number", "key": "sumVsAiryMaxError_e5mm", "expected": 0, "tolerance": 1e-5, "source": "analytic"}
+    {"id": "the two Airy functions add (incoherent lines), largest error", "kind": "number", "key": "sumVsAiryMaxError_e5mm", "expected": 0, "tolerance": 1e-5, "source": "analytic"},
+    {"id": "silver films: peak of the etalon = (T / (1 - R))^2 of one film", "kind": "number", "key": "silverPeakRelError", "expected": 0, "tolerance": 1e-5,
+     "source": "lossy Airy function; T and R of the single film from the engine"},
+    {"id": "silver films: the peak is below the incident intensity", "kind": "ordering", "a": "silverPeakTransmission", "b": "peakTransmission_R80", "source": "p. 92: absorption by the silver"},
+    {"id": "silver films: I_max / I_min = 81 at R = 0.8", "kind": "number", "key": "silverPeakOverMin", "expected": 81, "tolerance": 0.01, "source": "the p. 91 coefficient does not depend on the absorption"}
   ]
 }

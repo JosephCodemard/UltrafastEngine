@@ -7,8 +7,13 @@
 The etalon is two mirrors of power reflectance R joined by a loop (the setup of the engine's FabryPerot test, docs/examples/32):
 beamSplitter m1 -> gap -> beamSplitter m2 (entered at its port b, so both mirrors reflect the inside wave alike) -> gap -> m1 port b,
 with a single-frequency source. The path difference of the interfering beams is Delta = forth + back, the paper's 2 e cos i at
-normal incidence. The mirrors are lossless (the paper's silver absorbs, p. 92: that is not modelled). Two spectral lines are
-mutually incoherent, so each runs separately and the transmitted intensities add.
+normal incidence. The mirrors of checks 1 to 3 are lossless. Two spectral lines are mutually incoherent, so each runs
+separately and the transmitted intensities add.
+
+The paper's silver absorbs (p. 92). Check 4 makes each mirror a silver film (a coating on the beam splitter; bulk silver
+constants of the engine library; vacuum on both sides, an idealisation that leaves out the glass plate). The paper gives no
+thickness: it is chosen so that the film reflects R = 0.8 at Cd green, the paper's f (p. 91). The reference is the peak of
+the lossy Airy function, I_max = (T / (1 - R))^2, with T and R of the single film.
 
 Checks: (1) the engine's transmission is the paper's I / I0 = 1 / (1 + (4 R / (1 - R)^2) sin^2(pi Delta / lambda)) with
 the coefficient 80 for R = 0.8 (p. 91), (2) the fringe spacing of each line is lambda, so the coincidence period of two lines,
@@ -54,8 +59,7 @@ class Etalon:
     def __init__(self, lam, r, forth):
         self.r, self.forth = r, forth
         self.system = etalon(r, forth)
-        self.run = b.run_spec(b.cw(lam, 1.0), grid=b.grid(window_s=1e-6))      # a 1 us window puts the carrier within 1e-9 of the request. Still needed after the grid fix: that fix builds PULSES at the requested
-        # carrier, but a cw source is one line of the frequency grid, so it still sits on the nearest bin (2.8e-7 off at the default window; checked, snapCarrier:false does not change it)
+        self.run = b.run_spec(b.cw(lam, 1.0))             # the engine builds a cw line at the requested wavelength
         s = uf.run(self.system, self.run).summary
         self.omega0 = s["outputGrid"]["omega0"]
         self.lam = 2 * math.pi * C0 / self.omega0          # the carrier the grid actually uses
@@ -68,6 +72,40 @@ class Etalon:
 
     def airy(self, delta):
         return (1 - self.r) ** 2 / (1 + self.r ** 2 - 2 * self.r * np.cos(self.omega0 * delta / C0))
+
+
+def silver_splitter(ident):
+    return b.beam_splitter(ident, coating="ag", medium="Vacuum", substrate="Vacuum", aoi_deg=0.0)
+
+
+def silver(thickness):
+    return {"ag": {"kind": "stack", "layers": [{"material": "Ag", "thicknessM": thickness}]}}
+
+
+def film_rt(lam, thickness):
+    """Power reflectance and transmittance of the silver film: the energies behind the two output ports of one splitter."""
+    sy = b.system("film", b.Branched([b.link(silver_splitter("m1"), {"c": "t", "d": "r"}), b.link(b.gap("t", 1e-3, medium="Vacuum")),
+                                      b.link(b.gap("r", 1e-3, medium="Vacuum"))]), coatings=silver(thickness))
+    g = uf.run(sy, b.run_spec(b.cw(lam, 1.0))).summary["graph"]
+    e = {o["port"].split(":")[0]: o["energyJ"] for o in g["virtualOutputEnergies"]}
+    return e["r"] / g["energyInJ"], e["t"] / g["energyInJ"]
+
+
+def silver_etalon(lam, thickness, n, forth=1e-3):
+    """Transmission of the silver etalon over one order about a path difference of 2 mm."""
+    sy = b.system("etalonAg", b.Branched([
+        b.link(silver_splitter("m1"), {"c": "forth", "d": "virtual"}, loop=b.loop("ringDown", max_round_trips=2000, tolerance=1e-14)),
+        b.link(b.gap("forth", forth, medium="Vacuum"), "m2:2"),
+        b.link(silver_splitter("m2"), {"c": "back", "d": "end"}),
+        b.link(b.gap("back", forth, medium="Vacuum"), "m1:2"),
+    ]), coatings=silver(thickness))
+    run = b.run_spec(b.cw(lam, 1.0))
+    e_in = uf.run(sy, run).summary["graph"]["energyInJ"]
+    x = np.linspace(-0.5, 0.5, n)
+    backs = (round(2e-3 / lam) + x) * lam - forth
+    s = uf.study(sy, run, parameters=[{"path": "element:back/lengthM", "values": [float(v) for v in backs], "nominal": float(forth)}],
+                 outputs=["energy:end"])
+    return x, np.array([row["energy:end"] for row in s["rows"]]) / e_in
 
 
 def peaks(x, y, level=0.3):
@@ -216,9 +254,38 @@ def main():
     # ---------------------------------------------------------------- 4. resolving-power arithmetic of p. 99 (analytic)
     out["orderAt5cm_halfMicron"] = 2 * 0.05 / 0.5e-6
     # ---- derived from the paper's formula, in waves
+    # ---------------------------------------------------------------- 4. the silver's absorption (p. 92)
+    lo, hi = 20e-9, 60e-9
+    for _ in range(25):
+        mid = (lo + hi) / 2
+        if film_rt(CD_GREEN, mid)[0] < 0.8:
+            lo = mid
+        else:
+            hi = mid
+    d_ag = (lo + hi) / 2
+    refl, tran = film_rt(CD_GREEN, d_ag)
+    x_ag, t_ag = silver_etalon(CD_GREEN, d_ag, 2001 if p.fast else 4001)
+    out["silverThickness_nm"] = d_ag * 1e9
+    out["silverR"], out["silverT"], out["silverAbsorption"] = refl, tran, 1 - refl - tran
+    i = int(np.argmax(t_ag))              # the sampled maximum misses the peak; take the vertex of the parabola through three points
+    d2 = t_ag[i - 1] - 2 * t_ag[i] + t_ag[i + 1]
+    out["silverPeakTransmission"] = float(t_ag[i] - (t_ag[i - 1] - t_ag[i + 1]) ** 2 / (8 * d2))
+    out["silverPeakAnalytic"] = (tran / (1 - refl)) ** 2
+    out["silverPeakRelError"] = out["silverPeakTransmission"] / out["silverPeakAnalytic"] - 1
+    out["silverPeakOverMin"] = float(t_ag.max() / t_ag.min())
+    out["silverPeakShiftOverLambda"] = float(x_ag[int(np.argmax(t_ag))])
     p.write_numbers(out)
 
     # ---------------------------------------------------------------- figures
+    fig, ax = p.figure(width_in=6.4, height_in=3.8)
+    x80, t80, _ = curves["R80"]
+    ax.plot(x80, t80, color=BLUE, label="lossless mirrors, R = 0.8")
+    ax.plot(x_ag, t_ag, color=ORANGE, label="silver films %.1f nm, R = 0.8, T = %.3f" % (d_ag * 1e9, tran))
+    ax.axhline((tran / (1 - refl)) ** 2, color=REF, ls="--", lw=1.0, label="(T / (1 - R))$^2$ of one film")
+    ax.set(xlabel="(path difference - order x wavelength) / wavelength", ylabel="transmitted / incident", title="Cd green: silver lowers and shifts the fringe")
+    ax.legend(fontsize=8, loc="upper left")
+    p.save(fig, "silver-fringe")
+
     fig, (a1, a2) = p.figure(ncols=2, width_in=9.0, height_in=3.8)
     for key, color, lab in (("R80", BLUE, "R = 0.8"), ("R90", ORANGE, "R = 0.9")):
         x, t, ref = curves[key]
