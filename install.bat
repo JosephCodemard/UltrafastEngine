@@ -372,8 +372,12 @@ if /i not "!GOT!"=="!ROW_SHA!" (
   exit /b 1
 )
 "!TAR!" -tf "!TMPD!\!FILE!" > "!TMPD!\members.txt" || (call :die "!FILE! is not a readable archive" & exit /b 1)
-findstr /i /r /c:"^zosapi" /c:"[/\\]zosapi" "!TMPD!\members.txt" >nul && (call :die "!FILE! holds a ZOS-API file, refused because it is Ansys property" & exit /b 1)
-findstr /r /c:"^[/\\]" /c:"^\.\.[/\\]" /c:"[/\\]\.\.[/\\]" /c:"[/\\]\.\.$" /c:":" "!TMPD!\members.txt" >nul && (call :die "!FILE! holds an absolute or parent path, refused" & exit /b 1)
+rem PowerShell, not findstr: findstr mangles backslashes in its patterns. Any other exit code than 0 or 3 refuses the archive.
+set "UF_LIST=!TMPD!\members.txt"
+powershell -NoProfile -Command "$n=Get-Content -LiteralPath $env:UF_LIST; if($n -match '(^|[/\\])zosapi[^/\\]*$'){exit 3}; if($n -match '^[/\\]|(^|[/\\])\.\.([/\\]|$)|:'){exit 4}; exit 0"
+set "CHK=!ERRORLEVEL!"
+if "!CHK!"=="3" call :die "!FILE! holds a ZOS-API file, refused because it is Ansys property" & exit /b 1
+if not "!CHK!"=="0" call :die "!FILE! holds an absolute or parent path, refused" & exit /b 1
 mkdir "!STAGE!\%~1"
 "!TAR!" -xf "!TMPD!\!FILE!" -C "!STAGE!\%~1" || (call :die "cannot unpack !FILE!" & exit /b 1)
 set "LNK="
