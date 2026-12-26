@@ -5,13 +5,13 @@
     python build/setup.py --python                     # + Python package (hosted engine) installed editable into the active Python
     python build/setup.py --python --venv .venv        # ... into a new virtual environment
     python build/setup.py --cli --plugins fitting hitran    # CLI with only these plugins (and what they require)
-    python build/setup.py --python --python-engine native   # NativeAOT engine inside the package (needs a C toolchain; gpu / hitran / ao / fitting compiled in)
+    python build/setup.py --python --python-engine native   # NativeAOT engine inside the package (needs a C toolchain; gpu / hitran / ao / fitting / coatings compiled in)
     python build/setup.py --cpp                        # C API: artifacts/native/<rid>/ (ultrafast.h is in src/UltrafastEngine.Native/include)
     python build/setup.py --plugin-only fitting        # rebuild one plugin and refresh it in the CLI and Python builds already made
     python build/setup.py --python --check             # build, then smoke-test (CLI runs, `import ultrafast`, plugins listed)
     python build/setup.py --doctor                     # what is installed here (dotnet, python, mono, C toolchain) and what you can build
 
-Wrappers: ./setup.sh (macOS / Linux), setup.bat (Windows). Release packages for other computers: ./build.sh (docs/contributing/releasing.md);
+Wrappers: ./setup.sh (macOS / Linux), setup.bat (Windows). Release packages for other computers: ./build/build.sh (docs/contributing/releasing.md);
 installing a release: install.py. Guide: docs/install.md.
 Main functions: ``main``, ``build_cli``, ``build_python``, ``build_cpp``, ``refresh_plugin``, ``check``, ``doctor``.
 """

@@ -30,7 +30,7 @@ plugins/zemax/src/UltrafastEngine.Zemax/lib/*.dll
 _to_delete/
 _update/
 
-# release packages (build.sh / build.bat)
+# release packages (build/build.sh / build/build.bat)
 dist/
 
 # personal Claude Code files

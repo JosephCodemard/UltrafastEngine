@@ -114,7 +114,8 @@ def stage_base(tmp: Path) -> Path:
     """Copy python/ without the compiled engine so the pip install is pure Python and cannot touch a build in progress."""
     dst = tmp / "base"
     shutil.copytree(REPO / "python", dst, ignore=shutil.ignore_patterns(
-        "bin", "__pycache__", "tests", "third_party", "tools", "*.pyc", ".mypy_cache", ".pytest_cache", "*.egg-info", "build"))
+        "bin", "__pycache__", "tests", "third_party", "tools", "*.pyc", ".mypy_cache", ".pytest_cache", "*.egg-info", "build",
+        "setup.py"))        # setup.py refuses a wheel without engine, which is what this copy is on purpose
     return dst
 
 

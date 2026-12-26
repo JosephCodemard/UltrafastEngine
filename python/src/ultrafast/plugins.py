@@ -14,7 +14,8 @@ given id):
 5. the user folder: ``$ULTRAFAST_HOME/plugins`` or ``~/.ultrafast/plugins``
 
 Set ``ULTRAFAST_NO_PLUGINS=1`` to skip them. A wheel plugin's Python module is a top-level package of site-packages
-(``import ultrafast_coatings`` works directly); a plugin folder's module is imported from ``<folder>/python``.
+(``import ultrafast_coatings`` works directly); the NativeAOT wheel lists the plugins compiled into its library the same
+way, with no assemblies. A plugin folder's module is imported from ``<folder>/python``.
 Before the hosted engine starts, :func:`engine_plugin_path` hands the wheel plugin folders to the C# engine through
 ``ULTRAFAST_PLUGIN_PATH`` (``_native.py``, ``_cli.py``), so Python and the engine see the same plugins.
 

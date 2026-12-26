@@ -25,6 +25,11 @@ set "PREFIX=%LOCALAPPDATA%\UltrafastEngine"
 set "BASE="
 set "PLATFORM="
 set "TMPD="
+rem the tar and curl of Windows (a GNU tar on the PATH reads C: as a remote host)
+set "TAR=tar.exe"
+set "CURL=curl.exe"
+if exist "%SystemRoot%\System32\tar.exe" set "TAR=%SystemRoot%\System32\tar.exe"
+if exist "%SystemRoot%\System32\curl.exe" set "CURL=%SystemRoot%\System32\curl.exe"
 
 :parse
 if "%~1"=="" goto parsed
@@ -75,7 +80,7 @@ if not defined BASE (
 set "BASE_KIND=dir"
 if not "!BASE:://=!"=="!BASE!" set "BASE_KIND=url"
 if /i "!BASE:~0,7!"=="file://" set "BASE_KIND=dir" & set "BASE=!BASE:~7!"
-if /i "!BASE:~0,3!"=="/C:" set "BASE=!BASE:~1!"
+if "!BASE:~0,1!!BASE:~2,1!"=="/:" set "BASE=!BASE:~1!"
 if "!BASE_KIND!"=="dir" for %%I in ("!BASE!") do set "BASE=%%~fI"
 
 if "!UNINSTALL!"=="1" goto uninstall
@@ -273,7 +278,7 @@ set "PR_REST="
 call set "PR_REST=%%PR_V:*%PR_B%=%%"
 if not "!PR_B!!PR_REST!"=="!PR_V!" exit /b 0
 if "!PR_REST!"=="" exit /b 0
-echo !PR_REST!| findstr /r /x /c:"a[0-9][0-9]*" /c:"b[0-9][0-9]*" /c:"rc[0-9][0-9]*" >nul && set "VERSION_OK=1"
+echo %PR_REST%| findstr /r /x /c:"a[0-9][0-9]*" /c:"b[0-9][0-9]*" /c:"rc[0-9][0-9]*" >nul && set "VERSION_OK=1"
 exit /b 0
 
 :cleanup
@@ -305,7 +310,7 @@ if not exist "!BASE!\%~1" call :die "%~1 not found in !BASE!, is --base-url a re
 copy /y "!BASE!\%~1" "%~2" >nul || (call :die "cannot copy %~1" & exit /b 1)
 exit /b 0
 :fetch_url
-curl.exe -fL --retry 3 -sS -o "%~2" "!BASE!/%~1" || (call :die "download failed: !BASE!/%~1" & exit /b 1)
+"!CURL!" -fL --retry 3 -sS -o "%~2" "!BASE!/%~1" || (call :die "download failed: !BASE!/%~1" & exit /b 1)
 exit /b 0
 
 :collect
@@ -323,7 +328,7 @@ set "ALIASED=%~1"
 for %%a in (transform transforms fit) do if /i "%~1"=="%%a" set "ALIASED=fitting"
 for %%a in (digital-twin mcp) do if /i "%~1"=="%%a" set "ALIASED=twin"
 for %%a in (adaptive-optics slm dm) do if /i "%~1"=="%%a" set "ALIASED=ao"
-for %%a in (cuda opencl) do if /i "%~1"=="%%a" set "ALIASED=gpu"
+for %%a in (cuda opencl metal) do if /i "%~1"=="%%a" set "ALIASED=gpu"
 for %%a in (hapi gas water) do if /i "%~1"=="%%a" set "ALIASED=hitran"
 for %%a in (coating thin-film multilayer) do if /i "%~1"=="%%a" set "ALIASED=coatings"
 if /i "%~1"=="opticstudio" set "ALIASED=zemax"
@@ -366,11 +371,11 @@ if /i not "!GOT!"=="!ROW_SHA!" (
   call :die "SHA-256 mismatch for !FILE!, expected !ROW_SHA! got !GOT!, nothing was installed"
   exit /b 1
 )
-tar.exe -tf "!TMPD!\!FILE!" > "!TMPD!\members.txt" || (call :die "!FILE! is not a readable archive" & exit /b 1)
+"!TAR!" -tf "!TMPD!\!FILE!" > "!TMPD!\members.txt" || (call :die "!FILE! is not a readable archive" & exit /b 1)
 findstr /i /r /c:"^zosapi" /c:"[/\\]zosapi" "!TMPD!\members.txt" >nul && (call :die "!FILE! holds a ZOS-API file, refused because it is Ansys property" & exit /b 1)
 findstr /r /c:"^[/\\]" /c:"^\.\.[/\\]" /c:"[/\\]\.\.[/\\]" /c:"[/\\]\.\.$" /c:":" "!TMPD!\members.txt" >nul && (call :die "!FILE! holds an absolute or parent path, refused" & exit /b 1)
 mkdir "!STAGE!\%~1"
-tar.exe -xf "!TMPD!\!FILE!" -C "!STAGE!\%~1" || (call :die "cannot unpack !FILE!" & exit /b 1)
+"!TAR!" -xf "!TMPD!\!FILE!" -C "!STAGE!\%~1" || (call :die "cannot unpack !FILE!" & exit /b 1)
 set "LNK="
 for /f "delims=" %%l in ('dir /a:l /s /b "!STAGE!\%~1" 2^>nul') do set "LNK=%%l"
 if defined LNK call :die "!FILE! holds a link, refused" & exit /b 1
@@ -394,7 +399,8 @@ exit /b 0
 :place
 rem :place COMPONENT  copy the staged files into the prefix and record them
 set "SRC=!STAGE!\%~1"
-for /r "!SRC!" %%f in (*) do (
+rem the root of FOR /R cannot be a delayed-expansion variable, so it is written with percent expansion
+for /r "%STAGE%\%~1" %%f in (*) do (
   set "FULL=%%f"
   set "REL=!FULL:%SRC%\=!"
   for %%d in ("!PREFIX!\!REL!") do if not exist "%%~dpd" mkdir "%%~dpd"

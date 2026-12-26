@@ -103,7 +103,7 @@ The documentation is at **<https://josephcodemard.github.io/UltrafastEngine/>**.
 ## Plugins
 
 The core engine runs on its own. Plugins add the features that need outside software or that not every user needs. They are
-installed separately and loaded through public interfaces.
+loaded through public interfaces; `pip install ultrafast-engine` brings all seven, the release installers only the ones you name.
 
 | plugin | adds |
 |---|---|

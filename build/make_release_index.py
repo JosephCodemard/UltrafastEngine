@@ -32,6 +32,12 @@ def _clean(text: str) -> str:
     return " ".join(str(text).split()) or "-"
 
 
+def _summary(text: str) -> str:
+    """The first sentence of a description: what ``install.sh --list`` shows on one row."""
+    first = _clean(text).split(". ")[0]
+    return first if first == "-" else first.rstrip(".") + "."
+
+
 def make_index(release: Path) -> tuple[str, str]:
     """Returns (SHA256SUMS text, components.tsv text) for ``release`` and raises SystemExit on any inconsistency."""
     release = Path(release)
@@ -51,7 +57,7 @@ def make_index(release: Path) -> tuple[str, str]:
             if digest != a["sha256"] or path.stat().st_size != a["size"]:
                 raise SystemExit("%s differs from manifest.json (size or SHA-256)" % a["file"])
             lines.append("\t".join([name, a["platform"], a["file"], digest, str(a["size"]),
-                                    ",".join(comp.get("requires", [])) or "-", _clean(comp.get("description", ""))]))
+                                    ",".join(comp.get("requires", [])) or "-", _summary(comp.get("description", ""))]))
     return sums, "\n".join(lines) + "\n"
 
 

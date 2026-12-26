@@ -329,3 +329,30 @@ def test_bat_installs_on_windows(tmp_path):
     # the fake release holds linux-x64 assets only, so cmd must stop with a clear error and install nothing
     assert r.returncode == 1 and "win-x64" in r.stdout
     assert not (prefix / "bin").exists()
+
+
+@pytest.mark.skipif(os.name != "nt", reason="needs Windows cmd.exe, certutil and tar.exe")
+def test_bat_installs_and_uninstalls_a_windows_release(tmp_path):
+    src, rel = tmp_path / "src", tmp_path / "release"
+    rel.mkdir()
+    cli = [("bin/ultrafast.exe", _write(src / "ultrafast.exe", "fake"))]
+    plug = [("bin/plugins/coatings/plugin.json", _write(src / "plugin.json", "{}"))]
+    assets = {"cli": [dict(platform="win-x64", **rc.write_asset(cli, rel / rc.asset_name("cli", VERSION, "win-x64")))],
+              "plugins.coatings": [dict(platform="any", **rc.write_asset(plug, rel / rc.asset_name("plugins.coatings", VERSION, "any")))]}
+    defs = {"cli": dict(description="the program", requires=[], default=False),
+            "plugins.coatings": dict(description='A "quoted" (description) & more', requires=["cli"], default=False)}
+    (rel / "manifest.json").write_text(json.dumps(rc.manifest(VERSION, assets, defs)), encoding="utf-8")
+    mri.main([str(rel)])
+    prefix = tmp_path / "prefix"
+
+    def bat(*args):
+        r = subprocess.run(["cmd", "/c", str(INSTALL_BAT), "--prefix", str(prefix), *args], capture_output=True, text=True,
+                           env={**os.environ, "UF_ARCH": "X64"})
+        assert r.returncode == 0, r.stdout + r.stderr
+        return r.stdout
+
+    bat("--base-url", str(rel), "--no-path", "--version", VERSION + "a1", "--plugins", "coatings")
+    assert (prefix / "bin" / "ultrafast.exe").is_file() and (prefix / "bin" / "plugins" / "coatings" / "plugin.json").is_file()
+    assert "description" in bat("--base-url", str(rel), "--list")
+    bat("--uninstall")
+    assert not (prefix / "bin").exists()

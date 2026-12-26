@@ -3,19 +3,19 @@
 Building for **this** machine from source is a different job: see [Install and build](../install.md) (`setup.sh`). This page is for
 maintainers who package releases for other computers, and for `install.py`.
 
-`build.sh` (macOS / Linux) and `build.bat` (Windows) compile UltrafastEngine and lay out release folders you can
+`build/build.sh` (macOS / Linux) and `build/build.bat` (Windows) compile UltrafastEngine and lay out release folders you can
 copy to another computer: the programs and libraries you choose, the plugins you choose, no source code. Both call
 `build/package.py`.
 
 ```bash
-./build.sh                                               # CLI for this machine, all plugins
-./build.sh --cli --python --cpp --csharp --plugins fitting zemax gpu hitran --platform osx-arm64 win-x64 linux-x64
-./build.sh --all --plugins none --platform host          # everything, core only
-./build.sh --list                                        # platforms, plugins, what this machine can build
+./build/build.sh                                               # CLI for this machine, all plugins
+./build/build.sh --cli --python --cpp --csharp --plugins fitting zemax gpu hitran --platform osx-arm64 win-x64 linux-x64
+./build/build.sh --all --plugins none --platform host          # everything, core only
+./build/build.sh --list                                        # platforms, plugins, what this machine can build
 ```
 
 ```bat
-build.bat --cli --python --plugins transform zemax --platform win64 x86 --zos-api-dir "C:\Program Files\Ansys Zemax OpticStudio 2025 R1"
+build\build.bat --cli --python --plugins transform zemax --platform win64 x86 --zos-api-dir "C:\Program Files\Ansys Zemax OpticStudio 2025 R1"
 ```
 
 Requirements: the .NET 10 SDK and Python 3.9+ (only the standard library; the wheel is written directly). The
@@ -96,9 +96,9 @@ and writes `<dest>/.ultrafast-install.json` with every file, its hash, the compo
 `build/package.py` takes the same names; the old flags are aliases (`--cli` = `--components cli`, also `--python --cpp --csharp --zemax --examples --docs`).
 
 ```bash
-./build.sh --components cli python plugins schemas docs examples tests papers --platform linux-x64 osx-arm64 win-x64
-./build.sh --components cpp python-native --platform osx-arm64      # NativeAOT: on the target OS (a maintainer's Mac for macOS)
-./build.sh --components all media source --exclude papers --dry-run # the plan only
+./build/build.sh --components cli python plugins schemas docs examples tests papers --platform linux-x64 osx-arm64 win-x64
+./build/build.sh --components cpp python-native --platform osx-arm64      # NativeAOT: on the target OS (a maintainer's Mac for macOS)
+./build/build.sh --components all media source --exclude papers --dry-run # the plan only
 python build/release_components.py merge dist/release-1.0.0/manifest.json dist/a/manifest.json dist/b/manifest.json   # manifests of several jobs
 python build/release_components.py check-zosapi dist/release-1.0.0   # fails if any archive or wheel holds a ZOSAPI file
 python build/release_components.py add-assets dist/release-1.0.0 install.sh install.bat   # copy the installer scripts in (a ZOSAPI name is refused)
@@ -227,7 +227,7 @@ For each release:
 7. **macOS native assets, from a Mac** (NativeAOT does not cross-compile between operating systems):
    ```bash
    git checkout v1.0.0                                                       # the tagged commit: the same install.py as the workflow's
-   ./build.sh --components cpp python-native --platform osx-arm64            # on an Intel Mac also osx-x64
+   ./build/build.sh --components cpp python-native --platform osx-arm64            # on an Intel Mac also osx-x64
    mkdir -p /tmp/uf-parts/web && gh release download v1.0.0 --dir /tmp/uf-parts/web      # the draft's assets (needs gh auth)
    mkdir -p /tmp/uf-parts/mac && cp -R dist/release-1.0.0 /tmp/uf-parts/mac/
    python build/release_components.py full /tmp/uf-parts /tmp/uf-release --installers install.sh install.bat   # merges both, ZOS-API gate, new index
@@ -240,8 +240,8 @@ For each release:
    for an alpha), `pipx install ultrafast-engine`, and `install.py` from the release (`python install.py --preset cli-plugins`). Run
    `ultrafast plugins list`, the quickstart and one example with `ULTRAFAST_STRICT_OPTIONS=1`. The release attaches `install.sh`, `install.bat`, `components.tsv` and `SHA256SUMS` (written by
    `build/make_release_index.py`); check the scripts described in [Install and build](../install.md#install-with-the-scripts) on a Mac and on Windows:
-   `sh install.sh --list`, `sh install.sh --plugins coatings`, `ultrafast command coatings.bragg` (the workflow job `installer-smoke` runs them on Linux).
-9. **Publish the GitHub release.** The release created by the workflow is a draft with the changelog's top section as its notes, already
+   `sh install.sh --list`, `sh install.sh --plugins coatings`, `ultrafast command coatings.bragg` (the workflow jobs `installer-smoke` and `installer-smoke-windows` run them on Linux and Windows).
+9. **Publish the GitHub release.** The release created by the workflow is a draft whose notes are the table [Which file do I need?](../install.md#which-file-do-i-need) followed by the changelog's top section, already
    marked as a pre-release for an alpha or rc tag: read its notes and asset list, then publish it.
    Then check the version selector on the site and that `latest` points to the tag (labelled `1.0.0` for `v1.0.0` and for an alpha `v1.0.0aN`).
 
@@ -284,7 +284,7 @@ executable bits):
 | `--platform RID ...` | `win-x64` (`win64`), `win-x86` (`x86`, `win32`), `win-arm64`, `linux-x64` (`linux`), `linux-arm64`, `linux-musl-x64`, `osx-arm64` (`mac`), `osx-x64` (`mac-intel`), `portable` (framework-dependent, any OS), `host` (this machine; default) |
 | `--framework-dependent` | the CLI uses an installed .NET 10 runtime (about 8 MB instead of about 75 MB) |
 | `--single-file` | the CLI as one executable |
-| `--python-engine hosted\|native` | hosted (default): one wheel for every OS, holding the selected plugins, needs the .NET runtime. native: NativeAOT library in a platform wheel, nothing else needed, **no plugins** |
+| `--python-engine hosted\|native` | hosted (default): one wheel for every OS, holding the selected plugins, needs the .NET runtime. native: NativeAOT library in a platform wheel, nothing else needed, only the `gpu`, `hitran`, `ao`, `coatings` and `fitting` plugins (compiled in) |
 | `--zos-api-dir DIR` | your OpticStudio folder, to build the extension (the ZOS-API assemblies are never packaged) |
 | `--examples`, `--docs` | include `docs/examples` and the documentation |
 | `--examples-wheel` | build only `ultrafast_examples-<ver>-py3-none-any.whl`: the examples as package data and the `ultrafast-examples` command (`list`, `copy`, `run`). No .NET needed. Install it next to the engine wheel with `pip install --find-links <folder> ultrafast-examples` (also the extra `ultrafast-engine[examples]`); it is never uploaded to PyPI |

@@ -198,7 +198,7 @@ do_uninstall() {
 # plugin aliases (the names build/package.py accepts)
 alias_of() {
   case "$1" in transform|transforms|fit) printf 'fitting' ;; digital-twin|mcp) printf 'twin' ;; adaptive-optics|slm|dm) printf 'ao' ;;
-    cuda|opencl) printf 'gpu' ;; opticstudio) printf 'zemax' ;; hapi|gas|water) printf 'hitran' ;; coating|thin-film|multilayer) printf 'coatings' ;;
+    cuda|opencl|metal) printf 'gpu' ;; opticstudio) printf 'zemax' ;; hapi|gas|water) printf 'hitran' ;; coating|thin-film|multilayer) printf 'coatings' ;;
     *) printf '%s' "$1" ;; esac
 }
 

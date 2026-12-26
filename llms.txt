@@ -112,7 +112,7 @@ Start with docs/contributing/agents.md (how to drive the engine) and AGENTS.md (
 - [For AI agents](docs/contributing/agents.md): includes the MCP server `ultrafast-mcp` (16 tools: describe, validate, run, scan, explain_warning, compare_to_measured, fit, study, backward, plot and six twin tools)
 - [Claude Code setup](docs/contributing/claude-code.md): CLAUDE.md files, commands, subagents, skills, hooks
 - [Style guide](docs/contributing/style.md): voice, British spelling word list, term list, units and numbers, warning / error messages, templates for reference pages, examples and tutorials
-- [Releasing](docs/contributing/releasing.md): build.sh / build.bat release packages, release components, `install.py` (selective install / uninstall)
+- [Releasing](docs/contributing/releasing.md): build/build.sh / build/build.bat release packages, release components, `install.py` (selective install / uninstall)
 
 ## Architecture
 - [Architecture](docs/architecture/index.md)

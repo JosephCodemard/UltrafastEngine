@@ -17,7 +17,7 @@ dotnet run --project tests/UltrafastEngine.Tests -f net10.0 -c Release          
 ./setup.sh --cli --python --venv .venv --check   # first-time source build (docs/install.md; --plugins chooses plugins)
 python3 python/tools/build_engine.py && python3 -m pytest python/tests             # Python
 python3 -m mkdocs build --strict                                                   # docs
-./build.sh --help                                                                  # release packages (docs/contributing/releasing.md)
+./build/build.sh --help                                                            # release packages (docs/contributing/releasing.md)
 ```
 
 Claude Code users: `CLAUDE.md` (imports this file), folder `CLAUDE.md` files, and `.claude/` (commands, subagents,

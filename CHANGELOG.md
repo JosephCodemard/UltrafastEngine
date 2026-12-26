@@ -2,6 +2,16 @@
 
 ## 1.0.0 (2026-12-25)
 
+**Installation: fixes and one guide with three routes**
+- Fixed: the NativeAOT wheel (`python-native`) listed no plugin and held none of their Python modules; `uf.plugins.installed()` now lists `gpu`, `hitran`, `ao`, `coatings` and `fitting`, and `uf.plugins.module` returns their modules.
+- Fixed: `pip install` from the git URL produced a package without an engine; a wheel build from sources alone now stops and says how to install. `pip install -e` is unchanged.
+- Fixed: `install.bat` copied no file (the root of `for /r` was a delayed-expansion variable) and refused `--version` with a pre-release form (the test ran in a pipe); it now uses the `tar` and `curl` of Windows.
+- Changed: `install.sh --list` and `install.bat --list` show the descriptions of the `plugin.json` files; both accept the plugin alias `metal`.
+- Changed: `build.sh` and `build.bat` (release packaging, for maintainers) are in `build/`.
+- Docs: the installation page is rewritten around pip, `install.sh` / `install.bat` and `setup.sh` / `setup.bat`; a "Which file do I need?" table there and at the top of the release notes.
+- CI: the release workflow runs `install.bat` on Windows, and the uploads to PyPI wait for it.
+- Tests: `test_packaging_extras.py` (native wheel plugins; refusal of a wheel without engine), `test_release.py` (file table, plugin descriptions), `test_install_scripts.py` (Windows install and uninstall).
+
 **One PyPI distribution**
 - Changed: `pip install ultrafast-engine` installs the engine and all seven plugins (fitting, coatings, hitran, ao, twin, gpu, zemax) from one wheel; there are no `ultrafast-engine-<id>` distributions. The extra names (`[coatings]`, `[plugins]` ...) are still accepted and add nothing. Source builds (`--plugins`) and the release installers still select plugins; `ULTRAFAST_NO_PLUGINS=1` runs the bare core.
 

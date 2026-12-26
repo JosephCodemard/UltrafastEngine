@@ -24,7 +24,7 @@ Thank you for helping! Contributions are accepted under the project's [Apache Li
 Code style: 4 spaces, braces on new lines for types/methods (see `.editorconfig`), `var` where the type is obvious.
 
 AI coding agents: see `AGENTS.md`; Claude Code reads `CLAUDE.md` and `.claude/` ([docs/contributing/claude-code.md](docs/contributing/claude-code.md)).
-Release packages: `./build.sh` / `build.bat` ([docs/contributing/releasing.md](docs/contributing/releasing.md)).
+Release packages: `./build/build.sh` / `build\build.bat` ([docs/contributing/releasing.md](docs/contributing/releasing.md)).
 
 <p align="center">
 <picture>

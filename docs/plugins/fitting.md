@@ -96,7 +96,7 @@ the operator objects (a spline through hundreds of knots is built once). A diffe
 that changes parameters between runs never reads an old transfer; the shared transfers are kept per run and bounded in size.
 
 The fitting plugin is compiled into the NativeAOT library (`libultrafast`, `ultrafast.dll`; the switch is `UF_WITH_FITTING`, on unless
-the plugin is left out of `build/setup.py --plugins` or `build.sh`), so the native Python engine and C programs run `transform`
+the plugin is left out of `build/setup.py --plugins` or `build/build.sh`), so the native Python engine and C programs run `transform`
 elements; before, only the hosted engine did. Purely linear operators are one linear term of the element: the spectral multiply
 happens between the nonlinear segments, so the plates and gas gaps around a transform stay on the GPU with no fall-back. Test
 (`TransformSpeedTests`, 46 passes): a spectral-phase-and-amplitude transform on every pass equals the same mirror given as a `table`
