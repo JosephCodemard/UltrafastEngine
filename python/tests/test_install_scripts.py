@@ -316,6 +316,7 @@ def test_bat_lint():
     for needed in ("certutil", "tar.exe", "ZOS-API", "--plugins", "--all", "--list", "--version", "--prefix", "--base-url", "--uninstall", "--no-path", "--help"):
         assert needed in text, needed
     assert "python" not in text.lower().replace("pip uninstall", "").replace("no python", "")
+    assert not re.search(r"\|\s*sort\b", text, re.I), "call the Windows sort by its full path: Git for Windows puts a GNU sort on the PATH"
 
 
 @pytest.mark.skipif(os.name != "nt", reason="needs Windows cmd.exe, certutil and tar.exe")

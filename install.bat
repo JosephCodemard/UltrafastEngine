@@ -25,11 +25,13 @@ set "PREFIX=%LOCALAPPDATA%\UltrafastEngine"
 set "BASE="
 set "PLATFORM="
 set "TMPD="
-rem the tar and curl of Windows (a GNU tar on the PATH reads C: as a remote host)
+rem the tar, curl and sort of Windows (a GNU tar on the PATH reads C: as a remote host, a GNU sort does not know /r)
 set "TAR=tar.exe"
 set "CURL=curl.exe"
+set "SORT=sort.exe"
 if exist "%SystemRoot%\System32\tar.exe" set "TAR=%SystemRoot%\System32\tar.exe"
 if exist "%SystemRoot%\System32\curl.exe" set "CURL=%SystemRoot%\System32\curl.exe"
+if exist "%SystemRoot%\System32\sort.exe" set "SORT=%SystemRoot%\System32\sort.exe"
 
 :parse
 if "%~1"=="" goto parsed
@@ -200,7 +202,7 @@ set "REMOVED=0"
 set "KEPT=0"
 for /f "usebackq delims=" %%h in (`findstr /b "#" "!RECORD!"`) do > "!NEWREC!" echo %%h
 for /f "usebackq tokens=1-3 delims=%TAB%" %%a in ("!RECORD!") do call :unrec "%%a" "%%b" "%%c"
-for /f "delims=" %%d in ('dir /ad /b /s "!PREFIX!" 2^>nul ^| sort /r') do rd "%%d" 2>nul
+for /f "delims=" %%d in ('dir /ad /b /s "!PREFIX!" 2^>nul ^| "!SORT!" /r') do rd "%%d" 2>nul
 findstr /v /b "#" "!NEWREC!" >nul 2>&1
 if errorlevel 1 (
   del /q "!RECORD!"
